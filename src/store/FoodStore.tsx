@@ -66,9 +66,7 @@ import { buildMealRhythmDay, mealRhythmRefreshDates, normalizeMealRhythmHistory 
 import { timeZoneFromSettings, zonedClock } from '../lib/mealTiming'
 import { useStore } from './AppStore'
 import {
-  OPEN_FOOD_FACTS_FIELDS,
-  normalizeBarcode,
-  normalizeOpenFoodFactsProduct,
+  searchOpenFoodFacts,
 } from '../../shared/openFoodFacts'
 
 interface LogMealInput {
@@ -168,41 +166,27 @@ function normalizeRemoteFood(row: Record<string, unknown>): FoodRecord {
 }
 
 async function searchPublicFoodCatalog(query: string): Promise<FoodRecord[]> {
-  const searchUrl = new URL('https://world.openfoodfacts.org/cgi/search.pl')
-  searchUrl.searchParams.set('search_terms', query)
-  searchUrl.searchParams.set('search_simple', '1')
-  searchUrl.searchParams.set('action', 'process')
-  searchUrl.searchParams.set('json', '1')
-  searchUrl.searchParams.set('page_size', '15')
-  searchUrl.searchParams.set('fields', OPEN_FOOD_FACTS_FIELDS)
   const controller = new AbortController()
   const timeout = window.setTimeout(() => controller.abort(), 8_000)
   try {
-    const response = await fetch(searchUrl, { headers: { Accept: 'application/json' }, signal: controller.signal })
-    if (!response.ok) return []
-    const payload = await response.json() as { products?: Array<Record<string, unknown>> }
+    const found = await searchOpenFoodFacts(query, { headers: { Accept: 'application/json' }, signal: controller.signal })
     const now = new Date().toISOString()
-    return (payload.products ?? []).flatMap((product) => {
-      const code = normalizeBarcode(String(product.code ?? ''))
-      if (!code) return []
-      const normalized = normalizeOpenFoodFactsProduct({ status: 1, product }, code)
+    return found.map((normalized) => {
       /* Open Food Facts almost never publishes water, so a barcode food would
          otherwise contribute nothing to hydration. Estimate from what it does
          publish, and keep a provider figure whenever one exists. */
-      const water = normalized
-        ? estimateWaterContent(normalized, normalized.water_ml_100)
-        : null
-      return normalized ? [{
-        id: `off:${code}`,
+      const water = estimateWaterContent(normalized, normalized.water_ml_100)
+      return {
+        id: `off:${normalized.barcode}`,
         owner_user_id: null,
         ...normalized,
         water_ml_100: water?.water_ml_100 ?? null,
         water_basis: normalized.water_ml_100 != null ? 'provider_reported' : water?.basis ?? 'unknown',
-        water_source_id: normalized.water_ml_100 != null ? `open-food-facts:${code}` : null,
+        water_source_id: normalized.water_ml_100 != null ? `open-food-facts:${normalized.barcode}` : null,
         piece_grams_or_ml: null,
         created_at: now,
         updated_at: now,
-      }] : []
+      }
     })
   } catch {
     return []

@@ -40,9 +40,9 @@ test('progress storage is private and deletes remain owner scoped', () => {
 test('food lookup authenticates callers and keeps provider traffic server-side', () => {
   assert.match(edge, /authClient\.auth\.getUser/i)
   assert.match(edge, /SUPABASE_SERVICE_ROLE_KEY/i)
-  assert.match(edge, /world\.openfoodfacts\.org/i)
+  assert.match(edge, /searchOpenFoodFacts\(rawQuery,/)
+  assert.match(edge, /openFoodFactsUrl\(barcode\)/)
   assert.match(edge, /AbortSignal\.timeout\(8000\)/i)
-  assert.match(edge, /OPEN_FOOD_FACTS_FIELDS/i)
 })
 
 test('food search uses the account-safe APEX catalog before the public provider', () => {
@@ -52,7 +52,7 @@ test('food search uses the account-safe APEX catalog before the public provider'
   assert.match(resilientSearchMigration, /aliases/i)
   assert.match(resilientSearchMigration, /grant execute on function (?:public\.)?search_food_catalog/i)
   assert.match(edge, /authClient\.rpc\('search_food_catalog'/i)
-  assert.ok(edge.indexOf("authClient.rpc('search_food_catalog'") < edge.indexOf("world.openfoodfacts.org"))
+  assert.ok(edge.indexOf("authClient.rpc('search_food_catalog'") < edge.indexOf('searchOpenFoodFacts(rawQuery,'))
 })
 
 test('native Food Memory keeps an account-scoped local result when the provider is unavailable', () => {

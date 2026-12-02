@@ -3109,3 +3109,15 @@ Installed with `devicectl`. iConstantine Main and the Watch Ultra 3 both report 
   - joined at 09:31:27 and read the room at once;
   - fetched the chosen workout 0.2 s after "Train this" (09:33:09.87, sent from the simulator), off its 20-second refresh, so the live broadcast reached it;
   - saved "Strong all over" and its 5 exercises into the owner's own account by 09:33:11.
+
+## 2026-12-02 · Barcode scans and online food search said "lookup is unavailable": Open Food Facts moved its search, fixed on the server
+
+**Symptom.** Scanning a barcode, or searching for a packaged food the catalogue doesn't have ("Coquerli", Coop or Lidl chicken nuggets), showed "lookup is unavailable".
+**Cause.** Two separate things.
+- Name search: Open Food Facts retired `cgi/search.pl` and `/api/v2/search`, which now answer 503 "Page temporarily unavailable". `food-lookup` (and the website's direct fallback) still called it, so every search that reached Open Food Facts came back empty with `provider_unavailable`. Its replacement, `search.openfoodfacts.org`, returns names and barcodes but no nutrition values.
+- Barcode: the scan that failed today got a 422 because Open Food Facts has the product but no usable nutrition. `food-lookup` answered "not found" with 404 and "no nutrition" with 422, and the Supabase clients on iPhone and web raise on any non-2xx reply, so both showed the offline message.
+**Fix.** `food-lookup` version 12 (deployed) and the website.
+- `searchOpenFoodFacts` in `shared/openFoodFacts.ts` searches `search.openfoodfacts.org` with plain words. If no product has every word, it searches again for any word, so "Coquerli Geflügel" (sold as "Coquerli Poulet") finds it. It then reads the top 10 barcodes from the product API in parallel.
+- Unknown and nutrition-less barcodes now answer 200 with their state, so the app says the product isn't in the database instead of "offline". This also works on builds already installed, June's 402 included, so no new app build is needed.
+- Live: "coquerli" → Coquerli Poulet (Don Pollo, 227 kcal, 13 g protein) in 0.6 s; "poulet nuggets" → 10 Coop and other nuggets with full values in 0.4 s.
+**Left as is.** Open Food Facts limits product reads per address, and the server is one address. Searches run only on submit, so 10 reads per search is well within the limit. Rapid testing from one Mac did hit 429 for about a minute. If traffic grows, cache search results in `foods` as barcode scans already are. Products Open Food Facts lists without nutrition still can't be logged from a search.

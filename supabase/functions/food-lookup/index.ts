@@ -1,8 +1,8 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import {
-  OPEN_FOOD_FACTS_FIELDS,
   normalizeBarcode,
   normalizeOpenFoodFactsProduct,
+  searchOpenFoodFacts,
   openFoodFactsUrl,
 } from '../../../shared/openFoodFacts.ts'
 import {
@@ -152,29 +152,13 @@ Deno.serve(async (request) => {
       })
     }
 
-    const searchUrl = new URL('https://world.openfoodfacts.org/cgi/search.pl')
-    searchUrl.searchParams.set('search_terms', rawQuery)
-    searchUrl.searchParams.set('search_simple', '1')
-    searchUrl.searchParams.set('action', 'process')
-    searchUrl.searchParams.set('json', '1')
-    searchUrl.searchParams.set('page_size', '15')
-    searchUrl.searchParams.set('fields', OPEN_FOOD_FACTS_FIELDS)
     try {
-      const response = await fetch(searchUrl, {
+      const found = await searchOpenFoodFacts(rawQuery, {
         headers: { Accept: 'application/json', 'User-Agent': 'APEX private performance app/1.0' },
         signal: AbortSignal.timeout(8000),
       })
-      if (!response.ok) return json(origin, {
-        state: 'results', source: 'provider_unavailable', query: rawQuery, results: [],
-        message: 'The public provider is temporarily unavailable; APEX Food Memory remains available.',
-      })
-      const payload = await response.json() as { products?: Array<Record<string, unknown>> }
-      const results = (payload.products ?? []).flatMap((product) => {
-        const code = normalizeBarcode(String(product.code ?? ''))
-        if (!code) return []
-        const normalized = normalizeOpenFoodFactsProduct({ status: 1, product } as never, code)
-        return normalized ? [{ id: `off:${code}`, owner_user_id: null, barcode: code, ...normalized }] : []
-      }).sort((a, b) => extendedSearchScore(rawQuery, b) - extendedSearchScore(rawQuery, a))
+      const results = found.map((normalized) => ({ id: `off:${normalized.barcode}`, owner_user_id: null, ...normalized }))
+        .sort((a, b) => extendedSearchScore(rawQuery, b) - extendedSearchScore(rawQuery, a))
       return json(origin, { state: 'results', query: rawQuery, results })
     } catch {
       return json(origin, {
@@ -206,7 +190,8 @@ Deno.serve(async (request) => {
   } catch {
     return json(origin, { state: 'provider_error', message: 'Open Food Facts did not respond' }, 502)
   }
-  if (providerResponse.status === 404) return json(origin, { state: 'not_found', barcode }, 404)
+  // An unknown or nutrition-less product is an answer, not a failure: clients treat any non-2xx as "offline".
+  if (providerResponse.status === 404) return json(origin, { state: 'not_found', barcode })
   if (!providerResponse.ok) {
     return json(origin, { state: 'provider_error', message: `Open Food Facts returned ${providerResponse.status}` }, 502)
   }
@@ -219,7 +204,7 @@ Deno.serve(async (request) => {
   const normalized = normalizeOpenFoodFactsProduct(providerPayload as never, barcode)
   if (!normalized) {
     const providerState = (providerPayload as { status?: number })?.status === 0 ? 'not_found' : 'incomplete'
-    return json(origin, { state: providerState, barcode }, providerState === 'not_found' ? 404 : 422)
+    return json(origin, { state: providerState, barcode })
   }
   const compact = {
     id: crypto.randomUUID(),

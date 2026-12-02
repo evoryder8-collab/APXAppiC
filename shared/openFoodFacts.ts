@@ -276,8 +276,47 @@ export function normalizeOpenFoodFactsProduct(
   }
 }
 
+/** Name search. Open Food Facts retired `cgi/search.pl` and `/api/v2/search` (both answer 503 since Dec 2026); results come back under `hits`. */
+export function openFoodFactsSearchUrl(query: string): URL {
+  const url = new URL('https://search.openfoodfacts.org/search')
+  url.searchParams.set('q', query)
+  url.searchParams.set('page_size', '15')
+  url.searchParams.set('fields', 'code')
+  return url
+}
+
+async function searchHitCodes(query: string, init: RequestInit): Promise<string[]> {
+  const response = await fetch(openFoodFactsSearchUrl(query), init)
+  if (!response.ok) throw new Error(`Open Food Facts search returned ${response.status}`)
+  const payload = await response.json() as { hits?: Array<{ code?: unknown }> }
+  return [...new Set((payload.hits ?? []).map((hit) => normalizeBarcode(String(hit.code ?? ''))))]
+    .filter((code): code is string => code !== null)
+}
+
 export function openFoodFactsUrl(barcode: string): string | null {
   const normalized = normalizeBarcode(barcode)
   if (!normalized) return null
   return `https://world.openfoodfacts.org/api/v2/product/${normalized}.json?fields=${encodeURIComponent(OPEN_FOOD_FACTS_FIELDS)}`
+}
+
+/** Foods matching a name, best first. The search index carries names but not nutrition, so each top hit is read back
+ * from the product API. Throws when the search itself fails; a product that can't be read is skipped.
+ * shortcut: 10 product reads per search against Open Food Facts' 100 a minute per address; cache hits if traffic grows. */
+export async function searchOpenFoodFacts(query: string, init: RequestInit = {}): Promise<NormalizedProviderFood[]> {
+  // Plain words only: the search reads - + : " ( ) and the like as query syntax.
+  const words = query.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean)
+  if (!words.length) return []
+  let codes = await searchHitCodes(words.join(' '), init)
+  // Every word must match, so a label word in another language ("Coquerli Geflügel" is listed as "Coquerli Poulet")
+  // finds nothing; then any word may match, and the rarest word's products rank first.
+  if (!codes.length && words.length > 1) codes = await searchHitCodes(words.join(' OR '), init)
+  const foods = await Promise.all(codes.slice(0, 10).map(async (code) => {
+    try {
+      const product = await fetch(openFoodFactsUrl(code)!, init)
+      return product.ok ? normalizeOpenFoodFactsProduct(await product.json() as OpenFoodFactsResponse, code) : null
+    } catch {
+      return null
+    }
+  }))
+  return foods.filter((food): food is NormalizedProviderFood => food !== null)
 }
