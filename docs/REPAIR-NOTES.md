@@ -3178,3 +3178,10 @@ A standard account could display a founder's face and name in Settings because t
 - Each new set starts from saved history, not from the weight of the set before it in the same session. Unchanged.
 - The website player seeds its load through its progression logic and was not changed.
 - Archive `build/FITR-MAX-1.0.1-434.xcarchive`, built from this commit's tree: iPhone, Watch and complication are 1.0.1 (434), and `codesign --verify --deep --strict` passed. Not uploaded from this session.
+
+## 2026-12-04 · The two database tests failed on every run: the test server would not start without a locale
+
+**Symptom.** `npm test` reported 2 failures in `tests/food-corpus-edge-integration.test.ts` (the migration 048 and migration 049 tests). Earlier notes describe them as needing a local Postgres. That was wrong: Postgres 15 is installed and `initdb` succeeded.
+**Cause.** `pg_ctl start` failed with `FATAL: postmaster became multithreaded during startup` and the hint to set `LC_ALL`. On macOS the server refuses to start when the shell sets no locale. Terminal sets `LANG`; shells launched by an app do not, so the tests failed whenever an agent ran them.
+**Fix.** Both tests start the throwaway server with `LC_ALL=C` (`postgresStart` in the test file). `initdb` already ran with `--no-locale`, so the database itself is unchanged.
+**Checks.** With `LANG` and `LC_ALL` unset: the file passes 10 of 10, and both migrations now really run against a database. Whole suite: 1104 tests, 1104 pass. `tsc --noEmit` passes.

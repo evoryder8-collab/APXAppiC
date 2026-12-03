@@ -54,6 +54,9 @@ function postgresToolAvailable(tool: string) {
   return spawnSync(tool, ['--version'], { stdio: 'ignore' }).status === 0
 }
 
+// On macOS the server refuses to start when the shell sets no locale, as app-launched shells do.
+const postgresStart = { stdio: 'pipe', env: { ...process.env, LC_ALL: 'C' } } as const
+
 function sqlText(value: string) {
   return `'${value.replaceAll("'", "''")}'`
 }
@@ -229,7 +232,7 @@ test('natural-food evidence migration is idempotent and updates only an eligible
     execFileSync('pg_ctl', [
       '-D', dataDirectory, '-l', join(temporaryRoot, 'postgres.log'),
       '-o', `-F -k ${socketDirectory} -p ${port}`, '-w', 'start',
-    ], { stdio: 'pipe' })
+    ], postgresStart)
     started = true
     execFileSync('psql', [
       '-h', socketDirectory, '-p', String(port), '-U', 'postgres', '-d', 'postgres',
@@ -470,7 +473,7 @@ test('nutrient-unit hardening repairs legacy rows, normalizes writes, and filter
     execFileSync('pg_ctl', [
       '-D', dataDirectory, '-l', join(temporaryRoot, 'postgres.log'),
       '-o', `-F -k ${socketDirectory} -p ${port}`, '-w', 'start',
-    ], { stdio: 'pipe' })
+    ], postgresStart)
     started = true
     execFileSync('psql', [
       '-h', socketDirectory, '-p', String(port), '-U', 'postgres', '-d', 'postgres',
