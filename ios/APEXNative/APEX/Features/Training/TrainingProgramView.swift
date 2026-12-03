@@ -2927,10 +2927,14 @@ struct WorkoutPlayerView: View {
     }
 
     private func suggestedWeight(for exercise: Exercise) -> Double {
-        let logs = session.data.workoutLogs.filter { $0.weightKG != nil }.sorted { $0.createdAt > $1.createdAt }
+        Self.suggestedWeight(for: exercise, in: session.data.workoutLogs)
+    }
+
+    static func suggestedWeight(for exercise: Exercise, in logs: [WorkoutLog]) -> Double {
+        let logs = logs.filter { $0.weightKG != nil }.sorted { $0.createdAt > $1.createdAt }
         if let own = logs.first(where: { $0.exerciseID == exercise.id }) { return own.weightKG ?? 0 }
-        // A room's exercise is new to this account; the person's own last weight for the movement fits.
-        guard room != nil, let movementID = exercise.movementID else { return 0 }
+        // A dated plan or a room gives the exercise a new entry; the person's last weight for the movement fits.
+        guard let movementID = exercise.movementID else { return 0 }
         return logs.first { $0.movementID == movementID }?.weightKG ?? 0
     }
 

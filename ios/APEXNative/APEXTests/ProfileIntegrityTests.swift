@@ -440,4 +440,77 @@ final class StandardAccountPlanTests: XCTestCase {
             }
         }
     }
+
+    /// Friday's curl and the same curl stored again as Tuesday's own entry.
+    private func curlOnBothDays() throws -> (friday: Exercise, tuesday: Exercise) {
+        let exercises = data().exercises
+        let friday = try XCTUnwrap(exercises.first { $0.movementID == "dumbbell_curl" })
+        var tuesday = try XCTUnwrap(exercises.first { $0.movementID == "hammer_curl" })
+        tuesday.name = friday.name
+        tuesday.movementID = friday.movementID
+        return (friday, tuesday)
+    }
+
+    private func loggedSet(_ exercise: Exercise, _ weightKG: Double?, at createdAt: String) -> WorkoutLog {
+        WorkoutLog(
+            id: UUID(), userID: owner, sessionID: UUID(), exerciseID: exercise.id, exerciseName: exercise.name,
+            setNumber: 1, weightKG: weightKG, reps: 12, rir: nil, movementID: exercise.movementID,
+            skipped: false, overrideFlag: false, createdAt: createdAt
+        )
+    }
+
+    func testAnEntryWithItsOwnLoggedWeightStartsThereEvenAfterAHeavierSetOfTheSameMovementElsewhere() throws {
+        let curl = try curlOnBothDays()
+        let logs = [
+            loggedSet(curl.friday, 10, at: "2026-11-27T07:00:00Z"),
+            loggedSet(curl.friday, 12.5, at: "2026-12-04T07:00:00Z"),
+            loggedSet(curl.tuesday, 20, at: "2026-12-08T07:00:00Z"),
+        ]
+
+        XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.friday, in: logs), 12.5)
+    }
+
+    func testAnEntryNeverLoggedStartsAtTheLastWeightUsedForTheSameMovement() throws {
+        let curl = try curlOnBothDays()
+        let logs = [
+            loggedSet(curl.friday, 12.5, at: "2026-12-04T07:00:00Z"),
+            loggedSet(curl.friday, 10, at: "2026-11-27T07:00:00Z"),
+        ]
+
+        XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.tuesday, in: logs), 12.5)
+    }
+
+    func testASetLoggedWithoutAWeightIsNotTheLastWeight() throws {
+        let curl = try curlOnBothDays()
+        let logs = [
+            loggedSet(curl.friday, 12.5, at: "2026-11-27T07:00:00Z"),
+            loggedSet(curl.friday, nil, at: "2026-12-04T07:00:00Z"),
+            loggedSet(curl.tuesday, nil, at: "2026-12-08T07:00:00Z"),
+        ]
+
+        XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.friday, in: logs), 12.5)
+        XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.tuesday, in: logs), 12.5)
+    }
+
+    func testAMovementNeverLoggedStartsAtZero() throws {
+        let curl = try curlOnBothDays()
+        let squat = try XCTUnwrap(data().exercises.first { $0.movementID == "bodyweight_squat" })
+
+        XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.tuesday, in: []), 0)
+        XCTAssertEqual(
+            WorkoutPlayerView.suggestedWeight(for: curl.tuesday, in: [loggedSet(squat, 40, at: "2026-12-04T07:00:00Z")]), 0
+        )
+    }
+
+    func testAnEntryWithNoMovementAndNoHistoryStartsAtZero() throws {
+        var curl = try curlOnBothDays()
+        curl.friday.movementID = nil
+        curl.tuesday.movementID = nil
+
+        XCTAssertEqual(
+            WorkoutPlayerView.suggestedWeight(
+                for: curl.tuesday, in: [loggedSet(curl.friday, 12.5, at: "2026-12-04T07:00:00Z")]
+            ), 0
+        )
+    }
 }

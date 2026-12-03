@@ -3166,3 +3166,15 @@ A standard account could display a founder's face and name in Settings because t
   - The guided player saves no RIR, so `ProgressionEngine` never suggests a load increase from guided sessions.
   - The plan builder is offered beneath a stored plan on the Training screen whenever the account has no `training_induction`.
   - "Start · Today" on a future dated day saves the session on today's date, so the future date stays open.
+
+## 2026-12-03 · The guided player starts at the last weight used for the movement (build 434)
+
+**Symptom.** On a dated plan every day has its own exercise entries, and the player looked up the last weight only on the exact entry, so the load started at 0 every session.
+**Fix.** `WorkoutPlayerView.suggestedWeight(for:in:)` in `TrainingProgramView.swift`: an entry with its own logged weight still uses it; an entry with none falls back to the most recent logged weight for the same movement. This was already the rule inside a group room and now applies everywhere.
+**Checks.** Five new tests in `StandardAccountPlanTests`; the fallback test failed first (`0.0` is not equal to `12.5`). iPhone suite: 1313 tests, 0 failures.
+**Left.**
+- Variations that share one movement id seed each other (a Minimum effective entry starts at the Full entry's weight).
+- An entry with no movement id gets no fallback.
+- Each new set starts from saved history, not from the weight of the set before it in the same session. Unchanged.
+- The website player seeds its load through its progression logic and was not changed.
+- The archive for 434 was still building when this entry was written; verify it before upload.
