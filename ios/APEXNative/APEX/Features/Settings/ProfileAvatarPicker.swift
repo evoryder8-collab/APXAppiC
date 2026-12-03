@@ -14,7 +14,6 @@ struct ProfileAvatarPicker: View {
     @State private var preview: UIImage?
     @State private var uploadTask: Task<Void, Never>?
     @State private var uploadID: UUID?
-    @State private var avatarURL: URL?
 
     private var profile: Profile? { session.profile }
 
@@ -44,15 +43,6 @@ struct ProfileAvatarPicker: View {
         .buttonStyle(.plain)
         .disabled(session.isDeveloperSandbox)
         .accessibilityLabel(language.text("Change profile picture"))
-        .task(id: profile) {
-            avatarURL = nil
-            guard !session.isDeveloperSandbox, profile?.avatarPath != nil,
-                  let operation = session.accountOperationLease() else { return }
-            guard let url = try? await session.signedAvatarURL(operation: operation),
-                  !Task.isCancelled,
-                  session.accountOperationIsCurrent(operation) else { return }
-            avatarURL = url
-        }
         .onChange(of: picked) { _, item in
             guard !session.isDeveloperSandbox, let item,
                   let operation = session.accountOperationLease() else { return }
@@ -69,7 +59,6 @@ struct ProfileAvatarPicker: View {
                it at the same instant the visible identity changes instead of
                waiting for an in-flight upload to return. */
             preview = nil
-            avatarURL = nil
             picked = nil
             uploadTask?.cancel()
             uploadTask = nil
@@ -82,33 +71,9 @@ struct ProfileAvatarPicker: View {
     private var avatar: some View {
         if let preview {
             Image(uiImage: preview).resizable().scaledToFill()
-        } else if let avatarURL {
-            AsyncImage(url: avatarURL) { phase in
-                if let image = phase.image { image.resizable().scaledToFill() }
-                else { fallbackAvatar }
-            }
         } else {
-            fallbackAvatar
+            AccountPortrait(profile: profile)
         }
-    }
-
-    @ViewBuilder
-    private var fallbackAvatar: some View {
-        if !session.isDeveloperSandbox, let persona = profile?.persona {
-            PortraitImage(name: persona.portraitName).scaledToFill()
-        } else {
-            ZStack {
-                APEXColor.violet.opacity(0.16)
-                Text(initials)
-                    .font(APEXFont.display(24))
-                    .foregroundStyle(APEXColor.violet)
-            }
-        }
-    }
-
-    private var initials: String {
-        let name = profile?.displayName ?? "FITR MAX"
-        return String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased()
     }
 
     private func upload(
@@ -166,4 +131,55 @@ struct ProfileAvatarPicker: View {
 
 private enum AvatarUploadError: Error {
     case unreadableImage
+}
+
+/// Render a bundled face only for the account that owns that portrait.
+struct AccountPortrait: View {
+    let profile: Profile?
+
+    var body: some View {
+        AccountPortraitContent(profile: profile)
+            .id(profile?.userID)
+    }
+}
+
+private struct AccountPortraitContent: View {
+    @Environment(AppSession.self) private var session
+    let profile: Profile?
+    @State private var photoURL: URL?
+
+    var body: some View {
+        Group {
+            if let photoURL, profile?.avatarPath != nil {
+                AsyncImage(url: photoURL) { phase in
+                    if let image = phase.image { image.resizable() }
+                    else { fallback }
+                }
+            } else {
+                fallback
+            }
+        }
+        .task(id: profile) {
+            photoURL = nil
+            guard let profile, profile.avatarPath != nil,
+                  let operation = session.accountOperationLease(),
+                  operation.ownerID == profile.userID,
+                  let url = try? await session.signedAvatarURL(operation: operation),
+                  !Task.isCancelled, session.accountOperationIsCurrent(operation) else { return }
+            photoURL = url
+        }
+    }
+
+    @ViewBuilder private var fallback: some View {
+        if !session.isDeveloperSandbox, let profile,
+           ProfileIntegrityPolicy.authorizedProtocol(for: profile) != nil {
+            PortraitImage(name: profile.persona.portraitName)
+        } else {
+            Image(systemName: "person.crop.circle.fill")
+                .resizable()
+                .scaledToFit()
+                .foregroundStyle(APEXColor.violet.opacity(0.65))
+                .accessibilityHidden(true)
+        }
+    }
 }

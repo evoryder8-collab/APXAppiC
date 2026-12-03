@@ -85,6 +85,7 @@ export interface Profile {
   avatar_starting_points?: AvatarStartingPoints | null
   profile_kind?: ProfileKind | null
   bespoke_protocol_id?: BespokeProtocolID | null
+  avatar_path?: string | null
   display_name: string
   sex: 'male' | 'female'
   weight_kg: number

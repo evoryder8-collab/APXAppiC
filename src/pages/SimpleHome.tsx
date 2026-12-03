@@ -48,7 +48,7 @@ import { stageWorkoutFinishEdit } from '../lib/workoutTiming'
 import { MealDayline, type MealDaylineSlot } from '../components/food/MealDayline'
 import { RecoveryCheckinCard } from '../components/RecoveryCheckinCard'
 import { WatchActivityCheckin } from '../components/WatchActivityCheckin'
-import { personaBySlug } from '../lib/persona'
+import { useAccountPortrait } from '../lib/useAccountPortrait'
 import { catalogExerciseByName, displayExerciseName } from '../data/exerciseCatalog'
 import { buildTimeline } from '../lib/playerTimeline'
 import { isFocusT25Name } from '../lib/focusT25'
@@ -136,6 +136,7 @@ export function SimpleHome() {
   const [editingCompletedWorkoutId, setEditingCompletedWorkoutId] = useState<string | null>(null)
   const [completedWorkoutTimeDraft, setCompletedWorkoutTimeDraft] = useState('')
   const profile = data.profile
+  const portrait = useAccountPortrait(profile)
   const settings = data.settings
   const coachPolicy = clientPolicyForAccount(appAccess, coachContext)
   const canCreateManualWorkouts = coachPolicy.can_create_custom_workouts
@@ -1185,7 +1186,7 @@ export function SimpleHome() {
                   <SimpleMetric icon={<DropletIcon className="h-4 w-4" />} value={`${hydration.totalL.toFixed(1)}L`} label={t('Water')} done={waterDone} onClick={() => { setCustomWaterOpen(false); setQuickPanel('water') }} ariaLabel={t('Add water')} />
                   <SimpleMetric icon="✦" value={`${supplementDoneIds.size}/${data.supplements.length}`} label={t('Supps')} done={data.supplements.length > 0 && supplementDoneIds.size === data.supplements.length} onClick={() => setQuickPanel('supplements')} ariaLabel={t('Open supplements')} />
                   <SimpleMetric
-                    icon={<img src={personaBySlug(profile.persona).portrait} alt="" className="h-full w-full scale-[2.35] object-contain [transform-origin:50%_32%]" />}
+                    icon={portrait ? <img src={portrait} alt="" className={profile.avatar_path ? "size-full object-cover" : "h-full w-full scale-[2.35] object-contain [transform-origin:50%_32%]"} /> : profile.display_name.charAt(0)}
                     value=""
                     label={t('Stats')}
                     done={false}

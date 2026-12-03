@@ -3121,3 +3121,7 @@ Installed with `devicectl`. iConstantine Main and the Watch Ultra 3 both report 
 - Unknown and nutrition-less barcodes now answer 200 with their state, so the app says the product isn't in the database instead of "offline". This also works on builds already installed, June's 402 included, so no new app build is needed.
 - Live: "coquerli" → Coquerli Poulet (Don Pollo, 227 kcal, 13 g protein) in 0.6 s; "poulet nuggets" → 10 Coop and other nuggets with full values in 0.4 s.
 **Left as is.** Open Food Facts limits product reads per address, and the server is one address. Searches run only on submit, so 10 reads per search is well within the limit. Rapid testing from one Mac did hit 429 for about a minute. If traffic grows, cache search results in `foods` as barcode scans already are. Products Open Food Facts lists without nutrition still can't be logged from a search.
+
+## Build 432 — signed-in profile portraits
+
+A standard account could display a founder's face and name in Settings because the fallback used the account's legacy persona. The dashboard and Avatar screens also bypassed uploaded profile photos. Signed-in portraits now resolve the account's own photo first. Only a verified bespoke owner gets that owner's bundled portrait or persona badge. Standard accounts without a photo get a neutral fallback.

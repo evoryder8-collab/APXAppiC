@@ -5,6 +5,8 @@ import { FitnessPlanDisclosure } from '../components/FitnessPlanDisclosure'
 import { ACCENTS } from '../lib/theme'
 import { DumbbellIcon, LeafIcon, OrbitIcon } from '../components/Icons'
 import { useStore } from '../store/AppStore'
+import { useAccountPortrait } from '../lib/useAccountPortrait'
+import { bespokeProtocolFor } from '../lib/profilePolicy'
 import { personaBySlug } from '../lib/persona'
 import { PortalLanguageMenu } from '../components/PortalLanguageMenu'
 import { useOrbitText } from '../orbit/ui/i18n'
@@ -32,7 +34,9 @@ export function Portal() {
   const now = new Date()
   const profile = data.profile
   const persona = personaBySlug(profile?.persona ?? 'constantine')
-  const firstName = profile?.display_name?.split(' ')[0] || persona.firstName
+  const portrait = useAccountPortrait(profile)
+  const bespoke = profile && bespokeProtocolFor(profile)
+  const firstName = profile?.display_name?.split(' ')[0] || (bespoke ? persona.firstName : 'Athlete')
   const coachPolicy = clientPolicyForAccount(appAccess, coachContext)
   const showCoachPlan = coachContext.capabilities.sponsored_client && hasActiveCoaching(coachContext.sponsorship)
 
@@ -50,7 +54,7 @@ export function Portal() {
         <h1 className="mt-2 font-display text-[32px] leading-tight font-bold tracking-tight text-ink sm:text-4xl">
           {greeting(now, firstName)}
         </h1>
-        <p className="mt-2 text-sm font-medium text-ink-soft">{persona.signature}</p>
+        {bespoke && <p className="mt-2 text-sm font-medium text-ink-soft">{persona.signature}</p>}
       </motion.header>
 
       <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
@@ -58,10 +62,11 @@ export function Portal() {
           <PortalCard
             to="/avatar"
             accent={ACCENTS.emerald}
-            title={profile?.display_name || persona.name}
+            title={profile?.display_name || firstName}
             subtitle="Stats, level and what your body needs"
-            portrait={persona.portrait}
-            portraitAlt={`${profile?.display_name || persona.name} portrait`}
+            portrait={profile?.avatar_path ? undefined : portrait}
+            icon={portrait ? <img src={portrait} alt="" className="size-full rounded-2xl object-cover" /> : firstName.charAt(0)}
+            portraitAlt={`${profile?.display_name || firstName} portrait`}
             index={0}
           />
         </div>}

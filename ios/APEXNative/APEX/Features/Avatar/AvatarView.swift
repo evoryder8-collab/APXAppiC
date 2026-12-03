@@ -1215,7 +1215,7 @@ private struct AvatarHero: View {
                 .fill(LinearGradient(colors: [Color(red: 0.03, green: 0.04, blue: 0.10), Color(red: 0.11, green: 0.05, blue: 0.22)], startPoint: .topLeading, endPoint: .bottomTrailing))
             Circle().stroke(APEXColor.violet.opacity(0.35), lineWidth: 1).frame(width: pulse ? 245 : 215).opacity(pulse ? 0.15 : 0.7)
             Circle().fill(APEXColor.violet.opacity(0.16)).frame(width: 205, height: 205).blur(radius: 20)
-            PortraitImage(name: profile?.persona.portraitName ?? "constantine")
+            AccountPortrait(profile: profile)
                 .scaledToFit().frame(height: 285).mask(RoundedRectangle(cornerRadius: 38, style: .continuous))
             VStack {
                 Spacer()

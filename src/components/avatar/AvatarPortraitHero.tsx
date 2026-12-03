@@ -1,9 +1,13 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import type { Profile } from '../../lib/types'
+import { useAccountPortrait } from '../../lib/useAccountPortrait'
+import { bespokeProtocolFor } from '../../lib/profilePolicy'
 import { personaBySlug } from '../../lib/persona'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 
 export function AvatarPortraitHero({ profile }: { profile: Profile }) {
+  const portrait = useAccountPortrait(profile)
+  const bespoke = bespokeProtocolFor(profile)
   const persona = personaBySlug(profile.persona)
   const { language } = useLanguage()
   const reducedMotion = useReducedMotion()
@@ -15,7 +19,7 @@ export function AvatarPortraitHero({ profile }: { profile: Profile }) {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.7 }}
       className="relative isolate -mx-2 min-h-[370px] overflow-visible sm:min-h-[430px]"
-      aria-label={`${persona.name} ${t('living profile')}`}
+      aria-label={`${profile.display_name} ${t('living profile')}`}
       style={{
         '--portrait-halo': persona.halo,
         '--portrait-color': persona.color,
@@ -54,15 +58,15 @@ export function AvatarPortraitHero({ profile }: { profile: Profile }) {
       </motion.div>
 
       <div className="pointer-events-none absolute inset-x-0 top-9 z-10 flex justify-center">
-        <motion.img
-          src={persona.portrait}
-          alt={`${persona.name} portrait`}
+        {portrait ? <motion.img
+          src={portrait}
+          alt={profile.display_name}
           initial={reducedMotion ? false : { opacity: 0, y: 34, scale: 0.9, filter: 'blur(14px) saturate(.55)' }}
           animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px) saturate(1.06)' }}
           transition={{ delay: 0.08, duration: 1.05, ease: [0.16, 1, 0.3, 1] }}
           className="avatar-portrait-subject h-[300px] w-[88%] max-w-[390px] object-contain object-bottom sm:h-[360px] sm:max-w-[455px]"
           style={{ filter: `drop-shadow(0 28px 34px rgba(0,0,0,.48)) drop-shadow(0 0 25px ${persona.halo})` }}
-        />
+        /> : <span className="pt-16 text-8xl font-bold text-white/75">{profile.display_name.charAt(0)}</span>}
       </div>
 
       <motion.div
@@ -71,11 +75,11 @@ export function AvatarPortraitHero({ profile }: { profile: Profile }) {
         transition={{ delay: 0.72, duration: 0.62, ease: [0.16, 1, 0.3, 1] }}
         className="absolute inset-x-3 bottom-0 z-20 text-center"
       >
-        <p className="mx-auto inline-flex rounded-full border border-white/12 bg-[#07111f]/90 px-3 py-1.5 font-mono text-[9px] font-black tracking-[0.24em] uppercase shadow-[0_8px_22px_-13px_rgba(2,6,23,.95)] backdrop-blur-md" style={{ color: persona.colorSoft }}>
+        {bespoke && <p className="mx-auto inline-flex rounded-full border border-white/12 bg-[#07111f]/90 px-3 py-1.5 font-mono text-[9px] font-black tracking-[0.24em] uppercase shadow-[0_8px_22px_-13px_rgba(2,6,23,.95)] backdrop-blur-md" style={{ color: persona.colorSoft }}>
           {t(persona.title)}
-        </p>
-        <h1 className="mt-1 font-display text-[2rem] leading-none font-black tracking-[-0.045em] text-ink sm:text-4xl">{persona.name}</h1>
-        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed font-semibold text-ink-soft">{t(persona.signature)}</p>
+        </p>}
+        <h1 className="mt-1 font-display text-[2rem] leading-none font-black tracking-[-0.045em] text-ink sm:text-4xl">{profile.display_name}</h1>
+        {bespoke && <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed font-semibold text-ink-soft">{t(persona.signature)}</p>}
       </motion.div>
     </motion.section>
   )

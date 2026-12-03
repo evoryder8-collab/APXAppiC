@@ -510,7 +510,7 @@ private struct ProfilePortalTile: View {
         } label: {
             HStack(spacing: 17) {
                 ZStack {
-                    PortraitImage(name: session.profile?.persona.portraitName ?? "constantine")
+                    AccountPortrait(profile: session.profile)
                         .scaledToFill()
                         .frame(width: 70, height: 70)
                         .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))

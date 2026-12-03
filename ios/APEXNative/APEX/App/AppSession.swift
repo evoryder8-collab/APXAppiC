@@ -1141,7 +1141,8 @@ final class AppSession {
             try await refreshDashboard(expectedUserID: userID)
             guard accountGeneration.accepts(accountToken) else { return }
             askHealthLinkIfNeeded(ownerID: userID, moment: .signIn)
-            if let profile = data.profile, profile.foundingMember == true, route != .login(profile.persona) {
+            if let profile = data.profile, profile.foundingMember == true,
+               ProfileIntegrityPolicy.authorizedProtocol(for: profile) != nil, route != .login(profile.persona) {
                 greetingPersona = profile.persona
             }
             route = TrainingInduction.shouldEnterPortal(profile: data.profile, settings: data.settings)

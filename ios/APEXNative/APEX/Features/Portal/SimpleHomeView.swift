@@ -627,7 +627,7 @@ struct SimpleHomeView: View {
                 label: "Stats",
                 done: false,
                 color: APEXColor.green,
-                portrait: (profile?.persona ?? .constantine).rawValue,
+                portrait: profile,
                 action: { quickPanel = .stats }
             )
             SimpleMetric(
@@ -1021,14 +1021,14 @@ private struct SimpleMetric: View {
     let done: Bool
     let color: Color
     /* When set, the tile shows the person instead of a glyph, as the web does */
-    var portrait: String? = nil
+    var portrait: Profile? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
         VStack(spacing: 5) {
             if let portrait {
-                PortraitImage(name: portrait)
+                AccountPortrait(profile: portrait)
                     .frame(width: 27, height: 27)
                     .clipShape(Circle())
                     .overlay(Circle().stroke(color.opacity(0.5), lineWidth: 1.5))

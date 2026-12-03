@@ -184,7 +184,7 @@ struct SettingsView: View {
         return GlassCard(radius: 31, padding: 21) {
             VStack(alignment: .leading, spacing: 17) {
                 HStack(alignment: .top, spacing: 14) {
-                    ProfileAvatarPicker()
+                    ProfileAvatarPicker().id(profile?.userID)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(language.text("ACTIVE IDENTITY"))
                             .font(APEXFont.mono(10)).tracking(2)
@@ -196,7 +196,9 @@ struct SettingsView: View {
                             .truncationMode(.tail)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("settings-active-identity-name")
-                        if !session.isDeveloperSandbox && ProfileIdentityPresentation.showsPersona(
+                        if !session.isDeveloperSandbox, let profile,
+                           ProfileIntegrityPolicy.authorizedProtocol(for: profile) != nil,
+                           ProfileIdentityPresentation.showsPersona(
                             displayName: displayName,
                             personaName: personaName
                         ) {
