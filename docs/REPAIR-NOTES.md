@@ -3177,4 +3177,4 @@ A standard account could display a founder's face and name in Settings because t
 - An entry with no movement id gets no fallback.
 - Each new set starts from saved history, not from the weight of the set before it in the same session. Unchanged.
 - The website player seeds its load through its progression logic and was not changed.
-- The archive for 434 was still building when this entry was written; verify it before upload.
+- Archive `build/FITR-MAX-1.0.1-434.xcarchive`, built from this commit's tree: iPhone, Watch and complication are 1.0.1 (434), and `codesign --verify --deep --strict` passed. Not uploaded from this session.
