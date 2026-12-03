@@ -88,3 +88,11 @@ enum ProfileIntegrityPolicy {
         return energyEligibleSources.contains(source)
     }
 }
+
+extension Profile {
+    /// The founder whose authored rules this account runs on. Every account stores a
+    /// persona (the column defaults to `constantine`), so a rule reads this, never `persona`.
+    var bespokePersona: Persona? {
+        ProfileIntegrityPolicy.authorizedProtocol(for: self) == nil ? nil : persona
+    }
+}

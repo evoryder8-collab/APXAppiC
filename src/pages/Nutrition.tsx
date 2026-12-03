@@ -55,6 +55,7 @@ import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdem
 import { mealBlockIdempotencyKey, mealSlotForBlock, normalizeMealBlockSettings, resolveMealBlockStatuses, type MealBlockIdentity, type MealBlockKind } from '../lib/mealBlocks'
 import { loggedMealEditorState } from '../lib/mealExperience'
 import { personalTargetFor, recommendActivityMode } from '../lib/personalProtocol'
+import { bespokePersonaFor } from '../lib/profilePolicy'
 import { clockToMinute, timeZoneFromSettings, zonedClock, zonedDateTimeToIso } from '../lib/mealTiming'
 import { loadActiveDate, rememberActiveDate } from '../lib/activeDate'
 import { NutritionGoalPresetPicker } from '../components/nutrition/NutritionGoalPresetPicker'
@@ -247,7 +248,7 @@ export function Nutrition() {
     () => resolveDailyBurnedEnergy(selectedWearableActivity?.active_calories, selectedActivityLogs),
     [selectedActivityLogs, selectedWearableActivity?.active_calories],
   )
-  const activityLevel = recommendActivityMode(profile?.persona ?? 'constantine', {
+  const activityLevel = recommendActivityMode(bespokePersonaFor(profile), {
     steps: selectedWearableActivity?.steps ?? 0,
     activeCalories: burnedKcal,
     exerciseMinutes: Math.max(

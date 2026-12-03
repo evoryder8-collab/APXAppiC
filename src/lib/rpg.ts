@@ -26,7 +26,7 @@ import type {
 } from './types'
 import { equalStartingPoints, validStartingPoints } from './avatarStartingPoints.ts'
 import { isIsoDate } from './activeDate.ts'
-import { bespokeProtocolFor } from './profilePolicy.ts'
+import { bespokePersonaFor, bespokeProtocolFor } from './profilePolicy.ts'
 import { waterTargetResolver } from './dayHydration.ts'
 import { resolveHydrationDay } from './hydrationLedger.ts'
 import { computeTargets, nutritionPlanContext } from './nutrition.ts'
@@ -922,7 +922,7 @@ export function whatYourBodyNeeds(data: AppData, snapshots: RpgSnapshot[]): Stat
   const ownedSnapshots = snapshots.filter((row) => row.user_id === ownerID)
   if (ownedSnapshots.length === 0) return []
   const now = ownedSnapshots[ownedSnapshots.length - 1]
-  const persona = data.profile?.persona ?? 'constantine'
+  const persona = bespokePersonaFor(data.profile)
   const twoWeeksAgo = ownedSnapshots[Math.max(0, ownedSnapshots.length - 15)]
   const programDays = data.program_days.filter((row) => row.user_id === ownerID)
   const workoutSessions = data.workout_sessions.filter((row) => row.user_id === ownerID)
@@ -998,7 +998,9 @@ export function whatYourBodyNeeds(data: AppData, snapshots: RpgSnapshot[]): Stat
         ? 'Use Tuesday’s controlled SkiErg intervals or Saturday’s team challenge to restore the trend.'
         : persona === 'june'
           ? 'Use a brisk recovery walk or a short, tolerable conditioning block without stealing from glute recovery.'
-          : 'One FocusT25 session restores the trend. Saturday is the slot.',
+          : persona
+            ? 'One FocusT25 session restores the trend. Saturday is the slot.'
+            : 'One conditioning session this week restores the trend.',
       dayType: 't25',
       severity: Math.abs(Math.min(endTrend, 0)) + starveScore(endStarve) / 6,
     })
@@ -1031,7 +1033,9 @@ export function whatYourBodyNeeds(data: AppData, snapshots: RpgSnapshot[]): Stat
       detail: 'Leg XP is boosted 1.25x until the sub-bars converge. Keep lower-body work present without forcing fatigue.',
       prescription: persona === 'matthew'
         ? 'Protect Monday’s weighted squats and Friday’s split squats while keeping every rep clean.'
-        : 'Protect Monday and Friday so the lower body can close the gap.',
+        : persona
+          ? 'Protect Monday and Friday so the lower body can close the gap.'
+          : 'Keep your lower-body sessions so the lower body can close the gap.',
       dayType: 'legs_a',
       severity: (now.strength_upper - now.strength_lower) / 4 + (starving(daysSince(lastFed.lower), 5) ? 2 : 0),
     })

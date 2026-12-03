@@ -43,7 +43,7 @@ export function isConditioningFocusT25(name: string): boolean {
 }
 
 export function resolveFocusT25(
-  persona: PersonaSlug,
+  persona: PersonaSlug | null,
   weekday: number,
   week: number,
 ): FocusT25Prescription | null {

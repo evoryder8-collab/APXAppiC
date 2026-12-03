@@ -9,7 +9,7 @@ import XCTest
 final class MealProtocolGuideTests: XCTestCase {
     func testDinnerReadsFromThePersonasProtocol() {
         let lines = MealProtocolGuide.lines(
-            persona: "constantine", slot: "dinner", goal: "recomp",
+            persona: "constantine", protocolOwner: .constantine, slot: "dinner", goal: "recomp",
             language: "en", overrides: nil
         )
         XCTAssertEqual(lines.first, "300 g sweet potato, cooked")
@@ -20,7 +20,7 @@ final class MealProtocolGuideTests: XCTestCase {
     func testEachSlotHasItsOwnList() {
         func first(_ slot: String) -> String? {
             MealProtocolGuide.lines(
-                persona: "constantine", slot: slot, goal: "recomp",
+                persona: "constantine", protocolOwner: .constantine, slot: slot, goal: "recomp",
                 language: "en", overrides: nil
             ).first
         }
@@ -32,7 +32,7 @@ final class MealProtocolGuideTests: XCTestCase {
 
     func testPersonasGetTheirOwnProtocol() {
         let june = MealProtocolGuide.lines(
-            persona: "june", slot: "dinner", goal: "recomp", language: "en", overrides: nil
+            persona: "june", protocolOwner: .june, slot: "dinner", goal: "recomp", language: "en", overrides: nil
         )
         XCTAssertTrue(june.contains("110 g salmon fillet, cooked"))
         XCTAssertFalse(june.contains("150 g chicken breast, cooked"))
@@ -40,10 +40,10 @@ final class MealProtocolGuideTests: XCTestCase {
 
     func testStaplesScaleWithTheGoalAndOtherFoodsDoNot() {
         let recomp = MealProtocolGuide.lines(
-            persona: "constantine", slot: "breakfast", goal: "recomp", language: "en", overrides: nil
+            persona: "constantine", protocolOwner: .constantine, slot: "breakfast", goal: "recomp", language: "en", overrides: nil
         )
         let bulk = MealProtocolGuide.lines(
-            persona: "constantine", slot: "breakfast", goal: "bulk", language: "en", overrides: nil
+            persona: "constantine", protocolOwner: .constantine, slot: "breakfast", goal: "bulk", language: "en", overrides: nil
         )
         /* 70 g oats at 1.1x rounds to 75; a kiwi stays a kiwi. */
         XCTAssertEqual(recomp.first, "70 g organic whole-grain oats")
@@ -75,7 +75,7 @@ final class MealProtocolGuideTests: XCTestCase {
             key: .array([.string("Whatever I actually eat"), .string("A second thing")])
         ]
         let lines = MealProtocolGuide.lines(
-            persona: "constantine", slot: "dinner", goal: "recomp",
+            persona: "constantine", protocolOwner: .constantine, slot: "dinner", goal: "recomp",
             language: "en", overrides: overrides
         )
         XCTAssertEqual(lines, ["Whatever I actually eat", "A second thing"])
@@ -87,7 +87,7 @@ final class MealProtocolGuideTests: XCTestCase {
         )
         let overrides: [String: JSONValue] = [key: .array([.string("Recomp only")])]
         let bulk = MealProtocolGuide.lines(
-            persona: "constantine", slot: "dinner", goal: "bulk",
+            persona: "constantine", protocolOwner: .constantine, slot: "dinner", goal: "bulk",
             language: "en", overrides: overrides
         )
         /* The bulk list is untouched by the recomp edit, and still carries the
@@ -132,7 +132,7 @@ final class MealProtocolGuideTests: XCTestCase {
 
     func testAPersonaWithNoProtocolGetsStructuredPracticalExamples() {
         let sections = MealProtocolGuide.sections(
-            persona: "matthew", slot: "dinner", goal: "recomp",
+            persona: "matthew", protocolOwner: .matthew, slot: "dinner", goal: "recomp",
             language: "en", overrides: nil
         )
         XCTAssertEqual(sections.map(\.title), ["CARBOHYDRATES", "PROTEIN SOURCES", "FATS"])
@@ -141,7 +141,7 @@ final class MealProtocolGuideTests: XCTestCase {
         XCTAssertEqual(sections.last?.foods.first, "Extra virgin olive oil")
         XCTAssertEqual(
             MealProtocolGuide.lines(
-                persona: "matthew", slot: "dinner", goal: "recomp",
+                persona: "matthew", protocolOwner: .matthew, slot: "dinner", goal: "recomp",
                 language: "en", overrides: nil
             ).count,
             15
@@ -150,12 +150,29 @@ final class MealProtocolGuideTests: XCTestCase {
 
     func testGenericSnackGuideOffersFiveQuickPicks() {
         let sections = MealProtocolGuide.sections(
-            persona: "matthew", slot: "snack", goal: "recomp",
+            persona: "matthew", protocolOwner: .matthew, slot: "snack", goal: "recomp",
             language: "en", overrides: nil
         )
         XCTAssertEqual(sections.count, 1)
         XCTAssertEqual(sections.first?.title, "QUICK PICKS")
         XCTAssertEqual(sections.first?.foods.count, 5)
         XCTAssertEqual(sections.first?.foods.prefix(2), ["Banana", "Berries or apple"])
+    }
+
+    func testAStoredPersonaAloneGetsTheGenericListAndKeepsItsSavedOne() {
+        func sections(_ overrides: [String: JSONValue]?) -> [MealProtocolGuide.Section] {
+            MealProtocolGuide.sections(
+                persona: "constantine", protocolOwner: nil, slot: "dinner", goal: "recomp",
+                language: "en", overrides: overrides
+            )
+        }
+        XCTAssertEqual(sections(nil).map(\.title), ["CARBOHYDRATES", "PROTEIN SOURCES", "FATS"])
+        XCTAssertFalse(sections(nil).flatMap(\.foods).contains("150 g chicken breast, cooked"))
+
+        // Lists saved before this rule live under the stored persona and must still be found there.
+        let key = MealProtocolGuide.overrideKey(persona: "constantine", slot: "dinner", goal: "recomp", language: "en")
+        XCTAssertEqual(key, "constantine:dinner:recomp:en")
+        let saved = sections([key: .array([.string("200 g rice"), .string("2 eggs")])])
+        XCTAssertEqual(saved, [MealProtocolGuide.Section(title: nil, foods: ["200 g rice", "2 eggs"])])
     }
 }

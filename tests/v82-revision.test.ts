@@ -16,7 +16,8 @@ import { isProtocolPushupTestWeek } from '../src/lib/focusT25.ts'
  * are never confused again: the fresh maximum set is periodic, not weekly.
  */
 
-const userId = '00000000-0000-4000-8000-000000000001'
+/* The protocol applies only on Constantine's verified account. */
+const userId = '9a0fffbc-bb02-40ac-834a-d4e339b32574'
 const data = (() => {
   const seeded = buildSeedData(userId, 'constantine')
   const settings = seeded.settings!

@@ -260,7 +260,7 @@ private struct TodaysActivitiesPanel: View {
             .history(from: session.data.settings?.addons["watch_activity_history"])
             .last { $0.date == date.apexDateKey }
         return WearableActivityEngine.resolve(
-            persona: session.profile?.persona ?? .constantine,
+            persona: session.profile?.bespokePersona,
             wearable: wearable,
             logs: logs
         )

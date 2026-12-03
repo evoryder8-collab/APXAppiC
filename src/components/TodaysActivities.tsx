@@ -16,6 +16,7 @@ import {
   type ActivityType,
 } from '../lib/activity'
 import { ACCENTS } from '../lib/theme'
+import { bespokePersonaFor } from '../lib/profilePolicy'
 import { GlassCard, GradientButton, Sheet, Stepper } from './ui'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import type { IntroLanguage } from '../lib/introLanguage'
@@ -57,7 +58,9 @@ const PERSONA_DAYS = [
 ]
 
 function presetsFor(profile: Profile): ActivityPreset[] {
-  if (profile.persona === 'constantine') {
+  /* A founder's own work presets belong to that founder's verified account only. */
+  const persona = bespokePersonaFor(profile)
+  if (persona === 'constantine') {
     return [
       { label: '4h gimbal', typeId: 'gimbal-filming', patch: { durationMin: 240 } },
       { label: '2h rig carry', typeId: 'event-rig-carry', patch: { durationMin: 120 } },
@@ -65,7 +68,7 @@ function presetsFor(profile: Profile): ActivityPreset[] {
       { label: '8k steps', typeId: 'incidental-steps', patch: { steps: 8000 } },
     ]
   }
-  if (profile.persona === 'june') {
+  if (persona === 'june') {
     return [
       { label: '2 × 60m massage', typeId: 'massage-session', patch: { quantity: 2, durationMin: 60 } },
       { label: '20m FITR MAX', typeId: 'apex-strength', patch: { durationMin: 20 } },
@@ -73,7 +76,7 @@ function presetsFor(profile: Profile): ActivityPreset[] {
       { label: '6k steps', typeId: 'incidental-steps', patch: { steps: 6000 } },
     ]
   }
-  if (profile.persona === 'matthew') {
+  if (persona === 'matthew') {
     return [
       { label: '60m strength', typeId: 'full-gym', patch: { durationMin: 60 } },
       { label: '25m HIIT', typeId: 'focus-hiit', patch: { durationMin: 25 } },
@@ -332,7 +335,8 @@ export function TodaysActivities({
     [frequentPresets, profile],
   )
   const precise = blocks.length > 0
-  const recommendationOnly = profile.persona === 'constantine' || profile.persona === 'june'
+  const founder = bespokePersonaFor(profile)
+  const recommendationOnly = founder === 'constantine' || founder === 'june'
   const candidateTdee = recommendationOnly ? quickTdee : precise ? estimate.tdee : quickTdee
   const displayTdee = quickTdee == null
     ? null

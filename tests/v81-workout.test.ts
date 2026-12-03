@@ -5,11 +5,13 @@ import { planForDate, programDaysForDate } from '../src/lib/plan.ts'
 import { buildTimeline, estimatedTimelineMinutes, plannedWorkoutDurationBreakdown } from '../src/lib/playerTimeline.ts'
 import { computeEngine } from '../src/lib/rpg.ts'
 
-const userId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+/* A founder's protocol applies only on that founder's verified account. */
+const founderIds = { constantine: '9a0fffbc-bb02-40ac-834a-d4e339b32574', june: 'f1cc8158-0480-47c9-a2f1-bd03890182f9' }
+const userId = founderIds.constantine
 const protocolStart = '2026-07-27'
 
 function withProtocol(persona: 'constantine' | 'june') {
-  const data = buildSeedData(userId, persona)
+  const data = buildSeedData(founderIds[persona], persona)
   assert.ok(data.settings)
   data.settings = {
     ...data.settings,

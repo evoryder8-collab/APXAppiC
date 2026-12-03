@@ -184,7 +184,7 @@ export function isPrimaryDailySupplement(name: string): boolean {
 }
 
 export function simpleActivityProgress(
-  persona: PersonaSlug,
+  persona: PersonaSlug | null,
   goal: Goal,
   steps: number,
   activeCalories: number,

@@ -78,6 +78,12 @@ export function bespokeProtocolFor(profile: ProfilePolicyInput): BespokeProtocol
   return null
 }
 
+/* Every standard account stores the default persona, so a founder's own
+   rules key on this, never on the raw persona. */
+export function bespokePersonaFor(profile: ProfilePolicyInput | null | undefined): PersonaSlug | null {
+  return profile && bespokeProtocolFor(profile) ? profile.persona : null
+}
+
 export function resolveProfilePolicy(profile: ProfilePolicyInput): ResolvedProfilePolicy {
   const bespokeProtocolID = bespokeProtocolFor(profile)
   return bespokeProtocolID

@@ -21,6 +21,14 @@ const OUT = join(HERE, '..', 'APEXTests', 'Fixtures', 'plan-parity.json')
 
 const USER = '11111111-2222-3333-4444-555555555555'
 
+/* A founder's rules run only on that founder's verified account, so each scenario is
+   planned as its founder. The fixture stays keyed to one placeholder account, which
+   the Swift suite swaps for the founder again. */
+const FOUNDER_ID: Partial<Record<PersonaSlug, string>> = {
+  constantine: '9a0fffbc-bb02-40ac-834a-d4e339b32574',
+  june: 'f1cc8158-0480-47c9-a2f1-bd03890182f9',
+}
+
 interface Scenario {
   name: string
   persona: PersonaSlug
@@ -85,18 +93,19 @@ const SCENARIOS: Scenario[] = [
 ]
 
 function build(scenario: Scenario): AppData {
-  const data = buildSeedData(USER, scenario.persona) as AppData
-  data.events = scenario.events ?? []
+  const owner = FOUNDER_ID[scenario.persona] ?? USER
+  const data = buildSeedData(owner, scenario.persona) as AppData
+  data.events = (scenario.events ?? []).map((event) => ({ ...event, user_id: owner }))
   data.deload_marks = (scenario.deloadDates ?? []).map((date, index) => ({
     id: `11111111-0000-4000-8000-00000000d10${index}`,
-    user_id: USER,
+    user_id: owner,
     date,
   }))
   const program = data.programs.find((p) => p.slug === scenario.slug)
   const firstDay = data.program_days.find((d) => d.program_id === program?.id)
   data.workout_sessions = (scenario.completedDates ?? []).map((date, index) => ({
     id: `11111111-0000-4000-8000-000000005e${index}0`,
-    user_id: USER,
+    user_id: owner,
     date,
     program_day_id: firstDay?.id ?? '11111111-0000-4000-8000-00000000d000',
     is_lite: false,
@@ -169,5 +178,8 @@ const cases = SCENARIOS.map((scenario) => {
 })
 
 mkdirSync(dirname(OUT), { recursive: true })
-writeFileSync(OUT, JSON.stringify({ user_id: USER, cases }, null, 2))
+writeFileSync(OUT, Object.values(FOUNDER_ID).reduce(
+  (json, founder) => json.replaceAll(founder, USER),
+  JSON.stringify({ user_id: USER, cases }, null, 2),
+))
 console.log(`wrote ${cases.length} plan scenarios`)

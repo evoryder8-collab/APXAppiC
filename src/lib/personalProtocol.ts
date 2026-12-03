@@ -143,7 +143,7 @@ function levelFromThresholds(value: number, thresholds: [number, number, number,
 }
 
 export function recommendActivityMode(
-  persona: PersonaSlug,
+  persona: PersonaSlug | null,
   input: WatchActivityInput,
   context: ActivityRecommendationContext = {},
 ): ActivityModeRecommendation {

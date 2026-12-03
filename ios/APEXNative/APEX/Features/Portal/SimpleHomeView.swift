@@ -231,7 +231,7 @@ struct SimpleHomeView: View {
 
     private var resolvedActivity: WearableActivityEngine.Resolution {
         WearableActivityEngine.resolve(
-            persona: profile?.persona ?? .constantine,
+            persona: profile?.bespokePersona,
             wearable: wearableActivity,
             logs: activities
         )
@@ -243,7 +243,7 @@ struct SimpleHomeView: View {
         // A cut in any slot of a fat-loss plan is held to the deficit's activity goal.
         let energyGoal = NutritionGoalPolicy.energyGoal(for: profile.goal, settings: session.data.settings)
         let activityProgress = SimpleHomeLogic.activityProgress(
-            persona: profile.persona,
+            persona: profile.bespokePersona,
             goal: energyGoal,
             steps: resolvedActivity.steps,
             activeCalories: resolvedActivity.activeCalories,
@@ -383,7 +383,7 @@ struct SimpleHomeView: View {
                     }
 
                     metrics
-                    if dailyTrainingSessions.count > 1 {
+                    if !dailyTrainingSessions.isEmpty {
                         dailyTrainingList
                     }
                     GroupWorkoutCard()
@@ -1199,7 +1199,7 @@ enum WearableActivityEngine {
     }
 
     static func resolve(
-        persona: Persona,
+        persona: Persona?,
         wearable: WearableActivityRecord?,
         logs: [ActivityLog],
         profile: Profile? = nil,
@@ -1239,7 +1239,7 @@ enum WearableActivityEngine {
         )
     }
 
-    static func suggestedLevel(persona: Persona, steps: Int, activeCalories: Int, exerciseMinutes: Int) -> ActivityLevel {
+    static func suggestedLevel(persona: Persona?, steps: Int, activeCalories: Int, exerciseMinutes: Int) -> ActivityLevel {
         let stepCuts = persona == .june ? [4_000, 7_000, 11_500, 16_000] : [4_000, 7_500, 12_000, 18_000]
         let calorieCuts = persona == .june ? [180, 350, 550, 800] : [250, 500, 750, 1_100]
         let exerciseCuts = [10, 25, 50, 80]

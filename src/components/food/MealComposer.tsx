@@ -36,6 +36,7 @@ import { rankMealHistoryRecommendations } from '../../lib/mealExperience'
 import { timeZoneFromSettings, zonedClock, zonedDateTimeToIso } from '../../lib/mealTiming'
 import { computeTargets, nutritionPlanContext } from '../../lib/nutrition'
 import { ATHLETE_SUPPORT_PROTOCOLS } from '../../lib/personalProtocol'
+import { bespokePersonaFor } from '../../lib/profilePolicy'
 import type { IntroLanguage } from '../../lib/introLanguage'
 import { mealMacroStatus, type MealMacroKind } from '../../lib/mealMacroGuidance'
 import { defaultMealGuideSections } from '../../lib/mealGuide'
@@ -423,19 +424,16 @@ export function MealComposer({
   const protocolKey = data.profile
     ? `${data.profile.persona}:${guideSlot}:${data.profile.goal}:${language}${postWorkoutDinnerActive ? ':post-workout-dinner' : ''}`
     : ''
+  const founder = bespokePersonaFor(data.profile)
+  const founderMeal = founder ? ATHLETE_SUPPORT_PROTOCOLS[founder]?.meals[MEAL_PROTOCOL_INDEX[guideSlot]] : undefined
   const defaultProtocolLines = useMemo(() => {
     if (!data.profile) return []
-    const protocol = ATHLETE_SUPPORT_PROTOCOLS[data.profile.persona]
-    const meal = protocol?.meals[MEAL_PROTOCOL_INDEX[guideSlot]]
-    if (meal) {
-      return meal.foods.map((line) => goalAdjustedProtocolLine(line, data.profile!.persona, data.profile!.goal))
+    if (founderMeal) {
+      return founderMeal.foods.map((line) => goalAdjustedProtocolLine(line, data.profile!.persona, data.profile!.goal))
     }
     return defaultMealGuideSections(guideSlot).flatMap((section) => section.items)
-  }, [data.profile, guideSlot])
-  const genericGuideSections = data.profile
-    && !ATHLETE_SUPPORT_PROTOCOLS[data.profile.persona]?.meals[MEAL_PROTOCOL_INDEX[guideSlot]]
-    ? defaultMealGuideSections(guideSlot)
-    : []
+  }, [data.profile, founderMeal, guideSlot])
+  const genericGuideSections = data.profile && !founderMeal ? defaultMealGuideSections(guideSlot) : []
   const savedProtocolLines = protocolKey ? data.settings?.addons.meal_protocol_overrides?.[protocolKey] : undefined
   const protocolLines = savedProtocolLines ?? defaultProtocolLines.map((line) => translateProtocolLine(line, language))
   const [protocolDraft, setProtocolDraft] = useState<string[]>(protocolLines)
@@ -1035,7 +1033,7 @@ export function MealComposer({
                     value,
                     target,
                     macro,
-                    data.profile?.persona ?? 'matthew',
+                    founder,
                     data.profile?.goal ?? 'maintain',
                   )
                   const warning = status.state === 'high'

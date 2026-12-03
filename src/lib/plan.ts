@@ -22,6 +22,7 @@ import {
 import { activeInductionDayIds, activeTrainingProgramDays, inductionWeek, isInsideInductionWindow } from './trainingInduction.ts'
 import { simpleGuidedProgramSlug } from './simpleMode.ts'
 import { recoveryDayMatchesDate } from './recoveryPlanner.ts'
+import { bespokePersonaFor } from './profilePolicy.ts'
 
 export interface PlannedExercise extends Exercise {
   planned_sets: number
@@ -237,7 +238,7 @@ export function planForDate(
   }
   if (induction && slug === 'main') badges.push('Personal main phase: progress only from clean logged sets')
 
-  const persona = data.profile?.persona ?? 'constantine'
+  const persona = bespokePersonaFor(data.profile)
   const protocol = data.settings?.addons.training_protocol
   const protocolStart = protocol?.start_date ?? date
   const protocolWeek = trainingProtocolWeek(protocolStart, date)

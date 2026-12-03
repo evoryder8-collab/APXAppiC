@@ -25,14 +25,14 @@ enum NutritionRecordedActivity {
         date: String
     ) -> WearableActivityEngine.Resolution {
         guard let profile else {
-            return WearableActivityEngine.resolve(persona: .constantine, wearable: nil, logs: [])
+            return WearableActivityEngine.resolve(persona: nil, wearable: nil, logs: [])
         }
         let wearable = settings?.userID == profile.userID
             ? WearableActivityRecord.history(from: settings?.addons["watch_activity_history"])
                 .last { $0.date == date }
             : nil
         return WearableActivityEngine.resolve(
-            persona: profile.persona,
+            persona: profile.bespokePersona,
             wearable: wearable,
             logs: logs.filter { $0.userID == profile.userID && $0.date == date },
             profile: profile,

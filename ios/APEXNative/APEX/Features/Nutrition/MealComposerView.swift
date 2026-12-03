@@ -453,6 +453,7 @@ struct MealComposerView: View {
     private var guideSections: [MealProtocolGuide.Section] {
         MealProtocolGuide.sections(
             persona: guidePersona,
+            protocolOwner: session.data.profile?.bespokePersona,
             slot: draft.mealSlot,
             goal: guideGoal,
             language: language.language.rawValue,

@@ -64,23 +64,42 @@ final class TrainingPlanParityTests: XCTestCase {
         let notes: String
     }
 
-    private static let fixture: Fixture = {
+    private static let founders: [String: (id: String, protocolID: ProfileIntegrityPolicy.ProtocolID)] = [
+        "constantine": ("9a0fffbc-bb02-40ac-834a-d4e339b32574", .constantineV85),
+        "june": ("f1cc8158-0480-47c9-a2f1-bd03890182f9", .juneV84),
+    ]
+
+    private static func decodeFixture(ownedBy founder: String? = nil) -> Fixture {
         guard let url = Bundle(for: TrainingPlanParityTests.self)
             .url(forResource: "plan-parity", withExtension: "json"),
-            let data = try? Data(contentsOf: url) else {
+            var json = try? String(contentsOf: url, encoding: .utf8) else {
             fatalError("plan-parity.json missing from test bundle")
         }
-        return try! JSONDecoder().decode(Fixture.self, from: data)
-    }()
+        if let id = founder.flatMap({ founders[$0]?.id }) {
+            json = json.replacingOccurrences(of: fixture.user_id.uuidString.lowercased(), with: id)
+        }
+        return try! JSONDecoder().decode(Fixture.self, from: Data(json.utf8))
+    }
+
+    /// As generated: every row belongs to one placeholder account, which is a standard account.
+    private static let fixture = decodeFixture()
+
+    /* A founder's rules apply only on that founder's verified account, so each scenario is
+       replayed as the founder it was written for. */
+    private static let founderScenarios: [(testCase: Case, owner: UUID)] = founders.keys.sorted().flatMap { persona in
+        let owned = decodeFixture(ownedBy: persona)
+        return owned.cases.filter { $0.input.persona == persona }.map { ($0, owned.user_id) }
+    }
 
     private func dashboard(_ input: Input, userID: UUID) -> DashboardData {
+        let founder = Self.founders[input.persona].flatMap { UUID(uuidString: $0.id) == userID ? $0 : nil }
         var data = DashboardData()
         data.profile = Profile(
             id: userID,
             userID: userID,
             persona: Persona(rawValue: input.persona) ?? .constantine,
-            profileKind: .standard,
-            bespokeProtocolID: nil,
+            profileKind: founder == nil ? .standard : .bespoke,
+            bespokeProtocolID: founder?.protocolID,
             displayName: input.persona,
             sex: "male",
             weightKG: 70,
@@ -126,11 +145,11 @@ final class TrainingPlanParityTests: XCTestCase {
     }
 
     func testEveryScenarioMatchesTheWebPlanner() {
-        let fixture = Self.fixture
-        XCTAssertFalse(fixture.cases.isEmpty, "no plan scenarios were generated")
+        XCTAssertFalse(Self.fixture.cases.isEmpty, "no plan scenarios were generated")
+        XCTAssertEqual(Self.founderScenarios.count, Self.fixture.cases.count, "a scenario has no verified owner")
 
-        for testCase in fixture.cases {
-            let data = dashboard(testCase.input, userID: fixture.user_id)
+        for (testCase, owner) in Self.founderScenarios {
+            let data = dashboard(testCase.input, userID: owner)
             let plan = TrainingPlanEngine.plan(
                 data,
                 slug: testCase.input.slug,
@@ -180,13 +199,43 @@ final class TrainingPlanParityTests: XCTestCase {
         XCTAssertEqual(FocusT25.protocolWeek(start: "2026-01-05", date: "2025-12-01"), 1)
     }
 
+    func testAStandardAccountOnTheSameProgrammeGetsNoFounderRules() throws {
+        let founderOnly = ["V8", "benchmark", "Scheduled deload", "opening-week", "Partner-sync", "Speed 1.0", "Focus T25"]
+        let scenarios = Self.fixture.cases.filter { $0.input.slug == "main" }
+        XCTAssertFalse(scenarios.isEmpty)
+
+        for testCase in scenarios {
+            let input = testCase.input
+            let data = dashboard(input, userID: Self.fixture.user_id)
+            let plan = TrainingPlanEngine.plan(data, slug: "main", date: input.date, lite: input.lite)
+            let day = try XCTUnwrap(plan.programDay, testCase.name)
+
+            XCTAssertEqual(
+                plan.badges.filter { badge in founderOnly.contains { badge.localizedCaseInsensitiveContains($0) } },
+                [], "\(testCase.name): founder badges"
+            )
+            XCTAssertFalse(
+                TrainingPlanEngine.isScheduledDeload(data, programID: day.programID, date: input.date),
+                "\(testCase.name): a founder's deload calendar"
+            )
+            // With nothing of the account's own bending the day, the plan is the stored rows.
+            guard !input.lite, input.events.isEmpty, input.deload_marks.isEmpty, input.workout_sessions.isEmpty
+            else { continue }
+            let stored = input.exercises
+                .filter { $0.programDayID == day.id && !$0.isLite }
+                .sorted { $0.sortOrder < $1.sortOrder }
+            XCTAssertEqual(plan.exercises.map(\.name), stored.map(\.name), "\(testCase.name): exercises")
+            XCTAssertEqual(plan.exercises.map(\.plannedSets), stored.map(\.sets), "\(testCase.name): sets")
+        }
+    }
+
     func testBespokePlanBadgeReflectsAccountProtocolVersion() throws {
-        let testCase = try XCTUnwrap(Self.fixture.cases.first {
-            $0.input.persona == "constantine" && $0.input.slug == "main"
+        let (testCase, owner) = try XCTUnwrap(Self.founderScenarios.first {
+            $0.testCase.input.persona == "constantine" && $0.testCase.input.slug == "main"
         })
 
         func badges(version: Double) throws -> [String] {
-            var data = dashboard(testCase.input, userID: Self.fixture.user_id)
+            var data = dashboard(testCase.input, userID: owner)
             var settings = try XCTUnwrap(data.settings)
             settings.addons["training_protocol"] = .object([
                 "start_date": .string("2026-07-27"),

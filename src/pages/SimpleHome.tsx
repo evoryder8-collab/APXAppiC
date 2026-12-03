@@ -55,6 +55,7 @@ import { isFocusT25Name } from '../lib/focusT25'
 import { calendarDayState, loadActiveDate, rememberActiveDate } from '../lib/activeDate'
 import { activityLogsForOwnerDate, resolveDailyBurnedEnergy } from '../lib/activity'
 import { recommendActivityMode } from '../lib/personalProtocol'
+import { bespokePersonaFor } from '../lib/profilePolicy'
 import { NutritionGoalPresetPicker } from '../components/nutrition/NutritionGoalPresetPicker'
 import { NutritionTargetStatus } from '../components/nutrition/NutritionTargetStatus'
 import { publishableNutritionPrescription } from '../lib/nutritionTargetPresentation'
@@ -188,7 +189,7 @@ export function SimpleHome() {
     selectedWearableActivity?.exercise_minutes ?? 0,
     selectedActivityLogs.reduce((sum, log) => sum + Math.max(0, log.duration_min ?? 0), 0),
   )
-  const activityLevel = recommendActivityMode(profile?.persona ?? 'constantine', {
+  const activityLevel = recommendActivityMode(bespokePersonaFor(profile), {
     steps: selectedWearableActivity?.steps ?? 0,
     activeCalories: burnedKcal,
     exerciseMinutes: resolvedExerciseMinutes,
@@ -466,7 +467,7 @@ export function SimpleHome() {
     }
   }
   const activityProgress = simpleActivityProgress(
-    profile.persona,
+    bespokePersonaFor(profile),
     profile.goal,
     selectedWearableActivity?.steps ?? 0,
     burnedKcal,
@@ -1196,7 +1197,7 @@ export function SimpleHome() {
                   />
                   <SimpleMetric icon={<DumbbellIcon className="h-4 w-4" />} value={workoutDone ? t('Done') : dailyTrainingSessions.length > 1 ? `${dailyTrainingSessions.filter((item) => item.completedSessionID).length}/${dailyTrainingSessions.length}` : hasWorkout ? `${fullWorkoutMinutes}m` : t('Rest')} label={t('Training')} done={workoutDone} onClick={() => setQuickPanel('training')} ariaLabel={t('Preview training')} />
                 </div>
-                {dailyTrainingSessions.length > 1 && dailyTrainingList}
+                {dailyTrainingSessions.length > 0 && dailyTrainingList}
               </div>
             ) : blockId === 'activity' ? (
               <div className="space-y-3" data-simple-local-gesture>

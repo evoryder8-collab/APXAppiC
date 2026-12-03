@@ -189,7 +189,7 @@ enum SimpleHomeLogic {
     }
 
     static func activityProgress(
-        persona: Persona,
+        persona: Persona?,
         goal: Goal,
         steps: Int,
         activeCalories: Int,

@@ -6,7 +6,8 @@ final class AvatarScoreInputTests: XCTestCase {
     private let owner = UUID(uuidString: "11111111-2222-4333-8444-555555555555")!
     private let dayID = UUID(uuidString: "22222222-3333-4444-8555-666666666666")!
 
-    private func dashboard(dayType: String = "legs_a", baseline: String = "2026-10-01") -> DashboardData {
+    private func dashboard(dayType: String = "legs_a", baseline: String = "2026-10-01", owner: UUID? = nil) -> DashboardData {
+        let owner = owner ?? self.owner
         var data = APEXDebugFixture.dashboard(userID: owner)
         data.profile?.baselineDate = baseline
         data.programDays = [ProgramDay(id: dayID, userID: owner, programID: UUID(), weekday: 1, name: "Day",
@@ -21,8 +22,9 @@ final class AvatarScoreInputTests: XCTestCase {
         return data
     }
 
-    private func workout(date: String = "2026-10-05", completedAt: String = "2026-10-05T09:00:00Z") -> WorkoutSession {
-        WorkoutSession(id: UUID(), userID: owner, date: date, programDayID: dayID, isLite: false,
+    private func workout(date: String = "2026-10-05", completedAt: String = "2026-10-05T09:00:00Z",
+                         owner: UUID? = nil) -> WorkoutSession {
+        WorkoutSession(id: UUID(), userID: owner ?? self.owner, date: date, programDayID: dayID, isLite: false,
                        isDeload: false, isEventRecovery: false, completed: true, qualityScore: 1,
                        startedAt: "\(date)T08:00:00Z", completedAt: completedAt, notes: "Completed in tracked mode")
     }
@@ -238,20 +240,30 @@ final class AvatarScoreInputTests: XCTestCase {
         XCTAssertEqual(two.snapshots.last?.joint, one.snapshots.last?.joint)
     }
 
-    func testWorkoutInAScheduledDeloadWeekEarnsTheDeloadCredit() throws {
-        var data = dashboard(dayType: "push")
-        let main = try XCTUnwrap(data.programs.first { $0.slug == "main" })
-        data.programDays = [ProgramDay(id: dayID, userID: owner, programID: main.id, weekday: 1, name: "Day",
-                                       dayType: "push", estimatedMinutes: 45, warmupNote: "", sortOrder: 0)]
-        data.settings?.addons["training_protocol"] = .object(["start_date": .string("2026-09-07")])
-        data.workoutSessions = [workout(date: "2026-09-30", completedAt: "2026-09-30T09:00:00Z"),
-                                workout(date: "2026-10-07", completedAt: "2026-10-07T09:00:00Z")]
-        let input = try XCTUnwrap(FitnessBrainService.engineInput(from: data))
-        XCTAssertEqual(input.workoutSessions.map(\.isDeload), [true, false])
+    /// The scheduled deload weeks belong to Constantine's and June's protocol, so only their
+    /// own verified accounts earn the credit; every other account stores a persona too.
+    func testWorkoutInAScheduledDeloadWeekEarnsTheDeloadCreditOnAFoundersAccountOnly() throws {
+        func deloads(owner: UUID, protocolID: ProfileIntegrityPolicy.ProtocolID?) throws -> [Bool] {
+            var data = dashboard(dayType: "push", owner: owner)
+            data.profile?.profileKind = protocolID == nil ? .standard : .bespoke
+            data.profile?.bespokeProtocolID = protocolID
+            let main = try XCTUnwrap(data.programs.first { $0.slug == "main" })
+            data.programDays = [ProgramDay(id: dayID, userID: owner, programID: main.id, weekday: 1, name: "Day",
+                                           dayType: "push", estimatedMinutes: 45, warmupNote: "", sortOrder: 0)]
+            data.settings?.addons["training_protocol"] = .object(["start_date": .string("2026-09-07")])
+            data.workoutSessions = [workout(date: "2026-09-30", completedAt: "2026-09-30T09:00:00Z", owner: owner),
+                                    workout(date: "2026-10-07", completedAt: "2026-10-07T09:00:00Z", owner: owner)]
+            return try XCTUnwrap(FitnessBrainService.engineInput(from: data)).workoutSessions.map(\.isDeload)
+        }
+        let constantine = try XCTUnwrap(UUID(uuidString: "9a0fffbc-bb02-40ac-834a-d4e339b32574"))
+        XCTAssertEqual(try deloads(owner: constantine, protocolID: .constantineV85), [true, false])
+        XCTAssertEqual(try deloads(owner: owner, protocolID: nil), [false, false])
     }
 
+    /// A sandbox session is never a founder's account, so this holds the standard side of the
+    /// rule where a workout is saved: a founder's deload week does not flag anyone else's receipt.
     @MainActor
-    func testWorkoutSavedInAScheduledDeloadWeekIsFlaggedAsADeload() async throws {
+    func testAStandardAccountsSavedWorkoutIgnoresAFoundersDeloadWeek() async throws {
         let app = AppSession(developerSandboxRole: .coach)
         let operation = try XCTUnwrap(app.accountOperationLease())
         var data = APEXDebugFixture.dashboard(userID: operation.ownerID)
@@ -271,9 +283,9 @@ final class AvatarScoreInputTests: XCTestCase {
                 finishedAt: start.addingTimeInterval(2_700), completionDate: date, operation: operation)
             return try XCTUnwrap(app.data.workoutSessions.first { $0.id == id })
         }
-        let deloadWeek = try await saved(on: "2026-09-30")
+        let founderDeloadWeek = try await saved(on: "2026-09-30")
         let trainingWeek = try await saved(on: "2026-10-07")
-        XCTAssertTrue(deloadWeek.isDeload)
+        XCTAssertFalse(founderDeloadWeek.isDeload)
         XCTAssertFalse(trainingWeek.isDeload)
     }
 

@@ -3,6 +3,7 @@ import { ACCENTS } from '../lib/theme'
 import type { AppData, Profile, Settings, WatchActivityCheckin as WatchEntry } from '../lib/types'
 import { PAL_LABELS } from '../lib/activity'
 import { normalizeWatchActivityHistory, recommendActivityMode } from '../lib/personalProtocol'
+import { bespokePersonaFor } from '../lib/profilePolicy'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 
 interface Props {
@@ -67,7 +68,7 @@ export function WatchActivityCheckin({
     .filter((entry) => entry.type_id === 'gimbal-filming')
     .reduce((sum, entry) => sum + Math.max(0, Number(entry.duration_min) || 0), 0)
 
-  const recommendation = recommendActivityMode(profile.persona, {
+  const recommendation = recommendActivityMode(bespokePersonaFor(profile), {
     steps: cleanNumber(steps),
     activeCalories: cleanNumber(calories),
     exerciseMinutes: cleanNumber(minutes),

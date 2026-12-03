@@ -219,6 +219,55 @@ final class ProfileIntegrityTests: XCTestCase {
         XCTAssertTrue(upload.contains("catch {\n                try requireCurrentAccountOperation(operation)"))
     }
 
+    func testAStoredPersonaIsAFounderOnlyOnThatFoundersVerifiedAccount() {
+        XCTAssertNil(profile(persona: .constantine).bespokePersona)
+        XCTAssertNil(profile(persona: .june).bespokePersona)
+        XCTAssertNil(profile(persona: .june, kind: .bespoke, protocolID: .juneV84).bespokePersona)
+
+        let june = profile(
+            userID: UUID(uuidString: "f1cc8158-0480-47c9-a2f1-bd03890182f9")!,
+            persona: .june, kind: .bespoke, protocolID: .juneV84
+        )
+        XCTAssertEqual(june.bespokePersona, .june)
+    }
+
+    func testAStoredJunePersonaDoesNotUnlockJunesActivityThresholds() {
+        let day = "2026-12-03"
+        // 7,200 steps with no energy figure: Moderate on June's own cut-offs, Light on everyone else's.
+        func level(_ profile: Profile) -> ActivityLevel {
+            let settings = UserSettings(
+                userID: profile.userID, voiceOn: false, ticksOn: false, notificationsOn: false, guardianFactor: 1,
+                addons: ["watch_activity_history": .array([WearableActivityRecord(
+                    date: day, steps: 7_200, activeCalories: 0, exerciseMinutes: 0,
+                    source: "apple_health", updatedAt: "\(day)T20:00:00Z"
+                ).jsonValue])]
+            )
+            return NutritionRecordedActivity.resolve(profile: profile, settings: settings, logs: [], date: day).level
+        }
+        let june = profile(
+            userID: UUID(uuidString: "f1cc8158-0480-47c9-a2f1-bd03890182f9")!,
+            persona: .june, kind: .bespoke, protocolID: .juneV84
+        )
+
+        XCTAssertEqual(level(profile(persona: .june)), .light)
+        XCTAssertEqual(level(june), .moderate)
+    }
+
+    func testScreensHandFounderRulesTheVerifiedPersona() throws {
+        let features = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("APEX/Features")
+        func source(_ file: String) throws -> String {
+            try String(contentsOf: features.appendingPathComponent(file), encoding: .utf8)
+        }
+        for file in ["Portal/SimpleHomeView.swift", "Nutrition/NutritionView.swift", "Nutrition/NutritionParityViews.swift"] {
+            let text = try source(file)
+            XCTAssertFalse(text.contains("persona: profile.persona"), file)
+            XCTAssertFalse(text.contains("?.persona ?? .constantine"), file)
+        }
+        XCTAssertTrue(try source("Nutrition/MealComposerView.swift")
+            .contains("protocolOwner: session.data.profile?.bespokePersona"))
+    }
+
     private func profile(
         userID: UUID = UUID(),
         persona: Persona = .constantine,
@@ -239,5 +288,156 @@ final class ProfileIntegrityTests: XCTestCase {
             seedVersion: 1, calibrationK: 1, calibrationHistory: [],
             updatedAt: "2026-01-01T00:00:00Z"
         )
+    }
+}
+
+/// A standard account that skipped the plan builder and had its plan stored for it: the default
+/// persona, one `main` programme, and guided strength days that each carry their own date.
+final class StandardAccountPlanTests: XCTestCase {
+    private let owner = UUID(uuidString: "3c5d1a70-6b1e-4f0a-9d2e-7a41c0e5b9f2")!
+    private let programID = UUID()
+    private let fridayID = UUID()
+    private let tuesdayID = UUID()
+    private let friday = "2026-12-04"
+    private let tuesday = "2026-12-08"
+
+    private func data(sessions: [WorkoutSession] = []) -> DashboardData {
+        func day(_ id: UUID, _ name: String, on date: String, order: Int) -> ProgramDay {
+            ProgramDay(
+                id: id, userID: owner, programID: programID, weekday: APEXDateMath.isoWeekday(date),
+                name: name, dayType: "strength", estimatedMinutes: 25, warmupNote: "", sortOrder: order,
+                sessionMode: WorkoutSessionMode.guided.rawValue, scheduledDate: date
+            )
+        }
+        func circle(_ dayID: UUID, _ rows: [(name: String, movement: String, sets: Int, reps: ClosedRange<Int>)]) -> [Exercise] {
+            let group = UUID()
+            return rows.enumerated().map { index, row in
+                Exercise(
+                    id: UUID(), userID: owner, programDayID: dayID, name: row.name, movementID: row.movement,
+                    workGroupID: group, workGroupPosition: index + 1, sets: row.sets,
+                    repMin: row.reps.lowerBound, repMax: row.reps.upperBound, repUnit: "reps", perSide: false,
+                    restSeconds: 60, tempoUp: 1, tempoDown: 2, tempoPause: 0, tempoNote: "",
+                    notes: "Morning circle · move \(index + 1) of \(rows.count)", incrementKG: 0,
+                    isLite: false, optional: false, sortOrder: index + 1
+                )
+            }
+        }
+
+        var data = DashboardData()
+        data.profile = Profile(
+            id: owner, userID: owner, persona: .constantine, profileKind: .standard, bespokeProtocolID: nil,
+            displayName: "Standard athlete", sex: "male", weightKG: 78, bodyFatPercent: nil,
+            bodyFatSource: nil, bodyFatMeasuredAt: nil, customBMR: nil, heightCM: 180, birthdate: "1994-01-01",
+            activityLevel: .moderate, goal: .maintain,
+            targetKcal: nil, targetProteinG: nil, targetFatG: nil, targetCarbsG: nil,
+            trainingTime: "07:00", baselineDate: "2026-12-01", profileNote: "",
+            seedVersion: 1, calibrationK: 1, calibrationHistory: [], updatedAt: "2026-12-01T00:00:00Z"
+        )
+        data.settings = UserSettings(
+            userID: owner, voiceOn: false, ticksOn: false, notificationsOn: false, guardianFactor: 1,
+            addons: [TrainingInduction.skippedMarkerKey: .bool(true)]
+        )
+        data.programs = [Program(id: programID, userID: owner, slug: "main", name: "Official plan", description: "")]
+        data.programDays = [
+            day(fridayID, "AM · Day 3 · Push-Ups, Squats & Curls", on: friday, order: 3),
+            day(tuesdayID, "Day 5 · Close-Grip Push-Ups, Lunges & Hammer Curls", on: tuesday, order: 5),
+        ]
+        data.exercises = circle(fridayID, [
+            ("Push-Up", "push_up", 4, 12...12),
+            ("Bodyweight Squat", "bodyweight_squat", 4, 12...12),
+            ("Dumbbell Curl", "dumbbell_curl", 4, 12...12),
+            ("Band Pull-Apart", "band_pull_apart", 3, 15...20),
+        ]) + circle(tuesdayID, [
+            ("Close-Grip Push-Up", "close_grip_push_up", 4, 12...12),
+            ("Forward Lunge", "forward_lunge", 4, 12...12),
+            ("Hammer Curl", "hammer_curl", 4, 12...12),
+            ("Band Face Pull", "band_face_pull", 3, 15...20),
+        ])
+        data.workoutSessions = sessions
+        return data
+    }
+
+    private func todaysSessions(_ data: DashboardData, on date: String) -> [SimpleHomeLogic.DailyGuidedSession] {
+        let schedule = SimpleHomeLogic.trainingSchedule(
+            in: data, on: date, coachManaged: false, followsCoach: false, includeCustom: true
+        )
+        return SimpleHomeLogic.dailyGuidedSessions(
+            plans: schedule.plans(in: data, on: date, lite: false),
+            sessions: data.workoutSessions, ownerID: owner, date: date
+        )
+    }
+
+    func testThePlanIsTheStoredSessionOnItsOwnDateAndNothingElse() throws {
+        let data = data()
+        func plans(on date: String) -> [PlannedDay] {
+            TrainingPlanEngine.programDays(data, slug: "main", date: date, lite: false)
+        }
+        XCTAssertEqual(plans(on: friday).count, 1)
+        let plan = try XCTUnwrap(plans(on: friday).first)
+
+        XCTAssertEqual(plan.programDay?.id, fridayID)
+        XCTAssertEqual(plan.badges, [])
+        XCTAssertFalse(plan.isDeload)
+        XCTAssertEqual(plan.exercises.map(\.name), ["Push-Up", "Bodyweight Squat", "Dumbbell Curl", "Band Pull-Apart"])
+        XCTAssertEqual(plan.exercises.map(\.plannedSets), [4, 4, 4, 3])
+        XCTAssertEqual(plan.exercises.map { [$0.exercise.repMin, $0.exercise.repMax] }, [[12, 12], [12, 12], [12, 12], [15, 20]])
+        XCTAssertEqual(plan.exercises.map(\.exercise.workGroupPosition), [1, 2, 3, 4])
+        XCTAssertEqual(Set(plan.exercises.map(\.exercise.workGroupID)).count, 1)
+        XCTAssertTrue(plan.exercises.allSatisfy {
+            $0.exercise.restSeconds == 60 && !$0.swapped && $0.exercise.notes.hasPrefix("Morning circle · ")
+        })
+
+        // A dated day is not a weekly one: the next Friday and the days around it stay empty.
+        for other in ["2026-12-03", "2026-12-05", "2026-12-11"] {
+            XCTAssertTrue(plans(on: other).isEmpty, other)
+        }
+    }
+
+    func testATuesdaySessionKeepsItsOwnExercisesInsteadOfAFoundersBenchmark() throws {
+        let plan = try XCTUnwrap(TrainingPlanEngine.programDays(data(), slug: "main", date: tuesday, lite: false).first)
+
+        XCTAssertEqual(plan.badges, [])
+        XCTAssertEqual(plan.exercises.map(\.name), ["Close-Grip Push-Up", "Forward Lunge", "Hammer Curl", "Band Face Pull"])
+        XCTAssertEqual(plan.exercises.map(\.plannedSets), [4, 4, 4, 3])
+        XCTAssertFalse(plan.exercises.contains(where: \.swapped))
+    }
+
+    func testTheHomeScreenOffersThatOneSessionToStart() {
+        let sessions = todaysSessions(data(), on: friday)
+
+        XCTAssertEqual(sessions.map(\.id), [fridayID])
+        XCTAssertEqual(sessions.first?.statusLabel, "Start")
+    }
+
+    func testACompletedSessionWithNoLoggedSetsCountsAsDone() {
+        let finished = WorkoutSession(
+            id: UUID(), userID: owner, date: friday, programDayID: fridayID, isLite: false, isDeload: false,
+            isEventRecovery: false, completed: true, qualityScore: 1, startedAt: nil, completedAt: nil, notes: ""
+        )
+        let data = data(sessions: [finished])
+        XCTAssertTrue(data.workoutLogs.isEmpty)
+
+        let calendar = TrainingCalendarDay.resolve(data, slug: "main", date: friday, today: friday)
+        XCTAssertEqual(calendar.state, .completed)
+        XCTAssertEqual(calendar.sessionID, finished.id)
+
+        let sessions = todaysSessions(data, on: friday)
+        XCTAssertEqual(sessions.map(\.completedSessionID), [finished.id])
+        XCTAssertEqual(sessions.first?.statusLabel, "Completed")
+    }
+
+    @MainActor
+    func testEveryMoveInThePlanHasBothOfItsPhotographs() throws {
+        var press = try XCTUnwrap(data().exercises.first)
+        press.name = "Incline-Bench Overhead Press"
+        press.movementID = "dumbbell_overhead_press"
+
+        for row in data().exercises + [press] {
+            guard case let .pair(id, _)? = GuidedArtwork.movement(row) else { return XCTFail(row.name) }
+            XCTAssertEqual(id, row.movementID)
+            for stem in [id + "-1", id + "-2"] {
+                XCTAssertNotNil(GuidedArtwork.image(stem)?.cgImage, stem)
+            }
+        }
     }
 }

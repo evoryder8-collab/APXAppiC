@@ -258,8 +258,8 @@ enum TrainingPlanEngine {
     /// A day inside a scheduled deload week of the main protocol. The plan, the saved
     /// receipt and the Avatar all read this one rule.
     static func isScheduledDeload(_ data: DashboardData, programID: UUID, date: String) -> Bool {
-        let persona = data.profile?.persona.rawValue ?? "constantine"
-        guard persona == "constantine" || persona == "june",
+        let persona = data.profile?.bespokePersona
+        guard persona == .constantine || persona == .june,
               data.programs.first(where: { $0.id == programID })?.slug == "main",
               let start = data.settings?.addons["training_protocol"]?.objectValue?["start_date"]?.stringValue
         else { return false }
@@ -349,7 +349,7 @@ enum TrainingPlanEngine {
             badges.append("Personal main phase: progress only from clean logged sets")
         }
 
-        let persona = data.profile?.persona.rawValue ?? "constantine"
+        let persona = data.profile?.bespokePersona?.rawValue
         let protocolMetadata = data.settings?.addons["training_protocol"]?.objectValue
         let protocolStart = protocolMetadata?["start_date"]?.stringValue ?? date
         let protocolWeek = FocusT25.protocolWeek(start: protocolStart, date: date)
@@ -360,7 +360,7 @@ enum TrainingPlanEngine {
         var warmup = programDay.warmupNote
         var warmupDuration = (!warmup.isEmpty && warmup.range(of: "^no loaded warm-up", options: [.regularExpression, .caseInsensitive]) == nil) ? 180 : 0
 
-        if bespoke {
+        if bespoke, let persona {
             exercises = exercises.flatMap { row -> [PlannedExercise] in
                 guard FocusT25.isFocusName(row.name) else { return [row] }
                 guard let prescription = FocusT25.resolve(persona: persona, weekday: weekday, week: protocolWeek) else { return [] }

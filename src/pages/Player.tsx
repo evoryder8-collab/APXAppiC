@@ -47,6 +47,7 @@ import {
   postWorkoutMealTargetFor,
   powderGramsForProtein,
 } from '../lib/personalProtocol'
+import { bespokePersonaFor } from '../lib/profilePolicy'
 import {
   automaticWearableLinks,
   explicitWearableLink,
@@ -1299,7 +1300,7 @@ function PostWorkoutRecoveryPrompt({ completedAt, date }: { completedAt: string;
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
-  const persona = data.profile?.persona
+  const persona = bespokePersonaFor(data.profile)
   const day = new Date(`${date}T12:00:00`)
   const weekday = day.getDay() === 0 ? 7 : day.getDay()
   const mealTarget = persona ? postWorkoutMealTargetFor(persona, weekday) : null

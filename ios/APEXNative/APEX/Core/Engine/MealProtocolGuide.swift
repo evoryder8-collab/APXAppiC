@@ -183,6 +183,7 @@ enum MealProtocolGuide {
     /// protocol adjusted for the goal they are on.
     static func lines(
         persona: String,
+        protocolOwner: Persona?,
         slot: String,
         goal: String,
         language: String,
@@ -190,6 +191,7 @@ enum MealProtocolGuide {
     ) -> [String] {
         sections(
             persona: persona,
+            protocolOwner: protocolOwner,
             slot: slot,
             goal: goal,
             language: language,
@@ -200,8 +202,11 @@ enum MealProtocolGuide {
     /// Grouped inspiration for a standard account, while bespoke or edited
     /// protocols stay a single user-owned list. These are examples only; the
     /// live target and selected package label still decide quantities.
+    /// `persona` only names where a saved list is stored, and every account
+    /// stores one; a founder's own list needs `protocolOwner`.
     static func sections(
         persona: String,
+        protocolOwner: Persona?,
         slot: String,
         goal: String,
         language: String,
@@ -211,12 +216,13 @@ enum MealProtocolGuide {
         if let saved = overrides?[key]?.arrayValue?.compactMap(\.stringValue), !saved.isEmpty {
             return [Section(title: nil, foods: saved)]
         }
-        if let index = slotIndex[slot],
-           let meals = protocols[persona],
+        if let owner = protocolOwner?.rawValue,
+           let index = slotIndex[slot],
+           let meals = protocols[owner],
            index < meals.count {
             return [Section(
                 title: nil,
-                foods: meals[index].foods.map { goalAdjusted($0, persona: persona, goal: goal) }
+                foods: meals[index].foods.map { goalAdjusted($0, persona: owner, goal: goal) }
             )]
         }
         return slot == "snack" ? snackSections : mainMealSections

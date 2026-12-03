@@ -11,7 +11,7 @@ export interface MealMacroStatus {
   upperGuide: number
 }
 
-function upperMultiplier(persona: PersonaSlug, goal: Goal, macro: MealMacroKind): number {
+function upperMultiplier(persona: PersonaSlug | null, goal: Goal, macro: MealMacroKind): number {
   if (persona === 'constantine' && goal === 'recomp') {
     return macro === 'protein' ? 1.4 : 1.15
   }
@@ -33,7 +33,7 @@ export function mealMacroStatus(
   value: number,
   target: number,
   macro: MealMacroKind,
-  persona: PersonaSlug,
+  persona: PersonaSlug | null,
   goal: Goal,
 ): MealMacroStatus {
   const safeTarget = Math.max(1, target)
