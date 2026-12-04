@@ -3185,3 +3185,13 @@ A standard account could display a founder's face and name in Settings because t
 **Cause.** `pg_ctl start` failed with `FATAL: postmaster became multithreaded during startup` and the hint to set `LC_ALL`. On macOS the server refuses to start when the shell sets no locale. Terminal sets `LANG`; shells launched by an app do not, so the tests failed whenever an agent ran them.
 **Fix.** Both tests start the throwaway server with `LC_ALL=C` (`postgresStart` in the test file). `initdb` already ran with `--no-locale`, so the database itself is unchanged.
 **Checks.** With `LANG` and `LC_ALL` unset: the file passes 10 of 10, and both migrations now really run against a database. Whole suite: 1104 tests, 1104 pass. `tsc --noEmit` passes.
+
+## 2026-12-04 · Two month-old supplement ticks stayed listed under "Sync issues" although the server held them (build 435)
+
+**Symptom.** The cloud icon showed two "App change" notices from 2 and 5 November: `duplicate key value violates unique constraint "supplement_logs_pkey"`, with "The server already has this change."
+**Checked first.** The phone's `failed-outbox.json` holds two `supplement_logs` upserts. The server has both rows with the same id, day, supplement and time. Nothing was lost.
+**Cause.** Two sync passes sent the same upsert at the same moment. `ON CONFLICT (user_id, date, supplement_id)` does not cover the primary key, so the second insert failed on `supplement_logs_pkey`. The one-writer-per-account gate (`OfflineQueueDrainGate`, `1b291846`, 6 November) ended overlapping passes; there is no later notice of this kind. The notices stayed because `OfflineFailureReconciler` cleared proven duplicates only for health metrics and meals.
+**Fix.** `OfflineFailureReconciler.disposition` clears a failed `supplement_logs` upsert with a duplicate-key reason when the freshly loaded dashboard holds a row with the same id, owner, day and supplement. `checked_at` is not compared: the server returns the same instant in another text format. A tick the server does not hold stays listed.
+**Checks.** New `testReconciliationClearsASupplementTickTheServerAlreadyHolds` failed first (resolved 0, remaining 2). iPhone suite: 1314 tests, 0 failures.
+**Left.** The website has no failed-change list and was not changed. Other tables' duplicate notices still stay listed until someone proves them the same way.
+- Archive `build/FITR-MAX-1.0.1-435.xcarchive`, built from this commit's tree: iPhone, Watch and complication are 1.0.1 (435), and `codesign --verify --deep --strict` passed. Not uploaded from this session.

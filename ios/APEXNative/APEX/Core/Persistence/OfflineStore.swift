@@ -317,6 +317,19 @@ private enum OfflineFailureReconciler {
         }
 
         if operation.kind == .upsert,
+           operation.table == "supplement_logs",
+           category == .duplicate,
+           let payloadData = operation.payload,
+           let failedLog = try? JSONDecoder().decode(SupplementLog.self, from: payloadData),
+           // The server returns `checked_at` in its own format, so the row is matched on what it records.
+           dashboard.supplementLogs.contains(where: {
+               $0.id == failedLog.id && $0.userID == failedLog.userID
+                   && $0.date == failedLog.date && $0.supplementID == failedLog.supplementID
+           }) {
+            return .resolved
+        }
+
+        if operation.kind == .upsert,
            operation.table == "workout_logs",
            category == .missingDependency,
            failure.reason.lowercased().contains("workout_logs_session_id_fkey"),

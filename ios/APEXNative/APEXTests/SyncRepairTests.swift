@@ -602,6 +602,38 @@ final class SyncRepairTests: XCTestCase {
         XCTAssertTrue(failures.isEmpty)
     }
 
+    func testReconciliationClearsASupplementTickTheServerAlreadyHolds() async throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("APEXSyncRepairTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let ownerID = UUID()
+        let saved = SupplementLog(id: UUID(), userID: ownerID, date: "2026-11-02",
+            supplementID: UUID(), checkedAt: "2026-11-02T20:32:52Z")
+        let missing = SupplementLog(id: UUID(), userID: ownerID, date: "2026-11-05",
+            supplementID: saved.supplementID, checkedAt: "2026-11-05T11:25:38Z")
+        let store = OfflineStore(rootURL: rootURL)
+        for row in [saved, missing] {
+            try await store.recordFailure(
+                OfflineOperation.upsert(row, table: "supplement_logs", onConflict: "user_id,date,supplement_id"),
+                reason: "duplicate key value violates unique constraint \"supplement_logs_pkey\"",
+                for: ownerID
+            )
+        }
+        var dashboard = DashboardData.empty
+        // The server sends the same instant back in its own timestamp format.
+        dashboard.supplementLogs = [SupplementLog(id: saved.id, userID: ownerID, date: saved.date,
+            supplementID: saved.supplementID, checkedAt: "2026-11-02T20:32:52+00:00")]
+
+        let report = try await store.reconcileFailures(for: ownerID, dashboard: dashboard)
+        let failures = try await store.failedOperations(for: ownerID)
+
+        XCTAssertEqual(report, OfflineFailureReconciliationReport(resolved: 1, requeued: 0, remaining: 1))
+        XCTAssertEqual(failures.count, 1)
+        let kept = try JSONDecoder().decode(SupplementLog.self, from: try XCTUnwrap(failures.first?.operation.payload))
+        XCTAssertEqual(kept.id, missing.id)
+    }
+
     func testReconciliationInsertsARepairedFailureBeforeNewerPendingWork() async throws {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("APEXSyncRepairTests-\(UUID().uuidString)", isDirectory: true)
