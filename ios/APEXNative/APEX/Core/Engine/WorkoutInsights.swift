@@ -145,7 +145,7 @@ enum WorkoutInsights {
         return nil
     }
 
-    private static func validDurationMinutes(startedAt: String?, completedAt: String?) -> Int? {
+    static func validDurationMinutes(startedAt: String?, completedAt: String?) -> Int? {
         guard let startedAt, let completedAt,
               let start = parseTimestamp(startedAt), let end = parseTimestamp(completedAt), end > start,
               // A draft reopened the next day keeps its first start; that span is not training time.

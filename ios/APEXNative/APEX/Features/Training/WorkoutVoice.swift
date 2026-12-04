@@ -7,6 +7,12 @@ struct VoicePart {
     let clip: URL?
     let fallback: String
 
+    /// The parts of a line that are said. Where the recorded coach speaks, the phone's own voice stays out, so the
+    /// two are never heard in one workout: a part with no recording (an exercise name not downloaded yet) is unsaid.
+    static func said(_ parts: [VoicePart], recordedCoach: Bool) -> [VoicePart] {
+        recordedCoach ? parts.filter { $0.clip != nil } : parts
+    }
+
     /// A line recorded for every language (`Tools/workout-voice/lines.mjs`), e.g. `count.3` or `set.set.2.4`.
     @MainActor
     static func line(_ id: String, fallback: String) -> VoicePart {
@@ -117,6 +123,8 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
     private var generation = 0
     private var completion: (@MainActor () -> Void)?
     private var speaking: ObjectIdentifier?
+    /// Set per line: the recorded coach is speaking it, so the phone's own voice says none of it.
+    private var recordedCoach = false
 
     override private init() {
         super.init()
@@ -202,7 +210,8 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
         stop()
         guard enabled, !parts.isEmpty else { onFinished?(); return }
         begin()
-        queue = parts
+        recordedCoach = engine.isRunning && VoicePart.line("cue.rest", fallback: "").clip != nil
+        queue = VoicePart.said(parts, recordedCoach: recordedCoach)
         completion = onFinished
         playNext()
     }
@@ -223,8 +232,8 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
             if !voicePlayer.isPlaying { voicePlayer.play() }
             return
         }
-        // A pep talk whose clip will not play is skipped, not read out by the phone.
-        guard !part.fallback.isEmpty else { partFinished(current); return }
+        // A pep talk whose clip will not play is skipped, not read out by the phone; so is any part of a recorded line.
+        guard !recordedCoach, !part.fallback.isEmpty else { partFinished(current); return }
         let utterance = AVSpeechUtterance(string: part.fallback)
         utterance.rate = 0.48
         utterance.volume = 0.82

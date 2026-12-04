@@ -71,6 +71,12 @@ struct WorkoutReceiptSheet: View {
                                     .font(APEXFont.body(14, weight: .bold))
                                 Text(WorkoutReceipt.externalDateText(receipt.date, locale: language.language.locale, timeZone: timeZone))
                                     .font(APEXFont.body(12))
+                                if PlayerTimeline.WarmupOnly(notes: receipt.notes) == nil {
+                                    let minutes = WorkoutInsights.validDurationMinutes(startedAt: receipt.startedAt, completedAt: receipt.completedAt)
+                                    Text("\(language.text("Duration")): \(minutes.map { language.format("%d min", $0) } ?? language.text("Not recorded"))")
+                                        .font(APEXFont.body(12, weight: .semibold))
+                                        .accessibilityIdentifier("workout-receipt-duration")
+                                }
                             }
                             Spacer(minLength: 8)
                             Text(language.text("Edit"))
@@ -492,10 +498,12 @@ private struct WorkoutTimingEditor: View {
         let recordedFinish = ExternalWorkoutImport.parseTimestamp(receipt.completedAt)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let anchor = recordedStart ?? recordedFinish ?? day
+        // No time on record: propose now for today, else midday, so a typed duration stays inside the workout's day.
+        let unrecorded = calendar.isDateInToday(day) ? Date() : calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
+        let anchor = recordedStart ?? recordedFinish ?? unrecorded
         let delta = calendar.dateComponents([.day], from: calendar.startOfDay(for: anchor), to: calendar.startOfDay(for: day)).day ?? 0
-        let proposedStart = calendar.date(byAdding: .day, value: delta, to: recordedStart ?? recordedFinish ?? day) ?? day
-        let proposedFinish = calendar.date(byAdding: .day, value: delta, to: recordedFinish ?? recordedStart ?? day) ?? day
+        let proposedStart = calendar.date(byAdding: .day, value: delta, to: recordedStart ?? recordedFinish ?? unrecorded) ?? day
+        let proposedFinish = calendar.date(byAdding: .day, value: delta, to: recordedFinish ?? recordedStart ?? unrecorded) ?? day
         _workoutDay = State(initialValue: day)
         _start = State(initialValue: proposedStart)
         _finish = State(initialValue: proposedFinish)
@@ -539,6 +547,24 @@ private struct WorkoutTimingEditor: View {
         })
     }
 
+    /// The workout's length in minutes, typed directly: it places the start that long before the finish.
+    private var durationMinutes: Binding<String> {
+        Binding(get: {
+            guard includeStart, finish > start else { return "" }
+            return String(max(1, Int((finish.timeIntervalSince(start) / 60).rounded())))
+        }, set: { next in
+            errorKey = nil
+            if let begun = WorkoutReceipt.start(finishing: finish, afterMinutes: Int(next.filter(\.isNumber)) ?? 0) {
+                includeStart = true
+                start = begun
+                workoutDay = begun
+            } else {
+                includeStart = false
+                workoutDay = finish
+            }
+        })
+    }
+
     private var startIncluded: Binding<Bool> {
         Binding(get: { includeStart }, set: { next in
             includeStart = next
@@ -553,6 +579,17 @@ private struct WorkoutTimingEditor: View {
                 Section {
                     DatePicker(language.text("Workout date"), selection: daySelection, in: ...Date(), displayedComponents: .date)
                         .accessibilityIdentifier("workout-timing-date")
+                    LabeledContent(language.text("Duration")) {
+                        HStack(spacing: 6) {
+                            TextField("0", text: durationMinutes)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
+                                .frame(maxWidth: 90)
+                                .accessibilityLabel(language.text("Duration"))
+                                .accessibilityIdentifier("workout-timing-duration")
+                            Text(language.text("min"))
+                        }
+                    }
                     Toggle(language.text("Include start time"), isOn: startIncluded)
                     if includeStart {
                         DatePicker(language.text("Started"), selection: startSelection, displayedComponents: [.date, .hourAndMinute])

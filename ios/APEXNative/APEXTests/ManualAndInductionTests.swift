@@ -39,6 +39,14 @@ final class ManualWorkoutTests: XCTestCase {
         XCTAssertTrue((1...3).contains(WorkoutVoiceRotation.next("final", takes: 3, defaults: defaults)))
     }
 
+    func testThePhonesVoiceStaysOutOfALineTheRecordedCoachSpeaks() {
+        let name = VoicePart(clip: nil, fallback: "Hammer Curl")
+        let set = VoicePart(clip: URL(fileURLWithPath: "/set.set.1.4.m4a"), fallback: "Set 1 of 4.")
+        XCTAssertEqual(VoicePart.said([name, set], recordedCoach: true).map(\.fallback), ["Set 1 of 4."])
+        // A language with no recorded coach is still read out in full by the phone.
+        XCTAssertEqual(VoicePart.said([name, set], recordedCoach: false).map(\.fallback), ["Hammer Curl", "Set 1 of 4."])
+    }
+
     func testEveryRecordedClipPlaysInTheCoachsFormat() throws {
         // A clip in any other format would fall back to the phone's voice without a sound of complaint.
         let root = try XCTUnwrap(Bundle.main.url(forResource: "WorkoutVoice", withExtension: nil))

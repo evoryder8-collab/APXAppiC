@@ -1724,6 +1724,7 @@ struct WorkoutPlayerView: View {
     @State private var phase: WorkoutPlayerPhase
     @State private var currentIndex = 0
     @State private var currentSet = 1
+    @State private var keyboardUp = false
     @State private var actualReps = 0
     @State private var currentWeight = 0.0
     @State private var timerRemaining: Int
@@ -1972,9 +1973,11 @@ struct WorkoutPlayerView: View {
                 .padding(.top, 8)
                 .padding(.bottom, phase == .complete ? 30 : 86)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .overlay(alignment: .bottomTrailing) {
-            if room == nil && !exercises.isEmpty && phase != .complete && completedSession == nil {
+            // Hidden while typing: riding up with the keyboard it covered the set's fields.
+            if room == nil && !exercises.isEmpty && phase != .complete && completedSession == nil && !keyboardUp {
                 Button {
                     openAlreadyFinished()
                 } label: {
@@ -1996,6 +1999,8 @@ struct WorkoutPlayerView: View {
         }
         .interactiveDismissDisabled()
         .onReceive(timer) { _ in tick() }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
         .onAppear {
             session.openWorkoutScreens += 1
             if room != nil { UIApplication.shared.isIdleTimerDisabled = true }
@@ -2731,13 +2736,6 @@ struct WorkoutPlayerView: View {
                     .frame(width: 116, height: 116)
                 }
 
-                if let next = nextWorkDescription {
-                    Text(next)
-                        .font(APEXFont.body(12, weight: .bold))
-                        .foregroundStyle(APEXColor.secondaryInk)
-                        .multilineTextAlignment(.center)
-                }
-
                 if let lastIndex = setInputs.indices.last, !setInputs[lastIndex].skipped {
                     let last = setInputs[lastIndex]
                     let movement = MovementTiming.movement(
@@ -2749,13 +2747,23 @@ struct WorkoutPlayerView: View {
                             .font(APEXFont.mono(10))
                             .tracking(1.5)
                             .foregroundStyle(APEXColor.violet)
-                        Text(language.format(
-                            "%@ · %@ %d",
-                            language.text(last.exerciseName),
-                            language.text(movement?.setNoun.capitalized ?? "Set"),
-                            last.setNumber
-                        ))
-                            .font(APEXFont.display(19))
+                        // The set these numbers belong to leads its form, with its own picture.
+                        HStack(spacing: 12) {
+                            if let exercise = exercises.first(where: { $0.id == last.exerciseID }),
+                               let artwork = GuidedArtwork.movement(exercise) {
+                                GuidedArtworkView(artwork: artwork, exercise: exercise)
+                                    .frame(width: 64, height: 64)
+                            }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(language.text(last.exerciseName))
+                                    .font(APEXFont.display(23))
+                                Text("\(language.text(movement?.setNoun.capitalized ?? "Set")) \(last.setNumber)")
+                                    .font(APEXFont.body(14, weight: .bold))
+                                    .foregroundStyle(APEXColor.secondaryInk)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("workout-rest-logged-set")
                         ExerciseFactFieldsView(
                             descriptor: ExerciseLogging.descriptor(
                                 movementNamed: last.exerciseName,
@@ -2779,6 +2787,14 @@ struct WorkoutPlayerView: View {
                 }
 
                 if let room { TrainTogetherRestLines(room: room, position: lastRoomStep?.position ?? 0) }
+
+                if let next = nextWorkDescription {
+                    Text(language.format("Next: %@", next))
+                        .font(APEXFont.body(12, weight: .bold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("workout-rest-next")
+                }
 
                 if canPress {
                     HStack(spacing: 12) {
@@ -3216,7 +3232,8 @@ struct WorkoutPlayerView: View {
             beginActiveSet()
         } else if phase == .sideSwitch {
             beginActiveSet(continuingRightSide: true)
-        } else if phase == .rest, lastSetResolved {
+        } else if phase == .rest, lastSetResolved, !keyboardUp {
+            // The break never ends under someone still typing the set's numbers.
             advanceAfterRest()
         }
     }

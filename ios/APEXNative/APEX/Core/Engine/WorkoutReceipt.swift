@@ -347,6 +347,12 @@ extension WorkoutReceipt {
 
     /// Corrects only this account's existing receipt graph. The imported
     /// HealthKit record and its association are never rewritten here.
+    /// The start that gives a workout finished at `finish` a duration typed in minutes; none for no duration.
+    /// Capped at the six hours a workout can count for (`WorkoutInsights.validDurationMinutes`).
+    static func start(finishing finish: Date, afterMinutes minutes: Int) -> Date? {
+        minutes > 0 ? finish.addingTimeInterval(-Double(min(minutes, 360)) * 60) : nil
+    }
+
     static func timingCorrection(
         data: DashboardData, sessionID: UUID, ownerID: UUID,
         date: String, startedAt: Date?, completedAt: Date, now: Date = .now

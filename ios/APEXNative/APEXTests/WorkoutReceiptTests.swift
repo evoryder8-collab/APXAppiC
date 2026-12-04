@@ -193,6 +193,16 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertEqual(WorkoutReceipt.removableSet(ofTheExerciseOf: last, in: sets)?.id, last.id)
     }
 
+    func testATypedDurationPlacesTheStartAndCountsInTheInsights() throws {
+        let finish = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-02T12:00:00Z"))
+        let start = try XCTUnwrap(WorkoutReceipt.start(finishing: finish, afterMinutes: 45))
+        XCTAssertEqual(WorkoutInsights.validDurationMinutes(startedAt: start.ISO8601Format(), completedAt: finish.ISO8601Format()), 45)
+        XCTAssertNil(WorkoutReceipt.start(finishing: finish, afterMinutes: 0), "no duration leaves the workout without a start")
+        // Longer than a workout can count for is held at six hours, not silently dropped from the totals.
+        let capped = try XCTUnwrap(WorkoutReceipt.start(finishing: finish, afterMinutes: 900))
+        XCTAssertEqual(WorkoutInsights.validDurationMinutes(startedAt: capped.ISO8601Format(), completedAt: finish.ISO8601Format()), 360)
+    }
+
     @MainActor
     func testStandardAccountTimingEditPreservesReceiptFactsAndLinkedHealthActivity() async throws {
         let app = AppSession(developerSandboxRole: .coach)
