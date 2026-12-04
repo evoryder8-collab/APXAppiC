@@ -858,6 +858,10 @@ final class AppSession {
                 // A workout saved as done from outside the player: finished, with no set rows.
                 let finished = Set(data.workoutSessions.filter(\.completed).map(\.id))
                 data.workoutLogs.removeAll { finished.contains($0.sessionID) }
+                // One exercise carries its catalogue movement, as a real plan's do.
+                if let index = data.exercises.firstIndex(where: { $0.name == "Goblet squats" }) {
+                    data.exercises[index].movementID = "goblet_squat"
+                }
             }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-completion-repair"),
                var exercise = data.exercises.first {
@@ -6544,6 +6548,26 @@ final class AppSession {
         }) else { return false }
         let added = GuidedWorkout.missingPlannedLogs(for: parent, in: data, now: Date().ISO8601Format())
         guard !added.isEmpty else { return true }
+        return try await saveAddedWorkoutLogs(added, to: parent, operation: operation)
+    }
+
+    /// One more set of an exercise in a finished workout, after the set it is added under.
+    @discardableResult
+    func addWorkoutSet(after logID: UUID, operation: AccountOperationLease) async throws -> Bool {
+        try requireCurrentAccountOperation(operation)
+        let ownerID = operation.ownerID
+        guard let template = data.workoutLogs.first(where: { $0.id == logID && $0.userID == ownerID }),
+              let parent = data.workoutSessions.first(where: {
+                  $0.id == template.sessionID && $0.userID == ownerID && $0.completed
+              }) else { return false }
+        let added = WorkoutReceipt.addedSet(after: template, in: data.workoutLogs, now: Date().ISO8601Format())
+        return try await saveAddedWorkoutLogs([added], to: parent, operation: operation)
+    }
+
+    private func saveAddedWorkoutLogs(
+        _ added: [WorkoutLog], to parent: WorkoutSession, operation: AccountOperationLease
+    ) async throws -> Bool {
+        let ownerID = operation.ownerID
         var candidate = data
         candidate.workoutLogs.append(contentsOf: added)
         if APEXRuntimeEnvironment.usesLocalUITestFixture() {

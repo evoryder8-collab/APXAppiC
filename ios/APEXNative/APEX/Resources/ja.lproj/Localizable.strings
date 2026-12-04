@@ -6111,3 +6111,5 @@
 "They start from the plan. Change any set to what was really done." = "プランの値から始まります。実際に行った内容に各セットを直してください。";
 "Add the planned sets" = "予定のセットを追加";
 "These sets come from the plan. Change any set to what was really done." = "これらのセットはプランの内容です。実際に行った内容に合わせて各セットを変更してください。";
+"KG / DUMBBELL" = "KG / ダンベル1個";
+"Enter the weight of one dumbbell, not both together." = "ダンベル1個の重さを入力してください。2個の合計ではありません。";

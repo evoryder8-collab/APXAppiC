@@ -3223,3 +3223,36 @@ A standard account could display a founder's face and name in Settings because t
 - One new phrase in all eight language files.
 **Checks.** New `testOnlyAWorkoutWithNoSetsAtAllOpensWithItsPlannedSets` (no sets: opens filled; a warm-up saved on its own, or one recorded set: does not). iPhone suite: 1316 tests, 0 failures. In the simulator, with the new fixture switch `-fitr-ui-test-finished-without-sets`: tapping the timeline's "Workout completed" row opened the sheet titled with the workout's name, 9 sets across 3 movements already listed with the note above them, and no button.
 **Left.** The website is unchanged. The sets are saved on opening, so they count in volume and progression from then on; each can be marked "Not completed". Optional planned exercises are still not added.
+- Build 437 has no archive: its archive was stopped when the next request arrived, and build 438 contains it.
+
+## 2026-12-04 · Finished workouts: add a set, say what the dumbbell load means, and clear the finished preview off the Simple page (build 438)
+
+Three requests from the owner while he corrected a finished workout.
+
+### A set beyond the plan could not be added
+
+**Symptom.** He did four sets where the plan prescribed three and found no way to add the fourth while editing the finished workout.
+**Found.** `WorkoutReceiptSheet` listed only the sets already recorded; each could be changed or marked "Not completed", none could be added. The server has no rule tying a set number to the plan.
+**Fix.**
+- `WorkoutReceipt.addedSet`: one more set of the same exercise in the same workout, numbered after that exercise's last set there, starting from the reps and load of the last set that was done, with effort left unrated.
+- `AppSession.addWorkoutSet` saves it through `saveAddedWorkoutLogs`, the queue path the planned sets already use (workout first, then the set).
+- The sheet shows "Add set" under each exercise, using the phrase the language files already had. A second tap is ignored until the first set is saved.
+
+### "LOAD KG" did not say whether a dumbbell weight is one dumbbell or both
+
+**Symptom.** For an overhead press or a hammer curl he could not tell whether the field wanted the weight per arm or both together.
+**Found.** Nothing in the app stated a convention. He logs one dumbbell's weight ("5kg per hand"), as lifters usually do.
+**Fix.**
+- `ExerciseCatalog.usesDumbbells`: the movements whose equipment requires dumbbells (59 of 549), leaving out the three that can equally use a barbell, a backpack or a kettlebell.
+- `ExerciseLoggingDescriptor.loadIsPerDumbbell` carries that to `ExerciseFactFieldsView`, the one set editor every screen uses. The field reads "KG / DUMBBELL" and the line under it reads "Enter the weight of one dumbbell, not both together."
+- "Per dumbbell" and not "per arm": it stays true for a goblet squat (one dumbbell in both hands) and for a lunge (dumbbells in the hands, not on the legs). He found "KG PER DUMBBELL" too long, so the label is as long as "LOAD KG (+/−)".
+- Stored values and the volume sum are unchanged: volume still multiplies the number entered by the reps.
+- Two new phrases in all eight language files.
+
+### A finished session's exercise preview stayed on the Simple page
+
+**Symptom.** After a workout was done its exercise preview with the images still filled the Simple page, so the page did not show at a glance whether the day's workout was done.
+**Fix.** `SimpleHomeView` lists only the day's unfinished sessions under the tiles. The Training tile is unchanged: it shows "Done" and still opens the panel with every session of the day, finished ones included.
+
+**Checks.** New `testAnAddedSetFollowsTheExercisesLastSetAndIsQueuedBehindItsWorkout` and `testOnlyAMovementThatNeedsDumbbellsAsksForTheWeightOfOneDumbbell`. iPhone suite: 1318 tests, 0 failures. In the simulator: "Add set" added set 4 under an exercise; a workout finished through "Finished without a wearable" opened with its planned sets and "KG / DUMBBELL" on the dumbbell press; back on the Simple page the Training tile read "Done" and the preview was gone, with Group workout, Quick log and Finished workouts following.
+**Left.** The website is unchanged. A set added by mistake can be marked "Not completed" but not removed. An exercise whose name is not a catalogue movement and carries no movement id keeps the general "LOAD KG (+/−)" label. Kettlebell and band exercises keep the general label.

@@ -383,8 +383,10 @@ struct SimpleHomeView: View {
                     }
 
                     metrics
-                    if !dailyTrainingSessions.isEmpty {
-                        dailyTrainingList
+                    // A finished session leaves the page; the Training tile above still opens it.
+                    let unfinishedTraining = dailyTrainingSessions.filter { $0.completedSessionID == nil }
+                    if !unfinishedTraining.isEmpty {
+                        dailyTrainingList(unfinishedTraining)
                     }
                     GroupWorkoutCard()
                     if session.coachClientPolicy.canCreateCustomWorkouts {
@@ -554,7 +556,7 @@ struct SimpleHomeView: View {
                             }
                             .accessibilityLabel(language.text("Close"))
                         }
-                        dailyTrainingList
+                        dailyTrainingList(dailyTrainingSessions)
                     }
                     .padding(5)
                     .accessibilityElement(children: .contain)
@@ -660,9 +662,9 @@ struct SimpleHomeView: View {
         }
     }
 
-    private var dailyTrainingList: some View {
+    private func dailyTrainingList(_ sessions: [SimpleHomeLogic.DailyGuidedSession]) -> some View {
         VStack(spacing: 12) {
-            ForEach(dailyTrainingSessions) { item in
+            ForEach(sessions) { item in
                 DailyTrainingSessionPreviewCard(
                     item: item,
                     fullExercises: workoutExercises(for: item.id, lite: false),

@@ -108,6 +108,21 @@ final class ExerciseLoggingTests: XCTestCase {
         XCTAssertFalse(groupedRounds.isSupported, "a sequence that is not a mobility flow still waits for grouped rounds")
     }
 
+    func testOnlyAMovementThatNeedsDumbbellsAsksForTheWeightOfOneDumbbell() {
+        for name in ["Hammer Curl", "Dumbbell Curl", "Goblet Squat", "Lateral Raise"] {
+            XCTAssertTrue(ExerciseLogging.descriptor(movementNamed: name).loadIsPerDumbbell, name)
+        }
+        XCTAssertTrue(
+            ExerciseLogging.descriptor(
+                movementNamed: "Incline-Bench Overhead Press", movementID: "dumbbell_overhead_press"
+            ).loadIsPerDumbbell,
+            "a plan's own name for the exercise is recognised by its movement"
+        )
+        for name in ["Barbell Bench Press", "Pull-Up", "Band Face Pull", "Plank", "Jefferson Curl", "Suitcase Hold"] {
+            XCTAssertFalse(ExerciseLogging.descriptor(movementNamed: name).loadIsPerDumbbell, name)
+        }
+    }
+
     func testPaceIsDerivedOnlyFromDistanceAndDuration() {
         XCTAssertEqual(
             ExerciseLogging.derivedPaceSecondsPerKilometre(

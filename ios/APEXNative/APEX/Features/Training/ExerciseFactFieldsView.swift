@@ -49,7 +49,11 @@ struct ExerciseFactFieldsView: View {
                     }
                 }
                 if descriptor.fields.contains(.signedLoad) {
-                    Text(language.text("Negative load means supported; zero means bodyweight; positive means added load."))
+                    Text(language.text(
+                        descriptor.loadIsPerDumbbell
+                            ? "Enter the weight of one dumbbell, not both together."
+                            : "Negative load means supported; zero means bodyweight; positive means added load."
+                    ))
                         .font(APEXFont.body(9, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
@@ -72,7 +76,7 @@ struct ExerciseFactFieldsView: View {
             integerField("REPS", identifier: "exercise-fact-reps", value: $values.reps)
         case .signedLoad:
             NumericFactField(
-                label: language.text("LOAD KG (+/−)"),
+                label: language.text(descriptor.loadIsPerDumbbell ? "KG / DUMBBELL" : "LOAD KG (+/−)"),
                 value: $values.signedLoadKG,
                 identifier: "exercise-fact-signed-load",
                 allowsNegative: true

@@ -28,6 +28,8 @@ struct ExerciseLoggingDescriptor: Equatable, Sendable {
     let kind: ExerciseLoggingKind
     let fields: [ExerciseLoggingField]
     let isSupported: Bool
+    /// The load is what one dumbbell weighs, whether the movement holds one or a pair.
+    var loadIsPerDumbbell = false
 }
 
 enum ExerciseProgress: Equatable, Sendable {
@@ -47,6 +49,12 @@ enum ExerciseLogging {
     }
 
     static func descriptor(for movement: MovementTiming.Movement?) -> ExerciseLoggingDescriptor {
+        var descriptor = fieldDescriptor(for: movement)
+        descriptor.loadIsPerDumbbell = movement.map { ExerciseCatalog.usesDumbbells(movementID: $0.id) } ?? false
+        return descriptor
+    }
+
+    private static func fieldDescriptor(for movement: MovementTiming.Movement?) -> ExerciseLoggingDescriptor {
         let kind = kind(for: movement)
         switch kind {
         case .strength, .bodyweight:

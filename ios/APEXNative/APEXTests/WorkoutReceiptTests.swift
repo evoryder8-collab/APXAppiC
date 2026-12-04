@@ -124,6 +124,51 @@ final class WorkoutReceiptTests: XCTestCase {
     }
 
     @MainActor
+    func testAnAddedSetFollowsTheExercisesLastSetAndIsQueuedBehindItsWorkout() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let app = AppSession(developerSandboxRole: .invitedClient, offlineStore: store)
+        let owner = try XCTUnwrap(app.profile?.userID)
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        let exercise = try XCTUnwrap(data.exercises.first)
+        let receipt = workout(userID: owner, dayID: exercise.programDayID, completedAt: "2026-12-03T09:00:00Z")
+        func row(_ set: Int, _ weight: Double?, _ reps: Int?, skipped: Bool = false, session: UUID) -> WorkoutLog {
+            WorkoutLog(id: UUID(), userID: owner, sessionID: session, exerciseID: exercise.id,
+                exerciseName: exercise.name, setNumber: set, weightKG: weight, reps: reps, rir: 2,
+                movementID: exercise.movementID, skipped: skipped, overrideFlag: false, createdAt: "2026-12-03T09:00:00Z")
+        }
+        let done = row(2, 5, 10, session: receipt.id)
+        let recorded = [row(1, 5, 12, session: receipt.id), done, row(3, nil, nil, skipped: true, session: receipt.id)]
+        data.workoutSessions = [receipt]
+        data.workoutLogs = recorded + [row(9, 20, 5, session: UUID())]
+        app.data = data
+        let operation = try XCTUnwrap(app.accountOperationLease())
+
+        let saved = try await app.addWorkoutSet(after: done.id, operation: operation)
+
+        XCTAssertTrue(saved)
+        let added = try XCTUnwrap(app.data.workoutLogs.last)
+        XCTAssertFalse(recorded.map(\.id).contains(added.id))
+        XCTAssertEqual(added.sessionID, receipt.id)
+        XCTAssertEqual(added.exerciseID, exercise.id)
+        XCTAssertEqual(added.setNumber, 4, "numbered after the exercise's last set in this workout only")
+        XCTAssertEqual(added.weightKG, 5)
+        XCTAssertEqual(added.reps, 10)
+        XCTAssertNil(added.rir, "effort is not copied from another set")
+        XCTAssertFalse(added.skipped)
+        let queued = try await store.pendingOperations(for: owner)
+        XCTAssertEqual(queued.map(\.table), ["workout_sessions", "workout_logs"])
+        let cached = try await store.loadDashboard(for: owner)
+        XCTAssertEqual(cached?.workoutLogs.last?.id, added.id)
+
+        app.data.workoutSessions = []
+        let orphaned = try await app.addWorkoutSet(after: done.id, operation: operation)
+        XCTAssertFalse(orphaned)
+        XCTAssertEqual(app.data.workoutLogs.count, recorded.count + 2)
+    }
+
+    @MainActor
     func testStandardAccountTimingEditPreservesReceiptFactsAndLinkedHealthActivity() async throws {
         let app = AppSession(developerSandboxRole: .coach)
         let owner = try XCTUnwrap(app.profile?.userID)

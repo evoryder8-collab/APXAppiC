@@ -23,6 +23,7 @@ struct WorkoutReceiptSheet: View {
     @State private var showTimingEditor = false
     @State private var timingSaved = false
     @State private var isAddingPlannedSets = false
+    @State private var isAddingSet = false
     @State private var plannedSetsAdded = false
 
     private var ownedReceipt: WorkoutSession? {
@@ -257,6 +258,34 @@ struct WorkoutReceiptSheet: View {
                         }
                         .padding(10)
                         .background(.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    // A new set starts from the last one that was done, so only what differed needs typing.
+                    if let template = group.logs.last(where: { !(currentLog($0.id)?.skipped ?? $0.skipped) }) ?? group.logs.last {
+                        Button {
+                            // A second tap before the first set is saved would take the same set number.
+                            guard !isAddingSet, let operation = session.accountOperationLease() else { return }
+                            isAddingSet = true
+                            Task {
+                                defer { isAddingSet = false }
+                                do {
+                                    _ = try await session.addWorkoutSet(after: template.id, operation: operation)
+                                } catch is CancellationError {
+                                    return
+                                } catch {
+                                    guard session.accountOperationIsCurrent(operation) else { return }
+                                    session.alertMessage = error.localizedDescription
+                                }
+                            }
+                        } label: {
+                            Label(language.text("Add set"), systemImage: "plus")
+                                .font(APEXFont.body(13, weight: .bold))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(APEXColor.violet)
+                                .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(language.text("Add set")): \(group.name)")
+                        .accessibilityIdentifier("workout-add-set")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

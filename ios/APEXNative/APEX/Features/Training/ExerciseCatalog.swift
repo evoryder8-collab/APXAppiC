@@ -87,6 +87,15 @@ enum ExerciseCatalog {
         return names
     }()
 
+    /// Movements that need dumbbells, leaving out those that can equally use a barbell, a backpack or a kettlebell.
+    private static let dumbbellMovementIDs = Set(
+        all.filter { $0.equipment.components(separatedBy: " · ").contains("Dumbbells") }.map(\.movementID)
+    )
+
+    static func usesDumbbells(movementID: String) -> Bool {
+        dumbbellMovementIDs.contains(movementID)
+    }
+
     static func movementID(matchingName name: String) -> String? {
         movementIDsByName[lookupKey(name)]
     }

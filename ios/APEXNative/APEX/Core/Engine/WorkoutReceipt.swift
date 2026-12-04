@@ -190,6 +190,23 @@ enum WorkoutReceipt {
         return updated
     }
 
+    /// One more set of an exercise in a finished workout, numbered after its last and starting from `template`'s numbers.
+    static func addedSet(after template: WorkoutLog, in logs: [WorkoutLog], now: String) -> WorkoutLog {
+        let sameExercise = logs.filter {
+            $0.sessionID == template.sessionID
+                && (template.exerciseID == nil ? $0.exerciseName == template.exerciseName : $0.exerciseID == template.exerciseID)
+        }
+        return WorkoutLog(
+            id: UUID(), userID: template.userID, sessionID: template.sessionID, exerciseID: template.exerciseID,
+            exerciseName: template.exerciseName,
+            setNumber: (sameExercise.map(\.setNumber).max() ?? template.setNumber) + 1,
+            weightKG: template.weightKG, reps: template.reps, rir: nil, movementID: template.movementID,
+            durationSeconds: template.durationSeconds, distanceMeters: template.distanceMeters,
+            contacts: template.contacts, rounds: template.rounds, workSeconds: template.workSeconds,
+            recoverySeconds: template.recoverySeconds, skipped: false, overrideFlag: false, createdAt: now
+        )
+    }
+
     /// One sentence per movement, in the language the app is running in.
     static func insightText(
         _ insight: StrengthProgress.SessionInsight,
