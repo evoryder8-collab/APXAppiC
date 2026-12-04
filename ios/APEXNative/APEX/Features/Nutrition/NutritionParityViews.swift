@@ -804,6 +804,7 @@ struct APEXDaylineView: View {
     @State private var language = LanguageState.shared
     @State private var dragPreview: [String: Int] = [:]
     @State private var workoutDragPreview: [UUID: Int] = [:]
+    @State private var openedWorkout: FinishedSession?
     /*
      * Swipe-to-delete state lives here, not inside the row. Rows are rebuilt
      * whenever the day's data changes, and row-local @State is discarded with
@@ -1354,6 +1355,7 @@ struct APEXDaylineView: View {
                                 minute: shownMinute,
                                 isDragging: workoutDragPreview[workout.id] != nil,
                                 timelineCenterY: y,
+                                onOpen: { openedWorkout = FinishedSession(id: workout.id) },
                                 onDragChanged: { locationY in
                                     let snapped = snap(minuteAt(y: locationY, height: timelineHeight))
                                     workoutDragPreview[workout.id] = lineClockMinute(snapped)
@@ -1413,6 +1415,10 @@ struct APEXDaylineView: View {
         .overlay(RoundedRectangle(cornerRadius: 34).stroke(Color.white.opacity(0.12)))
         .shadow(color: APEXColor.teal.opacity(0.18), radius: 24, y: 12)
         .accessibilityIdentifier("nutrition-dayline")
+        .sheet(item: $openedWorkout) { finished in
+            WorkoutReceiptSheet(sessionID: finished.id) { openedWorkout = nil }
+                .environment(session)
+        }
     }
 
     private func daylineCable(from start: CGPoint, to end: CGPoint, color: Color, dashed: Bool) -> some View {
@@ -1625,6 +1631,7 @@ private struct DaylineWorkoutRow: View {
     let minute: Int
     let isDragging: Bool
     let timelineCenterY: CGFloat
+    let onOpen: () -> Void
     let onDragChanged: (CGFloat) -> Void
     let onDragEnded: (CGFloat) -> Void
 
@@ -1663,6 +1670,10 @@ private struct DaylineWorkoutRow: View {
                 Text(language.text("DONE"))
                     .font(APEXFont.mono(7))
                     .foregroundStyle(.white.opacity(0.42))
+                // The same chevron the meal rows carry: the row opens its sets.
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.42))
             }
             .padding(.horizontal, 15)
             .frame(height: 60)
@@ -1673,7 +1684,7 @@ private struct DaylineWorkoutRow: View {
         .contentShape(Rectangle())
         .overlay(
             MealRowGestures(
-                onTap: {},
+                onTap: onOpen,
                 onSwipeChanged: { _ in },
                 onSwipeEnded: { _, _ in },
                 onHoldChanged: { translation in
@@ -1693,6 +1704,8 @@ private struct DaylineWorkoutRow: View {
         .accessibilityLabel(language.text("Workout completed"))
         .accessibilityValue(clock(minute))
         .accessibilityHint(language.text("Hold and drag to correct the finish time"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onOpen() }
     }
 
     private func clock(_ minute: Int) -> String {

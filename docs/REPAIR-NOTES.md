@@ -3195,3 +3195,19 @@ A standard account could display a founder's face and name in Settings because t
 **Checks.** New `testReconciliationClearsASupplementTickTheServerAlreadyHolds` failed first (resolved 0, remaining 2). iPhone suite: 1314 tests, 0 failures.
 **Left.** The website has no failed-change list and was not changed. Other tables' duplicate notices still stay listed until someone proves them the same way.
 - Archive `build/FITR-MAX-1.0.1-435.xcarchive`, built from this commit's tree: iPhone, Watch and complication are 1.0.1 (435), and `codesign --verify --deep --strict` passed. Not uploaded from this session.
+
+## 2026-12-04 · A finished workout's sets could not be found or filled in (build 436)
+
+**Symptom.** On a standard account's Simple page a finished workout showed as completed with its exercises, and the owner found no way to see or change reps and weight per set, in Simple or Advanced.
+**Found.** The sets editor (`WorkoutReceiptSheet`) existed, with three dead ends in front of it:
+- The finished card's only way in was a pale green "Completed ✓" pill, which read as a status.
+- The day timeline's "Workout completed · DONE" row had `onTap: {}`.
+- A workout saved as done from outside the player has no set rows, so its editor was empty and nothing could add them.
+**Fix.**
+- `DailyTrainingSessionPreviewCard`: a finished card's button is a filled "View and edit sets" with a pencil. The Training page's "Edit receipt" button uses the same words.
+- `DaylineWorkoutRow`: a tap opens the receipt; the row carries the chevron the meal rows have.
+- `GuidedWorkout.missingPlannedLogs` lists the planned sets a finished workout has no record of (planned reps, the last weight used for the movement or blank, bodyweight at 0), with the ids the guided player would give them. `AppSession.addMissingPlannedWorkoutLogs` saves them through the same queue as a set edit. The receipt shows "Some planned sets have no record." with "Add the planned sets" while any are missing.
+- Four new phrases in all eight language files.
+**Checks.** New `testAWorkoutSavedAsDoneWithoutSetsOffersItsPlannedSetsToFillIn`; `WorkoutReceiptTests` updated for the renamed button. iPhone suite: 1315 tests, 0 failures. In the simulator: the timeline row opened the receipt, and "Add the planned sets" added editable sets for the unrecorded exercises.
+**Left.** The website's finished card and receipt were not changed. Optional planned exercises are not offered. An exercise variation (an incline push-up in place of a push-up) still cannot be changed after the fact. The finished card's new button was not looked at in the simulator.
+- Archive `build/FITR-MAX-1.0.1-436.xcarchive`, built from this commit's tree: iPhone, Watch and complication are 1.0.1 (436), and `codesign --verify --deep --strict` passed. Not uploaded from this session.

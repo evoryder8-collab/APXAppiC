@@ -1077,6 +1077,39 @@ enum TrackedWorkout {
 
 enum GuidedWorkout {
 
+    /// The planned sets a finished workout holds no record of, ready to save and then correct.
+    static func missingPlannedLogs(for workout: WorkoutSession, in data: DashboardData, now: String) -> [WorkoutLog] {
+        let recorded = Set(data.workoutLogs.filter { $0.sessionID == workout.id }.compactMap(\.exerciseID))
+        return data.exercises
+            .filter {
+                $0.userID == workout.userID && $0.programDayID == workout.programDayID
+                    && $0.isLite == workout.isLite && !$0.optional && !recorded.contains($0.id)
+            }
+            .sorted { $0.sortOrder < $1.sortOrder }
+            .flatMap { exercise in
+                (1...max(exercise.sets, 1)).map { set in
+                    let input = setInput(
+                        for: exercise, setNumber: set, measuredWork: exercise.repMin,
+                        signedLoadKG: WorkoutPlayerView.suggestedWeight(for: exercise, in: data.workoutLogs),
+                        skipped: false
+                    ).normalizedForPersistence()
+                    var log = WorkoutLog(
+                        // The id the guided player gives the same set, so finishing it there later updates this row.
+                        id: APEXStableID.scopedUUID(
+                            namespace: "guided-workout-log",
+                            date: "\(workout.id):\(exercise.id.uuidString):\(set)",
+                            userID: workout.userID
+                        ),
+                        userID: workout.userID, sessionID: workout.id, exerciseID: exercise.id,
+                        exerciseName: exercise.name, setNumber: set, weightKG: nil, reps: nil, rir: nil,
+                        skipped: false, overrideFlag: false, createdAt: now
+                    )
+                    log = WorkoutReceipt.correctedLog(log, with: input)
+                    return log
+                }
+            }
+    }
+
     static func setInput(
         for exercise: Exercise,
         setNumber: Int,

@@ -6107,3 +6107,7 @@
 "Sent to the room" = "Inviato alla stanza";
 "%d of %d have ticked their kit" = "%d su %d hanno spuntato l'attrezzatura";
 "Update FITR MAX to see this challenge." = "Aggiorna FITR MAX per vedere questa sfida.";
+"View and edit sets" = "Vedi e modifica le serie";
+"Some planned sets have no record." = "Alcune serie previste non hanno dati registrati.";
+"They start from the plan. Change any set to what was really done." = "Partono dai valori del piano. Modifica ogni serie con ciò che è stato fatto davvero.";
+"Add the planned sets" = "Aggiungi le serie previste";

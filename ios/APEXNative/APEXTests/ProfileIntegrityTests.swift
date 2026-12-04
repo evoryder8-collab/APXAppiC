@@ -492,6 +492,31 @@ final class StandardAccountPlanTests: XCTestCase {
         XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.tuesday, in: logs), 12.5)
     }
 
+    func testAWorkoutSavedAsDoneWithoutSetsOffersItsPlannedSetsToFillIn() throws {
+        let finished = WorkoutSession(
+            id: UUID(), userID: owner, date: friday, programDayID: fridayID, isLite: false, isDeload: false,
+            isEventRecovery: false, completed: true, qualityScore: 1, startedAt: nil, completedAt: nil, notes: ""
+        )
+        var data = data(sessions: [finished])
+        let planned = data.exercises.filter { $0.programDayID == fridayID && !$0.isLite && !$0.optional }
+        let curl = try XCTUnwrap(planned.first { $0.movementID == "dumbbell_curl" })
+        let squat = try XCTUnwrap(planned.first { $0.movementID == "bodyweight_squat" })
+        data.workoutLogs = [loggedSet(curl, 5, at: "2026-11-27T07:00:00Z")]
+
+        let added = GuidedWorkout.missingPlannedLogs(for: finished, in: data, now: "2026-12-04T09:00:00Z")
+
+        XCTAssertEqual(added.count, planned.map(\.sets).reduce(0, +))
+        XCTAssertTrue(added.allSatisfy { $0.sessionID == finished.id && $0.userID == owner && !$0.skipped })
+        let curlSets = added.filter { $0.exerciseID == curl.id }
+        XCTAssertEqual(curlSets.map(\.setNumber), Array(1...curl.sets))
+        XCTAssertEqual(Set(curlSets.map(\.reps)), [curl.repMin])
+        XCTAssertEqual(Set(curlSets.map(\.weightKG)), [5], "a loaded lift starts at the last weight used")
+        XCTAssertEqual(Set(added.filter { $0.exerciseID == squat.id }.map(\.weightKG)), [0])
+
+        data.workoutLogs += added
+        XCTAssertTrue(GuidedWorkout.missingPlannedLogs(for: finished, in: data, now: "2026-12-04T09:05:00Z").isEmpty)
+    }
+
     func testAMovementNeverLoggedStartsAtZero() throws {
         let curl = try curlOnBothDays()
         let squat = try XCTUnwrap(data().exercises.first { $0.movementID == "bodyweight_squat" })

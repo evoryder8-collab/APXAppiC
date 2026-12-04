@@ -531,7 +531,7 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertTrue(source.contains("DragGesture(minimumDistance: 16)"))
         XCTAssertTrue(source.contains("WorkoutReceipt.collapsedDeleteTrayVisible"))
         XCTAssertTrue(source.contains("Delete this finished workout?"))
-        XCTAssertTrue(source.contains("Text(language.text(\"Edit receipt\"))"))
+        XCTAssertTrue(source.contains("Text(language.text(\"View and edit sets\"))"))
         XCTAssertFalse(source.contains("View & edit receipt"))
         XCTAssertFalse(source.contains("Text(language.text(\"Edit workout\"))"))
     }

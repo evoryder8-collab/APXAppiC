@@ -6527,6 +6527,44 @@ final class AppSession {
         return true
     }
 
+    /// Record the planned sets of a workout that was saved as done without them, so each can be corrected.
+    func addMissingPlannedWorkoutLogs(
+        sessionID: UUID,
+        operation: AccountOperationLease
+    ) async throws -> Bool {
+        try requireCurrentAccountOperation(operation)
+        let ownerID = operation.ownerID
+        guard let parent = data.workoutSessions.first(where: {
+            $0.id == sessionID && $0.userID == ownerID && $0.completed
+        }) else { return false }
+        let added = GuidedWorkout.missingPlannedLogs(for: parent, in: data, now: Date().ISO8601Format())
+        guard !added.isEmpty else { return true }
+        var candidate = data
+        candidate.workoutLogs.append(contentsOf: added)
+        if APEXRuntimeEnvironment.usesLocalUITestFixture() {
+            data = candidate
+            return true
+        }
+        try await offlineStore.saveDashboard(candidate, for: ownerID)
+        try requireCurrentAccountOperation(operation)
+        try await offlineStore.enqueue(
+            parent: OfflineOperation.upsert(parent, table: "workout_sessions", onConflict: nil),
+            dependents: try added.map { try OfflineOperation.upsert($0, table: "workout_logs", onConflict: nil) },
+            for: ownerID
+        )
+        try requireCurrentAccountOperation(operation)
+        let known = Set(data.workoutLogs.map(\.id))
+        data.workoutLogs.append(contentsOf: added.filter { !known.contains($0.id) })
+        let count = try? await offlineStore.pendingOperations(for: ownerID).count
+        try requireCurrentAccountOperation(operation)
+        pendingSyncCount = count ?? pendingSyncCount + added.count + 1
+        workoutSyncTask = Task { @MainActor [weak self] in
+            guard let self, self.accountOperationIsCurrent(operation) else { return }
+            await self.flushPendingChanges(for: ownerID)
+        }
+        return true
+    }
+
     /// Move an owned receipt without creating another workout or rewriting
     /// the immutable HealthKit workout linked to it.
     @discardableResult

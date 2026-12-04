@@ -6088,3 +6088,7 @@
 "Sent to the room" = "ส่งให้ห้องแล้ว";
 "%d of %d have ticked their kit" = "%d จาก %d คนติ๊กอุปกรณ์แล้ว";
 "Update FITR MAX to see this challenge." = "อัปเดต FITR MAX เพื่อดูชาเลนจ์นี้";
+"View and edit sets" = "ดูและแก้ไขเซต";
+"Some planned sets have no record." = "เซตตามแผนบางเซตยังไม่มีบันทึก";
+"They start from the plan. Change any set to what was really done." = "เริ่มจากค่าตามแผน แก้แต่ละเซตให้ตรงกับที่ทำจริง";
+"Add the planned sets" = "เพิ่มเซตตามแผน";

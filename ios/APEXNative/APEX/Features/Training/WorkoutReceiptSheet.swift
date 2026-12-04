@@ -87,6 +87,7 @@ struct WorkoutReceiptSheet: View {
                 } else {
                     metrics
                     if !insights.isEmpty { signal }
+                    missingSets
                     breakdown
                 }
                 Button(action: onClose) {
@@ -243,6 +244,45 @@ struct WorkoutReceiptSheet: View {
                 .padding(13)
                 .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
+        }
+    }
+
+    /// A workout saved as done from outside the player has no sets to correct until its planned ones are added.
+    @ViewBuilder private var missingSets: some View {
+        if let receipt = ownedReceipt,
+           !GuidedWorkout.missingPlannedLogs(for: receipt, in: session.data, now: "").isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(language.text("Some planned sets have no record."))
+                    .font(APEXFont.body(14, weight: .bold))
+                    .foregroundStyle(APEXColor.ink)
+                Text(language.text("They start from the plan. Change any set to what was really done."))
+                    .font(APEXFont.body(11))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                Button {
+                    guard let operation = session.accountOperationLease() else { return }
+                    Task {
+                        do {
+                            _ = try await session.addMissingPlannedWorkoutLogs(sessionID: sessionID, operation: operation)
+                        } catch is CancellationError {
+                            return
+                        } catch {
+                            guard session.accountOperationIsCurrent(operation) else { return }
+                            session.alertMessage = error.localizedDescription
+                        }
+                    }
+                } label: {
+                    Label(language.text("Add the planned sets"), systemImage: "plus.circle.fill")
+                        .font(APEXFont.body(14, weight: .bold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(.white)
+                        .background(APEXColor.violet, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("workout-add-planned-sets")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(13)
+            .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
     }
 
@@ -788,7 +828,7 @@ struct CompletedWorkoutHistoryCards: View {
                 Button {
                     receipt = FinishedSession(id: item.id)
                 } label: {
-                    Text(language.text("Edit receipt"))
+                    Text(language.text("View and edit sets"))
                         .font(APEXFont.body(12, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 42)
                         .foregroundStyle(.white)

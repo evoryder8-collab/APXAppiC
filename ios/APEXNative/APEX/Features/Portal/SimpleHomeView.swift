@@ -3316,7 +3316,8 @@ private struct DailyTrainingSessionPreviewCard: View {
     private var completed: Bool { item.completedSessionID != nil }
     private var actionTitle: String {
         if trainToday && !completed { return "\(language.text("Start")) · \(language.text("Today"))" }
-        return language.text(item.statusLabel)
+        // "Completed" read as a status, so nobody found the sets behind it.
+        return language.text(completed ? "View and edit sets" : item.statusLabel)
     }
     private var accent: Color { completed ? APEXColor.green : APEXColor.violet }
     private var identifier: String { item.id.uuidString.lowercased() }
@@ -3379,17 +3380,17 @@ private struct DailyTrainingSessionPreviewCard: View {
                     Text(actionTitle)
                         .font(APEXFont.body(14, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
-                    Image(systemName: completed ? "checkmark" : "arrow.right")
+                    Image(systemName: completed ? "square.and.pencil" : "arrow.right")
                         .font(.system(size: 12, weight: .bold))
                 }
-                .foregroundStyle(completed ? accent : Color.white)
+                .foregroundStyle(Color.white)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(completed ? accent.opacity(0.10) : accent, in: RoundedRectangle(cornerRadius: 14))
+                .background(accent, in: RoundedRectangle(cornerRadius: 14))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(completed ? language.text("View workout stats") : actionTitle): \(language.text(item.day.name))")
+            .accessibilityLabel("\(actionTitle): \(language.text(item.day.name))")
             .accessibilityIdentifier("simple-training-start-\(identifier)")
         }
         .padding(16)

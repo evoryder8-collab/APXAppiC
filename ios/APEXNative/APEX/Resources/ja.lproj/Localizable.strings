@@ -6106,3 +6106,7 @@
 "Sent to the room" = "ルームに送信しました";
 "%d of %d have ticked their kit" = "%d/%d人が道具にチェックしました";
 "Update FITR MAX to see this challenge." = "このチャレンジを見るにはFITR MAXをアップデートしてください。";
+"View and edit sets" = "セットを表示・編集";
+"Some planned sets have no record." = "予定のセットの一部に記録がありません。";
+"They start from the plan. Change any set to what was really done." = "プランの値から始まります。実際に行った内容に各セットを直してください。";
+"Add the planned sets" = "予定のセットを追加";
