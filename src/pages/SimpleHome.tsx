@@ -356,6 +356,7 @@ export function SimpleHome() {
   const incompleteGuidedPlans = plans.filter((candidate) =>
     candidate.exercises.length > 0 && !completedProgramDayIds.has(candidate.programDay?.id ?? ''),
   )
+  const unfinishedTraining = dailyTrainingSessions.filter((item) => item.completedSessionID == null)
   const workoutDone = dailyTrainingSessions.length > 0
     ? dailyTrainingSessions.every((item) => item.completedSessionID != null)
     : completedWorkoutSessions.length > 0
@@ -1009,9 +1010,9 @@ export function SimpleHome() {
     chooseDate(date)
   }
 
-  const dailyTrainingList = (
+  const dailyTrainingList = (sessions: typeof dailyTrainingSessions) => (
     <div className="space-y-2" data-simple-local-gesture data-testid="simple-daily-training-sessions">
-      {dailyTrainingSessions.map((item) => {
+      {sessions.map((item) => {
         const day = item.plan.programDay!
         return (
           <DailyTrainingSessionPreview key={`${profile?.user_id}:${selectedDate}:${day.id}`} session={item} trainToday={selectedDate > today}
@@ -1197,7 +1198,8 @@ export function SimpleHome() {
                   />
                   <SimpleMetric icon={<DumbbellIcon className="h-4 w-4" />} value={workoutDone ? t('Done') : dailyTrainingSessions.length > 1 ? `${dailyTrainingSessions.filter((item) => item.completedSessionID).length}/${dailyTrainingSessions.length}` : hasWorkout ? `${fullWorkoutMinutes}m` : t('Rest')} label={t('Training')} done={workoutDone} onClick={() => setQuickPanel('training')} ariaLabel={t('Preview training')} />
                 </div>
-                {dailyTrainingSessions.length > 0 && dailyTrainingList}
+                {/* A finished session leaves the page; the Training tile above still opens it. */}
+                {unfinishedTraining.length > 0 && dailyTrainingList(unfinishedTraining)}
               </div>
             ) : blockId === 'activity' ? (
               <div className="space-y-3" data-simple-local-gesture>
@@ -1413,7 +1415,7 @@ export function SimpleHome() {
               {quickPanel === 'training' ? (
                 <div className="mt-3">
                   {dailyTrainingSessions.length > 0 ? (
-                    <div className="max-h-[52dvh] overflow-y-auto">{dailyTrainingList}</div>
+                    <div className="max-h-[52dvh] overflow-y-auto">{dailyTrainingList(dailyTrainingSessions)}</div>
                   ) : workoutDone ? (
                     <div className="max-h-[52dvh] space-y-2 overflow-y-auto pr-0.5">
                       {completedWorkoutSessions.map((session) => {

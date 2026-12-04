@@ -7,16 +7,21 @@ import { EMPTY_DATA, type AppData, type WorkoutSession } from '../src/lib/types.
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
-test('web Simple shows the session preview on any day with a guided session', () => {
+test('web Simple shows the preview of any session still to do, and keeps finished ones behind the Training tile', () => {
   const simple = source('../src/pages/SimpleHome.tsx')
-  assert.match(simple, /\{dailyTrainingSessions\.length > 0 && dailyTrainingList\}/, 'the list renders for a non-empty day')
-  assert.doesNotMatch(simple, /dailyTrainingSessions\.length > 1 && dailyTrainingList/, 'the list no longer needs two sessions')
+  assert.match(simple, /unfinishedTraining = dailyTrainingSessions\.filter\(\(item\) => item\.completedSessionID == null\)/)
+  assert.match(simple, /\{unfinishedTraining\.length > 0 && dailyTrainingList\(unfinishedTraining\)\}/, 'the list renders for a day with a session to do, one or many')
+  assert.match(simple, /\{dailyTrainingList\(dailyTrainingSessions\)\}/, 'the Training tile opens every session of the day')
 })
 
-test('iOS Simple shows the session preview on any day with a guided session', () => {
+test('iOS Simple shows the preview of any session still to do, and keeps finished ones behind the Training tile', () => {
   const simple = source('../ios/APEXNative/APEX/Features/Portal/SimpleHomeView.swift')
-  assert.match(simple, /if !dailyTrainingSessions\.isEmpty \{\s*dailyTrainingList\b/, 'the list renders for a non-empty day')
-  assert.doesNotMatch(simple, /if dailyTrainingSessions\.count > 1 \{\s*dailyTrainingList\b/, 'the list no longer needs two sessions')
+  assert.match(
+    simple,
+    /let unfinishedTraining = dailyTrainingSessions\.filter \{ \$0\.completedSessionID == nil \}\s*if !unfinishedTraining\.isEmpty \{\s*dailyTrainingList\(unfinishedTraining\)/,
+    'the list renders for a day with a session to do, one or many',
+  )
+  assert.match(simple, /dailyTrainingList\(dailyTrainingSessions\)/, 'the Training tile opens every session of the day')
 })
 
 const owner = '5b1d7a52-6c0e-4d0a-9f0e-3a1c2b4d5e6f'
