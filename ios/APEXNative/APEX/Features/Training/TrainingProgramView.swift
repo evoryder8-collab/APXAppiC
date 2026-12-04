@@ -1077,6 +1077,12 @@ enum TrackedWorkout {
 
 enum GuidedWorkout {
 
+    /// A workout saved as done without a single set opens with its planned sets; the player never saves one that way.
+    static func opensWithPlannedSets(_ workout: WorkoutSession, in data: DashboardData) -> Bool {
+        PlayerTimeline.WarmupOnly(notes: workout.notes) == nil
+            && !data.workoutLogs.contains { $0.sessionID == workout.id }
+    }
+
     /// The planned sets a finished workout holds no record of, ready to save and then correct.
     static func missingPlannedLogs(for workout: WorkoutSession, in data: DashboardData, now: String) -> [WorkoutLog] {
         let recorded = Set(data.workoutLogs.filter { $0.sessionID == workout.id }.compactMap(\.exerciseID))

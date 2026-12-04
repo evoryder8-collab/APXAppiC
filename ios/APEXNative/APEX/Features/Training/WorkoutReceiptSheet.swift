@@ -22,10 +22,17 @@ struct WorkoutReceiptSheet: View {
     var onClose: () -> Void = {}
     @State private var showTimingEditor = false
     @State private var timingSaved = false
+    @State private var isAddingPlannedSets = false
+    @State private var plannedSetsAdded = false
 
     private var ownedReceipt: WorkoutSession? {
         guard let owner = session.accountOperationLease()?.ownerID else { return nil }
         return session.data.workoutSessions.first { $0.id == sessionID && $0.userID == owner && $0.completed }
+    }
+
+    private var workoutName: String? {
+        guard let receipt = ownedReceipt, PlayerTimeline.WarmupOnly(notes: receipt.notes) == nil else { return nil }
+        return session.data.programDays.first { $0.id == receipt.programDayID }.map { language.text($0.name) }
     }
 
     private var timeZone: TimeZone {
@@ -88,6 +95,12 @@ struct WorkoutReceiptSheet: View {
                     metrics
                     if !insights.isEmpty { signal }
                     missingSets
+                    if plannedSetsAdded {
+                        Label(language.text("These sets come from the plan. Change any set to what was really done."), systemImage: "info.circle")
+                            .font(APEXFont.body(12, weight: .semibold))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                            .accessibilityIdentifier("workout-planned-sets-added")
+                    }
                     breakdown
                 }
                 Button(action: onClose) {
@@ -104,6 +117,12 @@ struct WorkoutReceiptSheet: View {
             .padding(18)
         }
         .background(APEXBackground())
+        .task {
+            // Opening a workout saved as done with no sets shows what was planned, ready to correct.
+            guard let receipt = ownedReceipt, GuidedWorkout.opensWithPlannedSets(receipt, in: session.data) else { return }
+            await addPlannedSets()
+            plannedSetsAdded = !logs.isEmpty
+        }
         .sheet(isPresented: $showTimingEditor) {
             if let receipt = ownedReceipt {
                 WorkoutTimingEditor(receipt: receipt, timeZone: timeZone) {
@@ -120,7 +139,7 @@ struct WorkoutReceiptSheet: View {
                 .font(APEXFont.mono(9))
                 .tracking(1.6)
                 .foregroundStyle(APEXColor.amberDeep)
-            Text(language.text("Stats at a glance"))
+            Text(workoutName ?? language.text("Stats at a glance"))
                 .font(APEXFont.display(24))
                 .foregroundStyle(APEXColor.ink)
             Text(language.text("Every measured set stays editable here. Conditioning episodes carry no load to report."))
@@ -247,9 +266,23 @@ struct WorkoutReceiptSheet: View {
         }
     }
 
-    /// A workout saved as done from outside the player has no sets to correct until its planned ones are added.
+    private func addPlannedSets() async {
+        guard !isAddingPlannedSets, let operation = session.accountOperationLease() else { return }
+        isAddingPlannedSets = true
+        defer { isAddingPlannedSets = false }
+        do {
+            _ = try await session.addMissingPlannedWorkoutLogs(sessionID: sessionID, operation: operation)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard session.accountOperationIsCurrent(operation) else { return }
+            session.alertMessage = error.localizedDescription
+        }
+    }
+
+    /// A partly recorded workout offers its remaining planned sets; one with no sets gets them on opening.
     @ViewBuilder private var missingSets: some View {
-        if let receipt = ownedReceipt,
+        if !isAddingPlannedSets, let receipt = ownedReceipt,
            !GuidedWorkout.missingPlannedLogs(for: receipt, in: session.data, now: "").isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text(language.text("Some planned sets have no record."))
@@ -259,17 +292,7 @@ struct WorkoutReceiptSheet: View {
                     .font(APEXFont.body(11))
                     .foregroundStyle(APEXColor.secondaryInk)
                 Button {
-                    guard let operation = session.accountOperationLease() else { return }
-                    Task {
-                        do {
-                            _ = try await session.addMissingPlannedWorkoutLogs(sessionID: sessionID, operation: operation)
-                        } catch is CancellationError {
-                            return
-                        } catch {
-                            guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
-                        }
-                    }
+                    Task { await addPlannedSets() }
                 } label: {
                     Label(language.text("Add the planned sets"), systemImage: "plus.circle.fill")
                         .font(APEXFont.body(14, weight: .bold))

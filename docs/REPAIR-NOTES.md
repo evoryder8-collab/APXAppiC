@@ -3211,3 +3211,15 @@ A standard account could display a founder's face and name in Settings because t
 **Checks.** New `testAWorkoutSavedAsDoneWithoutSetsOffersItsPlannedSetsToFillIn`; `WorkoutReceiptTests` updated for the renamed button. iPhone suite: 1315 tests, 0 failures. In the simulator: the timeline row opened the receipt, and "Add the planned sets" added editable sets for the unrecorded exercises.
 **Left.** The website's finished card and receipt were not changed. Optional planned exercises are not offered. An exercise variation (an incline push-up in place of a push-up) still cannot be changed after the fact. The finished card's new button was not looked at in the simulator.
 - Archive `build/FITR-MAX-1.0.1-436.xcarchive`, built from this commit's tree: iPhone, Watch and complication are 1.0.1 (436), and `codesign --verify --deep --strict` passed. Not uploaded from this session.
+
+## 2026-12-04 · A finished workout with no sets opened empty behind an "Add the planned sets" button (build 437)
+
+**Symptom.** The owner opened a finished workout that had several weighted exercises and saw zeros and no exercise fields. The sets only appeared after pressing "Add the planned sets", which he called an extra step against the app's seamless workflow.
+**Found.** Build 436 made the planned sets addable, and put a button in front of them. The guided player cannot save a workout with unaccounted sets (its completion review records or skips each one), so a finished workout with no sets at all was saved as done from outside the player, and its plan is the best record there is.
+**Fix.**
+- `GuidedWorkout.opensWithPlannedSets`: true for a finished workout with no set of its own that is not a warm-up saved on its own.
+- `WorkoutReceiptSheet`: on opening such a workout it saves the planned sets through `addMissingPlannedWorkoutLogs` and shows "These sets come from the plan. Change any set to what was really done." above them. A partly recorded workout keeps the "Add the planned sets" card, because its missing sets may not have been done. If the automatic save fails, the card is the fallback.
+- The sheet's title is the workout's name ("Stats at a glance" remains for a workout without a plan day).
+- One new phrase in all eight language files.
+**Checks.** New `testOnlyAWorkoutWithNoSetsAtAllOpensWithItsPlannedSets` (no sets: opens filled; a warm-up saved on its own, or one recorded set: does not). iPhone suite: 1316 tests, 0 failures. In the simulator, with the new fixture switch `-fitr-ui-test-finished-without-sets`: tapping the timeline's "Workout completed" row opened the sheet titled with the workout's name, 9 sets across 3 movements already listed with the note above them, and no button.
+**Left.** The website is unchanged. The sets are saved on opening, so they count in volume and progression from then on; each can be marked "Not completed". Optional planned exercises are still not added.

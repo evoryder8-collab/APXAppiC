@@ -6092,3 +6092,4 @@
 "Some planned sets have no record." = "เซตตามแผนบางเซตยังไม่มีบันทึก";
 "They start from the plan. Change any set to what was really done." = "เริ่มจากค่าตามแผน แก้แต่ละเซตให้ตรงกับที่ทำจริง";
 "Add the planned sets" = "เพิ่มเซตตามแผน";
+"These sets come from the plan. Change any set to what was really done." = "เซตเหล่านี้มาจากแผน เปลี่ยนแต่ละเซตให้ตรงกับที่ทำจริง";

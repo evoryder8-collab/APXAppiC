@@ -517,6 +517,31 @@ final class StandardAccountPlanTests: XCTestCase {
         XCTAssertTrue(GuidedWorkout.missingPlannedLogs(for: finished, in: data, now: "2026-12-04T09:05:00Z").isEmpty)
     }
 
+    func testOnlyAWorkoutWithNoSetsAtAllOpensWithItsPlannedSets() throws {
+        func finished(notes: String = "") -> WorkoutSession {
+            WorkoutSession(
+                id: UUID(), userID: owner, date: friday, programDayID: fridayID, isLite: false, isDeload: false,
+                isEventRecovery: false, completed: true, qualityScore: 1, startedAt: nil, completedAt: nil, notes: notes
+            )
+        }
+        let empty = finished()
+        var data = data(sessions: [empty])
+        let curl = try XCTUnwrap(data.exercises.first { $0.programDayID == fridayID && $0.movementID == "dumbbell_curl" })
+        data.workoutLogs = [loggedSet(curl, 5, at: "2026-11-27T07:00:00Z")]
+
+        XCTAssertTrue(GuidedWorkout.opensWithPlannedSets(empty, in: data), "another workout's sets do not count")
+        XCTAssertFalse(
+            GuidedWorkout.opensWithPlannedSets(finished(notes: "FITR_WARMUP_V1|warmup|300"), in: data),
+            "a warm-up saved on its own has no sets to add"
+        )
+
+        data.workoutLogs += GuidedWorkout.missingPlannedLogs(for: empty, in: data, now: "2026-12-04T09:00:00Z").prefix(1)
+        XCTAssertFalse(
+            GuidedWorkout.opensWithPlannedSets(empty, in: data),
+            "a partly recorded workout is asked before its other sets are filled in"
+        )
+    }
+
     func testAMovementNeverLoggedStartsAtZero() throws {
         let curl = try curlOnBothDays()
         let squat = try XCTUnwrap(data().exercises.first { $0.movementID == "bodyweight_squat" })

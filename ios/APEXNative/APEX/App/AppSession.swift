@@ -854,6 +854,11 @@ final class AppSession {
             } else {
                 data = APEXDebugFixture.dashboard()
             }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-finished-without-sets") {
+                // A workout saved as done from outside the player: finished, with no set rows.
+                let finished = Set(data.workoutSessions.filter(\.completed).map(\.id))
+                data.workoutLogs.removeAll { finished.contains($0.sessionID) }
+            }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-completion-repair"),
                var exercise = data.exercises.first {
                 exercise.sets = 2
