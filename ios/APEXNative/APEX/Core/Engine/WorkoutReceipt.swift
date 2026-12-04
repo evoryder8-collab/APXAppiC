@@ -190,12 +190,23 @@ enum WorkoutReceipt {
         return updated
     }
 
+    private static func sets(ofTheExerciseOf log: WorkoutLog, in logs: [WorkoutLog]) -> [WorkoutLog] {
+        logs.filter {
+            $0.sessionID == log.sessionID
+                && (log.exerciseID == nil ? $0.exerciseName == log.exerciseName : $0.exerciseID == log.exerciseID)
+        }
+    }
+
+    /// The one set of `log`'s exercise that can be removed from a finished workout: its last, and never its only one.
+    /// Taking the last leaves the numbering whole; keeping one keeps the exercise in the workout.
+    static func removableSet(ofTheExerciseOf log: WorkoutLog, in logs: [WorkoutLog]) -> WorkoutLog? {
+        let sets = sets(ofTheExerciseOf: log, in: logs)
+        return sets.count > 1 ? sets.max { $0.setNumber < $1.setNumber } : nil
+    }
+
     /// One more set of an exercise in a finished workout, numbered after its last and starting from `template`'s numbers.
     static func addedSet(after template: WorkoutLog, in logs: [WorkoutLog], now: String) -> WorkoutLog {
-        let sameExercise = logs.filter {
-            $0.sessionID == template.sessionID
-                && (template.exerciseID == nil ? $0.exerciseName == template.exerciseName : $0.exerciseID == template.exerciseID)
-        }
+        let sameExercise = sets(ofTheExerciseOf: template, in: logs)
         return WorkoutLog(
             id: UUID(), userID: template.userID, sessionID: template.sessionID, exerciseID: template.exerciseID,
             exerciseName: template.exerciseName,

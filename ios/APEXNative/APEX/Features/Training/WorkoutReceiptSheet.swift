@@ -24,6 +24,7 @@ struct WorkoutReceiptSheet: View {
     @State private var timingSaved = false
     @State private var isAddingPlannedSets = false
     @State private var isAddingSet = false
+    @State private var pendingSetRemoval: WorkoutLog?
     @State private var plannedSetsAdded = false
 
     private var ownedReceipt: WorkoutSession? {
@@ -118,6 +119,29 @@ struct WorkoutReceiptSheet: View {
             .padding(18)
         }
         .background(APEXBackground())
+        .confirmationDialog(
+            pendingSetRemoval.map {
+                "\(language.text("Remove set")) · \($0.exerciseName) · \(language.format("SET %d", $0.setNumber))"
+            } ?? "",
+            isPresented: Binding(get: { pendingSetRemoval != nil }, set: { if !$0 { pendingSetRemoval = nil } }),
+            titleVisibility: .visible,
+            presenting: pendingSetRemoval
+        ) { log in
+            Button(language.text("Remove"), role: .destructive) {
+                guard let operation = session.accountOperationLease() else { return }
+                Task {
+                    do {
+                        _ = try await session.removeWorkoutSet(id: log.id, operation: operation)
+                    } catch is CancellationError {
+                        return
+                    } catch {
+                        guard session.accountOperationIsCurrent(operation) else { return }
+                        session.alertMessage = error.localizedDescription
+                    }
+                }
+            }
+            Button(language.text("Cancel"), role: .cancel) { pendingSetRemoval = nil }
+        }
         .task {
             // Opening a workout saved as done with no sets shows what was planned, ready to correct.
             guard let receipt = ownedReceipt, GuidedWorkout.opensWithPlannedSets(receipt, in: session.data) else { return }
@@ -261,31 +285,45 @@ struct WorkoutReceiptSheet: View {
                     }
                     // A new set starts from the last one that was done, so only what differed needs typing.
                     if let template = group.logs.last(where: { !(currentLog($0.id)?.skipped ?? $0.skipped) }) ?? group.logs.last {
-                        Button {
-                            // A second tap before the first set is saved would take the same set number.
-                            guard !isAddingSet, let operation = session.accountOperationLease() else { return }
-                            isAddingSet = true
-                            Task {
-                                defer { isAddingSet = false }
-                                do {
-                                    _ = try await session.addWorkoutSet(after: template.id, operation: operation)
-                                } catch is CancellationError {
-                                    return
-                                } catch {
-                                    guard session.accountOperationIsCurrent(operation) else { return }
-                                    session.alertMessage = error.localizedDescription
+                        HStack(spacing: 8) {
+                            Button {
+                                // A second tap before the first set is saved would take the same set number.
+                                guard !isAddingSet, let operation = session.accountOperationLease() else { return }
+                                isAddingSet = true
+                                Task {
+                                    defer { isAddingSet = false }
+                                    do {
+                                        _ = try await session.addWorkoutSet(after: template.id, operation: operation)
+                                    } catch is CancellationError {
+                                        return
+                                    } catch {
+                                        guard session.accountOperationIsCurrent(operation) else { return }
+                                        session.alertMessage = error.localizedDescription
+                                    }
                                 }
+                            } label: {
+                                Label(language.text("Add set"), systemImage: "plus")
+                                    .font(APEXFont.body(13, weight: .bold))
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .foregroundStyle(APEXColor.violet)
+                                    .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
-                        } label: {
-                            Label(language.text("Add set"), systemImage: "plus")
-                                .font(APEXFont.body(13, weight: .bold))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .foregroundStyle(APEXColor.violet)
-                                .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(language.text("Add set")): \(group.name)")
+                            .accessibilityIdentifier("workout-add-set")
+                            if let last = WorkoutReceipt.removableSet(ofTheExerciseOf: template, in: logs) {
+                                Button { pendingSetRemoval = last } label: {
+                                    Label(language.text("Remove set"), systemImage: "minus")
+                                        .font(APEXFont.body(13, weight: .bold))
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                        .foregroundStyle(APEXColor.danger)
+                                        .background(APEXColor.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("\(language.text("Remove set")): \(group.name), \(language.format("SET %d", last.setNumber))")
+                                .accessibilityIdentifier("workout-remove-set")
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(language.text("Add set")): \(group.name)")
-                        .accessibilityIdentifier("workout-add-set")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -162,10 +162,35 @@ final class WorkoutReceiptTests: XCTestCase {
         let cached = try await store.loadDashboard(for: owner)
         XCTAssertEqual(cached?.workoutLogs.last?.id, added.id)
 
+        // Only the exercise's last set can be removed, and its removal waits behind the save of that set.
+        let notLast = try await app.removeWorkoutSet(id: done.id, operation: operation)
+        XCTAssertFalse(notLast)
+        let removed = try await app.removeWorkoutSet(id: added.id, operation: operation)
+        XCTAssertTrue(removed)
+        XCTAssertFalse(app.data.workoutLogs.contains { $0.id == added.id })
+        let afterRemoval = try await store.pendingOperations(for: owner)
+        XCTAssertEqual(afterRemoval.map(\.kind), [.upsert, .upsert, .delete])
+        XCTAssertEqual(afterRemoval.last?.table, "workout_logs")
+        let cachedAfterRemoval = try await store.loadDashboard(for: owner)
+        XCTAssertFalse(cachedAfterRemoval?.workoutLogs.contains { $0.id == added.id } ?? true)
+
         app.data.workoutSessions = []
         let orphaned = try await app.addWorkoutSet(after: done.id, operation: operation)
         XCTAssertFalse(orphaned)
-        XCTAssertEqual(app.data.workoutLogs.count, recorded.count + 2)
+        XCTAssertEqual(app.data.workoutLogs.count, recorded.count + 1)
+    }
+
+    func testAnExerciseKeepsItsOnlySetAndGivesUpOnlyItsLast() {
+        let workout = UUID(), press = UUID()
+        let only = log("Hammer Curl", set: 1, weight: 5, reps: 12, session: workout, exerciseID: UUID())
+        let first = log("Overhead Press", set: 1, weight: 5, reps: 12, session: workout, exerciseID: press)
+        let last = log("Overhead Press", set: 4, weight: 5, reps: 10, session: workout, exerciseID: press)
+        let elsewhere = log("Overhead Press", set: 9, weight: 5, reps: 10, exerciseID: press)
+        let sets = [only, first, last, elsewhere]
+
+        XCTAssertNil(WorkoutReceipt.removableSet(ofTheExerciseOf: only, in: sets))
+        XCTAssertEqual(WorkoutReceipt.removableSet(ofTheExerciseOf: first, in: sets)?.id, last.id)
+        XCTAssertEqual(WorkoutReceipt.removableSet(ofTheExerciseOf: last, in: sets)?.id, last.id)
     }
 
     @MainActor

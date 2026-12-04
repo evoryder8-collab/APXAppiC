@@ -6564,6 +6564,38 @@ final class AppSession {
         return try await saveAddedWorkoutLogs([added], to: parent, operation: operation)
     }
 
+    /// Remove the last set of an exercise in a finished workout.
+    @discardableResult
+    func removeWorkoutSet(id: UUID, operation: AccountOperationLease) async throws -> Bool {
+        try requireCurrentAccountOperation(operation)
+        let ownerID = operation.ownerID
+        guard let log = data.workoutLogs.first(where: { $0.id == id && $0.userID == ownerID }),
+              data.workoutSessions.contains(where: {
+                  $0.id == log.sessionID && $0.userID == ownerID && $0.completed
+              }),
+              WorkoutReceipt.removableSet(ofTheExerciseOf: log, in: data.workoutLogs)?.id == id else { return false }
+        var candidate = data
+        candidate.workoutLogs.removeAll { $0.id == id }
+        if APEXRuntimeEnvironment.usesLocalUITestFixture() {
+            data = candidate
+            return true
+        }
+        try await offlineStore.saveDashboard(candidate, for: ownerID)
+        try requireCurrentAccountOperation(operation)
+        // Queued, not sent directly: a save of this same set may still be waiting, and must not land after its removal.
+        try await offlineStore.enqueue(OfflineOperation.delete(table: "workout_logs", id: id), for: ownerID)
+        try requireCurrentAccountOperation(operation)
+        data.workoutLogs.removeAll { $0.id == id }
+        let count = try? await offlineStore.pendingOperations(for: ownerID).count
+        try requireCurrentAccountOperation(operation)
+        pendingSyncCount = count ?? pendingSyncCount + 1
+        workoutSyncTask = Task { @MainActor [weak self] in
+            guard let self, self.accountOperationIsCurrent(operation) else { return }
+            await self.flushPendingChanges(for: ownerID)
+        }
+        return true
+    }
+
     private func saveAddedWorkoutLogs(
         _ added: [WorkoutLog], to parent: WorkoutSession, operation: AccountOperationLease
     ) async throws -> Bool {
