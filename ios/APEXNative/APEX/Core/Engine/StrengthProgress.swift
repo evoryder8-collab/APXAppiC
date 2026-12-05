@@ -166,6 +166,14 @@ enum StrengthProgress {
         var pushUp: (addedKG: Double?, position: PushUpLoadGuide.Position)?
         var bodyweightPushUpSets = 0
         var bodyweightPushUpReps = 0
+        /// Push-up reps with the share of body weight the hands carry and any assistance taken off it (zero or negative kg).
+        var pushUpWork: [(fraction: Double, assistKG: Double, reps: Int)] = []
+        var pushUpReps: Int { pushUpWork.reduce(0) { $0 + $1.reps } }
+
+        /// Kilograms of the body moved across those reps. Added weight is loaded volume and is not repeated here.
+        func bodyweightWorkKG(bodyKG: Double) -> Double {
+            pushUpWork.reduce(0) { $0 + max(0, bodyKG * $1.fraction + $1.assistKG) * Double($1.reps) }
+        }
 
         init(_ session: WorkoutSession) {
             sessionID = session.id
@@ -572,6 +580,12 @@ enum StrengthProgress {
             groups[key]?.sessions[session.id, default: SessionTotals(session)].totals.record(
                 log, measuresReps: measuresReps, measuresLoad: measuresExternalLoad
             )
+            if measuresReps, let reps = log.reps, reps > 0, let position = pushPosition, let guide = PushUpLoadGuide.shared,
+               log.weightKG?.isFinite ?? true {
+                // Feet-elevated height is not recorded, so that stance counts at the level-floor share, its lower bound.
+                let fraction = position == .narrowGrip ? guide.narrowGripBodyweightFraction : guide.bodyweightFraction
+                groups[key]?.sessions[session.id]?.pushUpWork.append((fraction, min(log.weightKG ?? 0, 0), reps))
+            }
             // A plain bodyweight movement saved without a weight carried no added load; a weighted one stays unknown.
             let impliesLoad = (normalized + " " + (log.movementID ?? "")).contains("weighted")
             let loggedKG = log.weightKG ?? (usesBodyweight && !impliesLoad ? 0 : nil)

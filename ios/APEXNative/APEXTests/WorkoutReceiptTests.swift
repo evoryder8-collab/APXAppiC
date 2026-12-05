@@ -395,6 +395,42 @@ final class WorkoutReceiptTests: XCTestCase {
         )
     }
 
+    func testPushUpsCountAsBodyweightWorkBesideTheLoadedVolume() throws {
+        let guide = try XCTUnwrap(StrengthProgress.PushUpLoadGuide.shared)
+        let curl = log("Hammer Curl", set: 1, weight: 5, reps: 12, movementID: "hammer_curl")
+        let logs = [
+            curl,
+            log("Close-Grip Push-Up", set: 1, weight: -15, reps: 12, movementID: "close_grip_push_up"),
+            log("Push-Up", set: 1, weight: 0, reps: 10, movementID: "push_up"),
+            log("Push-Up", set: 2, weight: 10, reps: 5, movementID: "weighted_push_up"),
+            log("Push-Up", set: 3, weight: 0, reps: 9, skipped: true, movementID: "push_up"),
+        ]
+        let plain = WorkoutReceipt.summarize(logs)
+        let summary = WorkoutReceipt.summarize(logs, bodyKG: 80)
+        // Assistance comes off the hands; added weight stays in the loaded volume and is not repeated.
+        let expected = (80 * guide.narrowGripBodyweightFraction - 15) * 12 + 80 * guide.bodyweightFraction * 15
+        XCTAssertEqual(try XCTUnwrap(summary.bodyweightWorkKG), expected, accuracy: 0.0001)
+        XCTAssertEqual(summary.bodyweightReps, 27)
+        XCTAssertEqual(summary.loadedVolumeKG, plain.loadedVolumeKG, "The loaded volume does not move.")
+        XCTAssertNil(plain.bodyweightWorkKG, "No body weight, no estimate.")
+        XCTAssertNil(WorkoutReceipt.summarize([curl], bodyKG: 80).bodyweightWorkKG, "No push-ups, no figure.")
+        // More assistance than the hands carry is no work, never negative work.
+        XCTAssertEqual(WorkoutReceipt.summarize([log("Push-Up", set: 1, weight: -90, reps: 8, movementID: "push_up")],
+                                                bodyKG: 80).bodyweightWorkKG, 0)
+
+        let owner = UUID()
+        let workout = self.workout(userID: owner, date: "2026-12-05", dayID: UUID(), completedAt: "2026-12-05T09:00:00.000Z")
+        let owned = logs.map { row in
+            WorkoutLog(id: row.id, userID: owner, sessionID: workout.id, exerciseID: nil, exerciseName: row.exerciseName,
+                       setNumber: row.setNumber, weightKG: row.weightKG, reps: row.reps, rir: row.rir, movementID: row.movementID,
+                       skipped: row.skipped, overrideFlag: false, createdAt: row.createdAt)
+        }
+        let insights = WorkoutInsights.summarize(ownerID: owner, from: workout.date, to: workout.date, sessions: [workout],
+                                                 logs: owned, importedActivities: [], bodyKG: { $0 == "2026-12-05" ? 80 : nil })
+        XCTAssertEqual(try XCTUnwrap(insights.bodyweightWorkKG), expected, accuracy: 0.0001)
+        XCTAssertEqual(insights.volumeKG, plain.loadedVolumeKG)
+    }
+
     func testVolumeIsWeightTimesReps() {
         let summary = WorkoutReceipt.summarize([
             log("Back squat", set: 1, weight: 100, reps: 5),

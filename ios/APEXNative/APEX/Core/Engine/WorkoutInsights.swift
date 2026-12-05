@@ -19,6 +19,8 @@ enum WorkoutInsights {
         }
         let distanceKM: Double?
         let anniversaryYears: Int?
+        /// Body weight moved in push-ups, estimated from each day's body weight; beside the volume, never in it.
+        var bodyweightWorkKG: Double?
 
         func localizedRange(locale: Locale) -> String {
             let formatter = DateFormatter()
@@ -39,7 +41,8 @@ enum WorkoutInsights {
         sessions allSessions: [WorkoutSession],
         logs allLogs: [WorkoutLog],
         importedActivities allImportedActivities: [ImportedActivity],
-        exercises: [Exercise] = []
+        exercises: [Exercise] = [],
+        bodyKG: (String) -> Double? = { _ in nil }
     ) -> Summary {
         let from = min(requestedFrom, requestedTo)
         let to = max(requestedFrom, requestedTo)
@@ -104,8 +107,14 @@ enum WorkoutInsights {
             return value
         }
         // Sets, reps and volume share the report's rules, so a timed hold stored in the reps field is not a repetition.
-        let recorded = StrengthProgress.exerciseHistory(ownerID: ownerID, sessions: sessions, logs: logs, exercises: exercises)
-            .reduce(into: StrengthProgress.LifetimeTotals()) { $0.add($1.totals) }
+        let history = StrengthProgress.exerciseHistory(ownerID: ownerID, sessions: sessions, logs: logs, exercises: exercises)
+        let recorded = history.reduce(into: StrengthProgress.LifetimeTotals()) { $0.add($1.totals) }
+        var bodyByDay: [String: Double?] = [:]
+        var bodyweightWork: Double?
+        for row in history.flatMap(\.sessions) where row.pushUpReps > 0 {
+            if bodyByDay[row.date] == nil { bodyByDay[row.date] = bodyKG(row.date) }
+            if let kg = bodyByDay[row.date] ?? nil { bodyweightWork = (bodyweightWork ?? 0) + row.bodyweightWorkKG(bodyKG: kg) }
+        }
         let activeDates = Set(sessions.map(\.date) + external.map(attributedDate))
         let standaloneExternal = external.filter { activity in
             guard let sessionID = activity.apexWorkoutSessionID else { return true }
@@ -126,7 +135,8 @@ enum WorkoutInsights {
             volumeKG: recorded.liftedVolumeKG,
             partialVolume: recorded.liftedVolumeKG != nil && recorded.missingVolume,
             distanceKM: externalDistanceFacts.isEmpty && loggedDistanceFacts.isEmpty ? nil : distanceFacts,
-            anniversaryYears: anniversaryYears(oldestEvidenceDate: oldestEvidenceDate, from: from, to: to)
+            anniversaryYears: anniversaryYears(oldestEvidenceDate: oldestEvidenceDate, from: from, to: to),
+            bodyweightWorkKG: bodyweightWork
         )
     }
 

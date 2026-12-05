@@ -6113,3 +6113,5 @@
 "These sets come from the plan. Change any set to what was really done." = "Diese Sätze stammen aus dem Plan. Ändere jeden Satz auf das, was wirklich gemacht wurde.";
 "KG / DUMBBELL" = "KG / HANTEL";
 "Enter the weight of one dumbbell, not both together." = "Trag das Gewicht einer Hantel ein, nicht beider zusammen.";
+"Bodyweight work" = "Arbeit mit Körpergewicht";
+"%d push-up reps, estimated from body weight. Not counted in loaded volume." = "%d Liegestütz-Wdh., aus dem Körpergewicht geschätzt. Zählt nicht zum bewegten Gewicht.";

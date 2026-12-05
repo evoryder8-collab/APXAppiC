@@ -36,6 +36,10 @@ enum WorkoutReceipt {
         let movements: Int
         /// A loaded set saved without its load or reps makes the total a lower bound.
         var partialVolume = false
+        /// Body weight moved in push-ups, estimated from the day's body weight; none without push-ups or a body weight.
+        /// Kept beside loaded volume and never added to it.
+        var bodyweightWorkKG: Double?
+        var bodyweightReps = 0
 
         var hasLoad: Bool { loadedVolumeKG > 0 }
         var volumeMarker: String { partialVolume ? "*" : "" }
@@ -89,7 +93,17 @@ enum WorkoutReceipt {
         )
     }
 
-    static func summarize(_ logs: [WorkoutLog], exercises: [Exercise] = []) -> Summary {
+    /// Body weight on a workout's day for the bodyweight-work estimate; none for someone else's profile or the
+    /// database default nobody typed.
+    static func bodyKG(ownerID: UUID?, data: DashboardData, on day: String) -> Double? {
+        guard let profile = data.weighedProfile(on: day), profile.userID == ownerID,
+              (10...500).contains(profile.weightKG) else { return nil }
+        if profile.weightKG == 70, ProfileIntegrityPolicy.authorizedProtocol(for: profile) == nil,
+           !Bodyweight.weighIns(ownerID: profile.userID, data: data).contains(where: { $0.kg == 70 }) { return nil }
+        return profile.weightKG
+    }
+
+    static func summarize(_ logs: [WorkoutLog], exercises: [Exercise] = [], bodyKG: Double? = nil) -> Summary {
         let working = logs.filter { !FocusT25.isFocusName($0.exerciseName) }
         // The receipt, Insights and the Avatar report share one volume rule: nominal band resistance,
         // assistance and substitutes are not lifted mass.
@@ -98,10 +112,16 @@ enum WorkoutReceipt {
                                             isDeload: false, isEventRecovery: false, completed: true, qualityScore: 1,
                                             startedAt: nil, completedAt: nil, notes: "") }
         }
+        var bodyweightReps = 0
+        var bodyweightWork = 0.0
         let recorded = receipts.reduce(into: StrengthProgress.LifetimeTotals()) { totals, receipt in
             for exercise in StrengthProgress.exerciseHistory(ownerID: receipt.userID, sessions: [receipt],
                                                              logs: working, exercises: exercises) {
                 totals.add(exercise.totals)
+                for row in exercise.sessions {
+                    bodyweightReps += row.pushUpReps
+                    if let bodyKG { bodyweightWork += row.bodyweightWorkKG(bodyKG: bodyKG) }
+                }
             }
         }
         /* Movements count every exercise performed, conditioning included,
@@ -112,7 +132,9 @@ enum WorkoutReceipt {
             loadedVolumeKG: recorded.liftedVolumeKG ?? 0,
             workingSets: working.filter { !$0.skipped }.count,
             movements: names.count,
-            partialVolume: recorded.missingVolume
+            partialVolume: recorded.missingVolume,
+            bodyweightWorkKG: bodyKG != nil && bodyweightReps > 0 ? bodyweightWork : nil,
+            bodyweightReps: bodyweightReps
         )
     }
 

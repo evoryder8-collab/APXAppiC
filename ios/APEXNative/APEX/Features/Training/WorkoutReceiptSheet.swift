@@ -45,7 +45,10 @@ struct WorkoutReceiptSheet: View {
         WorkoutLogOrder.performedOrder(session.data, sessionID: sessionID)
     }
 
-    private var summary: WorkoutReceipt.Summary { WorkoutReceipt.summarize(logs, exercises: session.data.exercises) }
+    private var summary: WorkoutReceipt.Summary {
+        let body = ownedReceipt.flatMap { WorkoutReceipt.bodyKG(ownerID: $0.userID, data: session.data, on: $0.date) }
+        return WorkoutReceipt.summarize(logs, exercises: session.data.exercises, bodyKG: body)
+    }
 
     private var insights: [StrengthProgress.SessionInsight] {
         StrengthProgress.sessionInsights(
@@ -192,15 +195,42 @@ struct WorkoutReceiptSheet: View {
                     .font(APEXFont.body(10))
                     .foregroundStyle(APEXColor.secondaryInk)
             }
+            // Push-ups carry no added weight, so their work is shown beside the loaded volume and never inside it.
+            if let work = summary.bodyweightWorkKG {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(language.text("Bodyweight work").uppercased())
+                            .font(APEXFont.mono(8))
+                            .tracking(0.9)
+                            .foregroundStyle(APEXColor.secondaryInk)
+                        Spacer(minLength: 8)
+                        Text("≈ " + kilograms(work))
+                            .font(APEXFont.display(19))
+                            .foregroundStyle(APEXColor.ink)
+                    }
+                    Text(language.format("%d push-up reps, estimated from body weight. Not counted in loaded volume.", summary.bodyweightReps))
+                        .font(APEXFont.body(10))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("workout-receipt-bodyweight-work")
+            }
         }
     }
 
-    private var volumeText: String {
+    private func kilograms(_ value: Double) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.maximumFractionDigits = 0
-        let number = formatter.string(from: NSNumber(value: summary.loadedVolumeKG.rounded())) ?? "0"
-        return summary.volumeUnknown ? "—" : "\(number) kg" + summary.volumeMarker
+        return (formatter.string(from: NSNumber(value: value.rounded())) ?? "0") + " kg"
+    }
+
+    private var volumeText: String {
+        summary.volumeUnknown ? "—" : kilograms(summary.loadedVolumeKG) + summary.volumeMarker
     }
 
     private func metric(_ label: String, value: String) -> some View {

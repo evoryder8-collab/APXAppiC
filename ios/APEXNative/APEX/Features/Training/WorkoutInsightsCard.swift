@@ -78,7 +78,8 @@ struct WorkoutInsightsCard: View {
             sessions: session.data.workoutSessions,
             logs: session.data.workoutLogs,
             importedActivities: session.data.importedActivities,
-            exercises: session.data.exercises
+            exercises: session.data.exercises,
+            bodyKG: { WorkoutReceipt.bodyKG(ownerID: ownerID, data: session.data, on: $0) }
         )
     }
 
@@ -92,7 +93,9 @@ struct WorkoutInsightsCard: View {
             .init(id: "sets", label: language.text("Sets / efforts"), value: integer(summary.sets)),
             .init(id: "volume", label: language.text("Recorded volume"), value: optional(summary.volumeKG, unit: "kg") + summary.volumeMarker),
             .init(id: "distance", label: language.text("Distance"), value: optional(summary.distanceKM, unit: "km", digits: 2)),
-        ]
+        ] + (summary.bodyweightWorkKG.map {
+            [WorkoutInsightMetric(id: "bodyweight", label: language.text("Bodyweight work"), value: "≈ " + optional($0, unit: "kg"))]
+        } ?? [])
     }
 
     var body: some View {
