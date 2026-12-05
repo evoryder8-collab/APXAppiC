@@ -73,9 +73,10 @@ enum FitnessBrainService {
         let programDays = data.programDays.compactMap { day -> FBProgramDayRef? in
             // A coach plan has no day category of its own. Its performed movements earn the
             // credit, exactly as a custom workout's do.
-            guard day.userID == ownerID,
-                  let type = FBDayType(rawValue: day.dayType == "coach" ? "custom" : day.dayType)
-            else { return nil }
+            guard day.userID == ownerID else { return nil }
+            // A category this engine does not know is never dropped: dropping it left every workout of a dated
+            // strength plan uncredited. Its performed movements earn the credit, as on the website.
+            let type = FBDayType(rawValue: day.dayType == "coach" ? "custom" : day.dayType) ?? .strength
             return FBProgramDayRef(id: day.id.uuidString.lowercased(), dayType: type)
         }
         let exercises = data.exercises.filter { $0.userID == ownerID }.map {

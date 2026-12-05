@@ -410,6 +410,22 @@ final class AvatarScoreInputTests: XCTestCase {
         }
     }
 
+    func testADayCategoryTheEngineDoesNotKnowStillCreditsItsPerformedMovements() throws {
+        // A dated strength plan's days were dropped for their category, so none of its workouts moved the Avatar.
+        for dayType in ["strength", "a category added later"] {
+            var data = dashboard(dayType: dayType)
+            data.profile?.avatarStartingPoints = AvatarStartingPoints.balanced
+            let before = try latest(data)
+            let session = workout()
+            data.workoutSessions = [session]
+            data.workoutLogs = [set("push_up", session: session.id, weight: -15, reps: 12),
+                                set("bodyweight_squat", session: session.id, weight: 0, reps: 15)]
+            let after = try latest(data)
+            XCTAssertGreaterThan(after.strengthUpper, before.strengthUpper, dayType)
+            XCTAssertGreaterThan(after.strengthLower, before.strengthLower, dayType)
+        }
+    }
+
     func testPartlyLoggedFoodDayCostsNoStrengthGain() {
         let bespoke = FBProfile(
             userID: "9a0fffbc-bb02-40ac-834a-d4e339b32574", persona: .constantine, sex: "male", weightKG: 80,

@@ -114,6 +114,18 @@ test('a coach-plan workout is credited from the movements performed, exactly as 
   assert.deepEqual(latest(asCoach(twice)), latest(custom()))
 })
 
+test('a day category the engine does not know still credits its performed movements', () => {
+  // A dated strength plan stores day_type "strength"; the iPhone engine once dropped such days and left every score at its start.
+  for (const dayType of ['strength', 'a category added later']) {
+    const data = custom([log(), log({ id: 'push', movement_id: 'push_up', weight_kg: -15, reps: 12 })])
+    data.program_days[0] = { ...data.program_days[0], day_type: dayType as never }
+    const before = latest(baseline)
+    const after = latest(data)
+    assert.ok(after.strength_lower > before.strength_lower, `${dayType} lower`)
+    assert.ok(after.strength_upper > before.strength_upper, `${dayType} upper`)
+  }
+})
+
 test('editing or deleting the Quick Log replays its domain, and linked wearable effort adds no second credit', () => {
   const lower = custom()
   const upper = custom([log({ movement_id: 'push_up' })])

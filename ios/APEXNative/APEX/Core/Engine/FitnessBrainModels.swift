@@ -21,6 +21,8 @@ public enum FBDayType: String, Codable, Sendable {
     case legsA = "legs_a"
     case legsB = "legs_b"
     case push, pull, upper, mobility, fix, t25, custom, cardio
+    /// A dated strength session with no body-area category of its own: its performed movements earn the credit.
+    case strength
 
     /// A domain used to bound custom-workout credit; not a measured capacity.
     var activityDomain: FBDayType? {
@@ -29,7 +31,7 @@ public enum FBDayType: String, Codable, Sendable {
         case .legsA, .legsB: return .legsA
         case .mobility, .fix: return .mobility
         case .t25, .cardio: return .cardio
-        case .custom: return nil
+        case .custom, .strength: return nil
         }
     }
 }
