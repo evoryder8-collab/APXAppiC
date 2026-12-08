@@ -639,6 +639,10 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "landmine_press": {
+    "first": "concentric",
+    "pause": "eccentric"
+  },
   "landmine_reverse_lunge": {
     "first": "eccentric",
     "pause": "eccentric"
