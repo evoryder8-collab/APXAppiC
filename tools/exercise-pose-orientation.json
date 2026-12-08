@@ -145,7 +145,7 @@
   "kettlebell_good_morning": {"endpoint": "right", "first": "eccentric", "pause": "eccentric"},
   "kettlebell_gorilla_row": {"endpoint": "left", "first": "concentric", "pause": "eccentric"},
   "kettlebell_incline_bench_press": {"endpoint": "left", "first": "concentric", "pause": "eccentric"},
-  "kettlebell_lateral_squat": {"endpoint": "right", "first": "eccentric", "pause": "eccentric"},
+  "kettlebell_lateral_squat": {"endpoint": "right", "first": "eccentric", "pause": "eccentric", "cycle": true},
   "kettlebell_pullover": {"endpoint": "bottom", "first": "eccentric", "pause": "eccentric"},
   "kettlebell_renegade_row": {"endpoint": "left", "first": "concentric", "pause": "eccentric"},
   "kettlebell_romanian_deadlift": {"endpoint": "right", "first": "eccentric", "pause": "eccentric"},

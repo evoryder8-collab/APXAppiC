@@ -203,6 +203,10 @@
     "first": "concentric",
     "pause": "mid"
   },
+  "cable_kickback": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "cable_kickback_glutes": {
     "first": "concentric",
     "pause": "concentric"
@@ -580,6 +584,7 @@
     "pause": "eccentric"
   },
   "kettlebell_lateral_squat": {
+    "cycle": true,
     "first": "eccentric",
     "pause": "eccentric"
   },
@@ -647,6 +652,10 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "landmine_row": {
+    "first": "concentric",
+    "pause": "eccentric"
+  },
   "landmine_single_arm_press_half_kneeling": {
     "first": "concentric",
     "pause": "eccentric"
@@ -696,6 +705,10 @@
     "pause": "eccentric"
   },
   "machine_chest_press": {
+    "first": "concentric",
+    "pause": "eccentric"
+  },
+  "machine_crunch": {
     "first": "concentric",
     "pause": "eccentric"
   },
@@ -775,12 +788,20 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "pullover_machine": {
+    "first": "concentric",
+    "pause": "eccentric"
+  },
   "push_up": {
     "first": "eccentric",
     "pause": "eccentric"
   },
   "reformer_footwork": {
     "first": "concentric",
+    "pause": "eccentric"
+  },
+  "reformer_short_box": {
+    "first": "eccentric",
     "pause": "eccentric"
   },
   "renegade_row": {

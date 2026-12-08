@@ -8,6 +8,8 @@ struct GuidedPoseCadence: Decodable {
 
     let first: Phase
     let pause: Hold
+    // Throws, jumps and rotations have different paths on the way back.
+    var cycle: Bool?
 
     struct Cue {
         let concentricOpacity: Double
@@ -31,29 +33,32 @@ struct GuidedPoseCadence: Decodable {
         } ?? false
         var time = finished ? duration : max(0, elapsed).truncatingRemainder(dividingBy: duration)
 
+        let turn = cycle == true ? 4 : 7
         for phase in [first, first == .eccentric ? .concentric : .eccentric] {
             let isUp = phase == .concentric
             let travel = isUp ? exercise.tempoUp : exercise.tempoDown
             if phase == first, pause == .mid, time >= travel / 2 {
                 if time < travel / 2 + exercise.tempoPause {
-                    return Cue(concentricOpacity: 0.5, frame: 4, label: "Hold")
+                    return Cue(concentricOpacity: 0.5, frame: (turn + 1) / 2, label: "Hold")
                 }
                 time -= exercise.tempoPause
             }
             if time < travel {
                 let fraction = time / travel
-                let position = phase == first ? fraction : 1 - fraction
+                let frame = cycle == true
+                    ? min(7, (phase == first ? 0 : 4) + Int(fraction * 4))
+                    : Int(((phase == first ? fraction : 1 - fraction) * 7).rounded())
                 // Retain the short dissolve for movements with only two photos.
                 let progress = min(1, time / min(0.42, travel))
                 let mix = reduceMotion && time > 0 ? 1 : progress * progress * (3 - 2 * progress)
                 return Cue(concentricOpacity: isUp ? mix : 1 - mix,
-                           frame: Int((position * 7).rounded()),
+                           frame: frame,
                            label: isUp ? "Concentric phase" : "Eccentric phase")
             }
             time -= travel
             if (isUp && pause == .concentric) || (!isUp && pause == .eccentric) {
                 if time < exercise.tempoPause {
-                    return Cue(concentricOpacity: isUp ? 1 : 0, frame: phase == first ? 7 : 0, label: "Hold")
+                    return Cue(concentricOpacity: isUp ? 1 : 0, frame: phase == first ? turn : 0, label: "Hold")
                 }
                 time -= exercise.tempoPause
             }

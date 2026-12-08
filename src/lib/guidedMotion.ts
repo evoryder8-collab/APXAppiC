@@ -16,6 +16,10 @@ export function guidedFrame(id: string, block: SetBlock, elapsed: number): numbe
   const [out, back] = timing.first === 'eccentric' ? [down, up] : [up, down]
   const stop = timing.pause === 'mid' ? out / 2 : timing.pause === timing.first ? out : out + back
   if (time >= stop) time = Math.max(stop, time - pause)
+  if ('cycle' in timing && timing.cycle) {
+    if (time >= out + back) return 0
+    return Math.min(7, Math.floor(time < out ? 4 * time / out : 4 + 4 * (time - out) / back))
+  }
   const position = time < out ? time / out : Math.max(0, 1 - (time - out) / back)
   return Math.round(7 * position)
 }

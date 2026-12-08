@@ -88,15 +88,18 @@ def main():
             image = source_image(SOURCE / entry['file'], entry['sha256'])
             info = orientations.get(key)
             if info:
-                if info['endpoint'] not in ('left', 'right', 'top', 'bottom') or info['first'] not in ('eccentric', 'concentric') or info['pause'] not in ('eccentric', 'concentric', 'mid'):
+                if info.get('endpoint') not in (None, 'left', 'right', 'top', 'bottom') or info['first'] not in ('eccentric', 'concentric') or info['pause'] not in ('eccentric', 'concentric', 'mid'):
                     raise ValueError(f'{key}: invalid phase metadata')
-                poses = separate(image, info['endpoint'])
+                timing = {k: info[k] for k in ('first', 'pause', 'cycle') if k in info}
+                poses = separate(image, info['endpoint']) if 'endpoint' in info else None
                 if poses:
                     save_frames(poses, [stage / f'{key}-{i}.webp' for i in (1, 2)])
-                    return key, {'first': info['first'], 'pause': info['pause']}
+                    return key, timing
             save_frames([image.crop(visible_box(image))], [stage / f'{key}.webp'])
+            # A complete motion sheet can have cadence even when the original
+            # still has no pair of independently croppable endpoints.
             if info and (OUTPUT / f'{key}-motion.webp').exists():
-                return key, {'first': info['first'], 'pause': info['pause']}
+                return key, timing
             return None
 
         with ThreadPoolExecutor(max_workers=4) as workers:

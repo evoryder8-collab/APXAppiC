@@ -16,6 +16,8 @@ test('motion follows both travel directions, the prescribed pause, reset and set
     [0, 4, 7, 7, 4, 0, 0, 4, 0])
   assert.deepEqual([0, 0.5, 1.3, 2, 3.5, 5].map(t => frame('hammer_curl', t)), [0, 4, 4, 7, 4, 0])
   assert.deepEqual([0, 1, 1.9, 3.5, 5].map(t => frame('glute_bridge', t)), [0, 7, 7, 4, 0])
+  assert.deepEqual([0, .75, 1.5, 2.25, 3, 3.99, 4, 4.25, 4.5, 4.75, 5, 5.3]
+    .map(t => frame('kettlebell_lateral_squat', t)), [0, 1, 2, 3, 4, 4, 4, 5, 6, 7, 0, 0])
   assert.equal(frame('unmapped', 1), null)
   assert.equal(frame('push_up', NaN), null)
   assert.equal(guidedFrame('push_up', { ...block, exercise: { ...block.exercise, rep_unit: 'seconds' } }, 1), null)

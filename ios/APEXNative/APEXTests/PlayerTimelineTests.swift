@@ -175,6 +175,12 @@ final class PlayerTimelineTests: XCTestCase {
         XCTAssertEqual(hold?.label, "Hold")
         XCTAssertEqual(curl.cue(for: squat, elapsed: 2, reduceMotion: false, hasMotion: true)?.frame, 7)
         XCTAssertNil(curl.cue(for: squat, elapsed: 0.9, reduceMotion: true, hasMotion: true))
+
+        let cycle = GuidedPoseCadence(first: .eccentric, pause: .eccentric, cycle: true)
+        let ticks = [0.0, 0.75, 1.5, 2.25, 3, 3.99, 4, 4.25, 4.5, 4.75, 5, 5.3]
+        XCTAssertEqual(ticks.compactMap {
+            cycle.cue(for: squat, elapsed: $0, reduceMotion: false, hasMotion: true)?.frame
+        }, [0, 1, 2, 3, 4, 4, 4, 5, 6, 7, 0, 0])
     }
 
     @MainActor
