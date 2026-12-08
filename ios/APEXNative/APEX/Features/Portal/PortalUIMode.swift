@@ -60,6 +60,27 @@ struct FitnessPlanDisclosureState: Equatable, Sendable {
 }
 
 enum SimpleHomeLogic {
+    /// Minutes a set of exercises takes when followed without pauses: warm-up, work, rests and logging.
+    static func estimatedMinutes(_ rows: [Exercise]) -> Int {
+        var seconds = 60.0 // warm-up block
+        for exercise in rows {
+            let sets = Double(max(1, exercise.sets))
+            let perRep = max(1.6, exercise.tempoUp + exercise.tempoDown + exercise.tempoPause + 0.4)
+            let work: Double
+            switch exercise.repUnit {
+            case "seconds": work = Double((exercise.repMin + exercise.repMax) / 2)
+            case "minutes": work = Double((exercise.repMin + exercise.repMax) / 2) * 60
+            case "check": work = 30
+            case "max": work = 12 * perRep
+            default: work = Double(max(1, (exercise.repMin + exercise.repMax) / 2)) * perRep
+            }
+            seconds += sets * work
+            seconds += Double(max(0, sets - 1)) * Double(exercise.restSeconds)
+            seconds += 20 // logging
+        }
+        return max(1, Int((seconds / 60).rounded()))
+    }
+
     /// Preview and player share the resolved prescription, including taper,
     /// induction and deload set changes. Never fall through to another day.
     static func sessionExercises(plan: PlannedDay, ownerID: UUID, programDayID: UUID) -> [Exercise] {

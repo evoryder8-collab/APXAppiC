@@ -117,27 +117,7 @@ struct ManualWorkoutLoggerView: View {
             }
             .sheet(isPresented: $showSearch) {
                 MovementPicker(query: $query, recentIDs: recentExerciseIDs) { item in
-                    let descriptor = ExerciseLogging.descriptor(movementNamed: item.name)
-                    let duration: Int? = descriptor.fields.contains(.duration)
-                        ? (item.unit == "minutes" ? item.reps * 60 : item.unit == "seconds" ? item.reps : nil)
-                        : nil
-                    exercises.insert(
-                        ManualWorkout.ExerciseDraft(
-                            catalogID: item.id,
-                            name: item.name,
-                            movementID: item.movementID,
-                            sets: [ManualWorkout.SetDraft(
-                                reps: descriptor.fields.contains(.reps) ? item.reps : 0,
-                                weightKG: descriptor.kind == .bodyweight ? 0 : nil,
-                                durationSeconds: duration,
-                                contacts: descriptor.fields.contains(.contacts) ? item.reps : nil,
-                                rounds: descriptor.fields.contains(.rounds) ? item.sets : nil,
-                                workSeconds: descriptor.fields.contains(.work) && item.unit == "seconds"
-                                    ? item.reps : nil
-                            )],
-                            treadmill: nil
-                        ), at: 0
-                    )
+                    exercises.insert(ManualWorkout.draft(picking: item), at: 0)
                     if let ownerID = session.accountOperationLease()?.ownerID {
                         UserDefaults.standard.set(
                             ManualWorkout.rememberExercise(item.id, in: recentExerciseIDs),
@@ -311,7 +291,7 @@ struct ManualWorkoutLoggerView: View {
 }
 
 /// The same movement library the studio searches, in a picker.
-private struct MovementPicker: View {
+struct MovementPicker: View {
     @Binding var query: String
     let recentIDs: [String]
     @State private var language = LanguageState.shared

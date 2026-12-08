@@ -180,6 +180,60 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertEqual(app.data.workoutLogs.count, recorded.count + 1)
     }
 
+    @MainActor
+    func testAMovementBeyondThePlanJoinsAFinishedWorkoutAndCanLeaveItWhole() async throws {
+        let app = AppSession(developerSandboxRole: .invitedClient)
+        let owner = try XCTUnwrap(app.profile?.userID)
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        let exercise = try XCTUnwrap(data.exercises.first)
+        let receipt = workout(userID: owner, dayID: exercise.programDayID, completedAt: "2026-12-08T09:00:00Z")
+        let planned = WorkoutLog(id: UUID(), userID: owner, sessionID: receipt.id, exerciseID: exercise.id,
+            exerciseName: exercise.name, setNumber: 1, weightKG: 5, reps: 12, rir: 2,
+            movementID: exercise.movementID, skipped: false, overrideFlag: false, createdAt: "2026-12-08T09:00:00Z")
+        data.workoutSessions = [receipt]
+        data.workoutLogs = [planned]
+        app.data = data
+        let operation = try XCTUnwrap(app.accountOperationLease())
+        let extra = try XCTUnwrap(ExerciseCatalog.all.first { $0.name != exercise.name && $0.unit == "reps" && $0.reps > 0 })
+
+        let saved = try await app.addWorkoutExercise(extra, sessionID: receipt.id, operation: operation)
+
+        XCTAssertTrue(saved)
+        let first = try XCTUnwrap(app.data.workoutLogs.last)
+        XCTAssertEqual(first.sessionID, receipt.id)
+        XCTAssertNil(first.exerciseID, "it is not one of the plan's exercises")
+        XCTAssertEqual(first.exerciseName, extra.name)
+        XCTAssertEqual(first.movementID, extra.movementID)
+        XCTAssertEqual(first.setNumber, 1)
+        XCTAssertEqual(first.reps, extra.reps, "starts from the library's suggestion, ready to correct")
+        XCTAssertFalse(first.skipped)
+
+        // Picking a movement the workout already holds adds a set to it, so no set number repeats.
+        _ = try await app.addWorkoutExercise(extra, sessionID: receipt.id, operation: operation)
+        XCTAssertEqual(app.data.workoutLogs.last?.setNumber, 2)
+        let samePlanned = ExerciseCatalogItem(id: "same", movementID: exercise.movementID ?? "", name: exercise.name,
+            category: extra.category, categories: extra.categories, equipment: extra.equipment, muscles: extra.muscles,
+            dayType: extra.dayType, sets: 1, reps: 1, rest: extra.rest, unit: "reps", perSide: false, loadable: true,
+            incrementKG: extra.incrementKG, names: [:], aliases: [:])
+        let again = WorkoutReceipt.addedExercise(samePlanned, to: receipt, in: app.data.workoutLogs, now: Date())
+        XCTAssertEqual(again.exerciseID, exercise.id)
+        XCTAssertEqual(again.setNumber, 2)
+
+        // The added movement can be taken out to its last set; the planned exercise keeps its only one.
+        let second = try XCTUnwrap(app.data.workoutLogs.last)
+        let removedSecond = try await app.removeWorkoutSet(id: second.id, operation: operation)
+        let removedFirst = try await app.removeWorkoutSet(id: first.id, operation: operation)
+        XCTAssertTrue(removedSecond)
+        XCTAssertTrue(removedFirst)
+        XCTAssertEqual(app.data.workoutLogs.map(\.id), [planned.id])
+        XCTAssertNil(WorkoutReceipt.removableSet(ofTheExerciseOf: planned, in: app.data.workoutLogs))
+        // A workout made only of one added movement keeps its last set, so it never becomes empty.
+        XCTAssertNil(WorkoutReceipt.removableSet(ofTheExerciseOf: first, in: [first]))
+
+        let foreign = try await app.addWorkoutExercise(extra, sessionID: UUID(), operation: operation)
+        XCTAssertFalse(foreign)
+    }
+
     func testAnExerciseKeepsItsOnlySetAndGivesUpOnlyItsLast() {
         let workout = UUID(), press = UUID()
         let only = log("Hammer Curl", set: 1, weight: 5, reps: 12, session: workout, exerciseID: UUID())

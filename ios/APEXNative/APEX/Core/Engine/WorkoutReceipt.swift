@@ -219,11 +219,13 @@ enum WorkoutReceipt {
         }
     }
 
-    /// The one set of `log`'s exercise that can be removed from a finished workout: its last, and never its only one.
-    /// Taking the last leaves the numbering whole; keeping one keeps the exercise in the workout.
+    /// The one set of `log`'s exercise that can be removed from a finished workout: its last, and never a planned exercise's only one.
+    /// Taking the last leaves the numbering whole; keeping one keeps a planned exercise in the workout.
+    /// A movement added beyond the plan can leave whole, as long as the workout keeps another set.
     static func removableSet(ofTheExerciseOf log: WorkoutLog, in logs: [WorkoutLog]) -> WorkoutLog? {
         let sets = sets(ofTheExerciseOf: log, in: logs)
-        return sets.count > 1 ? sets.max { $0.setNumber < $1.setNumber } : nil
+        let extra = log.exerciseID == nil && logs.contains { $0.sessionID == log.sessionID && $0.exerciseName != log.exerciseName }
+        return sets.count > 1 || extra ? sets.max { $0.setNumber < $1.setNumber } : nil
     }
 
     /// One more set of an exercise in a finished workout, numbered after its last and starting from `template`'s numbers.
@@ -238,6 +240,24 @@ enum WorkoutReceipt {
             contacts: template.contacts, rounds: template.rounds, workSeconds: template.workSeconds,
             recoverySeconds: template.recoverySeconds, skipped: false, overrideFlag: false, createdAt: now
         )
+    }
+
+    /// The first set of a movement added to a finished workout, starting from the library's suggestion.
+    /// A movement the workout already holds gets one more set instead, so no set number repeats.
+    static func addedExercise(
+        _ item: ExerciseCatalogItem, to parent: WorkoutSession, in logs: [WorkoutLog], now: Date
+    ) -> WorkoutLog {
+        if let existing = logs.last(where: { $0.sessionID == parent.id && $0.exerciseName == item.name }) {
+            return addedSet(after: existing, in: logs, now: now.ISO8601Format())
+        }
+        let draft = ManualWorkout.draft(picking: item)
+        // A movement with nothing suggested (a run with no time yet) still gets its row, ready to fill in.
+        return ManualWorkout.logs(userID: parent.userID, sessionID: parent.id, exercises: [draft], base: now).first
+            ?? WorkoutLog(
+                id: UUID(), userID: parent.userID, sessionID: parent.id, exerciseID: nil, exerciseName: item.name,
+                setNumber: 1, weightKG: nil, reps: nil, rir: nil, movementID: item.movementID,
+                skipped: false, overrideFlag: false, createdAt: now.ISO8601Format()
+            )
     }
 
     /// One sentence per movement, in the language the app is running in.

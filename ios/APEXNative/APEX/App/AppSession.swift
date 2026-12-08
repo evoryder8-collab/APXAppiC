@@ -6564,6 +6564,20 @@ final class AppSession {
         return try await saveAddedWorkoutLogs([added], to: parent, operation: operation)
     }
 
+    /// A movement that was not in the plan, added to a finished workout with its first set.
+    @discardableResult
+    func addWorkoutExercise(
+        _ item: ExerciseCatalogItem, sessionID: UUID, operation: AccountOperationLease
+    ) async throws -> Bool {
+        try requireCurrentAccountOperation(operation)
+        let ownerID = operation.ownerID
+        guard let parent = data.workoutSessions.first(where: {
+            $0.id == sessionID && $0.userID == ownerID && $0.completed
+        }) else { return false }
+        let added = WorkoutReceipt.addedExercise(item, to: parent, in: data.workoutLogs, now: Date())
+        return try await saveAddedWorkoutLogs([added], to: parent, operation: operation)
+    }
+
     /// Remove the last set of an exercise in a finished workout.
     @discardableResult
     func removeWorkoutSet(id: UUID, operation: AccountOperationLease) async throws -> Bool {

@@ -2407,28 +2407,8 @@ private struct TrainingQuickSheet: View {
     private var fullMinutes: Int {
         day?.estimatedMinutes ?? max(15, fullExercises.count * 8)
     }
-    private var liteMinutes: Int { max(8, estimatedMinutes(liteExercises)) }
+    private var liteMinutes: Int { max(8, SimpleHomeLogic.estimatedMinutes(liteExercises)) }
     private var shownMinutes: Int { lite ? liteMinutes : fullMinutes }
-
-    private func estimatedMinutes(_ rows: [Exercise]) -> Int {
-        var seconds = 60.0 // warm-up block
-        for exercise in rows {
-            let sets = Double(max(1, exercise.sets))
-            let perRep = max(1.6, exercise.tempoUp + exercise.tempoDown + exercise.tempoPause + 0.4)
-            let work: Double
-            switch exercise.repUnit {
-            case "seconds": work = Double((exercise.repMin + exercise.repMax) / 2)
-            case "minutes": work = Double((exercise.repMin + exercise.repMax) / 2) * 60
-            case "check": work = 30
-            case "max": work = 12 * perRep
-            default: work = Double(max(1, (exercise.repMin + exercise.repMax) / 2)) * perRep
-            }
-            seconds += sets * work
-            seconds += Double(max(0, sets - 1)) * Double(exercise.restSeconds)
-            seconds += 20 // logging
-        }
-        return max(1, Int((seconds / 60).rounded()))
-    }
 
     private func prescription(_ exercise: Exercise) -> String {
         let reps: String
@@ -3316,6 +3296,11 @@ private struct DailyTrainingSessionPreviewCard: View {
     private var lite: Bool { fixedLite ?? selectedLite }
     private var exercises: [Exercise] { lite ? lightExercises : fullExercises }
     private var completed: Bool { item.completedSessionID != nil }
+    /// The same figures the Training popup shows: the authored length for the full day, the timeline's for the light one.
+    private var minutes: Int {
+        lite ? max(8, SimpleHomeLogic.estimatedMinutes(lightExercises))
+            : item.day.estimatedMinutes > 0 ? item.day.estimatedMinutes : SimpleHomeLogic.estimatedMinutes(fullExercises)
+    }
     private var actionTitle: String {
         if trainToday && !completed { return "\(language.text("Start")) · \(language.text("Today"))" }
         // "Completed" read as a status, so nobody found the sets behind it.
@@ -3338,7 +3323,10 @@ private struct DailyTrainingSessionPreviewCard: View {
                         .font(APEXFont.body(17, weight: .bold))
                         .foregroundStyle(APEXColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("\(exercises.count) \(language.text(exercises.count == 1 ? "exercise" : "exercises")) · \(language.text("Sets")): \(exercises.reduce(0) { $0 + $1.sets })")
+                    // A finished workout has its real duration on its receipt, so the estimate leaves.
+                    Text("\(exercises.count) \(language.text(exercises.count == 1 ? "exercise" : "exercises")) · \(language.text("Sets")): \(exercises.reduce(0) { $0 + $1.sets })"
+                         + (completed || exercises.isEmpty ? "" : " · " + language.format("~%d min", minutes)))
+                        .accessibilityIdentifier("simple-training-summary-\(identifier)")
                         .font(APEXFont.body(12, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)

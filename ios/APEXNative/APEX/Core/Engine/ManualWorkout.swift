@@ -106,6 +106,28 @@ enum ManualWorkout {
         var treadmill: TreadmillDraft?
     }
 
+    /// A movement picked from the library, with one set starting from the library's suggestion.
+    static func draft(picking item: ExerciseCatalogItem) -> ExerciseDraft {
+        let descriptor = ExerciseLogging.descriptor(movementNamed: item.name)
+        let duration: Int? = descriptor.fields.contains(.duration)
+            ? (item.unit == "minutes" ? item.reps * 60 : item.unit == "seconds" ? item.reps : nil)
+            : nil
+        return ExerciseDraft(
+            catalogID: item.id,
+            name: item.name,
+            movementID: item.movementID,
+            sets: [SetDraft(
+                reps: descriptor.fields.contains(.reps) ? item.reps : 0,
+                weightKG: descriptor.kind == .bodyweight ? 0 : nil,
+                durationSeconds: duration,
+                contacts: descriptor.fields.contains(.contacts) ? item.reps : nil,
+                rounds: descriptor.fields.contains(.rounds) ? item.sets : nil,
+                workSeconds: descriptor.fields.contains(.work) && item.unit == "seconds" ? item.reps : nil
+            )],
+            treadmill: nil
+        )
+    }
+
     static func drafts(from logs: [WorkoutLog]) -> [ExerciseDraft] {
         var drafts: [ExerciseDraft] = []
         for log in logs {

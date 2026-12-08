@@ -26,6 +26,8 @@ struct WorkoutReceiptSheet: View {
     @State private var isAddingSet = false
     @State private var pendingSetRemoval: WorkoutLog?
     @State private var plannedSetsAdded = false
+    @State private var showMovementPicker = false
+    @State private var movementQuery = ""
 
     private var ownedReceipt: WorkoutSession? {
         guard let owner = session.accountOperationLease()?.ownerID else { return nil }
@@ -366,7 +368,45 @@ struct WorkoutReceiptSheet: View {
                 .padding(13)
                 .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
+            // Work done beyond the plan: pick the movement, then its sets are edited like any other.
+            Button { showMovementPicker = true } label: {
+                Label(language.text("Add movement"), systemImage: "plus.circle.fill")
+                    .font(APEXFont.body(14, weight: .bold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(APEXColor.violet)
+                    .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("workout-add-exercise")
         }
+        .sheet(isPresented: $showMovementPicker) {
+            MovementPicker(query: $movementQuery, recentIDs: recentExerciseIDs) { item in
+                movementQuery = ""
+                showMovementPicker = false
+                guard !isAddingSet, let operation = session.accountOperationLease() else { return }
+                UserDefaults.standard.set(
+                    ManualWorkout.rememberExercise(item.id, in: recentExerciseIDs),
+                    forKey: ManualWorkout.recentExercisesKey(ownerID: operation.ownerID)
+                )
+                isAddingSet = true
+                Task {
+                    defer { isAddingSet = false }
+                    do {
+                        _ = try await session.addWorkoutExercise(item, sessionID: sessionID, operation: operation)
+                    } catch is CancellationError {
+                        return
+                    } catch {
+                        guard session.accountOperationIsCurrent(operation) else { return }
+                        session.alertMessage = error.localizedDescription
+                    }
+                }
+            }
+        }
+    }
+
+    private var recentExerciseIDs: [String] {
+        guard let ownerID = session.accountOperationLease()?.ownerID else { return [] }
+        return UserDefaults.standard.stringArray(forKey: ManualWorkout.recentExercisesKey(ownerID: ownerID)) ?? []
     }
 
     private func addPlannedSets() async {

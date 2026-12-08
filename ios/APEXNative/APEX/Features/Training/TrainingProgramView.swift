@@ -1759,6 +1759,7 @@ struct WorkoutPlayerView: View {
        APEX counts and paces every rep from the exercise's prescribed tempo.
        Nobody taps buttons mid-set. */
     @State private var repElapsed: Double = 0
+    @AppStorage("guided-show-elapsed") private var showElapsed = true
     @State private var announcedRep = 0
     @State private var subSecond: Double = 0
     @State private var setExecution = GuidedSetExecution(perSide: false)
@@ -2383,16 +2384,40 @@ struct WorkoutPlayerView: View {
                 }
             }
 
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(APEXColor.ink.opacity(0.08))
-                    Capsule()
-                        .fill(accent.gradient)
-                        .frame(width: proxy.size.width * progressFraction)
+            HStack(spacing: 8) {
+                ZStack {
+                    Circle().stroke(APEXColor.ink.opacity(0.08), lineWidth: 4)
+                    Circle()
+                        .trim(from: 0, to: progressFraction)
+                        .stroke(accent.gradient, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
                         .animation(.snappy, value: progressFraction)
                 }
+                .frame(width: 26, height: 26)
+                Text("\(Int((progressFraction * 100).rounded()))%")
+                    .font(APEXFont.mono(13, weight: .bold))
+                    .monospacedDigit()
+                Spacer()
+                if showElapsed {
+                    // Wall-clock time since the start, pauses included: the duration the receipt will record.
+                    Text(startedAt, style: .timer)
+                        .font(APEXFont.mono(13, weight: .bold))
+                        .monospacedDigit()
+                        .accessibilityIdentifier("guided-elapsed-time")
+                }
+                Toggle(isOn: $showElapsed) {
+                    Image(systemName: showElapsed ? "clock.fill" : "clock")
+                        .frame(width: 35, height: 35)
+                        .background(.white.opacity(0.7), in: Circle())
+                }
+                .toggleStyle(.button)
+                .buttonStyle(.plain)
+                .accessibilityLabel(language.text("Elapsed"))
+                .accessibilityIdentifier("guided-elapsed-toggle")
             }
-            .frame(height: 6)
+            .foregroundStyle(APEXColor.ink)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("guided-progress")
         }
     }
 
@@ -2971,10 +2996,10 @@ struct WorkoutPlayerView: View {
         persistDraft()
     }
 
+    /// Sets recorded out of sets planned: nothing before the first set is in, everything once the last one is.
     private var progressFraction: CGFloat {
-        let total = max(1, exercises.reduce(1) { $0 + max(1, $1.sets) })
-        let done = setInputs.count + (phase == .warmup ? 0 : 1)
-        return min(1, CGFloat(done) / CGFloat(total))
+        let total = max(1, exercises.reduce(0) { $0 + max(1, $1.sets) })
+        return min(1, CGFloat(setInputs.count) / CGFloat(total))
     }
 
     private var suggestedWeight: Double {
