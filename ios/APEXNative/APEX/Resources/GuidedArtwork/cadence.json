@@ -707,6 +707,10 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "machine_row": {
+    "first": "concentric",
+    "pause": "eccentric"
+  },
   "machine_shoulder_press": {
     "first": "concentric",
     "pause": "eccentric"
