@@ -189,7 +189,8 @@ final class PlayerTimelineTests: XCTestCase {
         let suffix = "-motion.webp"
         let sheets = files.filter { $0.lastPathComponent.hasSuffix(suffix) }
         let ids = Set(sheets.map { String($0.lastPathComponent.dropLast(suffix.count)) })
-        XCTAssertTrue(ids.isSuperset(of: ["push_up", "bulgarian_split_squat"]))
+        let expected = Set(ExerciseCatalog.all.filter { $0.unit == "reps" }.map(\.movementID))
+        XCTAssertEqual(ids, expected, "Every rep-based movement needs a matching animation.")
         for id in ids {
             try autoreleasepool {
                 var movement = exercise(id)

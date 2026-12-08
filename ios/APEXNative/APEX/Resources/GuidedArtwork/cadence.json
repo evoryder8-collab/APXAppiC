@@ -3,6 +3,15 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "alternating_dumbbell_bench_press": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "ankle_cars": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "archer_pull_up": {
     "first": "concentric",
     "pause": "eccentric"
@@ -26,6 +35,11 @@
   "assisted_ring_dip": {
     "first": "eccentric",
     "pause": "eccentric"
+  },
+  "atlas_stone_to_platform": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "b_stance_hip_thrust": {
     "first": "concentric",
@@ -91,6 +105,10 @@
     "first": "concentric",
     "pause": "mid"
   },
+  "band_shoulder_dislocate": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "band_straight_arm_pulldown": {
     "first": "concentric",
     "pause": "eccentric"
@@ -123,6 +141,16 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "barbell_power_jerk": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "barbell_push_jerk": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "barbell_rack_pull": {
     "first": "concentric",
     "pause": "eccentric"
@@ -135,8 +163,18 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "barbell_split_jerk": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "barbell_step_up": {
     "first": "concentric",
+    "pause": "eccentric"
+  },
+  "barbell_walking_lunge_front_rack": {
+    "cycle": true,
+    "first": "eccentric",
     "pause": "eccentric"
   },
   "behind_the_neck_pull_up": {
@@ -175,9 +213,24 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "box_jump": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "box_step_up_bodyweight": {
     "first": "concentric",
     "pause": "eccentric"
+  },
+  "broad_jump": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "broad_jump_repeat": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "bulgarian_split_squat": {
     "first": "eccentric",
@@ -259,6 +312,11 @@
     "first": "concentric",
     "pause": "mid"
   },
+  "cable_squat_row": {
+    "cycle": true,
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
   "calf_press_leg_press": {
     "first": "concentric",
     "pause": "concentric"
@@ -283,9 +341,23 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "chest_to_bar_pull_up_strict": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "chin_up": {
     "first": "concentric",
     "pause": "eccentric"
+  },
+  "clap_push_up": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "clean_and_jerk": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "close_grip_push_up": {
     "first": "eccentric",
@@ -302,6 +374,10 @@
   "converging_row_machine": {
     "first": "concentric",
     "pause": "eccentric"
+  },
+  "copenhagen_side_plank_long_lever": {
+    "first": "concentric",
+    "pause": "concentric"
   },
   "cossack_squat": {
     "first": "eccentric",
@@ -331,6 +407,11 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "depth_jump": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "diamond_push_up": {
     "first": "eccentric",
     "pause": "eccentric"
@@ -343,13 +424,27 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "divebomber_push_up": {
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
   "donkey_calf_raise": {
     "first": "concentric",
     "pause": "concentric"
   },
+  "dragon_flag_eccentrics": {
+    "cycle": true,
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
   "dragon_flag_full": {
     "first": "eccentric",
     "pause": "eccentric"
+  },
+  "dual_kettlebell_clean": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "dumbbell_bench_press": {
     "first": "concentric",
@@ -391,6 +486,21 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "dumbbell_pullover_to_press": {
+    "cycle": true,
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
+  "dumbbell_rdl_to_row": {
+    "cycle": true,
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
+  "dumbbell_renegade_row_with_push_up": {
+    "cycle": true,
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
   "dumbbell_reverse_fly_incline": {
     "first": "concentric",
     "pause": "eccentric"
@@ -423,6 +533,11 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "dumbbell_zottman_curl": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "elevated_pike_push_up": {
     "first": "eccentric",
     "pause": "eccentric"
@@ -451,6 +566,10 @@
     "first": "concentric",
     "pause": "concentric"
   },
+  "front_lever_row": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "front_rack_lunge": {
     "first": "eccentric",
     "pause": "eccentric"
@@ -462,6 +581,10 @@
   "glute_bridge": {
     "first": "concentric",
     "pause": "concentric"
+  },
+  "glute_ham_walkout": {
+    "first": "eccentric",
+    "pause": "eccentric"
   },
   "goblet_squat": {
     "first": "eccentric",
@@ -483,6 +606,10 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "half_turkish_get_up": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "hammer_curl": {
     "first": "concentric",
     "pause": "mid"
@@ -495,6 +622,10 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "hamstring_walkout": {
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
   "handstand_push_up": {
     "first": "eccentric",
     "pause": "eccentric"
@@ -504,6 +635,11 @@
     "pause": "eccentric"
   },
   "heel_elevated_goblet_squat": {
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
+  "hindu_push_up": {
+    "cycle": true,
     "first": "eccentric",
     "pause": "eccentric"
   },
@@ -536,6 +672,11 @@
     "pause": "concentric"
   },
   "hollow_rock": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "hurdle_hop": {
+    "cycle": true,
     "first": "concentric",
     "pause": "concentric"
   },
@@ -575,6 +716,34 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "jefferson_curl": {
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
+  "joint_circles": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "jumping_lunge": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "jumping_pistol_squat": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "kettlebell_alternating_floor_press": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "kettlebell_around_the_world": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "kettlebell_bench_press": {
     "first": "concentric",
     "pause": "eccentric"
@@ -582,6 +751,11 @@
   "kettlebell_bent_over_row": {
     "first": "concentric",
     "pause": "eccentric"
+  },
+  "kettlebell_bottoms_up_clean": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "kettlebell_bottoms_up_press": {
     "first": "concentric",
@@ -591,6 +765,21 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "kettlebell_clean": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "kettlebell_clean_and_jerk": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "kettlebell_clean_and_push_press": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "kettlebell_crush_grip_push_up": {
     "first": "eccentric",
     "pause": "eccentric"
@@ -598,6 +787,15 @@
   "kettlebell_curtsy_lunge": {
     "first": "eccentric",
     "pause": "eccentric"
+  },
+  "kettlebell_dead_bug": {
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
+  "kettlebell_deck_squat": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "kettlebell_floor_press": {
     "first": "concentric",
@@ -624,12 +822,31 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "kettlebell_lunge_with_rotation": {
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
+  "kettlebell_man_maker": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "kettlebell_pullover": {
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
+  "kettlebell_push_up_to_row": {
+    "cycle": true,
     "first": "eccentric",
     "pause": "eccentric"
   },
   "kettlebell_renegade_row": {
     "first": "concentric",
+    "pause": "eccentric"
+  },
+  "kettlebell_reverse_lunge_to_press": {
+    "cycle": true,
+    "first": "eccentric",
     "pause": "eccentric"
   },
   "kettlebell_romanian_deadlift": {
@@ -640,12 +857,35 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "kettlebell_russian_twist": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "kettlebell_see_saw_press": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "kettlebell_side_bend": {
     "first": "eccentric",
     "pause": "eccentric"
   },
   "kettlebell_sit_up": {
     "first": "concentric",
+    "pause": "eccentric"
+  },
+  "kettlebell_slasher_to_halo": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "kettlebell_snatch": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "kettlebell_squat_to_press": {
+    "cycle": true,
+    "first": "eccentric",
     "pause": "eccentric"
   },
   "kettlebell_step_up": {
@@ -664,6 +904,18 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "kettlebell_surrender": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "kettlebell_swing": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "kettlebell_turkish_get_up": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "kettlebell_v_up": {
     "first": "concentric",
     "pause": "eccentric"
@@ -671,6 +923,10 @@
   "kettlebell_windmill": {
     "first": "eccentric",
     "pause": "eccentric"
+  },
+  "kettlebell_woodchopper": {
+    "first": "concentric",
+    "pause": "concentric"
   },
   "knee_push_up": {
     "first": "eccentric",
@@ -691,6 +947,10 @@
   "landmine_reverse_lunge": {
     "first": "eccentric",
     "pause": "eccentric"
+  },
+  "landmine_rotation": {
+    "first": "concentric",
+    "pause": "concentric"
   },
   "landmine_row": {
     "first": "concentric",
@@ -715,6 +975,11 @@
   "lat_pulldown_single_arm": {
     "first": "concentric",
     "pause": "eccentric"
+  },
+  "lateral_bound": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "lateral_lunge": {
     "first": "eccentric",
@@ -772,6 +1037,25 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "medicine_ball_chest_pass": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "medicine_ball_rotational_throw": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "medicine_ball_slam": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "mixed_grip_pull_up": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "muscle_up_practice": {
     "first": "concentric",
     "pause": "concentric"
@@ -784,9 +1068,18 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "nordic_eccentric": {
+    "cycle": true,
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
   "one_arm_dumbbell_row": {
     "first": "concentric",
     "pause": "eccentric"
+  },
+  "one_arm_pull_up_assisted": {
+    "first": "concentric",
+    "pause": "concentric"
   },
   "overhead_squat": {
     "first": "eccentric",
@@ -832,7 +1125,20 @@
     "first": "concentric",
     "pause": "concentric"
   },
+  "pilates_scissors": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "pilates_side_kick": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "pilates_single_leg_circle": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "pilates_single_leg_stretch": {
     "first": "concentric",
     "pause": "concentric"
   },
@@ -852,7 +1158,25 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "planche_push_up": {
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
+  "plank_pull_through": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "plank_with_shoulder_tap": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "power_clean": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "power_snatch": {
+    "cycle": true,
     "first": "concentric",
     "pause": "concentric"
   },
@@ -871,6 +1195,11 @@
   "pullover_machine": {
     "first": "concentric",
     "pause": "eccentric"
+  },
+  "push_press": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "push_up": {
     "first": "eccentric",
@@ -940,9 +1269,34 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "rope_climb_feet_clamp": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "rope_climb_legless": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "sandbag_clean": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "sandbag_lunge": {
     "first": "eccentric",
     "pause": "eccentric"
+  },
+  "sandbag_over_the_shoulder_throw": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "sandbag_shouldering": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "scapular_pull_up": {
     "first": "concentric",
@@ -959,6 +1313,11 @@
   "seated_machine_shoulder_press_neutral": {
     "first": "concentric",
     "pause": "eccentric"
+  },
+  "shoulder_cars": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "shrimp_squat": {
     "first": "eccentric",
@@ -1004,6 +1363,10 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "single_arm_single_leg_plank": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "single_leg_box_squat": {
     "first": "eccentric",
     "pause": "eccentric"
@@ -1020,7 +1383,16 @@
     "first": "concentric",
     "pause": "concentric"
   },
+  "single_leg_hop": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "single_leg_kettlebell_deadlift": {
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
+  "single_leg_reach": {
     "first": "eccentric",
     "pause": "eccentric"
   },
@@ -1035,6 +1407,10 @@
   "sit_to_stand": {
     "first": "concentric",
     "pause": "eccentric"
+  },
+  "skin_the_cat": {
+    "first": "concentric",
+    "pause": "concentric"
   },
   "sliding_leg_curl": {
     "first": "concentric",
@@ -1072,9 +1448,24 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "split_jump": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "split_squat": {
     "first": "eccentric",
     "pause": "eccentric"
+  },
+  "split_squat_jump": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "squat_jump": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "standing_cable_fly": {
     "first": "concentric",
@@ -1084,6 +1475,25 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "standing_hip_cars": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "steel_mace_10_to_2": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "steel_mace_360": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "steel_mace_offset_press": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "steel_mace_offset_squat": {
     "first": "eccentric",
     "pause": "eccentric"
@@ -1092,9 +1502,17 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "steel_mace_single_arm_swing": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "steel_mace_uppercut": {
     "first": "concentric",
     "pause": "concentric"
+  },
+  "step_down_control": {
+    "first": "eccentric",
+    "pause": "eccentric"
   },
   "step_up": {
     "first": "concentric",
@@ -1120,6 +1538,11 @@
     "first": "concentric",
     "pause": "eccentric"
   },
+  "thruster": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "tibialis_raise": {
     "first": "concentric",
     "pause": "eccentric"
@@ -1127,6 +1550,10 @@
   "toes_to_bar": {
     "first": "concentric",
     "pause": "eccentric"
+  },
+  "towel_door_pulldown": {
+    "first": "concentric",
+    "pause": "concentric"
   },
   "towel_door_row": {
     "first": "concentric",
@@ -1144,6 +1571,19 @@
     "first": "concentric",
     "pause": "mid"
   },
+  "tuck_jump": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "turkish_get_up": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "typewriter_pull_up": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "upright_row": {
     "first": "concentric",
     "pause": "mid"
@@ -1153,14 +1593,24 @@
     "pause": "eccentric"
   },
   "walking_lunge": {
+    "cycle": true,
     "first": "eccentric",
     "pause": "eccentric"
+  },
+  "wall_ball": {
+    "cycle": true,
+    "first": "concentric",
+    "pause": "concentric"
   },
   "wall_calf_raise": {
     "first": "concentric",
     "pause": "concentric"
   },
   "wall_slide": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "wall_walk": {
     "first": "concentric",
     "pause": "concentric"
   },
@@ -1171,5 +1621,9 @@
   "wide_grip_push_up": {
     "first": "eccentric",
     "pause": "eccentric"
+  },
+  "worlds_greatest_stretch": {
+    "first": "concentric",
+    "pause": "concentric"
   }
 }

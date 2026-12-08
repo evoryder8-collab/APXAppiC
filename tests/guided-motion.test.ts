@@ -26,7 +26,8 @@ test('motion follows both travel directions, the prescribed pause, reset and set
 test('all motion assets have a matching exercise and usable cadence', () => {
   const files = readdirSync(new URL('../ios/APEXNative/APEX/Resources/GuidedArtwork/', import.meta.url))
   const ids = files.filter(f => f.endsWith('-motion.webp')).map(f => f.slice(0, -'-motion.webp'.length))
-  assert.ok(ids.includes('push_up') && ids.includes('bulgarian_split_squat'))
+  const expected = EXERCISE_CATALOG.filter(item => item.unit === 'reps').map(item => item.movementID)
+  assert.deepEqual(new Set(ids), new Set(expected))
   for (const id of ids) {
     const item = EXERCISE_CATALOG.find(item => item.movementID === id)
     assert.ok(item, id)
