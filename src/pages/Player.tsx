@@ -35,6 +35,7 @@ import { activityCatalogMap, activityLogFromBlock, emptyActivityBlock } from '..
 import { activityLogId } from '../lib/ids'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { WorkoutStatsSheet } from '../components/workout/WorkoutStatsSheet'
+import { GuidedMotion } from '../components/workout/GuidedMotion'
 import { externalWorkoutReceiptPresentation } from '../lib/completedWorkoutHistory'
 import { ExerciseFactFields } from '../components/workout/ExerciseFactFields'
 import { catalogExerciseByName, displayExerciseName } from '../data/exerciseCatalog'
@@ -1147,6 +1148,7 @@ function BlockView(props: {
         </p>
         <h2 className="mt-1 font-display text-2xl leading-tight font-bold text-ink">{t(e.name)}</h2>
         {e.tempo_note && <p className="mt-1 text-xs font-semibold text-ink-soft">{e.tempo_note}</p>}
+        <GuidedMotion block={block} elapsed={props.elapsed} />
         <div className="my-5">
           <motion.p
             key={rep}

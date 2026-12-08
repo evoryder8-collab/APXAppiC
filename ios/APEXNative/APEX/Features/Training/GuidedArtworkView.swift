@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The two photos show endpoints. The first travel direction and the position of
-/// the prescribed hold belong to the movement, independent of the file order.
+/// Motion sheets follow the starting pose of the movement. Paired photographs
+/// are always ordered by phase, independent of which phase comes first.
 struct GuidedPoseCadence: Decodable {
     enum Phase: String, Decodable { case eccentric, concentric }
     enum Hold: String, Decodable { case eccentric, concentric, mid }
@@ -11,16 +11,19 @@ struct GuidedPoseCadence: Decodable {
 
     struct Cue {
         let concentricOpacity: Double
+        // The sheet starts at the prescribed starting position in either direction.
+        let frame: Int
         let label: String
     }
 
-    func cue(for exercise: Exercise, elapsed: Double, reduceMotion: Bool) -> Cue? {
+    func cue(for exercise: Exercise, elapsed: Double, reduceMotion: Bool, hasMotion: Bool = false) -> Cue? {
         guard PlayerTimeline.usesAutomaticCadence(for: exercise),
               exercise.tempoDown > 0, exercise.tempoUp > 0,
               exercise.tempoPause >= 0, elapsed.isFinite,
-              exercise.tempoPause == 0 || pause != .mid else { return nil }
+              exercise.tempoPause == 0 || pause != .mid || (hasMotion && !reduceMotion) else { return nil }
 
         let duration = PlayerTimeline.repDuration(exercise)
+        guard duration.isFinite else { return nil }
         // The counter allows a final fraction of a second to finish the set.
         // Keep the last endpoint visible until the player actually advances.
         let finished = PlayerTimeline.repTarget(exercise).map {
@@ -31,23 +34,31 @@ struct GuidedPoseCadence: Decodable {
         for phase in [first, first == .eccentric ? .concentric : .eccentric] {
             let isUp = phase == .concentric
             let travel = isUp ? exercise.tempoUp : exercise.tempoDown
+            if phase == first, pause == .mid, time >= travel / 2 {
+                if time < travel / 2 + exercise.tempoPause {
+                    return Cue(concentricOpacity: 0.5, frame: 4, label: "Hold")
+                }
+                time -= exercise.tempoPause
+            }
             if time < travel {
-                // Briefly dissolve into the target, then leave it clear for
-                // the rest of the prescribed movement. No animation clock runs.
+                let fraction = time / travel
+                let position = phase == first ? fraction : 1 - fraction
+                // Retain the short dissolve for movements with only two photos.
                 let progress = min(1, time / min(0.42, travel))
                 let mix = reduceMotion && time > 0 ? 1 : progress * progress * (3 - 2 * progress)
                 return Cue(concentricOpacity: isUp ? mix : 1 - mix,
+                           frame: Int((position * 7).rounded()),
                            label: isUp ? "Concentric phase" : "Eccentric phase")
             }
             time -= travel
             if (isUp && pause == .concentric) || (!isUp && pause == .eccentric) {
                 if time < exercise.tempoPause {
-                    return Cue(concentricOpacity: isUp ? 1 : 0, label: "Hold")
+                    return Cue(concentricOpacity: isUp ? 1 : 0, frame: phase == first ? 7 : 0, label: "Hold")
                 }
                 time -= exercise.tempoPause
             }
         }
-        return Cue(concentricOpacity: first == .eccentric ? 1 : 0, label: "Hold")
+        return Cue(concentricOpacity: first == .eccentric ? 1 : 0, frame: 0, label: "Hold")
     }
 }
 
@@ -76,6 +87,45 @@ enum GuidedArtwork {
 
     static var waterBreak: Self? { files["breaktime"] != nil ? .reference("breaktime") : nil }
 
+    var stem: String {
+        switch self {
+        case .pair(let id, _), .reference(let id): return id
+        }
+    }
+
+    var poseCadence: GuidedPoseCadence? {
+        switch self {
+        case .pair(_, let cadence): return cadence
+        case .reference(let id): return Self.cadence[id]
+        }
+    }
+
+    // Each movement has one optional 4 × 2 sheet. Reuse the decoded frames
+    // across ticks and reps without retaining the entire library in memory.
+    @MainActor private static let motionCache: NSCache<NSString, NSArray> = {
+        let cache = NSCache<NSString, NSArray>()
+        cache.countLimit = 2
+        return cache
+    }()
+
+    @MainActor func motionFrames() -> [UIImage]? {
+        let key = (stem + "-motion") as NSString
+        guard let url = Self.files[key as String] else { return nil }
+        if let frames = Self.motionCache.object(forKey: key) as? [UIImage] { return frames }
+        guard let sheet = UIImage(contentsOfFile: url.path)?.cgImage,
+              sheet.width.isMultiple(of: 4), sheet.height.isMultiple(of: 2) else { return nil }
+        let width = sheet.width / 4
+        let height = sheet.height / 2
+        var frames = [UIImage]()
+        for index in 0..<8 {
+            let rect = CGRect(x: index % 4 * width, y: index / 4 * height, width: width, height: height)
+            guard let frame = sheet.cropping(to: rect) else { return nil }
+            frames.append(UIImage(cgImage: frame))
+        }
+        Self.motionCache.setObject(frames as NSArray, forKey: key)
+        return frames
+    }
+
     @MainActor private static let imageCache: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
         cache.countLimit = 6
@@ -99,31 +149,16 @@ struct GuidedArtworkView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
 
-    private var cue: GuidedPoseCadence.Cue? {
-        guard case .pair(_, let cadence) = artwork, let exercise else { return nil }
-        return cadence?.cue(for: exercise, elapsed: elapsed, reduceMotion: reduceMotion)
-    }
-
     var body: some View {
-        let cue = cue
+        let frames = exercise != nil && !reduceMotion ? artwork.motionFrames() : nil
+        let cue = exercise.flatMap {
+            artwork.poseCadence?.cue(for: $0, elapsed: elapsed, reduceMotion: reduceMotion, hasMotion: frames != nil)
+        }
         Group {
-            switch artwork {
-            case .reference(let stem):
-                photo(stem)
-            case .pair(let stem, _):
-                if let cue {
-                    ZStack {
-                        photo(stem + "-1").opacity(1 - cue.concentricOpacity)
-                        photo(stem + "-2").opacity(cue.concentricOpacity)
-                    }
-                    .animation(advancing && !reduceMotion ? .linear(duration: 0.1) : nil, value: cue.concentricOpacity)
-                    .id(advancing)
-                } else {
-                    HStack(spacing: 0) {
-                        photo(stem + "-1")
-                        photo(stem + "-2")
-                    }
-                }
+            if let frames, let cue {
+                photo(frames[cue.frame])
+            } else {
+                originalArtwork(cue)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -134,14 +169,40 @@ struct GuidedArtworkView: View {
     }
 
     @ViewBuilder
+    private func originalArtwork(_ cue: GuidedPoseCadence.Cue?) -> some View {
+        switch artwork {
+        case .reference(let stem):
+            photo(stem)
+        case .pair(let stem, _):
+            if let cue {
+                ZStack {
+                    photo(stem + "-1").opacity(1 - cue.concentricOpacity)
+                    photo(stem + "-2").opacity(cue.concentricOpacity)
+                }
+                .animation(advancing && !reduceMotion ? .linear(duration: 0.1) : nil, value: cue.concentricOpacity)
+                .id(advancing)
+            } else {
+                HStack(spacing: 0) {
+                    photo(stem + "-1")
+                    photo(stem + "-2")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     private func photo(_ stem: String) -> some View {
         if let image = GuidedArtwork.image(stem) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFit()
-                .padding(6)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            photo(image)
         }
+    }
+
+    private func photo(_ image: UIImage) -> some View {
+        Image(uiImage: image)
+            .resizable()
+            .scaledToFit()
+            .padding(6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

@@ -516,7 +516,8 @@ struct TrainTogetherLobby: View {
                     TimelineView(.animation) { context in
                         GuidedArtworkView(
                             artwork: artwork, exercise: exercise,
-                            elapsed: context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600),
+                            elapsed: context.date.timeIntervalSinceReferenceDate
+                                .truncatingRemainder(dividingBy: PlayerTimeline.repDuration(exercise)),
                             advancing: true
                         )
                     }

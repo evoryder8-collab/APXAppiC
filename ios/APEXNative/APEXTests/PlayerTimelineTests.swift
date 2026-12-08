@@ -153,6 +153,51 @@ final class PlayerTimelineTests: XCTestCase {
         XCTAssertNil(downFirst.cue(for: squat, elapsed: 1.5, reduceMotion: false))
     }
 
+    func testMotionUsesTheWholeRepAndFreezesAtTheHoldAndFinish() throws {
+        var squat = exercise("Bulgarian Split Squat")
+        squat.tempoDown = 3
+        squat.tempoPause = 1
+        squat.tempoUp = 1
+        let down = GuidedPoseCadence(first: .eccentric, pause: .eccentric)
+        func frame(_ seconds: Double) throws -> Int {
+            try XCTUnwrap(down.cue(for: squat, elapsed: seconds, reduceMotion: false, hasMotion: true)).frame
+        }
+        XCTAssertEqual(try (0...7).map { try frame(Double($0) * 3 / 7) }, Array(0...7))
+        XCTAssertEqual(try frame(3.99), 7)
+        XCTAssertEqual(try frame(4.5), 4)
+        XCTAssertEqual(try frame(5.2), 0)
+        XCTAssertEqual(try frame(PlayerTimeline.repDuration(squat) + 1), try frame(1))
+        XCTAssertEqual(try frame(10 * PlayerTimeline.repDuration(squat) + 1), 0)
+
+        let curl = GuidedPoseCadence(first: .concentric, pause: .mid)
+        let hold = curl.cue(for: squat, elapsed: 0.9, reduceMotion: false, hasMotion: true)
+        XCTAssertEqual(hold?.frame, 4)
+        XCTAssertEqual(hold?.label, "Hold")
+        XCTAssertEqual(curl.cue(for: squat, elapsed: 2, reduceMotion: false, hasMotion: true)?.frame, 7)
+        XCTAssertNil(curl.cue(for: squat, elapsed: 0.9, reduceMotion: true, hasMotion: true))
+    }
+
+    @MainActor
+    func testBundledMotionSheetsMatchTheMovementAndDecodeAllPoses() throws {
+        let files = try XCTUnwrap(Bundle.main.urls(forResourcesWithExtension: "webp", subdirectory: GuidedArtwork.directory))
+        let suffix = "-motion.webp"
+        let sheets = files.filter { $0.lastPathComponent.hasSuffix(suffix) }
+        let ids = Set(sheets.map { String($0.lastPathComponent.dropLast(suffix.count)) })
+        XCTAssertTrue(ids.isSuperset(of: ["push_up", "bulgarian_split_squat"]))
+        for id in ids {
+            try autoreleasepool {
+                var movement = exercise(id)
+                movement.movementID = id
+                let artwork = try XCTUnwrap(GuidedArtwork.movement(movement), id)
+                XCTAssertEqual(artwork.stem, id)
+                XCTAssertNotNil(artwork.poseCadence, id)
+                let frames = try XCTUnwrap(artwork.motionFrames(), id)
+                XCTAssertEqual(frames.count, 8, id)
+                XCTAssertTrue(frames.allSatisfy { $0.size == frames[0].size }, id)
+            }
+        }
+    }
+
     func testTimelineOrdersWarmupSetsRestsAndLog() {
         let blocks = PlayerTimeline.build(plan([exercise("Back squat", sets: 2)]))
         guard case .warmup(let text, let duration) = blocks.first else {

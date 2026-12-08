@@ -95,6 +95,8 @@ def main():
                     save_frames(poses, [stage / f'{key}-{i}.webp' for i in (1, 2)])
                     return key, {'first': info['first'], 'pause': info['pause']}
             save_frames([image.crop(visible_box(image))], [stage / f'{key}.webp'])
+            if info and (OUTPUT / f'{key}-motion.webp').exists():
+                return key, {'first': info['first'], 'pause': info['pause']}
             return None
 
         with ThreadPoolExecutor(max_workers=4) as workers:
@@ -103,16 +105,17 @@ def main():
         image = source_image(SOURCE / rest['file'], rest['sha256'])
         save_frames([image.crop(visible_box(image))], [stage / 'breaktime.webp'])
         (stage / 'cadence.json').write_text(json.dumps(cadence, indent=2, sort_keys=True) + '\n')
-        if len(list(stage.glob('*.webp'))) != len(entries) + len(cadence) + 1:
+        pairs = len(list(stage.glob('*-1.webp')))
+        if len(list(stage.glob('*.webp'))) != len(entries) + pairs + 1:
             raise ValueError('Incomplete frame set')
         OUTPUT.mkdir(exist_ok=True)
         names = {file.name for file in stage.iterdir()}
         for file in stage.iterdir():
             file.replace(OUTPUT / file.name)
         for old in OUTPUT.glob('*.webp'):
-            if old.name not in names:
+            if old.name not in names and not old.name.endswith('-motion.webp'):
                 old.unlink()
-    print(f'{len(entries)} exercises, {len(cadence)} separated pairs, 1 rest image')
+    print(f'{len(entries)} exercises, {pairs} separated pairs, 1 rest image')
 
 
 if __name__ == '__main__':

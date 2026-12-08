@@ -423,6 +423,10 @@
     "first": "concentric",
     "pause": "concentric"
   },
+  "glute_bridge": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
   "goblet_squat": {
     "first": "eccentric",
     "pause": "eccentric"
@@ -484,6 +488,10 @@
     "pause": "concentric"
   },
   "hip_thrust_bodyweight": {
+    "first": "concentric",
+    "pause": "concentric"
+  },
+  "hip_thrust_dumbbell": {
     "first": "concentric",
     "pause": "concentric"
   },
