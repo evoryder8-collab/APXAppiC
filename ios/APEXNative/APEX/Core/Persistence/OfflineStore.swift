@@ -23,7 +23,8 @@ enum SyncFailurePolicy {
         statusCode: Int?,
         databaseCode: String?,
         databaseMessage: String? = nil,
-        isNetworkFailure: Bool
+        isNetworkFailure: Bool,
+        signInIsFresh: Bool = false
     ) -> SyncFailureDisposition {
         if isNetworkFailure { return .transient }
         if let code = databaseCode?.uppercased(), ["42703", "PGRST204"].contains(code),
@@ -51,7 +52,8 @@ enum SyncFailurePolicy {
                status. Its RLS-specific body is the remaining distinction. */
             if databaseCode == "42501",
                databaseMessage?.localizedCaseInsensitiveContains("row-level security") == true {
-                return .authenticationRequired
+                // A sign-in refreshed a moment ago rules the expired session out: the write itself is refused.
+                return signInIsFresh ? .permanent : .authenticationRequired
             }
             if databaseCode.hasPrefix("08")
                 || databaseCode.hasPrefix("53")
@@ -69,6 +71,18 @@ enum SyncFailurePolicy {
         // Unknown failures remain retryable so a write is never discarded
         // unless the server has identified it as permanently invalid.
         return .transient
+    }
+
+    /// The reading of a failure that came back right after the sign-in was refreshed.
+    static func classifyUnderFreshSignIn(_ error: Error) -> SyncFailureDisposition {
+        guard let postgrest = error as? PostgrestError else { return classify(error) }
+        return classify(
+            statusCode: nil,
+            databaseCode: postgrest.code,
+            databaseMessage: postgrest.message,
+            isNetworkFailure: false,
+            signInIsFresh: true
+        )
     }
 
     static func classify(_ error: Error) -> SyncFailureDisposition {
@@ -127,6 +141,9 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
     let onConflict: String?
     let rpcFunction: String?
     let createdAt: Date
+    /// Added only where the server has no such row. For values the app made up (the planned sets of a
+    /// receipt that looks empty): the real set may be on the server and unknown to this phone.
+    var insertOnly: Bool? = nil
 
     static func upsert<T: Encodable & Sendable>(
         _ value: T,
@@ -394,7 +411,8 @@ enum OfflineQueueDrainer {
         remove: @Sendable (OfflineOperation) async throws -> Void,
         quarantine: @Sendable (OfflineOperation, String) async throws -> Void,
         refreshAuthentication: @Sendable () async throws -> Void,
-        classify: @Sendable (Error) -> SyncFailureDisposition
+        classify: @Sendable (Error) -> SyncFailureDisposition,
+        classifyUnderFreshSignIn: (@Sendable (Error) -> SyncFailureDisposition)? = nil
     ) async -> OfflineQueueDrainReport {
         var succeeded = 0
         var quarantined = 0
@@ -428,7 +446,9 @@ enum OfflineQueueDrainer {
                         succeeded += 1
                         continue
                     } catch {
-                        guard classify(error) == .permanent else {
+                        // Read again knowing the sign-in is fresh: a refusal that is not about the token
+                        // is set aside, so the rows behind it are not held for good.
+                        guard (classifyUnderFreshSignIn?(error) ?? classify(error)) == .permanent else {
                             return OfflineQueueDrainReport(
                                 succeeded: succeeded,
                                 quarantined: quarantined,
@@ -810,6 +830,60 @@ actor OfflineStore {
 
     private func failedOutboxURL(for userID: UUID) -> URL {
         userDirectory(for: userID).appendingPathComponent("failed-outbox.json")
+    }
+}
+
+extension DashboardData {
+    /// A copy from the server with the workout rows still waiting to upload laid over it. Without them a
+    /// refresh hides a finished workout or its sets until the queue drains, and brings a queued removal back.
+    /// A row sent while the copy was being read may be missing from it or already changed again, so it is
+    /// taken as `phone` holds it now, not as it was queued.
+    func keepingPendingWorkoutRows(
+        _ waiting: [OfflineOperation], ownerID: UUID,
+        sentDuringRead: (operations: [OfflineOperation], phone: DashboardData)? = nil
+    ) -> DashboardData {
+        func settle<Row: Decodable & Identifiable>(
+            _ operation: OfflineOperation, in rows: inout [Row], phone: [Row]?, owner: KeyPath<Row, UUID>
+        ) where Row.ID == UUID {
+            let queued = operation.payload.flatMap { try? JSONDecoder.apex.decode(Row.self, from: $0) }
+            guard let id = operation.kind == .delete ? operation.recordID : queued?.id,
+                  queued.map({ $0[keyPath: owner] == ownerID }) ?? true else { return }
+            let row = phone.map { held in held.first { $0.id == id } } ?? queued
+            if let index = rows.firstIndex(where: { $0.id == id }) {
+                if let row { rows[index] = row } else { rows.remove(at: index) }
+            } else if let row {
+                rows.append(row)
+            }
+        }
+        var next = self
+        func apply(_ operation: OfflineOperation, phone: DashboardData?) {
+            switch operation.table {
+            case "workout_sessions":
+                settle(operation, in: &next.workoutSessions, phone: phone?.workoutSessions, owner: \.userID)
+            case "workout_logs":
+                settle(operation, in: &next.workoutLogs, phone: phone?.workoutLogs, owner: \.userID)
+            case "activity_logs":
+                settle(operation, in: &next.activityLogs, phone: phone?.activityLogs, owner: \.userID)
+            default: break
+            }
+        }
+        for operation in sentDuringRead?.operations ?? [] { apply(operation, phone: sentDuringRead?.phone) }
+        for operation in waiting { apply(operation, phone: nil) }
+        return next
+    }
+
+    /// A Watch recording tied to a workout that is no longer there stands on its own again, as it does once
+    /// its unlink has uploaded. The app's own recording of a deleted workout stays tied, so it stays hidden.
+    func freeingRecordingsOfMissingWorkouts() -> DashboardData {
+        let workouts = Set(workoutSessions.map(\.id))
+        var next = self
+        next.importedActivities = importedActivities.map { recording in
+            guard let linked = recording.apexWorkoutSessionID, !workouts.contains(linked),
+                  !ExternalWorkoutImport.isAPEXBundleIdentifier(recording.sourceBundleIdentifier ?? "")
+            else { return recording }
+            return recording.linkingToAPEXSession(nil)
+        }
+        return next
     }
 }
 

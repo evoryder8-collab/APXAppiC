@@ -733,6 +733,31 @@ struct WorkoutLog: Codable, Identifiable, Hashable, Sendable {
         case overrideFlag = "override_flag"
         case createdAt = "created_at"
     }
+
+    /// Every value is written, the empty ones as null: the server keeps a column a saved row leaves out,
+    /// so a value cleared on the receipt would come back with the next refresh.
+    func encode(to encoder: Encoder) throws {
+        var row = encoder.container(keyedBy: CodingKeys.self)
+        try row.encode(id, forKey: .id)
+        try row.encode(userID, forKey: .userID)
+        try row.encode(sessionID, forKey: .sessionID)
+        try row.encode(exerciseID, forKey: .exerciseID)
+        try row.encode(exerciseName, forKey: .exerciseName)
+        try row.encode(setNumber, forKey: .setNumber)
+        try row.encode(weightKG, forKey: .weightKG)
+        try row.encode(reps, forKey: .reps)
+        try row.encode(rir, forKey: .rir)
+        try row.encode(movementID, forKey: .movementID)
+        try row.encode(durationSeconds, forKey: .durationSeconds)
+        try row.encode(distanceMeters, forKey: .distanceMeters)
+        try row.encode(contacts, forKey: .contacts)
+        try row.encode(rounds, forKey: .rounds)
+        try row.encode(workSeconds, forKey: .workSeconds)
+        try row.encode(recoverySeconds, forKey: .recoverySeconds)
+        try row.encode(skipped, forKey: .skipped)
+        try row.encode(overrideFlag, forKey: .overrideFlag)
+        try row.encode(createdAt, forKey: .createdAt)
+    }
 }
 
 struct WorkoutSetInput: Codable, Hashable, Sendable {
@@ -1784,6 +1809,18 @@ struct ImportedActivity: Codable, Identifiable, Hashable, Sendable {
         case activityTypeRaw = "activity_type_raw"
         case apexWorkoutSessionID = "apex_workout_session_id"
         case hiddenAt = "hidden_at"
+    }
+}
+
+/// A recording freed from a workout that was deleted. Its link is written out though it is empty: the
+/// server keeps a column a saved row leaves out, and the recording would stay tied to a workout that is gone.
+struct UnlinkedImportedActivity: Encodable, Sendable {
+    let activity: ImportedActivity
+
+    func encode(to encoder: Encoder) throws {
+        try activity.encode(to: encoder)
+        var row = encoder.container(keyedBy: ImportedActivity.CodingKeys.self)
+        try row.encodeNil(forKey: .apexWorkoutSessionID)
     }
 }
 

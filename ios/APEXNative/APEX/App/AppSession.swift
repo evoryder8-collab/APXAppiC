@@ -1588,8 +1588,7 @@ final class AppSession {
         var refreshedUserID: UUID?
         while true {
         let supplementRefreshRevision = watchSupplementJournal(ownerID: ownerID).revision
-        let pendingSupplementsAtStart = ((try? await offlineStore.pendingOperations(for: ownerID)) ?? [])
-            .filter { $0.table == "supplement_logs" }
+        let pendingAtStart = (try? await offlineStore.pendingOperations(for: ownerID)) ?? []
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
         var next = try await service.loadDashboard()
         var keptCachedDashboard = false
@@ -1692,8 +1691,8 @@ final class AppSession {
         } else {
             migratedRestingEnergySettings = nil
         }
-        next = await preservingPendingSupplementLogs(in: next, ownerID: ownerID,
-            startedAtRevision: supplementRefreshRevision, pendingAtStart: pendingSupplementsAtStart)
+        next = await preservingPendingRows(in: next, ownerID: ownerID,
+            startedAtRevision: supplementRefreshRevision, pendingAtStart: pendingAtStart)
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
         next.foods = next.foods.map(FoodHydration.resolved)
         var settingsWithWaitingHealthReads: UserSettings?
@@ -3102,7 +3101,8 @@ final class AppSession {
 
     /// A remote refresh cannot erase queued checks or a check made while its
     /// request was in flight. Only supplement rows are merged into its result.
-    private func preservingPendingSupplementLogs(
+    /// The server's copy with what this phone has not sent yet kept on it: supplement ticks and workout rows.
+    private func preservingPendingRows(
         in incoming: DashboardData, ownerID: UUID, startedAtRevision: UInt64,
         pendingAtStart: [OfflineOperation]
     ) async -> DashboardData {
@@ -3115,10 +3115,17 @@ final class AppSession {
             if verifiedPersistenceOwnerID(ownerID) == ownerID {
                 next.supplementLogs = data.supplementLogs.filter { $0.userID == ownerID }
             }
-            return next
+            return next.keepingPendingWorkoutRows(pendingAtStart, ownerID: ownerID).freeingRecordingsOfMissingWorkouts()
         }
         let initialIDs = Set(pendingAtStart.map(\.id))
         let operations = pendingAtStart + pendingNow.filter { !initialIDs.contains($0.id) }
+        let stillWaiting = Set(pendingNow.map(\.id))
+        let sent = pendingAtStart.filter { !stillWaiting.contains($0.id) }
+        // A row sent meanwhile is taken as it stands on screen, when the screen holds this account's data.
+        next = (verifiedPersistenceOwnerID(ownerID) == ownerID
+            ? next.keepingPendingWorkoutRows(pendingNow, ownerID: ownerID, sentDuringRead: (sent, data))
+            : next.keepingPendingWorkoutRows(sent + pendingNow, ownerID: ownerID)
+        ).freeingRecordingsOfMissingWorkouts()
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         for pending in operations where pending.table == "supplement_logs" {
@@ -5572,17 +5579,35 @@ final class AppSession {
         guard let index = data.workoutSessions.firstIndex(where: {
             $0.id == sessionID && $0.userID == operation.ownerID
         }) else { return }
-        var workout = data.workoutSessions[index]
-        guard workout.completed else { return }
+        let original = data.workoutSessions[index]
+        guard original.completed else { return }
+        var workout = original
         workout.completedAt = date.ISO8601Format()
+        let ownerID = operation.ownerID
+        // On screen at once: the row was dragged there and must not jump back while the save is written.
         data.workoutSessions[index] = workout
-        await persistUpsert(
-            workout,
-            table: "workout_sessions",
-            ownerID: operation.ownerID,
-            expectedAccountToken: operation.generation
-        )
-        try requireCurrentAccountOperation(operation)
+        if !APEXRuntimeEnvironment.usesLocalUITestFixture() {
+            do {
+                try await offlineStore.saveDashboard(data, for: ownerID)
+                try requireCurrentAccountOperation(operation)
+                // Queued, not sent directly: an older copy of this workout may still be waiting, and sent
+                // after this one it would put the old time back.
+                try await offlineStore.enqueue(
+                    OfflineOperation.upsert(workout, table: "workout_sessions", onConflict: nil), for: ownerID)
+            } catch {
+                // Not saved: back to the time that is stored, unless the account changed meanwhile.
+                if accountOperationIsCurrent(operation),
+                   let current = data.workoutSessions.firstIndex(where: { $0.id == sessionID && $0.userID == ownerID }) {
+                    data.workoutSessions[current] = original
+                }
+                throw error
+            }
+            try requireCurrentAccountOperation(operation)
+            let count = try? await offlineStore.pendingOperations(for: ownerID).count
+            try requireCurrentAccountOperation(operation)
+            pendingSyncCount = count ?? pendingSyncCount + 1
+            startWorkoutSync(operation)
+        }
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
@@ -6491,14 +6516,17 @@ final class AppSession {
 
         try requireCurrentAccountOperation(operation)
         publishReceipt()
-        workoutSyncTask?.cancel()
-        workoutSyncTask = Task { @MainActor [weak self] in
-            guard let self,
-                  !Task.isCancelled,
-                  self.accountOperationIsCurrent(operation) else { return }
-            await self.flushPendingChanges(for: ownerID)
-        }
+        startWorkoutSync(operation)
         return workout.id
+    }
+
+    /// Sends what is queued. A drain already running takes the new rows on its next pass, so it is never
+    /// cancelled: a cancelled drain fails that pass, and the rows then wait for the next trigger.
+    private func startWorkoutSync(_ operation: AccountOperationLease) {
+        workoutSyncTask = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled, self.accountOperationIsCurrent(operation) else { return }
+            await self.flushPendingChanges(for: operation.ownerID)
+        }
     }
 
     /// Correct measured facts from a finished-session receipt. A correction
@@ -6545,10 +6573,7 @@ final class AppSession {
         let count = try? await offlineStore.pendingOperations(for: ownerID).count
         try requireCurrentAccountOperation(operation)
         pendingSyncCount = count ?? pendingSyncCount + 2
-        workoutSyncTask = Task { @MainActor [weak self] in
-            guard let self, self.accountOperationIsCurrent(operation) else { return }
-            await self.flushPendingChanges(for: ownerID)
-        }
+        startWorkoutSync(operation)
         return true
     }
 
@@ -6559,12 +6584,18 @@ final class AppSession {
     ) async throws -> Bool {
         try requireCurrentAccountOperation(operation)
         let ownerID = operation.ownerID
+        let waiting = (try? await offlineStore.pendingOperations(for: ownerID)) ?? []
+        try requireCurrentAccountOperation(operation)
+        if !waiting.isEmpty {
+            // Sets still waiting to upload are the real ones: back on the receipt, never written over by the plan.
+            data = data.keepingPendingWorkoutRows(waiting, ownerID: ownerID)
+        }
         guard let parent = data.workoutSessions.first(where: {
             $0.id == sessionID && $0.userID == ownerID && $0.completed
         }) else { return false }
         let added = GuidedWorkout.missingPlannedLogs(for: parent, in: data, now: Date().ISO8601Format())
         guard !added.isEmpty else { return true }
-        return try await saveAddedWorkoutLogs(added, to: parent, operation: operation)
+        return try await saveAddedWorkoutLogs(added, to: parent, operation: operation, plannedOnly: true)
     }
 
     /// One more set of an exercise in a finished workout, after the set it is added under.
@@ -6619,15 +6650,13 @@ final class AppSession {
         let count = try? await offlineStore.pendingOperations(for: ownerID).count
         try requireCurrentAccountOperation(operation)
         pendingSyncCount = count ?? pendingSyncCount + 1
-        workoutSyncTask = Task { @MainActor [weak self] in
-            guard let self, self.accountOperationIsCurrent(operation) else { return }
-            await self.flushPendingChanges(for: ownerID)
-        }
+        startWorkoutSync(operation)
         return true
     }
 
     private func saveAddedWorkoutLogs(
-        _ added: [WorkoutLog], to parent: WorkoutSession, operation: AccountOperationLease
+        _ added: [WorkoutLog], to parent: WorkoutSession, operation: AccountOperationLease,
+        plannedOnly: Bool = false
     ) async throws -> Bool {
         let ownerID = operation.ownerID
         var candidate = data
@@ -6640,7 +6669,11 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
         try await offlineStore.enqueue(
             parent: OfflineOperation.upsert(parent, table: "workout_sessions", onConflict: nil),
-            dependents: try added.map { try OfflineOperation.upsert($0, table: "workout_logs", onConflict: nil) },
+            dependents: try added.map {
+                var write = try OfflineOperation.upsert($0, table: "workout_logs", onConflict: nil)
+                if plannedOnly { write.insertOnly = true }
+                return write
+            },
             for: ownerID
         )
         try requireCurrentAccountOperation(operation)
@@ -6649,10 +6682,7 @@ final class AppSession {
         let count = try? await offlineStore.pendingOperations(for: ownerID).count
         try requireCurrentAccountOperation(operation)
         pendingSyncCount = count ?? pendingSyncCount + added.count + 1
-        workoutSyncTask = Task { @MainActor [weak self] in
-            guard let self, self.accountOperationIsCurrent(operation) else { return }
-            await self.flushPendingChanges(for: ownerID)
-        }
+        startWorkoutSync(operation)
         return true
     }
 
@@ -6674,11 +6704,11 @@ final class AppSession {
             result.workoutSessions = result.workoutSessions.map {
                 $0.id == id && $0.userID == ownerID ? correction.session : $0
             }
-            let logs = Dictionary(uniqueKeysWithValues: correction.logs.map { ($0.id, $0) })
+            let logs = Dictionary(correction.logs.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
             result.workoutLogs = result.workoutLogs.map { row in
                 row.userID == ownerID ? logs[row.id] ?? row : row
             }
-            let activities = Dictionary(uniqueKeysWithValues: correction.activities.map { ($0.id, $0) })
+            let activities = Dictionary(correction.activities.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
             result.activityLogs = result.activityLogs.map { row in
                 row.userID == ownerID ? activities[row.id] ?? row : row
             }
@@ -6703,11 +6733,7 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
         data = applyingCorrection(to: data)
         if !isDeveloperSandbox && !APEXRuntimeEnvironment.usesLocalUITestFixture() {
-            workoutSyncTask?.cancel()
-            workoutSyncTask = Task { @MainActor [weak self] in
-                guard let self, self.accountOperationIsCurrent(operation) else { return }
-                await self.flushPendingChanges(for: ownerID)
-            }
+            startWorkoutSync(operation)
         }
         return true
     }
@@ -6741,55 +6767,46 @@ final class AppSession {
                   ) == false else { return nil }
             return activity.linkingToAPEXSession(nil)
         }
-        for activity in unlinkedWearables {
-            data.importedActivities.removeAll { $0.id == activity.id }
-            data.importedActivities.append(activity)
-        }
-        data.workoutLogs.removeAll { logIDs.contains($0.id) }
         let activityLogIDs = Set(plan.activityLogIDs)
-        data.activityLogs.removeAll { $0.userID == ownerID && activityLogIDs.contains($0.id) }
-        data.workoutSessions.removeAll { $0.id == plan.sessionID }
+        func removingWorkout(from source: DashboardData) -> DashboardData {
+            var result = source
+            for activity in unlinkedWearables {
+                result.importedActivities.removeAll { $0.id == activity.id }
+                result.importedActivities.append(activity)
+            }
+            result.workoutLogs.removeAll { logIDs.contains($0.id) }
+            result.activityLogs.removeAll { $0.userID == ownerID && activityLogIDs.contains($0.id) }
+            result.workoutSessions.removeAll { $0.id == plan.sessionID }
+            return result
+        }
+        let queued = !APEXRuntimeEnvironment.usesLocalUITestFixture()
+        if queued {
+            // The copy on disk loses the workout first: closed here, the app reopens without it and at worst
+            // the server gives it back. Queued first, it could reopen showing a workout already marked for removal.
+            try await offlineStore.saveDashboard(removingWorkout(from: data), for: ownerID)
+            try requireCurrentAccountOperation(operation)
+            // Queued, not sent directly: a save of this workout may still be waiting, and landing after the
+            // removal it would bring the workout back. The workout's own row goes last.
+            var writes = plan.activityLogIDs.map { OfflineOperation.delete(table: "activity_logs", id: $0) }
+            writes += plan.logIDs.map { OfflineOperation.delete(table: "workout_logs", id: $0) }
+            writes += try unlinkedWearables.map {
+                try OfflineOperation.upsert(
+                    UnlinkedImportedActivity(activity: $0), table: "imported_activities",
+                    onConflict: "user_id,healthkit_workout_id")
+            }
+            writes.append(.delete(table: "workout_sessions", id: plan.sessionID))
+            try await offlineStore.enqueue(parent: writes[0], dependents: Array(writes.dropFirst()), for: ownerID)
+            try requireCurrentAccountOperation(operation)
+        }
+        data = removingWorkout(from: data)
         recomputeBrain()
         try await saveLocalSnapshot(operation: operation)
-
-        for activityID in plan.activityLogIDs {
+        if queued {
+            let count = try? await offlineStore.pendingOperations(for: ownerID).count
             try requireCurrentAccountOperation(operation)
-            await persistDelete(
-                table: "activity_logs",
-                id: activityID,
-                ownerID: ownerID,
-                expectedAccountToken: operation.generation
-            )
-            try requireCurrentAccountOperation(operation)
+            pendingSyncCount = count ?? pendingSyncCount
+            startWorkoutSync(operation)
         }
-        for logID in plan.logIDs {
-            try requireCurrentAccountOperation(operation)
-            await persistDelete(
-                table: "workout_logs",
-                id: logID,
-                ownerID: ownerID,
-                expectedAccountToken: operation.generation
-            )
-            try requireCurrentAccountOperation(operation)
-        }
-        for activity in unlinkedWearables {
-            try requireCurrentAccountOperation(operation)
-            await persistUpsert(
-                activity,
-                table: "imported_activities",
-                onConflict: "user_id,healthkit_workout_id",
-                ownerID: ownerID,
-                expectedAccountToken: operation.generation
-            )
-            try requireCurrentAccountOperation(operation)
-        }
-        await persistDelete(
-            table: "workout_sessions",
-            id: plan.sessionID,
-            ownerID: ownerID,
-            expectedAccountToken: operation.generation
-        )
-        try requireCurrentAccountOperation(operation)
         return true
     }
 
@@ -8879,9 +8896,13 @@ final class AppSession {
 
     private func flushPendingChanges(for userID: UUID) async {
         guard syncDrainGate.begin(for: userID) else { return }
-        repeat {
-            await drainPendingChanges(for: userID)
-        } while syncDrainGate.nextPass(for: userID)
+        // In a task of its own: whoever asked may be cancelled (a newer refresh replaces it), and a cancelled
+        // drain fails every later pass, leaving the rows that were handed to it unsent.
+        await Task { @MainActor in
+            repeat {
+                await self.drainPendingChanges(for: userID)
+            } while self.syncDrainGate.nextPass(for: userID)
+        }.value
     }
 
     private func drainPendingChanges(for userID: UUID) async {
@@ -8934,6 +8955,11 @@ final class AppSession {
                 error is SyncAccountBoundaryError
                     ? .transient
                     : SyncFailurePolicy.classify(error)
+            },
+            classifyUnderFreshSignIn: { error in
+                error is SyncAccountBoundaryError
+                    ? .transient
+                    : SyncFailurePolicy.classifyUnderFreshSignIn(error)
             }
         )
         guard accountGeneration.accepts(accountToken),
@@ -9059,7 +9085,7 @@ final class AppSession {
             return .init(id: session.id, startedAt: startedAt)
         }
         var workoutSessionsByID = Dictionary(
-            uniqueKeysWithValues: persistedWorkoutSessions.map { ($0.id, $0) }
+            persistedWorkoutSessions.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last }
         )
         // A just-completed offline session may not be visible remotely yet.
         // Prefer the in-memory identity until its queued write reaches the server.

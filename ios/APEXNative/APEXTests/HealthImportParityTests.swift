@@ -1862,6 +1862,22 @@ final class HealthTodayReadingsTests: XCTestCase {
         }
     }
 
+    func testARowThatShiftsBetweenPagesIsReadOnce() async throws {
+        struct Row: Identifiable { let id: Int }
+        var newestFirst = (0 ..< 6).map(Row.init)
+        var pages = 0
+
+        let loaded = try await SupabaseService.collectPaginatedRows(pageSize: 3) { range in
+            pages += 1
+            // A set uploads between the first page and the second, so every older row moves down one place.
+            if pages == 2 { newestFirst.insert(Row(id: -1), at: 0) }
+            let lower = min(range.lowerBound, newestFirst.count)
+            return Array(newestFirst[lower ..< min(range.upperBound + 1, newestFirst.count)])
+        }
+
+        XCTAssertEqual(loaded.map(\.id), [0, 1, 2, 3, 4, 5])
+    }
+
     func testImportedWorkoutDashboardPaginationRetainsRowsBeyondLegacyCap() async throws {
         let remoteRows = Array(0 ..< 1_205)
         let serverPageCap = 137

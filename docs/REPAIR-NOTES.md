@@ -3360,3 +3360,48 @@ Three requests from the owner while he corrected a finished workout.
 - None of the audit fixes are on the website. Its quick-log writer still repeats set numbers, and its timing editor still floors the minutes (`src/lib/manualWorkoutSave.ts`, `src/lib/workoutTiming.ts`).
 - A workout that ends after midnight shows its start day beside its finish time on the history card.
 **Archive.** `build/FITR-MAX-1.0.1-445.xcarchive`.
+
+## 2026-12-09 · Seven saving and sync defects from the audit (build 446)
+
+**Asked.** "Yes, fix them": the seven saving and sync findings the build 445 audit listed as read from code and not fixed.
+
+**Method.** Each was reproduced by a failing test first, then fixed. One existing source test (`testWorkoutCompletionAndReceiptMutationsRequireTheInitiatingAccountLease`) pinned the old direct delete and was updated to the queued one.
+
+**Fixed.**
+1. A refresh while workout rows were still queued replaced the screen with the server's copy, so a finished workout or its sets vanished until the queue drained, and "Add the planned sets" then queued plan values over the real sets (same ids). `DashboardData.keepingPendingWorkoutRows` lays queued `workout_sessions`, `workout_logs` and `activity_logs` saves and removals over the server's copy; `refreshDashboard` uses it through `preservingPendingRows` with what waited at the start of the read plus what waits now. `addMissingPlannedWorkoutLogs` applies it first, so waiting sets return to the receipt and are never written over. Tests: `testARefreshKeepsWorkoutRowsStillWaitingToUpload`, `testThePlannedFillNeverWritesOverSetsStillWaitingToUpload`.
+2. A value cleared on a finished set was never sent: the row left the empty column out and the server's merge keeps a column a row does not name, so the old value came back with the next refresh. `WorkoutLog` now writes every value, the empty ones as null (all of them are nullable in the database; checked). The Watch recording freed by deleting its workout is sent as `UnlinkedImportedActivity`, which names the empty link. Only that one row type does: a re-import from Health must keep the link and the hidden mark it does not know about. Test: `testAClearedValueIsSentAsEmptyAndNotLeftAsItWas`. The database held 30 linked recordings and none pointing at a deleted workout, so nothing needed repair.
+3. A deleted workout could come back: its removals went straight to the server while an edit of it still waited in the queue and landed afterwards. The removals and the unlink are now one queue write, the workout's own row last, made before the workout leaves the screen. Test: `testADeletedWorkoutIsRemovedAfterEverythingStillQueuedForIt`.
+4. A finish time corrected from the day view went straight to the server and was overwritten when an older queued copy of the workout landed. It is now saved locally and queued behind it. Test: `testACorrectedFinishTimeIsQueuedBehindAnOlderCopyOfTheWorkout`.
+5. Lists are read by offset, so a set uploaded between two pages shifted every older row and one was read twice; three places then crashed on the repeated id. Rows that carry an id are collected once (`collectPaginatedRows` for `Identifiable` rows), and the three dictionaries take the later copy. Test: `testARowThatShiftsBetweenPagesIsReadOnce`.
+6. A write refused by row security was read as an expired sign-in every time, so each drain refreshed the token, was refused again and paused with everything behind it held (noted as "Left alone" under build 402). After a successful refresh a second refusal is now filed with the sync issues and the queue moves on; an outage still waits. The filed reason reads as a refusal, so it is not queued again. Test: `testARefusalRepeatedUnderAFreshSignInIsSetAsideAndTheQueueMovesOn`.
+7. A save made while a sync was running cancelled that sync and started another, which found a drain in progress and returned; the cancelled drain's next pass failed, so the new rows waited for the next trigger. `startWorkoutSync` starts every workout sync and never cancels the running one. Test: `testANewSaveNeverCancelsTheSyncThatIsAlreadyRunning` (reads the source: a cancelled network call has no seam a unit test can reach).
+
+**Independent review.** Two fresh reviewers read the change without my conclusions: one for correctness, one tracing seven user journeys from the tap to the server and back. Both found the seven fixes hold on the main paths. What they found beside them, each checked against the code:
+- Fix 6 was too wide: it also set aside a write whose token the server still refused, and such a write is queued again at the end of the queue, behind a newer edit or a removal. Only a row-security refusal is now read differently under a fresh sign-in (`SyncFailurePolicy.classifyUnderFreshSignIn`); a token error keeps its place and waits.
+- A row that uploaded while the copy was being read was laid over it as it was queued, so an edit made since was undone on screen and a workout deleted since came back. Such a row is now taken as the phone holds it (`sentDuringRead`), when the screen holds that account's data.
+- The Watch recording of a deleted workout showed its old link again if a refresh ran before the unlink uploaded, and a Health update could then send that link back for good. A recording tied to a workout that is not there stands alone after every refresh (`freeingRecordingsOfMissingWorkouts`); the app's own recording stays tied and hidden.
+- The paging fix missed the fourteen lists read through `loadOwnedRows`. It now requires rows with an id, and two more dictionaries (`HealthImport`, `TrainingCalendarDay`) no longer crash on a copy that already holds a repeated row.
+- A realtime refresh cancels the task before it, and that task may be the one running the sync: the same swallowed pass as fix 7. The sync now runs in a task of its own (`flushPendingChanges`).
+- The finish time jumped back to the old place for a moment after the drag. It is on screen at once and goes back only if the save fails.
+- Closed right after the delete tap, the app reopened showing a workout already queued for removal, and an edit there would have revived it. The saved copy loses the workout before the removal is queued.
+- The planned sets use the same ids as the sets of the guided player. A receipt that looks empty on this phone while the real sets are on the server (another device, or a refresh that skipped them) was filled with plan values over those sets. Planned sets are now only added where the server has no such row (`OfflineOperation.insertOnly`, sent with `ignoreDuplicates`).
+
+These came with their tests, so each fix was then broken on purpose: five mutations, four tests failed as expected (`testARefusalRepeatedUnderAFreshSignInIsSetAsideAndTheQueueMovesOn`, `testARefreshKeepsWorkoutRowsStillWaitingToUpload`, `testPlannedSetsAreOnlyAddedWhereTheServerHasNoSuchSet`, `testAFinishTimeThatCannotBeSavedGoesBackToTheStoredOne`).
+
+**Decided, not changed.**
+- A write the server refuses for good leaves the screen at the next refresh and is listed under sync issues. Keeping it on screen would show a row the server will never hold, most often a set of a workout deleted on another device.
+- A recording re-imported from Health still leaves its empty link and hidden mark out of the row, or it would wipe what another device set.
+
+**Left.**
+- The refresh wiring, the task of its own for the sync and the order of the two writes in the delete are checked by reading and by source pins: the test account never reaches a server.
+- A row deleted between two pages still shifts the list, so a few older rows can be missing until the next refresh. With planned sets added only, that can no longer cost a real set.
+- Removing an activity entry from the day and closing a day still write directly, so a queued copy of the same entry can land afterwards.
+- A set edited offline on a phone with an old copy now clears a value another device added since, where leaving the column out used to keep it.
+- Only workout, set and activity rows are kept over a refresh. Meals and the other tables are as before.
+- A failed write queued again by an older build still goes to the end of the queue.
+- Nothing here is on the website.
+
+**Checks.** iPhone suite on the final code: 1352 tests, 0 failures, plus 10 Swift Testing tests. Two on-screen tests that save and repair a workout pass. Web suite: 1114 of 1114. No server change, so build 402 is untouched.
+
+**Archive.** `build/FITR-MAX-1.0.1-446.xcarchive`.
+

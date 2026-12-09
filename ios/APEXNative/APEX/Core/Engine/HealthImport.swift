@@ -461,7 +461,7 @@ enum WearableWorkoutLinking {
             }
         }
 
-        let activitiesByID = Dictionary(uniqueKeysWithValues: eligibleActivities.map { ($0.id, $0) })
+        let activitiesByID = Dictionary(eligibleActivities.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         return eligibleSessions.compactMap { session in
             guard let candidateIDs = activityIDsBySession[session.id],
                   candidateIDs.count == 1,

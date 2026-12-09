@@ -422,6 +422,264 @@ final class WorkoutReceiptTests: XCTestCase {
         }
     }
 
+    /// A finished workout with one recorded set, in an account whose queue is kept on disk.
+    @MainActor
+    private func queuedReceipt(
+        root: URL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    ) async throws -> (
+        app: AppSession, store: OfflineStore, owner: UUID, receipt: WorkoutSession, row: WorkoutLog,
+        operation: AccountOperationLease, root: URL
+    ) {
+        let store = OfflineStore(rootURL: root)
+        let app = AppSession(developerSandboxRole: .coach, offlineStore: store)
+        let owner = try XCTUnwrap(app.profile?.userID)
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        let exercise = try XCTUnwrap(data.exercises.first)
+        let receipt = workout(userID: owner, dayID: exercise.programDayID, completedAt: "2026-08-26T09:00:00Z")
+        let row = WorkoutLog(id: UUID(), userID: owner, sessionID: receipt.id, exerciseID: exercise.id,
+            exerciseName: exercise.name, setNumber: 1, weightKG: 60, reps: 8, rir: 2,
+            skipped: false, overrideFlag: false, createdAt: "2026-08-26T09:00:00Z")
+        data.workoutSessions = [receipt]
+        data.workoutLogs = [row]
+        app.data = data
+        return (app, store, owner, receipt, row, try XCTUnwrap(app.accountOperationLease()), root)
+    }
+
+    private func payload(_ operation: OfflineOperation) throws -> [String: JSONValue] {
+        try JSONDecoder().decode([String: JSONValue].self, from: XCTUnwrap(operation.payload))
+    }
+
+    @MainActor
+    func testAClearedValueIsSentAsEmptyAndNotLeftAsItWas() async throws {
+        let fixture = try await queuedReceipt()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        var draft = WorkoutReceipt.editInput(fixture.row)
+        draft.rir = nil
+        _ = try await fixture.app.updateWorkoutLog(id: fixture.row.id, draft: draft, operation: fixture.operation)
+
+        let queued = try await fixture.store.pendingOperations(for: fixture.owner)
+        let sent = try payload(XCTUnwrap(queued.last { $0.table == "workout_logs" }))
+        // The server keeps a column the row does not name, so an empty value has to be written out.
+        XCTAssertEqual(sent["rir"], .null)
+        XCTAssertEqual(sent["duration_seconds"], .null)
+        XCTAssertEqual(sent["reps"], .number(8))
+        XCTAssertEqual(
+            sent.count, Mirror(reflecting: fixture.row).children.count,
+            "Every stored value of a set is sent, so one added later cannot be left out."
+        )
+        let cached = try await fixture.store.loadDashboard(for: fixture.owner)
+        XCTAssertNil(cached?.workoutLogs.first?.rir)
+        XCTAssertEqual(cached?.workoutLogs.first?.reps, 8)
+    }
+
+    @MainActor
+    func testADeletedWorkoutIsRemovedAfterEverythingStillQueuedForIt() async throws {
+        let fixture = try await queuedReceipt()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let watch = ImportedActivity(
+            id: UUID(), userID: fixture.owner, date: fixture.receipt.date, kind: "strength",
+            activity: "Traditional Strength Training", durationMinutes: 60, source: "Apple Watch",
+            healthKitWorkoutID: UUID(), sourceBundleIdentifier: "com.apple.health",
+            apexWorkoutSessionID: fixture.receipt.id)
+        fixture.app.data.importedActivities = [watch]
+        var draft = WorkoutReceipt.editInput(fixture.row)
+        draft.reps = 12
+        _ = try await fixture.app.updateWorkoutLog(id: fixture.row.id, draft: draft, operation: fixture.operation)
+
+        let deleted = try await fixture.app.deleteCompletedWorkoutSession(
+            id: fixture.receipt.id, operation: fixture.operation)
+        XCTAssertTrue(deleted)
+
+        let queued = try await fixture.store.pendingOperations(for: fixture.owner)
+        // Sent in order: the waiting edit first, then the removal, so the edit cannot bring the workout back.
+        XCTAssertEqual(queued.map(\.kind), [.upsert, .upsert, .delete, .upsert, .delete])
+        XCTAssertEqual(queued.map(\.table), [
+            "workout_sessions", "workout_logs", "workout_logs", "imported_activities", "workout_sessions",
+        ])
+        XCTAssertEqual(queued.last?.recordID, fixture.receipt.id)
+        if let unlink = queued.first(where: { $0.table == "imported_activities" }) {
+            XCTAssertEqual(try payload(unlink)["apex_workout_session_id"], .null,
+                "The Watch recording is freed by name: a column the row leaves out keeps pointing at the deleted workout.")
+            XCTAssertEqual(unlink.onConflict, "user_id,healthkit_workout_id")
+        }
+        XCTAssertNil(fixture.app.data.importedActivities.first?.apexWorkoutSessionID)
+        XCTAssertTrue(fixture.app.data.workoutSessions.isEmpty)
+    }
+
+    @MainActor
+    func testACorrectedFinishTimeIsQueuedBehindAnOlderCopyOfTheWorkout() async throws {
+        let fixture = try await queuedReceipt()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        var draft = WorkoutReceipt.editInput(fixture.row)
+        draft.reps = 12
+        _ = try await fixture.app.updateWorkoutLog(id: fixture.row.id, draft: draft, operation: fixture.operation)
+
+        let corrected = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-08-26T09:40:00Z"))
+        try await fixture.app.updateWorkoutCompletedAt(fixture.receipt.id, to: corrected, operation: fixture.operation)
+
+        let queued = try await fixture.store.pendingOperations(for: fixture.owner)
+        let last = try XCTUnwrap(queued.last { $0.table == "workout_sessions" })
+        XCTAssertEqual(try payload(last)["completed_at"], .string(corrected.ISO8601Format()),
+            "The newest copy of the workout is the last one sent.")
+        let cached = try await fixture.store.loadDashboard(for: fixture.owner)
+        XCTAssertEqual(cached?.workoutSessions.first?.completedAt, corrected.ISO8601Format())
+    }
+
+    @MainActor
+    func testThePlannedFillNeverWritesOverSetsStillWaitingToUpload() async throws {
+        let fixture = try await queuedReceipt()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        // The sets she really did, still in the queue, after a refresh brought back a copy without them.
+        fixture.app.data.workoutLogs = []
+        let real = GuidedWorkout.missingPlannedLogs(
+            for: fixture.receipt, in: fixture.app.data, now: "2026-08-26T09:00:00Z"
+        ).map { planned -> WorkoutLog in
+            var done = planned
+            done.reps = 8
+            done.weightKG = 60
+            return done
+        }
+        XCTAssertFalse(real.isEmpty)
+        try await fixture.store.enqueue(
+            parent: OfflineOperation.upsert(fixture.receipt, table: "workout_sessions", onConflict: nil),
+            dependents: try real.map { try OfflineOperation.upsert($0, table: "workout_logs", onConflict: nil) },
+            for: fixture.owner)
+
+        let filled = try await fixture.app.addMissingPlannedWorkoutLogs(
+            sessionID: fixture.receipt.id, operation: fixture.operation)
+        XCTAssertTrue(filled)
+
+        let queued = try await fixture.store.pendingOperations(for: fixture.owner)
+        for set in real {
+            let last = try XCTUnwrap(queued.last { $0.table == "workout_logs" && (try? payload($0)["id"]) == .string(set.id.uuidString) })
+            XCTAssertEqual(try payload(last)["reps"], .number(8))
+            XCTAssertEqual(try payload(last)["weight_kg"], .number(60))
+        }
+        XCTAssertEqual(
+            Set(fixture.app.data.workoutLogs.filter { $0.reps == 8 && $0.weightKG == 60 }.map(\.id)),
+            Set(real.map(\.id)), "The waiting sets are back on the receipt.")
+    }
+
+    func testARefreshKeepsWorkoutRowsStillWaitingToUpload() throws {
+        let owner = UUID(), stranger = UUID()
+        let dayID = UUID()
+        let waiting = workout(userID: owner, dayID: dayID, completedAt: "2026-08-26T09:00:00Z")
+        let uploaded = workout(userID: owner, date: "2026-08-25", dayID: dayID, completedAt: "2026-08-25T09:00:00Z")
+        func set(_ number: Int, of session: WorkoutSession, user: UUID = owner, reps: Int = 8) -> WorkoutLog {
+            WorkoutLog(id: UUID(), userID: user, sessionID: session.id, exerciseID: nil, exerciseName: "Squat",
+                setNumber: number, weightKG: 60, reps: reps, rir: 2, skipped: false, overrideFlag: false,
+                createdAt: "2026-08-26T09:00:00Z")
+        }
+        let kept = set(1, of: uploaded), removed = set(2, of: uploaded), new = set(1, of: waiting)
+        var corrected = kept
+        corrected.reps = 10
+        var server = DashboardData()
+        server.workoutSessions = [uploaded]
+        server.workoutLogs = [kept, removed]
+
+        let refreshed = try server.keepingPendingWorkoutRows([
+            OfflineOperation.upsert(waiting, table: "workout_sessions", onConflict: nil),
+            OfflineOperation.upsert(new, table: "workout_logs", onConflict: nil),
+            OfflineOperation.upsert(corrected, table: "workout_logs", onConflict: nil),
+            OfflineOperation.upsert(set(1, of: waiting, user: stranger), table: "workout_logs", onConflict: nil),
+            OfflineOperation.delete(table: "workout_logs", id: removed.id),
+            OfflineOperation.delete(table: "meal_logs", id: kept.id),
+        ], ownerID: owner)
+
+        XCTAssertEqual(Set(refreshed.workoutSessions.map(\.id)), [uploaded.id, waiting.id])
+        XCTAssertEqual(Set(refreshed.workoutLogs.map(\.id)), [kept.id, new.id])
+        XCTAssertEqual(refreshed.workoutLogs.first { $0.id == kept.id }?.reps, 10, "A waiting correction stays.")
+        XCTAssertEqual(refreshed.workoutLogs.count, 2, "Each row once, and nothing from another account.")
+
+        // Sent while the copy was read: the correction was changed again and the waiting workout deleted since.
+        var phone = DashboardData()
+        var again = corrected
+        again.reps = 11
+        phone.workoutLogs = [again]
+        var late = server
+        late.workoutSessions.append(waiting)
+        let settled = try late.keepingPendingWorkoutRows([], ownerID: owner, sentDuringRead: ([
+            OfflineOperation.upsert(corrected, table: "workout_logs", onConflict: nil),
+            OfflineOperation.upsert(waiting, table: "workout_sessions", onConflict: nil),
+        ], phone))
+        XCTAssertEqual(settled.workoutLogs.first { $0.id == kept.id }?.reps, 11, "As the phone has it now.")
+        XCTAssertEqual(settled.workoutSessions.map(\.id), [uploaded.id], "A workout deleted meanwhile stays deleted.")
+
+        // The Watch recording of a workout that is gone stands alone again; the app's own recording stays tied.
+        func recording(_ bundle: String, of session: UUID) -> ImportedActivity {
+            ImportedActivity(id: UUID(), userID: owner, date: "2026-08-26", kind: "strength", activity: "Strength",
+                durationMinutes: 60, source: "Apple Watch", healthKitWorkoutID: UUID(),
+                sourceBundleIdentifier: bundle, apexWorkoutSessionID: session)
+        }
+        var linked = server
+        linked.importedActivities = [
+            recording("com.apple.health", of: uploaded.id), recording("com.apple.health", of: waiting.id),
+            recording(Bundle.main.bundleIdentifier ?? "", of: waiting.id),
+        ]
+        let freed = linked.freeingRecordingsOfMissingWorkouts().importedActivities
+        XCTAssertEqual(freed[0].apexWorkoutSessionID, uploaded.id)
+        XCTAssertNil(freed[1].apexWorkoutSessionID)
+        XCTAssertEqual(
+            freed[2].apexWorkoutSessionID == nil,
+            !ExternalWorkoutImport.isAPEXBundleIdentifier(Bundle.main.bundleIdentifier ?? ""))
+    }
+
+    func testANewSaveNeverCancelsTheSyncThatIsAlreadyRunning() throws {
+        let nativeRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let session = compact(try String(
+            contentsOf: nativeRoot.appending(path: "APEX/App/AppSession.swift"), encoding: .utf8))
+        // The running drain takes new rows on its next pass. Cancelled, that pass fails and the rows wait.
+        XCTAssertFalse(session.contains("workoutSyncTask?.cancel()workoutSyncTask=Task"))
+        // The drain itself runs apart from whoever asked for it, so no caller's cancellation reaches it.
+        XCTAssertTrue(session.contains(
+            "awaitTask{@MainActorinrepeat{awaitself.drainPendingChanges(for:userID)}whileself.syncDrainGate.nextPass(for:userID)}.value"))
+    }
+
+    @MainActor
+    func testAFinishTimeThatCannotBeSavedGoesBackToTheStoredOne() async throws {
+        // The row moves at once, so it does not jump back under the finger. A save with nowhere to go undoes it.
+        let fixture = try await queuedReceipt(root: URL(fileURLWithPath: "/dev/null/receipts"))
+        do {
+            try await fixture.app.updateWorkoutCompletedAt(
+                fixture.receipt.id, to: Date(timeIntervalSince1970: 1_800_000_000), operation: fixture.operation)
+            XCTFail("Nothing was written, so the change cannot have been kept.")
+        } catch {}
+        XCTAssertEqual(fixture.app.data.workoutSessions.first?.completedAt, fixture.receipt.completedAt)
+    }
+
+    @MainActor
+    func testPlannedSetsAreOnlyAddedWhereTheServerHasNoSuchSet() async throws {
+        let fixture = try await queuedReceipt()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        // The receipt looks empty on this phone; the real sets may still be on the server.
+        fixture.app.data.workoutLogs = []
+        let filled = try await fixture.app.addMissingPlannedWorkoutLogs(
+            sessionID: fixture.receipt.id, operation: fixture.operation)
+        XCTAssertTrue(filled)
+        let planned = try await fixture.store.pendingOperations(for: fixture.owner)
+        let sets = planned.filter { $0.table == "workout_logs" }
+        XCTAssertFalse(sets.isEmpty)
+        XCTAssertTrue(sets.allSatisfy { $0.insertOnly == true }, "A made-up value never replaces a stored one.")
+        XCTAssertTrue(planned.filter { $0.table == "workout_sessions" }.allSatisfy { $0.insertOnly == nil })
+
+        // A set she adds herself is hers to save as it is, and a write stored by an older build still reads.
+        let first = try XCTUnwrap(fixture.app.data.workoutLogs.first)
+        _ = try await fixture.app.addWorkoutSet(after: first.id, operation: fixture.operation)
+        let own = try await fixture.store.pendingOperations(for: fixture.owner)
+        XCTAssertNil(try XCTUnwrap(own.last { $0.table == "workout_logs" }).insertOnly)
+        let stored = try JSONEncoder().encode(OfflineOperation.delete(table: "workout_logs", id: first.id))
+        XCTAssertFalse(try XCTUnwrap(String(data: stored, encoding: .utf8)).contains("insertOnly"))
+        XCTAssertNil(try JSONDecoder().decode(OfflineOperation.self, from: stored).insertOnly)
+
+        let nativeRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let service = compact(try String(
+            contentsOf: nativeRoot.appending(path: "APEX/Core/Networking/SupabaseService.swift"), encoding: .utf8))
+        XCTAssertTrue(service.contains(
+            "ifoperation.insertOnly==true,letclient{tryawaitclient.from(operation.table).upsert(value,onConflict:operation.onConflict,ignoreDuplicates:true).execute()}"))
+    }
+
     private func workout(
         id: UUID = UUID(), userID: UUID, date: String = "2026-08-26",
         dayID: UUID, completed: Bool = true, completedAt: String,
@@ -1248,13 +1506,23 @@ final class WorkoutReceiptTests: XCTestCase {
             "workout completion must revalidate the initiating lease across local storage and queue awaits"
         )
 
+        XCTAssertTrue(
+            completion.contains("privatefuncstartWorkoutSync(_operation:AccountOperationLease)")
+                && completion.contains("self.accountOperationIsCurrent(operation)"),
+            "a sync started by a save runs only for the account that made it"
+        )
         for (start, end) in mutations.dropFirst() {
             let body = compact(try sourceSlice(source, from: start, to: end))
             if start == "func updateWorkoutLog(" {
                 XCTAssertTrue(body.contains("tryawaitofflineStore.enqueue("))
                 XCTAssertTrue(body.contains("for:ownerID"))
                 XCTAssertGreaterThanOrEqual(body.components(separatedBy: "tryrequireCurrentAccountOperation(operation)").count - 1, 4)
-                XCTAssertTrue(body.contains("self.accountOperationIsCurrent(operation)"))
+                XCTAssertTrue(body.contains("startWorkoutSync(operation)"))
+            } else if start == "func deleteCompletedWorkoutSession(" {
+                // Removed through the queue, behind any save still waiting for the same workout.
+                XCTAssertTrue(body.contains("tryawaitofflineStore.enqueue("))
+                XCTAssertGreaterThanOrEqual(body.components(separatedBy: "tryrequireCurrentAccountOperation(operation)").count - 1, 3)
+                XCTAssertTrue(body.contains("startWorkoutSync(operation)"))
             } else {
                 XCTAssertTrue(body.contains("expectedAccountToken:operation.generation"))
             }

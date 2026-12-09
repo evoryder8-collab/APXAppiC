@@ -173,8 +173,25 @@ actor SupabaseService {
         ].map { RealtimeSubscription(table: $0, filterColumn: "user_id", filterValue: userID) }
     }
 
+    /// A list read by offset returns a row twice when a newer row arrives between two pages. Rows that
+    /// carry an id are collected through this, so each counts once.
+    nonisolated static func collectPaginatedRows<Row: Identifiable>(
+        pageSize: Int = 500,
+        fetch: (_ range: ClosedRange<Int>) async throws -> [Row]
+    ) async rethrows -> [Row] {
+        var seen = Set<Row.ID>()
+        return try await everyPage(pageSize: pageSize, fetch: fetch).filter { seen.insert($0.id).inserted }
+    }
+
     nonisolated static func collectPaginatedRows<Row>(
         pageSize: Int = 500,
+        fetch: (_ range: ClosedRange<Int>) async throws -> [Row]
+    ) async rethrows -> [Row] {
+        try await everyPage(pageSize: pageSize, fetch: fetch)
+    }
+
+    private nonisolated static func everyPage<Row>(
+        pageSize: Int,
         fetch: (_ range: ClosedRange<Int>) async throws -> [Row]
     ) async rethrows -> [Row] {
         precondition(pageSize > 0)
@@ -582,7 +599,7 @@ actor SupabaseService {
         )
     }
 
-    private func loadOwnedRows<Row: Decodable & Sendable>(
+    private func loadOwnedRows<Row: Decodable & Sendable & Identifiable>(
         client: SupabaseClient,
         table: String,
         ownerID: UUID,
@@ -673,7 +690,12 @@ actor SupabaseService {
         case .upsert:
             guard let payload = operation.payload else { throw APEXServiceError.invalidOfflineOperation }
             let value = try JSONDecoder().decode(JSONValue.self, from: payload)
-            try await upsert(value, table: operation.table, onConflict: operation.onConflict)
+            if operation.insertOnly == true, let client {
+                try await client.from(operation.table)
+                    .upsert(value, onConflict: operation.onConflict, ignoreDuplicates: true).execute()
+            } else {
+                try await upsert(value, table: operation.table, onConflict: operation.onConflict)
+            }
         case .delete:
             guard let id = operation.recordID else { throw APEXServiceError.invalidOfflineOperation }
             try await delete(table: operation.table, id: id)

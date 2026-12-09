@@ -100,7 +100,7 @@ struct TrainingCalendarDay: Equatable, Identifiable, Sendable {
         let historicalDays = data.programDays.filter { day in
             belongsToUser(day.userID) && programByID[day.programID] != nil
         }
-        let dayByID = Dictionary(uniqueKeysWithValues: historicalDays.map { ($0.id, $0) })
+        let dayByID = Dictionary(historicalDays.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         let activeDays = TrainingInduction.activeProgramDays(in: data, userID: userID).filter { day in
             belongsToUser(day.userID) && programByID[day.programID] != nil
         }

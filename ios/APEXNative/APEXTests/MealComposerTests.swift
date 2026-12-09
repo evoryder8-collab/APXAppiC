@@ -516,6 +516,53 @@ final class MealComposerTests: XCTestCase {
         XCTAssertEqual(snapshot.authenticationRefreshes, 1)
     }
 
+    func testARefusalRepeatedUnderAFreshSignInIsSetAsideAndTheQueueMovesOn() async {
+        // What the server answers when row security refuses a write: read as an expired sign-in while it waits,
+        // and as a refusal once it is filed, so it is not queued again.
+        let refusal = "new row violates row-level security policy for table \"workout_logs\""
+        func reading(signInIsFresh: Bool) -> SyncFailureDisposition {
+            SyncFailurePolicy.classify(
+                statusCode: nil, databaseCode: "42501", databaseMessage: refusal,
+                isNetworkFailure: false, signInIsFresh: signInIsFresh)
+        }
+        XCTAssertEqual(reading(signInIsFresh: false), .authenticationRequired)
+        XCTAssertEqual(reading(signInIsFresh: true), .permanent)
+        XCTAssertEqual(SyncFailurePolicy.classify(
+            statusCode: 401, databaseCode: nil, isNetworkFailure: false, signInIsFresh: true
+        ), .authenticationRequired, "A token still refused is no verdict on the write.")
+        XCTAssertEqual(SyncFailurePolicy.classify(persistedReason: refusal), .permanent)
+
+        let refused = OfflineOperation.delete(table: "refused", id: UUID())
+        let valid = OfflineOperation.delete(table: "valid", id: UUID())
+        let harness = OfflineReplayHarness(poisonID: refused.id)
+        let report = await OfflineQueueDrainer.drain(
+            [refused, valid],
+            replay: { try await harness.replay($0) },
+            remove: { await harness.remove($0) },
+            quarantine: { await harness.quarantine($0, reason: $1) },
+            refreshAuthentication: {},
+            classify: { $0 is OfflineReplayHarness.PermanentReplayError ? .authenticationRequired : .transient },
+            classifyUnderFreshSignIn: { $0 is OfflineReplayHarness.PermanentReplayError ? .permanent : .transient }
+        )
+
+        XCTAssertEqual(report, OfflineQueueDrainReport(succeeded: 1, quarantined: 1, paused: false))
+        let snapshot = await harness.snapshot()
+        XCTAssertEqual(snapshot.replayed, [refused.id, refused.id, valid.id])
+        XCTAssertEqual(snapshot.quarantined, [refused.id])
+
+        // A token the server still refuses keeps its place: filed and queued again it would land out of order.
+        let held = OfflineReplayHarness(poisonID: refused.id)
+        let waiting = await OfflineQueueDrainer.drain(
+            [refused, valid],
+            replay: { try await held.replay($0) },
+            remove: { await held.remove($0) },
+            quarantine: { await held.quarantine($0, reason: $1) },
+            refreshAuthentication: {},
+            classify: { $0 is OfflineReplayHarness.PermanentReplayError ? .authenticationRequired : .transient }
+        )
+        XCTAssertEqual(waiting, OfflineQueueDrainReport(succeeded: 0, quarantined: 0, paused: true))
+    }
+
     func testPermanentPoisonOperationDoesNotBlockTheFollowingValidOperation() async throws {
         let poison = OfflineOperation.delete(table: "poison", id: UUID())
         let valid = OfflineOperation.delete(table: "valid", id: UUID())
