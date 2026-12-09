@@ -84,6 +84,7 @@
 "LOGGED" = "記録済み";
 "Steps" = "歩数";
 "Active kcal" = "消費kcal";
+"Example pace" = "動きの速さの例";
 "Exercise min" = "運動時間";
 "Wearable activity" = "ウェアラブルの記録";
 "No wearable data for this day" = "この日のデータはありません";

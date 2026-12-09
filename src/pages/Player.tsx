@@ -23,6 +23,8 @@ import {
   prefillSetWeight,
   reconcilePlayerElapsed,
   speechAnnouncementFallbackMs,
+  timedSeconds,
+  usesAutomaticCadence,
   type Block,
 } from '../lib/playerTimeline'
 import { buildSessionRecords, restoredPlayerCompletedAt, serializeExerciseSets, type SetEntry } from '../lib/workoutSession'
@@ -263,8 +265,8 @@ export function Player() {
   const announcedRestThirty = useRef(-1)
   const stateIdxRef = useRef(state.idx)
   stateIdxRef.current = state.idx
-  const runtimeRef = useRef({ state, block })
-  runtimeRef.current = { state, block }
+  const runtimeRef = useRef({ state, block, setAnnouncementReady })
+  runtimeRef.current = { state, block, setAnnouncementReady }
 
   const advance = useCallback(() => {
     lastRep.current = 0
@@ -288,7 +290,7 @@ export function Player() {
       if (current.state.paused || !current.block) return
       if (isPassiveTimerBlock(current.block)) {
         dispatch({ type: 'tick', dt: rawDelta })
-      } else if (current.block.kind === 'set' && !document.hidden) {
+      } else if (current.block.kind === 'set' && current.setAnnouncementReady && !document.hidden) {
         dispatch({ type: 'tick', dt: Math.min(rawDelta, 0.25) })
       }
     }
@@ -419,6 +421,7 @@ export function Player() {
         }
         return
       }
+      if (!usesAutomaticCadence(block.exercise)) return
       const rep = Math.floor(state.elapsed / block.repDuration) + 1
       const target = block.targetReps
       if (rep !== lastRep.current && state.elapsed > 0.1) {
@@ -557,7 +560,7 @@ export function Player() {
               ...sr,
               weight: sr?.weight ?? r?.weight ?? null,
               reps: sr?.reps
-                ?? countedRepsForSet(state.countedReps, exIdx, index + 1, e.per_side)
+                ?? (timedSeconds(e) == null ? countedRepsForSet(state.countedReps, exIdx, index + 1, e.per_side) : null)
                 ?? null,
               rir: sr?.rir ?? null,
             }
@@ -776,7 +779,7 @@ export function Player() {
                 onPause={(p) => dispatch({ type: 'pause', paused: p })}
                 onSkipRest={advance}
                 onExtendRest={() => dispatch({ type: 'extend', seconds: 30 })}
-                onEndMaxSet={(reps) => {
+                onEndSet={(reps) => {
                   dispatch({ type: 'endSet', key: block.kind === 'set' ? block.resultKey : '', reps })
                   advance()
                 }}
@@ -1038,7 +1041,7 @@ function BlockView(props: {
   onPause: (p: boolean) => void
   onSkipRest: () => void
   onExtendRest: () => void
-  onEndMaxSet: (reps: number) => void
+  onEndSet: (amount: number) => void
   onConfirmCheck: (exIdx: number, completed: boolean, usedModifier: boolean) => void
   recFor: (exIdx: number) => Recommendation | null
   onSaveLog: (exIdx: number, entries: SetEntry[], skippedAll: boolean, override: boolean, advanceAfter?: boolean) => void
@@ -1120,18 +1123,26 @@ function BlockView(props: {
 
   if (block.kind === 'set') {
     const e = block.exercise
-    if (block.timed != null) {
-      const remaining = Math.max(0, block.timed - props.elapsed)
+    if (!usesAutomaticCadence(e)) {
+      const timed = block.timed
+      const amount = timed != null ? Math.min(timed, Math.max(0, Math.floor(props.elapsed))) : block.targetReps ?? 0
       return (
         <CenterCard accent={accent}>
           <p className="font-mono text-[11px] font-bold tracking-widest text-ink-faint uppercase">
             {block.groupLabel ? `${block.groupLabel} · ` : ''}{t(e.name)} · {block.groupLabel ? `${t('Round')} ` : ''}{block.setNo}/{block.totalSets}
             {block.side ? ` · ${t(block.side === 'left' ? 'Left side' : 'Right side')}` : ''}
           </p>
-          <RestRing accent={accent} remaining={remaining} total={block.timed} label="hold" />
+          <GuidedMotion block={block} elapsed={props.elapsed} />
+          {timed != null ? (
+            <RestRing accent={accent} remaining={Math.max(0, timed - props.elapsed)} total={timed} label={t('Remaining')} />
+          ) : (
+            <p className="mt-4 font-mono text-2xl font-bold" style={{ color: accent.deep }}>
+              {t('Target')} · {amount} {e.rep_unit === 'metres' ? 'm' : t(e.rep_unit === 'steps' ? 'Steps' : 'Rounds')}
+            </p>
+          )}
           <div className="mt-4 flex justify-center gap-2">
             <PauseButton paused={props.paused} onPause={props.onPause} accent={accent} />
-            <GhostButton onClick={props.onSkipRest}>{t('Done')}</GhostButton>
+            <GhostButton onClick={() => props.onEndSet(amount)}>{t('Done')}</GhostButton>
           </div>
         </CenterCard>
       )
@@ -1166,12 +1177,12 @@ function BlockView(props: {
         <div className="flex justify-center gap-2">
           <PauseButton paused={props.paused} onPause={props.onPause} accent={accent} />
           {block.targetReps == null && (
-            <GradientButton accent={accent} onClick={() => props.onEndMaxSet(rep)}>
+            <GradientButton accent={accent} onClick={() => props.onEndSet(rep)}>
               {t('Done at')} {rep}
             </GradientButton>
           )}
           {block.targetReps != null && (
-            <GhostButton onClick={() => props.onEndMaxSet(rep)}>
+            <GhostButton onClick={() => props.onEndSet(rep)}>
               {t('End set at')} {rep}
             </GhostButton>
           )}
@@ -1513,6 +1524,7 @@ function LogCard(props: {
   const rec = props.recFor(exIdx)
   const existing = props.results[exIdx]
   const descriptor = descriptorForExercise({ name: e.name, movement_id: e.movement_id })
+  const timed = timedSeconds(e) != null
   const [sets, setSets] = useState<SetEntry[]>(() => [...Array(e.planned_sets)].map((_, index) => {
     const counted = countedRepsForSet(props.counted, exIdx, index + 1, e.per_side)
     return {
@@ -1524,17 +1536,19 @@ function LogCard(props: {
             rec?.weight ?? (descriptor.kind === 'bodyweight' ? 0 : null),
           )
         : null,
-      reps: descriptor.fields.includes('reps')
+      reps: timed ? existing?.sets[index]?.reps ?? null : descriptor.fields.includes('reps')
         ? prefillSetReps(existing?.sets.map((set) => set.reps) ?? [], index + 1, counted, Math.round((e.rep_min + e.rep_max) / 2))
         : null,
       rir: existing?.sets[index]?.rir ?? null,
       durationSeconds: existing?.sets[index]?.durationSeconds
-        ?? (descriptor.fields.includes('duration') ? counted : null),
-      distanceMeters: existing?.sets[index]?.distanceMeters ?? null,
+        ?? (descriptor.fields.includes('duration') && timed ? counted : null),
+      distanceMeters: existing?.sets[index]?.distanceMeters
+        ?? (descriptor.fields.includes('distance') && e.rep_unit === 'metres' ? counted : null),
       contacts: existing?.sets[index]?.contacts
-        ?? (descriptor.fields.includes('contacts') ? counted : null),
-      rounds: existing?.sets[index]?.rounds ?? null,
-      workSeconds: existing?.sets[index]?.workSeconds ?? null,
+        ?? (descriptor.fields.includes('contacts') && !timed ? counted : null),
+      rounds: existing?.sets[index]?.rounds
+        ?? (descriptor.fields.includes('rounds') && e.rep_unit === 'rounds' ? counted : null),
+      workSeconds: existing?.sets[index]?.workSeconds ?? (descriptor.fields.includes('work') && timed ? counted : null),
       recoverySeconds: existing?.sets[index]?.recoverySeconds ?? null,
     }
   }))

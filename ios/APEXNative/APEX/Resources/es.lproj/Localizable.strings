@@ -84,6 +84,7 @@
 "LOGGED" = "REGISTRADO";
 "Steps" = "Pasos";
 "Active kcal" = "Kcal activas";
+"Example pace" = "Ritmo de ejemplo";
 "Exercise min" = "Minutos de ejercicio";
 "Wearable activity" = "Actividad del dispositivo";
 "No wearable data for this day" = "Sin datos del dispositivo para este día";

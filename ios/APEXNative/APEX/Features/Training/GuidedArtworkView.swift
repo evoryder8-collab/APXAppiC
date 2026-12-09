@@ -10,6 +10,19 @@ struct GuidedPoseCadence: Decodable {
     let pause: Hold
     // Throws, jumps and rotations have different paths on the way back.
     var cycle: Bool?
+    var turn: Int?
+    // Each row of a per-side sheet independently shows one arm's outward travel.
+    var firstSide: PlayerTimeline.Side?
+
+    var outwardEnd: Int { firstSide != nil ? 3 : cycle == true ? (turn ?? 4) : 7 }
+
+    func rowOffset(side: PlayerTimeline.Side?, elapsed: Double, duration: Double, target: Int? = nil) -> Int {
+        guard let firstSide else { return 0 }
+        if let side { return side == firstSide ? 0 : 4 }
+        let repIndex = floor(max(0, elapsed) / duration)
+        let visibleRep = target.map { min(repIndex, Double(max(0, $0 - 1))) } ?? repIndex
+        return visibleRep.truncatingRemainder(dividingBy: 2) == 0 ? 0 : 4
+    }
 
     struct Cue {
         let concentricOpacity: Double
@@ -18,7 +31,8 @@ struct GuidedPoseCadence: Decodable {
         let label: String
     }
 
-    func cue(for exercise: Exercise, elapsed: Double, reduceMotion: Bool, hasMotion: Bool = false) -> Cue? {
+    func cue(for exercise: Exercise, elapsed: Double, reduceMotion: Bool, hasMotion: Bool = false,
+             side: PlayerTimeline.Side? = nil) -> Cue? {
         guard PlayerTimeline.usesAutomaticCadence(for: exercise),
               exercise.tempoDown > 0, exercise.tempoUp > 0,
               exercise.tempoPause >= 0, elapsed.isFinite,
@@ -28,26 +42,28 @@ struct GuidedPoseCadence: Decodable {
         guard duration.isFinite else { return nil }
         // The counter allows a final fraction of a second to finish the set.
         // Keep the last endpoint visible until the player actually advances.
-        let finished = PlayerTimeline.repTarget(exercise).map {
+        let target = PlayerTimeline.repTarget(exercise)
+        let finished = target.map {
             elapsed >= Double($0) * duration
         } ?? false
         var time = finished ? duration : max(0, elapsed).truncatingRemainder(dividingBy: duration)
 
-        let turn = cycle == true ? 4 : 7
+        let turn = outwardEnd
+        let row = rowOffset(side: side, elapsed: elapsed, duration: duration, target: target)
         for phase in [first, first == .eccentric ? .concentric : .eccentric] {
             let isUp = phase == .concentric
             let travel = isUp ? exercise.tempoUp : exercise.tempoDown
             if phase == first, pause == .mid, time >= travel / 2 {
                 if time < travel / 2 + exercise.tempoPause {
-                    return Cue(concentricOpacity: 0.5, frame: (turn + 1) / 2, label: "Hold")
+                    return Cue(concentricOpacity: 0.5, frame: row + (turn + 1) / 2, label: "Hold")
                 }
                 time -= exercise.tempoPause
             }
             if time < travel {
                 let fraction = time / travel
                 let frame = cycle == true
-                    ? min(7, (phase == first ? 0 : 4) + Int(fraction * 4))
-                    : Int(((phase == first ? fraction : 1 - fraction) * 7).rounded())
+                    ? min(7, phase == first ? Int(fraction * Double(turn)) : turn + Int(fraction * Double(8 - turn)))
+                    : row + Int(((phase == first ? fraction : 1 - fraction) * Double(turn)).rounded())
                 // Retain the short dissolve for movements with only two photos.
                 let progress = min(1, time / min(0.42, travel))
                 let mix = reduceMotion && time > 0 ? 1 : progress * progress * (3 - 2 * progress)
@@ -58,12 +74,12 @@ struct GuidedPoseCadence: Decodable {
             time -= travel
             if (isUp && pause == .concentric) || (!isUp && pause == .eccentric) {
                 if time < exercise.tempoPause {
-                    return Cue(concentricOpacity: isUp ? 1 : 0, frame: phase == first ? turn : 0, label: "Hold")
+                    return Cue(concentricOpacity: isUp ? 1 : 0, frame: row + (phase == first ? turn : 0), label: "Hold")
                 }
                 time -= exercise.tempoPause
             }
         }
-        return Cue(concentricOpacity: first == .eccentric ? 1 : 0, frame: 0, label: "Hold")
+        return Cue(concentricOpacity: first == .eccentric ? 1 : 0, frame: row, label: "Hold")
     }
 }
 
@@ -77,11 +93,15 @@ enum GuidedArtwork {
         forResourcesWithExtension: "webp", subdirectory: directory
     ) ?? []).map { ($0.deletingPathExtension().lastPathComponent, $0) })
 
-    private static let cadence: [String: GuidedPoseCadence] = {
-        guard let url = Bundle.main.url(forResource: "cadence", withExtension: "json", subdirectory: directory),
+    private static func metadata<Value: Decodable>(_ name: String) -> [String: Value] {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "json", subdirectory: directory),
               let data = try? Data(contentsOf: url) else { return [:] }
-        return (try? JSONDecoder().decode([String: GuidedPoseCadence].self, from: data)) ?? [:]
-    }()
+        return (try? JSONDecoder().decode([String: Value].self, from: data)) ?? [:]
+    }
+
+    private static let cadence: [String: GuidedPoseCadence] = metadata("cadence")
+    private static let loopDurations: [String: Double] = metadata("loop-seconds")
+    private static let repDemoDurations: [String: Double] = metadata("demo-seconds")
 
     static func movement(_ exercise: Exercise) -> Self? {
         guard let id = ExerciseCatalog.artworkMovementID(for: exercise) else { return nil }
@@ -103,6 +123,29 @@ enum GuidedArtwork {
         case .pair(_, let cadence): return cadence
         case .reference(let id): return Self.cadence[id]
         }
+    }
+
+    var loopSeconds: Double? {
+        guard let seconds = Self.loopDurations[stem], seconds.isFinite, seconds > 0 else { return nil }
+        return seconds
+    }
+
+    func demonstrationSeconds(for exercise: Exercise) -> Double? {
+        if let loopSeconds { return loopSeconds }
+        guard poseCadence != nil, !PlayerTimeline.usesAutomaticCadence(for: exercise)
+                || !(exercise.tempoDown > 0 && exercise.tempoUp > 0) else { return nil }
+        return Self.repDemoDurations[stem] ?? 4
+    }
+
+    func demonstrationFrame(for exercise: Exercise, elapsed: Double, reduceMotion: Bool, side: PlayerTimeline.Side? = nil) -> Int? {
+        guard let seconds = demonstrationSeconds(for: exercise), seconds.isFinite, seconds > 0,
+              elapsed.isFinite else { return nil }
+        let row = poseCadence?.rowOffset(side: side, elapsed: reduceMotion ? 0 : elapsed, duration: seconds) ?? 0
+        if reduceMotion { return row }
+        let time = max(0, elapsed).truncatingRemainder(dividingBy: seconds)
+        let phase = time / seconds
+        if loopSeconds != nil || poseCadence?.cycle == true { return min(7, Int(phase * 8)) }
+        return row + Int((Double(poseCadence?.outwardEnd ?? 7) * (1 - abs(1 - 2 * phase))).rounded())
     }
 
     // Each movement has one optional 4 × 2 sheet. Reuse the decoded frames
@@ -151,24 +194,34 @@ struct GuidedArtworkView: View {
     var exercise: Exercise?
     var elapsed: Double = 0
     var advancing = false
+    var side: PlayerTimeline.Side?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
 
     var body: some View {
-        let frames = exercise != nil && !reduceMotion ? artwork.motionFrames() : nil
+        let loopFrame = exercise.flatMap { artwork.demonstrationFrame(for: $0, elapsed: elapsed, reduceMotion: reduceMotion, side: side) }
+        let frames = exercise == nil ? nil : artwork.motionFrames()
         let cue = exercise.flatMap {
-            artwork.poseCadence?.cue(for: $0, elapsed: elapsed, reduceMotion: reduceMotion, hasMotion: frames != nil)
+            artwork.poseCadence?.cue(for: $0, elapsed: reduceMotion ? 0 : elapsed,
+                                    reduceMotion: reduceMotion && frames == nil, hasMotion: frames != nil, side: side)
         }
         Group {
-            if let frames, let cue {
-                photo(frames[cue.frame])
+            if let frames, let frame = loopFrame ?? cue?.frame {
+                VStack(spacing: 0) {
+                    photo(frames[frame])
+                    if loopFrame != nil {
+                        Text(language.text("Example pace"))
+                            .font(APEXFont.mono(11))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                    }
+                }
             } else {
                 originalArtwork(cue)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(language.text(exercise?.name ?? "Water break"))
-        .accessibilityValue(cue.map { language.text($0.label) } ?? "")
+        .accessibilityValue(loopFrame != nil && frames != nil ? language.text("Example pace") : cue.map { language.text($0.label) } ?? "")
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier(exercise == nil ? "workout-break-artwork" : "workout-movement-artwork")
     }

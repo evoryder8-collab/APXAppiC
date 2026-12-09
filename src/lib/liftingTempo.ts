@@ -21,6 +21,9 @@
  */
 
 import type { Movement } from '../data/movements.ts'
+import artworkCadence from '../../ios/APEXNative/APEX/Resources/GuidedArtwork/cadence.json' with { type: 'json' }
+
+const illustratedCadence = new Map<string, { first: string; pause: string; pauseCue?: string }>(Object.entries(artworkCadence))
 
 /* The generator's own goal set. Wider than the induction questionnaire's three
  * options, and mapped onto them, so adding a goal here cannot change what the
@@ -39,7 +42,7 @@ export interface Tempo {
    * position for most movements and the top for hip extension. */
   pauseSeconds: number
   /* Where the pause happens, so the cue can name it rather than say "pause". */
-  pausePosition: 'lengthened' | 'shortened' | 'mid' | 'none'
+  pausePosition: 'lengthened' | 'shortened' | 'mid' | 'landmark' | 'none'
   /* Seconds lifting. Intent matters more than the clock: on a heavy set the
    * bar moves slowly no matter how hard it is driven. */
   concentricSeconds: number
@@ -122,16 +125,28 @@ export function tempoFor(m: Movement, intent: TrainingIntent): Tempo | null {
     pause = Math.max(1, pause)
   }
 
-  const pausePosition: Tempo['pausePosition'] = pause > 0 ? position : 'none'
+  const artwork = illustratedCadence.get(m.id)
+  const landmark = artwork?.pauseCue
+  const pausePosition: Tempo['pausePosition'] = pause === 0 ? 'none' : landmark ? 'landmark' : position
   const repSeconds = eccentric + pause + concentric
 
   const secs = (n: number) => `${n} second${n === 1 ? '' : 's'}`
-  const parts = [`${secs(eccentric)} down`]
-  if (pause > 0) parts.push(`${secs(pause)} ${POSITION_CUE[position]}`)
-  parts.push(rule.intent === 'controlled'
-    ? `${secs(concentric)} up`
-    : rule.intent === 'accelerate' ? 'drive back up with intent'
-      : 'then up as fast as you can make it move')
+  const downCue = `${secs(eccentric)} down`
+  const upCue = rule.intent === 'controlled' ? `${secs(concentric)} up`
+    : rule.intent === 'accelerate' ? 'drive up with intent' : 'drive up as fast as you can'
+  const first = artwork?.first ?? 'eccentric'
+  const startsDown = first === 'eccentric'
+  const parts = landmark
+    ? [`move out over ${secs(startsDown ? eccentric : concentric)}`, `return over ${secs(startsDown ? concentric : eccentric)}`]
+    : startsDown ? [downCue, upCue] : [upCue, downCue]
+  if (pause > 0) {
+    const point = artwork?.pause ?? 'eccentric'
+    if (point === 'mid') {
+      parts[0] += `, pausing halfway for ${secs(pause)}`
+    } else {
+      parts.splice(point === first ? 1 : 2, 0, `hold ${secs(pause)} ${landmark ?? POSITION_CUE[position]}`)
+    }
+  }
 
   return {
     eccentricSeconds: eccentric,
@@ -534,7 +549,7 @@ export function tempoFieldsFor(m: Movement, intent: TrainingIntent): TempoFields
   }
   const position = m.peakTension === 'held' ? 'mid' : m.peakTension
   const note = tempo.pauseSeconds > 0
-    ? `${tempo.pauseSeconds}s ${SHORT_POSITION[position]}`
+    ? `${tempo.pauseSeconds}s ${illustratedCadence.get(m.id)?.pauseCue ?? SHORT_POSITION[position]}`
     : tempo.concentricIntent === 'maximal' ? 'Drive up as fast as you can'
       : ''
   return {

@@ -514,10 +514,12 @@ struct TrainTogetherLobby: View {
             VStack(alignment: .leading, spacing: 10) {
                 if focused, let artwork = GuidedArtwork.movement(exercise) {
                     TimelineView(.animation) { context in
+                        let repDuration = artwork.demonstrationSeconds(for: exercise) ?? PlayerTimeline.repDuration(exercise)
+                        let previewDuration = artwork.poseCadence?.firstSide == nil ? repDuration : repDuration * 2
                         GuidedArtworkView(
                             artwork: artwork, exercise: exercise,
                             elapsed: context.date.timeIntervalSinceReferenceDate
-                                .truncatingRemainder(dividingBy: PlayerTimeline.repDuration(exercise)),
+                                .truncatingRemainder(dividingBy: previewDuration),
                             advancing: true
                         )
                     }

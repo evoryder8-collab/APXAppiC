@@ -1127,6 +1127,7 @@ enum GuidedWorkout {
             movementNamed: exercise.name,
             movementID: exercise.movementID
         )
+        let timed = PlayerTimeline.timedSeconds(exercise) != nil
         return WorkoutSetInput(
             exerciseID: exercise.id,
             exerciseName: exercise.name,
@@ -1136,15 +1137,16 @@ enum GuidedWorkout {
                 : nil,
             // Steps and rounds are manual-cadence strength targets, but their
             // measured count still belongs in the shared strength fact axis.
-            reps: !skipped && descriptor.fields.contains(.reps) ? measuredWork : nil,
+            reps: !skipped && !timed && descriptor.fields.contains(.reps) ? measuredWork : nil,
             rir: nil,
             movementID: exercise.movementID ?? MovementTiming.movement(named: exercise.name)?.id,
             durationSeconds: !skipped && descriptor.fields.contains(.duration)
-                && (exercise.repUnit == "seconds" || exercise.repUnit == "minutes") ? measuredWork : nil,
+                && timed ? measuredWork : nil,
             distanceMeters: !skipped && descriptor.fields.contains(.distance)
                 && exercise.repUnit == "metres" ? Double(measuredWork) : nil,
-            contacts: !skipped && descriptor.fields.contains(.contacts) ? measuredWork : nil,
-            rounds: !skipped && descriptor.fields.contains(.rounds) ? measuredWork : nil,
+            contacts: !skipped && !timed && descriptor.fields.contains(.contacts) ? measuredWork : nil,
+            rounds: !skipped && exercise.repUnit == "rounds" && descriptor.fields.contains(.rounds) ? measuredWork : nil,
+            workSeconds: !skipped && timed && descriptor.fields.contains(.work) ? measuredWork : nil,
             skipped: skipped
         )
     }
@@ -2599,14 +2601,14 @@ struct WorkoutPlayerView: View {
                     if let artwork = GuidedArtwork.movement(current) {
                         GuidedArtworkView(
                             artwork: artwork, exercise: current, elapsed: repElapsed,
-                            advancing: cadenceGate.allowsTick(paused: paused, foreground: scenePhase == .active)
+                            advancing: cadenceGate.allowsTick(paused: paused, foreground: scenePhase == .active),
+                            side: setExecution.side.flatMap { PlayerTimeline.Side(rawValue: $0.rawValue) }
                         )
                         .id(current.id)
                         .frame(height: 174)
                     }
 
                     if let hold = timedSeconds(current) {
-                        /* Timed hold: countdown ring, auto-completes */
                         ZStack {
                             Circle().stroke(APEXColor.ink.opacity(0.08), lineWidth: 12)
                             Circle()
@@ -2619,7 +2621,7 @@ struct WorkoutPlayerView: View {
                                 .contentTransition(.numericText())
                         }
                         .frame(width: 170, height: 170)
-                        Text(language.text(current.perSide ? "Hold · per side" : "Hold"))
+                        Text(language.text("Remaining"))
                             .font(APEXFont.mono(13))
                             .foregroundStyle(APEXColor.secondaryInk)
                     } else if !PlayerTimeline.usesAutomaticCadence(for: current) {
@@ -2652,11 +2654,9 @@ struct WorkoutPlayerView: View {
 
                     if canPress {
                     HStack(spacing: 12) {
-                        if timedSeconds(current) != nil || PlayerTimeline.usesAutomaticCadence(for: current) {
-                            Button(language.text(paused ? "Resume" : "Pause")) { press(paused ? .resume : .pause) { paused.toggle() } }
-                                .buttonStyle(.bordered)
-                                .accessibilityIdentifier("workout-pause-set")
-                        }
+                        Button(language.text(paused ? "Resume" : "Pause")) { press(paused ? .resume : .pause) { paused.toggle() } }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("workout-pause-set")
 
                         Button {
                             press(.advance) { endCurrentSet(skipped: false) }
@@ -3306,8 +3306,8 @@ struct WorkoutPlayerView: View {
         repElapsed += max(0, delta)
 
         if let hold = timedSeconds(current) {
+            actualReps = Int(min(hold, repElapsed))
             if repElapsed >= hold {
-                actualReps = Int(hold)
                 endCurrentSet(skipped: false)
             }
             return

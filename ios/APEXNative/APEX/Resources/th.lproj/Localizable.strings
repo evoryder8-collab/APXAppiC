@@ -913,6 +913,7 @@
 "Example: 4:15:00" = "ตัวอย่าง: 4:15:00";
 "Execute the rehearsed pacing and fueling strategy. Use effort as the fallback when conditions differ." = "ใช้แผนเพซและเติมพลังที่ซ้อมมา หากสภาพต่างออกไปให้ใช้ระดับแรงเป็นหลัก";
 "exercise" = "ท่า";
+"Example pace" = "จังหวะตัวอย่าง";
 "Exercise complete" = "ทำท่านี้เสร็จแล้ว";
 "Exercise instructions" = "คำแนะนำท่าออกกำลังกาย";
 "Exercise list" = "รายการท่าออกกำลังกาย";

@@ -80,6 +80,14 @@ final class PlayerTimelineTests: XCTestCase {
         let raised = try thumbnail(GuidedArtworkView(artwork: pushUpArtwork, exercise: pushUp, elapsed: 0))
         let lowered = try thumbnail(GuidedArtworkView(artwork: pushUpArtwork, exercise: pushUp, elapsed: 1))
         XCTAssertGreaterThan(zip(raised, lowered).filter { abs(Int($0) - Int($1)) > 25 }.count, 50)
+        let burpee = exercise("Burpee", repUnit: "seconds")
+        let intervalArt = try XCTUnwrap(GuidedArtwork.movement(burpee))
+        let halfCycle = try XCTUnwrap(intervalArt.loopSeconds) / 2
+        let start = try thumbnail(GuidedArtworkView(artwork: intervalArt, exercise: burpee))
+        let middle = GuidedArtworkView(artwork: intervalArt, exercise: burpee, elapsed: halfCycle)
+        XCTAssertNotEqual(start, try thumbnail(middle))
+        let running = GuidedArtworkView(artwork: intervalArt, exercise: burpee, elapsed: halfCycle, advancing: true)
+        XCTAssertEqual(try thumbnail(middle), try thumbnail(running))
         _ = try thumbnail(GuidedArtworkView(artwork: .reference(breakID)))
         let preview = try thumbnail(GuidedPreviewPhoto(exercise: pushUp))
         for half in [0..<32, 32..<64] {
@@ -183,26 +191,99 @@ final class PlayerTimelineTests: XCTestCase {
         }, [0, 1, 2, 3, 4, 4, 4, 5, 6, 7, 0, 0])
     }
 
+    func testAlternatingPressUsesTheRowForTheActiveSide() {
+        var press = exercise("Alternating Dumbbell Bench Press")
+        press.tempoUp = 1
+        press.tempoDown = 3
+        press.tempoPause = 0
+        let cadence = GuidedPoseCadence(first: .concentric, pause: .concentric, firstSide: .left)
+        let times = [0.0, 1, 2, 3, 4, 4.4]
+        XCTAssertEqual(times.compactMap {
+            cadence.cue(for: press, elapsed: $0, reduceMotion: false, hasMotion: true, side: .left)?.frame
+        }, [0, 3, 2, 1, 0, 0])
+        XCTAssertEqual(times.compactMap {
+            cadence.cue(for: press, elapsed: $0, reduceMotion: false, hasMotion: true, side: .right)?.frame
+        }, [4, 7, 6, 5, 4, 4])
+        XCTAssertEqual(cadence.rowOffset(side: nil, elapsed: 20, duration: 4.4, target: 1), 0)
+        XCTAssertEqual(cadence.rowOffset(side: nil, elapsed: 20, duration: 4.4, target: 2), 4)
+        let lift = GuidedPoseCadence(first: .concentric, pause: .concentric, cycle: true, turn: 6)
+        press.tempoPause = 1
+        XCTAssertEqual(lift.cue(for: press, elapsed: 1.5, reduceMotion: false, hasMotion: true)?.frame, 6)
+    }
+
+    @MainActor
+    func testTimedMotionFollowsTheActiveClockIndependentlyOfThePrescription() throws {
+        var burpee = exercise("Burpee", repMin: 30, repMax: 30, repUnit: "seconds")
+        burpee.movementID = "burpee"
+        let artwork = try XCTUnwrap(GuidedArtwork.movement(burpee))
+        let seconds = try XCTUnwrap(artwork.loopSeconds)
+        XCTAssertEqual(PlayerTimeline.timedSeconds(burpee), 30)
+        XCTAssertFalse(PlayerTimeline.usesAutomaticCadence(for: burpee))
+        XCTAssertEqual(artwork.demonstrationFrame(for: burpee, elapsed: seconds, reduceMotion: false), 0)
+        XCTAssertEqual(artwork.demonstrationFrame(for: burpee, elapsed: seconds * 20.55, reduceMotion: false), 4)
+        XCTAssertEqual(artwork.demonstrationFrame(for: burpee, elapsed: seconds * 0.55, reduceMotion: true), 0)
+        XCTAssertNil(artwork.demonstrationFrame(for: burpee, elapsed: .infinity, reduceMotion: false))
+        let plank = try XCTUnwrap(GuidedArtwork.movement(exercise("Plank", repUnit: "seconds")))
+        XCTAssertNil(plank.demonstrationFrame(for: exercise("Plank", repUnit: "seconds"), elapsed: 2, reduceMotion: false))
+        XCTAssertNil(plank.motionFrames())
+        var pushUps = exercise("Push-ups", repMin: 30, repMax: 30, repUnit: "seconds")
+        pushUps.movementID = "push_up"
+        let pushUpArt = try XCTUnwrap(GuidedArtwork.movement(pushUps))
+        XCTAssertEqual(pushUpArt.demonstrationFrame(for: pushUps, elapsed: 1, reduceMotion: false), 4)
+        XCTAssertEqual(PlayerTimeline.timedSeconds(pushUps), 30)
+        let input = GuidedWorkout.setInput(for: pushUps, setNumber: 1, measuredWork: 30, signedLoadKG: 0, skipped: false)
+        XCTAssertNil(input.reps, "Elapsed seconds cannot establish how many push-ups were completed.")
+    }
+
+    func testUnpacedRepsRespectTheirSheetLayoutWithoutInventingTravelTempo() throws {
+        for (id, expected) in [("kettlebell_swing", [0, 4, 7, 3]), ("box_jump", [0, 2, 4, 6])] {
+            var movement = exercise(id)
+            movement.movementID = id
+            movement.tempoDown = 0
+            movement.tempoUp = 0
+            let artwork = try XCTUnwrap(GuidedArtwork.movement(movement))
+            let seconds = try XCTUnwrap(artwork.demonstrationSeconds(for: movement))
+            let poses = [0.0, 0.27, 0.5, 0.77].map { artwork.demonstrationFrame(for: movement, elapsed: $0 * seconds, reduceMotion: false) }
+            XCTAssertEqual(poses.compactMap { $0 }, expected)
+            XCTAssertEqual(artwork.demonstrationFrame(for: movement, elapsed: seconds / 2, reduceMotion: true), 0)
+            movement.tempoDown = 2
+            movement.tempoUp = 1
+            XCTAssertNil(artwork.demonstrationSeconds(for: movement))
+        }
+    }
+
     @MainActor
     func testBundledMotionSheetsMatchTheMovementAndDecodeAllPoses() throws {
         let files = try XCTUnwrap(Bundle.main.urls(forResourcesWithExtension: "webp", subdirectory: GuidedArtwork.directory))
         let suffix = "-motion.webp"
         let sheets = files.filter { $0.lastPathComponent.hasSuffix(suffix) }
         let ids = Set(sheets.map { String($0.lastPathComponent.dropLast(suffix.count)) })
-        let expected = Set(ExerciseCatalog.all.filter { $0.unit == "reps" }.map(\.movementID))
-        XCTAssertEqual(ids, expected, "Every rep-based movement needs a matching animation.")
-        for id in ids {
+        var expected = Set<String>()
+        for item in ExerciseCatalog.all {
             try autoreleasepool {
-                var movement = exercise(id)
+                let id = item.movementID
+                var movement = exercise(item.name, repUnit: item.unit)
                 movement.movementID = id
                 let artwork = try XCTUnwrap(GuidedArtwork.movement(movement), id)
                 XCTAssertEqual(artwork.stem, id)
-                XCTAssertNotNil(artwork.poseCadence, id)
+                if item.unit == "reps" {
+                    XCTAssertNotNil(artwork.poseCadence, id)
+                    XCTAssertNil(artwork.loopSeconds, id)
+                } else if let seconds = artwork.loopSeconds {
+                    for index in 0..<8 {
+                        let time = seconds * (2 + (Double(index) + 0.5) / 8)
+                        XCTAssertEqual(artwork.demonstrationFrame(for: movement, elapsed: time, reduceMotion: false), index, id)
+                    }
+                } else {
+                    return
+                }
+                expected.insert(id)
                 let frames = try XCTUnwrap(artwork.motionFrames(), id)
                 XCTAssertEqual(frames.count, 8, id)
                 XCTAssertTrue(frames.allSatisfy { $0.size == frames[0].size }, id)
             }
         }
+        XCTAssertEqual(ids, expected)
     }
 
     func testTimelineOrdersWarmupSetsRestsAndLog() {

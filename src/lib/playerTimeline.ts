@@ -164,6 +164,10 @@ export function repDuration(e: PlannedExercise): number {
   return Math.max(1.6, e.tempo_up_s + e.tempo_down_s + e.tempo_pause_s + 0.4)
 }
 
+export function usesAutomaticCadence(e: PlannedExercise): boolean {
+  return e.rep_unit === 'reps' || e.rep_unit === 'max'
+}
+
 export function timedSeconds(e: PlannedExercise): number | null {
   const mid = Math.round((e.rep_min + e.rep_max) / 2)
   if (e.rep_unit === 'seconds') return mid

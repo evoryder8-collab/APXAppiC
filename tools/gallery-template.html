@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FITR MAX movement gallery</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:clamp(20px,4vw,64px);max-width:1440px;background:#f3f5f4;color:#123036;font:16px system-ui}header{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:24px}header p{max-width:62ch;line-height:1.5}h1{font-size:clamp(2rem,4vw,3.8rem);line-height:1.1;letter-spacing:-.05em;margin:0}h2{margin:2em 0 .75em}h2 span{font-weight:400;font-size:.8em;color:#536970}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));gap:16px}.card{display:flex;flex-direction:column;gap:.4rem;color:inherit;text-decoration:none;background:white;border:1px solid #d6dfdc;border-radius:14px;padding:16px}.card:focus-visible,.card:hover{outline:2px solid #006f61}.card img{object-fit:contain;width:100%;height:195px}.card span,.card small{color:#476267}.card small{line-height:1.5}.search{display:grid;gap:.4rem;max-width:100%}input{border:1px solid #778e8d;padding:10px;border-radius:7px;font:inherit;max-width:100%}[hidden]{display:none!important}
+</style></head><body>
+<header><div><h1>FITR MAX movement gallery</h1><p>Prescribed reps follow the hypertrophy profile and include the player’s reset. Demonstrations show one example cycle at a fixed speed. Open any exercise to view its file.</p></div>
+<label class="search">Find an exercise<input type="search" placeholder="Name or equipment" id="find"></label></header>
+<p id="none" role="status" hidden>No exercises match.</p>
+<main>{{sections}}</main>
+<script>
+const search=document.querySelector('#find')
+search.addEventListener('input',()=>{const term=search.value.trim().toLocaleLowerCase();let total=0
+  for(const section of document.querySelectorAll('section')){let count=0
+    for(const card of section.querySelectorAll('.card')){card.hidden=!card.textContent.toLocaleLowerCase().includes(term);if(!card.hidden)count++}
+    section.hidden=count===0;total+=count}
+  document.querySelector('#none').hidden=total>0})
+</script></body></html>

@@ -90,7 +90,11 @@ def main():
             if info:
                 if info.get('endpoint') not in (None, 'left', 'right', 'top', 'bottom') or info['first'] not in ('eccentric', 'concentric') or info['pause'] not in ('eccentric', 'concentric', 'mid'):
                     raise ValueError(f'{key}: invalid phase metadata')
-                timing = {k: info[k] for k in ('first', 'pause', 'cycle') if k in info}
+                if info.get('firstSide') not in (None, 'left', 'right') or (info.get('firstSide') and info.get('cycle')):
+                    raise ValueError(f'{key}: a per-side sheet needs two reversible rows')
+                if 'turn' in info and (not info.get('cycle') or info['turn'] not in range(1, 8)):
+                    raise ValueError(f'{key}: invalid cycle turnaround frame')
+                timing = {k: info[k] for k in ('first', 'pause', 'cycle', 'turn', 'firstSide', 'pauseCue') if k in info}
                 poses = separate(image, info['endpoint']) if 'endpoint' in info else None
                 if poses:
                     save_frames(poses, [stage / f'{key}-{i}.webp' for i in (1, 2)])

@@ -810,6 +810,7 @@ const rows: Array<[string, string, string]> = [
   ['Stats', 'Statistici', 'ค่าร่างกาย'],
   ['Open body stats', 'Deschide statisticile corpului', 'เปิดสถิติร่างกาย'],
   ['Preview training', 'Previzualizează antrenamentul', 'ดูตัวอย่างการฝึก'],
+  ['Example pace', 'Ritm demonstrativ', 'จังหวะตัวอย่าง'],
   ['Training preview', 'Antrenamentul de azi', 'ตัวอย่างการฝึกวันนี้'],
   ['Completed training', 'Antrenamente finalizate', 'การฝึกที่เสร็จแล้ว'],
   ['Completed workout', 'Antrenament finalizat', 'การฝึกที่เสร็จแล้ว'],

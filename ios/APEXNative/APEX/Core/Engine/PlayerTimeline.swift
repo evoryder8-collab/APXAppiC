@@ -14,7 +14,7 @@ import Foundation
  * recommendation the person already overrode.
  */
 enum PlayerTimeline {
-    enum Side: String, Sendable { case left, right }
+    enum Side: String, Sendable, Decodable { case left, right }
 
     enum Block: Hashable, Sendable {
         case warmup(text: String, duration: Int)

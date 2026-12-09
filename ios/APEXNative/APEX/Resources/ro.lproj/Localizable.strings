@@ -913,6 +913,7 @@
 "Example: 4:15:00" = "Exemplu: 4:15:00";
 "Execute the rehearsed pacing and fueling strategy. Use effort as the fallback when conditions differ." = "Aplică strategia de ritm și alimentare pe care ai exersat-o. Dacă condițiile diferă, ghidează-te după efort.";
 "exercise" = "exercițiu";
+"Example pace" = "Ritm demonstrativ";
 "Exercise complete" = "Exercițiu finalizat";
 "Exercise instructions" = "Instrucțiuni pentru exercițiu";
 "Exercise list" = "Lista exercițiilor";
