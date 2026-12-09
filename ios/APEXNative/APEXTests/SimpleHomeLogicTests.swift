@@ -39,6 +39,35 @@ struct SponsoredSimpleWorkoutTests {
         #expect(SimpleHomeLogic.canPresentGuidedWorkout(slug: "coach", policy: grace, capabilities: capabilities) == false)
     }
 
+    private func simpleHomeSource() throws -> String {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent("APEX/Features/Portal/SimpleHomeView.swift"), encoding: .utf8)
+    }
+
+    @Test
+    func anOpenWorkoutWhosePlanWentAwayClosesInsteadOfShowingABlankScreen() throws {
+        let source = try simpleHomeSource()
+        let cover = try #require(source.range(of: ".fullScreenCover(isPresented: $showWorkout)"))
+        let end = try #require(source.range(of: ".onChange(of: showWorkout)", range: cover.upperBound..<source.endIndex))
+        #expect(source[cover.upperBound..<end.lowerBound].contains("showWorkout = false"))
+    }
+
+    @Test
+    func theLowerStartCardContinuesAHalfDoneWorkoutInItsOwnMode() throws {
+        let source = try simpleHomeSource()
+        let card = try #require(source.range(of: "private func workoutShortcut(day: ProgramDay)"))
+        let end = try #require(source.range(of: "\n    private ", range: card.upperBound..<source.endIndex))
+        let body = source[card.upperBound..<end.lowerBound]
+        #expect(!body.contains("workoutIsLite = true") && !body.contains("workoutIsLite = false"))
+        #expect(source.contains("?.resumeLite ?? lite"))
+    }
+
+    @Test
+    func theDashboardLooksADraftUpUnderTheDayItIsPerformedOn() throws {
+        // The player saves under today even when tomorrow's page is open; the lookup must use the same day.
+        #expect(try !simpleHomeSource().contains("DraftStore.load(userID: ownerID, dayID: day.id, date: today,"))
+    }
+
     @Test
     func simpleViewUsesCompleteSelectionAndChecksDirectPresentation() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -154,6 +183,9 @@ final class SimpleHomeLogicTests: XCTestCase {
         XCTAssertEqual(rows.map(\.statusLabel), ["Completed", "Start", "Continue"])
         XCTAssertEqual(rows[0].completedSessionID, morningReceipt.id)
         XCTAssertEqual(rows[2].resumeLite, true)
+        XCTAssertEqual(SimpleHomeLogic.nextSession(rows, selected: ids[0])?.id, ids[1], "A finished session is not offered again.")
+        XCTAssertEqual(SimpleHomeLogic.nextSession(rows, selected: ids[2])?.id, ids[2])
+        XCTAssertNil(SimpleHomeLogic.nextSession(Array(rows.prefix(1)), selected: nil))
         XCTAssertFalse(rows.allSatisfy { $0.completedSessionID != nil })
         XCTAssertTrue(SimpleHomeLogic.dailyGuidedSessions(plans: plans, sessions: ids.map { receipt($0) }, ownerID: owner, date: date)
             .allSatisfy { $0.completedSessionID != nil })

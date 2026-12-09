@@ -449,6 +449,100 @@ final class WorkoutReceiptTests: XCTestCase {
         )
     }
 
+    func testASetMarkedNotCompletedByMistakeGetsItsNumbersBack() {
+        let done = log("Goblet squats", set: 1, weight: 40, reps: 8)
+        let before = WorkoutReceipt.editInput(done)
+
+        let marked = WorkoutReceipt.correctedLog(
+            done, with: WorkoutReceipt.skipInput(for: done, skipped: true, remembered: nil))
+        XCTAssertTrue(marked.skipped)
+        XCTAssertNil(marked.reps, "A set that was not done keeps no numbers.")
+
+        let back = WorkoutReceipt.correctedLog(
+            marked, with: WorkoutReceipt.skipInput(for: marked, skipped: false, remembered: before))
+        XCTAssertFalse(back.skipped)
+        XCTAssertEqual(back.reps, 8)
+        XCTAssertEqual(back.weightKG, 40)
+    }
+
+    func testAHistoryCardShowsTheFinishTimeOnTheTraineesClock() throws {
+        let zurich = try XCTUnwrap(TimeZone(identifier: "Europe/Zurich"))
+        XCTAssertEqual(CompletedWorkoutHistoryCards.timeText("2026-12-09T18:33:00Z", timeZone: zurich), "19:33")
+        XCTAssertEqual(CompletedWorkoutHistoryCards.timeText("2026-07-01T06:05:10.123Z", timeZone: zurich), "08:05")
+        XCTAssertNil(CompletedWorkoutHistoryCards.timeText("2026-12-09", timeZone: zurich))
+    }
+
+    @MainActor
+    func testAWorkoutResumedHoursLaterDoesNotCountTheGapAsTraining() async throws {
+        let app = AppSession(developerSandboxRole: .coach)
+        let owner = try XCTUnwrap(app.profile?.userID)
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        data.activityTypes.removeAll { $0.id == "apex-strength" }
+        // As in production: strength falls back to 20 minutes when a workout has no usable duration.
+        var strength = timingTestActivityType()
+        strength.defaultDurationMinutes = 20
+        data.activityTypes.append(strength)
+        data.activityLogs = []
+        app.data = data
+        let exercise = try XCTUnwrap(app.data.exercises.first)
+        let day = try XCTUnwrap(app.data.programDays.first { $0.id == exercise.programDayID })
+        let operation = try XCTUnwrap(app.accountOperationLease())
+        let inputs = [WorkoutSetInput(
+            exerciseID: exercise.id, exerciseName: exercise.name, setNumber: 1,
+            weightKG: nil, reps: 8, rir: 2, movementID: exercise.movementID, skipped: false
+        )]
+        let finish = Date(timeIntervalSince1970: 1_700_040_000)
+        var energy: [Double] = []
+        // Left in the morning and finished nine hours later, then an ordinary 44 minutes 40 seconds.
+        for (date, seconds, minutes) in [("2026-11-02", 9 * 3_600.0, nil as Int?), ("2026-11-03", 2_680.0, 45)] {
+            let saved = try await app.completeWorkout(
+                day: day, setInputs: inputs, lite: false, startedAt: finish.addingTimeInterval(-seconds),
+                finishedAt: finish, completionDate: date, operation: operation
+            )
+            XCTAssertNotNil(saved)
+            let activity = try XCTUnwrap(app.data.activityLogs.first { $0.source == "workout_module" && $0.date == date })
+            XCTAssertEqual(activity.durationMinutes, minutes, "The activity counts the minutes the receipt shows.")
+            energy.append(activity.computedKcal)
+        }
+        XCTAssertGreaterThan(energy[0], 0, "The workout happened: it keeps the standard estimate until its length is entered.")
+        XCTAssertLessThan(energy[0], energy[1], "Nine hours away must not count for more than 45 minutes of training.")
+    }
+
+    func testCorrectingTheTimesCountsTheMinutesTheReceiptShows() throws {
+        let owner = UUID()
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        data.activityTypes.append(timingTestActivityType())
+        let exercise = try XCTUnwrap(data.exercises.first)
+        let receipt = workout(userID: owner, date: "2020-11-01", dayID: exercise.programDayID,
+                              completedAt: "2020-11-01T19:00:00Z")
+        data.workoutSessions = [receipt]
+        data.activityLogs = [ActivityLog(id: WorkoutReceipt.generatedActivityID(for: receipt), userID: owner,
+            date: receipt.date, typeID: "apex-strength", quantity: 1, durationMinutes: nil, computedKcal: 100,
+            source: "workout_module", reconciled: false,
+            createdAt: receipt.completedAt!, updatedAt: receipt.completedAt!)]
+        let finish = try XCTUnwrap(ExternalWorkoutImport.parseTimestamp("2020-11-01T19:00:00Z"))
+        func minutes(after seconds: TimeInterval) throws -> Int? {
+            try XCTUnwrap(WorkoutReceipt.timingCorrection(
+                data: data, sessionID: receipt.id, ownerID: owner, date: receipt.date,
+                startedAt: finish.addingTimeInterval(-seconds), completedAt: finish, now: finish
+            )).activities.first?.durationMinutes
+        }
+        XCTAssertEqual(try minutes(after: 2_680), 45, "44 minutes 40 seconds reads 45 on the receipt, so the activity says 45 too.")
+        XCTAssertNil(try minutes(after: 9 * 3_600), "Saving the editor unchanged must not turn a nine-hour gap into training.")
+    }
+
+    func testRemovingASetFromAMovementLoggedTwiceTakesItsLastOne() {
+        let session = UUID()
+        func set(_ number: Int, at second: Int) -> WorkoutLog {
+            var row = log("Squat", set: number, weight: 40, reps: 8, session: session)
+            row.createdAt = "2026-08-19T10:00:0\(second).000Z"
+            return row
+        }
+        // An older quick log of the same movement twice: its set numbers repeat.
+        let logs = [set(1, at: 1), set(2, at: 2), set(1, at: 3), set(2, at: 4)]
+        XCTAssertEqual(WorkoutReceipt.removableSet(ofTheExerciseOf: logs[0], in: logs)?.id, logs[3].id)
+    }
+
     func testPushUpsCountAsBodyweightWorkBesideTheLoadedVolume() throws {
         let guide = try XCTUnwrap(StrengthProgress.PushUpLoadGuide.shared)
         let curl = log("Hammer Curl", set: 1, weight: 5, reps: 12, movementID: "hammer_curl")

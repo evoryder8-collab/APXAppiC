@@ -846,6 +846,7 @@ final class AppSession {
             for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("apex.baseline-calibration.v1.") {
                 defaults.removeObject(forKey: key)
             }
+            defaults.removeObject(forKey: "guided-alternate-lunges")
             // Launch with `-apex.ui-test-language de` to check a translation on screen.
             LanguageState.shared.language = AppLanguage(rawValue: defaults.string(forKey: "apex.ui-test-language") ?? "en") ?? .english
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-june-sunday") {
@@ -883,7 +884,8 @@ final class AppSession {
                         movementID: exercise.movementID, skipped: false
                     )],
                     startedAt: Date().addingTimeInterval(-120),
-                    repElapsed: 0, announcedRep: 8, persistedAt: Date().ISO8601Format()
+                    repElapsed: 0, announcedRep: 8, persistedAt: Date().ISO8601Format(),
+                    performedFinish: Date().addingTimeInterval(-60).ISO8601Format()
                 ))
             }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-warmup-walk"),
@@ -910,11 +912,23 @@ final class AppSession {
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-unilateral"),
                !data.exercises.isEmpty {
                 data.settings?.voiceOn = false
-                data.exercises[0].name = "Bulgarian Split Squat"
+                data.exercises[0].name = ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-lunge")
+                    ? "Reverse Lunge" : "Bulgarian Split Squat"
                 data.exercises[0].perSide = true
                 data.exercises[0].sets = 2
                 data.exercises[0].repMin = 2
                 data.exercises[0].repMax = 2
+                data.exercises[0].restSeconds = 120
+            }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-hold"), !data.exercises.isEmpty {
+                data.settings?.voiceOn = false
+                data.exercises[0].name = "Plank"
+                data.exercises[0].movementID = "plank"
+                data.exercises[0].perSide = false
+                data.exercises[0].sets = 2
+                data.exercises[0].repMin = 60
+                data.exercises[0].repMax = 60
+                data.exercises[0].repUnit = "seconds"
                 data.exercises[0].restSeconds = 120
             }
             if ProcessInfo.processInfo.arguments.contains("-apex-ui-test-bespoke-v85") {
@@ -6332,7 +6346,9 @@ final class AppSession {
         if linkedActivity == nil, warmupOnly == nil, wearableLinkRequest == .automatic, let finishedAt,
            let profile, profile.userID == ownerID,
            let activityType = data.activityTypes.first(where: { $0.id == "apex-strength" }) {
-            let elapsed = max(0, Int(finishedAt.timeIntervalSince(startedAt) / 60))
+            // The receipt's own rule: one figure in both places, and no training time claimed for a gap of hours.
+            let elapsed = WorkoutInsights.validDurationMinutes(
+                startedAt: startedAtISO, completedAt: finishedAt.ISO8601Format())
             let activity = ActivityLog(
                 id: WorkoutReceipt.generatedActivityID(for: workout),
                 userID: ownerID,

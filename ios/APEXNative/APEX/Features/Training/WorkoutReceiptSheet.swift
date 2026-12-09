@@ -25,6 +25,7 @@ struct WorkoutReceiptSheet: View {
     @State private var isAddingPlannedSets = false
     @State private var isAddingSet = false
     @State private var pendingSetRemoval: WorkoutLog?
+    @State private var beforeSkip: [UUID: WorkoutSetInput] = [:]
     @State private var plannedSetsAdded = false
     @State private var showMovementPicker = false
     @State private var movementQuery = ""
@@ -39,9 +40,7 @@ struct WorkoutReceiptSheet: View {
         return session.data.programDays.first { $0.id == receipt.programDayID }.map { language.text($0.name) }
     }
 
-    private var timeZone: TimeZone {
-        session.data.settings?.addons["time_zone"]?.stringValue.flatMap(TimeZone.init(identifier:)) ?? .current
-    }
+    private var timeZone: TimeZone { session.settingsTimeZone }
 
     private var logs: [WorkoutLog] {
         WorkoutLogOrder.performedOrder(session.data, sessionID: sessionID)
@@ -461,8 +460,8 @@ struct WorkoutReceiptSheet: View {
             get: { currentLog(log.id)?.skipped ?? log.skipped },
             set: { next in
                 guard let current = currentLog(log.id) else { return }
-                var draft = WorkoutReceipt.editInput(current)
-                draft.skipped = next
+                if next, !current.skipped { beforeSkip[current.id] = WorkoutReceipt.editInput(current) }
+                let draft = WorkoutReceipt.skipInput(for: current, skipped: next, remembered: beforeSkip[current.id])
                 guard let operation = session.accountOperationLease() else { return }
                 Task {
                     do {
@@ -730,6 +729,13 @@ private struct WorkoutTimingEditor: View {
 
 /// A permanent, date-owned trail of finished work. The compact card is the
 /// visual receipt; expanding it exposes the full receipt and corrections.
+private extension AppSession {
+    /// The time zone chosen in Settings, else the phone's.
+    var settingsTimeZone: TimeZone {
+        data.settings?.addons["time_zone"]?.stringValue.flatMap(TimeZone.init(identifier:)) ?? .current
+    }
+}
+
 struct CompletedWorkoutHistoryCards: View {
     @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
@@ -882,7 +888,7 @@ struct CompletedWorkoutHistoryCards: View {
         let isExpanded = expanded.contains(item.id)
         let logs = WorkoutLogOrder.performedOrder(session.data, sessionID: item.id)
         let summary = WorkoutReceipt.summarize(logs, exercises: session.data.exercises)
-        let time = item.session.completedAt.flatMap(Self.timeText)
+        let time = item.session.completedAt.flatMap { Self.timeText($0, timeZone: session.settingsTimeZone) }
         let currentRevealOffset = revealOffset(for: item.id)
 
         return ZStack(alignment: .trailing) {
@@ -965,7 +971,7 @@ struct CompletedWorkoutHistoryCards: View {
                 Divider().overlay(.white.opacity(0.9))
                 HStack(alignment: .top, spacing: 8) {
                     HStack(spacing: 8) {
-                        historyMetric("Loaded volume", value: summary.volumeUnknown ? "—" : language.format("%.0f kg", summary.loadedVolumeKG) + summary.volumeMarker)
+                        historyMetric("Loaded volume", value: summary.volumeUnknown ? "—" : language.format("%.0f kg", summary.loadedVolumeKG.rounded()) + summary.volumeMarker)
                         historyMetric("Working sets", value: String(summary.workingSets))
                         historyMetric("Movements", value: String(summary.movements))
                     }
@@ -1076,7 +1082,8 @@ struct CompletedWorkoutHistoryCards: View {
             : language.text(item.workoutNameKey ?? item.activity)
         let moment = WorkoutReceipt.externalDateText(
             item.startedAt ?? item.date,
-            locale: language.language.locale
+            locale: language.language.locale,
+            timeZone: session.settingsTimeZone
         )
         return VStack(alignment: .leading, spacing: 8) {
             Text(language.text("Linked wearable effort"))
@@ -1128,7 +1135,8 @@ struct CompletedWorkoutHistoryCards: View {
             : language.text(item.workoutNameKey ?? item.activity)
         let dateText = WorkoutReceipt.externalDateText(
             item.startedAt ?? item.date,
-            locale: language.language.locale
+            locale: language.language.locale,
+            timeZone: session.settingsTimeZone
         )
         let metadata = [
             item.source,
@@ -1301,11 +1309,14 @@ struct CompletedWorkoutHistoryCards: View {
         .background(.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    private static func timeText(_ iso: String) -> String? {
-        guard iso.count >= 16 else { return nil }
-        let start = iso.index(iso.startIndex, offsetBy: 11)
-        let end = iso.index(start, offsetBy: 5)
-        return String(iso[start..<end])
+    /// The finish time as the trainee's clock read it; the saved stamp is UTC.
+    static func timeText(_ iso: String, timeZone: TimeZone) -> String? {
+        guard let finished = ExternalWorkoutImport.parseTimestamp(iso) else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: finished)
     }
 
 }

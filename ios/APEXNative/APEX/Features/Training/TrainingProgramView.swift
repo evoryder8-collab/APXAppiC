@@ -1095,7 +1095,9 @@ enum GuidedWorkout {
             .flatMap { exercise in
                 (1...max(exercise.sets, 1)).map { set in
                     let input = setInput(
-                        for: exercise, setNumber: set, measuredWork: exercise.repMin,
+                        // A hold planned in minutes is recorded in seconds, as the player records it.
+                        for: exercise, setNumber: set,
+                        measuredWork: exercise.repUnit == "minutes" ? exercise.repMin * 60 : exercise.repMin,
                         signedLoadKG: WorkoutPlayerView.suggestedWeight(for: exercise, in: data.workoutLogs),
                         skipped: false
                     ).normalizedForPersistence()
@@ -1116,6 +1118,13 @@ enum GuidedWorkout {
             }
     }
 
+    /// Whether a missed set's row saves with the workout's own Save button: only numbers the trainee typed do.
+    /// A stretch counts as done with nothing typed, so it keeps needing its own Save or "skipped".
+    static func savesWithTheWorkout(_ input: WorkoutSetInput) -> Bool {
+        let descriptor = ExerciseLogging.descriptor(movementNamed: input.exerciseName, movementID: input.movementID)
+        return !descriptor.fields.contains(.completion) && ExerciseLogging.isValid(input)
+    }
+
     static func setInput(
         for exercise: Exercise,
         setNumber: Int,
@@ -1128,6 +1137,9 @@ enum GuidedWorkout {
             movementID: exercise.movementID
         )
         let timed = PlayerTimeline.timedSeconds(exercise) != nil
+        // shortcut: a Focus T25 session is no known movement, so its seconds stay in the only count it has and the
+        // workout can be saved; upgrade when those rows are planned as a done-check like the newer ones.
+        let counted = !timed || FocusT25.isFocusName(exercise.name)
         return WorkoutSetInput(
             exerciseID: exercise.id,
             exerciseName: exercise.name,
@@ -1137,7 +1149,7 @@ enum GuidedWorkout {
                 : nil,
             // Steps and rounds are manual-cadence strength targets, but their
             // measured count still belongs in the shared strength fact axis.
-            reps: !skipped && !timed && descriptor.fields.contains(.reps) ? measuredWork : nil,
+            reps: !skipped && counted && descriptor.fields.contains(.reps) ? measuredWork : nil,
             rir: nil,
             movementID: exercise.movementID ?? MovementTiming.movement(named: exercise.name)?.id,
             durationSeconds: !skipped && descriptor.fields.contains(.duration)
@@ -1762,6 +1774,7 @@ struct WorkoutPlayerView: View {
        Nobody taps buttons mid-set. */
     @State private var repElapsed: Double = 0
     @AppStorage("guided-show-elapsed") private var showElapsed = true
+    @AppStorage("guided-alternate-lunges") private var alternateLunges = true
     @State private var announcedRep = 0
     @State private var subSecond: Double = 0
     @State private var setExecution = GuidedSetExecution(perSide: false)
@@ -2006,8 +2019,8 @@ struct WorkoutPlayerView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
         .onAppear {
             session.openWorkoutScreens += 1
-            if room != nil { UIApplication.shared.isIdleTimerDisabled = true }
             initializePlayer()
+            syncScreenLock()
             if voiceOn {
                 let names = exercises.map { (name: $0.name, spoken: language.text($0.name)) }
                 let code = language.language.rawValue
@@ -2043,6 +2056,7 @@ struct WorkoutPlayerView: View {
             handleScenePhase(next)
         }
         .onChange(of: phase) { _, next in
+            syncScreenLock()
             if next == .complete {
                 stopWatchSession()
                 persistDraft()
@@ -2054,6 +2068,7 @@ struct WorkoutPlayerView: View {
         }
         .onChange(of: shareMySets) { _, _ in publishRoomPresence() }
         .onChange(of: paused) { _, next in
+            syncScreenLock()
             if next { cancelAnnouncement() }
             persistDraft()
         }
@@ -2401,8 +2416,16 @@ struct WorkoutPlayerView: View {
                     .monospacedDigit()
                 Spacer()
                 if showElapsed {
-                    // Wall-clock time since the start, pauses included: the duration the receipt will record.
-                    Text(startedAt, style: .timer)
+                    // Wall-clock time since the start, pauses included: the duration the receipt will record,
+                    // so it stops with the last set.
+                    Group {
+                        if let performedFinish {
+                            Text(timerInterval: startedAt...max(startedAt, performedFinish),
+                                 pauseTime: performedFinish, countsDown: false)
+                        } else {
+                            Text(startedAt, style: .timer)
+                        }
+                    }
                         .font(APEXFont.mono(13, weight: .bold))
                         .monospacedDigit()
                         .accessibilityIdentifier("guided-elapsed-time")
@@ -2512,6 +2535,7 @@ struct WorkoutPlayerView: View {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         cancelAnnouncement()
         paused = false
+        performedFinish = nil
         timerRemaining = seconds
         timerTotal = seconds
         subSecond = 0
@@ -2591,18 +2615,36 @@ struct WorkoutPlayerView: View {
                             .contentTransition(.numericText())
                     }
 
-                    if let side = setExecution.side {
-                        Text(language.text(side == .left ? "Left side" : "Right side"))
-                            .font(APEXFont.body(15, weight: .bold))
-                            .foregroundStyle(accent)
-                            .accessibilityIdentifier("workout-current-side")
+                    if let left = alternatingLeg.map({ $0.side == .left }) ?? setExecution.side.map({ $0 == .left }) {
+                        // One row, so the choice costs a lunge set no height.
+                        HStack(spacing: 12) {
+                            Text(language.text(left ? "Left side" : "Right side"))
+                                .font(APEXFont.body(15, weight: .bold))
+                                .foregroundStyle(accent)
+                                .accessibilityIdentifier("workout-current-side")
+                            if room == nil, PlayerTimeline.canAlternateSides(current) {
+                                Toggle(isOn: Binding(
+                                    // What this set is doing: one restored from before the switch existed runs one leg at a time.
+                                    get: { alternatingLeg != nil },
+                                    // A set cannot change its leg order half way, so it starts over.
+                                    set: { alternateLunges = $0; beginActiveSet() }
+                                )) {
+                                    Text(language.text("Alternate legs"))
+                                        .font(APEXFont.body(14, weight: .semibold))
+                                        .frame(maxWidth: .infinity, alignment: .trailing)
+                                }
+                                .tint(accent)
+                                .accessibilityIdentifier("workout-leg-order")
+                            }
+                        }
                     }
 
                     if let artwork = GuidedArtwork.movement(current) {
                         GuidedArtworkView(
                             artwork: artwork, exercise: current, elapsed: repElapsed,
                             advancing: cadenceGate.allowsTick(paused: paused, foreground: scenePhase == .active),
-                            side: setExecution.side.flatMap { PlayerTimeline.Side(rawValue: $0.rawValue) }
+                            side: setExecution.side.flatMap { PlayerTimeline.Side(rawValue: $0.rawValue) },
+                            strides: alternatingLeg == nil ? nil : PlayerTimeline.repTarget(current).map { $0 * 2 }
                         )
                         .id(current.id)
                         .frame(height: 174)
@@ -2637,7 +2679,7 @@ struct WorkoutPlayerView: View {
                             .multilineTextAlignment(.center)
                     } else {
                         /* Auto-paced rep counter */
-                        Text("\(actualReps)")
+                        Text("\(alternatingLeg?.rep ?? actualReps)")
                             .font(APEXFont.mono(84))
                             .foregroundStyle(accent)
                             .contentTransition(.numericText())
@@ -2794,7 +2836,7 @@ struct WorkoutPlayerView: View {
                                 movementNamed: last.exerciseName,
                                 movementID: last.movementID
                             ),
-                            values: guidedFactValues($setInputs[lastIndex])
+                            values: guidedFactValues($setInputs, last)
                         )
                         if !lastSetResolved {
                             Text(language.text("Complete the required facts or mark this set skipped."))
@@ -2873,7 +2915,7 @@ struct WorkoutPlayerView: View {
                                 movementNamed: last.exerciseName,
                                 movementID: last.movementID
                             ),
-                            values: guidedFactValues($setInputs[lastIndex])
+                            values: guidedFactValues($setInputs, last)
                         )
                         if !lastSetResolved {
                             Text(language.text("Complete the required facts or mark this set skipped."))
@@ -2960,7 +3002,7 @@ struct WorkoutPlayerView: View {
                             .foregroundStyle(APEXColor.secondaryInk)
                         ExerciseFactFieldsView(
                             descriptor: ExerciseLogging.descriptor(movementNamed: input.exerciseName, movementID: input.movementID),
-                            values: guidedFactValues($completionReviewInputs[index])
+                            values: guidedFactValues($completionReviewInputs, input)
                         )
                         HStack {
                             Button(language.text("Mark set skipped")) { commitCompletionReview(index, skipped: true) }
@@ -2974,6 +3016,8 @@ struct WorkoutPlayerView: View {
                     }
                     .padding(14)
                     .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                    // The list is rebuilt when rows are saved: a field being typed in must not pass to the next set.
+                    .id(TrackedWorkout.setKey(for: input))
                 }
             }
         }
@@ -3007,7 +3051,24 @@ struct WorkoutPlayerView: View {
     }
 
     private func suggestedWeight(for exercise: Exercise) -> Double {
-        Self.suggestedWeight(for: exercise, in: session.data.workoutLogs)
+        Self.startingWeight(for: exercise, recorded: setInputs, history: session.data.workoutLogs)
+    }
+
+    /// The load a set starts with: what this workout's last set of the exercise was saved at, typed or
+    /// corrected, and only before that what history suggests.
+    /// A locked phone pauses the set and silences the rest cues, so a running workout keeps the screen on.
+    static func keepsScreenOn(finished: Bool, paused: Bool) -> Bool { !finished && !paused }
+
+    private func syncScreenLock() {
+        UIApplication.shared.isIdleTimerDisabled = Self.keepsScreenOn(finished: phase == .complete, paused: paused)
+    }
+
+    static func startingWeight(for exercise: Exercise, recorded: [WorkoutSetInput], history: [WorkoutLog]) -> Double {
+        if let last = recorded.last(where: { $0.exerciseID == exercise.id && !$0.skipped }) {
+            // Saved with no load is a correction too: zero, not what history suggests.
+            return last.weightKG ?? 0
+        }
+        return suggestedWeight(for: exercise, in: history)
     }
 
     static func suggestedWeight(for exercise: Exercise, in logs: [WorkoutLog]) -> Double {
@@ -3306,6 +3367,7 @@ struct WorkoutPlayerView: View {
         repElapsed += max(0, delta)
 
         if let hold = timedSeconds(current) {
+            // Counted as it goes, so a hold ended early keeps the seconds it lasted.
             actualReps = Int(min(hold, repElapsed))
             if repElapsed >= hold {
                 endCurrentSet(skipped: false)
@@ -3315,22 +3377,41 @@ struct WorkoutPlayerView: View {
 
         guard PlayerTimeline.usesAutomaticCadence(for: current) else { return }
 
-        if let rep = PlayerTimeline.countedRep(after: repElapsed, for: current), rep != announcedRep {
+        let alternating = alternatingLeg != nil
+        if let rep = PlayerTimeline.countedRep(after: repElapsed, for: current, alternating: alternating), rep != announcedRep {
             announcedRep = rep
-            actualReps = rep
-            announceRep(rep, target: targetReps(current))
+            if alternating {
+                let leg = PlayerTimeline.alternatingLeg(stride: rep)
+                actualReps = leg.done
+                // The number is called once for the pair, as the left leg starts it.
+                announceRep(leg.rep, target: targetReps(current), spoken: leg.side == .left)
+            } else {
+                actualReps = rep
+                announceRep(rep, target: targetReps(current))
+            }
         }
-        if let seconds = PlayerTimeline.countedSetSeconds(current), repElapsed >= seconds {
+        if let seconds = PlayerTimeline.countedSetSeconds(current, alternating: alternating), repElapsed >= seconds {
             endCurrentSet(skipped: false)
         }
     }
 
-    private func announceRep(_ rep: Int, target: Int?) {
+    /// Legs swap every rep in the set on screen. A shared room keeps everyone on the same leg, so it never does.
+    private func alternatesLegs(_ exercise: Exercise) -> Bool {
+        room == nil && alternateLunges && PlayerTimeline.canAlternateSides(exercise)
+    }
+
+    /// A set that began one leg at a time finishes that way, so only a set with no side of its own alternates.
+    private var alternatingLeg: (side: PlayerTimeline.Side, rep: Int, done: Int)? {
+        guard setExecution.side == nil, let current, alternatesLegs(current) else { return nil }
+        return PlayerTimeline.alternatingLeg(stride: announcedRep)
+    }
+
+    private func announceRep(_ rep: Int, target: Int?, spoken: Bool = true) {
         if ticksOn {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             WorkoutAudioCoach.shared.tick()
         }
-        if voiceOn {
+        if voiceOn, spoken {
             // The last two reps of a set are called with more push.
             let push = target.map { $0 >= 4 && rep >= $0 - 1 } ?? false
             WorkoutAudioCoach.shared.speak([.line(push ? "count.\(rep).push" : "count.\(rep)", fallback: "\(rep)")], enabled: true)
@@ -3366,7 +3447,7 @@ struct WorkoutPlayerView: View {
         if continuingRightSide {
             setExecution.beginRightSide()
         } else {
-            setExecution = GuidedSetExecution(perSide: PlayerTimeline.usesSides(exercise))
+            setExecution = GuidedSetExecution(perSide: PlayerTimeline.usesSides(exercise) && !alternatesLegs(exercise))
         }
         paused = false
         actualReps = timedSeconds(exercise) == nil && !PlayerTimeline.usesAutomaticCadence(for: exercise)
@@ -3507,33 +3588,42 @@ struct WorkoutPlayerView: View {
         persistDraft()
     }
 
+    /// The number fields of one set, found by exercise and set number on every read and write. A field
+    /// still commits after its set is gone (a pill tapped while typing); bound by position, that crashed.
     private func guidedFactValues(
-        _ input: Binding<WorkoutSetInput>
+        _ inputs: Binding<[WorkoutSetInput]>, _ row: WorkoutSetInput
     ) -> Binding<ExerciseFactValues> {
-        Binding(
+        func index() -> Int? {
+            inputs.wrappedValue.firstIndex { $0.exerciseID == row.exerciseID && $0.setNumber == row.setNumber }
+        }
+        return Binding(
             get: {
-                ExerciseFactValues(
-                    reps: input.wrappedValue.reps,
-                    signedLoadKG: input.wrappedValue.weightKG,
-                    rir: input.wrappedValue.rir,
-                    durationSeconds: input.wrappedValue.durationSeconds,
-                    distanceMeters: input.wrappedValue.distanceMeters,
-                    contacts: input.wrappedValue.contacts,
-                    rounds: input.wrappedValue.rounds,
-                    workSeconds: input.wrappedValue.workSeconds,
-                    recoverySeconds: input.wrappedValue.recoverySeconds
+                let input = index().map { inputs.wrappedValue[$0] } ?? row
+                return ExerciseFactValues(
+                    reps: input.reps,
+                    signedLoadKG: input.weightKG,
+                    rir: input.rir,
+                    durationSeconds: input.durationSeconds,
+                    distanceMeters: input.distanceMeters,
+                    contacts: input.contacts,
+                    rounds: input.rounds,
+                    workSeconds: input.workSeconds,
+                    recoverySeconds: input.recoverySeconds
                 )
             },
             set: { values in
-                input.wrappedValue.reps = values.reps
-                input.wrappedValue.weightKG = values.signedLoadKG
-                input.wrappedValue.rir = values.rir
-                input.wrappedValue.durationSeconds = values.durationSeconds
-                input.wrappedValue.distanceMeters = values.distanceMeters
-                input.wrappedValue.contacts = values.contacts
-                input.wrappedValue.rounds = values.rounds
-                input.wrappedValue.workSeconds = values.workSeconds
-                input.wrappedValue.recoverySeconds = values.recoverySeconds
+                guard let index = index() else { return }
+                var input = inputs.wrappedValue[index]
+                input.reps = values.reps
+                input.weightKG = values.signedLoadKG
+                input.rir = values.rir
+                input.durationSeconds = values.durationSeconds
+                input.distanceMeters = values.distanceMeters
+                input.contacts = values.contacts
+                input.rounds = values.rounds
+                input.workSeconds = values.workSeconds
+                input.recoverySeconds = values.recoverySeconds
+                inputs.wrappedValue[index] = input
             }
         )
     }
@@ -3542,6 +3632,11 @@ struct WorkoutPlayerView: View {
        moment the work reported during the workout is handed back. */
     private func finishWorkout() {
         guard !isSaving else { return }
+        // Numbers typed into a missed set's row count without its own Save: they are on the screen.
+        for index in completionReviewInputs.indices
+        where !reviewedCompletionRows.contains(index) && GuidedWorkout.savesWithTheWorkout(completionReviewInputs[index]) {
+            commitCompletionReview(index, skipped: false)
+        }
         guard canSaveWorkout else {
             let pending = completionReviewInputs.enumerated().compactMap { index, input in
                 reviewedCompletionRows.contains(index) ? nil : input
@@ -3761,7 +3856,6 @@ struct WorkoutPlayerView: View {
         Task { await room.close(leaving: leaving) }
         self.room = nil
         lastRoomStep = nil
-        UIApplication.shared.isIdleTimerDisabled = false
         lastClockTick = .now
         subSecond = 0
     }

@@ -212,6 +212,14 @@ enum WorkoutReceipt {
         return updated
     }
 
+    /// What a set is saved as when "Not completed" is switched. Marking it clears its numbers,
+    /// so switching back needs `remembered`: the set as it stood before.
+    static func skipInput(for log: WorkoutLog, skipped: Bool, remembered: WorkoutSetInput?) -> WorkoutSetInput {
+        var draft = skipped ? editInput(log) : remembered ?? editInput(log)
+        draft.skipped = skipped
+        return draft
+    }
+
     private static func sets(ofTheExerciseOf log: WorkoutLog, in logs: [WorkoutLog]) -> [WorkoutLog] {
         logs.filter {
             $0.sessionID == log.sessionID
@@ -225,7 +233,8 @@ enum WorkoutReceipt {
     static func removableSet(ofTheExerciseOf log: WorkoutLog, in logs: [WorkoutLog]) -> WorkoutLog? {
         let sets = sets(ofTheExerciseOf: log, in: logs)
         let extra = log.exerciseID == nil && logs.contains { $0.sessionID == log.sessionID && $0.exerciseName != log.exerciseName }
-        return sets.count > 1 || extra ? sets.max { $0.setNumber < $1.setNumber } : nil
+        // Older quick logs repeat a set number when a movement was logged twice: the later one is the last.
+        return sets.count > 1 || extra ? sets.max { ($0.setNumber, $0.createdAt) < ($1.setNumber, $1.createdAt) } : nil
     }
 
     /// One more set of an exercise in a finished workout, numbered after its last and starting from `template`'s numbers.
@@ -444,7 +453,10 @@ extension WorkoutReceipt {
             $0.userID == ownerID && $0.source == "workout_module" && generated.contains($0.id)
         }
         let totalOldMinutes = ownedActivities.reduce(0) { $0 + max(0, $1.durationMinutes ?? 0) }
-        let totalNewMinutes = startedAt.map { max(0, Int(completedAt.timeIntervalSince($0) / 60)) }
+        // The receipt's own rule: rounded, and nothing for a span that cannot be one workout.
+        let totalNewMinutes = startedAt.flatMap {
+            WorkoutInsights.validDurationMinutes(startedAt: $0.ISO8601Format(), completedAt: completedAt.ISO8601Format())
+        }
         var allocatedMinutes = 0
         let activities = ownedActivities.enumerated().map { index, activity in
             var activity = activity

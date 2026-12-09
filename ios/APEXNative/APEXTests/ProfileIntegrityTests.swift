@@ -492,6 +492,87 @@ final class StandardAccountPlanTests: XCTestCase {
         XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.tuesday, in: logs), 12.5)
     }
 
+    func testALoadCorrectedInThisWorkoutCarriesToTheNextSet() throws {
+        let curl = try curlOnBothDays()
+        let history = [loggedSet(curl.friday, 10, at: "2026-11-27T07:00:00Z")]
+        func typed(_ weightKG: Double?, skipped: Bool = false) -> WorkoutSetInput {
+            WorkoutSetInput(
+                exerciseID: curl.tuesday.id, exerciseName: curl.tuesday.name, setNumber: 1,
+                weightKG: weightKG, reps: skipped ? nil : 10, rir: nil,
+                movementID: curl.tuesday.movementID, skipped: skipped
+            )
+        }
+        XCTAssertEqual(WorkoutPlayerView.startingWeight(for: curl.tuesday, recorded: [], history: history), 10)
+        XCTAssertEqual(WorkoutPlayerView.startingWeight(for: curl.tuesday, recorded: [typed(12.5)], history: history), 12.5)
+        XCTAssertEqual(
+            WorkoutPlayerView.startingWeight(for: curl.tuesday, recorded: [typed(nil, skipped: true)], history: history), 10,
+            "A skipped set says nothing about the load."
+        )
+        XCTAssertEqual(
+            WorkoutPlayerView.startingWeight(for: curl.tuesday, recorded: [typed(nil)], history: history), 0,
+            "A set saved with no load is a correction too: the next one must not go back to history."
+        )
+    }
+
+    func testAFocusT25SessionCanBeSavedOnceItsTimeIsUp() {
+        func timed(_ name: String, movementID: String? = nil, unit: String, amount: Int) -> Exercise {
+            Exercise(
+                id: UUID(), userID: owner, programDayID: fridayID, name: name, movementID: movementID, sets: 1,
+                repMin: amount, repMax: amount, repUnit: unit, perSide: false, restSeconds: 60, tempoUp: 0, tempoDown: 0,
+                tempoPause: 0, tempoNote: "", notes: "", incrementKG: 0, isLite: false, optional: false, sortOrder: 99
+            )
+        }
+        // The Focus T25 session as planned on a T25 day, and an ordinary hold.
+        for exercise in [
+            timed("Focus T25 · Core", unit: "minutes", amount: 25),
+            timed("Plank", movementID: "plank", unit: "seconds", amount: 45),
+        ] {
+            let seconds = PlayerTimeline.timedSeconds(exercise) ?? 0
+            let done = GuidedWorkout.setInput(
+                for: exercise, setNumber: 1, measuredWork: seconds, signedLoadKG: 0, skipped: false)
+            XCTAssertTrue(
+                PlayerTimeline.completionReviewInputs(exercises: [exercise], recorded: [done]).isEmpty,
+                "\(exercise.name) ran its full time: the workout must not wait for a typed number."
+            )
+        }
+        let plank = GuidedWorkout.setInput(
+            for: timed("Plank", movementID: "plank", unit: "seconds", amount: 45),
+            setNumber: 1, measuredWork: 45, signedLoadKG: 0, skipped: false)
+        XCTAssertEqual(plank.durationSeconds, 45)
+        XCTAssertNil(plank.reps, "Where the movement has a time field, the seconds are never counted as reps.")
+    }
+
+    func testOnlyTypedNumbersSaveWithTheWorkoutsOwnSaveButton() {
+        func row(_ name: String, movementID: String? = nil, reps: Int? = nil) -> WorkoutSetInput {
+            WorkoutSetInput(
+                exerciseID: UUID(), exerciseName: name, setNumber: 1, weightKG: nil, reps: reps, rir: nil,
+                movementID: movementID, skipped: false
+            )
+        }
+        XCTAssertTrue(GuidedWorkout.savesWithTheWorkout(row("Push-ups", reps: 9)))
+        XCTAssertFalse(GuidedWorkout.savesWithTheWorkout(row("Push-ups")))
+        XCTAssertFalse(
+            GuidedWorkout.savesWithTheWorkout(row("Mobility Flow", movementID: "mobility_flow")),
+            "A stretch nobody touched must not be saved as done."
+        )
+    }
+
+    func testAPlannedHoldInMinutesIsFilledInAsItsSeconds() throws {
+        let finished = WorkoutSession(
+            id: UUID(), userID: owner, date: friday, programDayID: fridayID, isLite: false, isDeload: false,
+            isEventRecovery: false, completed: true, qualityScore: 1, startedAt: nil, completedAt: nil, notes: ""
+        )
+        var data = data(sessions: [finished])
+        data.exercises.append(Exercise(
+            id: UUID(), userID: owner, programDayID: fridayID, name: "Plank", sets: 1, repMin: 2, repMax: 2,
+            repUnit: "minutes", perSide: false, restSeconds: 60, tempoUp: 0, tempoDown: 0, tempoPause: 0,
+            tempoNote: "", notes: "", incrementKG: 0, isLite: false, optional: false, sortOrder: 99
+        ))
+        let plank = GuidedWorkout.missingPlannedLogs(for: finished, in: data, now: "2026-12-04T09:00:00Z")
+            .first { $0.exerciseName == "Plank" }
+        XCTAssertEqual(plank?.durationSeconds, 120)
+    }
+
     func testAWorkoutSavedAsDoneWithoutSetsOffersItsPlannedSetsToFillIn() throws {
         let finished = WorkoutSession(
             id: UUID(), userID: owner, date: friday, programDayID: fridayID, isLite: false, isDeload: false,

@@ -255,6 +255,12 @@ enum ManualWorkout {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         var output: [WorkoutLog] = []
+        // A movement picked twice keeps counting, so no set number repeats within the workout.
+        var setsLogged: [String: Int] = [:]
+        func nextSet(of name: String) -> Int {
+            setsLogged[name, default: 0] += 1
+            return setsLogged[name] ?? 1
+        }
 
         for (index, draft) in exercises.enumerated() {
             let exerciseTime = base.timeIntervalSince1970 + Double(index) * 60
@@ -268,7 +274,7 @@ enum ManualWorkout {
                         id: draft.id, userID: userID, sessionID: sessionID,
                         exerciseID: nil,
                         exerciseName: draft.name,
-                        setNumber: 1, weightKG: nil, reps: nil, rir: nil,
+                        setNumber: nextSet(of: draft.name), weightKG: nil, reps: nil, rir: nil,
                         movementID: descriptorMovementID(draft),
                         durationSeconds: treadmill.durationMinutes * 60,
                         distanceMeters: treadmill.distanceKM * 1_000,
@@ -288,7 +294,7 @@ enum ManualWorkout {
                     WorkoutLog(
                         id: set.id, userID: userID, sessionID: sessionID,
                         exerciseID: nil, exerciseName: draft.name,
-                        setNumber: setIndex + 1,
+                        setNumber: nextSet(of: draft.name),
                         weightKG: input.weightKG,
                         reps: input.reps,
                         rir: input.rir,

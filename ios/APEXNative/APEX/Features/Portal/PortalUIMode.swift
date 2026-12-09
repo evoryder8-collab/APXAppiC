@@ -141,6 +141,12 @@ enum SimpleHomeLogic {
     }
 
     /// Plans must already be resolved through the active programme and calendar.
+    /// The session a "start" shortcut opens: the chosen one while it is still open, else the first not yet done.
+    static func nextSession(_ sessions: [DailyGuidedSession], selected: UUID?) -> DailyGuidedSession? {
+        sessions.first { $0.id == selected && $0.completedSessionID == nil }
+            ?? sessions.first { $0.completedSessionID == nil }
+    }
+
     static func dailyGuidedSessions(
         plans: [PlannedDay], sessions: [WorkoutSession], ownerID: UUID?, date: String,
         resumableModes: [UUID: Bool] = [:]

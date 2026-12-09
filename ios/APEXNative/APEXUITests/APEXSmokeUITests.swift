@@ -1697,6 +1697,151 @@ final class APEXSmokeUITests: XCTestCase {
         // Leave the isolated session unfinished; this check must not save a workout.
     }
 
+    func testLungeSwapsLegsEveryRepUntilSwitchedBackToOneLegAtATime() {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-unilateral", "-fitr-ui-test-lunge"]
+        app.launch()
+
+        XCTAssertTrue(expandFitnessPlan(in: app))
+        XCTAssertTrue(app.buttons["portal.transition"].waitForExistence(timeout: 4))
+        app.buttons["portal.transition"].tap()
+        let trainingDay = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")
+        ).firstMatch
+        XCTAssertTrue(scrollUntilVisible(trainingDay, in: app))
+        trainingDay.tap()
+        let start = app.buttons["workout-start-session"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilVisible(start, in: app))
+        app.swipeUp()
+        tapClearOfDock(start)
+
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-warmup"].waitForExistence(timeout: 10))
+        app.buttons["workout-skip-warmup"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 2))
+
+        // Two reps a side: left 1, right 1, left 2, right 2 in one run, then the full rest.
+        let order = app.switches["workout-leg-order"]
+        XCTAssertTrue(order.waitForExistence(timeout: 2))
+        XCTAssertEqual(order.value as? String, "1", "Lunges alternate unless the trainee says otherwise.")
+        let side = app.staticTexts["workout-current-side"]
+        XCTAssertEqual(side.label, "Left side")
+        let rightLeg = expectation(for: NSPredicate(format: "label == %@", "Right side"), evaluatedWith: side)
+        wait(for: [rightLeg], timeout: 8)
+        capture("lunge-alternating-right-leg")
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.descendants(matching: .any)["workout-phase-side-switch"].exists)
+
+        // Switched off, the next set is one leg, the switch pause, then the other leg.
+        app.buttons["workout-skip-rest"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 2))
+        order.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        XCTAssertEqual(order.value as? String, "0")
+        XCTAssertEqual(side.label, "Left side")
+        capture("lunge-one-leg-at-a-time")
+        app.buttons["workout-end-set"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-side-switch"].waitForExistence(timeout: 2))
+        // Leave the isolated session unfinished; this check must not save a workout.
+    }
+
+    private func openGuidedSet(_ app: XCUIApplication) {
+        XCTAssertTrue(expandFitnessPlan(in: app))
+        XCTAssertTrue(app.buttons["portal.transition"].waitForExistence(timeout: 4))
+        app.buttons["portal.transition"].tap()
+        let trainingDay = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")
+        ).firstMatch
+        XCTAssertTrue(scrollUntilVisible(trainingDay, in: app))
+        trainingDay.tap()
+        let start = app.buttons["workout-start-session"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilVisible(start, in: app))
+        app.swipeUp()
+        tapClearOfDock(start)
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-warmup"].waitForExistence(timeout: 10))
+        app.buttons["workout-skip-warmup"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 2))
+    }
+
+    func testAHoldEndedEarlyKeepsTheSecondsItLasted() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-hold")
+        app.launch()
+        openGuidedSet(app)
+
+        sleep(4)
+        app.buttons["workout-end-set"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 3))
+        let held = app.textFields["exercise-fact-duration"]
+        XCTAssertTrue(held.waitForExistence(timeout: 2))
+        XCTAssertGreaterThanOrEqual(Int(held.value as? String ?? "") ?? 0, 3, "A plank stopped early still lasted its seconds.")
+        XCTAssertTrue(app.buttons["workout-skip-rest"].isEnabled)
+        capture("hold-ended-early")
+    }
+
+    func testRedoingASetWhileTypingItsNumbersKeepsTheAppRunning() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-hold")
+        app.launch()
+        openGuidedSet(app)
+
+        app.buttons["workout-end-set"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 3))
+        let held = app.textFields["exercise-fact-duration"]
+        XCTAssertTrue(held.waitForExistence(timeout: 2))
+        held.tap()
+        held.typeText("9")
+        // With the keyboard still up, go back to the set just recorded.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Plank,")).firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testNumbersTypedForAMissedSetSaveWithTheWorkoutAndTheClockStops() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-completion-repair")
+        app.launch()
+        XCTAssertTrue(expandFitnessPlan(in: app))
+        app.buttons["portal.transition"].tap()
+        let trainingDay = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")
+        ).firstMatch
+        XCTAssertTrue(scrollUntilVisible(trainingDay, in: app))
+        trainingDay.tap()
+        let start = app.buttons["workout-start-session"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilVisible(start, in: app))
+        app.swipeUp()
+        tapClearOfDock(start)
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-complete"].waitForExistence(timeout: 8))
+
+        // The workout is over, so its clock shows the duration that will be saved.
+        let clock = app.staticTexts["guided-elapsed-time"]
+        XCTAssertTrue(clock.waitForExistence(timeout: 2))
+        let shown = clock.label
+        sleep(3)
+        XCTAssertEqual(clock.label, shown, "The clock keeps running after the last set.")
+
+        let save = app.buttons["workout-save"]
+        XCTAssertTrue(scrollUntilVisible(save, in: app))
+        tapClearOfDock(save)
+        let reps = app.textFields["exercise-fact-reps"].firstMatch
+        XCTAssertTrue(scrollUntilVisible(reps, in: app))
+        reps.tap()
+        reps.typeText("9")
+        // Put the number pad away the way a thumb does: drag the page down into it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(scrollUntilVisible(save, in: app))
+        capture("missed-set-typed")
+        tapClearOfDock(save)
+        XCTAssertTrue(
+            app.buttons["workout-receipt-done"].waitForExistence(timeout: 8),
+            "Numbers typed for the missed set must save with the big Save button."
+        )
+    }
+
     func testSundayRecoveryAgreesAcrossSimpleAndAlternatePhasePreview() {
         let app = configuredApp()
         app.launchArguments.append("-fitr-ui-test-june-sunday")

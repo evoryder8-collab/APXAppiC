@@ -148,7 +148,7 @@ struct SimpleHomeView: View {
             guard let day = plan.programDay else { continue }
             for lite in [false, true] {
                 let exercises = workoutExercises(for: day.id, lite: lite)
-                if let draft = PlayerTimeline.DraftStore.load(userID: ownerID, dayID: day.id, date: today,
+                if let draft = PlayerTimeline.DraftStore.load(userID: ownerID, dayID: day.id, date: performedDay,
                                                              lite: lite, exerciseIDs: exercises.map(\.id)),
                    ["warmup", "active", "sideSwitch", "rest", "review", "complete"].contains(draft.phase),
                    exercises.indices.contains(draft.currentIndex), draft.currentSet >= 1,
@@ -161,6 +161,8 @@ struct SimpleHomeView: View {
         return SimpleHomeLogic.dailyGuidedSessions(plans: plans, sessions: session.data.workoutSessions,
                                                   ownerID: ownerID, date: today, resumableModes: resumableModes)
     }
+    /// The day a workout started from this page is saved under: today, even from tomorrow's page.
+    private var performedDay: String { min(today, Date().apexDateKey) }
     private var todayProgramDay: ProgramDay? {
         todayProgramDays.first { $0.id == selectedProgramDayID } ?? todayProgramDays.first
     }
@@ -485,7 +487,6 @@ struct SimpleHomeView: View {
                 policy: session.coachClientPolicy,
                 capabilities: session.coachContext.capabilities
             ) {
-                let performedDay = min(today, Date().apexDateKey)
                 if slug == "custom", todayProgramDay.sessionMode == WorkoutSessionMode.tracked.rawValue,
                    dailyTrainingSessions.first(where: { $0.id == todayProgramDay.id })?.resumeLite == nil {
                     TrackedWorkoutView(day: todayProgramDay, exercises: workoutExercises, accent: APEXColor.teal,
@@ -497,6 +498,9 @@ struct SimpleHomeView: View {
                         warmupText: workoutPlan.warmup, warmupDuration: workoutPlan.warmupDuration
                     )
                 }
+            } else {
+                // The day was removed or emptied under an open workout: close, never a blank screen with no way out.
+                Color.clear.onAppear { showWorkout = false }
             }
         }
         // The cover is built from the shared date, so midnight must not move the day under an open workout.
@@ -695,6 +699,13 @@ struct SimpleHomeView: View {
         }
     }
 
+    private func startFromShortcut(_ day: ProgramDay, lite: Bool) {
+        selectedProgramDayID = day.id
+        // A half-done workout continues in the mode it was started in, as it does from the card above.
+        workoutIsLite = dailyTrainingSessions.first { $0.id == day.id }?.resumeLite ?? lite
+        showWorkout = true
+    }
+
     private func workoutShortcut(day: ProgramDay) -> some View {
         GlassCard(radius: 27, padding: 17) {
             HStack(spacing: 13) {
@@ -717,17 +728,11 @@ struct SimpleHomeView: View {
                 }
                 Spacer(minLength: 2)
                 VStack(spacing: 6) {
-                    Button(language.text("Quick")) {
-                        selectedProgramDayID = day.id
-                        workoutIsLite = true
-                        showWorkout = true
-                    }
+                    Button(language.text("Quick")) { startFromShortcut(day, lite: true) }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     Button(today > Date().apexDateKey ? "\(language.text("Start")) · \(language.text("Today"))" : language.text("Start")) {
-                        selectedProgramDayID = day.id
-                        workoutIsLite = false
-                        showWorkout = true
+                        startFromShortcut(day, lite: false)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(APEXColor.teal)
@@ -817,10 +822,12 @@ struct SimpleHomeView: View {
                 button: "Mark group done", color: APEXColor.cyan
             ))
         }
-        if let todayProgramDay, !workoutDone, !workoutPlan.exercises.isEmpty {
+        // The first session still open: on a two-session day a finished morning is not offered again.
+        if let next = SimpleHomeLogic.nextSession(dailyTrainingSessions, selected: selectedProgramDayID),
+           let planned = workoutPlans.first(where: { $0.programDay?.id == next.id })?.exercises, !planned.isEmpty {
             candidates.append(.init(
                 time: minutes(profile?.trainingTime ?? "19:00"), kind: .workout, eyebrow: "Today’s movement",
-                title: language.text(todayProgramDay.name), meta: language.format("~%d min · %d exercises", todayProgramDay.estimatedMinutes, workoutPlan.exercises.count),
+                title: language.text(next.day.name), meta: language.format("~%d min · %d exercises", next.day.estimatedMinutes, planned.count),
                 button: "Start session", color: APEXColor.teal
             ))
         }
@@ -867,8 +874,8 @@ struct SimpleHomeView: View {
             guard let group = supplementGroups.first(where: { $0.id == id }) else { return }
             toggle(group)
         case .workout:
-            workoutIsLite = false
-            showWorkout = true
+            guard let next = SimpleHomeLogic.nextSession(dailyTrainingSessions, selected: selectedProgramDayID) else { return }
+            openDailyTrainingSession(next)
         case .water:
             addWater()
         case .progress:

@@ -75,17 +75,35 @@ enum PlayerTimeline {
         exercise.perSide || MovementTiming.movement(named: exercise.name, movementID: exercise.movementID)?.unilateral == true
     }
 
+    /// A lunge steps out and comes back, so the legs can swap every rep: left 1,
+    /// right 1, left 2. A split squat or a step-up holds its stance until the
+    /// side is done, and kit that has to be carried across rules it out too.
+    static func canAlternateSides(_ exercise: Exercise) -> Bool {
+        guard usesSides(exercise), usesAutomaticCadence(for: exercise) else { return false }
+        let movement = MovementTiming.movement(named: exercise.name, movementID: exercise.movementID)
+        guard movement?.repositioning != true, movement?.countsReps != false else { return false }
+        return [movement?.id, exercise.name].contains { $0?.localizedCaseInsensitiveContains("lunge") == true }
+    }
+
     /// The rep a paced set is on after `elapsed` seconds of movement, or nil
-    /// before the first one.
-    static func countedRep(after elapsed: Double, for exercise: Exercise) -> Int? {
+    /// before the first one. With alternating legs every lunge is counted, so
+    /// a target of 12 a side runs to 24.
+    static func countedRep(after elapsed: Double, for exercise: Exercise, alternating: Bool = false) -> Int? {
         guard elapsed > 0.1 else { return nil }
         let rep = Int(elapsed / repDuration(exercise)) + 1
-        return repTarget(exercise).map { min($0, rep) } ?? rep
+        return repTarget(exercise).map { min($0 * (alternating ? 2 : 1), rep) } ?? rep
     }
 
     /// How long a paced set with a target lasts once it starts moving.
-    static func countedSetSeconds(_ exercise: Exercise) -> Double? {
-        repTarget(exercise).map { Double($0) * repDuration(exercise) + 0.3 }
+    static func countedSetSeconds(_ exercise: Exercise, alternating: Bool = false) -> Double? {
+        repTarget(exercise).map { Double($0 * (alternating ? 2 : 1)) * repDuration(exercise) + 0.3 }
+    }
+
+    /// Where an alternating set stands on its `stride`th lunge: which leg is
+    /// working, the rep that leg is on, and the reps both legs have done, which
+    /// is what the set records.
+    static func alternatingLeg(stride: Int) -> (side: Side, rep: Int, done: Int) {
+        (stride > 0 && stride.isMultiple(of: 2) ? .right : .left, (stride + 1) / 2, stride / 2)
     }
 
     static func timedSeconds(_ exercise: Exercise) -> Int? {

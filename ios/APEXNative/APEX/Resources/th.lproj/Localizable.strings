@@ -6098,3 +6098,4 @@
 "Enter the weight of one dumbbell, not both together." = "ใส่น้ำหนักของดัมเบลหนึ่งข้าง ไม่ใช่สองข้างรวมกัน";
 "Bodyweight work" = "งานจากน้ำหนักตัว";
 "%d push-up reps, estimated from body weight. Not counted in loaded volume." = "วิดพื้น %d ครั้ง ประมาณจากน้ำหนักตัว ไม่นับรวมในปริมาณการฝึกด้วยน้ำหนัก";
+"Alternate legs" = "สลับขา";

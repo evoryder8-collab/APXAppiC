@@ -28,6 +28,41 @@ final class PlayerTimelineTests: XCTestCase {
         )
     }
 
+    func testLungesSwapLegsEveryRepWhileSplitSquatsKeepOneLegAtATime() {
+        for name in ["Reverse Lunge", "Forward Lunge", "Walking Lunge", "Reverse Lunge (backpack)", "Supported Reverse Lunge"] {
+            XCTAssertTrue(PlayerTimeline.canAlternateSides(exercise(name, perSide: true)), name)
+        }
+        for name in ["Bulgarian Split Squat", "Split Squat", "Step-Up", "Landmine Reverse Lunge", "Single-Arm Dumbbell Row"] {
+            XCTAssertFalse(PlayerTimeline.canAlternateSides(exercise(name, perSide: true)), name)
+        }
+        XCTAssertFalse(
+            PlayerTimeline.canAlternateSides(exercise("Low Lunge", repMin: 30, repMax: 30, repUnit: "seconds", perSide: true)),
+            "a held lunge has no reps to swap on"
+        )
+        XCTAssertFalse(
+            PlayerTimeline.canAlternateSides(exercise("Kettlebell Lunge with Rotation")),
+            "a lunge the plan does not count per side stays one plain set"
+        )
+
+        // 12 a side at 3.9 s a rep: one leg at a time is 12 reps, alternating is all 24 lunges in one run.
+        let lunge = exercise("Reverse Lunge", repMin: 12, repMax: 12, perSide: true)
+        XCTAssertEqual(PlayerTimeline.countedRep(after: 1_000, for: lunge), 12)
+        XCTAssertEqual(PlayerTimeline.countedRep(after: 1_000, for: lunge, alternating: true), 24)
+        XCTAssertEqual(PlayerTimeline.countedRep(after: 3.9 * 12 + 0.2, for: lunge, alternating: true), 13)
+        XCTAssertEqual(PlayerTimeline.countedSetSeconds(lunge) ?? 0, 12 * 3.9 + 0.3, accuracy: 0.001)
+        XCTAssertEqual(PlayerTimeline.countedSetSeconds(lunge, alternating: true) ?? 0, 24 * 3.9 + 0.3, accuracy: 0.001)
+
+        // Left 1, right 1, left 2 ... and the set records what both legs have done.
+        let legs = (0...4).map { PlayerTimeline.alternatingLeg(stride: $0) }
+        XCTAssertEqual(legs.map(\.side), [.left, .left, .right, .left, .right])
+        XCTAssertEqual(legs.map(\.rep), [0, 1, 1, 2, 2])
+        XCTAssertEqual(legs.map(\.done), [0, 0, 1, 1, 2])
+        let last = PlayerTimeline.alternatingLeg(stride: 24)
+        XCTAssertEqual(last.side, .right)
+        XCTAssertEqual(last.rep, 12)
+        XCTAssertEqual(last.done, 12)
+    }
+
     private func plan(_ exercises: [Exercise], warmup: String = "Prime", warmupDuration: Int = 120) -> PlannedDay {
         PlannedDay(
             programDay: nil,
@@ -389,6 +424,41 @@ final class PlayerTimelineTests: XCTestCase {
         XCTAssertEqual(session.data.workoutLogs.filter { $0.sessionID == receiptID }.first?.reps, 10)
         XCTAssertEqual(session.data.workoutLogs.filter { $0.sessionID == receiptID }.first?.weightKG, 5)
         XCTAssertEqual(session.data.workoutSessions.first { $0.id == receiptID }?.qualityScore, 0.5)
+    }
+
+    func testAWorkoutKeepsTheScreenOnWhileItRunsWithOrWithoutARoom() throws {
+        XCTAssertTrue(WorkoutPlayerView.keepsScreenOn(finished: false, paused: false))
+        XCTAssertFalse(WorkoutPlayerView.keepsScreenOn(finished: false, paused: true), "A paused workout lets the phone sleep.")
+        XCTAssertFalse(WorkoutPlayerView.keepsScreenOn(finished: true, paused: false), "So does a finished one left unsaved.")
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(
+            contentsOf: root.appendingPathComponent("APEX/Features/Training/TrainingProgramView.swift"), encoding: .utf8)
+        XCTAssertFalse(
+            source.contains("if room != nil { UIApplication.shared.isIdleTimerDisabled = true }"),
+            "A locked phone pauses the set, so the screen stays on with or without a room."
+        )
+        XCTAssertEqual(
+            source.components(separatedBy: "isIdleTimerDisabled = false").count - 1, 1,
+            "Only leaving the workout releases the screen; carrying on alone after a room does not."
+        )
+    }
+
+    func testAnAlternatingLungeKeepsMovingThroughBothLegs() throws {
+        var lunge = exercise("Reverse Lunge", repMin: 12, repMax: 12, perSide: true)
+        lunge.tempoUp = 1
+        lunge.tempoDown = 2
+        lunge.tempoPause = 0
+        let cadence = GuidedPoseCadence(first: .eccentric, pause: .eccentric)
+        let rep = PlayerTimeline.repDuration(lunge)
+        let reps = try XCTUnwrap(PlayerTimeline.repTarget(lunge))
+        func frame(_ elapsed: Double, strides: Int? = nil) -> Int? {
+            cadence.cue(for: lunge, elapsed: elapsed, reduceMotion: false, hasMotion: true, strides: strides)?.frame
+        }
+        // Stride 13 of 24 is the other leg's seventh rep, part of the way down.
+        let later = Double(reps) * rep + rep * 0.4
+        let moving = try XCTUnwrap(frame(rep * 0.4))
+        XCTAssertEqual(frame(later, strides: reps * 2), moving, "The picture must not stop after one leg's worth of strides.")
+        XCTAssertNotEqual(frame(later), moving, "Without the stride count the set is over after one leg's reps.")
     }
 
     func testLinkedExercisesRunAsRoundsWithRecoveryAfterThePair() throws {

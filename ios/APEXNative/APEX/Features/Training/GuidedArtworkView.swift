@@ -32,7 +32,7 @@ struct GuidedPoseCadence: Decodable {
     }
 
     func cue(for exercise: Exercise, elapsed: Double, reduceMotion: Bool, hasMotion: Bool = false,
-             side: PlayerTimeline.Side? = nil) -> Cue? {
+             side: PlayerTimeline.Side? = nil, strides: Int? = nil) -> Cue? {
         guard PlayerTimeline.usesAutomaticCadence(for: exercise),
               exercise.tempoDown > 0, exercise.tempoUp > 0,
               exercise.tempoPause >= 0, elapsed.isFinite,
@@ -42,7 +42,7 @@ struct GuidedPoseCadence: Decodable {
         guard duration.isFinite else { return nil }
         // The counter allows a final fraction of a second to finish the set.
         // Keep the last endpoint visible until the player actually advances.
-        let target = PlayerTimeline.repTarget(exercise)
+        let target = strides ?? PlayerTimeline.repTarget(exercise)
         let finished = target.map {
             elapsed >= Double($0) * duration
         } ?? false
@@ -195,6 +195,8 @@ struct GuidedArtworkView: View {
     var elapsed: Double = 0
     var advancing = false
     var side: PlayerTimeline.Side?
+    /// Strides in the set when it is not the planned reps: an alternating lunge runs both legs in one go.
+    var strides: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
 
@@ -203,7 +205,7 @@ struct GuidedArtworkView: View {
         let frames = exercise == nil ? nil : artwork.motionFrames()
         let cue = exercise.flatMap {
             artwork.poseCadence?.cue(for: $0, elapsed: reduceMotion ? 0 : elapsed,
-                                    reduceMotion: reduceMotion && frames == nil, hasMotion: frames != nil, side: side)
+                                    reduceMotion: reduceMotion && frames == nil, hasMotion: frames != nil, side: side, strides: strides)
         }
         Group {
             if let frames, let frame = loopFrame ?? cue?.frame {

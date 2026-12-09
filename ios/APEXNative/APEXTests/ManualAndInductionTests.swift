@@ -129,6 +129,19 @@ final class ManualWorkoutTests: XCTestCase {
         XCTAssertEqual(ManualWorkout.title(fromNotes: notes), "Workout")
     }
 
+    func testAMovementLoggedTwiceKeepsCountingItsSets() {
+        func block() -> ManualWorkout.ExerciseDraft {
+            ManualWorkout.ExerciseDraft(name: "Squat", sets: [
+                ManualWorkout.SetDraft(reps: 8, weightKG: 40, rir: 2),
+                ManualWorkout.SetDraft(reps: 8, weightKG: 40, rir: 2),
+            ])
+        }
+        let logs = ManualWorkout.logs(
+            userID: user, sessionID: session, exercises: [block(), block()], base: Date(timeIntervalSince1970: 0)
+        )
+        XCTAssertEqual(logs.map(\.setNumber), [1, 2, 3, 4], "A repeated set number hides sets and removes the wrong one.")
+    }
+
     func testManualLogConstructionKeepsReportedEffort() {
         let logs = ManualWorkout.logs(
             userID: user,
