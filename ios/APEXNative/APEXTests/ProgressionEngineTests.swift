@@ -36,7 +36,7 @@ final class ProgressionEngineTests: XCTestCase {
 
     private func data(
         _ exercise: Exercise,
-        sets: [(date: String, weight: Double, reps: Int, rir: Int?)]
+        sets: [(date: String, weight: Double?, reps: Int, rir: Int?)]
     ) -> DashboardData {
         var data = DashboardData()
         var sessions: [WorkoutSession] = []
@@ -166,6 +166,32 @@ final class ProgressionEngineTests: XCTestCase {
         ]
         /* Jumps of 2.5, 10 and 2.5: the outlier must not set the expectation. */
         XCTAssertEqual(ProgressionEngine.typicalIncrement(points, fallback: 5), 2.5)
+    }
+
+    func testADayWithNoRecordedLoadIsNotAZeroKilogramDay() {
+        let move = exercise()
+        // The load of the middle day was cleared on its receipt, which stores it as empty.
+        let cleared = data(move, sets: [
+            (date: "2026-01-05", weight: 40, reps: 10, rir: 1),
+            (date: "2026-01-12", weight: nil, reps: 10, rir: 1),
+            (date: "2026-01-19", weight: 42.5, reps: 10, rir: 1),
+        ])
+        let history = ProgressionEngine.history(cleared, exercise: move)
+        XCTAssertEqual(history.map(\.topWeight), [40, 42.5])
+        XCTAssertEqual(ProgressionEngine.typicalIncrement(history, fallback: 5), 2.5, "The step was 2.5 kg, not 42.5 from nothing.")
+
+        // Cleared on the latest day: the last load on record is the one to repeat, and the one "previous" names.
+        let latest = data(move, sets: [
+            (date: "2026-01-05", weight: 40, reps: 10, rir: 1),
+            (date: "2026-01-12", weight: nil, reps: 12, rir: 2),
+        ])
+        let recommendation = ProgressionEngine.recommend(latest, exercise: move)
+        XCTAssertEqual(recommendation.previous?.weight, 40)
+        XCTAssertEqual(recommendation.weight, 40)
+
+        // A load typed as 0 is a recorded load and stays a day of its own.
+        let zero = data(move, sets: [(date: "2026-01-05", weight: 0, reps: 10, rir: 1)])
+        XCTAssertEqual(ProgressionEngine.history(zero, exercise: move).map(\.topWeight), [0])
     }
 
     func testGuardianLetsAnOrdinaryStepThrough() {

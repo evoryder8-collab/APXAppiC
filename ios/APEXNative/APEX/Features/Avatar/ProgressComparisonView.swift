@@ -47,10 +47,8 @@ struct ProgressComparisonView: View {
     private var workoutsBetween: Int {
         let from = min(before.localDate, after.localDate)
         let to = max(before.localDate, after.localDate)
-        return session.data.workoutSessions.filter {
-            $0.userID == before.userID
-                && $0.completed && $0.date >= from && $0.date <= to
-        }.count
+        return StrengthProgress.finishedWorkouts(of: before.userID, in: session.data.workoutSessions)
+            .filter { $0.date >= from && $0.date <= to }.count
     }
 
     private var exportMode: ProgressComparison.ExportMode {

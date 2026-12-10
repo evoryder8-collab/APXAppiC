@@ -78,6 +78,7 @@ struct WorkoutInsightsCard: View {
             sessions: session.data.workoutSessions,
             logs: session.data.workoutLogs,
             importedActivities: session.data.importedActivities,
+            orbitRuns: session.data.orbitRuns,
             exercises: session.data.exercises,
             bodyKG: { WorkoutReceipt.bodyKG(ownerID: ownerID, data: session.data, on: $0) }
         )
@@ -299,7 +300,12 @@ struct WorkoutInsightsCard: View {
 
     private func optional(_ value: Double?, unit: String, digits: Int = 0) -> String {
         guard let value else { return "—" }
-        return "\(value.formatted(.number.precision(.fractionLength(0...digits)).locale(language.language.locale))) \(unit)"
+        return "\(Self.figure(value, digits: digits, locale: language.language.locale)) \(unit)"
+    }
+
+    /// Halves round up, as `rounded()` does on the share poster and the receipt, so 112.5 kg reads 113 everywhere.
+    static func figure(_ value: Double, digits: Int = 0, locale: Locale) -> String {
+        value.formatted(.number.precision(.fractionLength(0...digits)).rounded(rule: .toNearestOrAwayFromZero).locale(locale))
     }
 
     private func duration(_ minutes: Int) -> String {

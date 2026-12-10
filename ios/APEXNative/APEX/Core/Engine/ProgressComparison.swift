@@ -58,7 +58,8 @@ enum ProgressComparison {
         let from = min(firstDate, secondDate)
         let to = max(firstDate, secondDate)
         var sessionDates: [UUID: String] = [:]
-        for session in allSessions where session.completed && session.date >= from && session.date <= to {
+        // A replayed receipt is the same workout again: its sets are compared once, as every other count reads them.
+        for session in StrengthProgress.withoutReplays(allSessions) where session.completed && session.date >= from && session.date <= to {
             sessionDates[session.id] = session.date
         }
         let logs = allLogs.filter { log in

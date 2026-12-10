@@ -41,32 +41,35 @@ enum WorkoutInsights {
         sessions allSessions: [WorkoutSession],
         logs allLogs: [WorkoutLog],
         importedActivities allImportedActivities: [ImportedActivity],
+        orbitRuns: [OrbitRunRecord] = [],
         exercises: [Exercise] = [],
         bodyKG: (String) -> Double? = { _ in nil }
     ) -> Summary {
         let from = min(requestedFrom, requestedTo)
         let to = max(requestedFrom, requestedTo)
-        let allOwnedSessions = StrengthProgress.withoutReplays(allSessions.filter { $0.userID == ownerID && $0.completed })
-        let allExternal = allImportedActivities.filter { activity in
+        let allOwnedSessions = StrengthProgress.finishedWorkouts(of: ownerID, in: allSessions)
+        // An Orbit run reaches this card as its stand-in row; when the Watch recorded the run too, that recording is the workout.
+        let standIns = TrainingProfile90.orbitStandIns(of: orbitRuns, ownerID: ownerID)
+        let allExternal = TrainingProfile90.withoutRecordedRuns(allImportedActivities.filter { activity in
             activity.userID == ownerID
                 && activity.hiddenAt == nil
                 && !ExternalWorkoutImport.isAPEXBundleIdentifier(activity.sourceBundleIdentifier ?? "")
-        }
+        }, standIns: standIns)
         let sessions = allOwnedSessions.filter { $0.date >= from && $0.date <= to }
         let sessionIDs = Set(sessions.map(\.id))
         let ownedDates = Dictionary(allOwnedSessions.map { ($0.id, $0.date) }, uniquingKeysWith: { first, _ in first })
         func attributedDate(_ activity: ImportedActivity) -> String {
             activity.apexWorkoutSessionID.flatMap { ownedDates[$0] } ?? activity.date
         }
-        let logs = allLogs.filter { log in
-            log.userID == ownerID && sessionIDs.contains(log.sessionID) && !log.skipped
-        }
+        let performed = allLogs.filter { $0.userID == ownerID && !$0.skipped }
+        let logs = performed.filter { sessionIDs.contains($0.sessionID) }
         // An unlinked Watch recording of an app workout is the same workout: attribute it instead of counting it twice.
-        let sessionsByDate = Dictionary(grouping: sessions, by: \.date)
-        let logsBySession = Dictionary(grouping: logs, by: \.sessionID)
+        // It is matched against every workout, not only those in range, so it follows its workout's day in any range.
+        lazy var sessionsByDay = WearableWorkoutLinking.sessionsByRecordingDay(allOwnedSessions)
+        lazy var logsBySession = Dictionary(grouping: performed, by: \.sessionID)
         let external = allExternal.compactMap { activity -> ImportedActivity? in
             guard activity.apexWorkoutSessionID == nil,
-                  let session = sessionsByDate[activity.date]?.first(where: { session in
+                  let session = sessionsByDay[activity.date]?.first(where: { session in
                       TrainingProfile90.recordsSameWorkout(activity, as: session,
                                                            modes: TrainingProfile90.modes(of: logsBySession[session.id] ?? []))
                   }) else { return activity }
@@ -98,7 +101,9 @@ enum WorkoutInsights {
             return value
         }
         let externalDistanceFacts = external.compactMap { activity -> Double? in
-            guard let value = activity.distanceKM, value.isFinite, value >= 0 else { return nil }
+            // A stand-in is stored without a distance: its run has it.
+            let run = standIns[activity.id]?.metrics["distance_m"]?.numberValue.map { $0 / 1_000 }
+            guard let value = activity.distanceKM ?? run, value.isFinite, value >= 0 else { return nil }
             return value
         }
         let loggedDistanceFacts = logs.compactMap { log -> Double? in

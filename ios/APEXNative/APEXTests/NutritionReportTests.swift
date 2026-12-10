@@ -492,4 +492,82 @@ final class NutritionReportTests: XCTestCase {
         XCTAssertEqual(try stars(onTarget: 4), 2)
         XCTAssertEqual(try stars(onTarget: 0), 0)
     }
+
+    // MARK: Day counts and targets
+
+    func testAHabitBegunBeforeTheRangeIsCountedFromTheRangesFirstDay() throws {
+        // Creatine every day in February, then the first five days of the March range missed.
+        let (base, id) = creatineData(taken: Array(5..<10))
+        var data = base
+        data.supplementLogs += (1...28).map { index in
+            let date = String(format: "2026-02-%02d", index)
+            return SupplementLog(id: UUID(), userID: owner, date: date, supplementID: id, checkedAt: "\(date)T08:00:00Z")
+        }
+        let result = try XCTUnwrap(NutritionReport.summarize(ownerID: owner, data: data, dates: range)?.creatine)
+        XCTAssertEqual(result.takenDays, 5)
+        XCTAssertEqual(result.trackedDays, 10, "the five missed days at the start of the range are misses")
+        XCTAssertEqual(result.score, 50)
+        XCTAssertEqual(result.firstDay, day(0))
+    }
+
+    func testThePeriodStartsAtTheRangeWhenLoggingBeganBeforeIt() throws {
+        var data = data()
+        data.dailyLogs = [dailyLog("2026-02-20", kcal: 2_000, protein: 120, fat: 60, carbs: 220),
+                          dailyLog(day(4), kcal: 2_000, protein: 120, fat: 60, carbs: 220)]
+
+        let report = try XCTUnwrap(NutritionReport.summarize(ownerID: owner, data: data, dates: range))
+
+        XCTAssertEqual(report.from, day(0))
+        XCTAssertEqual(report.periodDays, 10, "the four unlogged days before the first entry in range are gaps")
+    }
+
+    func testACaloriesOnlyDayIsLeftOutOfTheMacroItNeverRecorded() throws {
+        var data = data()
+        // Six full days on target, then four days where only calories were entered.
+        data.loggedMeals = mealsAtRatios(Array(repeating: (1, 1, 1, 1), count: 6))
+        data.dailyLogs = (6..<10).map { dailyLog(day($0), kcal: targets.targetCalories) }
+
+        let report = try XCTUnwrap(NutritionReport.summarize(ownerID: owner, data: data, dates: range))
+        let protein = try macro(report, .protein)
+
+        XCTAssertEqual(report.loggedDays, 10)
+        XCTAssertEqual([protein.onTargetDays, protein.underDays, protein.overDays], [6, 0, 0])
+        XCTAssertEqual(report.score, 90, "calories on all ten days; protein, carbs and fat on six of the seven a full score needs")
+        XCTAssertEqual(report.strengths, NutritionReport.Kind.allCases)
+    }
+
+    func testOneFullDayAmongCaloriesOnlyDaysIsNoPerfectScore() throws {
+        var data = data()
+        data.loggedMeals = mealsAtRatios([(1, 1, 1, 1)])
+        data.dailyLogs = (1..<7).map { dailyLog(day($0), kcal: targets.targetCalories) }
+
+        let report = try XCTUnwrap(NutritionReport.summarize(ownerID: owner, data: data, dates: range))
+
+        XCTAssertEqual(report.loggedDays, 7)
+        XCTAssertEqual(try macro(report, .protein).judgedDays, 1)
+        XCTAssertEqual(report.score, 40, "calories on all seven days; protein, carbs and fat on one of the seven a full score needs")
+        XCTAssertLessThan(report.stars, 5)
+    }
+
+    func testTheTargetBesideTheDayCountIsTheOneTheDaysWereJudgedAgainst() throws {
+        var data = data()
+        let now = targets
+        // The protein goal was 40 g lower until day 7; each day is judged against the goal it had.
+        let earlier = FBTargets(
+            bmrMifflin: 1_700, bmrKatch: nil, tdee: Double(now.targetCalories), kcal: Double(now.targetCalories),
+            proteinG: Double(now.proteinG) - 40, fatG: Double(now.fatG), carbsG: Double(now.carbsG), waterL: 2.5)
+        XCTAssertTrue(earlier.isPublishable)
+        var history = ScoreGoalHistory()
+        history.past = [.init(until: day(7), goals: .init(customWaterML: nil, weightKG: 70, targets: earlier))]
+        data.settings = UserSettings(userID: owner, voiceOn: false, ticksOn: false, notificationsOn: false, guardianFactor: 1,
+                                     addons: [ScoreGoalHistory.addonKey: try XCTUnwrap(history.stored)])
+        data.loggedMeals = mealsAtRatios(Array(repeating: (1, 1, 1, 1), count: 10))
+
+        let report = try XCTUnwrap(NutritionReport.summarize(ownerID: owner, data: data, dates: range))
+        let protein = try macro(report, .protein)
+
+        // Seven days against the lower goal, three against today's.
+        XCTAssertEqual(try XCTUnwrap(protein.target), Double(now.proteinG) - 28, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(try macro(report, .calories).target), Double(now.targetCalories), accuracy: 0.001)
+    }
 }

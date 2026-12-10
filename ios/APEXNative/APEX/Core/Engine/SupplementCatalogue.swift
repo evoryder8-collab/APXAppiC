@@ -141,6 +141,14 @@ enum SupplementCatalogue {
             || search(name, limit: 1).first?.id == "creatine_monohydrate"
     }
 
+    /// The creatine the evening reminder and the report both judge: the person's daily creatine. One taken on
+    /// training days only is not expected every day, so neither judges it. `inStack` is false once every such
+    /// entry has been removed; its check-offs stay, and the days after the last one are no longer expected.
+    static func dailyCreatine(ownerID: UUID, in supplements: [Supplement]) -> (ids: Set<UUID>, inStack: Bool) {
+        let daily = supplements.filter { $0.userID == ownerID && !$0.trainingDaysOnly && isCreatine($0.name) }
+        return (Set(daily.map(\.id)), daily.contains { !$0.archived })
+    }
+
     static func search(_ raw: String, age: Int = 0, limit: Int = 40) -> [Entry] {
         let all = visible(forAge: age)
         let query = normalise(raw)

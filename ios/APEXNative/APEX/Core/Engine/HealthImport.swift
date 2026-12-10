@@ -454,7 +454,8 @@ enum WearableWorkoutLinking {
         var sessionIDsByActivity: [UUID: [UUID]] = [:]
 
         for session in eligibleSessions {
-            for activity in eligibleActivities where activity.date == session.date {
+            let days = recordingDays(of: session)
+            for activity in eligibleActivities where days.contains(activity.date) {
                 guard overlapsAutomaticWindow(session: session, activity: activity) else { continue }
                 activityIDsBySession[session.id, default: []].append(activity.id)
                 sessionIDsByActivity[activity.id, default: []].append(session.id)
@@ -469,6 +470,21 @@ enum WearableWorkoutLinking {
                   sessionIDsByActivity[activityID]?.count == 1,
                   let activity = activitiesByID[activityID] else { return nil }
             return activity.linkingToAPEXSession(session.id)
+        }
+    }
+
+    /// The days a recording of this workout can be dated: the day it is filed under, and the local days it began and ended.
+    /// A plan day done on another day, or a workout that runs past midnight, is filed under one and recorded under the other.
+    static func recordingDays(of session: WorkoutSession) -> Set<String> {
+        Set([session.date] + [session.startedAt, session.completedAt].compactMap {
+            ExternalWorkoutImport.parseTimestamp($0)?.apexDateKey
+        })
+    }
+
+    /// Every workout under each day a recording of it can be dated, for the screens that pair recordings when read.
+    static func sessionsByRecordingDay(_ sessions: [WorkoutSession]) -> [String: [WorkoutSession]] {
+        sessions.reduce(into: [:]) { index, session in
+            for day in recordingDays(of: session) { index[day, default: []].append(session) }
         }
     }
 

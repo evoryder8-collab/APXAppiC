@@ -115,7 +115,9 @@ final class ExportReportTests: XCTestCase {
         /* The bike came first on the clock, so it comes first in the receipt. */
         XCTAssertTrue(bike.lowerBound < squat.lowerBound)
         XCTAssertTrue(report.contains("  - Set 1: 100 kg, 5 reps, RIR 2"))
-        XCTAssertTrue(report.contains("bodyweight"))
+        // The bike is no bodyweight movement, so its blank load is left unsaid.
+        XCTAssertTrue(report.contains("  - Set 1: 1 reps, RIR 2"))
+        XCTAssertFalse(report.contains("bodyweight"))
     }
 
     func testDailyNutritionIsIncluded() {
@@ -191,8 +193,9 @@ final class ExportReportTests: XCTestCase {
         XCTAssertTrue(extracted.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").contains("last word"))
         let charts = try XCTUnwrap(pages.first { $0.contains(LanguageState.shared.text("Strength progress")) })
         XCTAssertGreaterThan(pages.filter { $0.contains(LanguageState.shared.text("Most trained exercises")) }.count, 1)
-        let localizedLatest = 66.1.formatted(.number.locale(LanguageState.shared.language.locale))
-        XCTAssertTrue(charts.contains(localizedLatest + " lb"))
+        // 30 kg is 66.1 lb; the page prints whole pounds, as the screen does.
+        XCTAssertTrue(charts.contains(WeightUnit.pounds.format(kilograms: 30)))
+        XCTAssertFalse(charts.contains(66.1.formatted(.number.locale(LanguageState.shared.language.locale))))
         XCTAssertTrue(charts.contains("+22 lb"))
         let axis = try XCTUnwrap(WorkoutChartCalendar(from: "2026-01-05", to: "2026-03-05"))
         XCTAssertEqual(axis.ticks.count, 5)
@@ -1111,5 +1114,151 @@ final class ExportReportTests: XCTestCase {
         XCTAssertEqual(weekly, 4.0.formatted(.number.locale(LanguageState.shared.language.locale).precision(.fractionLength(0...1))))
         let oneDay = TrainingProfile90.summarize(ownerID: user, data: fixture, from: "2026-11-09", through: "2026-11-09")
         XCTAssertNil(oneDay.metrics(language: LanguageState.shared).first { $0.key == "Workouts per week" })
+    }
+
+    // MARK: One series, one rule
+
+    @MainActor
+    func testALoadWithoutRepsReachesTheWorkingLegPanelAsItReachesTheChart() throws {
+        let language = LanguageState.shared
+        let first = session("2026-11-03"), second = session("2026-11-10")
+        var cleared = set(second, "Bulgarian Split Squat", 25, 8, movement: "bulgarian_split_squat")
+        cleared.reps = nil
+        let report = AvatarReport(ownerID: user, displayName: "Sample", snapshots: [], partialScores: [:], sessions: [first, second],
+                                  logs: [set(first, "Bulgarian Split Squat", 20, 8, movement: "bulgarian_split_squat"), cleared],
+                                  unit: .kilograms)
+        let document = try XCTUnwrap(PDFDocument(data: report.pdfData()))
+        let page = try XCTUnwrap((0..<document.pageCount).compactMap { document.page(at: $0) }.first {
+            $0.string?.contains(language.text("Working leg")) == true
+        })
+        let text = try XCTUnwrap(page.string).replacingOccurrences(of: "\n", with: " ")
+        // The chart's latest and best is the 25 kg day, so the panel's record cannot be the 20 kg day before it.
+        XCTAssertTrue(text.contains(language.text("Personal record").uppercased(with: language.language.locale)), text)
+        XCTAssertFalse(text.contains(language.format("%d reps", 8) + " · " + language.dateKey("2026-11-03")), text)
+        XCTAssertFalse(text.contains(language.format("%d reps", 0)))
+    }
+
+    @MainActor
+    func testThePushUpPersonalRecordIsTheHeaviestAddedLoadNotTheHeaviestBody() throws {
+        let language = LanguageState.shared
+        let first = session("2026-01-05"), second = session("2026-01-12")
+        let logs = [set(first, "Strict Push-Up", 10, 8, movement: "push_up"), set(second, "Strict Push-Up", 5, 8, movement: "push_up")]
+        let report = AvatarReport(ownerID: user, displayName: "Sample", snapshots: [], partialScores: [:], sessions: [first, second],
+                                  logs: logs, unit: .kilograms, bodyweightBySession: [first.id: 60, second.id: 70], currentBodyweight: 70)
+        let text = try XCTUnwrap(PDFDocument(data: report.pdfData())?.string).replacingOccurrences(of: "\n", with: " ")
+        let record = " · " + language.text("Personal record")
+        // 60 kg of body with 10 kg added is about 45 kg at the hands; 70 kg with 5 kg added is about 47 kg.
+        XCTAssertTrue(text.contains("≈ 45 kg") && text.contains("≈ 47 kg"), text)
+        XCTAssertTrue(text.contains(language.text("First") + record), "the 10 kg day is the record, as it is on the chart")
+        XCTAssertFalse(text.contains(language.text("Latest") + record))
+    }
+
+    @MainActor
+    func testTheScoreChangeStartsFromTheLastScoreBeforeTheRangeAsTheScreenDoes() throws {
+        func score(_ date: String, _ value: Double) -> RPGSnapshot {
+            RPGSnapshot(id: UUID(), userID: user, date: date, overall: value, health: value, joint: value,
+                        flexibility: value, endurance: value, strength: value, strengthUpper: value, strengthLower: value)
+        }
+        var fixture = DashboardData()
+        fixture.snapshots = [score("2026-11-09", 58), score("2026-11-10", 59), score("2026-12-09", 62)]
+        let screen = try XCTUnwrap(AvatarIndex.comparison(in: fixture.snapshots, window: 30))
+        XCTAssertEqual(62 - screen.snapshot.overall, 4)
+        let report = AvatarReport.scoped(ownerID: user, data: fixture, partialScores: [:], period: .month,
+                                         dates: "2026-11-10"..."2026-12-09", today: "2026-12-09")
+        let text = try XCTUnwrap(PDFDocument(data: report.pdfData())?.string)
+        XCTAssertTrue(text.contains("+4"), text)
+        XCTAssertFalse(text.contains("+3"))
+        // The earlier score is only where the change is measured from; it is not a score of this period.
+        XCTAssertFalse(text.contains(LanguageState.shared.dateKey("2026-11-09")))
+        XCTAssertFalse(text.contains("58 / 100"))
+    }
+
+    @MainActor
+    func testAMacroRingCountsItsDaysOutOfTheDaysThatRecordedIt() throws {
+        var fixture = nutritionFixture(days: 10)
+        let caloriesOnly = (6..<10).map { APEXDateMath.adding(days: $0, to: "2026-03-01") }
+        let kcal = EnergyEngine.targets(profile: try XCTUnwrap(fixture.profile), logs: [], catalog: []).targetCalories
+        fixture.loggedMeals.removeAll { caloriesOnly.contains($0.localDate) }
+        fixture.dailyLogs = caloriesOnly.map {
+            DailyLog(id: UUID(), userID: user, date: $0, kcal: kcal, proteinG: nil, fatG: nil, carbsG: nil, waterL: 0,
+                     estimatedTDEE: nil, computedPAL: nil, activityMode: "quick", weightKG: nil)
+        }
+        let report = AvatarReport.scoped(ownerID: user, data: fixture, partialScores: [:], period: .custom,
+                                         dates: "2026-03-01"..."2026-03-10", today: "2026-03-10")
+        let nutrition = try XCTUnwrap(report.nutrition)
+        let protein = try XCTUnwrap(nutrition.macros.first { $0.kind == .protein })
+        XCTAssertEqual(nutrition.loggedDays, 10)
+        XCTAssertEqual(protein.onTargetDays + protein.underDays + protein.overDays, 6)
+        let language = LanguageState.shared
+        let text = try XCTUnwrap(PDFDocument(data: report.pdfData())?.string).replacingOccurrences(of: "\n", with: " ")
+        XCTAssertTrue(text.contains(language.format("On target %d of %d days", protein.metDays, 6)), text)
+        XCTAssertFalse(text.contains(language.format("On target %d of %d days", protein.metDays, 10)))
+    }
+
+    @MainActor
+    func testThePDFPrintsPoundsAsTheScreenDoes() throws {
+        let first = session("2026-11-03"), second = session("2026-11-10")
+        let logs = [set(first, "Dumbbell Curl", 20, 10, movement: "dumbbell_curl"),
+                    set(second, "Dumbbell Curl", 22.5, 10, movement: "dumbbell_curl")]
+        let report = AvatarReport(ownerID: user, displayName: "Sample", snapshots: [], partialScores: [:],
+                                  sessions: [first, second], logs: logs, unit: .pounds)
+        let text = try XCTUnwrap(PDFDocument(data: report.pdfData())?.string)
+        let screen = WeightUnit.pounds.format(kilograms: 22.5)
+        XCTAssertEqual(screen, "50 lb")
+        XCTAssertTrue(text.contains(LanguageState.shared.format("%d reps", 10) + " × " + screen), text)
+        XCTAssertFalse(text.contains("49.6") || text.contains("49,6"))
+    }
+
+    @MainActor
+    func testInPoundsAChangeAndASumAreTheFiguresPrintedBesideThem() throws {
+        let first = session("2026-11-03"), second = session("2026-11-10")
+        // 21 kg prints 46 lb and 23 kg prints 51 lb, so the change is 5 lb although 2 kg alone rounds to 4.
+        // A 70.5 kg body prints 155 lb, so body + 46 lb is 201 lb although 91.5 kg alone rounds to 202.
+        let logs = [set(first, "Bulgarian Split Squat", 21, 8, movement: "bulgarian_split_squat"),
+                    set(second, "Bulgarian Split Squat", 23, 8, movement: "bulgarian_split_squat")]
+        let report = AvatarReport(ownerID: user, displayName: "Sample", snapshots: [], partialScores: [:],
+                                  sessions: [first, second], logs: logs, unit: .pounds,
+                                  bodyweightBySession: [first.id: 70.5, second.id: 70.5])
+        let text = try XCTUnwrap(PDFDocument(data: report.pdfData())?.string)
+        XCTAssertTrue(text.contains("46 lb") && text.contains("51 lb") && text.contains("155 lb"), text)
+        XCTAssertTrue(text.contains("+5 lb"), text)
+        XCTAssertFalse(text.contains("+4 lb"), text)
+        XCTAssertTrue(text.contains("201 lb"), text)
+        XCTAssertFalse(text.contains("202 lb"), text)
+    }
+
+    // MARK: Markdown export
+
+    func testTheLastNinetyDaysAreNinetyDays() {
+        let range = ExportReport.lastNinetyDays(through: "2026-12-09")
+        XCTAssertEqual(range.upperBound, "2026-12-09")
+        XCTAssertEqual(APEXDateMath.calendarDaysBetween(from: range.lowerBound, to: range.upperBound) + 1, 90)
+    }
+
+    func testABlankLoadIsNotCalledBodyweightAndATimedHoldPrintsItsTime() {
+        var squat = log("Barbell Back Squat", set: 1, weight: nil, reps: 8, at: "2026-01-05T10:00:00Z")
+        squat.movementID = "barbell_back_squat"
+        var plank = log("Plank", set: 1, weight: nil, reps: nil, at: "2026-01-05T10:05:00Z")
+        plank.movementID = "plank"
+        plank.rir = nil
+        plank.durationSeconds = 60
+        var pushUp = log("Push-Up", set: 1, weight: nil, reps: 12, at: "2026-01-05T10:10:00Z")
+        pushUp.movementID = "push_up"
+        let report = ExportReport.build(data(logs: [squat, plank, pushUp]), slug: "main", from: "2026-01-01", to: "2026-01-31")
+        XCTAssertTrue(report.contains("  - Set 1: 8 reps, RIR 2"), report)
+        XCTAssertTrue(report.contains("  - Set 1: 60 s\n"), report)
+        XCTAssertTrue(report.contains("  - Set 1: bodyweight, 12 reps, RIR 2"), report)
+        XCTAssertEqual(report.components(separatedBy: "bodyweight").count - 1, 1, "only the push-up is bodyweight work")
+    }
+
+    func testAReplayedWorkoutIsListedOnceInTheMarkdown() {
+        let original = session("2026-10-30", start: "2026-10-30T20:05:22.981Z", end: "2026-10-30T21:30:00Z")
+        let replay = session("2026-10-30", start: "2026-10-30T20:05:22.981Z", end: "2026-10-31T20:27:35Z")
+        var fixture = data()
+        fixture.workoutSessions = [original, replay]
+        fixture.workoutLogs = [original, replay].map { set($0, "Squat", 40, 5) }
+        let report = ExportReport.build(fixture, slug: "main", from: "2026-10-01", to: "2026-10-31")
+        XCTAssertEqual(report.components(separatedBy: "### 2026-10-30").count - 1, 1, report)
+        XCTAssertEqual(report.components(separatedBy: "- 2026-10-30: Legs A").count - 1, 1)
     }
 }

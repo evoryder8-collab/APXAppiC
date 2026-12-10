@@ -124,11 +124,9 @@ enum DailyNudges {
            ) {
             nudges.append(short)
         }
-        let creatine = Set(data.supplements.filter {
-            $0.userID == ownerID && !$0.archived && SupplementCatalogue.isCreatine($0.name)
-        }.map(\.id))
-        let creatineLogged = data.supplementLogs.contains { $0.date == today && creatine.contains($0.supplementID) }
-        if let missed = creatineMissed(loggedToday: creatineLogged, inStack: !creatine.isEmpty, date: today) {
+        let creatine = SupplementCatalogue.dailyCreatine(ownerID: ownerID, in: data.supplements)
+        let creatineLogged = data.supplementLogs.contains { $0.date == today && creatine.ids.contains($0.supplementID) }
+        if let missed = creatineMissed(loggedToday: creatineLogged, inStack: creatine.inStack, date: today) {
             nudges.append(missed)
         }
         return nudges

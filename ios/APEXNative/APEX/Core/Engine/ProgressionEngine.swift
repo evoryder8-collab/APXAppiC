@@ -223,10 +223,12 @@ enum ProgressionEngine {
             byDate[session.date] = bucket
         }
         return byDate
-            .map { date, bucket in
-                ExerciseHistoryPoint(
+            .compactMap { date, bucket in
+                // A day whose load was left empty or cleared says nothing about load: it is no 0 kg day.
+                guard let topWeight = bucket.weights.max() else { return nil }
+                return ExerciseHistoryPoint(
                     date: date,
-                    topWeight: bucket.weights.max() ?? 0,
+                    topWeight: topWeight,
                     allTopReps: !bucket.reps.isEmpty && bucket.reps.allSatisfy {
                         guard let reps = $0.reps else { return false }
                         return reps >= exercise.repMax && exercise.repMax > 0

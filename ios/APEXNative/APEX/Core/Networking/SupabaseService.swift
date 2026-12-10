@@ -468,9 +468,9 @@ actor SupabaseService {
         async let profile: [Profile] = client.from("profile").select().limit(1).execute().value
         async let settings: [UserSettings] = client.from("settings").select().limit(1).execute().value
         async let meals: [Meal] = client.from("meals").select().order("sort_order").execute().value
-        async let mealLogs: [MealLog] = client.from("meal_logs").select().execute().value
+        async let mealLogs: [MealLog] = loadOwnedRows(client: client, table: "meal_logs", ownerID: ownerID, orderBy: "date", ascending: false)
         async let supplements: [Supplement] = client.from("supplements").select().order("sort_order").execute().value
-        async let supplementLogs: [SupplementLog] = client.from("supplement_logs").select().execute().value
+        async let supplementLogs: [SupplementLog] = loadOwnedRows(client: client, table: "supplement_logs", ownerID: ownerID, orderBy: "date", ascending: false)
         async let programs: [Program] = loadOwnedRows(client: client, table: "programs", ownerID: ownerID)
         async let programDays: [ProgramDay] = loadOwnedRows(client: client, table: "program_days", ownerID: ownerID, orderBy: "sort_order")
         async let exercises: [Exercise] = loadOwnedRows(client: client, table: "exercises", ownerID: ownerID, orderBy: "sort_order")

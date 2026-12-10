@@ -125,12 +125,14 @@ enum WorkoutReceipt {
             }
         }
         /* Movements count every exercise performed, conditioning included,
-           because the session did contain them even without a load. */
+           because the session did contain them even without a load.
+           One with every set marked not completed was not performed. */
         var names: [String] = []
-        for log in logs where !names.contains(log.exerciseName) { names.append(log.exerciseName) }
+        for log in logs where !log.skipped && !names.contains(log.exerciseName) { names.append(log.exerciseName) }
         return Summary(
             loadedVolumeKG: recorded.liftedVolumeKG ?? 0,
-            workingSets: working.filter { !$0.skipped }.count,
+            // The sets the volume above was read from, so the receipt and Insights count the same ones.
+            workingSets: recorded.sets,
             movements: names.count,
             partialVolume: recorded.missingVolume,
             bodyweightWorkKG: bodyKG != nil && bodyweightReps > 0 ? bodyweightWork : nil,

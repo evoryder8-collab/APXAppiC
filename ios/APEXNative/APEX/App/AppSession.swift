@@ -7576,10 +7576,7 @@ final class AppSession {
             startedAt: run.startedAt
         )
         if healthAlreadyRepresentsRun == false {
-            let importedID = APEXStableID.orbitUUID(
-                userID: operation.ownerID,
-                key: "imported:\(run.id.uuidString.lowercased())"
-            )
+            let importedID = APEXStableID.orbitStandInID(runID: run.id, userID: operation.ownerID)
             let imported = ImportedActivity(
                 id: importedID, userID: operation.ownerID, date: run.localDate,
                 kind: "endurance",

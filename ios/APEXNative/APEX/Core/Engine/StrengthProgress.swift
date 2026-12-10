@@ -161,7 +161,8 @@ enum StrengthProgress {
         let date: String
         let time: Date?
         var totals = LifetimeTotals()
-        var heaviestSet: (kg: Double, reps: Int)?
+        /// The session's working load. Reps are nil when the load was saved with its reps cleared.
+        var heaviestSet: (kg: Double, reps: Int?)?
         var bestSingleKG: Double?
         var pushUp: (addedKG: Double?, position: PushUpLoadGuide.Position)?
         var bodyweightPushUpSets = 0
@@ -187,6 +188,19 @@ enum StrengthProgress {
         }
     }
 
+    /// One session's working load: its heaviest recorded set.
+    struct WorkingLoad: Hashable, Sendable {
+        let sessionID: UUID
+        let date: String
+        let kg: Double
+        let reps: Int?
+    }
+
+    /// The record among working loads: the heaviest, then the most reps at it; the earliest wins an exact tie.
+    static func recordIndex(_ loads: [(kg: Double, reps: Int?)]) -> Int? {
+        loads.indices.max { (loads[$0].kg, loads[$0].reps ?? 0, -$0) < (loads[$1].kg, loads[$1].reps ?? 0, -$1) }
+    }
+
     struct ExerciseHistory: Sendable {
         let key: String
         let name: String
@@ -200,9 +214,19 @@ enum StrengthProgress {
         let lastPerformed: String
         let points: [Point]
 
+        /// Each session's working load, oldest first: the one series the screen and the report read First, Latest,
+        /// Best and Change from. A session logged at 0 kg counts; the series is empty until one carries a load.
+        var workingLoads: [WorkingLoad] {
+            let loads = sessions.compactMap { row in
+                row.heaviestSet.map { WorkingLoad(sessionID: row.sessionID, date: row.date, kg: $0.kg, reps: $0.reps) }
+            }
+            return loads.contains { $0.kg > 0 } ? loads : []
+        }
+
         var loadGain: Double? {
-            guard points.count >= 2, let first = points.first, let last = points.last else { return nil }
-            return round1(last.topWeight - first.topWeight)
+            let loads = workingLoads
+            guard loads.count >= 2, let first = loads.first, let last = loads.last else { return nil }
+            return round1(last.kg - first.kg)
         }
 
         @MainActor
@@ -464,6 +488,11 @@ enum StrengthProgress {
         ExerciseCatalog.all.map { ($0.movementID, $0.unit) }, uniquingKeysWith: { first, _ in first }
     )
 
+    /// One person's finished workouts, a replayed receipt once: the list a workout count reads.
+    static func finishedWorkouts(of ownerID: UUID, in sessions: [WorkoutSession]) -> [WorkoutSession] {
+        withoutReplays(sessions.filter { $0.userID == ownerID && $0.completed })
+    }
+
     /// A client that replays a finished draft saves the same performance again under a new ID.
     /// Two receipts for one programme day that started at the same instant are that one workout.
     static func withoutReplays(_ sessions: [WorkoutSession]) -> [WorkoutSession] {
@@ -503,7 +532,7 @@ enum StrengthProgress {
             return (nameKey(log.exerciseName), id)
         }, uniquingKeysWith: { first, next in first == next ? first : "" }).filter { !$0.value.isEmpty }
 
-        let completed = withoutReplays(sessions.filter { $0.completed && $0.userID == ownerID })
+        let completed = finishedWorkouts(of: ownerID, in: sessions)
         let sessionByID = Dictionary(completed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         struct Group {
             var name: String
@@ -600,13 +629,12 @@ enum StrengthProgress {
                     groups[key]?.sessions[session.id]?.pushUp = (loggedKG, position)
                 }
             }
+            // A load saved with its reps cleared is still that session's working load; only its reps are unknown.
+            let reps = log.reps.flatMap { $0 > 0 ? $0 : nil }
             if recordsExternalWeight,
-               let kg = loggedKG, kg.isFinite, kg >= 0, let reps = log.reps, reps > 0 {
-                if let previous = groups[key]?.sessions[session.id]?.heaviestSet {
-                    if (kg, reps) > (previous.kg, previous.reps) {
-                        groups[key]?.sessions[session.id]?.heaviestSet = (kg, reps)
-                    }
-                } else {
+               let kg = loggedKG, kg.isFinite, kg >= 0, reps != nil || (hasLoad && log.reps == nil) {
+                let previous = groups[key]?.sessions[session.id]?.heaviestSet
+                if previous.map({ (kg, reps ?? 0) > ($0.kg, $0.reps ?? 0) }) ?? true {
                     groups[key]?.sessions[session.id]?.heaviestSet = (kg, reps)
                 }
                 if reps == 1, kg > 0 {

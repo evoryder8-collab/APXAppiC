@@ -14,6 +14,9 @@ struct NutritionReport: Sendable, Equatable {
         let overDays: Int
         /// Days that count toward the score. Eating more protein than the target is never a miss.
         var metDays: Int { kind == .protein ? onTargetDays + overDays : onTargetDays }
+        /// Days that recorded this value and were judged: what `metDays` is out of. A day logged with calories only has no protein to judge.
+        var judgedDays: Int { onTargetDays + underDays + overDays }
+        var rate: Double { judgedDays > 0 ? Double(metDays) / Double(judgedDays) : 0 }
     }
 
     enum Focus: Sendable, Equatable { case proteinLow, caloriesLow, caloriesHigh, loggingGaps }
@@ -48,7 +51,8 @@ struct NutritionReport: Sendable, Equatable {
 
     let from: String
     let to: String
-    /// Calendar days from the first nutrition, water or creatine entry in the range to its end.
+    /// Calendar days from the person's first nutrition, water or creatine entry to the range's end:
+    /// the whole range when they were already logging before it.
     let periodDays: Int
     /// Fully logged days; every average, day count and the score are based on these.
     let loggedDays: Int
@@ -146,6 +150,7 @@ struct NutritionReport: Sendable, Equatable {
         var onTarget: [Kind: Int] = [:]
         var under: [Kind: Int] = [:]
         var over: [Kind: Int] = [:]
+        var targetSums: [Kind: Double] = [:]
         let settings = data.settings?.userID == ownerID ? data.settings : nil
         let expectedMeals = FitnessBrainService.mealRhythmHistory(from: settings?.addons).compactMapValues { $0.expectedMeals }
         // A day keeps the targets it had, the ones the Avatar grades it against.
@@ -189,6 +194,7 @@ struct NutritionReport: Sendable, Equatable {
                 sums[kind, default: 0] += value
                 recorded[kind, default: 0] += 1
                 guard let target = dayTargets?[kind], target > 0, let band = bands[kind] else { continue }
+                targetSums[kind, default: 0] += target
                 let ratio = value / target
                 if ratio < band.lowerBound - bandTolerance {
                     under[kind, default: 0] += 1
@@ -206,26 +212,32 @@ struct NutritionReport: Sendable, Equatable {
         let creatine = creatine(ownerID: ownerID, data: data, days: days, today: today)
         guard loggedDays > 0 || partialDays > 0 || drinkML > 0 || creatine != nil else { return nil }
         // The period starts when the person started logging, not at an earlier training import.
-        let started = [firstEvidence, creatine?.firstDay].compactMap { $0 }.min() ?? dates.lowerBound
+        // Someone already logging before the range gets no head start: days before their first entry in it are gaps.
+        let started = loggedBefore(dates.lowerBound, ownerID: ownerID, data: data) ? dates.lowerBound
+            : [firstEvidence, creatine?.firstDay].compactMap { $0 }.min() ?? dates.lowerBound
         let periodDays = days.filter { $0 >= started }.count
 
         let macros = Kind.allCases.map { kind in
-            Macro(
+            let judged = (onTarget[kind] ?? 0) + (under[kind] ?? 0) + (over[kind] ?? 0)
+            return Macro(
                 kind: kind,
                 average: (recorded[kind] ?? 0) > 0 ? sums[kind, default: 0] / Double(recorded[kind] ?? 1) : 0,
-                target: targets?[kind],
+                // The average of the targets the days were judged against, so it belongs beside their count.
+                target: judged > 0 ? targetSums[kind, default: 0] / Double(judged) : targets?[kind],
                 onTargetDays: onTarget[kind] ?? 0,
                 underDays: under[kind] ?? 0,
                 overDays: over[kind] ?? 0
             )
         }
-        let rate = { (kind: Kind) -> Double in
-            guard loggedDays > 0, let macro = macros.first(where: { $0.kind == kind }) else { return 0 }
-            return Double(macro.metDays) / Double(loggedDays)
-        }
+        let rate = { (kind: Kind) -> Double in macros.first { $0.kind == kind }?.rate ?? 0 }
 
+        // A value earns its full weight only after a week of its own days: one good day beside six without it is no perfect record.
+        let earned = { (kind: Kind) -> Double in
+            guard let macro = macros.first(where: { $0.kind == kind }) else { return 0 }
+            return Double(macro.metDays) / Double(max(macro.judgedDays, minimumScoredDays))
+        }
         let score: Int? = targets != nil && loggedDays >= minimumScoredDays
-            ? Int((100 * scoreWeights.reduce(0) { $0 + $1.value * rate($1.key) }).rounded())
+            ? Int((100 * scoreWeights.reduce(0) { $0 + $1.value * earned($1.key) }).rounded())
             : nil
 
         return NutritionReport(
@@ -277,15 +289,15 @@ struct NutritionReport: Sendable, Equatable {
 
     /// Daily creatine, keyed on the day a check-off belongs to, so a past day ticked later still counts.
     private static func creatine(ownerID: UUID, data: DashboardData, days: [String], today: String?) -> Creatine? {
-        let ids = Set(data.supplements.filter {
-            $0.userID == ownerID && !$0.trainingDaysOnly && SupplementCatalogue.isCreatine($0.name)
-        }.map(\.id))
+        let stack = SupplementCatalogue.dailyCreatine(ownerID: ownerID, in: data.supplements)
         let inRange = Set(days)
-        let taken = Set(data.supplementLogs.filter {
-            $0.userID == ownerID && ids.contains($0.supplementID) && inRange.contains($0.date)
-        }.map(\.date))
-        guard let first = taken.min() else { return nil }
-        var tracked = days.filter { $0 >= first }
+        let everTaken = data.supplementLogs.filter { $0.userID == ownerID && stack.ids.contains($0.supplementID) }.map(\.date)
+        let taken = Set(everTaken.filter(inRange.contains))
+        guard !taken.isEmpty, let began = everTaken.min(), let lastTaken = everTaken.max(), let rangeStart = days.first else { return nil }
+        // Counted from the first check-off ever, or from the range's first day when the habit began before it.
+        let first = max(began, rangeStart)
+        // Once creatine has left the stack, the days after its last check-off are not misses.
+        var tracked = days.filter { $0 >= first && (stack.inStack || $0 <= lastTaken) }
         // Today can still be ticked, so while it is open it is not a miss: not for the streak, the score or the day count.
         // A range that ended before today has no open day.
         if let last = tracked.last, last == today, !taken.contains(last) { tracked.removeLast() }
@@ -313,14 +325,23 @@ struct NutritionReport: Sendable, Equatable {
         if loggedDays > 0, let protein = macros.first(where: { $0.kind == .protein }),
            let calories = macros.first(where: { $0.kind == .calories }),
            protein.target != nil {
-            let proteinRate = Double(protein.metDays) / Double(loggedDays)
-            let caloriesRate = Double(calories.metDays) / Double(loggedDays)
             // Only when the average is short too, so the card never contradicts the ring above it.
-            if proteinRate < 0.7, protein.average < (protein.target ?? 0) { result.append(.proteinLow) }
-            if caloriesRate < 0.7 { result.append(calories.underDays > calories.overDays ? .caloriesLow : .caloriesHigh) }
+            if protein.rate < 0.7, protein.average < (protein.target ?? 0) { result.append(.proteinLow) }
+            if calories.rate < 0.7 { result.append(calories.underDays > calories.overDays ? .caloriesLow : .caloriesHigh) }
         }
         if Double(loggedDays) < 0.6 * Double(periodDays) { result.append(.loggingGaps) }
         return Array(result.prefix(2))
+    }
+
+    /// Whether the person logged food, a drink or creatine on any day before the range.
+    private static func loggedBefore(_ start: String, ownerID: UUID, data: DashboardData) -> Bool {
+        if data.loggedMeals.contains(where: { $0.userID == ownerID && $0.localDate < start && $0.totalKcal > 0 })
+            || data.dailyLogs.contains(where: { $0.userID == ownerID && $0.date < start && (($0.kcal ?? 0) > 0 || $0.waterL > 0) })
+            || (data.hydrationEvents ?? []).contains(where: {
+                $0.userID == ownerID && $0.localDate < start && $0.kind != .food && $0.amountML > 0
+            }) { return true }
+        let creatine = SupplementCatalogue.dailyCreatine(ownerID: ownerID, in: data.supplements).ids
+        return data.supplementLogs.contains { $0.userID == ownerID && $0.date < start && creatine.contains($0.supplementID) }
     }
 
     /// Same fallback as the Nutrition screen: logged meals win, the daily log fills in otherwise.

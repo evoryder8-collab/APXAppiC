@@ -462,4 +462,45 @@ final class StrengthProgressParityTests: XCTestCase {
         XCTAssertTrue(avatar.contains(#"$0.addons["joint_checkins"] = .array(StrengthProgress.checkinRows("#))
         XCTAssertFalse(avatar.contains(#"addons["avatar_joint_check"] ="#), "nothing reads a check-in saved there")
     }
+
+    private func loadHistory(_ name: String, _ movement: String, _ sets: [(date: String, kg: Double?, reps: Int?)]) throws -> StrengthProgress.ExerciseHistory {
+        let owner = UUID()
+        var sessions: [WorkoutSession] = [], logs: [WorkoutLog] = []
+        for set in sets {
+            let session = WorkoutSession(id: UUID(), userID: owner, date: set.date, programDayID: UUID(), isLite: false,
+                                         isDeload: false, isEventRecovery: false, completed: true, qualityScore: 1,
+                                         startedAt: nil, completedAt: nil, notes: "")
+            sessions.append(session)
+            logs.append(WorkoutLog(id: UUID(), userID: owner, sessionID: session.id, exerciseID: nil, exerciseName: name,
+                                   setNumber: 1, weightKG: set.kg, reps: set.reps, rir: nil, movementID: movement,
+                                   skipped: false, overrideFlag: false, createdAt: ""))
+        }
+        return try XCTUnwrap(StrengthProgress.exerciseHistory(ownerID: owner, sessions: sessions, logs: logs).first)
+    }
+
+    func testALoadSavedWithoutRepsIsThatSessionsWorkingLoadForTheChartAndTheWorkingLeg() throws {
+        let squat = try loadHistory("Bulgarian Split Squat", "bulgarian_split_squat",
+                                    [("2026-11-03", 20, 8), ("2026-11-10", 25, nil)])
+        // A recorded load stays on the chart when its reps were cleared: the load is known, the reps are not.
+        XCTAssertEqual(squat.points.map(\.topWeight), [20, 25])
+        // The working-leg panel reads the heaviest set, so it has to hold that load too.
+        XCTAssertEqual(squat.sessions.map { $0.heaviestSet?.kg }, [20, 25])
+        XCTAssertNil(squat.sessions.last?.heaviestSet?.reps)
+    }
+
+    func testFirstLatestBestAndChangeComeFromOneSeriesThatCountsAnExplicitZero() throws {
+        let curl = try loadHistory("Dumbbell Curl", "dumbbell_curl",
+                                   [("2026-11-03", 0, 12), ("2026-11-10", 20, 10), ("2026-11-17", 25, 10)])
+        // The report starts this exercise at its 0 kg session, so the change is 25 kg, not 5.
+        XCTAssertEqual(curl.loadGain, 25)
+        XCTAssertEqual(curl.workingLoads.map(\.kg), [0, 20, 25])
+        XCTAssertEqual(StrengthProgress.recordIndex(curl.workingLoads.map { ($0.kg, $0.reps) }), 2)
+        // Equal loads: the most reps win, and the earliest session wins an exact tie.
+        XCTAssertEqual(StrengthProgress.recordIndex([(20, 8), (20, 10), (20, 10), (20, nil)]), 1)
+        // The screen's tiles and chart read that series, not their own.
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let avatar = try String(contentsOf: root.appending(path: "APEX/Features/Avatar/AvatarView.swift"), encoding: .utf8)
+        XCTAssertTrue(avatar.contains("let loads = active.workingLoads"))
+        XCTAssertFalse(avatar.contains("active.points"))
+    }
 }

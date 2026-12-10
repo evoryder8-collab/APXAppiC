@@ -430,7 +430,9 @@ private struct OrbitContextCard: View {
     }
 
     private var strengthCount: Int {
-        session.data.workoutSessions.filter { $0.completed && $0.date >= (Calendar.current.date(byAdding: .day, value: -7, to: .now)?.apexDateKey ?? "") }.count
+        guard let ownerID = session.profile?.userID else { return 0 }
+        let from = Calendar.current.date(byAdding: .day, value: -7, to: .now)?.apexDateKey ?? ""
+        return StrengthProgress.finishedWorkouts(of: ownerID, in: session.data.workoutSessions).filter { $0.date >= from }.count
     }
 
     private func context(_ title: String, _ value: String, _ icon: String) -> some View {

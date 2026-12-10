@@ -299,6 +299,33 @@ extension DailyNudgesTests {
         }
     }
 
+    func testTheCreatineReminderAndTheReportJudgeTheSameStackOnTheSameDays() throws {
+        func creatine(trainingDaysOnly: Bool = false, archived: Bool = false) -> Supplement {
+            Supplement(id: UUID(), userID: Self.owner, name: "Creatine", dose: "5 g", timing: "morning", clockTime: nil,
+                       offsetMinutes: nil, groupLabel: "", trainingDaysOnly: trainingDaysOnly, sortOrder: 0, archived: archived)
+        }
+        // Training days only: the report does not score it, so the reminder has nothing to say either.
+        var restDay = dayData()
+        restDay.supplements = [creatine(trainingDaysOnly: true)]
+        XCTAssertEqual(nudges(restDay), [])
+
+        // Taken thirty days running, then removed from the stack ten days ago.
+        var removed = dayData()
+        let old = creatine(archived: true)
+        let start = FBDate.addDays(Self.day, -39)
+        removed.supplements = [old]
+        removed.supplementLogs = (0..<30).map { index in
+            let date = FBDate.addDays(start, index)
+            return SupplementLog(id: UUID(), userID: Self.owner, date: date, supplementID: old.id, checkedAt: "\(date)T08:00:00Z")
+        }
+        XCTAssertEqual(nudges(removed), [])
+        let report = try XCTUnwrap(NutritionReport.summarize(
+            ownerID: Self.owner, data: removed, dates: start...Self.day, today: Self.day)?.creatine)
+        XCTAssertEqual(report.takenDays, 30)
+        XCTAssertEqual(report.trackedDays, 30, "the days after it left the stack are not misses")
+        XCTAssertEqual(report.score, 100)
+    }
+
     func testTheReminderAndTheAssessmentShareOneProteinLine() {
         for losing in [true, false] {
             for consumed in stride(from: 0.0, through: 160, by: 2.5) {

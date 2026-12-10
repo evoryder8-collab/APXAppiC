@@ -599,7 +599,10 @@ struct AvatarView: View {
     private var workingLines: [String] {
         var lines: [String] = []
         if let strongest { lines.append(language.format("%@ is your strongest current signal at %d.", language.text(strongest.name), Int(strongest.value.rounded()))) }
-        let completed = session.data.workoutSessions.filter { $0.completed && isWithinDays($0.date, days: 14) }.count
+        let completed = session.accountOperationLease().map { account in
+            StrengthProgress.finishedWorkouts(of: account.ownerID, in: session.data.workoutSessions)
+                .filter { isWithinDays($0.date, days: 14) }.count
+        } ?? 0
         if completed > 0 { lines.append(language.format("%d planned sessions completed in the last 14 days.", completed)) }
         if let upper = snapshot?.strengthUpper, let lower = snapshot?.strengthLower {
             let leading = upper >= lower ? "Upper-body strength" : "Lower-body strength"
@@ -811,9 +814,13 @@ enum AvatarIndex {
     /// A young account has no snapshot a full window back, so it is measured from its first day.
     static func comparison(in snapshots: [RPGSnapshot], window: Int) -> (snapshot: RPGSnapshot, days: Int)? {
         guard let latest = snapshots.last, let first = snapshots.first, first.date < latest.date else { return nil }
-        let cutoff = FBDate.addDays(latest.date, -window)
-        if let earlier = snapshots.last(where: { $0.date <= cutoff }) { return (earlier, window) }
+        if let earlier = baseline(in: snapshots, onOrBefore: FBDate.addDays(latest.date, -window)) { return (earlier, window) }
         return (first, FBDate.daysBetween(first.date, latest.date))
+    }
+
+    /// The last snapshot on or before a day, oldest first: where the screen and the report both start a change.
+    static func baseline(in snapshots: [RPGSnapshot], onOrBefore cutoff: String) -> RPGSnapshot? {
+        snapshots.last { $0.date <= cutoff }
     }
 
     /// The strongest and the limiting signal, or nil while every signal prints the same number.
@@ -1057,7 +1064,7 @@ private struct StrengthHistoryCard: View {
 
     var body: some View {
         let visible = families.filter { regionFilter == nil || $0.region == regionFilter }
-        let loaded = families.flatMap(\.variants).filter { !$0.points.isEmpty }
+        let loaded = families.flatMap(\.variants).filter { !$0.workingLoads.isEmpty }
         let active = loaded.first { $0.key == selectedExercise } ?? loaded.first
         GlassCard(radius: 32, padding: 20) {
             VStack(alignment: .leading, spacing: 15) {
@@ -1083,12 +1090,14 @@ private struct StrengthHistoryCard: View {
                     }
                     .pickerStyle(.menu).tint(APEXColor.ink)
                     .accessibilityIdentifier("avatar.load-picker")
+                    let loads = active.workingLoads
                     HStack(spacing: 10) {
-                        historyMetric("First load", formattedLoad(active.points.first?.topWeight))
-                        historyMetric("Latest load", formattedLoad(active.points.last?.topWeight))
-                        historyMetric("Best working load", formattedLoad(active.points.map(\.topWeight).max()))
+                        historyMetric("First load", formattedLoad(loads.first?.kg))
+                        historyMetric("Latest load", formattedLoad(loads.last?.kg))
+                        historyMetric("Best working load", formattedLoad(
+                            StrengthProgress.recordIndex(loads.map { ($0.kg, $0.reps) }).map { loads[$0].kg }))
                     }
-                    loadChart(active.points)
+                    loadChart(loads)
                 } else {
                     Text(language.text("Record a working load in a completed workout to see your progress."))
                         .font(APEXFont.body(13, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
@@ -1156,25 +1165,25 @@ private struct StrengthHistoryCard: View {
     }
 
     @ViewBuilder
-    private func loadChart(_ points: [StrengthProgress.Point]) -> some View {
+    private func loadChart(_ points: [StrengthProgress.WorkingLoad]) -> some View {
         if let first = points.first, let last = points.last,
            let axis = WorkoutChartCalendar(from: first.date, to: last.date, intervals: 3) {
             Chart(points, id: \.sessionID) { point in
                 if let date = APEXDateMath.date(from: point.date) {
                     AreaMark(x: .value("Date", axis.position(date)),
-                             y: .value(loadAxisTitle, unit.value(fromKilograms: point.topWeight)))
+                             y: .value(loadAxisTitle, unit.value(fromKilograms: point.kg)))
                         .foregroundStyle(LinearGradient(colors: [APEXColor.violet.opacity(0.22), .clear],
                                                         startPoint: .top, endPoint: .bottom))
                     LineMark(x: .value("Date", axis.position(date)),
-                             y: .value(loadAxisTitle, unit.value(fromKilograms: point.topWeight)))
+                             y: .value(loadAxisTitle, unit.value(fromKilograms: point.kg)))
                         .lineStyle(StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
                         .foregroundStyle(APEXColor.violet)
                     PointMark(x: .value("Date", axis.position(date)),
-                              y: .value(loadAxisTitle, unit.value(fromKilograms: point.topWeight)))
+                              y: .value(loadAxisTitle, unit.value(fromKilograms: point.kg)))
                         .symbolSize(point.sessionID == last.sessionID ? 42 : 16)
                         .foregroundStyle(APEXColor.violet)
                         .accessibilityLabel(point.date)
-                        .accessibilityValue(formattedLoad(point.topWeight))
+                        .accessibilityValue(formattedLoad(point.kg))
                 }
             }
             .chartXScale(domain: 0...1)

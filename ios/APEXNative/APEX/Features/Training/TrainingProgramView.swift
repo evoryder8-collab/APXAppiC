@@ -289,7 +289,7 @@ struct TrainingProgramView: View {
         let markdown = ExportReport.build(
             session.data,
             slug: slug,
-            from: APEXDateMath.adding(days: -90, to: today),
+            from: ExportReport.lastNinetyDays(through: today).lowerBound,
             to: today
         )
         guard let url = try? ExportReport.writeTemporaryFile(

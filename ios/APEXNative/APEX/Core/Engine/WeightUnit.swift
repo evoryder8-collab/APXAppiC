@@ -21,12 +21,17 @@ enum WeightUnit: String, Sendable, CaseIterable {
         self == .pounds ? value / Self.poundsPerKilogram : value
     }
 
+    /// The figure every surface prints: whole pounds, kilograms as they are.
+    func shownValue(fromKilograms kilograms: Double) -> Double {
+        self == .pounds ? value(fromKilograms: kilograms).rounded() : kilograms
+    }
+
     /// A weight with its unit, rounded the way a person would say it.
     ///
     /// Pounds get no decimal: nobody weighs themselves to a tenth of a pound,
     /// and the extra digit only makes the number look busier than it is.
     func format(kilograms: Double) -> String {
-        let converted = value(fromKilograms: kilograms)
+        let converted = shownValue(fromKilograms: kilograms)
         return self == .pounds
             ? "\(Int(converted.rounded())) \(suffix)"
             : (converted == converted.rounded()

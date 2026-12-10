@@ -104,7 +104,7 @@ struct TrainingProfile90: Sendable {
         let days = APEXDateMath.calendarDaysBetween(from: from, to: to) + 1
         let split = APEXDateMath.adding(days: days / 2, to: from)
         let window = from...to
-        let sessions = StrengthProgress.withoutReplays(data.workoutSessions.filter { $0.userID == ownerID && $0.completed })
+        let sessions = StrengthProgress.finishedWorkouts(of: ownerID, in: data.workoutSessions)
         let byID = Dictionary(sessions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let units = Dictionary(data.exercises.filter { $0.userID == ownerID }.map { ($0.id, $0.repUnit) },
                                uniquingKeysWith: { first, _ in first })
@@ -165,17 +165,24 @@ struct TrainingProfile90: Sendable {
             .sorted { $0.apexWorkoutSessionID != nil && $1.apexWorkoutSessionID == nil }
         var importedIDs = Set<UUID>()
         var importedRuns: [String: [Date]] = [:]
-        let sessionsByDate = Dictionary(grouping: sessions, by: \.date)
+        let sessionsByDay = WearableWorkoutLinking.sessionsByRecordingDay(sessions)
+        // A receipt filed before the window can still own a recording dated inside it; its kinds were not gathered above.
+        func kinds(of session: WorkoutSession) -> Set<Mode> {
+            window.contains(session.date) ? modes[.session(session.id)] ?? []
+                : Self.modes(of: data.workoutLogs.filter { $0.userID == ownerID && $0.sessionID == session.id })
+        }
+        let orbitRuns = data.orbitRuns.filter { $0.userID == ownerID && $0.status == "completed" }
+        let standIns = orbitStandIns(of: orbitRuns, ownerID: ownerID)
         for row in visible {
             let identity = row.healthKitWorkoutID ?? row.id
             let linked = row.apexWorkoutSessionID.flatMap { byID[$0] }
-                ?? (row.apexWorkoutSessionID == nil ? sessionsByDate[row.date]?.first {
-                    recordsSameWorkout(row, as: $0, modes: modes[.session($0.id)] ?? [])
+                ?? (row.apexWorkoutSessionID == nil ? sessionsByDay[row.date]?.first {
+                    recordsSameWorkout(row, as: $0, modes: kinds(of: $0))
                 } : nil)
             guard !hidden.contains(identity), row.durationMinutes > 0, let activity = activityType(row),
                   row.apexWorkoutSessionID == nil || linked != nil, window.contains(linked?.date ?? row.date),
                   importedIDs.insert(identity).inserted else { continue }
-            let id = linked.map { Receipt.session($0.id) } ?? .external(identity)
+            let id = linked.map { Receipt.session($0.id) } ?? standIns[row.id].map { .orbit($0.id) } ?? .external(identity)
             modes[id, default: []].insert(activity.mode)
             if activity.running {
                 runs.insert(id)
@@ -186,12 +193,17 @@ struct TrainingProfile90: Sendable {
         }
 
         var orbitKeys = Set<String>()
-        for run in data.orbitRuns where run.userID == ownerID && run.status == "completed" && window.contains(run.localDate) {
+        for run in orbitRuns where window.contains(run.localDate) {
             guard let distance = run.metrics["distance_m"]?.numberValue, distance.isFinite, distance > 0,
                   let start = ExternalWorkoutImport.parseTimestamp(run.startedAt),
                   let end = ExternalWorkoutImport.parseTimestamp(run.endedAt), end > start,
-                  orbitKeys.insert(run.clientIdempotencyKey.isEmpty ? run.id.uuidString : run.clientIdempotencyKey).inserted,
-                  !(importedRuns[run.localDate] ?? []).contains(where: { abs($0.timeIntervalSince(start)) <= 120 }) else { continue }
+                  orbitKeys.insert(run.clientIdempotencyKey.isEmpty ? run.id.uuidString : run.clientIdempotencyKey).inserted
+            else { continue }
+            // The Watch recorded this run as well: that recording is the workout, so the run and its stand-in add nothing.
+            if recorded(run, among: importedRuns) {
+                modes[.orbit(run.id)] = nil
+                continue
+            }
             runs.insert(.orbit(run.id))
             modes[.orbit(run.id), default: []].insert(.cardio)
         }
@@ -204,6 +216,35 @@ struct TrainingProfile90: Sendable {
                     muscleGrowthGoal: data.settings?.userID == ownerID && NutritionGoalPolicy.context(from: data.settings)?.trainingGoal == "muscle")
     }
 
+    /// Every finished Orbit run's stand-in row among the imports, by the row's id. The run is saved beside such a row so
+    /// that Workout insights and the Avatar see it; the iPhone and the website name the row differently.
+    static func orbitStandIns(of runs: [OrbitRunRecord], ownerID: UUID) -> [UUID: OrbitRunRecord] {
+        runs.reduce(into: [:]) { rows, run in
+            guard run.userID == ownerID, run.status == "completed" else { return }
+            rows[APEXStableID.orbitStandInID(runID: run.id, userID: ownerID)] = run
+            rows[APEXStableID.scopedUUID(namespace: "imported-activity:orbit:" + run.id.uuidString.lowercased(),
+                                         date: run.localDate, userID: ownerID)] = run
+        }
+    }
+
+    /// A running recording that began within two minutes of an Orbit run, on its day, is that run: the recording is the workout.
+    static func recorded(_ run: OrbitRunRecord, among runningStarts: [String: [Date]]) -> Bool {
+        guard let start = ExternalWorkoutImport.parseTimestamp(run.startedAt) else { return false }
+        return (runningStarts[run.localDate] ?? []).contains { abs($0.timeIntervalSince(start)) <= 120 }
+    }
+
+    /// One person's imports without the stand-in of any Orbit run the Watch recorded as well, so the run is one workout.
+    static func withoutRecordedRuns(_ imports: [ImportedActivity], standIns: [UUID: OrbitRunRecord]) -> [ImportedActivity] {
+        guard !standIns.isEmpty else { return imports }
+        let runningStarts = imports.reduce(into: [String: [Date]]()) { starts, row in
+            guard row.hiddenAt == nil, row.durationMinutes > 0, activityType(row)?.running == true,
+                  !ExternalWorkoutImport.isAPEXBundleIdentifier(row.sourceBundleIdentifier ?? ""),
+                  let start = ExternalWorkoutImport.parseTimestamp(row.startedAt) else { return }
+            starts[row.date, default: []].append(start)
+        }
+        return imports.filter { row in standIns[row.id].map { !recorded($0, among: runningStarts) } ?? true }
+    }
+
     /// The kinds of training a receipt's performed sets contain.
     static func modes(of logs: [WorkoutLog]) -> Set<Mode> {
         Set(logs.compactMap { log -> Mode? in
@@ -212,15 +253,17 @@ struct TrainingProfile90: Sendable {
             switch MovementTiming.movement(named: log.exerciseName, movementID: log.movementID)?.entityType {
             case "cardio_modality", "conditioning_complex": return .cardio
             case "yoga_pose", "mobility_drill", "balance_drill": return .mobility
+            case "resistance_isometric": return .resistance
             default: return (log.reps ?? 0) > 0 || (log.weightKG ?? 0) > 0 ? .resistance : nil
             }
         })
     }
 
-    /// An unlinked Watch recording describes an app receipt when it happened on the same day, covers at least
-    /// half of the shorter of the two, and records a kind of training the receipt itself contains.
+    /// An unlinked Watch recording describes an app receipt when it is dated a day the receipt was filed or done on,
+    /// covers at least half of the shorter of the two, and records a kind of training the receipt itself contains.
     static func recordsSameWorkout(_ row: ImportedActivity, as session: WorkoutSession, modes: Set<Mode>) -> Bool {
-        guard row.date == session.date, let mode = activityType(row)?.mode, modes.contains(mode),
+        guard WearableWorkoutLinking.recordingDays(of: session).contains(row.date),
+              let mode = activityType(row)?.mode, modes.contains(mode),
               let start = ExternalWorkoutImport.parseTimestamp(row.startedAt),
               let end = ExternalWorkoutImport.parseTimestamp(row.endedAt),
               let sessionStart = ExternalWorkoutImport.parseTimestamp(session.startedAt),

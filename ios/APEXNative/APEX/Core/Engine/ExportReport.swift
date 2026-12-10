@@ -11,6 +11,11 @@ import Foundation
  * omitted rather than half-written.
  */
 enum ExportReport {
+    /// The range the Training screen exports: the last ninety days, today included.
+    static func lastNinetyDays(through today: String) -> ClosedRange<String> {
+        APEXDateMath.adding(days: -89, to: today)...today
+    }
+
     static func build(
         _ data: DashboardData,
         slug: String,
@@ -36,7 +41,8 @@ enum ExportReport {
         lines.append("")
 
         lines.append("## Calendar overview")
-        let sessions = data.workoutSessions
+        // A replayed receipt is the same workout saved twice; it is listed once, as every count reads it.
+        let sessions = StrengthProgress.withoutReplays(data.workoutSessions)
             .filter { $0.date >= from && $0.date <= to }
             .sorted { $0.date < $1.date }
         let deloads = Set((data.deloadMarks ?? []).map(\.date))
@@ -82,11 +88,15 @@ enum ExportReport {
                 if log.skipped {
                     lines.append("  - Set \(log.setNumber): skipped")
                 } else {
-                    var bits = [log.weightKG.map { "\(number($0)) kg" } ?? "bodyweight"]
+                    // A blank load is bodyweight only on a bodyweight movement; elsewhere it is unknown and stays unsaid.
+                    let bodyweight = ExerciseLogging.descriptor(movementNamed: name, movementID: log.movementID).kind == .bodyweight
+                        && !(name + " " + (log.movementID ?? "")).lowercased().contains("weighted")
+                    var bits = [log.weightKG.map { "\(number($0)) kg" } ?? (bodyweight ? "bodyweight" : nil)].compactMap { $0 }
+                    if let seconds = log.durationSeconds { bits.append("\(seconds) s") }
                     if let reps = log.reps { bits.append("\(reps) reps") }
                     if let rir = log.rir { bits.append("RIR \(rir)") }
                     if log.overrideFlag { bits.append("guardian override") }
-                    lines.append("  - Set \(log.setNumber): \(bits.joined(separator: ", "))")
+                    lines.append("  - Set \(log.setNumber): \(bits.isEmpty ? "—" : bits.joined(separator: ", "))")
                 }
             }
             lines.append("")

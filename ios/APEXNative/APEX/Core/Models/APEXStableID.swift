@@ -13,6 +13,11 @@ enum APEXStableID {
         return uuid(from: raw)
     }
 
+    /// The imported-activity row the iPhone saves beside an Orbit run so that Workout insights sees the run.
+    static func orbitStandInID(runID: UUID, userID: UUID) -> UUID {
+        orbitUUID(userID: userID, key: "imported:\(runID.uuidString.lowercased())")
+    }
+
     static func orbitUUID(userID: UUID, key: String) -> UUID {
         let input = "apex-orbit:\(userID.uuidString.lowercased()):\(key)"
         let seeds: [UInt32] = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35]

@@ -49,6 +49,8 @@ struct AvatarReport: Transferable {
     var identityStages: [IdentityStage] = []
     var laterBodyweightBySession: [UUID: LaterBodyweight] = [:]
     var nutrition: NutritionReport? = nil
+    /// The last score before the report's range: where a score's change is measured from, as on the screen.
+    var scoreBaseline: RPGSnapshot? = nil
 
     /// The nearest weigh-in after a session that has none on or before it, with its date so the figure stays traceable.
     struct LaterBodyweight {
@@ -133,7 +135,7 @@ struct AvatarReport: Transferable {
 
     static func scoped(ownerID: UUID, data: DashboardData, partialScores: [String: Double],
                        period: AvatarReportPeriod, dates: ClosedRange<String>, today: String) -> Self {
-        let owned = StrengthProgress.withoutReplays(data.workoutSessions.filter { $0.userID == ownerID && $0.completed })
+        let owned = StrengthProgress.finishedWorkouts(of: ownerID, in: data.workoutSessions)
         let sessions = owned.filter { dates.contains($0.date) }
         let ids = Set(sessions.map(\.id))
         let earlier = owned.filter { $0.date < dates.lowerBound }
@@ -173,7 +175,10 @@ struct AvatarReport: Transferable {
                     earlierFirst: first, joinedDate: joined, period: period, reportDates: dates,
                     identityStages: identityStages(ownerID: ownerID, data: data, dates: dates),
                     laterBodyweightBySession: laterWeights,
-                    nutrition: NutritionReport.summarize(ownerID: ownerID, data: data, dates: dates, today: today))
+                    nutrition: NutritionReport.summarize(ownerID: ownerID, data: data, dates: dates, today: today),
+                    scoreBaseline: AvatarIndex.baseline(
+                        in: data.snapshots.filter { $0.userID == ownerID }.sorted { $0.date < $1.date },
+                        onOrBefore: APEXDateMath.adding(days: -1, to: dates.lowerBound)))
     }
 
     private static func bodyweights(in data: DashboardData, owner: UUID, through end: String,
@@ -772,22 +777,16 @@ struct AvatarReport: Transferable {
             let reps: Int?
         }
 
+        /// The working-load series the screen reads too; a chart needs two sessions of it.
         private func chartPoints(_ variant: StrengthProgress.ExerciseHistory) -> [ChartPoint] {
-            let loaded = Dictionary(uniqueKeysWithValues: variant.points.map { ($0.sessionID, $0) })
-            let points: [ChartPoint] = variant.sessions.compactMap { session in
-                guard let date = APEXDateMath.date(from: session.date) else { return nil }
-                let point = loaded[session.sessionID]
-                if let set = session.heaviestSet, set.kg >= (point?.topWeight ?? 0) {
-                    return ChartPoint(date: date, day: session.date, value: set.kg, reps: set.reps)
-                }
-                return point.map { ChartPoint(date: date, day: session.date, value: $0.topWeight, reps: $0.topReps) }
+            let points = variant.workingLoads.compactMap { load in
+                APEXDateMath.date(from: load.date).map { ChartPoint(date: $0, day: load.date, value: load.kg, reps: load.reps) }
             }
-            return points.count >= 2 && points.contains { $0.value > 0 } ? points : []
+            return points.count >= 2 ? points : []
         }
 
-        /// The heaviest load, then the most reps at it; the earliest session wins an exact tie.
         private func bestIndex(_ points: [ChartPoint]) -> Int? {
-            points.indices.max { (points[$0].value, points[$0].reps ?? 0, -$0) < (points[$1].value, points[$1].reps ?? 0, -$1) }
+            StrengthProgress.recordIndex(points.map { ($0.value, $0.reps) })
         }
 
         func drawCharts(_ families: [StrengthProgress.RankedFamily]) {
@@ -805,7 +804,7 @@ struct AvatarReport: Transferable {
             }
 
             // Each exercise owns a page: its chart, records and working-leg or hand-load panel stay together.
-            for (variant, points, change) in charts {
+            for (variant, points, _) in charts {
                 let panel = legPanel(variant)
                 let best = variant.sessions.filter { $0.bestSingleKG != nil }
                     .max { ($0.bestSingleKG ?? 0) < ($1.bestSingleKG ?? 0) }
@@ -815,7 +814,7 @@ struct AvatarReport: Transferable {
                 let hands = handLoadSections(variant)
                 if !points.isEmpty {
                     beginPage("Strength progress")
-                    drawExerciseHeader(variant, change: change)
+                    drawExerciseHeader(variant, change: (points[0].value, points[points.count - 1].value))
                     let reserved = (panel.map { $0.height + 14 } ?? 0) + handLoadHeight(hands) + (single == nil ? 0 : 20) + 84
                     let height = min(280, max(150, bottom - y - reserved))
                     drawChartCard(points, height: height, single: single)
@@ -870,12 +869,13 @@ struct AvatarReport: Transferable {
             return (reps.map { $0 + " × " } ?? "") + weight(point.value)
         }
 
-        private func drawExerciseHeader(_ variant: StrengthProgress.ExerciseHistory, change: Double?) {
+        private func drawExerciseHeader(_ variant: StrengthProgress.ExerciseHistory, change ends: (from: Double, to: Double)?) {
             let headerTop = y
             regionChip(variant.familyRegion)
             var badgeBottom = headerTop
-            if let change {
-                let delta = (change > 0 ? "+" : "") + weight(change)
+            if let ends {
+                let change = units(ends.to) - units(ends.from)
+                let delta = (change > 0 ? "+" : "") + printed(change)
                 let badgeWidth = max(96, measure(delta, size: 21, weight: .heavy, rounded: true) + 34)
                 let badge = CGRect(x: right - badgeWidth, y: headerTop, width: badgeWidth, height: 56)
                 glass(badge, radius: 18, tint: change > 0 ? mint : .white, opacity: change > 0 ? 0.55 : 0.6)
@@ -1144,6 +1144,8 @@ struct AvatarReport: Transferable {
             let estimateKG: Double?
             let atCurrentMass: Bool
             let position: StrengthProgress.PushUpLoadGuide.Position
+            /// Reps at the added load, for the record's tie rule.
+            let reps: Int?
         }
 
         /// One headline estimate per stage, with the reference heights kept to a quiet table beneath.
@@ -1188,7 +1190,8 @@ struct AvatarReport: Transferable {
                 }
                 return HandLoadCard(session: row.sessionID, date: row.date, fromBodyKG: body.map { $0 * guide.bodyweightFraction },
                                     bodyKG: body, addedKG: set.addedKG, estimateKG: kg,
-                                    atCurrentMass: historical == nil && body != nil, position: set.position)
+                                    atCurrentMass: historical == nil && body != nil, position: set.position,
+                                    reps: row.heaviestSet.flatMap { $0.kg == set.addedKG ? $0.reps : nil })
             }
             guard let last = rows.last else { return load }
             func endpoints(_ values: [HandLoadCard]) -> [(String, HandLoadCard)] {
@@ -1208,8 +1211,9 @@ struct AvatarReport: Transferable {
                 var stages = endpoints(rows).compactMap { name, card in
                     card.estimateKG.map { HandLoad.Stage(title: name, card: card, estimate: $0, bodyPart: card.fromBodyKG ?? $0) }
                 }
-                let best = rows.filter { !$0.atCurrentMass && $0.position == .floor && $0.addedKG != nil && $0.estimateKG != nil }
-                    .max { ($0.estimateKG ?? 0) < ($1.estimateKG ?? 0) }
+                // The record is the heaviest added load, as on the chart; a heavier body on another day cannot set one.
+                let dated = rows.filter { !$0.atCurrentMass && $0.position == .floor && $0.addedKG != nil && $0.estimateKG != nil }
+                let best = StrengthProgress.recordIndex(dated.map { ($0.addedKG ?? 0, $0.reps) }).map { dated[$0] }
                 if let best, let estimate = best.estimateKG {
                     if let index = stages.firstIndex(where: { $0.card.session == best.session }) {
                         stages[index].isRecord = true
@@ -1449,34 +1453,29 @@ struct AvatarReport: Transferable {
                 if let kg = report.bodyweightBySession[row.sessionID] { return (kg, nil) }
                 return report.laterBodyweightBySession[row.sessionID].map { ($0.kg, $0.date) }
             }
-            func combined(_ row: StrengthProgress.SessionTotals) -> Double? {
+            func combined(_ row: StrengthProgress.SessionTotals) -> (kg: Double, text: String)? {
                 guard support != .externalOnly, let kg = row.heaviestSet?.kg, let body = body(row) else { return nil }
-                return body.kg + kg
+                return (body.kg + kg, printed(units(body.kg) + units(kg)))
             }
             func entry(_ row: StrengthProgress.SessionTotals) -> LegPanel.Entry {
                 let total = combined(row)
                 let estimate: String? = total.flatMap { all in
                     guard support == .rearFootElevated else { return nil }
-                    let units = report.unit.value(fromKilograms: all * 0.8436)
-                    return "≈ " + number(units.rounded()) + " " + report.unit.suffix
+                    return approximateWeight(all.kg * 0.8436)
                 }
                 let bodyNote = total == nil ? nil : body(row).map { measured in
                     language.text("Bodyweight") + " · " + weight(measured.kg) + (measured.date.map { " · " + language.dateKey($0) } ?? "")
                 }
                 return .init(date: language.dateKey(row.date), load: row.heaviestSet.map { weight($0.kg) } ?? language.text("Not recorded"),
-                             loadKG: row.heaviestSet?.kg, combined: total.map(weight), bodyNote: bodyNote, estimate: estimate,
+                             loadKG: row.heaviestSet?.kg, combined: total?.text, bodyNote: bodyNote, estimate: estimate,
                              recordedReps: row.heaviestSet == nil ? row.totals.recordedReps.map { language.format("%d reps", $0) } : nil)
             }
             // A personal record is the heaviest working load (then most reps); bodyweight changes cannot set one.
-            let peak = eligible.max { lhs, rhs in
-                let a = lhs.heaviestSet.map { ($0.kg, $0.reps) } ?? (0, 0)
-                let b = rhs.heaviestSet.map { ($0.kg, $0.reps) } ?? (0, 0)
-                return a < b
-            }
+            let peak = StrengthProgress.recordIndex(eligible.compactMap(\.heaviestSet)).map { eligible[$0] }
             let record = peak.flatMap { row in
                 row.heaviestSet.map { set in
-                    LegPanel.Record(added: weight(set.kg), combined: combined(row).map(weight),
-                                    performance: language.format("%d reps", set.reps) + " · " + language.dateKey(row.date))
+                    LegPanel.Record(added: weight(set.kg), combined: combined(row)?.text,
+                                    performance: (set.reps.map { language.format("%d reps", $0) + " · " } ?? "") + language.dateKey(row.date))
                 }
             }
             return LegPanel(movement: id, before: entry(earliest), after: entry(latest),
@@ -1533,8 +1532,9 @@ struct AvatarReport: Transferable {
             let arrow = CGRect(x: center.x - 14, y: center.y - 14, width: 28, height: 28)
             glass(arrow, radius: 14, opacity: 0.9)
             centered("→", in: arrow, size: 14, weight: .bold, color: green)
-            if let before = panel.before.loadKG, let after = panel.after.loadKG, after != before {
-                let text = (after > before ? "+" : "") + weight(after - before)
+            if let before = panel.before.loadKG, let after = panel.after.loadKG, units(after) != units(before) {
+                let change = units(after) - units(before)
+                let text = (change > 0 ? "+" : "") + printed(change)
                 let chip = measure(text, size: 8.5, weight: .bold, rounded: true) + 10
                 let frame = CGRect(x: center.x - chip / 2, y: center.y + 17, width: chip, height: 15)
                 glass(frame, radius: 7.5, opacity: 0.9)
@@ -1591,7 +1591,7 @@ struct AvatarReport: Transferable {
                 drawMacroRings(nutrition)
                 y += gap
                 if let calories = nutrition.macros.first(where: { $0.kind == .calories }) {
-                    drawCaloriesBar(calories, loggedDays: nutrition.loggedDays)
+                    drawCaloriesBar(calories)
                     y += gap
                 }
             }
@@ -1703,10 +1703,11 @@ struct AvatarReport: Transferable {
                     centered(language.format("Target %d g", Int(target.rounded())), in: CGRect(x: tile.minX + 10, y: cursor, width: tile.width - 20, height: 13),
                              size: 9.5, weight: .medium, color: muted)
                     cursor += 14
-                    let rate = Double(macro.metDays) / Double(max(1, nutrition.loggedDays))
-                    centered(language.format("On target %d of %d days", macro.metDays, nutrition.loggedDays),
-                             in: CGRect(x: tile.minX + 10, y: cursor, width: tile.width - 20, height: 13),
-                             size: 9.5, weight: .semibold, color: rate >= 0.7 ? green : amberInk)
+                    if macro.judgedDays > 0 {
+                        centered(language.format("On target %d of %d days", macro.metDays, macro.judgedDays),
+                                 in: CGRect(x: tile.minX + 10, y: cursor, width: tile.width - 20, height: 13),
+                                 size: 9.5, weight: .semibold, color: macro.rate >= 0.7 ? green : amberInk)
+                    }
                 }
             }
             y += height
@@ -1760,16 +1761,15 @@ struct AvatarReport: Transferable {
             image.draw(in: canvas)
         }
 
-        private func drawCaloriesBar(_ calories: NutritionReport.Macro, loggedDays: Int) {
+        private func drawCaloriesBar(_ calories: NutritionReport.Macro) {
             let strip = CGRect(x: left, y: y, width: width, height: 50)
             glass(strip, radius: 18, opacity: 0.6)
             let pad: CGFloat = 18
             label(language.text("Calories"), left + pad, y + 8, 150, size: 12.5, weight: .bold)
             let value = number(calories.average.rounded()) + " " + language.text("kcal")
             if let target = calories.target, target > 0 {
-                let rate = Double(calories.metDays) / Double(max(1, loggedDays))
-                label(language.format("On target %d of %d days", calories.metDays, loggedDays), left + pad, y + 27, 150,
-                      size: 9.5, weight: .semibold, color: rate >= 0.7 ? green : amberInk)
+                label(language.format("On target %d of %d days", calories.metDays, calories.judgedDays), left + pad, y + 27, 150,
+                      size: 9.5, weight: .semibold, color: calories.rate >= 0.7 ? green : amberInk)
                 label(value, right - pad - 150, y + 6, 150, size: 17, weight: .bold, alignment: .right, rounded: true)
                 label(language.format("Target %d kcal", Int(target.rounded())), right - pad - 150, y + 28, 150, size: 9.5,
                       weight: .medium, color: muted, alignment: .right)
@@ -1801,7 +1801,7 @@ struct AvatarReport: Transferable {
 
         private func insightCards(_ nutrition: NutritionReport) -> [Insight] {
             let protein = nutrition.macros.first { $0.kind == .protein }
-            let surplus = (protein?.overDays ?? 0) * 2 >= max(1, nutrition.loggedDays)
+            let surplus = (protein?.overDays ?? 0) * 2 >= max(1, protein?.judgedDays ?? 0)
             let strengths = nutrition.strengths.sorted { ($0 == .protein ? 0 : 1) < ($1 == .protein ? 0 : 1) }
             // An earned win leads, then the next gain; whatever is left fills the second card.
             let wins = strengths.map { Insight.strength($0, surplus: $0 == .protein && surplus) }
@@ -2174,13 +2174,16 @@ struct AvatarReport: Transferable {
                     let score = row[keyPath: path]
                     return score.isFinite ? (span > 0 ? (time - start) / span : 0.5, score) : nil
                 }
-                if let first = series.first?.1, let last = series.last?.1, series.count >= 2 {
+                let earlier = report.scoreBaseline.map { $0[keyPath: path] }.flatMap { $0.isFinite ? $0 : nil }
+                if let first = earlier ?? (series.count >= 2 ? series.first?.1 : nil), let last = series.last?.1 {
                     let change = last - first
                     let text = (change > 0 ? "+" : "") + number(change)
                     let chip = measure(text, size: 9.5, weight: .bold, rounded: true) + 14
                     let frame = CGRect(x: x + cardWidth - 16 - chip, y: cardTop + 13, width: chip, height: 18)
                     glass(frame, radius: 9, tint: change > 0 ? mint : .white, opacity: 0.7)
                     centered(text, in: frame, size: 9.5, weight: .bold, color: change > 0 ? green : soft, rounded: true)
+                }
+                if series.count >= 2 {
                     let bounds = CGRect(x: x + 16, y: cardTop + 80, width: cardWidth - 32, height: max(16, cardHeight - 96))
                     let low = series.map(\.1).min() ?? 0, high = series.map(\.1).max() ?? 100
                     let padding = max(2, (high - low) * 0.15)
@@ -2245,9 +2248,11 @@ struct AvatarReport: Transferable {
             return ceil((string as NSString).size(withAttributes: attributes).width)
         }
 
-        func weight(_ kilograms: Double) -> String {
-            number(report.unit.value(fromKilograms: kilograms)) + " " + report.unit.suffix
-        }
+        func weight(_ kilograms: Double) -> String { printed(units(kilograms)) }
+
+        /// A change or a sum is taken from the figures as printed, so whole pounds add up beside their parts.
+        func units(_ kilograms: Double) -> Double { report.unit.shownValue(fromKilograms: kilograms) }
+        func printed(_ units: Double) -> String { number(units) + " " + report.unit.suffix }
 
         func number(_ value: Double) -> String {
             value.formatted(.number.locale(locale).precision(.fractionLength(0...1)))

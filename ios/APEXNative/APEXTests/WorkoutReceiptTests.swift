@@ -1,7 +1,7 @@
 /*
  * The receipt numbers, matching the web's WorkoutStatsSheet:
  *   volume = sum of weight x reps over non-skipped strength sets
- *   working sets = non-skipped strength sets
+ *   working sets = the performed sets Insights counts, conditioning episodes aside
  *   movements = every exercise performed, conditioning included
  */
 import XCTest
@@ -449,6 +449,33 @@ final class WorkoutReceiptTests: XCTestCase {
         try JSONDecoder().decode([String: JSONValue].self, from: XCTUnwrap(operation.payload))
     }
 
+    /// A finished workout whose stored plan is four exercises of three sets, with `recorded` sets of each on the receipt.
+    @MainActor
+    private func plannedReceipt(quality: Double, recorded: [Int]) async throws -> (
+        app: AppSession, store: OfflineStore, owner: UUID, receipt: WorkoutSession, plan: [Exercise],
+        operation: AccountOperationLease, root: URL
+    ) {
+        let fixture = try await queuedReceipt()
+        let plan = (0..<4).map { index in
+            Exercise(id: UUID(), userID: fixture.owner, programDayID: fixture.receipt.programDayID,
+                     name: "Movement \(index + 1)", sets: 3, repMin: 8, repMax: 12, repUnit: "reps", perSide: false,
+                     restSeconds: 60, tempoUp: 1, tempoDown: 2, tempoPause: 0, tempoNote: "", notes: "",
+                     incrementKG: 2.5, isLite: false, optional: false, sortOrder: index)
+        }
+        var receipt = fixture.receipt
+        receipt.qualityScore = quality
+        fixture.app.data.exercises = plan
+        fixture.app.data.workoutSessions = [receipt]
+        fixture.app.data.workoutLogs = zip(plan, recorded).flatMap { exercise, sets in
+            (0..<sets).map { set in
+                WorkoutLog(id: UUID(), userID: fixture.owner, sessionID: receipt.id, exerciseID: exercise.id,
+                           exerciseName: exercise.name, setNumber: set + 1, weightKG: 20, reps: 10, rir: nil,
+                           skipped: false, overrideFlag: false, createdAt: "2026-08-26T09:00:00Z")
+            }
+        }
+        return (fixture.app, fixture.store, fixture.owner, receipt, plan, fixture.operation, fixture.root)
+    }
+
     @MainActor
     func testAClearedValueIsSentAsEmptyAndNotLeftAsItWas() async throws {
         let fixture = try await queuedReceipt()
@@ -680,6 +707,19 @@ final class WorkoutReceiptTests: XCTestCase {
             "ifoperation.insertOnly==true,letclient{tryawaitclient.from(operation.table).upsert(value,onConflict:operation.onConflict,ignoreDuplicates:true).execute()}"))
     }
 
+    func testMealAndSupplementCheckOffsLoadInPagesLikeEveryOtherHistory() throws {
+        let nativeRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let service = compact(try String(
+            contentsOf: nativeRoot.appending(path: "APEX/Core/Networking/SupabaseService.swift"), encoding: .utf8))
+        // One unpaged request stops at the server's row cap, so a long history would lose its oldest check-offs.
+        for table in ["meal_logs", "supplement_logs"] {
+            XCTAssertFalse(service.contains("client.from(\"\(table)\").select().execute()"), table)
+            XCTAssertTrue(service.contains(
+                "loadOwnedRows(client:client,table:\"\(table)\",ownerID:ownerID,orderBy:\"date\",ascending:false)"), table)
+        }
+    }
+
     private func workout(
         id: UUID = UUID(), userID: UUID, date: String = "2026-08-26",
         dayID: UUID, completed: Bool = true, completedAt: String,
@@ -872,6 +912,30 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertEqual(summary.movements, 2, "but it was still performed")
     }
 
+    func testTheReceiptCountsThePerformedSetsAndMovementsThatInsightsCounts() {
+        let owner = UUID()
+        let workout = self.workout(userID: owner, date: "2026-12-09", dayID: UUID(), completedAt: "2026-12-09T09:00:00.000Z")
+        func set(_ name: String, _ number: Int, reps: Int?, skipped: Bool = false, movementID: String? = nil) -> WorkoutLog {
+            WorkoutLog(id: UUID(), userID: owner, sessionID: workout.id, exerciseID: nil, exerciseName: name,
+                       setNumber: number, weightKG: nil, reps: reps, rir: nil, movementID: movementID,
+                       skipped: skipped, overrideFlag: false, createdAt: "2026-12-09T08:30:00.000Z")
+        }
+        // Three push-up sets, the reps of one cleared afterwards: two sets were performed.
+        let pushUps = [1, 2, 3].map { set("Push-Up", $0, reps: $0 == 2 ? nil : 10, movementID: "push_up") }
+        let receipt = WorkoutReceipt.summarize(pushUps)
+        let insights = WorkoutInsights.summarize(ownerID: owner, from: workout.date, to: workout.date, sessions: [workout],
+                                                 logs: pushUps, importedActivities: [])
+        XCTAssertEqual(insights.sets, 2)
+        XCTAssertEqual(receipt.workingSets, insights.sets, "The receipt and Insights count the same sets.")
+
+        // Five movements, every set of one of them marked not completed: four were performed.
+        let names = ["Push-Up", "Squat", "Lunge", "Plank", "Row"]
+        let five = names.flatMap { name in
+            [1, 2].map { set(name, $0, reps: name == "Row" ? nil : 10, skipped: name == "Row") }
+        }
+        XCTAssertEqual(WorkoutReceipt.summarize(five).movements, 4, "A movement nobody did is not a movement of the workout.")
+    }
+
     func testAMissingWeightOrRepCountsAsNothing() {
         let summary = WorkoutReceipt.summarize([
             log("Pull-up", set: 1, weight: nil, reps: 8),
@@ -879,7 +943,7 @@ final class WorkoutReceiptTests: XCTestCase {
         ])
         XCTAssertEqual(summary.loadedVolumeKG, 0, accuracy: 0.0001)
         XCTAssertFalse(summary.hasLoad)
-        XCTAssertEqual(summary.workingSets, 2)
+        XCTAssertEqual(summary.workingSets, 1, "the pull-ups were performed; a plank with no time recorded was not")
     }
 
     func testAddedBodyweightLoadCountsButAssistanceDoesNot() {
