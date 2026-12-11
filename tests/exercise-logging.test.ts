@@ -207,6 +207,21 @@ test('the receipt and Insights count every dumbbell and every side', () => {
   }
 })
 
+test('only a movement that needs dumbbells asks for the weight of one dumbbell', () => {
+  // iPhone testOnlyAMovementThatNeedsDumbbellsAsksForTheWeightOfOneDumbbell
+  for (const name of ['Hammer Curl', 'Dumbbell Curl', 'Goblet Squat', 'Lateral Raise']) {
+    assert.equal(descriptorForExercise({ name }).loadIsPerDumbbell, true, name)
+  }
+  assert.equal(descriptorForExercise({ name: 'Incline-Bench Overhead Press', movement_id: 'dumbbell_overhead_press' }).loadIsPerDumbbell, true,
+    'a plan\'s own name for the exercise is recognised by its movement')
+  for (const name of ['Barbell Bench Press', 'Pull-Up', 'Band Face Pull', 'Plank', 'Jefferson Curl', 'Suitcase Hold']) {
+    assert.equal(descriptorForExercise({ name }).loadIsPerDumbbell, false, name)
+  }
+  const fields = readFileSync(new URL('../src/components/workout/ExerciseFactFields.tsx', import.meta.url), 'utf8')
+  assert.match(fields, /descriptor\.loadIsPerDumbbell \? 'Kg \/ dumbbell'/)
+  assert.match(fields, /descriptor\.loadIsPerDumbbell\s*\? t\('Enter the weight of one dumbbell, not both together\.'\)/)
+})
+
 test('pace is derived from two measured facts and never persisted', () => {
   assert.equal(derivePaceSecondsPerKilometre(5_000, 1_500), 300)
   assert.equal(derivePaceSecondsPerKilometre(0, 1_500), null)

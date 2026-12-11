@@ -35,6 +35,8 @@ export interface ExerciseLoggingDescriptor {
   fields: ExerciseLoggingField[]
   supported: boolean
   movementId: string | null
+  /** The load is what one dumbbell weighs, whether the movement holds one or a pair. */
+  loadIsPerDumbbell: boolean
 }
 
 export interface ExerciseLoggingFacts {
@@ -123,7 +125,7 @@ export function descriptorForExercise(exercise: {
     ?? null
 
   if (resolvedCardio) {
-    return { kind: 'cardio', fields: fieldsFor('cardio', null), supported: true, movementId: resolvedCardio.id }
+    return { kind: 'cardio', fields: fieldsFor('cardio', null), supported: true, movementId: resolvedCardio.id, loadIsPerDumbbell: false }
   }
   const kind = resolvedMovement ? kindForMovement(resolvedMovement) : 'strength'
   return {
@@ -131,6 +133,7 @@ export function descriptorForExercise(exercise: {
     fields: fieldsFor(kind, resolvedMovement),
     supported: kind !== 'circuit',
     movementId: resolvedMovement?.id ?? exercise.movement_id ?? null,
+    loadIsPerDumbbell: resolvedMovement?.equipment.includes('dumbbells') === true,
   }
 }
 

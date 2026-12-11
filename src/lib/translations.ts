@@ -1731,6 +1731,8 @@ const rows: Array<[string, string, string]> = [
   ['YEARS ANNIVERSARY', 'ANI DE FITR MAX', 'ปีแห่ง FITR MAX'],
   ['Volume sums each recorded load × reps. An asterisk marks incomplete records.', 'Volumul însumează greutatea × repetările fiecărei serii. Un asterisc indică date incomplete.', 'น้ำหนักรวมคือผลรวมของน้ำหนัก × จำนวนครั้งในแต่ละเซต เครื่องหมาย * หมายถึงข้อมูลไม่ครบ'],
   ['Each dumbbell and each side counts.', 'Se numără fiecare ganteră și fiecare parte.', 'นับรวมดัมเบลทุกอันและทุกข้าง'],
+  ['Kg / dumbbell', 'Kg / ganteră', 'Kg / ดัมเบล 1 ข้าง'],
+  ['Enter the weight of one dumbbell, not both together.', 'Introdu greutatea unei gantere, nu a ambelor împreună.', 'ใส่น้ำหนักของดัมเบลหนึ่งข้าง ไม่ใช่สองข้างรวมกัน'],
   ['Only recorded workout facts. Linked wearable energy is counted once.', 'Doar date de antrenament înregistrate. Energia dispozitivului asociat este numărată o singură dată.', 'ใช้เฉพาะข้อมูลการฝึกที่บันทึกไว้ พลังงานจากอุปกรณ์ที่เชื่อมโยงจะนับเพียงครั้งเดียว'],
   ['The workout card could not be rendered.', 'Cardul de antrenament nu a putut fi generat.', 'ไม่สามารถสร้างการ์ดการฝึกได้'],
   ['FITR MAX athlete', 'Sportiv FITR MAX', 'นักกีฬา FITR MAX'],

@@ -155,7 +155,7 @@ export function ExerciseFactFields({
             const fact = FACTS[field]
             return <FactNumberInput
               key={field}
-              label={t(fact.label)}
+              label={t(field === 'signedLoad' && descriptor.loadIsPerDumbbell ? 'Kg / dumbbell' : fact.label)}
               value={value[fact.key] as number | null | undefined}
               integer={fact.integer}
               allowNegative={field === 'signedLoad'}
@@ -169,7 +169,9 @@ export function ExerciseFactFields({
       )}
       {descriptor.fields.includes('signedLoad') && (
         <p className="mt-1 text-[9px] font-semibold text-ink-faint">
-          {t('Negative load means supported; zero means bodyweight; positive means added load.')}
+          {descriptor.loadIsPerDumbbell
+            ? t('Enter the weight of one dumbbell, not both together.')
+            : t('Negative load means supported; zero means bodyweight; positive means added load.')}
         </p>
       )}
       {descriptor.fields.includes('completion') && (
