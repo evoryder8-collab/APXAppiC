@@ -67,6 +67,8 @@ import {
   enqueuePendingSyncOperation,
   hasPendingSyncForRecord,
   mergePendingSyncOperations,
+  mergeSettingsAddons,
+  settingsAddonChanges,
   nextPendingSyncOperation,
   normalizeDailyLogIntegers,
   normalizeSyncPayload,
@@ -605,14 +607,25 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         let requestThrew = false
         inFlightOperationId.current = op.id
         try {
-          const result = op.type === 'rpc'
+          /* A settings save carries only the add-on keys this website changed. The rest come from the row as it
+             stands now, so a tab opened earlier cannot write old add-ons back over keys the iPhone saved since. */
+          const stored = op.addon_keys && op.table === 'settings' && op.type === 'upsert' && !Array.isArray(syncPayload)
+            ? await syncClient.from('settings').select('addons').eq('user_id', scope).maybeSingle()
+            : null
+          const sendPayload = stored?.data && !Array.isArray(syncPayload)
+            ? { ...syncPayload, addons: mergeSettingsAddons(
+                (stored.data.addons ?? {}) as Record<string, unknown>,
+                (syncPayload.addons ?? {}) as Record<string, unknown>,
+                op.addon_keys ?? []) }
+            : syncPayload
+          const result = stored?.error ? { error: stored.error } : op.type === 'rpc'
             ? op.rpc_function
               ? await syncClient.rpc(op.rpc_function, op.payload as Record<string, unknown>)
               : { error: { message: 'Queued RPC is missing its function name' } }
             : op.type === 'upsert'
               ? conflictTarget
-                ? await syncClient.from(op.table).upsert(syncPayload, { onConflict: conflictTarget })
-                : await syncClient.from(op.table).upsert(syncPayload)
+                ? await syncClient.from(op.table).upsert(sendPayload, { onConflict: conflictTarget })
+                : await syncClient.from(op.table).upsert(sendPayload)
               : await syncClient
                   .from(op.table)
                   .delete()
@@ -679,6 +692,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       rpc_function?: string
       sync_group?: string
       dedupe_key?: string
+      addon_keys?: string[]
     }) => {
       if (!supabase) return
       const queue = loadQueue(scopeRef.current)
@@ -871,7 +885,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           }
         : cur.profile
       persist({ ...cur, settings, profile })
-      enqueue({ table: 'settings', type: 'upsert', payload: settings, sync_group: options?.syncGroup })
+      enqueue({ table: 'settings', type: 'upsert', payload: settings, sync_group: options?.syncGroup,
+        addon_keys: settingsAddonChanges(cur.settings.addons, settings.addons) })
     },
     [persist, enqueue],
   )

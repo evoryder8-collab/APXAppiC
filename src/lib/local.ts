@@ -86,6 +86,8 @@ export interface SyncOp {
   ts: number
   sync_group?: string
   dedupe_key?: string
+  /* settings: the add-on keys this save changed; absent on a whole-row write */
+  addon_keys?: string[]
 }
 
 export function loadCache(scope = 'local'): AppData | null {

@@ -31,6 +31,30 @@ export interface PendingSyncOperation {
   sync_group?: string
   /** Local-only last-write-wins identity for idempotent observational RPCs. */
   dedupe_key?: string
+  /** Local-only: the settings add-on keys this website changed. The rest are read from the server just before the
+      write, so a tab opened earlier cannot write old add-ons back over keys the iPhone saved since. Absent: whole row. */
+  addon_keys?: string[]
+}
+
+/** The add-on keys whose value differs between two copies, a removed key included. */
+export function settingsAddonChanges(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) =>
+    before[key] !== after[key] && JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+}
+
+/** The server's add-ons with this website's changed keys laid over them: a changed key takes the website's value, or
+    is removed when the website removed it; every other key keeps the server's value. */
+export function mergeSettingsAddons(
+  server: Record<string, unknown>,
+  local: Record<string, unknown>,
+  changed: readonly string[],
+): Record<string, unknown> {
+  const merged = { ...server }
+  for (const key of changed) {
+    if (Object.prototype.hasOwnProperty.call(local, key)) merged[key] = local[key]
+    else delete merged[key]
+  }
+  return merged
 }
 
 export interface DurableSyncOperation extends PendingSyncOperation {
@@ -184,12 +208,18 @@ export function enqueuePendingSyncOperation(
       !latest.sync_group &&
       !operation.sync_group
     ) {
+      // Both saves' changed add-on keys stay changed; a whole-row save keeps the coalesced save whole.
+      const addonKeys = latest.addon_keys && operation.addon_keys
+        ? [...new Set([...latest.addon_keys, ...operation.addon_keys])]
+        : undefined
       next[latestMatchingIndex] = {
         ...latest,
         ...operation,
         sync_group: operation.sync_group,
+        addon_keys: addonKeys,
         ts: options.ts,
       }
+      if (!addonKeys) delete next[latestMatchingIndex].addon_keys
       return next
     }
   }

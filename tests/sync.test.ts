@@ -17,7 +17,10 @@ import {
   syncOperationKeys,
   upsertConflictTarget,
   isUnsendableUpsertBatch,
+  mergeSettingsAddons,
+  settingsAddonChanges,
 } from '../src/lib/sync.ts'
+import { readFileSync } from 'node:fs'
 
 test('a newer edit never replaces the operation currently in flight', () => {
   const queued = [
@@ -359,4 +362,43 @@ test('a queued batch that names one row twice is discarded, not re-sent or trimm
   assert.equal(isUnsendableUpsertBatch({ table: 'exercises', type: 'upsert', payload: [row, { id: 'exercise-2' }] }), false)
   assert.equal(isUnsendableUpsertBatch({ table: 'exercises', type: 'upsert', payload: row }), false)
   assert.equal(isUnsendableUpsertBatch({ table: 'exercises', type: 'delete', payload: [row, row] }), false)
+})
+
+test('a settings save from a stale tab keeps every add-on key the website did not change', () => {
+  // The tab loaded before the iPhone separated a recording, kept a goal history and switched units.
+  const separation = { 'hk-1': ['workout-1'] }
+  const history = [{ until: '2026-12-01', goals: { targets: { kcal: 2100 } } }]
+  const cached = { water_goal_ml: 2500, units: 'metric', reminder: { at: '08:00' }, retired: true }
+  const edited = { ...cached, water_goal_ml: 3000, reminder: { at: '09:00' } }
+  delete (edited as Record<string, unknown>).retired
+  const server = { water_goal_ml: 2500, units: 'imperial', reminder: { at: '08:00' }, retired: true,
+    separated_watch_recordings: separation, score_goal_history: history }
+  const changed = settingsAddonChanges(cached, edited)
+  assert.deepEqual([...changed].sort(), ['reminder', 'retired', 'water_goal_ml'])
+  assert.deepEqual(mergeSettingsAddons(server, edited, changed), {
+    water_goal_ml: 3000, units: 'imperial', reminder: { at: '09:00' },
+    separated_watch_recordings: separation, score_goal_history: history,
+  })
+  // A save that changes no add-on leaves the server's add-ons as they are.
+  assert.deepEqual(settingsAddonChanges(cached, { ...cached }), [])
+  assert.deepEqual(mergeSettingsAddons(server, cached, []), server)
+})
+
+test('coalesced settings saves keep the add-on keys of each, and a whole-row save stays whole', () => {
+  const first = enqueuePendingSyncOperation([],
+    { table: 'settings', type: 'upsert', payload: { user_id: 'u', addons: { a: 1 } }, addon_keys: ['a'] },
+    { id: 'first', ts: 1 })
+  const both = enqueuePendingSyncOperation(first,
+    { table: 'settings', type: 'upsert', payload: { user_id: 'u', addons: { a: 1, b: 2 } }, addon_keys: ['b'] },
+    { id: 'second', ts: 2 })
+  assert.equal(both.length, 1)
+  assert.deepEqual([...both[0].addon_keys!].sort(), ['a', 'b'])
+  const whole = enqueuePendingSyncOperation(first,
+    { table: 'settings', type: 'upsert', payload: { user_id: 'u', addons: { a: 2 } } },
+    { id: 'third', ts: 3 })
+  assert.equal(whole[0].addon_keys, undefined)
+  // The store marks each settings save with its changed keys and merges them over the server's add-ons before writing.
+  const store = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
+  assert.match(store, /addon_keys: settingsAddonChanges\(cur\.settings\.addons, settings\.addons\)/)
+  assert.match(store, /mergeSettingsAddons\(/)
 })
