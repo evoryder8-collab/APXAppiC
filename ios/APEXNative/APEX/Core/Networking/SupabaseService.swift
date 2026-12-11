@@ -381,6 +381,17 @@ actor SupabaseService {
         return try await client.from("profile").select().eq("user_id", value: ownerID).single().execute().value
     }
 
+    /// Records the day this account's current Avatar rules start, in a write of its own column only.
+    /// The server keeps the earliest day any client wrote and returns it.
+    func recordAvatarRulesDay(_ day: String, ownerID: UUID) async throws -> String? {
+        assertRemoteMutationAllowed()
+        guard let client else { throw APEXServiceError.configurationMissing }
+        struct Row: Decodable { let avatar_rules_from: String? }
+        let rows: [Row] = try await client.from("settings").update(["avatar_rules_from": day])
+            .eq("user_id", value: ownerID).select("avatar_rules_from").execute().value
+        return rows.first?.avatar_rules_from
+    }
+
     /// A skipped questionnaire still needs writable account settings so the
     /// plan builder it leaves behind can install a programme later.
     func createSettingsIfNeeded(userID: UUID) async throws -> UserSettings {

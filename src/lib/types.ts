@@ -339,6 +339,8 @@ export interface RpgSnapshot {
   strength: number
   strength_upper: number
   strength_lower: number
+  /** Computed on the device only; the stored row keeps nine values. */
+  strength_core?: number
 }
 
 export interface DeloadMark {
@@ -425,6 +427,8 @@ export interface ImportedActivity {
 
 export interface Settings {
   user_id: string
+  /** The day this account's current Avatar rules start. Only read here: a settings upsert may echo it back, and the server keeps the earliest. */
+  avatar_rules_from?: string | null
   avatar_health_calibration?: {
     date: string
     score: number // Health, including calibrations written by earlier clients

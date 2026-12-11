@@ -117,7 +117,7 @@ enum FitnessBrainService {
                 movementID: $0.movementID, reps: $0.reps,
                 durationSeconds: $0.durationSeconds, distanceMeters: $0.distanceMeters,
                 contacts: $0.contacts, rounds: $0.rounds, workSeconds: $0.workSeconds)
-            log.performedTypes = MovementTiming.performedWorkoutTypes(for: log)
+            log.attributeMovements()
             return log
         }
         let dailyLogs = data.dailyLogs.filter { $0.userID == ownerID }.map {
@@ -368,12 +368,33 @@ enum FitnessBrainService {
                 endurance: $0.endurance,
                 strength: $0.strength,
                 strengthUpper: $0.strengthUpper,
-                strengthLower: $0.strengthLower)
+                strengthLower: $0.strengthLower,
+                strengthCore: $0.strengthCore)
         }
     }
 }
 
 /// The additional JSON column is independent of legacy scores older apps still update.
+/// The day an account's current Avatar rules start: Core Strength, and drills and trunk work feeding bars.
+enum AvatarRulesDay {
+    /// A new account starts the current rules on its start date; an account with history starts
+    /// tomorrow, so an update moves nothing.
+    static func first(baselineDate: String, today: String) -> String {
+        baselineDate >= today ? baselineDate : FBDate.addDays(today, 1)
+    }
+
+    static func earliest(_ days: String?...) -> String? {
+        days.compactMap { $0 }.filter { FBDate.validDate($0) != nil }.min()
+    }
+
+    /// Records the day on the account in its own one-column write and returns the day to score by:
+    /// the server keeps the earliest. A refused or failed write keeps the local day and is not retried here.
+    static func reconcile(local: String, write: @Sendable (String) async throws -> String?) async -> String {
+        guard let saved = try? await write(local) else { return local }
+        return earliest(local, saved) ?? local
+    }
+}
+
 struct AvatarScorePublication: Encodable, Equatable, Sendable {
     let row: RPGSnapshot
     let verified: FBSnapshot?

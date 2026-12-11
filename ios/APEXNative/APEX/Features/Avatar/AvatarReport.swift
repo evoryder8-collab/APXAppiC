@@ -2145,7 +2145,8 @@ struct AvatarReport: Transferable {
                 ("overall", "Overall Fitness Level", \.overall), ("health", "Health", \.health),
                 ("joint", "Joint Health Balance", \.joint), ("flexibility", "Body Flexibility", \.flexibility),
                 ("endurance", "Endurance & VO₂ max", \.endurance), ("strength", "Strength", \.strength),
-                ("upper", "Upper Body Strength", \.strengthUpper), ("lower", "Lower Body Strength", \.strengthLower),
+                ("upper", "Upper Body Strength", \.strengthUpper), ("core", "Core Strength", \.shownCore),
+                ("lower", "Lower Body Strength", \.strengthLower),
             ]
             let recorded = metrics.compactMap { key, title, path -> (String, KeyPath<RPGSnapshot, Double>, Double)? in
                 guard let value = rows.last?[keyPath: path] ?? report.partialScores[key], value.isFinite else { return nil }

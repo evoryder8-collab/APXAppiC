@@ -21,6 +21,7 @@ private struct Scenario: Decodable, Sendable {
 }
 
 private struct Input: Decodable, Sendable {
+    let rules_from: String?
     let profile: FBProfile
     let settings_addons: Addons?
     let program_days: [FBProgramDayRef]
@@ -102,7 +103,7 @@ final class FitnessBrainParityTests: XCTestCase {
             id: "log", sessionID: "session", exerciseID: nil, exerciseName: "Untrusted label",
             weightKG: 80, skipped: false, overrideFlag: false,
             movementID: movementID, reps: reps, durationSeconds: duration, distanceMeters: distance)
-        log.performedTypes = MovementTiming.performedWorkoutTypes(for: log)
+        log.attributeMovements()
         return log
     }
 
@@ -127,7 +128,8 @@ final class FitnessBrainParityTests: XCTestCase {
         input.profile.avatarStartingPoints = points
         let day = "2026-11-02"
         let base = FitnessBrainEngine.compute(input, throughDate: day)
-        XCTAssertEqual(base.domainScores, ["health": 0, "joint": 45, "flexibility": 50, "endurance": 65, "upper": 100, "lower": 40])
+        XCTAssertEqual(base.domainScores, ["health": 0, "joint": 45, "flexibility": 50, "endurance": 65, "upper": 100, "lower": 40,
+                                           "core": 70])
         XCTAssertEqual(base.publishableSnapshots.count, 2)
         input.profile.avatarStartingPoints?["health"] = 1
         XCTAssertTrue(FitnessBrainEngine.compute(input, throughDate: day).publishableSnapshots.isEmpty)
@@ -323,6 +325,154 @@ final class FitnessBrainParityTests: XCTestCase {
         XCTAssertNil(input.workoutLogs[0].durationSeconds)
     }
 
+    // MARK: - The rules day: Core Strength, drills and trunk work (twins of rpg-performed-workout.test.ts)
+
+    private static var bars: [KeyPath<FBSnapshot, Double>] {
+        [\.health, \.joint, \.flexibility, \.endurance, \.strengthUpper, \.strengthLower, \.strengthCore]
+    }
+
+    private func rulesLog(_ movementID: String, session: String = "session", exercise: String? = nil,
+                          reps: Int? = nil, duration: Int? = nil, weight: Double? = nil) -> FBWorkoutLog {
+        var log = FBWorkoutLog(
+            id: "\(movementID)-\(session)", sessionID: session, exerciseID: exercise, exerciseName: movementID,
+            weightKG: weight, skipped: false, overrideFlag: false,
+            movementID: movementID, reps: reps, durationSeconds: duration)
+        log.attributeMovements()
+        return log
+    }
+
+    private func underRules(_ logs: [FBWorkoutLog], rulesFrom: String? = "2026-11-01") throws -> FBSnapshot {
+        var input = performedWorkoutInput()
+        input.rulesFrom = rulesFrom
+        input.workoutLogs = logs
+        return try XCTUnwrap(FitnessBrainEngine.compute(input, throughDate: "2026-11-02").snapshots.last)
+    }
+
+    func testAPlankFeedsCoreOnly() throws {
+        let before = try underRules([])
+        let plank = try underRules([rulesLog("plank", duration: 60)])
+        XCTAssertEqual(plank.strengthCore, 51.1)
+        XCTAssertEqual(plank.strength, 50.4, "Strength is the mean of three bars from the rules day")
+        for bar in Self.bars where bar != \FBSnapshot.strengthCore {
+            XCTAssertEqual(plank[keyPath: bar], before[keyPath: bar])
+        }
+        XCTAssertEqual(try underRules([rulesLog("plank", duration: 60)], rulesFrom: nil), try underRules([], rulesFrom: nil),
+                       "before the rules day a plank feeds nothing, as it always did")
+    }
+
+    func testCoreStartsAtTheMeanSoStrengthAndOverallHoldOnTheRulesDay() throws {
+        var input = performedWorkoutInput()
+        input.workoutSessions = []
+        input.profile.avatarStartingPoints = ["health": 0, "joint": 45, "flexibility": 50, "endurance": 65,
+                                              "strength_upper": 100, "strength_lower": 40]
+        let old = try XCTUnwrap(FitnessBrainEngine.compute(input, throughDate: "2026-11-02").snapshots.last)
+        input.rulesFrom = "2026-11-02"
+        let onRulesDay = try XCTUnwrap(FitnessBrainEngine.compute(input, throughDate: "2026-11-02").snapshots.last)
+        XCTAssertEqual(onRulesDay.strengthCore, 70)
+        XCTAssertEqual(FitnessBrainEngine.compute(input, throughDate: "2026-11-02").domainScores["core"], 70,
+                       "Core is known wherever Upper and Lower are")
+        XCTAssertEqual(onRulesDay.strength, old.strength)
+        XCTAssertEqual(onRulesDay.overall, old.overall)
+        // A decaying account: an unfed Core falls exactly as the old mean of Upper and Lower did.
+        let scenario = try XCTUnwrap(Self.fixture.scenarios.first { $0.name == "bespoke_partly_logged_day" })
+        var bespoke = engineInput(scenario.input)
+        let before = FitnessBrainEngine.compute(bespoke, throughDate: scenario.through_date).snapshots
+        bespoke.rulesFrom = "2026-06-10"
+        let after = FitnessBrainEngine.compute(bespoke, throughDate: scenario.through_date).snapshots
+        XCTAssertEqual(after.count, before.count)
+        for (row, old) in zip(after, before) {
+            XCTAssertEqual(row.strength, old.strength, "strength on \(row.date)")
+            XCTAssertEqual(row.overall, old.overall, "overall on \(row.date)")
+        }
+    }
+
+    func testEveryDayBeforeTheRulesDayMatchesTheOldEngine() {
+        let days = ["2026-11-02", "2026-11-03", "2026-11-06", "2026-11-07"]
+        var input = performedWorkoutInput()
+        input.programDays = [FBProgramDayRef(id: "pull-day", dayType: .pull)]
+        input.exercises = [FBExerciseRef(id: "crunch", programDayID: "pull-day")]
+        input.workoutSessions = days.map {
+            FBWorkoutSession(id: "s-\($0)", date: $0, programDayID: "pull-day",
+                             isDeload: false, isEventRecovery: false, completed: true, qualityScore: 1)
+        }
+        input.workoutLogs = days.enumerated().flatMap { index, day in [
+            rulesLog("cable_crunch", session: "s-\(day)", exercise: "crunch", reps: 12, weight: 20 + Double(index) * 5),
+            rulesLog("muscle_up_practice", session: "s-\(day)"),
+            rulesLog("single_leg_stand", session: "s-\(day)"),
+            rulesLog("neck_isometric", session: "s-\(day)", duration: 30),
+        ] }
+        let old = FitnessBrainEngine.compute(input, throughDate: "2026-11-08")
+        input.rulesFrom = "2026-11-05"
+        let next = FitnessBrainEngine.compute(input, throughDate: "2026-11-08")
+        XCTAssertEqual(next.snapshots.filter { $0.date < "2026-11-05" }, old.snapshots.filter { $0.date < "2026-11-05" })
+        XCTAssertEqual(next.synergies.filter { $0.date < "2026-11-05" }, old.synergies.filter { $0.date < "2026-11-05" })
+        XCTAssertNotEqual(next.snapshots.last, old.snapshots.last, "the rules day changes what follows it")
+    }
+
+    func testASkillDrillFeedsTheBarOfItsMuscles() throws {
+        let before = try underRules([])
+        let cases: [(String, [KeyPath<FBSnapshot, Double>])] = [
+            ("muscle_up_practice", [\.strengthUpper]),
+            ("l_sit", [\.strengthLower, \.strengthCore]),
+            ("front_lever_tuck_hold", [\.strengthCore]),
+            ("german_hang", [\.strengthUpper]),
+            ("short_foot", [\.joint]),
+        ]
+        for (movement, fed) in cases {
+            let after = try underRules([rulesLog(movement)])
+            for bar in Self.bars {
+                if fed.contains(bar) {
+                    XCTAssertGreaterThan(after[keyPath: bar], before[keyPath: bar], "\(movement) feeds \(bar)")
+                } else {
+                    XCTAssertEqual(after[keyPath: bar], before[keyPath: bar], "\(movement) leaves \(bar)")
+                }
+            }
+        }
+    }
+
+    func testABalanceDrillTickedDoneFeedsJoint() throws {
+        let before = try underRules([])
+        let after = try underRules([rulesLog("single_leg_stand")])
+        XCTAssertEqual(after.joint, 50.8)
+        for bar in Self.bars where bar != \FBSnapshot.joint {
+            XCTAssertEqual(after[keyPath: bar], before[keyPath: bar])
+        }
+    }
+
+    func testEveryCataloguedStrengthSkillAndBalanceMovementFeedsABar() {
+        let silent = MovementTiming.cataloguedMovements.map(\.id).filter { id in
+            let log = FBWorkoutLog(
+                id: id, sessionID: "session", exerciseID: nil, exerciseName: id, weightKG: nil,
+                skipped: false, overrideFlag: false, movementID: id, reps: 10, durationSeconds: 60,
+                distanceMeters: 1000, contacts: 10, rounds: 3, workSeconds: 30)
+            return MovementTiming.performedWorkoutTypes(for: log, current: true).isEmpty
+        }
+        XCTAssertEqual(MovementTiming.cataloguedMovements.count, 549)
+        XCTAssertEqual(silent, [])
+    }
+
+    func testTheRulesDayIsTomorrowAndTheEarliestWins() {
+        XCTAssertEqual(AvatarRulesDay.first(baselineDate: "2026-11-01", today: "2026-12-11"), "2026-12-12",
+                       "an account with history starts tomorrow")
+        XCTAssertEqual(AvatarRulesDay.first(baselineDate: "2026-12-11", today: "2026-12-11"), "2026-12-11",
+                       "a new account starts on its start date")
+        XCTAssertEqual(AvatarRulesDay.earliest("2026-12-12", "2026-12-05", nil, "tomorrow"), "2026-12-05")
+        XCTAssertNil(AvatarRulesDay.earliest(nil, nil))
+    }
+
+    func testTheStoredAvatarRowKeepsNineValues() throws {
+        let raw = try underRules([rulesLog("plank", duration: 60)])
+        XCTAssertGreaterThan(raw.strengthCore, 50)
+        let row = try XCTUnwrap(FitnessBrainService.appSnapshots([raw], userID: UUID()).first)
+        XCTAssertEqual(row.strengthCore, raw.strengthCore, "the device shows Core")
+        let bytes = try JSONEncoder().encode(AvatarScorePublication(row: row, verified: raw))
+        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        let nine: Set<String> = ["date", "overall", "health", "joint", "flexibility", "endurance", "strength",
+                                 "strength_upper", "strength_lower"]
+        XCTAssertEqual(Set(try XCTUnwrap(payload["verified_avatar"] as? [String: Any]).keys), nine)
+        XCTAssertEqual(Set(payload.keys), nine.union(["id", "user_id", "verified_avatar"]))
+    }
+
     private static let fixture: Fixture = {
         guard let url = Bundle(for: FitnessBrainParityTests.self)
             .url(forResource: "engine-parity", withExtension: "json"),
@@ -340,7 +490,7 @@ final class FitnessBrainParityTests: XCTestCase {
             workoutSessions: input.workout_sessions,
             workoutLogs: input.workout_logs.map { stored in
                 var log = stored
-                log.performedTypes = MovementTiming.performedWorkoutTypes(for: log)
+                log.attributeMovements()
                 return log
             },
             dailyLogs: input.daily_logs,
@@ -352,6 +502,7 @@ final class FitnessBrainParityTests: XCTestCase {
             recoveryHistory: input.settings_addons?.recovery_history ?? [],
             mealRhythmHistory: input.settings_addons?.meal_rhythm_history ?? [:]
         )
+        engine.rulesFrom = input.rules_from
         for log in input.daily_logs {
             if let target = input.hydration_targets?[log.date] {
                 engine.hydrationByDay[log.date] = (Int((log.waterL * 1000).rounded()), target)
@@ -378,6 +529,7 @@ final class FitnessBrainParityTests: XCTestCase {
             ("strength", got.strength, want.strength),
             ("strength_upper", got.strengthUpper, want.strengthUpper),
             ("strength_lower", got.strengthLower, want.strengthLower),
+            ("strength_core", got.strengthCore, want.strengthCore),
         ] {
             XCTAssertEqual(g, w, accuracy: 1e-9, "\(scenario)/\(which)/\(label) on \(want.date)")
         }

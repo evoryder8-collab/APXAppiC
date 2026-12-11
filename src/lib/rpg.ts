@@ -16,6 +16,7 @@
  * show its reasoning in plain language.
  */
 import { differenceInCalendarDays } from 'date-fns'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   AppData,
   DayType,
@@ -23,7 +24,9 @@ import type {
   Profile,
   RecoveryDataSource,
   RpgSnapshot,
+  WorkoutLog,
 } from './types'
+import { rpgSnapshotId } from './ids.ts'
 import { equalStartingPoints, validStartingPoints } from './avatarStartingPoints.ts'
 import { isIsoDate } from './activeDate.ts'
 import { bespokePersonaFor, bespokeProtocolFor } from './profilePolicy.ts'
@@ -42,9 +45,13 @@ export interface StatBlock {
   endurance: number
   strength_upper: number
   strength_lower: number
+  /** From the rules day its own bar; before it, the mean of Upper and Lower. */
+  strength_core: number
 }
 
-export const BASELINE: StatBlock = {
+type SixBars = Omit<StatBlock, 'strength_core'>
+
+export const BASELINE: SixBars = {
   health: 60,
   joint: 55,
   flexibility: 40,
@@ -53,7 +60,7 @@ export const BASELINE: StatBlock = {
   strength_lower: 42, // legs neglected during growth years, still catching up
 }
 
-const JUNE_BASELINE: StatBlock = {
+const JUNE_BASELINE: SixBars = {
   health: 68,
   joint: 58,
   flexibility: 65,
@@ -62,7 +69,7 @@ const JUNE_BASELINE: StatBlock = {
   strength_lower: 78,
 }
 
-const MATTHEW_BASELINE: StatBlock = {
+const MATTHEW_BASELINE: SixBars = {
   health: 72,
   joint: 65,
   flexibility: 60,
@@ -72,12 +79,10 @@ const MATTHEW_BASELINE: StatBlock = {
 }
 
 export function baselineForProfile(profile: Profile | null): StatBlock {
-  if (!profile || !bespokeProtocolFor(profile)) {
-    return { ...(validStartingPoints(profile?.avatar_starting_points) ? profile.avatar_starting_points : equalStartingPoints) }
-  }
-  if (profile.persona === 'june') return { ...JUNE_BASELINE }
-  if (profile?.persona === 'matthew') return { ...MATTHEW_BASELINE }
-  return { ...BASELINE }
+  const six: SixBars = !profile || !bespokeProtocolFor(profile)
+    ? (validStartingPoints(profile?.avatar_starting_points) ? profile.avatar_starting_points : equalStartingPoints)
+    : profile.persona === 'june' ? JUNE_BASELINE : profile.persona === 'matthew' ? MATTHEW_BASELINE : BASELINE
+  return { ...six, strength_core: (six.strength_upper + six.strength_lower) / 2 }
 }
 
 const FLOORS: StatBlock = {
@@ -87,6 +92,7 @@ const FLOORS: StatBlock = {
   endurance: 30,
   strength_upper: 45,
   strength_lower: 32,
+  strength_core: 38.5, // the mean of the two floors, so an unfed Core falls as the old mean did
 }
 
 /* Half-lives in days for decay toward the floor when a stat starves */
@@ -97,6 +103,7 @@ const HALF_LIFE: StatBlock = {
   endurance: 12,
   strength_upper: 31,
   strength_lower: 31,
+  strength_core: 31,
 }
 
 /* Weights for the Overall composite */
@@ -133,10 +140,14 @@ export interface EngineResult {
   synergies: SynergyEvent[]
 }
 
-export function overallOf(s: StatBlock): number {
-  const strength = (s.strength_upper + s.strength_lower) / 2
+/** Strength is the mean of Upper, Core and Lower from the rules day, and of Upper and Lower before it. */
+function strengthOf(s: SixBars & Partial<StatBlock>, threeBars: boolean): number {
+  return threeBars ? (s.strength_upper + (s.strength_core ?? 0) + s.strength_lower) / 3 : (s.strength_upper + s.strength_lower) / 2
+}
+
+export function overallOf(s: SixBars & Partial<StatBlock>, threeBars = false): number {
   return (
-    WEIGHTS.strength * strength +
+    WEIGHTS.strength * strengthOf(s, threeBars) +
     WEIGHTS.endurance * s.endurance +
     WEIGHTS.flexibility * s.flexibility +
     WEIGHTS.joint * s.joint +
@@ -318,6 +329,7 @@ interface DayActivity {
 const UPPER_TYPES: WorkoutActivityType[] = ['push', 'pull', 'upper']
 const LOWER_TYPES: WorkoutActivityType[] = ['legs_a', 'legs_b']
 const FLEX_TYPES: WorkoutActivityType[] = ['mobility', 'fix']
+const DOMAINS: PerformedWorkoutType[] = ['upper', 'legs_a', 'mobility', 'cardio', 'core', 'balance']
 
 function hasScorableNutritionTargets(targets: ReturnType<typeof computeTargets>): boolean {
   return targets.isPublishable
@@ -329,7 +341,9 @@ function hasScorableNutritionTargets(targets: ReturnType<typeof computeTargets>)
 }
 
 export function computeEngine(data: AppData, throughDate: string,
-  context: { foodWaterML?: Readonly<Record<string, number>>; localHour?: number; preferCoach?: boolean; includeCustom?: boolean } = {},
+  context: { foodWaterML?: Readonly<Record<string, number>>; localHour?: number; preferCoach?: boolean; includeCustom?: boolean
+    /** The account's rules day. Days before it replay unchanged; absent, every day does. */
+    rulesFrom?: string | null } = {},
 ): EngineResult {
   const profile = data.profile
   if (!profile) return { snapshots: [], synergies: [], firstObserved: {}, hydrationDays: {} }
@@ -369,7 +383,10 @@ export function computeEngine(data: AppData, throughDate: string,
     return a
   }
 
+  const rulesApply = (day: string) => context.rulesFrom != null && day >= context.rulesFrom
   const sessionById = new Map(workoutSessions.map((s) => [s.id, s]))
+  const typesByLog = new Map(workoutLogs.map((log) => [log, performedWorkoutTypes(log, rulesApply(sessionById.get(log.session_id)?.date ?? ''))]))
+  const typesOf = (log: WorkoutLog) => typesByLog.get(log) ?? []
   const logsBySession = new Map<string, typeof workoutLogs>()
   for (const log of workoutLogs) {
     const logs = logsBySession.get(log.session_id) ?? []
@@ -377,7 +394,7 @@ export function computeEngine(data: AppData, throughDate: string,
     logsBySession.set(log.session_id, logs)
   }
   const qualityBySession = new Map(workoutSessions.map((session) => [
-    session.id, recordedWorkoutQuality(session, logsBySession.get(session.id) ?? []),
+    session.id, recordedWorkoutQuality(session, logsBySession.get(session.id) ?? [], rulesApply(session.date)),
   ]))
   const skippedDomains = new Map<string, Set<PerformedWorkoutType>>()
   const uncertainWorkoutDates = new Set<string>()
@@ -393,7 +410,7 @@ export function computeEngine(data: AppData, throughDate: string,
         skippedDomains.set(s.date, domains)
         getDay(s.date)
       } else if (quality && (s.is_deload || s.is_event_recovery
-        || (!domain && !logs.some(log => performedWorkoutTypes(log).length)))) {
+        || (!domain && !logs.some(log => typesOf(log).length)))) {
         uncertainWorkoutDates.add(s.date)
       }
     }
@@ -408,11 +425,11 @@ export function computeEngine(data: AppData, throughDate: string,
     // mobility label speaks only for work the receipt cannot identify, or when it identifies
     // nothing. A cardio label always stands: conditioning is often built from strength movements.
     const logs = logsBySession.get(s.id) ?? []
-    const proved = new Set(logs.flatMap(performedWorkoutTypes))
+    const proved = new Set(logs.flatMap(typesOf))
     const label = workoutActivityDomain(type)
     const labelled = label === 'cardio' || proved.size === 0
       || logs.some((log) => !log.movement_id && hasPerformedWorkoutFacts(log))
-    for (const domain of ['upper', 'legs_a', 'mobility', 'cardio'] as const) {
+    for (const domain of DOMAINS) {
       const own = domain === label
       if (!proved.has(domain) && !(own && labelled)) continue
       day.types.push({ type: own ? type : domain, quality, deload: s.is_deload, recovery: false })
@@ -443,7 +460,7 @@ export function computeEngine(data: AppData, throughDate: string,
       || dayTypeById.get(session.program_day_id) !== 'custom') continue
     const quality = qualityBySession.get(session.id) ?? 0
     if (quality === 0) continue
-    for (const type of performedWorkoutTypes(log)) {
+    for (const type of typesOf(log)) {
       const domains = customByDate.get(session.date) ?? new Map<PerformedWorkoutType, number>()
       domains.set(type, Math.max(domains.get(type) ?? 0, quality))
       customByDate.set(session.date, domains)
@@ -451,7 +468,7 @@ export function computeEngine(data: AppData, throughDate: string,
   }
   for (const [date, domains] of customByDate) {
     const activity = getDay(date)
-    for (const type of ['upper', 'legs_a', 'mobility', 'cardio'] as const) {
+    for (const type of DOMAINS) {
       const quality = domains.get(type)
       if (quality == null || activity.types.some((entry) => !entry.recovery
         && workoutActivityDomain(entry.type) === type)) continue
@@ -465,7 +482,9 @@ export function computeEngine(data: AppData, throughDate: string,
   }
   /* Progressive overload events: top weight for an exercise rises vs previous session */
   const byExercise = new Map<string, Array<{ date: string; w: number }>>()
+  // Each rule set reads the domains of every load of a lift; a load step is credited by the rules of its day.
   const exerciseDomains = new Map<string, Set<PerformedWorkoutType>>()
+  const currentDomains = new Map<string, Set<PerformedWorkoutType>>()
   for (const log of workoutLogs) {
     if (!log.exercise_id || !hasPerformedWorkoutFacts(log)
       || log.weight_kg == null || !Number.isFinite(log.weight_kg)) continue
@@ -474,9 +493,11 @@ export function computeEngine(data: AppData, throughDate: string,
     const arr = byExercise.get(log.exercise_id) ?? []
     arr.push({ date: s.date, w: log.weight_kg })
     byExercise.set(log.exercise_id, arr)
-    const domains = exerciseDomains.get(log.exercise_id) ?? new Set<PerformedWorkoutType>()
-    for (const domain of performedWorkoutTypes(log)) domains.add(domain)
-    exerciseDomains.set(log.exercise_id, domains)
+    for (const [byRules, current] of [[exerciseDomains, false], [currentDomains, true]] as const) {
+      const domains = byRules.get(log.exercise_id) ?? new Set<PerformedWorkoutType>()
+      for (const domain of performedWorkoutTypes(log, current)) domains.add(domain)
+      byRules.set(log.exercise_id, domains)
+    }
   }
   const exerciseDayById = new Map(exercises.map((e) => [e.id, e.program_day_id]))
   for (const [exId, arr] of byExercise) {
@@ -491,7 +512,7 @@ export function computeEngine(data: AppData, throughDate: string,
         const a = getDay(dates[i])
         // The movement decides which half of the body progressed. The day's label
         // speaks only for a lift the catalogue cannot identify.
-        const domains = exerciseDomains.get(exId)
+        const domains = (rulesApply(dates[i]) ? currentDomains : exerciseDomains).get(exId)
         const lower = domains?.size ? domains.has('legs_a') : !!type && LOWER_TYPES.includes(type)
         const upper = domains?.size ? domains.has('upper') : !!type && UPPER_TYPES.includes(type)
         if (lower) a.overloadLower += 1
@@ -620,12 +641,14 @@ export function computeEngine(data: AppData, throughDate: string,
   s = {
     health: clamp(s.health), joint: clamp(s.joint), flexibility: clamp(s.flexibility),
     endurance: clamp(s.endurance), strength_upper: clamp(s.strength_upper), strength_lower: clamp(s.strength_lower),
+    strength_core: (clamp(s.strength_upper) + clamp(s.strength_lower)) / 2,
   }
 
   for (let i = 0; i <= total; i++) {
     const date = addDaysIso(start, i)
     const a = activity.get(date)
     const streakMult = 1 + Math.min(a?.streak ?? 0, 30) * 0.005
+    const current = rulesApply(date)
 
     {
       if (authored && i > 0) {
@@ -634,11 +657,12 @@ export function computeEngine(data: AppData, throughDate: string,
         s.flexibility -= AGE_DRAG_PER_DAY
         s.strength_upper -= AGE_DRAG_PER_DAY
         s.strength_lower -= AGE_DRAG_PER_DAY
+        if (current) s.strength_core -= AGE_DRAG_PER_DAY
       }
 
       const fed = {
         endurance: false, flexibility: false, upper: false, lower: false,
-        joint: false, health: false,
+        joint: false, health: false, core: false,
       }
 
       const calibrated = applyCapacityCalibration(
@@ -655,7 +679,11 @@ export function computeEngine(data: AppData, throughDate: string,
       if (a) {
         const missed = skippedDomains.get(date)
         if (missed && !uncertainWorkoutDates.has(date)) {
-          const stats = { upper: 'strength_upper', legs_a: 'strength_lower', cardio: 'endurance', mobility: 'flexibility' } as const
+          // Skips come from programme-day labels, which never carry core or balance.
+          const stats: Record<PerformedWorkoutType, keyof StatBlock> = {
+            upper: 'strength_upper', legs_a: 'strength_lower', cardio: 'endurance', mobility: 'flexibility',
+            core: 'strength_core', balance: 'joint',
+          }
           for (const domain of missed) {
             const covered = a.types.some(entry => workoutActivityDomain(entry.type) === domain)
               || (domain === 'cardio' ? a.importEnduranceMin > 0 : domain === 'mobility' ? a.importMobilityMin > 0 : a.importStrengthMin > 0)
@@ -681,7 +709,7 @@ export function computeEngine(data: AppData, throughDate: string,
         const hydrated = totalML > 0 && totalML >= waterGoal(date, throughDate, context.localHour ?? 0).targetML
         if (totalML > 0) hydrationDays[date] = hydrated
         const hasStrengthSession = a.types.some(
-          (t) => !t.recovery && (UPPER_TYPES.includes(t.type) || LOWER_TYPES.includes(t.type)),
+          (t) => !t.recovery && (UPPER_TYPES.includes(t.type) || LOWER_TYPES.includes(t.type) || t.type === 'core'),
         )
         let strengthMult = 1
         if (hasStrengthSession && proteinHit) {
@@ -733,6 +761,13 @@ export function computeEngine(data: AppData, throughDate: string,
           } else if (UPPER_TYPES.includes(t.type)) {
             s.strength_upper += 2.0 * strengthMult * q * headroom(s.strength_upper)
             fed.upper = true
+          } else if (t.type === 'core') {
+            s.strength_core += 2.0 * strengthMult * q * headroom(s.strength_core)
+            fed.core = true
+          } else if (t.type === 'balance') {
+            // The joint half of a mobility credit.
+            s.joint += 1.4 * q * headroom(s.joint)
+            fed.joint = true
           }
         }
 
@@ -831,6 +866,7 @@ export function computeEngine(data: AppData, throughDate: string,
       if (fed.flexibility) observe('flexibility', date)
       if (fed.upper) observe('strength_upper', date)
       if (fed.lower) observe('strength_lower', date)
+      if (fed.core) observe('strength_core', date)
       if (authored && i > 0) {
         if (!fed.endurance) s.endurance = decay(s.endurance, FLOORS.endurance, HALF_LIFE.endurance)
         if (!fed.flexibility) s.flexibility = decay(s.flexibility, FLOORS.flexibility, HALF_LIFE.flexibility)
@@ -838,6 +874,7 @@ export function computeEngine(data: AppData, throughDate: string,
         if (!fed.lower) s.strength_lower = decay(s.strength_lower, FLOORS.strength_lower, HALF_LIFE.strength_lower)
         if (!fed.joint) s.joint = decay(s.joint, FLOORS.joint, HALF_LIFE.joint)
         if (!fed.health) s.health = decay(s.health, FLOORS.health, HALF_LIFE.health)
+        if (current && !fed.core) s.strength_core = decay(s.strength_core, FLOORS.strength_core, HALF_LIFE.strength_core)
       }
 
       if (authored && healthCalibration?.source === 'manual' && healthCalibration.date === date
@@ -857,21 +894,25 @@ export function computeEngine(data: AppData, throughDate: string,
         endurance: clamp(s.endurance),
         strength_upper: clamp(s.strength_upper),
         strength_lower: clamp(s.strength_lower),
+        strength_core: clamp(s.strength_core),
       }
+      // Before the rules day Core has no state of its own.
+      if (!current) s.strength_core = (s.strength_upper + s.strength_lower) / 2
     }
 
     snapshots.push({
       id: `snap-${date}`,
       user_id: profile.user_id,
       date,
-      overall: round1(overallOf(s)),
+      overall: round1(overallOf(s, current)),
       health: round1(s.health),
       joint: round1(s.joint),
       flexibility: round1(s.flexibility),
       endurance: round1(s.endurance),
-      strength: round1((s.strength_upper + s.strength_lower) / 2),
+      strength: round1(strengthOf(s, current)),
       strength_upper: round1(s.strength_upper),
       strength_lower: round1(s.strength_lower),
+      strength_core: round1(s.strength_core),
     })
   }
   return { snapshots, synergies, firstObserved, hydrationDays }
@@ -879,14 +920,45 @@ export function computeEngine(data: AppData, throughDate: string,
 
 /** A numeric snapshot on the wire requires evidence for each component. */
 export function publishableSnapshots(result: EngineResult): RpgSnapshot[] {
-  const first = Object.values(result.firstObserved).sort()
+  const first = Object.entries(result.firstObserved).filter(([key]) => key !== 'strength_core').map(([, day]) => day).sort()
   return first.length === 6 ? result.snapshots.filter(row => row.date >= first[5]) : []
 }
 
+/** Core reads as the mean of Upper and Lower until trunk work feeds it. */
 export function observedDomainScores(result: EngineResult): Partial<StatBlock> {
   const latest = result.snapshots.at(-1)
   if (!latest) return {}
-  return Object.fromEntries(Object.keys(result.firstObserved).map(key => [key, latest[key as keyof StatBlock]]))
+  const keys = new Set(Object.keys(result.firstObserved))
+  if (keys.has('strength_upper') && keys.has('strength_lower')) keys.add('strength_core')
+  return Object.fromEntries([...keys].map(key => [key, latest[key as keyof StatBlock]]))
+}
+
+/** The stored row and its verified copy keep the nine legacy values; Core stays on the device. */
+export function avatarPublicationPayload(raw: RpgSnapshot, latest: RpgSnapshot | undefined) {
+  const nine = ({ strength_core: _core, id: _id, ...row }: RpgSnapshot) => row
+  const { user_id: _owner, ...verified } = latest ? nine(latest) : { user_id: '' }
+  return { ...nine(raw), id: rpgSnapshotId(raw.date, raw.user_id), verified_avatar: latest ? verified : null }
+}
+
+/** A new account starts the current rules on its start date; an account with history starts tomorrow, so an update moves nothing. */
+export function firstRulesDay(baselineDate: string, today: string): string {
+  return baselineDate >= today ? baselineDate : addDaysIso(today, 1)
+}
+
+export function earliestRulesDay(...days: Array<string | null | undefined>): string | null {
+  return days.filter((day): day is string => day != null && isIsoDate(day)).sort()[0] ?? null
+}
+
+/** Records the rules day on the account and returns the day the server keeps, or null while it cannot. Never throws. */
+export async function saveRemoteRulesDay(client: SupabaseClient, owner: string, day: string): Promise<string | null> {
+  try {
+    const { data, error } = await client.from('settings').update({ avatar_rules_from: day })
+      .eq('user_id', owner).select('avatar_rules_from')
+    const saved = error ? null : (data as Array<{ avatar_rules_from?: unknown }> | null)?.[0]?.avatar_rules_from
+    return typeof saved === 'string' && isIsoDate(saved) ? saved : null
+  } catch {
+    return null
+  }
 }
 
 /* Back-compat wrapper */

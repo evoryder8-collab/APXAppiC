@@ -1165,7 +1165,6 @@
 "Performance system online" = "Sistema di performance attivo";
 "Select all that apply, or continue with none selected." = "Seleziona tutte le opzioni pertinenti, o prosegui senza selezionarne nessuna.";
 "Select any two checkpoints to compare them." = "Scegli due checkpoint qualsiasi per confrontarli.";
-"Six visible signals. No hidden mystery score." = "Sei segnali visibili. Nessun punteggio misterioso.";
 "Shoes, clothing, route, transport and start details checked." = "Scarpe, abbigliamento, percorso, trasporto e dettagli di partenza verificati.";
 "Stay inside the purpose of the run and finish with control." = "Rispetta l'obiettivo della corsa e chiudi in controllo.";
 "CAMERA ONLY · MICROPHONE OFF" = "SOLO FOTOCAMERA · MICROFONO SPENTO";
@@ -1831,7 +1830,6 @@
 "%d weeks" = "%d settimane";
 "%d working sets" = "%d serie di lavoro";
 "%d-week plan" = "Piano di %d settimane";
-"(upper   / lower  )" = "(parte alta   / parte bassa  )";
 ", RIR  " = ", RIR  ";
 "-   ( ),   to  " = "-   ( ),   a  ";
 "-  :   finished   minutes later; " = "-  :   finito   minuti dopo; ";
@@ -6118,3 +6116,8 @@
 "Bodyweight work" = "Lavoro a corpo libero";
 "%d push-up reps, estimated from body weight. Not counted in loaded volume." = "%d ripetizioni di piegamenti, stima dal peso corporeo. Non rientra nel volume di carico.";
 "Alternate legs" = "Alterna le gambe";
+"Core Strength" = "Forza del tronco";
+"CORE" = "TRONCO";
+"Add two short trunk exposures this week, such as planks, carries or hanging holds, and keep the spine neutral under load." = "Aggiungi due brevi sessioni per il tronco questa settimana, come plank, trasporti di carichi o tenute in sospensione, e mantieni la colonna neutra sotto carico.";
+"(upper   / core   / lower  )" = "(parte alta   / tronco   / parte bassa  )";
+"Seven visible signals. No hidden mystery score." = "Sette segnali visibili. Nessun punteggio misterioso.";

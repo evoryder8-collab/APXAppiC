@@ -8,6 +8,8 @@
  * engine change:
  *
  *   node --experimental-strip-types ios/APEXNative/Tools/generate-parity-fixtures.mts
+ *
+ * tests/engine-parity-fixture.test.ts rebuilds the file in memory and fails when it is stale.
  */
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -82,7 +84,7 @@ function log(
 ): WorkoutLog {
   const l: WorkoutLog = {
     id: fid(),
-    user_id: USER,
+    user_id: data.profile!.user_id,
     session_id: s.id,
     exercise_id: null,
     set_no: 1,
@@ -147,13 +149,17 @@ function imported(
   })
 }
 
-interface Scenario {
+export interface Scenario {
   name: string
   persona: PersonaSlug
   throughDate: string
   data: AppData
+  /** The account's rules day; absent, every day replays by the rules from before Core. */
+  rulesFrom?: string
 }
 
+export function buildParityFixtureScenarios(): Scenario[] {
+idSeq = 0
 const scenarios: Scenario[] = []
 
 /* 1: pure decay + age drag, no activity at all */
@@ -363,6 +369,52 @@ for (const persona of ['june', 'matthew'] as PersonaSlug[]) {
   scenarios.push({ name: 'own_routine_done_without_time', persona: 'constantine', throughDate: THROUGH, data: d })
 }
 
+/* 13: a new account's rules day is its start date: trunk work feeds Core, drills feed the bar of their muscles */
+{
+  const d = base('constantine')
+  const pull = session(d, '2026-06-03', 'pull')
+  log(d, pull, { exercise_name: 'Plank', movement_id: 'plank', reps: null, duration_seconds: 60 })
+  log(d, pull, { exercise_name: 'Neck Isometric', movement_id: 'neck_isometric', reps: null, duration_seconds: 30 })
+  /* ticked done with no time typed */
+  const skills = session(d, '2026-06-05', 'upper')
+  log(d, skills, { exercise_name: 'Muscle-Up Practice', movement_id: 'muscle_up_practice', reps: null })
+  log(d, skills, { exercise_name: 'L-Sit', movement_id: 'l_sit', reps: null })
+  log(d, skills, { exercise_name: 'German Hang', movement_id: 'german_hang', reps: null })
+  const balance = session(d, '2026-06-08', 'mobility')
+  log(d, balance, { exercise_name: 'Single-Leg Stand', movement_id: 'single_leg_stand', reps: null })
+  log(d, balance, { exercise_name: 'Short Foot', movement_id: 'short_foot', reps: null })
+  /* a carry with a trunk muscle feeds Core beside the upper body; a rising core lift earns no load bonus */
+  const ex = d.exercises.find((e) => e.increment_kg > 0 && !e.is_lite)!
+  const dayType = d.program_days.find((p) => p.id === ex.program_day_id)!.day_type
+  const carry = session(d, '2026-06-10', dayType)
+  log(d, carry, { exercise_name: 'Front Rack Carry', movement_id: 'front_rack_carry', reps: null, distance_meters: 40 })
+  log(d, carry, { exercise_name: 'Cable Crunch', exercise_id: ex.id, movement_id: 'cable_crunch', weight_kg: 20 })
+  log(d, session(d, '2026-06-17', dayType), {
+    exercise_name: 'Cable Crunch', exercise_id: ex.id, movement_id: 'cable_crunch', weight_kg: 25,
+  })
+  scenarios.push({ name: 'core_and_drills', persona: 'constantine', throughDate: THROUGH, data: d, rulesFrom: BASELINE })
+}
+
+/* 14: work before the rules day keeps its old credit; after it Core has its own state and decays to its floor */
+{
+  const d = buildSeedData('9a0fffbc-bb02-40ac-834a-d4e339b32574', 'constantine')
+  d.profile = {
+    ...d.profile!,
+    baseline_date: BASELINE,
+    updated_at: TS,
+    profile_kind: 'bespoke',
+    bespoke_protocol_id: 'constantine-v8.5',
+  }
+  log(d, session(d, '2026-06-10', 'pull'), { exercise_name: 'Plank', movement_id: 'plank', reps: null, duration_seconds: 60 })
+  log(d, session(d, '2026-06-12', 'mobility'), { exercise_name: 'Single-Leg Stand', movement_id: 'single_leg_stand', reps: null })
+  log(d, session(d, '2026-06-20', 'pull'), { exercise_name: 'Plank', movement_id: 'plank', reps: null, duration_seconds: 60 })
+  log(d, session(d, '2026-06-22', 'mobility'), { exercise_name: 'Single-Leg Stand', movement_id: 'single_leg_stand', reps: null })
+  session(d, '2026-06-24', 'legs_a')
+  scenarios.push({ name: 'rules_day_boundary', persona: 'constantine', throughDate: '2026-07-15', data: d, rulesFrom: '2026-06-15' })
+}
+return scenarios
+}
+
 function selfCheck(
   data: AppData,
   metric: FitnessEvidenceRecord['metric'],
@@ -421,17 +473,19 @@ function addDays(iso: string, days: number): string {
 }
 
 /* ---- run the real engine and freeze everything ---- */
-const out = {
+export function buildParityFixture() {
+return {
   generated_note: 'Do not edit by hand. Regenerate with generate-parity-fixtures.mts',
   generated_on: new Date().toISOString().slice(0, 10),
-  scenarios: scenarios.map((sc) => {
-    const result = computeEngine(sc.data, sc.throughDate)
+  scenarios: buildParityFixtureScenarios().map((sc) => {
+    const result = computeEngine(sc.data, sc.throughDate, { rulesFrom: sc.rulesFrom })
     const targets = computeTargets(sc.data.profile!)
     return {
       name: sc.name,
       persona: sc.persona,
       through_date: sc.throughDate,
       input: {
+        rules_from: sc.rulesFrom ?? null,
         profile: sc.data.profile,
         settings_addons: sc.data.settings?.addons ?? null,
         program_days: sc.data.program_days.map((p) => ({ id: p.id, day_type: p.day_type })),
@@ -457,12 +511,18 @@ const out = {
     }
   }),
 }
+}
 
-mkdirSync(dirname(OUT), { recursive: true })
-writeFileSync(OUT, JSON.stringify(out, null, 1))
-console.log(`wrote ${OUT}`)
-for (const sc of out.scenarios) {
-  console.log(
-    `${sc.name}: ${sc.expected.snapshot_count} snapshots, ${sc.expected.synergies.length} synergies, last overall ${sc.expected.last_snapshot?.overall}`,
-  )
+export const PARITY_FIXTURE_PATH = OUT
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const out = buildParityFixture()
+  mkdirSync(dirname(OUT), { recursive: true })
+  writeFileSync(OUT, JSON.stringify(out, null, 1))
+  console.log(`wrote ${OUT}`)
+  for (const sc of out.scenarios) {
+    console.log(
+      `${sc.name}: ${sc.expected.snapshot_count} snapshots, ${sc.expected.synergies.length} synergies, last overall ${sc.expected.last_snapshot?.overall}`,
+    )
+  }
 }

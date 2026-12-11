@@ -210,6 +210,37 @@ final class SyncRepairTests: XCTestCase {
         }
     }
 
+    func testARefusedRulesDayWriteKeepsTheLocalDayAndNeverRidesOnSettingsOrTheQueue() async throws {
+        // A server without the column refuses the one-column write: the device keeps its day, once.
+        let attempts = RulesDayWriteCount()
+        let kept = await AvatarRulesDay.reconcile(local: "2026-12-12") { _ in
+            await attempts.bump()
+            throw URLError(.badServerResponse)
+        }
+        XCTAssertEqual(kept, "2026-12-12")
+        let tried = await attempts.value
+        XCTAssertEqual(tried, 1)
+        let adopted = await AvatarRulesDay.reconcile(local: "2026-12-12") { _ in "2026-12-05" }
+        XCTAssertEqual(adopted, "2026-12-05", "the server keeps the earliest day")
+        let unanswered = await AvatarRulesDay.reconcile(local: "2026-12-12") { _ in nil }
+        XCTAssertEqual(unanswered, "2026-12-12")
+
+        // Settings writes and the sync queue never carry the column, so its absence can refuse none of them.
+        let settings = UserSettings(userID: UUID(), voiceOn: true, ticksOn: true, notificationsOn: true,
+                                    guardianFactor: 1, addons: [:])
+        let encoded = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as? [String: Any])
+        XCTAssertNil(encoded["avatar_rules_from"])
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("APEXRulesDay-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+        let store = OfflineStore(rootURL: rootURL)
+        let owner = UUID()
+        try await store.enqueue(.upsert(settings, table: "settings", onConflict: "user_id"), for: owner)
+        let queued = try await store.pendingOperations(for: owner)
+        XCTAssertEqual(queued.count, 1)
+        XCTAssertFalse(String(decoding: try XCTUnwrap(queued.first?.payload), as: UTF8.self).contains("avatar_rules_from"))
+    }
+
     func testAnonymousRLSFailureRequiresRefreshWithoutReclassifyingRealPermissionDenial() {
         XCTAssertEqual(
             SyncFailurePolicy.classify(
@@ -786,4 +817,9 @@ final class SyncRepairTests: XCTestCase {
 
 private struct JWTIssuedAtFutureError: LocalizedError {
     var errorDescription: String? { "JWT issued at future" }
+}
+
+private actor RulesDayWriteCount {
+    var value = 0
+    func bump() { value += 1 }
 }

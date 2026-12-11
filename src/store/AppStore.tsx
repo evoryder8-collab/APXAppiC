@@ -40,9 +40,12 @@ import type { NormalizedFitnessEvidence } from '../lib/fitnessEvidence'
 import type { HydrationPreferences } from '../lib/hydrationLedger'
 import { inferredHydrationTargetMode } from '../lib/hydration'
 import { EMPTY_DATA } from '../lib/types'
-import { computeEngine, publishableSnapshots, observedDomainScores, type StatBlock, type SynergyEvent } from '../lib/rpg'
+import {
+  avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, publishableSnapshots, observedDomainScores,
+  saveRemoteRulesDay, type StatBlock, type SynergyEvent,
+} from '../lib/rpg'
 import { eventContextFor } from '../lib/plan'
-import { activityLogId, dailyLogId, rpgSnapshotId } from '../lib/ids'
+import { activityLogId, dailyLogId } from '../lib/ids'
 import {
   getSelectedPersona,
   isPersonaSlug,
@@ -1521,14 +1524,43 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const scorePolicy = clientPolicyForAccount(appAccess, coachContext)
   const preferCoach = scorePolicy.can_follow_coach_plan
   const includeCustom = scorePolicy.can_create_custom_workouts
+  // The day this account's current Avatar rules start. The device keeps it until the server column
+  // accepts it; the column keeps the earliest day any client wrote.
+  const [adoptedRulesDay, setAdoptedRulesDay] = useState<{ owner: string; day: string } | null>(null)
+  const rulesOwner = data.profile?.user_id
+  const rulesBaseline = data.profile?.baseline_date
+  const serverRulesDay = data.settings?.user_id === rulesOwner ? data.settings?.avatar_rules_from : null
+  const rulesFrom = useMemo(() => {
+    if (!rulesOwner || !rulesBaseline) return null
+    const key = `apex.avatar-rules-from.v1.${rulesOwner}`
+    let stored: string | null = null
+    try { stored = localStorage.getItem(key) } catch { /* storage unavailable: the server copy still holds it */ }
+    const day = earliestRulesDay(stored, serverRulesDay, adoptedRulesDay?.owner === rulesOwner ? adoptedRulesDay.day : null)
+      ?? firstRulesDay(rulesBaseline, scoreClock.date)
+    try { if (stored !== day) localStorage.setItem(key, day) } catch { /* kept for this session only */ }
+    return day
+  }, [rulesOwner, rulesBaseline, serverRulesDay, adoptedRulesDay, scoreClock.date])
+  const recordedRulesDay = useRef('')
+  useEffect(() => {
+    const owner = session?.user.id
+    if (!supabase || !session || !owner || !rulesFrom || rulesOwner !== owner || serverRulesDay === rulesFrom) return
+    const attempt = `${owner}:${rulesFrom}`
+    const client = createSessionBoundSupabase(session.access_token)
+    if (!client || recordedRulesDay.current === attempt) return
+    recordedRulesDay.current = attempt
+    // One direct write per launch, never through the queue: a server without the column refuses only this.
+    void saveRemoteRulesDay(client, owner, rulesFrom).then((saved) => {
+      if (saved && saved < rulesFrom && scopeRef.current === owner) setAdoptedRulesDay({ owner, day: saved })
+    })
+  }, [rulesFrom, rulesOwner, serverRulesDay, session])
   const engine = useMemo(
     () => computeEngine(data, scoreClock.date, {
-      localHour: scoreHour, preferCoach, includeCustom,
+      localHour: scoreHour, preferCoach, includeCustom, rulesFrom,
       foodWaterML: scoringFoodWater?.ownerID === data.profile?.user_id ? scoringFoodWater?.byDay : undefined,
     }),
     // Snapshot persistence below must not feed the score calculation back into itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data.profile, data.workout_sessions, data.workout_logs, data.daily_logs, data.programs, data.program_days, data.exercises, data.health_metrics, data.fitness_evidence, data.imported_activities, data.settings, data.activity_logs, data.hydration_events, data.hydration_preferences, scoringFoodWater, scoreClock.date, scoreHour, preferCoach, includeCustom],
+    [data.profile, data.workout_sessions, data.workout_logs, data.daily_logs, data.programs, data.program_days, data.exercises, data.health_metrics, data.fitness_evidence, data.imported_activities, data.settings, data.activity_logs, data.hydration_events, data.hydration_preferences, scoringFoodWater, scoreClock.date, scoreHour, preferCoach, includeCustom, rulesFrom],
   )
   const snapshots = useMemo(() => publishableSnapshots(engine), [engine])
   const avatarDomainScores = useMemo(() => observedDomainScores(engine), [engine])
@@ -1539,7 +1571,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const previous = cur.rpg_snapshots.at(-1)
     if ((latest == null) !== (previous == null) || latest && previous
       && (cur.rpg_snapshots.length !== snapshots.length || (['date', 'user_id', 'overall', 'health', 'joint',
-        'flexibility', 'endurance', 'strength', 'strength_upper', 'strength_lower'] as const).some(key => previous[key] !== latest[key]))) {
+        'flexibility', 'endurance', 'strength', 'strength_upper', 'strength_lower', 'strength_core'] as const).some(key => previous[key] !== latest[key]))) {
       persist({ ...cur, rpg_snapshots: snapshots })
     }
     const raw = engine.snapshots.at(-1)
@@ -1547,10 +1579,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       lastAvatarPublication.current = ''
       return
     }
-    const verified = latest ? { date: latest.date, overall: latest.overall, health: latest.health,
-      joint: latest.joint, flexibility: latest.flexibility, endurance: latest.endurance, strength: latest.strength,
-      strength_upper: latest.strength_upper, strength_lower: latest.strength_lower } : null
-    const payload = { ...raw, id: rpgSnapshotId(raw.date, raw.user_id), verified_avatar: verified }
+    const payload = avatarPublicationPayload(raw, latest)
     const signature = JSON.stringify(payload)
     if (lastAvatarPublication.current === signature) return
     enqueue({ table: 'rpg_snapshots', type: 'upsert', payload })

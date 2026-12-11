@@ -72,6 +72,7 @@ const segments: Array<[string, string, string]> = [
   ['Before sleep', 'Înainte de somn', 'ก่อนนอน'],
   ['Upper Body Strength', 'Forță partea superioară', 'ความแข็งแรงช่วงบน'],
   ['Lower Body Strength', 'Forță partea inferioară', 'ความแข็งแรงช่วงล่าง'],
+  ['Core Strength', 'Forța trunchiului', 'ความแข็งแรงแกนกลางลำตัว'],
   ['Overall Fitness Level', 'Nivel general de fitness', 'ระดับความฟิตโดยรวม'],
   ['Health', 'Sănătate', 'สุขภาพ'],
   ['Joint Health Balance', 'Echilibrul articulațiilor', 'สมดุลสุขภาพข้อต่อ'],

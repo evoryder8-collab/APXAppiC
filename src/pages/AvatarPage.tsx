@@ -2,7 +2,7 @@ import { AvatarStartingPoints } from '../components/avatar/AvatarStartingPoints'
 import { avatarStatKeys, avatarStatLabels, validStartingPoints } from '../lib/avatarStartingPoints'
 import { bespokeProtocolFor } from '../lib/profilePolicy'
 /*
- * RPG Avatar dashboard: level HUD, hexagonal radar, six animated stat bars
+ * RPG Avatar dashboard: level HUD, seven-spoke radar, six animated stat bars
  * with Upper/Lower strength sub-bars, per-stat history, baseline reasoning
  * and the "What your body needs" recommendation cards.
  */
@@ -110,7 +110,8 @@ export function AvatarPage() {
         <h2 className="font-display text-xl font-bold">{t('Building your baseline')}</h2>
         <dl className="mt-3 space-y-2">
           {([['health', 'Health'], ['joint', 'Joint Health Balance'], ['flexibility', 'Body Flexibility'],
-             ['endurance', 'Endurance'], ['strength_upper', 'Upper Body Strength'], ['strength_lower', 'Lower Body Strength']] as const)
+             ['endurance', 'Endurance'], ['strength_upper', 'Upper Body Strength'], ['strength_core', 'Core Strength'],
+             ['strength_lower', 'Lower Body Strength']] as const)
              .map(([key, label]) => <div key={key} className="flex justify-between"><dt>{t(label)}</dt><dd>{avatarDomainScores[key]?.toFixed(0) ?? t('No data')}</dd></div>)}
         </dl>
         {data.profile && <button type="button" className="mt-4 font-bold text-emerald" onClick={() => setShowCalibration(true)}>{t('Calibrate my baseline')}</button>}
@@ -329,12 +330,13 @@ export function AvatarPage() {
                     </div>
                   </button>
 
-                  {/* Upper / Lower sub-bars */}
+                  {/* Upper / Core / Lower sub-bars */}
                   {s.key === 'strength' && (
-                    <div className="mt-2 grid grid-cols-2 gap-3 pl-3">
+                    <div className="mt-2 grid grid-cols-1 gap-3 pl-3 sm:grid-cols-3">
                       {(
                         [
                           ['Upper Body Strength', now.strength_upper],
+                          ['Core Strength', now.strength_core ?? (now.strength_upper + now.strength_lower) / 2],
                           ['Lower Body Strength', now.strength_lower],
                         ] as const
                       ).map(([label, v]) => (
@@ -356,7 +358,7 @@ export function AvatarPage() {
                         </div>
                       ))}
                       {now.strength_lower < now.strength_upper - 3 && (
-                        <p className="col-span-2 text-[11px] font-semibold text-ink-faint">
+                        <p className="text-[11px] font-semibold text-ink-faint sm:col-span-3">
                           Leg XP boosted 1.25x until the bars converge.
                         </p>
                       )}
@@ -528,38 +530,41 @@ function EngineCard({ synergies }: { synergies: SynergyEvent[] }) {
   )
 }
 
-/* ---------------- hexagonal radar, jewel-box treatment ---------------- */
+/* ---------------- seven-spoke radar, jewel-box treatment ---------------- */
 
 function Radar({ snapshot }: { snapshot: RpgSnapshot }) {
   const { language } = useLanguage()
   const copy = {
     en: {
       aria: 'Stat radar', health: ['HEALTH'], joint: ['JOINTS'], flexibility: ['MOBILITY'], endurance: ['ENDURANCE'],
-      upper: ['UPPER-BODY', 'STRENGTH'], lower: ['LOWER-BODY', 'STRENGTH'],
+      upper: ['UPPER-BODY', 'STRENGTH'], core: ['CORE', 'STRENGTH'], lower: ['LOWER-BODY', 'STRENGTH'],
     },
     ro: {
       aria: 'Radar statistici', health: ['SĂNĂTATE'], joint: ['ARTICULAȚII'], flexibility: ['MOBILITATE'], endurance: ['ANDURANȚĂ'],
-      upper: ['FORȚĂ', 'CORP SUPERIOR'], lower: ['FORȚĂ', 'CORP INFERIOR'],
+      upper: ['FORȚĂ', 'CORP SUPERIOR'], core: ['FORȚĂ', 'TRUNCHI'], lower: ['FORȚĂ', 'CORP INFERIOR'],
     },
     th: {
       aria: 'เรดาร์ค่าสมรรถภาพ', health: ['สุขภาพ'], joint: ['ข้อต่อ'], flexibility: ['ความคล่องตัว'], endurance: ['ความอึด'],
-      upper: ['ความแข็งแรง', 'ช่วงบน'], lower: ['ความแข็งแรง', 'ช่วงล่าง'],
+      upper: ['ความแข็งแรง', 'ช่วงบน'], core: ['ความแข็งแรง', 'แกนกลาง'], lower: ['ความแข็งแรง', 'ช่วงล่าง'],
     },
   }[language]
+  // Seven spokes, clockwise from the top; Core sits between Lower and Upper. Labels sit clear of the values.
   const axes = [
-    { key: 'health', lines: copy.health, value: snapshot.health, label: { x: 130, y: 18, anchor: 'middle' as const } },
-    { key: 'joint', lines: copy.joint, value: snapshot.joint, label: { x: 250, y: 58, anchor: 'end' as const } },
-    { key: 'flexibility', lines: copy.flexibility, value: snapshot.flexibility, label: { x: 250, y: 179, anchor: 'end' as const } },
-    { key: 'endurance', lines: copy.endurance, value: snapshot.endurance, label: { x: 130, y: 224, anchor: 'middle' as const } },
-    { key: 'lower-strength', lines: copy.lower, value: snapshot.strength_lower, label: { x: 10, y: 190, anchor: 'start' as const } },
-    { key: 'upper-strength', lines: copy.upper, value: snapshot.strength_upper, label: { x: 10, y: 53, anchor: 'start' as const } },
+    { key: 'health', lines: copy.health, value: snapshot.health, label: { x: 130, y: 16, anchor: 'middle' as const } },
+    { key: 'joint', lines: copy.joint, value: snapshot.joint, label: { x: 250, y: 40, anchor: 'end' as const } },
+    { key: 'flexibility', lines: copy.flexibility, value: snapshot.flexibility, label: { x: 250, y: 162, anchor: 'end' as const } },
+    { key: 'endurance', lines: copy.endurance, value: snapshot.endurance, label: { x: 184, y: 226, anchor: 'middle' as const } },
+    { key: 'lower-strength', lines: copy.lower, value: snapshot.strength_lower, label: { x: 76, y: 224, anchor: 'middle' as const } },
+    { key: 'core-strength', lines: copy.core, value: snapshot.strength_core ?? (snapshot.strength_upper + snapshot.strength_lower) / 2,
+      label: { x: 10, y: 164, anchor: 'start' as const } },
+    { key: 'upper-strength', lines: copy.upper, value: snapshot.strength_upper, label: { x: 10, y: 42, anchor: 'start' as const } },
   ]
   const cx = 130
   const cy = 118
   const R = 76
 
   const point = (i: number, v: number): [number, number] => {
-    const angle = (Math.PI / 3) * i - Math.PI / 2
+    const angle = ((2 * Math.PI) / axes.length) * i - Math.PI / 2
     const r = (v / 100) * R
     return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)]
   }

@@ -36,6 +36,7 @@ struct AvatarView: View {
             .init(key: "flexibility", name: "Body Flexibility", value: current?.flexibility ?? 1, previous: previous?.flexibility, color: APEXColor.teal, icon: "figure.cooldown"),
             .init(key: "endurance", name: "Endurance & VO₂ max", value: current?.endurance ?? 1, previous: previous?.endurance, color: APEXColor.violet, icon: "lungs.fill"),
             .init(key: "upper", name: "Upper Body Strength", value: current?.strengthUpper ?? 1, previous: previous?.strengthUpper, color: APEXColor.amberDeep, icon: "figure.strengthtraining.traditional"),
+            .init(key: "core", name: "Core Strength", value: current?.shownCore ?? 1, previous: previous?.shownCore, color: APEXColor.amberDeep, icon: "figure.core.training"),
             .init(key: "lower", name: "Lower Body Strength", value: current?.strengthLower ?? 1, previous: previous?.strengthLower, color: APEXColor.amberDeep, icon: "figure.stairs"),
         ]
     }
@@ -259,7 +260,7 @@ struct AvatarView: View {
         GlassCard(radius: 34, padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
                 Text(language.text("Your performance body")).font(APEXFont.display(25))
-                Text(language.text("Six visible signals. No hidden mystery score."))
+                Text(language.text("Seven visible signals. No hidden mystery score."))
                     .font(APEXFont.body(12, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
                 AvatarRadarChart(stats: bodySignals).frame(height: 330).padding(.vertical, 4)
             }
@@ -416,17 +417,27 @@ struct AvatarView: View {
                     .font(APEXFont.body(11, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(stats) { stat in AvatarStatRow(stat: stat) }
-                if let upper = stats.first(where: { $0.key == "upper" }), let lower = stats.first(where: { $0.key == "lower" }) {
+                let parts = stats.filter { ["upper", "core", "lower"].contains($0.key) }
+                if parts.count == 3 {
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(language.text("Upper Body Strength")).font(APEXFont.mono(9)); Spacer(); Text("\(Int(upper.value.rounded()))").font(APEXFont.mono(10))
-                            Text(language.text("Lower Body Strength")).font(APEXFont.mono(9)); Spacer(); Text("\(Int(lower.value.rounded()))").font(APEXFont.mono(10))
+                        // One line where the three fit, one per line on a narrow phone.
+                        ViewThatFits(in: .horizontal) {
+                            HStack { ForEach(parts) { strengthPart($0) } }
+                            VStack(alignment: .leading, spacing: 4) { ForEach(parts) { strengthPart($0) } }
                         }
                         Text(language.text("These are separate signals so progress and imbalances remain immediately understandable."))
                             .font(APEXFont.body(10, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
                     }
                 }
             }
+        }
+    }
+
+    private func strengthPart(_ stat: AvatarStat) -> some View {
+        HStack(spacing: 6) {
+            Text(language.text(stat.name)).font(APEXFont.mono(9))
+            Spacer(minLength: 4)
+            Text("\(Int(stat.value.rounded()))").font(APEXFont.mono(10)).monospacedDigit()
         }
     }
 
@@ -641,6 +652,7 @@ struct AvatarView: View {
         case "flexibility": return "Two short mobility exposures this week are a higher-return choice than one exhausting stretch session."
         case "endurance": return "Add one controlled aerobic session that preserves the surrounding strength and recovery work."
         case "upper": return "Keep two clean upper-body exposures and progress only after the top of the rep range is repeatable."
+        case "core": return "Add two short trunk exposures this week, such as planks, carries or hanging holds, and keep the spine neutral under load."
         default: return "Protect both weekly lower-body exposures while keeping fatigue controlled and technique honest."
         }
     }
@@ -1013,6 +1025,7 @@ private struct AvatarRadarChart: View {
         case "Body Flexibility": "MOBILITY"
         case "Endurance & VO₂ max": "ENDURANCE"
         case "Upper Body Strength": "UPPER BODY"
+        case "Core Strength": "CORE"
         case "Lower Body Strength": "LOWER BODY"
         default: name.uppercased()
         }

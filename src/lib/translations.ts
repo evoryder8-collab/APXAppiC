@@ -238,6 +238,7 @@ const rows: Array<[string, string, string]> = [
   ['Next unlock', 'Următorul prag', 'เป้าถัดไป'],
   ['Upper Body Strength', 'Forța părții superioare', 'ความแข็งแรงช่วงบน'],
   ['Lower Body Strength', 'Forța părții inferioare', 'ความแข็งแรงช่วงล่าง'],
+  ['Core Strength', 'Forța trunchiului', 'ความแข็งแรงแกนกลางลำตัว'],
   ['UPPER BODY', 'PARTEA SUPERIOARĂ', 'ช่วงบน'],
   ['LOWER BODY', 'PARTEA INFERIOARĂ', 'ช่วงล่าง'],
   ['STRENGTH', 'FORȚĂ', 'ความแข็งแรง'],

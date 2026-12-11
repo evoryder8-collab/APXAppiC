@@ -1638,6 +1638,10 @@ struct RPGSnapshot: Codable, Identifiable, Hashable, Sendable {
     var strength: Double
     var strengthUpper: Double
     var strengthLower: Double
+    /// Computed on the device from the replay; the stored row keeps nine values, so it is never sent or read.
+    var strengthCore: Double? = nil
+    /// Core as shown: a row without its own value is from before the rules day, when Core is the mean of Upper and Lower.
+    var shownCore: Double { strengthCore ?? (strengthUpper + strengthLower) / 2 }
 
     enum CodingKeys: String, CodingKey {
         case id, date, overall, health, joint, flexibility, endurance, strength

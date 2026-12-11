@@ -231,7 +231,7 @@ enum ExportReport {
             lines.append("- Endurance & VO2max: \(number(snapshot.endurance))")
             lines.append(
                 "- Strength: \(number(snapshot.strength)) "
-                    + "(upper \(number(snapshot.strengthUpper)) / lower \(number(snapshot.strengthLower)))"
+                    + "(upper \(number(snapshot.strengthUpper)) / core \(number(snapshot.shownCore)) / lower \(number(snapshot.strengthLower)))"
             )
         }
         return lines.joined(separator: "\n")
