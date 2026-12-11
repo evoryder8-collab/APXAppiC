@@ -31,8 +31,21 @@ private struct Input: Decodable, Sendable {
     let daily_logs: [FBDailyLog]
     let hydration_targets: [String: Int]?
     let health_metrics: [FBHealthMetric]
-    let imported_activities: [FBImportedActivity]
+    let imported_activities: [ImportRow]
     let fitness_evidence: [FitnessEvidenceRecord]?
+    let orbit_runs: [OrbitRunRecord]?
+}
+
+/// One stored import, read as the engine reads it and as the app stores it, so the replay applies the app's own rule
+/// for an Orbit run the Watch also recorded.
+private struct ImportRow: Decodable, Sendable {
+    let fed: FBImportedActivity
+    let stored: ImportedActivity?
+
+    init(from decoder: Decoder) throws {
+        fed = try FBImportedActivity(from: decoder)
+        stored = try? ImportedActivity(from: decoder)
+    }
 }
 
 private struct Addons: Decodable, Sendable {
@@ -744,6 +757,12 @@ final class FitnessBrainParityTests: XCTestCase {
     }()
 
     private func engineInput(_ input: Input) -> FBEngineInput {
+        // FitnessBrainService.engineInput: a run's stand-in row gives way to the Watch's recording of the run.
+        let standIns = UUID(uuidString: input.profile.userID).map {
+            TrainingProfile90.orbitStandIns(of: input.orbit_runs ?? [], ownerID: $0)
+        } ?? [:]
+        let unrecorded = Set(TrainingProfile90.withoutRecordedRuns(
+            input.imported_activities.compactMap(\.stored), standIns: standIns).map(\.id))
         var engine = FBEngineInput(
             profile: input.profile,
             programDays: input.program_days,
@@ -756,7 +775,8 @@ final class FitnessBrainParityTests: XCTestCase {
             },
             dailyLogs: input.daily_logs,
             healthMetrics: input.health_metrics,
-            importedActivities: input.imported_activities,
+            importedActivities: input.imported_activities
+                .filter { row in row.stored.map { unrecorded.contains($0.id) } ?? true }.map(\.fed),
             // The web reads the UTC day of each record, so the fixture is replayed in UTC.
             capacityCalibrationEvidence: FitnessBrainService.capacityCalibrationEvidence(
                 from: input.fitness_evidence ?? [], profile: input.profile, timeZone: .gmt),

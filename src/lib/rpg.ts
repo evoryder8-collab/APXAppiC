@@ -37,6 +37,7 @@ import { computeTargets, nutritionPlanContext } from './nutrition.ts'
 import { isConditioningFocusT25 } from './focusT25.ts'
 import { normalizeMealRhythmHistory, type MealRhythmVerdict } from './mealRhythm.ts'
 import { signalBearingImportedActivitiesForOwner } from './importedActivityVisibility.ts'
+import { orbitStandIns, withoutRecordedRuns, type ProfileRun } from './trainingProfile.ts'
 import { normalizeWatchActivityHistory } from './personalProtocol.ts'
 import { coreCredit, hasPerformedWorkoutFacts, performedWorkoutTypes, recordedWorkoutQuality, workoutActivityDomain, type PerformedWorkoutType } from './performedWorkoutAttribution.ts'
 
@@ -376,7 +377,9 @@ function hasScorableNutritionTargets(targets: ReturnType<typeof computeTargets>)
 export function computeEngine(data: AppData, throughDate: string,
   context: { foodWaterML?: Readonly<Record<string, number>>; localHour?: number; preferCoach?: boolean; includeCustom?: boolean
     /** The account's rules day. Days before it replay unchanged; absent, every day does. */
-    rulesFrom?: string | null } = {},
+    rulesFrom?: string | null
+    /** The person's Orbit runs, so a run the Watch also recorded is one workout, as on the iPhone. */
+    runs?: readonly ProfileRun[] } = {},
 ): EngineResult {
   const profile = data.profile
   if (!profile) return { snapshots: [], synergies: [], firstObserved: {}, hydrationDays: {} }
@@ -389,7 +392,10 @@ export function computeEngine(data: AppData, throughDate: string,
     (row) => row.user_id === ownerID && ownedSessionIDs.has(row.session_id),
   )
   const healthMetrics = data.health_metrics.filter((row) => row.user_id === ownerID)
-  const importedActivities = signalBearingImportedActivitiesForOwner(data)
+  // FitnessBrainService.engineInput: a run's stand-in row gives way to the Watch's recording of the run.
+  const unrecorded = new Set(withoutRecordedRuns(data.imported_activities.filter((row) => row.user_id === ownerID),
+    orbitStandIns(context.runs ?? [], ownerID)))
+  const importedActivities = signalBearingImportedActivitiesForOwner(data).filter((row) => unrecorded.has(row))
   const healthCalibration = data.settings?.user_id === ownerID ? data.settings.avatar_health_calibration : null
   const authored = bespokeProtocolFor(profile) != null
   const allocated = !authored && validStartingPoints(profile.avatar_starting_points)

@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { buildParityFixture, buildParityFixtureScenarios, PARITY_FIXTURE_PATH } from '../ios/APEXNative/Tools/generate-parity-fixtures.mts'
 import { EMPTY_DATA, type AppData, type ImportedActivity, type Settings, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
+import { importedActivityId } from '../src/lib/ids.ts'
 
 const owner = '77777777-aaaa-4bbb-8ccc-777777777777'
 const date = '2026-11-02'
@@ -670,6 +671,24 @@ test('a workout the Watch also recorded counts once', () => {
     workout_name_key: 'health.workout.traditional_strength_training', healthkit_workout_id: 'hk-monday',
     source_bundle_id: 'com.apple.health', started_at: `${week[1]}T11:50:00.000Z`, ended_at: `${week[1]}T12:45:00.000Z` })
   assert.deepEqual(health(habit([monday], [unlinked])), once)
+})
+
+test('an Orbit run and the Watch\'s recording of it are one workout for the Avatar', () => {
+  // iPhone WorkoutInsightsTests.testAnOrbitRunItsStandInAndItsWatchRecordingAreOneWorkoutInInsightsAndTheAvatarScore:
+  // the engine input leaves out the run's stand-in row when a running recording began within two minutes of it.
+  // Twenty minutes each, so two of them would feed Endurance more than one.
+  const run = { id: 'run-tuesday', user_id: owner, client_idempotency_key: 'run-tuesday', local_date: week[1],
+    started_at: `${week[1]}T12:00:00.000Z`, ended_at: `${week[1]}T12:20:00.000Z`, status: 'completed' as const, metrics: { distance_m: 3_000 } }
+  const standIn = walk(week[1], 20, { id: importedActivityId(run.local_date, owner, `orbit:${run.id}`), activity: 'APEX Orbit: easy run',
+    source: 'APEX Orbit', active_energy_kcal: undefined })
+  const recording = (started: string) => walk(week[1], 20, { id: `watch-${started}`, activity: 'Running', healthkit_workout_id: `hk-${started}`,
+    started_at: `${week[1]}T${started}.000Z`, ended_at: `${week[1]}T12:20:00.000Z`, workout_name_key: 'health.workout.outdoor_run',
+    distance_km: 3, source_bundle_id: 'com.apple.health' })
+  const endurance = (imported: ImportedActivity[]) =>
+    computeEngine(habit([], imported), week[6], { rulesFrom: rulesDay, runs: [run] }).snapshots.at(-1)!.endurance
+  assert.equal(endurance([standIn, recording('12:00:30')]), endurance([recording('12:00:30')]), 'the run is the Watch recording')
+  assert.ok(endurance([standIn]) > endurance([]), 'a run the Watch did not record still counts')
+  assert.ok(endurance([standIn, recording('12:10:00')]) > endurance([recording('12:10:00')]), 'a run ten minutes off is another workout')
 })
 
 test('few steps never lower Health', () => {

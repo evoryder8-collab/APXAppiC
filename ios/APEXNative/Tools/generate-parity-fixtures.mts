@@ -28,6 +28,8 @@ import type {
   WorkoutSession,
 } from '../../../src/lib/types.ts'
 import type { PersonaSlug } from '../../../src/lib/persona.ts'
+import type { OrbitRun } from '../../../src/orbit/domain/types.ts'
+import { importedActivityForRun } from '../../../src/orbit/domain/integrations.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const OUT = join(HERE, '..', 'APEXTests', 'Fixtures', 'engine-parity.json')
@@ -158,6 +160,8 @@ export interface Scenario {
   data: AppData
   /** The account's rules day; absent, every day replays by the rules from before Core. */
   rulesFrom?: string
+  /** The person's Orbit runs; each one's stand-in row is among the imports. */
+  runs?: OrbitRun[]
 }
 
 export function buildParityFixtureScenarios(): Scenario[] {
@@ -488,6 +492,38 @@ for (const persona of ['june', 'matthew'] as PersonaSlug[]) {
   lift('2026-06-29', 'upper', ['german_hang'])
   scenarios.push({ name: 'core_indirect', persona: 'constantine', throughDate: '2026-07-10', data: d, rulesFrom: '2026-06-10' })
 }
+
+/* 17: an Orbit run the Watch also recorded is one workout. Its stand-in row gives way to a running recording that
+   began within two minutes of it, before and after the rules day. A run the Watch did not record, or recorded ten
+   minutes off, keeps its stand-in. */
+{
+  const d = base('constantine')
+  const runs: OrbitRun[] = []
+  const run = (date: string, watchStart: string | null) => {
+    const id = fid()
+    const started_at = `${date}T07:00:00.000Z`
+    const ended_at = `${date}T07:30:00.000Z`
+    const orbit: OrbitRun = {
+      id, user_id: USER, client_idempotency_key: `fixture:${id}`, local_date: date, started_at, ended_at,
+      mission: 'easy', route_id: null, campaign_session_id: null, shoe_id: null, samples: [], pauses: [], manual_laps_m: [],
+      metrics: { distance_m: 5_000, elapsed_s: 1_800, moving_s: 1_800, avg_pace_sec_km: 360, best_pace_sec_km: null,
+        elevation_gain_m: null, heart_rate_avg: null, cadence_avg: null, calories_kcal: null, splits: [],
+        rejected_samples: 0, gps_confidence: 'high' },
+      check_in: { perceived_effort: null, legs: null, discomfort: null, note: '' },
+      nutrition_adjustment_applied_at: null, status: 'completed', sync_state: 'synced', created_at: TS, updated_at: TS,
+    }
+    runs.push(orbit)
+    d.imported_activities.push(importedActivityForRun(orbit))
+    if (watchStart) imported(d, date, 'endurance', 30, { activity: 'Running', workout_name_key: 'health.workout.outdoor_run',
+      source: 'Apple Watch', source_bundle_id: 'com.apple.health', healthkit_workout_id: fid(),
+      started_at: `${date}T${watchStart}.000Z`, ended_at, distance_km: 5, active_energy_kcal: 300 })
+  }
+  run('2026-06-04', '07:00:40')
+  run('2026-06-11', '06:58:30')
+  run('2026-06-15', null)
+  run('2026-06-19', '07:10:00')
+  scenarios.push({ name: 'orbit_run_watch_recorded', persona: 'constantine', throughDate: '2026-06-30', data: d, rulesFrom: '2026-06-08', runs })
+}
 return scenarios
 }
 
@@ -554,7 +590,7 @@ return {
   generated_note: 'Do not edit by hand. Regenerate with generate-parity-fixtures.mts',
   generated_on: new Date().toISOString().slice(0, 10),
   scenarios: buildParityFixtureScenarios().map((sc) => {
-    const result = computeEngine(sc.data, sc.throughDate, { rulesFrom: sc.rulesFrom })
+    const result = computeEngine(sc.data, sc.throughDate, { rulesFrom: sc.rulesFrom, runs: sc.runs })
     const targets = computeTargets(sc.data.profile!)
     return {
       name: sc.name,
@@ -574,6 +610,7 @@ return {
         health_metrics: sc.data.health_metrics,
         imported_activities: sc.data.imported_activities,
         fitness_evidence: sc.data.fitness_evidence,
+        ...(sc.runs ? { orbit_runs: sc.runs } : {}),
       },
       expected: {
         targets,

@@ -61,13 +61,14 @@ function stateKey(store: EntityStore): keyof Omit<OrbitState, 'active_run'> {
 }
 
 export function OrbitStoreProvider({ children }: { children: ReactNode }) {
-  const { data, toast } = useStore()
+  const { data, toast, setScoringRuns } = useStore()
   const userId = data.profile?.user_id ?? null
   const userIdRef = useRef(userId)
   userIdRef.current = userId
   const [state, setState] = useState<OrbitState>(EMPTY_ORBIT_STATE)
   const stateRef = useRef(state)
   stateRef.current = state
+  useEffect(() => setScoringRuns(state.runs), [state.runs, setScoringRuns])
   const [ready, setReady] = useState(false)
   const [queueLength, setQueueLength] = useState(0)
   const [hydrationRetry, setHydrationRetry] = useState(0)

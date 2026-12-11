@@ -45,6 +45,7 @@ import {
   reconcileRulesDay, saveRemoteRulesDay, type StatBlock, type SynergyEvent,
 } from '../lib/rpg'
 import { eventContextFor } from '../lib/plan'
+import type { ProfileRun } from '../lib/trainingProfile'
 import { activityLogId, dailyLogId } from '../lib/ids'
 import {
   getSelectedPersona,
@@ -184,6 +185,8 @@ interface StoreValue {
   avatarDomainScores: Partial<StatBlock>
   avatarHydrationDays: Record<string, boolean>
   setScoringFoodWater: (water: { ownerID: string; byDay: Record<string, number> }) => void
+  /** The Orbit runs the Avatar reads; the engine keeps only the profile owner's. */
+  setScoringRuns: (runs: readonly ProfileRun[]) => void
   synergies: SynergyEvent[]
   signIn: (email: string, password: string) => Promise<{ error: string | null; persona: PersonaSlug | null }>
   signOut: () => Promise<void>
@@ -457,6 +460,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     isLocalMode ? normalizeAppData(loadCache(LOCAL_USER) ?? EMPTY_DATA) : EMPTY_DATA,
   )
   const [scoringFoodWater, setScoringFoodWater] = useState<{ ownerID: string; byDay: Record<string, number> } | null>(null)
+  const [scoringRuns, setScoringRuns] = useState<readonly ProfileRun[]>([])
   const [ready, setReady] = useState(isLocalMode)
   const [session, setSession] = useState<Session | null>(null)
   const [appAccess, setAppAccess] = useState<AccountAccessResolution>(() =>
@@ -1571,12 +1575,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [rulesFrom, rulesOwner, serverRulesDay, session])
   const engine = useMemo(
     () => computeEngine(data, scoreClock.date, {
-      localHour: scoreHour, preferCoach, includeCustom, rulesFrom,
+      localHour: scoreHour, preferCoach, includeCustom, rulesFrom, runs: scoringRuns,
       foodWaterML: scoringFoodWater?.ownerID === data.profile?.user_id ? scoringFoodWater?.byDay : undefined,
     }),
     // Snapshot persistence below must not feed the score calculation back into itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data.profile, data.workout_sessions, data.workout_logs, data.daily_logs, data.programs, data.program_days, data.exercises, data.health_metrics, data.fitness_evidence, data.imported_activities, data.settings, data.activity_logs, data.hydration_events, data.hydration_preferences, scoringFoodWater, scoreClock.date, scoreHour, preferCoach, includeCustom, rulesFrom],
+    [data.profile, data.workout_sessions, data.workout_logs, data.daily_logs, data.programs, data.program_days, data.exercises, data.health_metrics, data.fitness_evidence, data.imported_activities, data.settings, data.activity_logs, data.hydration_events, data.hydration_preferences, scoringFoodWater, scoringRuns, scoreClock.date, scoreHour, preferCoach, includeCustom, rulesFrom],
   )
   const snapshots = useMemo(() => publishableSnapshots(engine), [engine])
   const avatarDomainScores = useMemo(() => observedDomainScores(engine), [engine])
@@ -1684,6 +1688,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     snapshots,
     avatarDomainScores,
     setScoringFoodWater,
+    setScoringRuns,
     avatarHydrationDays: engine.hydrationDays,
     synergies: engine.synergies,
     signIn,
