@@ -667,7 +667,7 @@ struct AvatarView: View {
         case "flexibility": return "Two short mobility exposures this week are a higher-return choice than one exhausting stretch session."
         case "endurance": return "Add one controlled aerobic session that preserves the surrounding strength and recovery work."
         case "upper": return "Keep two clean upper-body exposures and progress only after the top of the rep range is repeatable."
-        case "core": return "Add two short trunk exposures this week, such as planks, carries or hanging holds, and keep the spine neutral under load. Braced work such as push-ups and squats counts in part."
+        case "core": return "Add two short trunk exposures this week, such as planks, carries or hanging knee raises, and keep the spine neutral under load. Braced work such as push-ups and squats counts in part."
         default: return "Protect both weekly lower-body exposures while keeping fatigue controlled and technique honest."
         }
     }
