@@ -497,9 +497,11 @@ enum WearableWorkoutLinking {
                 return (session, span, seconds)
             }
             let fitting = shares.filter { fits(activity, $0.session) }
+            // Equal shares: the shorter workout, which the recording covers more of, then the one that began first, then the id.
             paired[activity.id] = (fitting.isEmpty && shares.count == 1 ? shares : fitting).max {
                 $0.seconds != $1.seconds ? $0.seconds < $1.seconds
-                    : ($0.span.start, $0.session.id.uuidString) > ($1.span.start, $1.session.id.uuidString)
+                    : ($0.span.duration, $0.span.start, $0.session.id.uuidString.lowercased())
+                        > ($1.span.duration, $1.span.start, $1.session.id.uuidString.lowercased())
             }?.session
         }
 

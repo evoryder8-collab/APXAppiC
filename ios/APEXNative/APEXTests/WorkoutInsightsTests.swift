@@ -549,6 +549,34 @@ final class WorkoutInsightsTests: XCTestCase {
                   joins: nil, "a quick log and the day's one recording of another kind stay apart")
     }
 
+    // Website twin: 'a recording sharing equal time with two workouts joins the shorter, then the earlier, then the smaller id'.
+    func testARecordingSharingEqualTimeWithTwoWorkoutsJoinsTheShorterThenTheEarlierThenTheSmallerID() throws {
+        let shared = watchRecording(from: local(day: 4, hour: 10, minute: 2), to: local(day: 4, hour: 10, minute: 45))
+        func workout(_ id: String, from start: Date, to end: Date) throws -> WorkoutSession {
+            session(id: try XCTUnwrap(UUID(uuidString: id)), date: start.apexDateKey, startedAt: start.ISO8601Format(),
+                    completedAt: end.ISO8601Format())
+        }
+        func joined(_ sessions: [WorkoutSession]) -> [UUID?] {
+            WearableWorkoutLinking.automaticLinks(sessions: sessions, logs: sessions.flatMap { pressLogs(ownerID, sessionID: $0.id) },
+                                                  activities: [shared], exercises: [], ownerID: ownerID,
+                                                  separations: [:]).map(\.apexWorkoutSessionID)
+        }
+        let a = "AAAAAAAA-0000-0000-0000-000000000000", b = "BBBBBBBB-0000-0000-0000-000000000000"
+        // 43 minutes with each: the 59-minute workout is more of the recording than the 60-minute one that began first.
+        let first = try workout(a, from: local(day: 4, hour: 10), to: local(day: 4, hour: 11))
+        let second = try workout(b, from: local(day: 4, hour: 10, minute: 1), to: local(day: 4, hour: 11))
+        XCTAssertEqual(joined([first, second]), [second.id])
+        // As long as each other: the one that began first.
+        let later = try workout(a, from: local(day: 4, hour: 10, minute: 1), to: local(day: 4, hour: 10, minute: 51))
+        let earlier = try workout(b, from: local(day: 4, hour: 10), to: local(day: 4, hour: 10, minute: 50))
+        XCTAssertEqual(joined([later, earlier]), [earlier.id])
+        // The same start and length: the smaller id, whichever order they arrive in.
+        let one = try workout(a, from: local(day: 4, hour: 10), to: local(day: 4, hour: 11))
+        let two = try workout(b, from: local(day: 4, hour: 10), to: local(day: 4, hour: 11))
+        XCTAssertEqual(joined([two, one]), [one.id])
+        XCTAssertEqual(joined([one, two]), [one.id])
+    }
+
     // Website twin: 'a quick log is offered recordings of its kind first, then the others, and another kind is never the default'.
     func testAQuickLogIsOfferedRecordingsOfItsKindFirstThenTheOthersAndAnotherKindIsNeverTheDefault() throws {
         var data = APEXDebugFixture.dashboard(userID: ownerID)

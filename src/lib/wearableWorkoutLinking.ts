@@ -131,19 +131,20 @@ export function watchRecordingPairs(data: PairingData, ownerId: string): Map<str
     const start = validTime(activity.started_at)
     const end = validTime(activity.ended_at)
     if (start == null || end == null || end <= start) continue
-    const shares: { session: WorkoutSession; start: number; shared: number }[] = []
+    const shares: { session: WorkoutSession; start: number; length: number; shared: number }[] = []
     for (const session of timedByDay.get(activity.date) ?? []) {
       const span = ownTime(session)!
       const shared = Math.min(end, span.end) - Math.max(start, span.start)
       if (shared <= 0 || shared * 2 < Math.min(end - start, span.end - span.start) || separated(activity, session)) continue
-      shares.push({ session, start: span.start, shared })
+      shares.push({ session, start: span.start, length: span.end - span.start, shared })
     }
     const fitting = shares.filter((share) => fits(activity, share.session))
     let best: (typeof shares)[number] | null = null
     for (const share of fitting.length === 0 && shares.length === 1 ? shares : fitting) {
-      // Equal shares go to the workout that began first.
-      if (!best || share.shared > best.shared || (share.shared === best.shared
-        && (share.start < best.start || (share.start === best.start && share.session.id < best.session.id)))) best = share
+      // Equal shares: the shorter workout, which the recording covers more of, then the one that began first, then the id.
+      if (!best || share.shared > best.shared || (share.shared === best.shared && (share.length < best.length
+        || (share.length === best.length && (share.start < best.start
+          || (share.start === best.start && share.session.id.toLowerCase() < best.session.id.toLowerCase())))))) best = share
     }
     if (best) pairs.set(activity.id, best.session)
   }

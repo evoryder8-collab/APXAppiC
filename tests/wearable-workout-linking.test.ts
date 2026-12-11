@@ -233,16 +233,24 @@ test('manual choices are external, owner/day scoped, unlinked, and newest first'
   assert.equal(explicitWearableLink(rows[3], session()), null)
 })
 
-// Rewritten on purpose for the iPhone rule: equal shares go to the workout that began first instead of to neither.
-test('an activity sharing equal time with two APEX sessions joins the one that began first', () => {
+// iPhone testARecordingSharingEqualTimeWithTwoWorkoutsJoinsTheShorterThenTheEarlierThenTheSmallerID
+test('a recording sharing equal time with two workouts joins the shorter, then the earlier, then the smaller id', () => {
   const shared = activity('shared', {
     started_at: '2026-08-29T10:02:00.000Z',
     ended_at: '2026-08-29T10:45:00.000Z',
   })
-  const first = session({ id: 'first', started_at: '2026-08-29T10:00:00.000Z' })
-  const second = session({ id: 'second', started_at: '2026-08-29T10:01:00.000Z' })
-
-  assert.deepEqual(automaticWearableLinks([first, second], [shared], 'owner').map((row) => row.apex_workout_session_id), ['first'])
+  const joined = (sessions: WorkoutSession[]) =>
+    automaticWearableLinks(sessions, [shared], 'owner').map((row) => row.apex_workout_session_id)
+  // 43 minutes with each: the 59-minute workout is more of the recording than the 60-minute one that began first.
+  assert.deepEqual(joined([session({ id: 'first', started_at: '2026-08-29T10:00:00.000Z' }),
+    session({ id: 'second', started_at: '2026-08-29T10:01:00.000Z' })]), ['second'])
+  // As long as each other: the one that began first.
+  assert.deepEqual(joined([session({ id: 'later', started_at: '2026-08-29T10:01:00.000Z', completed_at: '2026-08-29T10:51:00.000Z' }),
+    session({ id: 'earlier', started_at: '2026-08-29T10:00:00.000Z', completed_at: '2026-08-29T10:50:00.000Z' })]), ['earlier'])
+  // The same start and length: the smaller id, whichever order they arrive in.
+  for (const order of [['b', 'a'], ['a', 'b']]) {
+    assert.deepEqual(joined(order.map((id) => session({ id }))), ['a'])
+  }
 })
 
 test('manual completion and linked receipts are implemented without inventing unrecorded sets', () => {
