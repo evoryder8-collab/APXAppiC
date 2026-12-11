@@ -71,21 +71,7 @@ struct SimpleHomeView: View {
             $0.userID == ownerID && $0.date == today
         }
     }
-    private var targets: NutritionTargets? {
-        guard let profile = session.data.weighedProfile() else { return nil }
-        return EnergyEngine.targets(
-            profile: profile,
-            logs: activities,
-            catalog: session.data.activityTypes,
-            planContext: NutritionGoalPolicy.context(from: session.data.settings),
-            settings: session.data.settings,
-            wearableActiveCalories: WearableActivityRecord.activeCalories(
-                on: today,
-                settings: session.data.settings,
-                ownerID: profile.userID
-            )
-        )
-    }
+    private var targets: NutritionTargets? { session.data.nutritionTargets(on: today) }
     private var adaptivePlan: [AdaptiveMeal] {
         guard let targets else { return [] }
         return AdaptiveMealPlanEngine.build(

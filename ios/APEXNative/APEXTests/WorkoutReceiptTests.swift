@@ -1777,3 +1777,190 @@ private actor ReceiptDependencyReplayProbe {
         }
     }
 }
+
+/// Skill and balance medals, read from the finished workouts every time they are shown.
+@MainActor
+final class SkillMedalTests: XCTestCase {
+    private let owner = UUID(uuidString: "00000000-0000-0000-0000-00000000a11e")!
+    private let planDay = UUID()
+
+    private func workout(_ date: String, startedAt: String? = nil) -> WorkoutSession {
+        WorkoutSession(
+            id: UUID(), userID: owner, date: date, programDayID: planDay, isLite: false, isDeload: false,
+            isEventRecovery: false, completed: true, qualityScore: 1, startedAt: startedAt ?? date + "T09:00:00Z",
+            completedAt: date + "T09:40:00Z", notes: ""
+        )
+    }
+
+    private func drill(_ movementID: String, in session: WorkoutSession, seconds: Int? = nil,
+                       skipped: Bool = false, exerciseID: UUID? = nil, reps: Int? = nil) -> WorkoutLog {
+        WorkoutLog(
+            id: UUID(), userID: owner, sessionID: session.id, exerciseID: exerciseID,
+            exerciseName: SkillMedals.drills.first { $0.movementID == movementID }?.name ?? movementID,
+            setNumber: 1, weightKG: nil, reps: reps, rir: nil, movementID: movementID, durationSeconds: seconds,
+            skipped: skipped, overrideFlag: false, createdAt: session.date + "T09:30:00Z"
+        )
+    }
+
+    private func table(_ movementID: String) throws -> SkillMedals.Drill {
+        try XCTUnwrap(SkillMedals.drills.first { $0.movementID == movementID })
+    }
+
+    private func standings(_ sessions: [WorkoutSession], _ logs: [WorkoutLog],
+                           exercises: [Exercise] = []) -> [SkillMedals.Standing] {
+        SkillMedals.standings(ownerID: owner, sessions: sessions, logs: logs, exercises: exercises)
+    }
+
+    private func level(_ movementID: String, _ sessions: [WorkoutSession], _ logs: [WorkoutLog],
+                       exercises: [Exercise] = []) -> SkillMedals.Level? {
+        standings(sessions, logs, exercises: exercises).first { $0.drill.movementID == movementID }?.level
+    }
+
+    /// English for the length of one test.
+    private func english() -> LanguageState {
+        let language = LanguageState.shared
+        let previous = language.language
+        addTeardownBlock { @MainActor in language.language = previous }
+        language.language = .english
+        return language
+    }
+
+    func testEveryOneOfThe29SkillAndBalanceDrillsHasARowInTheThresholdTable() {
+        let catalogue = Set(MovementTiming.cataloguedMovements
+            .filter { ["skill_drill", "balance_drill"].contains($0.entityType) }.map(\.id))
+        XCTAssertEqual(catalogue.count, 29)
+        XCTAssertEqual(Set(SkillMedals.drills.map(\.movementID)), catalogue)
+        XCTAssertEqual(SkillMedals.drills.count, 29, "One row per drill")
+        XCTAssertEqual(SkillMedals.total, 87)
+        for drill in SkillMedals.drills {
+            XCTAssertTrue(0 < drill.silver && drill.silver < drill.gold, drill.movementID)
+        }
+    }
+
+    func testAFirstDoneTickWithoutATimeEarnsBronze() {
+        let first = workout("2026-03-02")
+        let logs = [drill("l_sit", in: first), drill("heel_toe_walk", in: first)]
+        let all = standings([first], logs)
+
+        XCTAssertEqual(level("l_sit", [first], logs), .bronze)
+        XCTAssertEqual(level("heel_toe_walk", [first], logs), .bronze)
+        XCTAssertNil(level("crow_pose", [first], logs), "A drill never done has no medal")
+        XCTAssertEqual(SkillMedals.earned(all), 2)
+    }
+
+    func testAHoldThatReachesTheSilverTimeEarnsSilverAndTheSameHoldSkippedEarnsNothing() throws {
+        let silver = try table("l_sit").silver
+        let session = workout("2026-03-02")
+
+        XCTAssertEqual(level("l_sit", [session], [drill("l_sit", in: session, seconds: silver - 1)]), .bronze)
+        XCTAssertEqual(level("l_sit", [session], [drill("l_sit", in: session, seconds: silver)]), .silver)
+        XCTAssertNil(level("l_sit", [session], [drill("l_sit", in: session, seconds: silver, skipped: true)]),
+                     "A skipped set counts nowhere")
+    }
+
+    func testAnEarlyPlayersHoldSavedAsRepsOfAPlanInSecondsCountsAsThatHold() throws {
+        let silver = try table("l_sit").silver
+        let session = workout("2025-01-10")
+        let planned = Exercise(
+            id: UUID(), userID: owner, programDayID: planDay, name: "L-Sit", sets: 3, repMin: silver, repMax: silver,
+            repUnit: "seconds", perSide: false, restSeconds: 60, tempoUp: 0, tempoDown: 0, tempoPause: 0,
+            tempoNote: "", notes: "", incrementKG: 0, isLite: false, optional: false, sortOrder: 1
+        )
+        let early = drill("l_sit", in: session, exerciseID: planned.id, reps: silver)
+
+        XCTAssertEqual(level("l_sit", [session], [early], exercises: [planned]), .silver)
+    }
+
+    func testAReplayedWorkoutDoesNotCountTwice() throws {
+        let silver = try table("turkish_get_up").silver
+        let dates = (1..<silver).map { String(format: "2026-04-%02d", $0) }
+        let sessions = dates.map { workout($0) }
+        var logs = sessions.map { drill("turkish_get_up", in: $0) }
+        // The last workout replayed by a client after midnight: same plan day and start, filed a day later.
+        let last = try XCTUnwrap(sessions.last)
+        let replay = workout(String(format: "2026-04-%02d", silver), startedAt: last.startedAt)
+        logs.append(drill("turkish_get_up", in: replay))
+
+        let standing = try XCTUnwrap(standings(sessions + [replay], logs).first { $0.drill.movementID == "turkish_get_up" })
+        XCTAssertEqual(standing.practiceDays, silver - 1)
+        XCTAssertEqual(standing.level, .bronze)
+    }
+
+    func testAOneSidedHoldIsDecidedByTheWeakerSide() throws {
+        let stand = try table("single_leg_stand")
+        let exercise = Exercise(
+            id: UUID(), userID: owner, programDayID: planDay, name: "Single-Leg Stand", movementID: "single_leg_stand",
+            sets: 1, repMin: stand.silver + 10, repMax: stand.silver + 10, repUnit: "seconds", perSide: true,
+            restSeconds: 30, tempoUp: 0, tempoDown: 0, tempoPause: 0, tempoNote: "", notes: "", incrementKG: 0,
+            isLite: false, optional: false, sortOrder: 1
+        )
+        var execution = GuidedSetExecution(perSide: true)
+        let left = execution.finish(work: stand.silver + 10, skipped: false)
+        XCTAssertEqual(left, .switchSide, "Left side held past Silver")
+        execution.beginRightSide()
+        guard case let .record(work, skipped) = execution.finish(work: stand.silver - 5, skipped: false) else {
+            return XCTFail("Both sides done")
+        }
+        let input = GuidedWorkout.setInput(for: exercise, setNumber: 1, measuredWork: work, signedLoadKG: 0, skipped: skipped)
+        let session = workout("2026-05-01")
+        let log = drill("single_leg_stand", in: session, seconds: input.durationSeconds)
+
+        let standing = try XCTUnwrap(standings([session], [log]).first { $0.drill.movementID == "single_leg_stand" })
+        XCTAssertEqual(standing.bestHoldSeconds, stand.silver - 5)
+        XCTAssertEqual(standing.level, .bronze, "The right side held short of Silver")
+        XCTAssertEqual(SkillMedals.next(in: [standing])?.missing, 5)
+    }
+
+    func testTheClosestNextMedalIsTheNearestOneAndNamesWhatIsMissingInItsOwnUnit() throws {
+        let lSit = try table("l_sit"), getUp = try table("turkish_get_up"), stand = try table("single_leg_stand")
+        let sessions = (1...getUp.silver).map { workout(String(format: "2026-06-%02d", $0)) }
+        var logs = [drill("l_sit", in: sessions[0], seconds: lSit.gold - 8)]
+        logs += sessions.prefix(getUp.silver - 3).map { drill("turkish_get_up", in: $0) }
+        logs.append(drill("single_leg_stand", in: sessions[0], seconds: stand.silver / 3))
+
+        let next = try XCTUnwrap(SkillMedals.next(in: standings(sessions, logs)))
+        XCTAssertEqual(next, SkillMedals.Next(drill: lSit, level: .gold, missing: 8))
+        XCTAssertEqual(SkillMedals.nextStep(next, language: english()), "8\u{00A0}more\u{00A0}seconds on your L-Sit for Gold")
+
+        let withoutLSit = logs.filter { $0.movementID != "l_sit" }
+        let days = try XCTUnwrap(SkillMedals.next(in: standings(sessions, withoutLSit)))
+        XCTAssertEqual(days, SkillMedals.Next(drill: getUp, level: .silver, missing: 3))
+        XCTAssertEqual(SkillMedals.nextStep(days, language: english()), "3\u{00A0}more\u{00A0}days of Turkish Get-Up for Silver")
+        XCTAssertEqual(SkillMedals.nextStep(SkillMedals.Next(drill: lSit, level: .silver, missing: 1), language: english()),
+                       "1\u{00A0}more\u{00A0}second on your L-Sit for Silver")
+    }
+
+    func testAPersonWithOnlyDoneTicksOnAHoldIsToldToTimeIt() throws {
+        let lSit = try table("l_sit")
+        let sessions = ["2026-07-01", "2026-07-03"].map { workout($0) }
+        let logs = sessions.map { drill("l_sit", in: $0) }
+
+        let next = try XCTUnwrap(SkillMedals.next(in: standings(sessions, logs)))
+        XCTAssertEqual(next, SkillMedals.Next(drill: lSit, level: .silver, missing: nil))
+        XCTAssertEqual(SkillMedals.nextStep(next, language: english()), "Time your next L-Sit. Silver starts at \(lSit.silver)\u{00A0}seconds.")
+    }
+
+    func testAWorkoutThatCrossesALevelReportsItAsNewAndTheNextWorkoutDoesNot() throws {
+        let silver = try table("l_sit").silver
+        let first = workout("2026-08-01"), second = workout("2026-08-03"), third = workout("2026-08-05")
+        let logs = [
+            drill("l_sit", in: first, seconds: silver - 4),
+            drill("l_sit", in: second, seconds: silver + 2),
+            drill("l_sit", in: third, seconds: silver + 2),
+            drill("crow_pose", in: third),
+        ]
+        let sessions = [first, second, third]
+        func raised(_ session: WorkoutSession, among sessions: [WorkoutSession]) -> [String] {
+            SkillMedals.raised(by: session.id, ownerID: owner, sessions: sessions, logs: logs, exercises: [])
+                .map { "\($0.drill.movementID) \($0.level?.name ?? "none")" }
+        }
+
+        XCTAssertEqual(raised(first, among: [first]), ["l_sit Bronze"])
+        XCTAssertEqual(raised(second, among: [first, second]), ["l_sit Silver"])
+        XCTAssertEqual(raised(third, among: sessions), ["crow_pose Bronze"], "Silver is not new a second time")
+        let replay = WorkoutSession(id: UUID(), userID: owner, date: second.date, programDayID: planDay, isLite: false,
+                                isDeload: false, isEventRecovery: false, completed: true, qualityScore: 1,
+                                startedAt: second.startedAt, completedAt: "2026-08-03T23:00:00Z", notes: "")
+        XCTAssertEqual(raised(replay, among: sessions + [replay]), [], "A replayed receipt announces nothing")
+    }
+}

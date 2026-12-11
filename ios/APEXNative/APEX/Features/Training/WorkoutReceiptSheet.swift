@@ -19,6 +19,8 @@ struct WorkoutReceiptSheet: View {
     @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
     let sessionID: UUID
+    /// Shown straight after the workout was finished, the one moment a new medal is announced.
+    var justFinished = false
     var onClose: () -> Void = {}
     @State private var showTimingEditor = false
     @State private var timingSaved = false
@@ -57,6 +59,13 @@ struct WorkoutReceiptSheet: View {
         return WorkoutReceipt.summarize(logs, exercises: session.data.exercises, bodyKG: body)
     }
 
+    /// Medals this workout raised. A medal held before it, earned before this build included, is never new here.
+    private var newMedals: [SkillMedals.Standing] {
+        guard justFinished, session.portalDestinationIsAllowed(.avatar), let receipt = ownedReceipt else { return [] }
+        return SkillMedals.raised(by: receipt.id, ownerID: receipt.userID, sessions: session.data.workoutSessions,
+                                  logs: session.data.workoutLogs, exercises: session.data.exercises)
+    }
+
     private var insights: [StrengthProgress.SessionInsight] {
         StrengthProgress.sessionInsights(
             sessions: session.data.workoutSessions,
@@ -69,6 +78,9 @@ struct WorkoutReceiptSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
+                if !newMedals.isEmpty {
+                    NewMedalsCard(medals: newMedals)
+                }
                 if let receipt = ownedReceipt {
                     Button {
                         timingSaved = false
@@ -1408,4 +1420,63 @@ struct CompletedWorkoutHistoryCards: View {
         return formatter.string(from: finished)
     }
 
+}
+
+/// The reward moment on a fresh receipt: each medal the workout earned lands once, with a gleam across the metal.
+/// Reduce Motion shows the same medals still.
+private struct NewMedalsCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var language = LanguageState.shared
+    @State private var landed = false
+    @State private var gleam: CGFloat = -1
+    let medals: [SkillMedals.Standing]
+
+    private var top: SkillMedals.Level { medals.compactMap(\.level).max() ?? .bronze }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(medals, id: \.drill.movementID) { medal in
+                if let level = medal.level {
+                    HStack(spacing: 16) {
+                        MedalDisc(level: level, size: 62)
+                            .overlay {
+                                LinearGradient(colors: [.clear, .white.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
+                                    .frame(width: 22)
+                                    .rotationEffect(.degrees(18))
+                                    .offset(x: gleam * 62)
+                                    .frame(width: 62, height: 62)
+                                    .mask(Circle())
+                                    .blendMode(.plusLighter)
+                            }
+                            .scaleEffect(landed ? 1 : 0.5)
+                            .opacity(landed ? 1 : 0)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(language.text(level.medalName))
+                                .font(APEXFont.display(22))
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(language.text(medal.drill.name))
+                                .font(APEXFont.body(14, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.74))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(MedalGlass(glow: top.metal.mid, cornerRadius: 28))
+        .accessibilityIdentifier("workout-receipt-new-medals")
+        .onAppear {
+            guard !reduceMotion else {
+                landed = true
+                return
+            }
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.6)) { landed = true }
+            withAnimation(.easeInOut(duration: 0.9).delay(0.45)) { gleam = 1 }
+        }
+    }
 }

@@ -504,6 +504,142 @@ final class NutritionDayTests: XCTestCase {
         XCTAssertEqual(scored.input.pastTargets.first?.1.proteinG, 152)
     }
 
+    /// A recalculation at noon on `date`, as the app runs one: the goal history it notes is kept with the settings.
+    @discardableResult
+    private func recalculate(_ data: inout DashboardData, on date: String) throws -> FBEngineInput {
+        let noon = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: date)).addingTimeInterval(12 * 3_600)
+        let waterTargets = DailyWaterTargets(data: data, coachManaged: false, followsCoach: false, includeCustom: true)
+        let scored = try XCTUnwrap(FitnessBrainService.scoredInput(from: data, waterTargets: waterTargets, now: noon))
+        data.settings?.addons[ScoreGoalHistory.addonKey] = scored.history.stored
+        return scored.input
+    }
+
+    private func ate(_ date: String, _ targets: NutritionTargets) -> DailyLog {
+        DailyLog(
+            id: UUID(), userID: owner, date: date, kcal: targets.targetCalories, proteinG: targets.proteinG,
+            fatG: targets.fatG, carbsG: targets.carbsG, waterL: 0, estimatedTDEE: nil, computedPAL: nil,
+            activityMode: "quick", weightKG: nil
+        )
+    }
+
+    private func simpleRing(ate eaten: NutritionTargets, against targets: NutritionTargets) -> Int {
+        SimpleHomeLogic.dailyProgress(
+            completedMeals: 0, totalMeals: 0,
+            consumedKcal: Double(eaten.targetCalories), targetKcal: Double(targets.targetCalories),
+            consumedProteinG: Double(eaten.proteinG), targetProteinG: Double(targets.proteinG),
+            consumedCarbsG: Double(eaten.carbsG), targetCarbsG: Double(targets.carbsG),
+            consumedFatG: Double(eaten.fatG), targetFatG: Double(targets.fatG),
+            waterL: 0, waterTargetL: 0, workoutScheduled: false, workoutCompleted: false,
+            activityProgress: 1, supplements: [], goal: .maintain
+        )
+    }
+
+    func testAPastDayThatMetItsTargetsStillReadsAsMetAfterTheTargetsChange() throws {
+        var fixture = data()
+        let past = day(-14)
+        let had = try XCTUnwrap(fixture.nutritionTargets(on: past))
+        fixture.dailyLogs = [ate(past, had)]
+        try recalculate(&fixture, on: day(-20))
+
+        // Today the person switches goal and the target rises.
+        fixture.profile?.goal = .bulk
+        try recalculate(&fixture, on: day(0))
+        let today = try XCTUnwrap(fixture.nutritionTargets(on: day(0)))
+        XCTAssertGreaterThan(today.targetCalories, had.targetCalories)
+
+        // What the Nutrition day view and the Simple page print beside the day, and judge it against.
+        let shown = try XCTUnwrap(fixture.nutritionTargets(on: past))
+        XCTAssertEqual(
+            [shown.targetCalories, shown.proteinG, shown.carbsG, shown.fatG],
+            [had.targetCalories, had.proteinG, had.carbsG, had.fatG],
+            "The day keeps the targets it had"
+        )
+        let balance = NutritionCalorieBalance.resolve(target: shown.targetCalories, consumed: had.targetCalories)
+        XCTAssertEqual(balance.amount, 0, "Not 'Remaining' the difference to today's target")
+        XCTAssertFalse(balance.isOverTarget)
+        XCTAssertEqual(simpleRing(ate: had, against: shown), 100, "The Simple ring closes as it did on the day")
+        let share = MealBlocks.guideShare(for: "lunch", enabled: MealBlocks.enabled(fixture.settings?.addons["meal_blocks"]))
+        XCTAssertEqual(
+            try XCTUnwrap(MealBlocks.macroGuide(for: "lunch", day: past, data: fixture)).protein,
+            Double(had.proteinG) * share, accuracy: 0.001, "A meal added to that day is guided by the same targets"
+        )
+
+        XCTAssertEqual(fixture.nutritionTargets(on: day(0)), today, "Today reads against today's targets")
+        XCTAssertLessThan(simpleRing(ate: had, against: today), 100)
+    }
+
+    func testTheScreenAndTheReportJudgeAPastDayAgainstTheSameTargets() throws {
+        var fixture = data()
+        let past = day(-14)
+        let had = try XCTUnwrap(fixture.nutritionTargets(on: past))
+        fixture.dailyLogs = [ate(past, had)]
+        try recalculate(&fixture, on: day(-20))
+        fixture.profile?.goal = .bulk
+        fixture.profile?.activityLevel = .very
+        try recalculate(&fixture, on: day(0))
+
+        let shown = try XCTUnwrap(fixture.nutritionTargets(on: past))
+        let report = try XCTUnwrap(NutritionReport.summarize(ownerID: owner, data: fixture, dates: past...past))
+        let printed = [shown.targetCalories, shown.proteinG, shown.carbsG, shown.fatG].map(Double.init)
+        XCTAssertEqual(NutritionReport.Kind.allCases.map { kind in report.macros.first { $0.kind == kind }?.target }, printed)
+        XCTAssertEqual(report.macros.map(\.onTargetDays), [1, 1, 1, 1], "The report calls the day on target")
+        XCTAssertEqual(NutritionCalorieBalance.resolve(target: shown.targetCalories, consumed: had.targetCalories).amount, 0,
+                       "and so does the screen")
+    }
+
+    func testADayBeforeAnyGoalHistoryReadsAgainstTodaysTargets() throws {
+        // An account whose history was never written: an older build, or the website alone.
+        var fixture = data()
+        let past = day(-14)
+        fixture.profile?.goal = .bulk
+        let today = try XCTUnwrap(fixture.nutritionTargets(on: day(0)))
+        fixture.dailyLogs = [ate(past, today)]
+        XCTAssertNil(fixture.settings?.addons[ScoreGoalHistory.addonKey])
+
+        XCTAssertEqual(fixture.nutritionTargets(on: past)?.targetCalories, today.targetCalories)
+        let report = try XCTUnwrap(NutritionReport.summarize(ownerID: owner, data: fixture, dates: past...past))
+        XCTAssertEqual(report.macros.first { $0.kind == .calories }?.target, Double(today.targetCalories), "The report agrees")
+    }
+
+    func testAPastDayKeepsTheWaterGoalItsPlanGaveItAfterThePlanChanges() throws {
+        // The fixture's plan trains on today's weekday, so on this day too.
+        var fixture = APEXDebugFixture.dashboard(userID: owner)
+        let past = day(-14)
+        fixture.dailyLogs = [DailyLog(
+            id: UUID(), userID: owner, date: past, kcal: nil, proteinG: nil, fatG: nil, carbsG: nil, waterL: 2,
+            estimatedTDEE: nil, computedPAL: nil, activityMode: "quick", weightKG: nil
+        )]
+        try recalculate(&fixture, on: past)
+        let app = AppSession(developerSandboxRole: .coach)
+        app.data = fixture
+        let pastNoon = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: past)).addingTimeInterval(12 * 3_600)
+        let had = app.hydrationTargetResolution(on: pastNoon)
+        XCTAssertGreaterThan(had.exerciseAdjustmentML, 0, "The planned workout raised that day's goal")
+
+        // The plan moves its training day. Today follows the new plan; the day already lived keeps its goal.
+        for index in fixture.programDays.indices {
+            fixture.programDays[index].weekday = fixture.programDays[index].weekday % 7 + 1
+        }
+        let input = try recalculate(&fixture, on: day(0))
+        app.data = fixture
+        XCTAssertEqual(app.hydrationTargetResolution(on: pastNoon).targetML, had.targetML, "The water goal the day had")
+        XCTAssertEqual(input.hydrationByDay[past]?.targetML, had.targetML, "The Avatar grades the day against the same goal")
+        XCTAssertEqual(app.hydrationTargetResolution(on: Date()).exerciseAdjustmentML, 0, "Today follows today's plan")
+    }
+
+    func testThePastDaysNutritionCardNamesItsOwnDateInsteadOfToday() throws {
+        let language = LanguageState.shared
+        let previous = language.language
+        defer { language.language = previous }
+        language.language = .english
+        let past = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: "2026-11-03"))
+
+        XCTAssertEqual(NutritionGlanceCard.dayLabel(for: Date(), language: language), "TODAY")
+        let label = NutritionGlanceCard.dayLabel(for: past, language: language)
+        XCTAssertNotEqual(label, "TODAY", "A past day is not today")
+        XCTAssertTrue(label.contains("2026") && label.contains("NOV") && label.contains("3"), label)
+    }
+
     // MARK: Cost
 
     func testTwoYearsOfWaterDaysWorkOutTheBodyweightOnce() throws {

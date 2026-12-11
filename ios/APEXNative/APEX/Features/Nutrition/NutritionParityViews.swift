@@ -118,12 +118,19 @@ struct NutritionGlanceCard: View {
         min(max(totals.kcal / Double(max(targets.targetCalories, 1)), 0), 1)
     }
 
+    /// Another day than today carries its own date, so a past day never reads as today.
+    static func dayLabel(for date: Date, language: LanguageState) -> String {
+        date.apexDateKey == Date().apexDateKey
+            ? language.text("TODAY")
+            : language.dateKey(date.apexDateKey).uppercased(with: language.language.locale)
+    }
+
     var body: some View {
         GlassCard(radius: 34, padding: 20) {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(language.text("TODAY"))
+                        Text(Self.dayLabel(for: date, language: language))
                             .font(APEXFont.mono(10))
                             .tracking(2)
                             .foregroundStyle(APEXColor.amberDeep)

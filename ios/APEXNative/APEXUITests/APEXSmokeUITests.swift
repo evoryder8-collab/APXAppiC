@@ -1895,6 +1895,50 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
+    func testTheAvatarShowsMedalsAlreadyEarnedInHistoryAndTheClosestNextOne() {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-medals", "few"]
+        app.launch()
+        // Holds of 22 s L-Sit, 10 s Crow and 35 s single-leg stand, and three days of Turkish get-ups.
+        let count = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "6\u{00A0}of\u{00A0}87")).firstMatch
+        XCTAssertTrue(scrollUntilVisible(count, in: app), "Medals earned before the update show on the Avatar.")
+        let next = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "on your L-Sit for Gold")).firstMatch
+        XCTAssertTrue(scrollUntilVisible(next, in: app))
+        XCTAssertTrue(next.label.hasPrefix("8\u{00A0}more\u{00A0}seconds"), next.label)
+        XCTAssertTrue(app.descendants(matching: .any)["Silver: L-Sit, Single-Leg Stand"].exists)
+        capture("avatar-medals-few")
+    }
+
+    func testTheReceiptOfAWorkoutThatEarnedAMedalAnnouncesIt() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-medal-receipt")
+        app.launch()
+        XCTAssertTrue(expandFitnessPlan(in: app))
+        app.buttons["portal.transition"].tap()
+        let trainingDay = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")
+        ).firstMatch
+        XCTAssertTrue(scrollUntilVisible(trainingDay, in: app))
+        trainingDay.tap()
+        let start = app.buttons["workout-start-session"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilVisible(start, in: app))
+        app.swipeUp()
+        tapClearOfDock(start)
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-complete"].waitForExistence(timeout: 8))
+        let save = app.buttons["workout-save"]
+        XCTAssertTrue(scrollUntilVisible(save, in: app))
+        tapClearOfDock(save)
+
+        // A 32-second L-Sit passes the 30-second Gold time on the first try.
+        XCTAssertTrue(app.buttons["workout-receipt-done"].waitForExistence(timeout: 8))
+        let medal = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Gold medal")).firstMatch
+        XCTAssertTrue(medal.waitForExistence(timeout: 3), "The receipt of a workout that earned a medal says so.")
+        XCTAssertTrue(medal.label.contains("L-Sit"))
+        sleep(2)
+        capture("receipt-new-gold-medal")
+    }
+
     func testCompletedDraftRepairsMissingSetSurvivesSaveFailureAndShowsReceipt() {
         let app = configuredApp()
         app.launchArguments += ["-fitr-ui-test-completion-repair", "-fitr-ui-test-save-failure"]

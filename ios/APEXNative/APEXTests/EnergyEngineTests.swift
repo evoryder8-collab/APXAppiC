@@ -1432,10 +1432,10 @@ final class EnergyEngineTests: XCTestCase {
                 "private var targets: NutritionTargets?"
             ),
             (
-                // The meal composer's and the Watch's meal guide.
-                "APEX/Core/Engine/MealBlocks.swift",
-                "static func macroGuide(",
-                "return (Double(targets.proteinG)"
+                // The targets of the Nutrition and Simple screens and of the composer's and the Watch's meal guide.
+                "APEX/Features/Nutrition/EnergyEngine.swift",
+                "func nutritionTargets(on day: String)",
+                "guard let had"
             ),
             (
                 "APEX/Features/Portal/SimpleHomeView.swift",
@@ -1518,7 +1518,7 @@ final class EnergyEngineTests: XCTestCase {
         )
 
         XCTAssertTrue(
-            targetResolver.contains("guardtargets.isPublishableelse{returnnil}"),
+            targetResolver.contains("targets.isPublishableelse{returnnil}"),
             "Meal macro prescriptions must be absent when EnergyEngine blocks the target"
         )
         XCTAssertTrue(

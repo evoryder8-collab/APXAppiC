@@ -188,7 +188,7 @@ struct NutritionReport: Sendable, Equatable {
             }
             loggedDays += 1
             var dayScore = 0.0
-            let dayTargets = earlierTargets(goalHistory.earlierGoals(on: day)) ?? targets
+            let dayTargets = goalHistory.earlierTargets(on: day).map(kinds) ?? targets
             for kind in Kind.allCases {
                 guard let value = eaten.values[kind] else { continue }
                 sums[kind, default: 0] += value
@@ -364,9 +364,8 @@ struct NutritionReport: Sendable, Equatable {
         return Eaten(kcal: values[.calories] ?? 0, values: values)
     }
 
-    private static func earlierTargets(_ goals: ScoreGoalHistory.Goals?) -> [Kind: Double]? {
-        guard let targets = goals?.targets, targets.isPublishable else { return nil }
-        return [.calories: targets.kcal, .protein: targets.proteinG, .carbs: targets.carbsG, .fat: targets.fatG]
+    private static func kinds(_ targets: FBTargets) -> [Kind: Double] {
+        [.calories: targets.kcal, .protein: targets.proteinG, .carbs: targets.carbsG, .fat: targets.fatG]
     }
 
     /// Today's targets. Calories and macros do not vary by day, so no activity is passed.
