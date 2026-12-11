@@ -376,6 +376,7 @@ struct ManualWorkoutLoggerView: View {
         isSaving = true
         let offers = watchOffers
         let attached = watchChoice.recording(among: offers)
+        let removed = watchChoice == .none
         Task {
             defer { isSaving = false }
             do {
@@ -389,9 +390,9 @@ struct ManualWorkoutLoggerView: View {
                     operation: operation
                 )
                 guard session.accountOperationIsCurrent(operation) else { return }
-                if saved, attached == nil, !offers.fitting.isEmpty {
-                    // Removed: none of these recordings is this workout, so none is paired with it later. One of another
-                    // kind never is.
+                if saved, removed, !offers.fitting.isEmpty {
+                    // Removed by the person: none of these recordings is this workout, so none is paired with it later. One
+                    // of another kind never is. A pick another workout took in the meantime separates nothing, as on the website.
                     try await session.separateWatchRecordings(offers.fitting.map(\.id), from: receiptID, operation: operation)
                 }
                 if saved {
