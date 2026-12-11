@@ -22,6 +22,7 @@ import { useStore } from '../store/AppStore'
 import { useFoodStore } from '../store/FoodStore'
 import { ACCENTS } from '../lib/theme'
 import { ACTIVITY_MULTIPLIERS, activityLevelLabel, buildTargetMealPlan, computeTargets, earlierTargets, goalPresetsForPlan, nutritionPlanContext, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
+import { nutritionDayLabel } from '../lib/nutritionBalance'
 import { guidedProgramForDate, planForDate, simpleWorkoutPlans, workoutPlanSlug, workoutPlanRoute } from '../lib/plan'
 import { dailyGuidedSessions, guidedPlayerDraftKey, guidedPlayerDraftMatches, guidedPlayerDraftSaved } from '../lib/dailyGuidedSessions'
 import { dailyLogId } from '../lib/ids'
@@ -1122,6 +1123,7 @@ export function SimpleHome() {
             ) : blockId === 'nutrition' ? (
               <GlassCard accent={ACCENTS.amber} className="overflow-hidden p-0">
                 <NutritionGlance
+                  eyebrow={nutritionDayLabel(selectedDate, today, language)}
                   target={nutritionPrescription}
                   consumed={consumed}
                   burnedKcal={burnedKcal}

@@ -15,6 +15,7 @@ import {
   Toggle,
 } from '../components/ui'
 import { activityLevelLabel, computeTargets, buildTargetMealPlan, ACTIVITY_MULTIPLIERS, earlierTargets, goalPresetForPlan, goalPresetsForPlan, nutritionPlanContext, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
+import { nutritionDayLabel } from '../lib/nutritionBalance'
 import { dailyLogId } from '../lib/ids'
 import type { ActivityLevel, DailyLog } from '../lib/types'
 import { ensurePermission } from '../lib/notify'
@@ -996,7 +997,7 @@ export function Nutrition() {
           key={selectedLogDate}
           date={selectedLogDate}
           planning={selectedIsFuture}
-          dateLabel={selectedLogDate === today ? 'Today' : null}
+          dateLabel={nutritionDayLabel(selectedLogDate, today, language)}
           target={nutritionPrescription}
           consumed={consumed}
           burnedKcal={burnedKcal}

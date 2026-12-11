@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { UI_TRANSLATIONS } from '../src/lib/translations.ts'
 import { computeTargets, earlierTargets, scoreGoalHistory, targetsOnDay, type Targets } from '../src/lib/nutrition.ts'
-import { resolveNutritionCalorieBalance } from '../src/lib/nutritionBalance.ts'
+import { nutritionDayLabel, resolveNutritionCalorieBalance } from '../src/lib/nutritionBalance.ts'
 import { simpleDailyProgress } from '../src/lib/simpleMode.ts'
 import { waterTargetResolver } from '../src/lib/dayHydration.ts'
 import { EMPTY_DATA, type AppData, type Profile } from '../src/lib/types.ts'
@@ -194,4 +194,17 @@ test('every website screen that shows a day’s targets reads the targets that d
   assert.match(nutrition, /namesTodaysGoal \? `\$\{nutritionPrescription\.kcal\} kcal · \$\{activeDayLabel\} · \$\{activeNutritionGoalPreset\.label\}` : `\$\{nutritionPrescription\.kcal\} kcal`/)
   assert.match(nutrition, /\{namesTodaysGoal && <AccentChip accent=\{amber\}>/)
   assert.match(simple, /namesTodaysGoal \? `\$\{nutritionPrescription\.kcal\} kcal · \$\{t\(activeNutritionGoalPreset\.label\)\}/)
+})
+
+test("the past day's Nutrition card names its own date instead of Today", () => {
+  assert.equal(nutritionDayLabel(today, today, 'en'), 'Today')
+  const label = nutritionDayLabel('2026-11-03', today, 'en')
+  assert.notEqual(label, 'Today', 'A past day is not today')
+  assert.ok(label.includes('2026') && label.includes('Nov') && label.includes('3'), label)
+  assert.notEqual(nutritionDayLabel('2026-12-12', today, 'ro'), 'Today', 'Nor is a day ahead')
+  assert.match(nutritionDayLabel('2026-11-03', today, 'ro'), /nov/)
+
+  // Both website Nutrition cards carry the day they show.
+  assert.match(source('pages/SimpleHome.tsx'), /<NutritionGlance\s+eyebrow=\{nutritionDayLabel\(selectedDate, today, language\)\}/)
+  assert.match(source('pages/Nutrition.tsx'), /dateLabel=\{nutritionDayLabel\(selectedLogDate, today, language\)\}/)
 })
