@@ -594,6 +594,30 @@ function termScore(term: string, tokens: string[], joined: string): number | nul
   return best ?? (joined.includes(term) ? 45 : null)
 }
 
+// The weight field holds one dumbbell's load. These movements move two of them each rep; the rest move one.
+// Mirrors iPhone ExerciseCatalog.dumbbellsPerRep.
+const TWO_DUMBBELL_MOVEMENTS = new Set([
+  'dumbbell_romanian_deadlift', 'single_leg_romanian_deadlift', 'bulgarian_split_squat', 'split_squat', 'reverse_lunge',
+  'walking_lunge', 'forward_lunge', 'step_up', 'dumbbell_bench_press', 'incline_dumbbell_press', 'dumbbell_floor_press',
+  'dumbbell_overhead_press', 'chest_supported_row', 'farmers_carry', 'dumbbell_curl', 'incline_dumbbell_curl', 'hammer_curl',
+  'lateral_raise', 'shrug', 'devils_press', 'man_maker', 'overhead_carry', 'arnold_press', 'front_raise', 'decline_press',
+  'bent_over_dumbbell_row', 'dumbbell_step_up_with_knee_drive', 'dumbbell_curtsy_lunge', 'dumbbell_rdl_to_row',
+  'dumbbell_renegade_row_with_push_up', 'dumbbell_pullover_to_press', 'dumbbell_zottman_curl', 'dumbbell_reverse_fly_incline',
+  'dumbbell_y_raise', 'dumbbell_cuban_press', 'dumbbell_tate_press', 'dumbbell_floor_fly', 'dumbbell_squeeze_press',
+])
+const ONE_DUMBBELL_MOVEMENTS = new Set([
+  'hip_thrust_dumbbell', 'b_stance_hip_thrust', 'goblet_squat', 'heel_elevated_goblet_squat', 'one_arm_dumbbell_row',
+  'suitcase_carry', 'overhead_triceps_extension', 'renegade_row', 'suitcase_deadlift', 'half_kneeling_press',
+  'plank_pull_through', 'bird_dog_row', 'single_arm_dumbbell_press', 'single_arm_floor_press', 'single_arm_bench_press',
+  'dumbbell_pullover', 'dumbbell_side_bend', 'dumbbell_sumo_squat', 'alternating_dumbbell_bench_press',
+  'dumbbell_cross_body_hammer_curl', 'dumbbell_concentration_curl', 'suitcase_carry_single_dumbbell',
+])
+
+/** How many dumbbells one rep moves, or null for a movement that needs none. */
+export function dumbbellsPerRep(movementId: string): 1 | 2 | null {
+  return TWO_DUMBBELL_MOVEMENTS.has(movementId) ? 2 : ONE_DUMBBELL_MOVEMENTS.has(movementId) ? 1 : null
+}
+
 export function catalogExerciseByName(name: string): ExerciseCatalogItem | null {
   const normalized = searchable(name.split(' · ')[0])
   return EXERCISE_CATALOG.find((item) =>

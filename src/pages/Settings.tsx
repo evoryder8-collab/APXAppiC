@@ -908,7 +908,7 @@ export function Settings() {
             <p className="mt-3 text-[11px] leading-relaxed font-medium text-ink-soft">
               {(settings.addons.comparison_export_mode ?? 'detailed') === 'minimal'
                 ? 'Minimal exports show only FITR MAX, Before/After, and each photo’s date and time.'
-                : 'Detailed exports add elapsed days, completed workouts, and strength/load stats.'}
+                : 'Detailed exports add the days between the photos and what you did in that time: weight lifted, strength gained, distance, sets, reps and water.'}
             </p>
             <a className="mt-3 inline-block text-xs font-bold text-violet-700 underline" href={import.meta.env.BASE_URL + 'report-guide.html'}>{t('Avatar report')} · FAQ</a>
           </div>

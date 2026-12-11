@@ -15,6 +15,7 @@ import { buildSessionRecords, hasLoggedFact, type SetEntry } from '../src/lib/wo
 import { EMPTY_DATA, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
 import { workoutReceiptSummary } from '../src/lib/strengthProgress.ts'
 import { workoutInsights } from '../src/lib/workoutInsights.ts'
+import { seedProfile } from '../src/data/seed.ts'
 
 function log(facts: Partial<WorkoutLog>): WorkoutLog {
   return {
@@ -168,10 +169,10 @@ test('the receipt, Insights and the report share one volume rule', () => {
     set('Dumbbell Romanian Deadlift', null, 12, { movement_id: 'dumbbell_romanian_deadlift' }),
     set('Weighted or Feet-Elevated Push-Up', 0, 15, { movement_id: 'weighted_push_up' })]
   const summary = receipt(logs)
-  assert.equal(summary.volumeKg, 360, 'Band resistance is not lifted mass and 0 kg adds nothing.')
+  assert.equal(summary.volumeKg, 720, 'Band resistance is not lifted mass and 0 kg adds nothing; the thrust is 10 a side.')
   assert.equal(summary.partialVolume, true, 'A blank load on a weighted lift makes the total a lower bound.')
   assert.equal(summary.volumeUnknown, false)
-  assert.equal(insights(logs).volumeKg, 360)
+  assert.equal(insights(logs).volumeKg, 720)
   assert.equal(insights(logs).partialVolume, true)
   assert.equal(receipt([set('B-Stance or Single-Leg Hip Thrust', null, 10)]).volumeUnknown, true, 'Only a blank load: the volume is unknown, not 0 kg.')
   for (const screen of ['../src/components/workout/WorkoutStatsSheet.tsx', '../src/components/workout/CompletedWorkoutHistoryCards.tsx']) {
@@ -179,6 +180,101 @@ test('the receipt, Insights and the report share one volume rule', () => {
     assert.match(source, /workoutReceiptSummary\(/, `${screen} reads the shared receipt totals.`)
     assert.match(source, /volumeUnknown \? '\\u2014'/, `${screen} prints a dash for a volume it does not know.`)
   }
+})
+
+test('the receipt and Insights count every dumbbell and every side', () => {
+  // iPhone testTheReceiptAndInsightsCountEveryDumbbellAndEverySide
+  const squat = set('Barbell Back Squat', 100, 5, { movement_id: 'barbell_back_squat' })
+  const logs = [set('Flat Dumbbell Press', 20, 10, { movement_id: 'dumbbell_bench_press' }),
+    set('Bulgarian Split Squat', 15, 10, { movement_id: 'bulgarian_split_squat' }), squat]
+  // 2 × 20 kg × 10 + 2 × 15 kg × 10 a side + 100 kg × 5
+  const summary = receipt(logs)
+  assert.equal(summary.volumeKg, 1_500)
+  assert.equal(summary.sets, 3)
+  assert.equal(summary.volumeBeyondTyped, true)
+  assert.equal(insights(logs).volumeKg, 1_500)
+  assert.equal(insights(logs).reps, 35)
+  assert.equal(insights(logs).countsBeyondTyped, true)
+  // A barbell lift moved what was typed, so nothing needs saying.
+  assert.equal(receipt([squat]).volumeKg, 500)
+  assert.equal(receipt([squat]).volumeBeyondTyped, false)
+  assert.equal(insights([squat]).countsBeyondTyped, false)
+  // Where a total sits beside typed sets, one line says why it is more than their product.
+  for (const [screen, flag] of [['../src/components/workout/WorkoutStatsSheet.tsx', 'summary.volumeBeyondTyped'],
+    ['../src/components/workout/CompletedWorkoutHistoryCards.tsx', 'summary.volumeBeyondTyped'],
+    ['../src/components/workout/WorkoutInsightsCard.tsx', 'summary.countsBeyondTyped']]) {
+    const source = readFileSync(new URL(screen, import.meta.url), 'utf8')
+    assert.ok(source.includes(`${flag} && `) && source.includes("t('Each dumbbell and each side counts.')"), `${screen} says each dumbbell and side counts`)
+  }
+})
+
+test('push-ups count as bodyweight work beside the loaded volume', () => {
+  // iPhone testPushUpsCountAsBodyweightWorkBesideTheLoadedVolume (914c57a2)
+  const guide = JSON.parse(readFileSync(new URL('../shared/push-up-load-guide.json', import.meta.url), 'utf8'))
+  const curl = set('Hammer Curl', 5, 12, { movement_id: 'hammer_curl' })
+  const logs = [
+    curl,
+    set('Close-Grip Push-Up', -15, 12, { movement_id: 'close_grip_push_up' }),
+    set('Push-Up', 0, 10, { movement_id: 'push_up' }),
+    set('Push-Up', 10, 5, { set_no: 2, movement_id: 'weighted_push_up' }),
+    set('Push-Up', 0, 9, { set_no: 3, skipped: true, movement_id: 'push_up' }),
+  ]
+  const plain = workoutReceiptSummary(workout, logs)
+  const summary = workoutReceiptSummary(workout, logs, [], 80)
+  // Assistance comes off the hands; added weight stays in the loaded volume and is not repeated.
+  const expected = (80 * guide.narrowGripBodyweightFraction - 15) * 12 + 80 * guide.bodyweightFraction * 15
+  assert.ok(Math.abs(summary.bodyweightWorkKg! - expected) < 0.0001, String(summary.bodyweightWorkKg))
+  assert.equal(summary.bodyweightReps, 27)
+  assert.equal(summary.volumeKg, plain.volumeKg, 'The loaded volume does not move.')
+  assert.equal(plain.bodyweightWorkKg, null, 'No body weight, no estimate.')
+  assert.equal(workoutReceiptSummary(workout, [curl], [], 80).bodyweightWorkKg, null, 'No push-ups, no figure.')
+  // More assistance than the hands carry is no work, never negative work.
+  assert.equal(workoutReceiptSummary(workout, [set('Push-Up', -90, 8, { movement_id: 'push_up' })], [], 80).bodyweightWorkKg, 0)
+
+  const insight = workoutInsights({ ownerID: 'user', from: workout.date, to: workout.date, sessions: [workout], logs,
+    importedActivities: [], bodyKg: (day) => day === workout.date ? 80 : null })
+  assert.ok(Math.abs(insight.bodyweightWorkKg! - expected) < 0.0001)
+  assert.equal(insight.volumeKg, plain.volumeKg)
+  assert.equal(insights(logs).bodyweightWorkKg, null)
+
+  // The receipt and Insights show it beside the volume, never in it.
+  const sheet = readFileSync(new URL('../src/components/workout/WorkoutStatsSheet.tsx', import.meta.url), 'utf8')
+  assert.match(sheet, /summary\.bodyweightWorkKg != null/)
+  assert.ok(sheet.includes("t('%d push-up reps, estimated from body weight. Not counted in loaded volume.')"))
+  const card = readFileSync(new URL('../src/components/workout/WorkoutInsightsCard.tsx', import.meta.url), 'utf8')
+  assert.match(card, /summary\.bodyweightWorkKg == null \? \[\] : \[\{ label: t\('Bodyweight work'\)/)
+})
+
+test('bodyweight work reads the day\'s weighed body and never a default nobody typed', async () => {
+  // iPhone WorkoutReceipt.bodyKG and Bodyweight.current
+  const { bodyweightOnDay } = await import('../src/lib/strengthProgress.ts')
+  const profile = { ...seedProfile('user'), weight_kg: 82 }
+  const day = (date: string, weight_kg: number, extra = {}) => ({ id: 'day-' + date, user_id: 'user', date, weight_kg, estimated_tdee: null, ...extra })
+  const data = { ...EMPTY_DATA, profile, daily_logs: [day('2026-11-12', 80), day('2026-11-20', 78), day('2026-11-01', 90)] }
+  assert.equal(bodyweightOnDay(data, 'user', '2026-11-15'), 80, 'the newest weigh-in on or before the day')
+  assert.equal(bodyweightOnDay(data, 'user', '2026-11-25'), 78)
+  // Rows before 2026-11-10 cannot be ordered against a weight typed in Settings, so the profile speaks.
+  assert.equal(bodyweightOnDay(data, 'user', '2026-11-05'), 82)
+  assert.equal(bodyweightOnDay(data, 'someone-else', '2026-11-15'), null, 'another account\'s profile')
+  // A new profile's 70 kg default is no weight anybody entered.
+  const fresh = { ...EMPTY_DATA, profile: { ...profile, weight_kg: 70 } }
+  assert.equal(bodyweightOnDay(fresh, 'user', '2026-11-15'), null)
+  assert.equal(bodyweightOnDay({ ...fresh, health_metrics: [{ id: 'scale', user_id: 'user', date: '2026-11-11', weight_kg: 70 }] }, 'user', '2026-11-15'), 70)
+})
+
+test('only a movement that needs dumbbells asks for the weight of one dumbbell', () => {
+  // iPhone testOnlyAMovementThatNeedsDumbbellsAsksForTheWeightOfOneDumbbell
+  for (const name of ['Hammer Curl', 'Dumbbell Curl', 'Goblet Squat', 'Lateral Raise']) {
+    assert.equal(descriptorForExercise({ name }).loadIsPerDumbbell, true, name)
+  }
+  assert.equal(descriptorForExercise({ name: 'Incline-Bench Overhead Press', movement_id: 'dumbbell_overhead_press' }).loadIsPerDumbbell, true,
+    'a plan\'s own name for the exercise is recognised by its movement')
+  for (const name of ['Barbell Bench Press', 'Pull-Up', 'Band Face Pull', 'Plank', 'Jefferson Curl', 'Suitcase Hold']) {
+    assert.equal(descriptorForExercise({ name }).loadIsPerDumbbell, false, name)
+  }
+  const fields = readFileSync(new URL('../src/components/workout/ExerciseFactFields.tsx', import.meta.url), 'utf8')
+  assert.match(fields, /descriptor\.loadIsPerDumbbell \? 'Kg \/ dumbbell'/)
+  assert.match(fields, /descriptor\.loadIsPerDumbbell\s*\? t\('Enter the weight of one dumbbell, not both together\.'\)/)
 })
 
 test('pace is derived from two measured facts and never persisted', () => {

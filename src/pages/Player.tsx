@@ -15,7 +15,11 @@ import {
   buildTimeline,
   canAdvanceRest,
   canJumpToCheckpoint,
+  alternatingLeg,
+  canAlternateSides,
+  countedRep,
   countedRepsForSet,
+  countedSetSeconds,
   isPassiveTimerBlock,
   plannedWorkoutDurationBreakdown,
   plannedSetCount,
@@ -187,12 +191,23 @@ export function Player() {
 
   const accent: Accent = slug === 'main' || slug === 'custom' ? ACCENTS.violet : ACCENTS.teal
   const plan = useMemo(() => planForDate(data, slug as ProgramSlug, prescriptionDate, lite, programDayId), [data, slug, prescriptionDate, lite, programDayId])
-  const blocks = useMemo(() => buildTimeline(plan), [plan])
   const draftIdentity = useMemo(() => ({
     ownerId: ownerId ?? '', slug, date: prescriptionDate, lite, programDayId: plan.programDay?.id ?? programDayId,
     exerciseIds: plan.exercises.map((exercise) => exercise.id),
   }), [ownerId, slug, prescriptionDate, lite, programDayId, plan])
   const persistKey = guidedPlayerDraftKey(draftIdentity)
+  // Lunges swap legs every rep unless the person turned it off on this device (iPhone "guided-alternate-lunges").
+  // A workout in progress keeps the order its saved position was counted in; one saved before this switch ran one leg at a time.
+  const [alternateLunges, setAlternateLunges] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(persistKey) ?? 'null')
+      if (saved && guidedPlayerDraftMatches(saved, draftIdentity) && !guidedPlayerDraftSaved(saved, data.workout_sessions)) {
+        return saved.alternateLunges === true
+      }
+      return localStorage.getItem('guided-alternate-lunges') !== 'false'
+    } catch { return true }
+  })
+  const blocks = useMemo(() => buildTimeline(plan, { alternateLunges }), [plan, alternateLunges])
 
   const [state, dispatch] = useReducer(reducer, null, (): PlayerState => {
     try {
@@ -239,9 +254,9 @@ export function Player() {
     if (!ownerId || savedRef.current) return
     localStorage.setItem(
       persistKey,
-      JSON.stringify({ ...state, ...draftIdentity, persistedAt: new Date().toISOString() }),
+      JSON.stringify({ ...state, ...draftIdentity, alternateLunges, persistedAt: new Date().toISOString() }),
     )
-  }, [state, ownerId, persistKey, draftIdentity])
+  }, [state, ownerId, persistKey, draftIdentity, alternateLunges])
 
   const block: Block | undefined = blocks[state.idx]
   const voiceOn = data.settings?.voice_on ?? true
@@ -424,6 +439,22 @@ export function Player() {
         return
       }
       if (!usesAutomaticCadence(block.exercise)) return
+      if (block.alternating) {
+        const stride = countedRep(state.elapsed, block.exercise, true)
+        if (stride != null && stride !== lastRep.current) {
+          lastRep.current = stride
+          if (ticks) tick('accent')
+          // The number is called once for the pair, as the left leg starts it.
+          const leg = alternatingLeg(stride)
+          if (voice && leg.side === 'left') speak(String(leg.rep), language)
+        }
+        const seconds = countedSetSeconds(block.exercise, true)
+        if (seconds != null && state.elapsed >= seconds) {
+          dispatch({ type: 'endSet', key: block.resultKey, reps: alternatingLeg(countedRep(state.elapsed, block.exercise, true) ?? 0).done })
+          advance()
+        }
+        return
+      }
       const rep = Math.floor(state.elapsed / block.repDuration) + 1
       const target = block.targetReps
       if (rep !== lastRep.current && state.elapsed > 0.1) {
@@ -785,6 +816,16 @@ export function Player() {
                   dispatch({ type: 'endSet', key: block.kind === 'set' ? block.resultKey : '', reps })
                   advance()
                 }}
+                alternateLunges={alternateLunges}
+                onAlternateLunges={(value) => {
+                  if (block.kind !== 'set') return
+                  try { localStorage.setItem('guided-alternate-lunges', String(value)) } catch { /* private mode keeps it for this workout */ }
+                  setAlternateLunges(value)
+                  // The set starts again in the new order, as on the iPhone.
+                  const idx = buildTimeline(plan, { alternateLunges: value })
+                    .findIndex((candidate) => candidate.kind === 'set' && candidate.exIdx === block.exIdx && candidate.setNo === block.setNo)
+                  if (idx >= 0) dispatch({ type: 'jump', idx })
+                }}
                 onConfirmCheck={(exIdx, completed, usedModifier) => saveExerciseLog(exIdx, [{ weight: null, reps: completed ? 1 : null, rir: null }], !completed, usedModifier)}
                 recFor={recFor}
                 onSaveLog={saveExerciseLog}
@@ -1044,6 +1085,8 @@ function BlockView(props: {
   onSkipRest: () => void
   onExtendRest: () => void
   onEndSet: (amount: number) => void
+  alternateLunges: boolean
+  onAlternateLunges: (value: boolean) => void
   onConfirmCheck: (exIdx: number, completed: boolean, usedModifier: boolean) => void
   recFor: (exIdx: number) => Recommendation | null
   onSaveLog: (exIdx: number, entries: SetEntry[], skippedAll: boolean, override: boolean, advanceAfter?: boolean) => void
@@ -1149,16 +1192,26 @@ function BlockView(props: {
         </CenterCard>
       )
     }
-    const rep = Math.min(
+    // Alternating, the big number is the working leg's rep and the set records what both legs have done.
+    const leg = block.alternating ? alternatingLeg(countedRep(props.elapsed, e, true) ?? 0) : null
+    const rep = leg ? leg.rep : Math.min(
       block.targetReps ?? 999,
       Math.floor(props.elapsed / block.repDuration) + 1,
     )
+    const endAt = leg ? leg.done : rep
+    const side = block.side ?? (leg && props.elapsed > 0.1 ? leg.side : null)
     return (
       <CenterCard accent={accent}>
         <p className="font-mono text-[11px] font-bold tracking-widest text-ink-faint uppercase">
           {block.groupLabel ? `${block.groupLabel} · ${t('Round')}` : t('Set')} {block.setNo} {t('of')} {block.totalSets}
-          {block.side ? ` · ${t(block.side === 'left' ? 'Left side' : 'Right side')}` : ''}
+          {side ? ` · ${t(side === 'left' ? 'Left side' : 'Right side')}` : ''}
         </p>
+        {block.side !== 'right' && canAlternateSides(e) && (
+          <label className="mx-auto mt-2 flex w-fit items-center gap-2 rounded-full border border-white/80 bg-white/60 px-3 py-1.5 text-xs font-bold text-ink-soft">
+            <input type="checkbox" checked={props.alternateLunges} onChange={(event) => props.onAlternateLunges(event.target.checked)} className="h-4 w-4" style={{ accentColor: accent.deep }} />
+            {t('Alternate legs')}
+          </label>
+        )}
         <h2 className="mt-1 font-display text-2xl leading-tight font-bold text-ink">{t(e.name)}</h2>
         {e.tempo_note && <p className="mt-1 text-xs font-semibold text-ink-soft">{e.tempo_note}</p>}
         <GuidedMotion block={block} elapsed={props.elapsed} />
@@ -1179,13 +1232,13 @@ function BlockView(props: {
         <div className="flex justify-center gap-2">
           <PauseButton paused={props.paused} onPause={props.onPause} accent={accent} />
           {block.targetReps == null && (
-            <GradientButton accent={accent} onClick={() => props.onEndSet(rep)}>
-              {t('Done at')} {rep}
+            <GradientButton accent={accent} onClick={() => props.onEndSet(endAt)}>
+              {t('Done at')} {endAt}
             </GradientButton>
           )}
           {block.targetReps != null && (
-            <GhostButton onClick={() => props.onEndSet(rep)}>
-              {t('End set at')} {rep}
+            <GhostButton onClick={() => props.onEndSet(endAt)}>
+              {t('End set at')} {endAt}
             </GhostButton>
           )}
         </div>

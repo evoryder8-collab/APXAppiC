@@ -2,10 +2,11 @@ import type { AppData, Exercise, JointCheckin, RepUnit, WorkoutLog, WorkoutSessi
 import pushUpGuide from '../../shared/push-up-load-guide.json' with { type: 'json' }
 import frequencyFamilies from '../../shared/exercise-frequency-families.json' with { type: 'json' }
 import { MOVEMENTS } from '../data/movements.ts'
-import { catalogExerciseByName } from '../data/exerciseCatalog.ts'
+import { catalogExerciseByName, dumbbellsPerRep } from '../data/exerciseCatalog.ts'
 import { descriptorForExercise, isValidExerciseFacts } from './exerciseLogging.ts'
 import { parseTreadmillLog } from './manualWorkout.ts'
 import { isFocusT25Name } from './focusT25.ts'
+import { bespokeProtocolFor } from './profilePolicy.ts'
 
 export type JointRegion = 'arms' | 'core' | 'legs'
 export type DeloadState = 'clear' | 'watch' | 'regional_deload' | 'whole_deload' | 'stop_and_review'
@@ -37,10 +38,15 @@ export interface RecordedWork {
   loadedReps: number
   missingReps: boolean
   missingVolume: boolean
+  /** A total counted both sides of a set typed per side. */
+  repsBeyondTyped: boolean
+  /** A total counted every dumbbell or both sides, so it is more than typed load × typed reps. */
+  volumeBeyondTyped: boolean
 }
 
 function emptyWork(): RecordedWork {
-  return { sets: 0, recordedReps: null, liftedKg: null, loadedReps: 0, missingReps: false, missingVolume: false }
+  return { sets: 0, recordedReps: null, liftedKg: null, loadedReps: 0, missingReps: false, missingVolume: false,
+    repsBeyondTyped: false, volumeBeyondTyped: false }
 }
 
 function accumulateWork(total: RecordedWork, work: RecordedWork) {
@@ -50,6 +56,8 @@ function accumulateWork(total: RecordedWork, work: RecordedWork) {
   total.loadedReps += work.loadedReps
   total.missingReps ||= work.missingReps
   total.missingVolume ||= work.missingVolume
+  total.repsBeyondTyped ||= work.repsBeyondTyped
+  total.volumeBeyondTyped ||= work.volumeBeyondTyped
 }
 
 export function totalRecordedWork(rows: ReadonlyArray<{ work: RecordedWork }>): RecordedWork {
@@ -64,18 +72,29 @@ export interface WorkoutReceiptSummary {
   partialVolume: boolean
   /** No recorded load and a blank one: the volume is unknown, not 0 kg. */
   volumeUnknown: boolean
+  /** The volume counted every dumbbell or both sides: "Each dumbbell and each side counts." */
+  volumeBeyondTyped: boolean
+  /** Push-up work estimated from the day's body weight, beside the loaded volume and never in it. */
+  bodyweightWorkKg: number | null
+  bodyweightReps: number
   sets: number
   movements: number
 }
 
 /** A finished workout's receipt reads the totals Insights and the report read. */
-export function workoutReceiptSummary(session: WorkoutSession, logs: readonly WorkoutLog[], exercises: Exercise[] = []): WorkoutReceiptSummary {
-  const work = totalRecordedWork(buildExerciseFamilies({ profile: { user_id: session.user_id }, exercises,
-    workout_sessions: [session], workout_logs: logs.filter((log) => !isFocusT25Name(log.exercise_name)) }))
+export function workoutReceiptSummary(session: WorkoutSession, logs: readonly WorkoutLog[], exercises: Exercise[] = [],
+  bodyKg: number | null = null): WorkoutReceiptSummary {
+  const history = { profile: { user_id: session.user_id }, exercises,
+    workout_sessions: [session], workout_logs: logs.filter((log) => !isFocusT25Name(log.exercise_name)) }
+  const work = totalRecordedWork(buildExerciseFamilies(history))
+  const pushUps = pushUpBodyweightWork(history, () => bodyKg)
   return {
+    bodyweightWorkKg: bodyKg != null && pushUps.reps > 0 ? pushUps.kg : null,
+    bodyweightReps: pushUps.reps,
     volumeKg: work.liftedKg ?? 0,
     partialVolume: work.missingVolume,
     volumeUnknown: work.liftedKg == null && work.missingVolume,
+    volumeBeyondTyped: work.volumeBeyondTyped,
     sets: work.sets,
     // Conditioning counts as a movement; one with every set marked not completed was not performed.
     movements: new Set(logs.filter((log) => !log.skipped).map((log) => log.exercise_name)).size,
@@ -241,7 +260,11 @@ function historyMovement(name: string, movementId: string | null) {
   const assisted = /\b(?:assisted|counterweight(?:ed)?)\b/i.test(`${name} ${movement?.id.replaceAll('_', ' ') ?? ''}`)
   const bodyweight = descriptor.kind === 'bodyweight' || (family?.id === 'push_up' && !descriptor.movementId)
   const measuresExternalWeight = sameExternalLoad && !substitute && !assisted && !bandLabel && !bandEquipment
+  // The load typed is one dumbbell's. A name that brings other kit (a barbell, a backpack) carries the whole load.
+  const dumbbells = movement && !bandLabel && equipmentWords.every((word) => word.startsWith('dumbbell'))
+    ? dumbbellsPerRep(movement.id) ?? 1 : 1
   return {
+    dumbbells, unilateral: movement?.unilateral === true,
     descriptor, key, family, hasRepField, bodyweight, measuresExternalWeight, entityType: movement?.entityType,
     pushUpSetup: pushSetup,
     displayName: movement && movement.id === equivalentId ? movement.name : name,
@@ -250,6 +273,74 @@ function historyMovement(name: string, movementId: string | null) {
       ? region : strengthRegion(movement?.primaryMuscles[0]),
     comparableLoad: descriptor.kind === 'strength' && !bodyweight && measuresExternalWeight,
   }
+}
+
+/**
+ * Push-up reps and the body they moved: the share of body weight the hands carry, less any assistance.
+ * Added weight is loaded volume and is not repeated. Feet-elevated height is not recorded, so that stance
+ * counts at the level-floor share, its lower bound. `kg` sums the days whose body weight is known.
+ * Mirrors iPhone SessionTotals.pushUpWork.
+ */
+export function pushUpBodyweightWork(data: WorkoutHistoryInput, bodyKg: (date: string) => number | null,
+  range?: { from: string; to: string }): { kg: number | null; reps: number } {
+  let reps = 0
+  let kg: number | null = null
+  for (const { session, log, movement, reps: typed, repBased } of performedWorkoutObservations(data, range)) {
+    const setup = movement.pushUpSetup
+    if (!repBased || typed == null || !setup || (log.weight_kg != null && !Number.isFinite(log.weight_kg))) continue
+    reps += typed
+    const body = bodyKg(session.date)
+    if (body == null) continue
+    const fraction = setup === 'narrow' ? pushUpGuide.narrowGripBodyweightFraction : pushUpGuide.bodyweightFraction
+    kg = (kg ?? 0) + Math.max(0, body * fraction + Math.min(log.weight_kg ?? 0, 0)) * typed
+  }
+  return { kg, reps }
+}
+
+type BodyweightInput = Pick<AppData, 'profile' | 'daily_logs' | 'health_metrics'>
+/** Rows before this day cannot be ordered against a weight typed in Settings, which older builds never dated. */
+const FIRST_DATED_WEIGH_IN = '2026-11-10'
+
+/** What a scale said, oldest first (iPhone Bodyweight.weighIns). Stored rows are reconciled here and never rewritten. */
+function weighIns(ownerId: string, data: BodyweightInput): Array<{ date: string; kg: number }> {
+  const valid = (date: string, kg: number | null) => kg != null && Number.isFinite(kg) && kg >= 10 && kg <= 500
+    && /^\d{4}-\d{2}-\d{2}$/.test(date) ? kg : null
+  const rows: Array<{ date: string; kg: number; typed: boolean; copy: boolean }> = []
+  // Older builds saved the newest Health reading again on every later day. A repeated value is that one reading.
+  let lastReading: number | null = null
+  for (const row of data.health_metrics.filter((row) => row.user_id === ownerId).sort((a, b) => a.date.localeCompare(b.date))) {
+    const kg = valid(row.date, row.weight_kg)
+    if (kg == null) continue
+    if (kg !== lastReading) rows.push({ date: row.date, kg, typed: false, copy: false })
+    lastReading = kg
+  }
+  const profile = data.profile?.user_id === ownerId ? data.profile : null
+  for (const row of data.daily_logs) {
+    const kg = row.user_id === ownerId ? valid(row.date, row.weight_kg) : null
+    // Older builds copied the profile's weight onto a day when it was finalised; no scale said it.
+    if (kg != null) rows.push({ date: row.date, kg, typed: true, copy: row.estimated_tdee != null && kg === profile?.weight_kg })
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || Number(a.typed) - Number(b.typed))
+  // A copy is dropped once anything newer is on record; the newest row may be the person confirming their weight.
+  return rows.filter((row, index) => !row.copy || index === rows.length - 1)
+}
+
+/** One account's body weight on a day for the bodyweight-work estimate, or null for someone else's profile or the
+    database default nobody typed. Mirrors iPhone WorkoutReceipt.bodyKG. */
+export function bodyweightOnDay(data: BodyweightInput, ownerId: string | null | undefined, day: string): number | null {
+  const profile = data.profile
+  if (!profile || !ownerId || profile.user_id !== ownerId) return null
+  const scale = weighIns(ownerId, data)
+  const kg = scale.filter((row) => row.date >= FIRST_DATED_WEIGH_IN && row.date <= day && row.kg >= 30 && row.kg <= 300).at(-1)?.kg
+    ?? profile.weight_kg
+  if (!Number.isFinite(kg) || kg < 10 || kg > 500) return null
+  if (kg === 70 && !bespokeProtocolFor(profile) && !scale.some((row) => row.kg === 70)) return null
+  return kg
+}
+
+/** How many dumbbells one rep of this logged exercise moves: 2 for a pair, else 1. */
+export function dumbbellsMoved(name: string, movementId: string | null): number {
+  return historyMovement(name, movementId).dumbbells
 }
 
 function daysBetween(earlier: string, later: string): number {
@@ -306,11 +397,21 @@ export function* performedWorkoutObservations(data: WorkoutHistoryInput, range?:
     .map((session) => [session.id, session]))
   const ownedExercises = data.exercises.filter(exercise => exercise.user_id === owner)
   const prescribedUnits = new Map(ownedExercises.map(exercise => [exercise.id, exercise.rep_unit]))
+  const perSide = new Map(ownedExercises.map(exercise => [exercise.id, exercise.per_side]))
   const unitsByName = new Map<string, RepUnit | 'ambiguous'>()
   for (const exercise of ownedExercises) {
     const key = exercise.name.trim().toLowerCase()
     const previous = unitsByName.get(key)
     unitsByName.set(key, previous && previous !== exercise.rep_unit ? 'ambiguous' : exercise.rep_unit)
+  }
+  // Older clients saved some sets without a movement id; the same name logged with one carries it. Two ids lend neither.
+  const nameKey = (name: string) => name.toLowerCase().split(/\s+/).filter(Boolean).join(' ')
+  const movementByName = new Map<string, string>()
+  for (const log of data.workout_logs) {
+    if (log.user_id !== owner || !log.movement_id) continue
+    const key = nameKey(log.exercise_name)
+    const known = movementByName.get(key)
+    movementByName.set(key, known === undefined || known === log.movement_id ? log.movement_id : '')
   }
   const movements = new Map<string, ReturnType<typeof historyMovement>>()
   const seen = new Set<string>()
@@ -321,8 +422,9 @@ export function* performedWorkoutObservations(data: WorkoutHistoryInput, range?:
     const treadmill = parseTreadmillLog(log.exercise_name)
     const name = (treadmill?.name ?? log.exercise_name).trim()
     if (!name) continue
-    const lookup = JSON.stringify([log.movement_id ?? null, name])
-    const movement = movements.get(lookup) ?? historyMovement(name, log.movement_id ?? null)
+    const movementId = log.movement_id || movementByName.get(nameKey(log.exercise_name)) || null
+    const lookup = JSON.stringify([movementId, name])
+    const movement = movements.get(lookup) ?? historyMovement(name, movementId)
     movements.set(lookup, movement)
     const normalized = name.toLowerCase()
     const unit = prescribedUnits.get(log.exercise_id ?? '') ?? unitsByName.get(normalized)
@@ -349,8 +451,10 @@ export function* performedWorkoutObservations(data: WorkoutHistoryInput, range?:
     if (!performed && !(loaded && log.reps == null)) continue
 
     // A plain bodyweight movement saved without a weight carried no added load; a weighted one stays unknown.
-    const loggedKg = weight ?? (movement.bodyweight && !/weighted/i.test(`${name} ${log.movement_id ?? ''}`) ? 0 : null)
-    yield { session, log, movement, name: movement.displayName, loadedWeight: loaded ? weight : null, loggedKg, reps, repBased }
+    const loggedKg = weight ?? (movement.bodyweight && !/weighted/i.test(`${name} ${movementId ?? ''}`) ? 0 : null)
+    // What the body moved: the reps typed are one side's, so totals count both sides.
+    const sides = perSide.get(log.exercise_id ?? '') || movement.unilateral ? 2 : 1
+    yield { session, log, movement, name: movement.displayName, loadedWeight: loaded ? weight : null, loggedKg, reps, repBased, sides }
   }
 }
 
@@ -368,7 +472,7 @@ export function buildExerciseFamilies(data: WorkoutHistoryInput, range?: { from:
     points: Map<string, StrengthPoint>
   }>()
 
-  for (const { session, log, movement, name, loadedWeight, loggedKg, reps, repBased } of performedWorkoutObservations(data, range)) {
+  for (const { session, log, movement, name, loadedWeight, loggedKg, reps, repBased, sides } of performedWorkoutObservations(data, range)) {
     const group = groups.get(movement.key) ?? {
       family: movement.family,
       history: {
@@ -394,11 +498,15 @@ export function buildExerciseFamilies(data: WorkoutHistoryInput, range?: { from:
       const weight = log.weight_kg
       const measured = movement.measuresExternalWeight && weight != null && Number.isFinite(weight) && weight > 0
       const missingWeight = (weight == null || !Number.isFinite(weight)) && !movement.bodyweight
-      setWork.recordedReps = reps
-      setWork.liftedKg = measured && reps != null ? weight * reps : null
-      setWork.loadedReps = measured ? reps ?? 0 : 0
+      // Totals count every dumbbell and both sides; the set, its records and its suggestions keep the typed figures.
+      const movedReps = reps == null ? null : reps * sides
+      setWork.recordedReps = movedReps
+      setWork.liftedKg = measured && movedReps != null ? weight * movement.dumbbells * movedReps : null
+      setWork.loadedReps = measured ? movedReps ?? 0 : 0
       setWork.missingReps = reps == null
       setWork.missingVolume = movement.measuresExternalWeight && (missingWeight || (measured && reps == null))
+      setWork.repsBeyondTyped = movedReps != null && sides > 1
+      setWork.volumeBeyondTyped = setWork.liftedKg != null && (sides > 1 || movement.dumbbells > 1)
     }
     accumulateWork(group.history.work, setWork)
     accumulateWork(sessionWork.work, setWork)

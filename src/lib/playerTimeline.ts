@@ -2,6 +2,7 @@
 import type { PlannedDay, PlannedExercise } from './plan'
 import { isConditioningFocusT25, isFocusT25Name } from './focusT25.ts'
 import {
+  isPerSide,
   movementForExercise,
   shouldCaptureLoad,
   sideSwitchSeconds,
@@ -25,6 +26,8 @@ export type Block =
       setNo: number
       totalSets: number
       side: 'left' | 'right' | null
+      /** One run that swaps legs every rep: left 1, right 1, left 2. */
+      alternating: boolean
       resultKey: string
       targetReps: number | null // null = max/failure set, count up
       repDuration: number // seconds per rep for the cadence engine
@@ -175,6 +178,41 @@ export function timedSeconds(e: PlannedExercise): number | null {
   return null
 }
 
+const ONE_SIDED_LUNGES = new Set(['landmine_reverse_lunge', 'landmine_lateral_lunge', 'kettlebell_reverse_lunge_to_press'])
+
+/**
+ * A lunge steps out and comes back, so the legs can swap every rep: left 1,
+ * right 1, left 2, whether the hands hold two dumbbells or a bar sits in the
+ * rack. A split squat or a step-up holds its stance until the side is done,
+ * and kit fixed to one side, a landmine or one racked kettlebell, keeps it too.
+ * Mirrors iPhone PlayerTimeline.canAlternateSides.
+ */
+export function canAlternateSides(e: PlannedExercise): boolean {
+  const movement = movementForExercise(e)
+  if (!isPerSide(e, movement) || !usesAutomaticCadence(e)) return false
+  if (movement && (movement.prescriptionMode !== 'tempo_reps' || ONE_SIDED_LUNGES.has(movement.id))) return false
+  return [movement?.id, e.name].some((text) => text?.toLowerCase().includes('lunge'))
+}
+
+/** The rep a paced set is on after `elapsed` seconds, or null before the first. Alternating, a target of 12 a side runs to 24. */
+export function countedRep(elapsed: number, e: PlannedExercise, alternating = false): number | null {
+  if (elapsed <= 0.1) return null
+  const rep = Math.floor(elapsed / repDuration(e)) + 1
+  const target = repTarget(e)
+  return target == null ? rep : Math.min(target * (alternating ? 2 : 1), rep)
+}
+
+/** How long a paced set with a target lasts once it starts moving. */
+export function countedSetSeconds(e: PlannedExercise, alternating = false): number | null {
+  const target = repTarget(e)
+  return target == null ? null : target * (alternating ? 2 : 1) * repDuration(e) + 0.3
+}
+
+/** Where an alternating set stands on its `stride`th lunge: the working leg, that leg's rep, and the reps both legs have done. */
+export function alternatingLeg(stride: number): { side: 'left' | 'right'; rep: number; done: number } {
+  return { side: stride > 0 && stride % 2 === 0 ? 'right' : 'left', rep: Math.floor((stride + 1) / 2), done: Math.floor(stride / 2) }
+}
+
 function workGroupRecovery(exercises: PlannedExercise[], groupId: string): number {
   return workGroupRecoverySeconds(exercises, groupId, (exercise) => exercise.rest_sec)
 }
@@ -185,7 +223,7 @@ function nextWorkLabel(position: WorkPosition, exercise: PlannedExercise): strin
     : `${exercise.name}, set ${position.setNo}`
 }
 
-export function buildTimeline(plan: PlannedDay): Block[] {
+export function buildTimeline(plan: PlannedDay, { alternateLunges = false }: { alternateLunges?: boolean } = {}): Block[] {
   const movementOf = (e: PlannedExercise) => movementForExercise(e)
   const blocks: Block[] = []
   if (plan.warmup && plan.warmupDuration > 0) {
@@ -199,7 +237,8 @@ export function buildTimeline(plan: PlannedDay): Block[] {
       blocks.push({ kind: 'check', exIdx, exercise: e })
     } else {
       const setNo = position.setNo
-        const sides: Array<'left' | 'right' | null> = e.per_side ? ['left', 'right'] : [null]
+        const alternating = alternateLunges && canAlternateSides(e)
+        const sides: Array<'left' | 'right' | null> = e.per_side && !alternating ? ['left', 'right'] : [null]
         for (const [sideIndex, side] of sides.entries()) {
           blocks.push({
             kind: 'set',
@@ -208,6 +247,7 @@ export function buildTimeline(plan: PlannedDay): Block[] {
             setNo,
             totalSets: e.planned_sets,
             side,
+            alternating,
             resultKey: `${exIdx}-${setNo}${side ? `-${side}` : ''}`,
             targetReps: repTarget(e),
             repDuration: repDuration(e),
@@ -270,14 +310,14 @@ export function buildTimeline(plan: PlannedDay): Block[] {
  * authored Full estimate, while Light may contain a 25-minute external T25
  * check and cannot be estimated from exercise count alone.
  */
-export function estimatedTimelineMinutes(plan: PlannedDay): number {
-  const seconds = buildTimeline(plan).reduce((total, block) => {
+export function estimatedTimelineMinutes(plan: PlannedDay, options: { alternateLunges?: boolean } = {}): number {
+  const seconds = buildTimeline(plan, options).reduce((total, block) => {
     if (block.kind === 'warmup' || block.kind === 'rest' || block.kind === 'side_switch') {
       return total + block.duration
     }
     if (block.kind === 'set') {
       if (block.timed != null) return total + block.timed
-      return total + (block.targetReps ?? 12) * block.repDuration
+      return total + (block.targetReps ?? 12) * (block.alternating ? 2 : 1) * block.repDuration
     }
     if (block.kind === 'check') {
       if (!isFocusT25Name(block.exercise.name)) return total + 30

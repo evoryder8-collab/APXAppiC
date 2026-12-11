@@ -5,6 +5,7 @@ import {
   collapsedWorkoutDeleteTrayVisible,
   completedWorkoutDeletionPlan,
   externalWorkoutReceiptPresentation,
+  historyCardTime,
   externalWorkoutHidePlan,
   finishedWorkoutHistoryForDate,
 } from '../../lib/completedWorkoutHistory'
@@ -229,7 +230,7 @@ export function CompletedWorkoutHistoryCards({
         const logs = workoutLogsInPerformedOrder(data, session.id)
         const summary = workoutReceiptSummary(session, logs, data.exercises)
         const movements = summary.movements
-        const time = session.completed_at?.slice(11, 16) ?? null
+        const time = historyCardTime(session, linkedWearable, language, timeZone)
         const groups = groupReceiptLogs(logs)
         const linkedReceipt = linkedWearable
           ? externalWorkoutReceiptPresentation(linkedWearable, language, timeZone, t)
@@ -290,6 +291,7 @@ export function CompletedWorkoutHistoryCards({
                     <HistoryMetric label={t('Working sets')} value={String(summary.sets)} />
                     <HistoryMetric label={t('Movements')} value={String(movements)} />
                   </div>
+                  {summary.volumeBeyondTyped && <p className="mt-2 text-[10px] leading-relaxed font-medium text-ink-soft">{t('Each dumbbell and each side counts.')}</p>}
                   {linkedWearable && linkedReceipt && (
                     <div className="mt-3 rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 to-cyan-50 p-3" data-linked-wearable-evidence>
                       <p className="font-mono text-[8px] font-black tracking-[.14em] text-sky-800 uppercase">{t(watchTime ? 'Time from your Watch' : 'Linked wearable effort')}</p>

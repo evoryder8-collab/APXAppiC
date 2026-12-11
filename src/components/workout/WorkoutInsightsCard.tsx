@@ -4,6 +4,7 @@ import type { Accent } from '../../lib/theme'
 import { ACCENTS, accentVars } from '../../lib/theme'
 import { todayIso } from '../../lib/plan'
 import { workoutInsights } from '../../lib/workoutInsights'
+import { bodyweightOnDay } from '../../lib/strengthProgress'
 import { workoutInsightsCardBlob } from '../../lib/workoutInsightsCard'
 import { useStore } from '../../store/AppStore'
 import { useOrbitStore } from '../../orbit/store/OrbitStore'
@@ -86,7 +87,8 @@ export function WorkoutInsightsCard({
     importedActivities: data.imported_activities,
     orbitRuns: runs,
     settings: data.settings,
-  }), [data.exercises, data.imported_activities, data.settings, data.workout_logs, data.workout_sessions, ownerID, range.from, range.to, runs])
+    bodyKg: (day) => bodyweightOnDay(data, ownerID, day),
+  }), [data, ownerID, range.from, range.to, runs])
   const number = useMemo(() => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }), [language])
   const missing = '\u2014'
   const footnote = [t('Only recorded workout facts. Linked wearable energy is counted once.'),
@@ -99,6 +101,8 @@ export function WorkoutInsightsCard({
     { label: t('Reps'), value: number.format(summary.reps) },
     { label: t('Sets / efforts'), value: number.format(summary.sets) },
     { label: t('Recorded volume'), value: summary.volumeKg == null ? missing : `${number.format(summary.volumeKg)} kg${summary.partialVolume ? '*' : ''}` },
+    // Push-up work is its own estimate, beside the volume and never in it.
+    ...(summary.bodyweightWorkKg == null ? [] : [{ label: t('Bodyweight work'), value: `≈\u00a0${number.format(Math.round(summary.bodyweightWorkKg))}\u00a0kg` }]),
     { label: t('Distance'), value: summary.distanceKm == null ? missing : `${number.format(summary.distanceKm)} km` },
   ]
 
@@ -188,6 +192,7 @@ export function WorkoutInsightsCard({
       </div>)}
     </div>
     <p className="mt-4 text-[10px] font-semibold leading-relaxed text-ink-faint">{footnote}</p>
+    {summary.countsBeyondTyped && <p className="mt-1 text-[10px] font-semibold leading-relaxed text-ink-faint">{t('Each dumbbell and each side counts.')}</p>}
     </>}
   </GlassCard>
 }

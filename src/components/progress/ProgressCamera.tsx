@@ -11,6 +11,8 @@ import {
   type ProgressPose,
 } from '../../lib/progressPhoto'
 import { useLanguage } from '../../lib/i18n'
+import type { JourneyFigure } from '../../lib/progressComparison'
+import { JourneyStrip } from './PhotoComparison'
 
 type CameraFacing = 'user' | 'environment'
 type CameraPrivacyState = 'released' | 'requesting' | 'live'
@@ -23,12 +25,15 @@ export function ProgressCamera({
   initialPose,
   initialFramingMode,
   referenceUrl,
+  figures,
   onSave,
   onClose,
 }: {
   initialPose: ProgressPose
   initialFramingMode: ProgressFramingMode
   referenceUrl?: string | null
+  /** What it took to get to this photo, shown on its review before it is saved. */
+  figures: JourneyFigure[]
   onSave: (blob: Blob, pose: ProgressPose, framingMode: ProgressFramingMode, processed?: ProcessedProgressPhoto) => Promise<void>
   onClose: () => void
 }) {
@@ -381,7 +386,7 @@ export function ProgressCamera({
 
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 pt-20 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         {preview ? (
-          <div className="mx-auto max-w-md"><div className="flex gap-3"><button type="button" onClick={retake} className="flex-1 rounded-2xl bg-white/15 px-5 py-4 font-bold backdrop-blur">Retake</button><button type="button" disabled={saving} onClick={() => void save()} className="flex-[1.4] rounded-2xl bg-emerald-500 px-5 py-4 font-bold disabled:opacity-50">{saving ? 'Saving privately…' : 'Save privately'}</button></div><p className="mt-2 text-center font-mono text-[8px] font-bold tracking-[0.1em] text-white/60" aria-live="polite">{privacyCopy.released}</p></div>
+          <div className="mx-auto max-w-md">{figures.length > 0 && <div className="mb-3"><JourneyStrip figures={figures} /></div>}<div className="flex gap-3"><button type="button" onClick={retake} className="flex-1 rounded-2xl bg-white/15 px-5 py-4 font-bold backdrop-blur">Retake</button><button type="button" disabled={saving} onClick={() => void save()} className="flex-[1.4] rounded-2xl bg-emerald-500 px-5 py-4 font-bold disabled:opacity-50">{saving ? 'Saving privately…' : 'Save privately'}</button></div><p className="mt-2 text-center font-mono text-[8px] font-bold tracking-[0.1em] text-white/60" aria-live="polite">{privacyCopy.released}</p></div>
         ) : (
           <div className="mx-auto max-w-md space-y-3">
             <div className="flex items-center justify-between gap-2">

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { buildTimeline, canAdvanceRest, canJumpToCheckpoint } from '../src/lib/playerTimeline.ts'
 import type { PlannedDay, PlannedExercise } from '../src/lib/plan.ts'
 
@@ -207,4 +208,76 @@ test('a decision checkpoint remains one checkpoint when legacy data carries mult
   }
 
   assert.equal(buildTimeline(plan).filter((block) => block.kind === 'check').length, 1)
+})
+
+test('lunges swap legs every rep while split squats keep one leg at a time', async () => {
+  // iPhone testLungesSwapLegsEveryRepWhileSplitSquatsKeepOneLegAtATime (f636d289)
+  const { canAlternateSides, countedRep, countedSetSeconds, alternatingLeg, estimatedTimelineMinutes } = await import('../src/lib/playerTimeline.ts')
+  const { MOVEMENTS } = await import('../src/data/movements.ts')
+  const lungeNamed = (name: string, patch: Partial<PlannedExercise> = {}) => exercise({ id: name, name, per_side: true, ...patch })
+  for (const name of ['Reverse Lunge', 'Forward Lunge', 'Walking Lunge', 'Reverse Lunge (backpack)', 'Supported Reverse Lunge', 'Front Rack Lunge']) {
+    assert.equal(canAlternateSides(lungeNamed(name)), true, name)
+  }
+  for (const name of ['Bulgarian Split Squat', 'Split Squat', 'Step-Up', 'Landmine Reverse Lunge', 'Landmine Lateral Lunge',
+    'Kettlebell Reverse Lunge to Press', 'Single-Arm Dumbbell Row']) {
+    assert.equal(canAlternateSides(lungeNamed(name)), false, name)
+  }
+  assert.equal(canAlternateSides(lungeNamed('Low Lunge', { rep_min: 30, rep_max: 30, rep_unit: 'seconds' })), false, 'a held lunge has no reps to swap on')
+  assert.equal(canAlternateSides(exercise({ name: 'Kettlebell Lunge with Rotation' })), false, 'a lunge the plan does not count per side stays one plain set')
+  // Every catalogue lunge that can step back to centre swaps legs; a fixed stance, a landmine or one racked kettlebell does not.
+  const byId = (id: string) => {
+    const movement = MOVEMENTS.find((candidate) => candidate.id === id)!
+    return lungeNamed(movement.name, { movement_id: id, rep_unit: movement.repUnit === 'seconds' ? 'seconds' : 'reps' })
+  }
+  for (const id of ['reverse_lunge', 'walking_lunge', 'forward_lunge', 'sandbag_lunge', 'front_rack_lunge', 'lateral_lunge',
+    'kettlebell_curtsy_lunge', 'curtsy_lunge_bodyweight', 'dumbbell_curtsy_lunge', 'steel_mace_rotational_lunge']) {
+    assert.equal(canAlternateSides(byId(id)), true, id)
+  }
+  for (const id of ['bulgarian_split_squat', 'split_squat', 'smith_split_squat', 'split_squat_jump', 'step_up', 'chair_step_up',
+    'kettlebell_step_up', 'box_step_up_bodyweight', 'lateral_step_up', 'barbell_step_up', 'dumbbell_step_up_with_knee_drive',
+    'landmine_reverse_lunge', 'landmine_lateral_lunge', 'kettlebell_reverse_lunge_to_press', 'low_lunge', 'reverse_lunge_to_knee_drive']) {
+    assert.equal(canAlternateSides(byId(id)), false, id)
+  }
+
+  // 12 a side at 3.9 s a rep: one leg at a time is 12 reps, alternating is all 24 lunges in one run.
+  const lunge = lungeNamed('Reverse Lunge', { rep_min: 12, rep_max: 12, tempo_up_s: 1.5, tempo_down_s: 2, tempo_pause_s: 0 })
+  assert.equal(countedRep(1_000, lunge), 12)
+  assert.equal(countedRep(1_000, lunge, true), 24)
+  assert.equal(countedRep(3.9 * 12 + 0.2, lunge, true), 13)
+  assert.equal(countedRep(0.05, lunge), null)
+  assert.ok(Math.abs(countedSetSeconds(lunge)! - (12 * 3.9 + 0.3)) < 0.001)
+  assert.ok(Math.abs(countedSetSeconds(lunge, true)! - (24 * 3.9 + 0.3)) < 0.001)
+
+  // Left 1, right 1, left 2 ... and the set records what both legs have done.
+  const legs = [0, 1, 2, 3, 4].map(alternatingLeg)
+  assert.deepEqual(legs.map((leg) => leg.side), ['left', 'left', 'right', 'left', 'right'])
+  assert.deepEqual(legs.map((leg) => leg.rep), [0, 1, 1, 2, 2])
+  assert.deepEqual(legs.map((leg) => leg.done), [0, 0, 1, 1, 2])
+  assert.deepEqual(alternatingLeg(24), { side: 'right', rep: 12, done: 12 })
+
+  // The player's timeline: an alternating lunge is one run per set with no switch pause; a split squat keeps both sides.
+  const plan: PlannedDay = {
+    programDay: null, exercises: [lunge, lungeNamed('Bulgarian Split Squat', { sets: 1, planned_sets: 1 })],
+    warmup: '', warmupDuration: 0, badges: [], isDeload: false, isEventDay: false,
+    isRecoveryMicro: false, taperFactor: 1, legsBlocked: false, layoffDeload: false,
+  }
+  const sides = (alternateLunges: boolean, exIdx: number) => buildTimeline(plan, { alternateLunges })
+    .filter((block) => (block.kind === 'set' || block.kind === 'side_switch') && block.exIdx === exIdx)
+    .map((block) => block.kind === 'set' ? `${block.setNo}:${block.side ?? (block.alternating ? 'both' : 'none')}` : 'switch')
+  assert.deepEqual(sides(true, 0), ['1:both', '2:both', '3:both'])
+  assert.deepEqual(sides(false, 0), ['1:left', 'switch', '1:right', '2:left', 'switch', '2:right', '3:left', 'switch', '3:right'])
+  assert.deepEqual(sides(true, 1), ['1:left', 'switch', '1:right'])
+  assert.equal(buildTimeline(plan, { alternateLunges: true }).find((block) => block.kind === 'set')?.resultKey, '0-1')
+  // The same 24 lunges a set take the same time, less the switch pause.
+  assert.ok(estimatedTimelineMinutes(plan, { alternateLunges: true }) <= estimatedTimelineMinutes(plan, { alternateLunges: false }))
+
+  // The player offers the switch, keeps it on the device and counts every lunge of an alternating set.
+  const player = readFileSync(new URL('../src/pages/Player.tsx', import.meta.url), 'utf8')
+  assert.match(player, /'guided-alternate-lunges'/)
+  assert.match(player, /t\('Alternate legs'\)/)
+  assert.match(player, /countedRep\([^)]*true\)/)
+  assert.match(player, /alternatingLeg\(/)
+  // A workout in progress is restored in the leg order its saved position was counted in.
+  assert.match(player, /return saved\.alternateLunges === true/)
+  assert.match(player, /\.\.\.draftIdentity, alternateLunges, persistedAt/)
 })

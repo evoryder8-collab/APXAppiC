@@ -316,10 +316,11 @@ function exampleReport() {
 test('split records keep the first recorded load, current in-range work, mid-period best and a lighter real single', () => {
   const html = avatarReportHTML(exampleReport())
   // Before is the first session's working load: its heaviest set, 10 kg, not its first set at 0 kg.
-  assert.match(html, /<h5>Before<\/h5>[\s\S]*?Jan 1, 2026<\/time><span>8 reps<\/span>[\s\S]*?Joined FITR MAX · Aug 5, 2025[\s\S]*?Added weight<\/dt><dd>10 kg[\s\S]*?Body \+ load<\/dt><dd>49 kg/)
-  assert.match(html, /<h5>After<\/h5>[\s\S]*?Nov 2, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>12 kg[\s\S]*?Body \+ load<\/dt><dd>53 kg/)
+  // A reverse lunge holds a dumbbell in each hand: the body carries both.
+  assert.match(html, /<h5>Before<\/h5>[\s\S]*?Jan 1, 2026<\/time><span>8 reps<\/span>[\s\S]*?Joined FITR MAX · Aug 5, 2025[\s\S]*?Added weight<\/dt><dd>2 × 10 kg[\s\S]*?Body \+ load<\/dt><dd>59 kg/)
+  assert.match(html, /<h5>After<\/h5>[\s\S]*?Nov 2, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>2 × 12 kg[\s\S]*?Body \+ load<\/dt><dd>65 kg/)
   // 26 kg saved with its reps cleared is still the heaviest working load of the period.
-  assert.match(html, /class="personal-record"><h4>Personal record<\/h4><p>Nov 1, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>26 kg<\/dd><\/div><div><dt>Body \+ load<\/dt><dd>68 kg<\/dd>/)
+  assert.match(html, /class="personal-record"><h4>Personal record<\/h4><p>Nov 1, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>2 × 26 kg<\/dd><\/div><div><dt>Body \+ load<\/dt><dd>94 kg<\/dd>/)
   assert.match(html, /class="personal-record"><h4>Personal record<\/h4><p>3 reps · Nov 2, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>40 kg<\/dd>/)
   assert.match(html, /Best single<\/b> · 1 rep × 24 kg · Nov 1, 2026/)
   assert.match(html, /Best single<\/b> · 1 rep × 35 kg · Nov 2, 2026/)
@@ -342,8 +343,8 @@ test('a session without a recorded load is no starting point and old sessions do
   const { date, weight, reps } = exerciseRecords.get('movement:reverse_lunge').before
   assert.deepEqual({ date, weight, reps }, { date:'2026-11-01', weight:26, reps:null })
   const html=avatarReportHTML({...exampleReport(),exerciseRecords,joined:undefined,sessionBodyweights:new Map()})
-  assert.match(html,/<h5>Before<\/h5>\s*<time datetime="2026-11-01">Nov 1, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>26 kg<\/dd>[\s\S]*?Body \+ load<\/dt><dd>&ndash;<\/dd>/)
-  assert.match(html,/Personal record<\/h4><p>Nov 1, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>26 kg<\/dd><\/div><div><dt>Body \+ load<\/dt><dd>&ndash;<\/dd>/)
+  assert.match(html,/<h5>Before<\/h5>\s*<time datetime="2026-11-01">Nov 1, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>2 × 26 kg<\/dd>[\s\S]*?Body \+ load<\/dt><dd>&ndash;<\/dd>/)
+  assert.match(html,/Personal record<\/h4><p>Nov 1, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>2 × 26 kg<\/dd><\/div><div><dt>Body \+ load<\/dt><dd>&ndash;<\/dd>/)
   assert.doesNotMatch(html,/Joined FITR MAX|88 kg/)
 })
 
@@ -369,7 +370,9 @@ test('a mixed-era hip thrust history starts at its first recorded load and keeps
   const variant = families[0].variants[0]
   assert.equal(variant.sessionCount, 3)
   assert.deepEqual(variant.points.map(p => [p.date,p.topWeight]), [['2026-08-14',8],['2026-11-06',36]])
-  assert.deepEqual(variant.work, {sets:8, recordedReps:80, liftedKg:1320, loadedReps:60, missingReps:false, missingVolume:true})
+  // Typed per side: 80 reps a side are 160 (iPhone recordedReps 160).
+  assert.deepEqual(variant.work, {sets:8, recordedReps:160, liftedKg:2640, loadedReps:120, missingReps:false, missingVolume:true,
+    repsBeyondTyped:true, volumeBeyondTyped:true})
   const exerciseRecords = reportExerciseRecords(data, range)
   const html = avatarReportHTML({...input, range, families, exerciseRecords})
   // The before panel starts at the first recorded load, the same session the chart starts with.
@@ -411,7 +414,7 @@ test('download embeds the same exercise illustration in both columns and keeps v
   fetchImage.mock.mockImplementation(async () => new Response('missing',{status:404}))
   const offline = await downloadableAvatarReport(exampleReport(),'/app/')
   assert.doesNotMatch(offline,/<img/)
-  assert.match(offline,/53 kg/)
+  assert.match(offline,/65 kg/)
 })
 
 test('session bodyweights exclude other accounts, superseded data, unsupported values and later weigh-ins', () => {
@@ -448,7 +451,7 @@ const legPanel = (html: string) => html.split('<aside class="leg-load">')[1]?.sp
 test('a load without reps reaches the working-leg panel as it reaches the chart', () => {
   const html = splitSquatReport([['2026-11-03', 20, 8], ['2026-11-10', 25, null]])
   // The chart's latest and best is the 25 kg day, so the panel's record cannot be the 20 kg day before it.
-  assert.match(legPanel(html), /<h4>Personal record<\/h4><p>Nov 10, 2026<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>25 kg/)
+  assert.match(legPanel(html), /<h4>Personal record<\/h4><p>Nov 10, 2026<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>2 × 25 kg/)
   assert.doesNotMatch(legPanel(html), /8 reps · Nov 3, 2026/)
   assert.doesNotMatch(html, /\b0 reps/)
 })
@@ -461,11 +464,38 @@ test('the working-leg record is the heaviest working load, not the heaviest body
   })
   const panel = legPanel(html)
   assert.match(panel, /<h5>Before<\/h5>\s*<time datetime="2026-02-01">Feb 1, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>0 kg[\s\S]*?Body \+ load<\/dt><dd>61 kg/)
-  assert.match(panel, /<h5>After<\/h5>\s*<time datetime="2026-03-31">Mar 31, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>18 kg[\s\S]*?Body \+ load<\/dt><dd>73 kg/)
-  // 20 kg at 70 kg of body is 90 kg in all, yet 24 kg is the heaviest load lifted.
-  assert.match(panel, /<h4>Personal record<\/h4><p>8 reps · Mar 10, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>24 kg<\/dd><\/div><div><dt>Body \+ load<\/dt><dd>69 kg/)
+  // 18 kg in each hand on a 55 kg body: 91 kg (iPhone testTheWorkingLegRecordIsTheHeaviestWorkingLoad after 6ddd2dd7).
+  assert.match(panel, /<h5>After<\/h5>\s*<time datetime="2026-03-31">Mar 31, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>2 × 18 kg[\s\S]*?Body \+ load<\/dt><dd>91 kg<\/dd><small>55 \+ 2 × 18 kg/)
+  // 20 kg a hand at 70 kg of body is 110 kg in all, yet 24 kg a hand is the heaviest load lifted.
+  assert.match(panel, /<h4>Personal record<\/h4><p>8 reps · Mar 10, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>2 × 24 kg<\/dd><\/div><div><dt>Body \+ load<\/dt><dd>93 kg/)
   assert.match(html, /Joined FITR MAX/)
   assert.doesNotMatch(html, /200 kg|150 kg/)
+})
+
+test('the report counts both dumbbells and the export keeps the typed set', async () => {
+  // iPhone testThePDFCountsBothDumbbellsAndTheExportKeepsTheTypedSet
+  const { buildReport } = await import('../src/lib/exportReport.ts')
+  const profile = seedProfile('user')
+  const data = { ...EMPTY_DATA, profile,
+    workout_sessions: [{ id: 'press', user_id: 'user', date: '2026-01-05', program_day_id: 'day', is_lite: false, is_deload: false,
+      is_event_recovery: false, completed: true, quality_score: 1, started_at: null, completed_at: null, notes: '' }],
+    workout_logs: [{ id: 'press-1', user_id: 'user', session_id: 'press', exercise_id: null, exercise_name: 'Flat Dumbbell Press',
+      movement_id: 'dumbbell_bench_press', set_no: 1, weight_kg: 20, reps: 10, rir: 2, skipped: false, override_flag: false,
+      created_at: '2026-01-05T10:00:00Z' }] }
+  const range = { from: '2026-01-05', to: '2026-01-05', allTime: true }
+  const html = avatarReportHTML({ ...input, range, families: buildExerciseFamilies(data, range), exerciseRecords: reportExerciseRecords(data, range) })
+  // Two 20 kg dumbbells pressed 10 times.
+  assert.match(html, /<h3>Lifted volume<\/h3><b class="score">400 kg<\/b>/)
+  assert.ok(html.includes(liftedMassCaption(400, 'en')!.caption))
+  const rankings = html.slice(html.indexOf('<h2>Most trained exercises</h2>'))
+  assert.match(rankings, /data-label="Lifted volume" title="400 kg">400 kg</)
+  assert.match(rankings, /data-label="Load per rep">40 kg</)
+  assert.match(rankings, /Each dumbbell and each side counts\./)
+  // The export lists the set as it was typed: the load of one dumbbell.
+  assert.match(buildReport({ ...data, programs: [] }, 'main', '2026-01-01', '2026-01-31'), /  - Set 1: 20 kg, 10 reps, RIR 2/)
+  // A barbell lift moved what was typed, so the rankings say nothing more.
+  data.workout_logs[0] = { ...data.workout_logs[0], exercise_name: 'Barbell Bench Press', movement_id: 'barbell_bench_press' }
+  assert.doesNotMatch(avatarReportHTML({ ...input, range, families: buildExerciseFamilies(data, range) }), /Each dumbbell and each side counts/)
 })
 
 test('the push-up personal record is the heaviest added load, not the heaviest body', () => {

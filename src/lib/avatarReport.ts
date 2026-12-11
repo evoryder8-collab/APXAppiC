@@ -1,7 +1,7 @@
 // A standalone document: the downloaded report needs neither a login nor a network connection.
 import { athleteTitle, type TrainingProfile } from './trainingProfile.ts'
 import { datedChartAxis, distinctSessionPositions } from './datedChartAxis.ts'
-import { buildExerciseFamilies, exerciseChartTitle, finishedWorkouts, performedWorkoutObservations, recordIndex, totalRecordedWork, workingLoads, type ExerciseFrequencyFamily, type RecordedWork, type RankedExerciseHistory, type PushUpSetup } from './strengthProgress.ts'
+import { buildExerciseFamilies, dumbbellsMoved, exerciseChartTitle, finishedWorkouts, performedWorkoutObservations, recordIndex, totalRecordedWork, workingLoads, type ExerciseFrequencyFamily, type RecordedWork, type RankedExerciseHistory, type PushUpSetup } from './strengthProgress.ts'
 import { formattedMass, heroLiftCaption, liftedMassCaption } from './liftedMassComparison.ts'
 import guide from '../../shared/unilateral-load-guide.json' with { type: 'json' }
 import pushUpGuide from '../../shared/push-up-load-guide.json' with { type: 'json' }
@@ -215,12 +215,17 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
   function setLabel(set: WorkingSet) {
     return [set.reps != null && repCount(set.reps), set.weight != null && fmt.format(set.weight) + ' kg'].filter(Boolean).join(' × ')
   }
-  function personalRecord(set: WorkingSet, combinedKg?: number | null, single?: WorkingSet) {
-    const value = (label: string, kg: number | null) => `<div><dt>${t(label)}</dt><dd>${kg == null ? '&ndash;' : fmt.format(kg) + ' kg'}</dd></div>`
+  // The load typed is one dumbbell's, so a pair reads "2 × 18 kg".
+  function addedLoad(kg: number, dumbbells: number) {
+    return (dumbbells > 1 && kg > 0 ? fmt.format(dumbbells) + ' × ' : '') + fmt.format(kg) + ' kg'
+  }
+  function personalRecord(set: WorkingSet, combinedKg?: number | null, single?: WorkingSet, dumbbells = 1) {
+    const value = (label: string, kg: number | null, added = false) =>
+      `<div><dt>${t(label)}</dt><dd>${kg == null ? '&ndash;' : added ? addedLoad(kg, dumbbells) : fmt.format(kg) + ' kg'}</dd></div>`
     const detail = [set.reps != null && repCount(set.reps), stamp(set.date),
       options.range && !options.range.allTime && t('Best in range')].filter(Boolean).join(' · ')
     return `<section class="personal-record"><h4>${t('Personal record')}</h4><p>${detail}</p>
-      <dl>${value('Added weight', set.weight)}${combinedKg !== undefined ? value('Body + load', combinedKg) : ''}</dl>
+      <dl>${value('Added weight', set.weight, true)}${combinedKg !== undefined ? value('Body + load', combinedKg) : ''}</dl>
       ${single && single !== set
         ? `<p class="single-record"><b>${t('Best single')}</b> · ${setLabel(single)} · ${stamp(single.date)}</p>` : ''}</section>`
   }
@@ -231,6 +236,7 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
     const before = record.before, latest = eligible.at(-1)
     if (!load || !before || !latest) return ''
     const kind = load.kind
+    const dumbbells = dumbbellsMoved(variant.name, load.id)
     function bodyFor(set: WorkingSet) {
       const mass = options.sessionBodyweights?.get(set.sessionId)
       if (validMass(mass)) return mass
@@ -238,7 +244,7 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
     }
     function combined(set: WorkingSet) {
       const body = bodyFor(set)
-      return kind !== 'externalOnly' && body != null && set.weight != null ? body + set.weight : null
+      return kind !== 'externalOnly' && body != null && set.weight != null ? body + set.weight * dumbbells : null
     }
     // A personal record is the heaviest working load (then most reps); bodyweight changes cannot set one.
     const best = recordSet(eligible)
@@ -248,21 +254,21 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
       const total = combined(set)
       const body = bodyFor(set)
       const added = set.weight
-      const values: [string,number | null,string?][] = [['Added weight', added]]
+      const values: [string,string | null,string?][] = [['Added weight', added == null ? null : addedLoad(added, dumbbells)]]
       if (kind !== 'externalOnly') {
-        const breakdown = total != null && body != null && added != null ? fmt.format(body) + ' + ' + fmt.format(added) + ' kg' : undefined
-        values.push(['Body + load', total, breakdown])
+        const breakdown = total != null && body != null && added != null ? fmt.format(body) + ' + ' + addedLoad(added, dumbbells) : undefined
+        values.push(['Body + load', total == null ? null : fmt.format(total) + ' kg', breakdown])
       }
       const reps = set.reps != null ? repCount(set.reps) : ''
       return `<div class="leg-stage"><div class="leg-dates"><h5>${t(label)}</h5>
         <time datetime="${escape(set.date)}">${stamp(set.date)}</time>${reps ? `<span>${reps}</span>` : ''}
         ${label === 'Before' && isIsoDate(options.joined) ? `<small>${t('Joined FITR MAX')} · ${stamp(options.joined)}</small>` : ''}</div>
         ${image}<dl>${values.map(([key,value,detail]) =>
-          `<div><dt>${t(key)}</dt><dd>${value == null ? '&ndash;' : fmt.format(value) + ' kg'}</dd>${detail ? `<small>${detail}</small>` : ''}</div>`).join('')}</dl></div>`
+          `<div><dt>${t(key)}</dt><dd>${value ?? '&ndash;'}</dd>${detail ? `<small>${detail}</small>` : ''}</div>`).join('')}</dl></div>`
     }
     return `<aside class="leg-load"><h4>${t('Working leg')}</h4><div class="leg-stages">${stage('Before',before)}${stage('After',latest)}</div>
       ${load.kind === 'sharedSupport' ? `<p class="leg-note">${t('The share on each foot varies with stance and support.')}</p>` : ''}
-      ${best ? personalRecord(best, kind === 'externalOnly' ? undefined : combined(best), record.bestSingle) : ''}</aside>`
+      ${best ? personalRecord(best, kind === 'externalOnly' ? undefined : combined(best), record.bestSingle, dumbbells) : ''}</aside>`
   }
   function pushUpSessions(record?: ExerciseRecord) {
     const sessions = new Map<string, WorkingSet>()
@@ -467,7 +473,7 @@ ${total.missingReps || total.missingVolume ? `<p class="work-note">* ${t('Incomp
 ${lifts.length ? `<section class="lifts"><h2>${t('Recorded load')}</h2><p>${t('Heaviest recorded set per session, in kilograms.')}</p>${lifts.map(lift => lift.html).join('')}</section>` : ''}
 ${repRows.length ? `<section class="rep-progress"><h2>${t('Reps per session')}</h2><table><thead><tr><th>${t('Exercise')}</th><th>${t('First')}</th><th>${t('Latest')}</th></tr></thead><tbody>${repRows.join('')}</tbody></table></section>` : ''}
 ${tiles.length ? `<section><h2>${t('Stats')}</h2><p>${t('Legacy game scores. Not medical measurements.')}</p><div class="grid">${tiles.join('')}</div></section>` : ''}
-${rankings.length ? `<section><h2>${t('Most trained exercises')}</h2><p>${t('Each completed workout counts once per exercise family.')}</p><table class="work"><thead><tr><th>${t('Exercise')}</th>${headers.map(label => `<th>${label}</th>`).join('')}</tr></thead>${rankings.join('')}</table></section>` : ''}</main></html>`
+${rankings.length ? `<section><h2>${t('Most trained exercises')}</h2><p>${t('Each completed workout counts once per exercise family.')}</p>${total.repsBeyondTyped || total.volumeBeyondTyped ? `<p class="work-note">${t('Each dumbbell and each side counts.')}</p>` : ''}<table class="work"><thead><tr><th>${t('Exercise')}</th>${headers.map(label => `<th>${label}</th>`).join('')}</tr></thead>${rankings.join('')}</table></section>` : ''}</main></html>`
 }
 
 async function embeddedWebP(url: string) {

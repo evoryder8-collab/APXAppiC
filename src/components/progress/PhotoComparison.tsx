@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   comparisonAspectRatio,
   daysBetweenPhotos,
@@ -11,8 +11,8 @@ import {
   type ComparisonViews,
   type ProgressPhoto,
 } from '../../lib/progressPhoto'
-import { createProgressComparisonPoster, type ProgressExportMode, type ProgressStrengthComparison } from '../../lib/progressComparison'
-import { useLanguage } from '../../lib/i18n'
+import { createProgressComparisonPoster, journeyFigures, type JourneyFigure, type ProgressExportMode, type ProgressJourney } from '../../lib/progressComparison'
+import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 
 const IDENTITY = { scale: 1, x: 0, y: 0 }
 
@@ -111,11 +111,43 @@ function ComparisonPane({
   )
 }
 
+/** What it took to get to a photo: the work leading, large and lit, and the rest quiet beside it. The figures sit
+    apart by spacing, so no separator can hang at the end of a line, and a number never leaves its unit. */
+export function JourneyStrip({ figures, compact = false }: { figures: JourneyFigure[]; compact?: boolean }) {
+  const lead = figures.find((figure) => figure.kind !== 'days') ?? figures[0]
+  if (!lead) return null
+  const rest = figures.filter((figure) => figure !== lead)
+  const quiet = 'text-[11px] font-medium text-white/60'
+  return (
+    <div data-no-translate role="group" aria-label={[lead, ...rest].map((figure) => figure.spoken).join('. ')}
+      className={`rounded-3xl border border-white/10 bg-black/30 text-white backdrop-blur-xl ${compact ? 'px-3 py-2.5' : 'px-4 py-3'}`}>
+      <div aria-hidden="true">
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className={`whitespace-nowrap font-display font-black ${compact ? 'text-2xl' : 'text-3xl'}`} style={{ textShadow: '0 0 18px rgba(139,92,246,.85)' }}>{lead.value}</span>
+          <span className="text-xs font-semibold text-white/70">{lead.caption}</span>
+        </p>
+        {(lead.detail || rest.length > 0) && (
+          <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+            {lead.detail && <li className={quiet}>{lead.detail}</li>}
+            {rest.flatMap((figure) => [
+              <li key={figure.kind} className="flex items-baseline gap-1">
+                <span className="whitespace-nowrap font-display text-[13px] font-bold">{figure.value}</span>
+                <span className={quiet}>{figure.caption}</span>
+              </li>,
+              ...(figure.detail ? [<li key={`${figure.kind}-detail`} className={quiet}>{figure.detail}</li>] : []),
+            ])}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function PhotoComparison({
   left,
   right,
-  workoutCount,
-  strengthComparison,
+  between,
+  includeTotals,
   athleteName,
   exportMode,
   photoUrls,
@@ -125,8 +157,10 @@ export function PhotoComparison({
 }: {
   left: ProgressPhoto
   right: ProgressPhoto
-  workoutCount: number
-  strengthComparison: ProgressStrengthComparison
+  /** What happened between the photos: each total at the later one minus the earlier one's. */
+  between: ProgressJourney
+  /** The person's "Totals on photos" switch. */
+  includeTotals: boolean
   athleteName: string
   exportMode: ProgressExportMode
   photoUrls: Record<string, string>
@@ -199,14 +233,9 @@ export function PhotoComparison({
   const rightFraming = progressFramingMode(right)
   const torsoComparison = leftFraming === 'torso' && rightFraming === 'torso'
   const combinedRatio = torsoComparison ? Math.min(1.55, baseCombinedRatio * 1.18) : baseCombinedRatio
-  const loadSignal = strengthComparison.averageLoadDeltaKg
-  const loadSummary = loadSignal == null
-    ? null
-    : language === 'ro'
-      ? `Greutatea medie pe set ${loadSignal >= 0 ? 'a crescut' : 'a scăzut'} cu ${Math.abs(loadSignal)} kg în ${strengthComparison.matchedExercises} exerciții comparate.`
-      : language === 'th'
-        ? `น้ำหนักเฉลี่ยต่อเซต${loadSignal >= 0 ? 'เพิ่มขึ้น' : 'ลดลง'} ${Math.abs(loadSignal)} กก. จาก ${strengthComparison.matchedExercises} ท่าที่เปรียบเทียบ`
-        : `Average working-set load ${loadSignal >= 0 ? 'rose' : 'fell'} ${Math.abs(loadSignal)} kg across ${strengthComparison.matchedExercises} matched exercises.`
+  const translate = (text: string) => translateInterfaceText(text, language)
+  // Not re-read on every drag of the photos.
+  const figures = useMemo(() => journeyFigures(between, language, { translate: (text) => translateInterfaceText(text, language) }), [between, language])
 
   const exportCard = async () => {
     setExporting(true)
@@ -224,7 +253,8 @@ export function PhotoComparison({
         athleteName,
         language,
         mode: exportMode,
-        stats: { days: daysBetweenPhotos(left, right), workouts: workoutCount, ...strengthComparison },
+        figures: journeyFigures(between, language, { days: daysBetweenPhotos(left, right), translate }),
+        includeStats: includeTotals,
       })
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
@@ -245,8 +275,7 @@ export function PhotoComparison({
         <div>
           <p className="font-mono text-[9px] font-bold tracking-[0.18em] text-violet-200 uppercase">{copy.private}</p>
           <h2 className="mt-1 font-display text-lg font-bold">{copy.days(daysBetweenPhotos(left, right))}</h2>
-          <p className="text-[10px] text-white/55">{copy.workouts(workoutCount)}</p>
-          {loadSummary && <p className="mt-1 max-w-sm text-[9px] leading-relaxed font-semibold text-emerald-200/70">{loadSummary}</p>}
+          <p className="text-[10px] text-white/55">{copy.workouts(between.workouts)}</p>
         </div>
         <button type="button" onClick={onClose} className="rounded-full bg-white/10 px-4 py-2 text-sm font-bold backdrop-blur">{copy.close}</button>
       </header>
@@ -265,6 +294,8 @@ export function PhotoComparison({
       </div>
 
       <div className="mx-auto w-full max-w-xl px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        {/* Under the pair rather than on it: the photos are small here, and dragged to inspect the body. */}
+        {includeTotals && <div className="mb-3"><JourneyStrip compact figures={figures} /></div>}
         <div className="flex items-center justify-between gap-3 rounded-3xl border border-white/10 bg-white/[0.07] p-2 backdrop-blur-xl">
           <div className="flex items-center gap-1">
             <button type="button" onClick={() => zoom(-0.25)} disabled={views[active].scale <= 1} className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10 text-2xl font-light disabled:opacity-30" aria-label={copy.zoomOut}>−</button>
