@@ -46,7 +46,7 @@ import {
 } from '../lib/rpg'
 import { eventContextFor } from '../lib/plan'
 import { weighedProfile } from '../lib/strengthProgress'
-import type { ProfileRun } from '../lib/trainingProfile'
+import { scoringRunsForAvatar, type ScoringRunHistory } from '../lib/trainingProfile'
 import { activityLogId, dailyLogId } from '../lib/ids'
 import {
   getSelectedPersona,
@@ -186,8 +186,8 @@ interface StoreValue {
   avatarDomainScores: Partial<StatBlock>
   avatarHydrationDays: Record<string, boolean>
   setScoringFoodWater: (water: { ownerID: string; byDay: Record<string, number> }) => void
-  /** The Orbit runs the Avatar reads; the engine keeps only the profile owner's. */
-  setScoringRuns: (runs: readonly ProfileRun[]) => void
+  avatarRunsPending: boolean
+  setScoringRuns: (history: ScoringRunHistory | null) => void
   synergies: SynergyEvent[]
   signIn: (email: string, password: string) => Promise<{ error: string | null; persona: PersonaSlug | null }>
   signOut: () => Promise<void>
@@ -461,7 +461,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     isLocalMode ? normalizeAppData(loadCache(LOCAL_USER) ?? EMPTY_DATA) : EMPTY_DATA,
   )
   const [scoringFoodWater, setScoringFoodWater] = useState<{ ownerID: string; byDay: Record<string, number> } | null>(null)
-  const [scoringRuns, setScoringRuns] = useState<readonly ProfileRun[]>([])
+  const [runHistory, setScoringRuns] = useState<ScoringRunHistory | null>(null)
   const [ready, setReady] = useState(isLocalMode)
   const [session, setSession] = useState<Session | null>(null)
   const [appAccess, setAppAccess] = useState<AccountAccessResolution>(() =>
@@ -522,6 +522,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     flushPendingCache()
     fetchGeneration.current += 1
     hydratedPrivateOwnerRef.current = null
+    setScoringRuns(null)
     dataRef.current = EMPTY_DATA
     setData(EMPTY_DATA)
     setQueueLen(0)
@@ -1578,8 +1579,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (day !== rulesFrom && scopeRef.current === owner) setAdoptedRulesDay({ owner, day })
     })
   }, [rulesFrom, rulesOwner, serverRulesDay, session])
+  const scoringRuns = useMemo(() => scoringRunsForAvatar(rulesOwner, data.imported_activities, runHistory),
+    [rulesOwner, data.imported_activities, runHistory])
   const engine = useMemo(
-    () => computeEngine({ ...data, profile: weighedProfile(data, scoreClock.date) }, scoreClock.date, {
+    () => scoringRuns === null ? null : computeEngine({ ...data, profile: weighedProfile(data, scoreClock.date) }, scoreClock.date, {
       localHour: scoreHour, preferCoach, includeCustom, rulesFrom, runs: scoringRuns,
       foodWaterML: scoringFoodWater?.ownerID === data.profile?.user_id ? scoringFoodWater?.byDay : undefined,
     }),
@@ -1587,10 +1590,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data.profile, data.workout_sessions, data.workout_logs, data.daily_logs, data.programs, data.program_days, data.exercises, data.health_metrics, data.fitness_evidence, data.imported_activities, data.settings, data.activity_logs, data.hydration_events, data.hydration_preferences, scoringFoodWater, scoringRuns, scoreClock.date, scoreHour, preferCoach, includeCustom, rulesFrom],
   )
-  const snapshots = useMemo(() => publishableSnapshots(engine), [engine])
-  const avatarDomainScores = useMemo(() => observedDomainScores(engine), [engine])
+  // Keep the last published history visible while a run match is unresolved. Never re-publish it as today's result.
+  const snapshots = useMemo(() => engine ? publishableSnapshots(engine) : data.rpg_snapshots.filter(row => row.user_id === rulesOwner),
+    [engine, data.rpg_snapshots, rulesOwner])
+  const avatarDomainScores = useMemo(() => engine ? observedDomainScores(engine) : {}, [engine])
   const lastAvatarPublication = useRef('')
   useEffect(() => {
+    if (!engine) return
     const cur = dataRef.current
     const latest = snapshots.at(-1)
     const previous = cur.rpg_snapshots.at(-1)
@@ -1609,11 +1615,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (lastAvatarPublication.current === signature) return
     enqueue({ table: 'rpg_snapshots', type: 'upsert', payload })
     lastAvatarPublication.current = signature
-  }, [snapshots, engine.snapshots, persist, enqueue, session])
+  }, [snapshots, engine, persist, enqueue, session])
 
   useEffect(() => {
     const profile = data.profile
-    if (!supabase || !session || !profile || profile.user_id !== session.user.id) return
+    if (!engine || !supabase || !session || !profile || profile.user_id !== session.user.id) return
     const observedOn = zonedClock(new Date(), timeZoneFromSettings(data.settings)).date
     const observation = buildFitnessBrainShadowRuntimeObservation({
       owner_id: profile.user_id,
@@ -1636,7 +1642,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       dedupe_key: fitnessBrainShadowOutboxKey(observation),
       payload,
     })
-  }, [data.fitness_evidence, data.profile, data.settings, enqueue, session, snapshots])
+  }, [data.fitness_evidence, data.profile, data.settings, engine, enqueue, session, snapshots])
 
   const signIn = useCallback(async (email: string, password: string): Promise<{ error: string | null; persona: PersonaSlug | null }> => {
     const cachedPersona = isPersonaSlug(dataRef.current.profile?.persona) ? dataRef.current.profile.persona : null
@@ -1694,8 +1700,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     avatarDomainScores,
     setScoringFoodWater,
     setScoringRuns,
-    avatarHydrationDays: engine.hydrationDays,
-    synergies: engine.synergies,
+    avatarRunsPending: engine === null,
+    avatarHydrationDays: engine?.hydrationDays ?? {},
+    synergies: engine?.synergies ?? [],
     signIn,
     signOut,
     upsert,
@@ -1718,8 +1725,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     commitOwnerBoundMutation,
     appAccess,
     data,
-    engine.synergies,
-    engine.hydrationDays,
+    engine,
     avatarDomainScores,
     ready,
     remove,

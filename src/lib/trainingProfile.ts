@@ -31,9 +31,7 @@ function recordedRun(run: ProfileRun, runningStarts: ReadonlyMap<string, number[
   return runningStarts.get(run.local_date)?.some((time) => Math.abs(time - start) <= 120_000) ?? false
 }
 
-/** One person's imports without the stand-in of any Orbit run the Watch recorded as well, so the run is one workout. */
-export function withoutRecordedRuns<T extends ImportedActivity>(imports: readonly T[], standIns: ReadonlyMap<string, ProfileRun>): T[] {
-  if (!standIns.size) return [...imports]
+function recordedRunningStarts(imports: readonly ImportedActivity[]) {
   const runningStarts = new Map<string, number[]>()
   for (const row of imports) {
     const start = Date.parse(row.started_at ?? '')
@@ -41,6 +39,30 @@ export function withoutRecordedRuns<T extends ImportedActivity>(imports: readonl
       || isAPEXWorkoutSourceBundle(row.source_bundle_id) || !Number.isFinite(start)) continue
     runningStarts.set(row.date, [...(runningStarts.get(row.date) ?? []), start])
   }
+  return runningStarts
+}
+
+export type ScoringRunHistory = { ownerID: string; runs: readonly ProfileRun[]; complete: boolean }
+
+/** A missing run can affect scoring only if its Orbit import and a running recording share a day.
+    The cache is enough when it supplies every such start time, even while offline. */
+export function scoringRunsForAvatar(ownerID: string | undefined, imports: readonly ImportedActivity[],
+  history: ScoringRunHistory | null): readonly ProfileRun[] | null {
+  if (!ownerID) return []
+  const current = history?.ownerID === ownerID ? history : null
+  const runs = current?.runs ?? []
+  if (current?.complete) return runs
+  const pending = imports.filter(row => row.user_id === ownerID && row.source === 'APEX Orbit' && !row.hidden_at && row.duration_min > 0)
+  if (!pending.length) return runs
+  const starts = recordedRunningStarts(imports.filter(row => row.user_id === ownerID))
+  const known = orbitStandIns(runs, ownerID)
+  return pending.some(row => starts.has(row.date) && !known.has(row.id)) ? null : runs
+}
+
+/** One person's imports without the stand-in of any Orbit run the Watch recorded as well, so the run is one workout. */
+export function withoutRecordedRuns<T extends ImportedActivity>(imports: readonly T[], standIns: ReadonlyMap<string, ProfileRun>): T[] {
+  if (!standIns.size) return [...imports]
+  const runningStarts = recordedRunningStarts(imports)
   return imports.filter((row) => {
     const run = standIns.get(row.id)
     return !run || !recordedRun(run, runningStarts)

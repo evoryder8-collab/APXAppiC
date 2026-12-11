@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs'
 import { buildParityFixture, buildParityFixtureScenarios, PARITY_FIXTURE_PATH } from '../ios/APEXNative/Tools/generate-parity-fixtures.mts'
 import { EMPTY_DATA, type AppData, type ImportedActivity, type Settings, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
 import { importedActivityId } from '../src/lib/ids.ts'
+import { orbitStandIns, scoringRunsForAvatar, withoutRecordedRuns, type ProfileRun } from '../src/lib/trainingProfile.ts'
 
 const owner = '77777777-aaaa-4bbb-8ccc-777777777777'
 const date = '2026-11-02'
@@ -717,6 +718,37 @@ test('an Orbit run and the Watch\'s recording of it are one workout for the Avat
   assert.equal(endurance([standIn, recording('12:00:30')]), endurance([recording('12:00:30')]), 'the run is the Watch recording')
   assert.ok(endurance([standIn]) > endurance([]), 'a run the Watch did not record still counts')
   assert.ok(endurance([standIn, recording('12:10:00')]) > endurance([recording('12:10:00')]), 'a run ten minutes off is another workout')
+})
+
+test('Avatar waits for missing Orbit matches, then credits the Watch and Orbit only once', () => {
+  const { data, throughDate, rulesFrom, runs } = buildParityFixtureScenarios().find(s => s.name === 'orbit_run_watch_recorded')!
+  assert.ok(runs)
+  const user = data.profile!.user_id
+  const imports = data.imported_activities
+  const minutes = (history: readonly ProfileRun[]) => withoutRecordedRuns(imports, orbitStandIns(history, user))
+    .reduce((sum, activity) => sum + activity.duration_min, 0)
+  assert.equal(minutes([]), 210, 'scoring before Orbit loads would count two runs twice')
+  assert.equal(scoringRunsForAvatar(user, imports, null), null)
+  assert.equal(scoringRunsForAvatar(user, imports, { ownerID: user, runs: runs.slice(0, 1), complete: false }), null)
+  assert.equal(scoringRunsForAvatar(user, imports, { ownerID: 'another owner', runs: [], complete: true }), null)
+  for (const complete of [false, true]) {
+    const matched = scoringRunsForAvatar(user, imports, { ownerID: user, runs, complete })
+    assert.ok(matched, 'a populated offline cache can resolve all possible matches')
+    assert.equal(minutes(matched), 150)
+    assert.equal(computeEngine(data, throughDate, { rulesFrom, runs: matched }).snapshots.at(-1)!.endurance, 54.4)
+  }
+  assert.deepEqual(scoringRunsForAvatar(user, imports, { ownerID: user, runs: [], complete: true }), [],
+    'a successful empty fetch is different from a pending one')
+})
+
+test('Avatar remains available without a potential same-day Orbit and Watch pair', () => {
+  const orbit = walk(week[0], 20, { source: 'APEX Orbit', activity: 'APEX Orbit: easy' })
+  const run = walk(week[0], 20, { id: 'watch', activity: 'Running', started_at: week[0] + 'T12:00:00Z' })
+  for (const imports of [[], [orbit], [run], [orbit, { ...run, user_id: 'another owner' }],
+    [orbit, { ...run, date: week[1] }], [orbit, { ...run, hidden_at: run.started_at }], [orbit, walk(week[0], 12)]]) {
+    assert.deepEqual(scoringRunsForAvatar(owner, imports, null), [])
+  }
+  assert.equal(scoringRunsForAvatar(owner, [orbit, run], null), null)
 })
 
 test('few steps never lower Health', () => {

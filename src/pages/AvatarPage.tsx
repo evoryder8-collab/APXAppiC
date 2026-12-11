@@ -84,7 +84,7 @@ function baselineNotes(profile: Profile) {
 }
 
 export function AvatarPage() {
-  const { appAccess, coachContext, data, snapshots, avatarDomainScores, avatarHydrationDays, synergies, toast } = useStore()
+  const { appAccess, coachContext, data, snapshots, avatarDomainScores, avatarHydrationDays, avatarRunsPending, synergies, toast } = useStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const navigate = useNavigate()
@@ -108,9 +108,10 @@ export function AvatarPage() {
       <SectionHeader accent={emerald} title="Avatar" subtitle="Your body, as a living stat sheet" />
       <div className="mb-3 flex justify-end"><AvatarReportButton /></div>
       {data.profile && <AvatarPortraitHero profile={data.profile} />}
-      <AvatarStartingPoints key={`starting-${data.profile?.user_id}`} />
+      {!avatarRunsPending && <AvatarStartingPoints key={`starting-${data.profile?.user_id}`} />}
       {coachPolicy.can_view_visual_progress && <button type="button" className="font-semibold" onClick={() => navigate('/progress', { state: { from: '/avatar' } })}>{t('Private Visual Progress')}</button>}
       {medals && <SkillMedalsCard standings={medals} />}
+      {avatarRunsPending ? <div className="glass skeleton h-56 rounded-3xl" aria-busy="true" aria-label={t('SYNCING')} /> :
       <GlassCard accent={emerald} className="p-5">
         <h2 className="font-display text-xl font-bold">{t('Building your baseline')}</h2>
         <dl className="mt-3 space-y-2">
@@ -120,7 +121,7 @@ export function AvatarPage() {
              .map(([key, label]) => <div key={key} className="flex justify-between"><dt>{t(label)}</dt><dd>{avatarDomainScores[key]?.toFixed(0) ?? t('No data')}</dd></div>)}
         </dl>
         {data.profile && <button type="button" className="mt-4 font-bold text-emerald" onClick={() => setShowCalibration(true)}>{t('Calibrate my baseline')}</button>}
-      </GlassCard>
+      </GlassCard>}
       <MetabolicRhythmPanel /><RecoveryTrendPanel /><StrengthProgressPanel key={data.profile?.user_id} />
       {data.profile && showCalibration && <BaselineCalibrationDialog profile={data.profile} onClose={() => setShowCalibration(false)} />}
     </div>

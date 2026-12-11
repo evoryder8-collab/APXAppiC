@@ -9,7 +9,7 @@ import { downloadableAvatarReport, reportBodyweight, reportExerciseRecords, repo
 import { avatarReportRange, earliestReportDate, reportPeriods, type ReportPeriod } from '../../lib/avatarReportRange'
 
 export function AvatarReportButton() {
-  const { data, snapshots, avatarDomainScores, accountCreatedAt } = useStore()
+  const { data, snapshots, avatarDomainScores, avatarRunsPending, accountCreatedAt } = useStore()
   const { language } = useLanguage()
   const { state: { runs } } = useOrbitStore()
   const today = todayIso()
@@ -26,7 +26,7 @@ export function AvatarReportButton() {
   if (!data.profile) return null
   const profile = data.profile
   async function download() {
-    if (!range || exporting) return
+    if (!range || exporting || avatarRunsPending) return
     setExporting(true)
     try {
       const html = await downloadableAvatarReport({
@@ -51,9 +51,10 @@ export function AvatarReportButton() {
     }
   }
   return <>
-    <button type="button" onClick={() => dialog.current?.showModal()}
+    <button type="button" disabled={avatarRunsPending} aria-busy={avatarRunsPending} onClick={() => dialog.current?.showModal()}
       className="inline-flex min-h-11 items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-4 py-2 text-sm font-bold text-violet-900">
-      <span aria-hidden="true">↓</span>{t('Export Avatar report')}<small className="font-mono">HTML</small>
+      {avatarRunsPending ? <>{t('Avatar report')}<small className="font-mono">Orbit · {t('SYNCING')}</small></>
+        : <><span aria-hidden="true">↓</span>{t('Export Avatar report')}<small className="font-mono">HTML</small></>}
     </button>
     <dialog ref={dialog} aria-labelledby={titleID} className="fixed inset-0 m-auto w-[min(92vw,26rem)] rounded-2xl border border-violet-200 bg-white p-5 text-ink shadow-xl backdrop:bg-black/45">
       <h2 id={titleID} className="font-display text-xl font-bold">{t('Export Avatar report')}</h2>
@@ -72,7 +73,7 @@ export function AvatarReportButton() {
         </div> : range && <p className="text-sm text-ink-soft">{range.from} – {range.to}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="min-h-11 rounded-full px-4 font-bold" onClick={() => dialog.current?.close()}>{t('Cancel')}</button>
-          <button type="submit" disabled={!range || exporting} aria-busy={exporting} className="min-h-11 rounded-full bg-violet-800 px-4 text-sm font-bold text-white disabled:opacity-50">{t('Export Avatar report')}</button>
+          <button type="submit" disabled={!range || exporting || avatarRunsPending} aria-busy={exporting || avatarRunsPending} className="min-h-11 rounded-full bg-violet-800 px-4 text-sm font-bold text-white disabled:opacity-50">{avatarRunsPending ? t('SYNCING') : t('Export Avatar report')}</button>
         </div>
       </form>
     </dialog>

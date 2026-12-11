@@ -3560,3 +3560,15 @@ These came with their tests, so each fix was then broken on purpose: five mutati
 **Published.** `44af2945` pushed to `main` and `codex/main-critical-repair`, a fast-forward from `3bd4df2f`. GitHub Pages run `48885328235` succeeded. The live URL https://evoryder8-collab.github.io/APXAppiC/ returned HTTP 200 with `assets/index-Be9WTX4P.js`, which holds the new wording.
 
 **Archive.** `build/FITR-MAX-1.0.1-448.xcarchive`, built from `44af2945`, iPhone and Watch apps both 1.0.1 (448), signatures valid. Not installed and not uploaded: the owner publishes the iPhone build himself ("Don't publish 448 for TestFlight and my iPhone, I'll do that with Astra").
+
+## 2026-12-12 — Guided hip thrust and the 448 upload
+
+The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded from artwork lookup even though the timed frames shipped. Commit `486d3449` restores both names. The original 448 archive predates that commit. The corrected archive is `build/FITR-MAX-1.0.1-448-hip-thrust.xcarchive`. Verified the embedded lookup, frames and timing against the tested assets, the signatures and the 1.0.1 (448) version across app, Watch and widget. Xcode confirmed upload on 12 Dec at 00:22 CET. This supersedes the earlier 448 archive note.
+
+## 2026-12-12 — Wait for a possible Orbit and Watch match before publishing web Avatar scores
+
+**Reproduction.** Open the website with the `orbit_run_watch_recorded` fixture and delay Orbit history. With six starting values of 50 the browser showed and cached Endurance 55, then 54.4. The first pass counted 210 minutes including two duplicate 30-minute recordings. Once Orbit loaded the existing matching rule counted 150 minutes.
+
+**Correction.** OrbitStore distinguishes an incomplete cache from a successful read, including an empty one, and retries incomplete reads on reconnect or return. AppStore waits only for possible same-day matches missing from this account's cache. While waiting it keeps the owner's published history visible, holds report export and skips new snapshot and shadow writes. The scoring formula, previous workouts and iOS build are unchanged.
+
+**Verified.** Chromium with synthetic local data showed and saved only 54.4 after the fix. With a simulated failed read and one of four runs cached, reconnect recovered all four. A separate replay with mixed cached snapshots showed only the owner's prior 53.1 followed by 54.4. The tests also cover unrelated activity, partial caches and an empty completed read. Website suite 1,246 passing, production build passed. The iPhone suite on the same native code passed 1,464 XCTest and 10 Swift Testing tests. No live customer records were used for these replays.

@@ -68,7 +68,12 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<OrbitState>(EMPTY_ORBIT_STATE)
   const stateRef = useRef(state)
   stateRef.current = state
-  useEffect(() => setScoringRuns(state.runs), [state.runs, setScoringRuns])
+  // The Orbit UI can open on its local cache before the owner's run history has finished syncing.
+  const [runsLoadedFor, setRunsLoadedFor] = useState<string | null>(null)
+  useEffect(() => {
+    if (userId) setScoringRuns({ ownerID: userId, runs: state.runs, complete: runsLoadedFor === userId })
+  }, [userId, state.runs, runsLoadedFor, setScoringRuns])
+  useEffect(() => () => setScoringRuns(null), [userId, setScoringRuns])
   const [ready, setReady] = useState(false)
   const [queueLength, setQueueLength] = useState(0)
   const [hydrationRetry, setHydrationRetry] = useState(0)
@@ -194,6 +199,7 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) {
       setState(EMPTY_ORBIT_STATE)
+      setRunsLoadedFor(null)
       setReady(true)
       return
     }
@@ -207,9 +213,14 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
           orbitForUser<RoutePoster>('posters', userId), orbitForUser<MarathonInduction>('inductions', userId),
           orbitForUser<MarathonCampaign>('campaigns', userId), orbitForUser<CampaignSession>('sessions', userId), loadActiveRun(userId),
         ])
-        if (cancelled) return
+        if (cancelled || userIdRef.current !== userId) return
+        if (mutationRevision.current !== revision) {
+          setHydrationRetry((value) => value + 1)
+          return
+        }
         const local: OrbitState = { runs, routes, segments, shoes, posters, inductions, campaigns, sessions, active_run: activeRun }
         setState(local)
+        if (!supabase) setRunsLoadedFor(userId)
         stateRef.current = local
         setReady(true)
         await refreshQueueLength()
@@ -269,6 +280,7 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
             return
           }
           setState(merged)
+          if (replacements.some(({ store }) => store === 'runs')) setRunsLoadedFor(userId)
           stateRef.current = merged
           await syncNow()
         }
@@ -283,7 +295,11 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
   }, [hydrationRetry, refreshQueueLength, sessionClientForUser, syncNow, toast, userId])
 
   useEffect(() => {
-    const retry = (): void => { if (navigator.onLine) void syncNow() }
+    const retry = (): void => {
+      if (!navigator.onLine) return
+      if (supabase && userId && runsLoadedFor !== userId) setHydrationRetry(value => value + 1)
+      void syncNow()
+    }
     const visible = (): void => { if (document.visibilityState === 'visible') retry() }
     window.addEventListener('online', retry)
     window.addEventListener('pageshow', retry)
@@ -293,7 +309,7 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('pageshow', retry)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [syncNow])
+  }, [syncNow, userId, runsLoadedFor])
 
   /* A write queued while another request is in flight must get its own drain
      pass. Without this dependency it could remain stranded until the browser
