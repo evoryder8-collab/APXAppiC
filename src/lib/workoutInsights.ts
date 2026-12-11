@@ -1,7 +1,7 @@
 import { warmupReceipt } from './workoutTimingMetadata.ts'
 import { buildExerciseFamilies, finishedWorkouts, totalRecordedWork } from './strengthProgress.ts'
-import type { Exercise, ImportedActivity, WorkoutLog, WorkoutSession } from './types.ts'
-import { isAPEXWorkoutSourceBundle, unsharedRecordingParts } from './wearableWorkoutLinking.ts'
+import type { Exercise, ImportedActivity, Settings, WorkoutLog, WorkoutSession } from './types.ts'
+import { isAPEXWorkoutSourceBundle, unsharedRecordingParts, withWatchPairs } from './wearableWorkoutLinking.ts'
 import { orbitStandIns, withoutRecordedRuns, type ProfileRun } from './trainingProfile.ts'
 
 export interface WorkoutInsightInput {
@@ -13,6 +13,8 @@ export interface WorkoutInsightInput {
   exercises?: Exercise[]
   importedActivities: ImportedActivity[]
   orbitRuns?: readonly ProfileRun[]
+  /** The account's settings, for the recordings the person separated from a workout. */
+  settings?: Settings | null
 }
 
 export interface WorkoutInsightSummary {
@@ -80,7 +82,10 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
   const ownedSessionDates = new Map(allOwnedSessions.map((session) => [session.id, session.date]))
   // An Orbit run reaches this card as its stand-in row; when the Watch recorded the run too, that recording is the workout.
   const standIns = orbitStandIns(input.orbitRuns ?? [], input.ownerID)
-  const allExternal = withoutRecordedRuns(input.importedActivities.filter((activity) => isVisibleExternal(activity, input.ownerID)), standIns)
+  // A recording the shared rule pairs with a workout is that workout's, as a stored join is.
+  const paired = withWatchPairs(input.importedActivities, { workout_sessions: input.sessions, workout_logs: input.logs,
+    exercises: input.exercises ?? [], imported_activities: input.importedActivities, settings: input.settings ?? null }, input.ownerID)
+  const allExternal = withoutRecordedRuns(paired.filter((activity) => isVisibleExternal(activity, input.ownerID)), standIns)
   const sessions = allOwnedSessions.filter((session) => inRange(session.date, from, to))
   const sessionIDs = new Set(sessions.map((session) => session.id))
   const attributedDate = (activity: ImportedActivity): string =>

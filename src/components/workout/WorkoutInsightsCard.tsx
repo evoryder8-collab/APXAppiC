@@ -85,7 +85,8 @@ export function WorkoutInsightsCard({
     exercises: data.exercises,
     importedActivities: data.imported_activities,
     orbitRuns: runs,
-  }), [data.exercises, data.imported_activities, data.workout_logs, data.workout_sessions, ownerID, range.from, range.to, runs])
+    settings: data.settings,
+  }), [data.exercises, data.imported_activities, data.settings, data.workout_logs, data.workout_sessions, ownerID, range.from, range.to, runs])
   const number = useMemo(() => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }), [language])
   const missing = '\u2014'
   const footnote = [t('Only recorded workout facts. Linked wearable energy is counted once.'),

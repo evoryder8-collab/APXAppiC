@@ -6,7 +6,7 @@ import { isIsoDate } from './activeDate.ts'
 import { orbitUuid } from '../orbit/domain/ids.ts'
 import type { AppData, DayType, ImportedActivity, ImportedActivityKind } from './types'
 import { finishedWorkouts, performedWorkoutObservations } from './strengthProgress.ts'
-import { isAPEXWorkoutSourceBundle } from './wearableWorkoutLinking.ts'
+import { isAPEXWorkoutSourceBundle, withWatchPairs } from './wearableWorkoutLinking.ts'
 
 export type ProfileRun = Pick<OrbitRun, 'id' | 'user_id' | 'client_idempotency_key' | 'local_date' | 'started_at' | 'ended_at' | 'status'>
   & { metrics: Pick<OrbitRun['metrics'], 'distance_m'> }
@@ -45,7 +45,7 @@ export function withoutRecordedRuns<T extends ImportedActivity>(imports: readonl
     return !run || !recordedRun(run, runningStarts)
   })
 }
-type TrainingType = 'Resistance' | 'Cardio' | 'Mobility'
+export type TrainingType = 'Resistance' | 'Cardio' | 'Mobility'
 type Focus = 'Limited history' | 'Resistance-focused' | 'Running-focused' | 'Cardio-focused' | 'Mobility-focused' | 'Mixed training'
 type Comparison = { name: string; reps: number; previous: number; recent: number }
 
@@ -77,6 +77,31 @@ const dayTypeModes: Partial<Record<DayType, TrainingType>> = {
   mobility: 'Mobility', fix: 'Mobility', t25: 'Cardio',
 }
 
+type Observation = ReturnType<typeof performedWorkoutObservations> extends Generator<infer O> ? O : never
+
+/** What one performed set is, as the profile reads it; null for work the catalogue cannot identify. */
+function observationMode({ name, movement, loadedWeight, repBased, reps }: Observation): { mode: TrainingType; running: boolean } | null {
+  const type = movement.entityType
+  if (movement.descriptor.kind === 'cardio' || type === 'conditioning_complex') {
+    return { mode: 'Cardio', running: movement.descriptor.movementId === 'run_outdoor'
+      || (movement.descriptor.movementId === 'treadmill' && /\brun(?:ning)?\b/i.test(name)) }
+  }
+  if (type === 'mobility_drill' || type === 'yoga_pose' || type === 'balance_drill') return { mode: 'Mobility', running: false }
+  const supportedResistance = type === 'resistance_isometric' || (repBased && reps != null
+    && (type === 'resistance_dynamic' || (!type && (movement.family != null || loadedWeight != null))))
+  return supportedResistance ? { mode: 'Resistance', running: false } : null
+}
+
+/** The kinds of training each finished workout's performed sets name, by workout id. */
+export function workoutModes(data: Pick<AppData, 'workout_sessions' | 'workout_logs' | 'exercises'>, ownerId: string): Map<string, Set<TrainingType>> {
+  const modes = new Map<string, Set<TrainingType>>()
+  for (const observation of performedWorkoutObservations({ ...data, profile: { user_id: ownerId } })) {
+    const mode = observationMode(observation)?.mode
+    if (mode) modes.set(observation.session.id, (modes.get(observation.session.id) ?? new Set<TrainingType>()).add(mode))
+  }
+  return modes
+}
+
 /** joined: the account's creation time, when the data is the signed-in person's own. */
 export function trainingProfile(data: AppData, runs: ProfileRun[], today: string, rangeStart?: string, joined?: string | null): TrainingProfile {
   const owner = data.profile?.user_id ?? data.settings?.user_id
@@ -99,24 +124,14 @@ export function trainingProfile(data: AppData, runs: ProfileRun[], today: string
   const comparisons = new Map<string, {
     key: string; name: string; reps: number; previous: Map<string, number>; recent: Map<string, number>
   }>()
-  for (const { session, name, movement, loadedWeight, repBased, reps } of performedWorkoutObservations(data, { from, to: today })) {
-    const type = movement.entityType
+  for (const observation of performedWorkoutObservations(data, { from, to: today })) {
+    const { session, name, movement, loadedWeight, repBased, reps } = observation
+    const kind = observationMode(observation)
+    if (!kind) continue
     const receipt = 'session:' + session.id
-    if (movement.descriptor.kind === 'cardio' || type === 'conditioning_complex') {
-      types.Cardio.add(receipt)
-      if (movement.descriptor.movementId === 'run_outdoor'
-        || (movement.descriptor.movementId === 'treadmill' && /\brun(?:ning)?\b/i.test(name))) running.add(receipt)
-      continue
-    }
-    if (type === 'mobility_drill' || type === 'yoga_pose' || type === 'balance_drill') {
-      types.Mobility.add(receipt)
-      continue
-    }
-    const supportedResistance = type === 'resistance_isometric' || (repBased && reps != null
-      && (type === 'resistance_dynamic' || (!type && (movement.family != null || loadedWeight != null))))
-    if (!supportedResistance) continue
-    types.Resistance.add(receipt)
-    if (!repBased || reps == null) continue
+    types[kind.mode].add(receipt)
+    if (kind.running) running.add(receipt)
+    if (kind.mode !== 'Resistance' || !repBased || reps == null) continue
     const recent = session.date >= split
     if (recent) recentReps.set(receipt, (recentReps.get(receipt) ?? 0) + reps)
     if (loadedWeight == null || !movement.measuresExternalWeight) continue
@@ -144,7 +159,9 @@ export function trainingProfile(data: AppData, runs: ProfileRun[], today: string
   const importedRuns = new Map<string, number[]>()
   const externalIDs = new Set<string>()
   const hidden = new Set(data.imported_activities.filter(a => a.user_id === owner && a.hidden_at).map(a => a.healthkit_workout_id || a.id))
-  const imports = data.imported_activities.filter(a => a.user_id === owner && !hidden.has(a.healthkit_workout_id || a.id)
+  // A recording the shared rule pairs with a workout is that workout, whichever day the workout is filed under.
+  const imports = (owner ? withWatchPairs(data.imported_activities, data, owner) : data.imported_activities)
+    .filter(a => a.user_id === owner && !hidden.has(a.healthkit_workout_id || a.id)
     && !isAPEXWorkoutSourceBundle(a.source_bundle_id) && Number.isFinite(a.duration_min) && a.duration_min > 0)
     .sort((a,b) => Number(Boolean(b.apex_workout_session_id)) - Number(Boolean(a.apex_workout_session_id)))
   for (const activity of imports) {

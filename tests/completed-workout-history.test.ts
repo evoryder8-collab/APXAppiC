@@ -367,8 +367,12 @@ test('APEX time matching is strict at five minutes and does not hide lookalike b
       .filter((item) => item.kind === 'external')
       .map((item) => item.id)
       .toSorted(),
-    ['exact-boundary', 'lookalike-bundle'],
+    ['exact-boundary'],
   )
+  // The lookalike is another app's recording, not an APEX mirror: it stays visible, and since it shares the owned
+  // workout's time it is that workout's recording by the shared pairing rule (WearableWorkoutLinking.pairs).
+  const owner = finishedWorkoutHistoryForDate(data, '2026-08-26').find((item) => item.id === 'owned-apex')
+  assert.equal(owner?.kind === 'apex' && owner.linkedWearable?.id, 'lookalike-bundle')
 })
 
 test('hiding an external receipt stays owner-scoped and preserves the original Apple Health identity', () => {

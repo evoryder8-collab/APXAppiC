@@ -4,6 +4,7 @@ import { workoutGeneratedActivityIDs } from './workoutTimingMetadata.ts'
 import type { IntroLanguage } from './introLanguage.ts'
 import { visibleImportedActivitiesForOwner } from './importedActivityVisibility.ts'
 import { withoutReplays } from './strengthProgress.ts'
+import { ownTime, withWatchPairs } from './wearableWorkoutLinking.ts'
 import type { AppData, ImportedActivity, WorkoutSession } from './types.ts'
 
 export interface CompletedWorkoutHistoryItem {
@@ -184,16 +185,19 @@ export function completedWorkoutHistoryForDate(
  * have been merged chronologically.
  */
 export function finishedWorkoutHistoryForDate(
-  data: Pick<AppData, 'profile' | 'settings' | 'program_days' | 'workout_sessions' | 'imported_activities'>,
+  data: Pick<AppData, 'profile' | 'settings' | 'program_days' | 'workout_sessions' | 'workout_logs' | 'exercises' | 'imported_activities'>,
   date?: string,
   limit?: number,
 ): FinishedWorkoutHistoryItem[] {
+  const ownerId = data.profile?.user_id ?? data.settings?.user_id ?? null
   const visibleExternal = visibleImportedActivitiesForOwner(data)
     .filter((activity) => (
       Boolean(activity.healthkit_workout_id)
     ))
+  // A recording the shared rule pairs with a workout when read is that workout's, as a stored join is.
+  const joined = ownerId ? withWatchPairs(visibleExternal, data, ownerId) : visibleExternal
   const linkedBySession = new Map<string, ImportedActivity>()
-  for (const activity of [...visibleExternal].sort((left, right) => (
+  for (const activity of [...joined].sort((left, right) => (
     (right.started_at ?? right.ended_at ?? right.date)
       .localeCompare(left.started_at ?? left.ended_at ?? left.date)
   ))) {
@@ -201,18 +205,22 @@ export function finishedWorkoutHistoryForDate(
       linkedBySession.set(activity.apex_workout_session_id, activity)
     }
   }
-  const apex: FinishedWorkoutHistoryItem[] = completedWorkoutHistoryForDate(data, date).map((item) => ({
-    ...item,
-    linkedWearable: linkedBySession.get(item.session.id) ?? null,
-    kind: 'apex',
-    id: item.session.id,
-    sortTime: item.session.completed_at ?? item.session.started_at ?? `${item.session.date}T00:00:00.000Z`,
-  }))
+  const apex: FinishedWorkoutHistoryItem[] = completedWorkoutHistoryForDate(data, date).map((item) => {
+    const linkedWearable = linkedBySession.get(item.session.id) ?? null
+    return {
+      ...item,
+      linkedWearable,
+      kind: 'apex',
+      id: item.session.id,
+      // A workout without its own time is placed where its Watch recording says it was done.
+      sortTime: (ownTime(item.session) ? null : linkedWearable?.ended_at)
+        ?? item.session.completed_at ?? item.session.started_at ?? `${item.session.date}T00:00:00.000Z`,
+    }
+  })
   // A recording joined to a replayed receipt belongs to the workout listed in the replay's place.
-  const ownerId = data.profile?.user_id ?? data.settings?.user_id ?? null
   const visibleAPEXSessionIDs = new Set(data.workout_sessions
     .filter((session) => session.completed && (!ownerId || session.user_id === ownerId)).map((session) => session.id))
-  const external: FinishedWorkoutHistoryItem[] = visibleExternal
+  const external: FinishedWorkoutHistoryItem[] = joined
     .filter((activity) => (
       (date == null || activity.date === date)
       && (activity.apex_workout_session_id == null
