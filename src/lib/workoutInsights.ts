@@ -1,5 +1,5 @@
 import { warmupReceipt } from './workoutTimingMetadata.ts'
-import { buildExerciseFamilies, finishedWorkouts, totalRecordedWork } from './strengthProgress.ts'
+import { buildExerciseFamilies, finishedWorkouts, pushUpBodyweightWork, totalRecordedWork } from './strengthProgress.ts'
 import type { Exercise, ImportedActivity, Settings, WorkoutLog, WorkoutSession } from './types.ts'
 import { isAPEXWorkoutSourceBundle, unsharedRecordingParts, withWatchPairs } from './wearableWorkoutLinking.ts'
 import { orbitStandIns, withoutRecordedRuns, type ProfileRun } from './trainingProfile.ts'
@@ -15,6 +15,8 @@ export interface WorkoutInsightInput {
   orbitRuns?: readonly ProfileRun[]
   /** The account's settings, for the recordings the person separated from a workout. */
   settings?: Settings | null
+  /** The body weight on a day, for the push-up work estimate. */
+  bodyKg?: (date: string) => number | null
 }
 
 export interface WorkoutInsightSummary {
@@ -30,6 +32,8 @@ export interface WorkoutInsightSummary {
   partialVolume: boolean
   /** The reps or volume counted every dumbbell or both sides: "Each dumbbell and each side counts." */
   countsBeyondTyped: boolean
+  /** Push-up work estimated from each day's body weight, beside the volume and never in it. */
+  bodyweightWorkKg: number | null
   distanceKm: number | null
   anniversaryYears: 1 | 5 | 10 | null
 }
@@ -145,10 +149,11 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     .filter((value): value is number => value != null && Number.isFinite(value) && value >= 0)
 
   // Sets, reps and volume share the report's rules, so a timed hold stored in the reps field is not a repetition.
-  const work = totalRecordedWork(buildExerciseFamilies({
+  const history = {
     profile: { user_id: input.ownerID }, exercises: input.exercises ?? [],
     workout_sessions: sessions, workout_logs: logs,
-  }))
+  }
+  const work = totalRecordedWork(buildExerciseFamilies(history))
   const activeDates = new Set([
     ...sessions.map((session) => session.date),
     ...external.map(attributedDate),
@@ -171,6 +176,7 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     volumeKg: work.liftedKg,
     partialVolume: work.liftedKg != null && work.missingVolume,
     countsBeyondTyped: work.repsBeyondTyped || work.volumeBeyondTyped,
+    bodyweightWorkKg: pushUpBodyweightWork(history, (day) => input.bodyKg?.(day) ?? null).kg,
     distanceKm: externalDistanceFacts.length + loggedDistanceFacts.length > 0
       ? externalDistanceFacts.reduce((total, value) => total + value, 0)
         + loggedDistanceFacts.reduce((total, value) => total + value, 0) / 1_000

@@ -6,6 +6,7 @@ import { catalogExerciseByName, dumbbellsPerRep } from '../data/exerciseCatalog.
 import { descriptorForExercise, isValidExerciseFacts } from './exerciseLogging.ts'
 import { parseTreadmillLog } from './manualWorkout.ts'
 import { isFocusT25Name } from './focusT25.ts'
+import { bespokeProtocolFor } from './profilePolicy.ts'
 
 export type JointRegion = 'arms' | 'core' | 'legs'
 export type DeloadState = 'clear' | 'watch' | 'regional_deload' | 'whole_deload' | 'stop_and_review'
@@ -73,15 +74,23 @@ export interface WorkoutReceiptSummary {
   volumeUnknown: boolean
   /** The volume counted every dumbbell or both sides: "Each dumbbell and each side counts." */
   volumeBeyondTyped: boolean
+  /** Push-up work estimated from the day's body weight, beside the loaded volume and never in it. */
+  bodyweightWorkKg: number | null
+  bodyweightReps: number
   sets: number
   movements: number
 }
 
 /** A finished workout's receipt reads the totals Insights and the report read. */
-export function workoutReceiptSummary(session: WorkoutSession, logs: readonly WorkoutLog[], exercises: Exercise[] = []): WorkoutReceiptSummary {
-  const work = totalRecordedWork(buildExerciseFamilies({ profile: { user_id: session.user_id }, exercises,
-    workout_sessions: [session], workout_logs: logs.filter((log) => !isFocusT25Name(log.exercise_name)) }))
+export function workoutReceiptSummary(session: WorkoutSession, logs: readonly WorkoutLog[], exercises: Exercise[] = [],
+  bodyKg: number | null = null): WorkoutReceiptSummary {
+  const history = { profile: { user_id: session.user_id }, exercises,
+    workout_sessions: [session], workout_logs: logs.filter((log) => !isFocusT25Name(log.exercise_name)) }
+  const work = totalRecordedWork(buildExerciseFamilies(history))
+  const pushUps = pushUpBodyweightWork(history, () => bodyKg)
   return {
+    bodyweightWorkKg: bodyKg != null && pushUps.reps > 0 ? pushUps.kg : null,
+    bodyweightReps: pushUps.reps,
     volumeKg: work.liftedKg ?? 0,
     partialVolume: work.missingVolume,
     volumeUnknown: work.liftedKg == null && work.missingVolume,
@@ -264,6 +273,69 @@ function historyMovement(name: string, movementId: string | null) {
       ? region : strengthRegion(movement?.primaryMuscles[0]),
     comparableLoad: descriptor.kind === 'strength' && !bodyweight && measuresExternalWeight,
   }
+}
+
+/**
+ * Push-up reps and the body they moved: the share of body weight the hands carry, less any assistance.
+ * Added weight is loaded volume and is not repeated. Feet-elevated height is not recorded, so that stance
+ * counts at the level-floor share, its lower bound. `kg` sums the days whose body weight is known.
+ * Mirrors iPhone SessionTotals.pushUpWork.
+ */
+export function pushUpBodyweightWork(data: WorkoutHistoryInput, bodyKg: (date: string) => number | null,
+  range?: { from: string; to: string }): { kg: number | null; reps: number } {
+  let reps = 0
+  let kg: number | null = null
+  for (const { session, log, movement, reps: typed, repBased } of performedWorkoutObservations(data, range)) {
+    const setup = movement.pushUpSetup
+    if (!repBased || typed == null || !setup || (log.weight_kg != null && !Number.isFinite(log.weight_kg))) continue
+    reps += typed
+    const body = bodyKg(session.date)
+    if (body == null) continue
+    const fraction = setup === 'narrow' ? pushUpGuide.narrowGripBodyweightFraction : pushUpGuide.bodyweightFraction
+    kg = (kg ?? 0) + Math.max(0, body * fraction + Math.min(log.weight_kg ?? 0, 0)) * typed
+  }
+  return { kg, reps }
+}
+
+type BodyweightInput = Pick<AppData, 'profile' | 'daily_logs' | 'health_metrics'>
+/** Rows before this day cannot be ordered against a weight typed in Settings, which older builds never dated. */
+const FIRST_DATED_WEIGH_IN = '2026-11-10'
+
+/** What a scale said, oldest first (iPhone Bodyweight.weighIns). Stored rows are reconciled here and never rewritten. */
+function weighIns(ownerId: string, data: BodyweightInput): Array<{ date: string; kg: number }> {
+  const valid = (date: string, kg: number | null) => kg != null && Number.isFinite(kg) && kg >= 10 && kg <= 500
+    && /^\d{4}-\d{2}-\d{2}$/.test(date) ? kg : null
+  const rows: Array<{ date: string; kg: number; typed: boolean; copy: boolean }> = []
+  // Older builds saved the newest Health reading again on every later day. A repeated value is that one reading.
+  let lastReading: number | null = null
+  for (const row of data.health_metrics.filter((row) => row.user_id === ownerId).sort((a, b) => a.date.localeCompare(b.date))) {
+    const kg = valid(row.date, row.weight_kg)
+    if (kg == null) continue
+    if (kg !== lastReading) rows.push({ date: row.date, kg, typed: false, copy: false })
+    lastReading = kg
+  }
+  const profile = data.profile?.user_id === ownerId ? data.profile : null
+  for (const row of data.daily_logs) {
+    const kg = row.user_id === ownerId ? valid(row.date, row.weight_kg) : null
+    // Older builds copied the profile's weight onto a day when it was finalised; no scale said it.
+    if (kg != null) rows.push({ date: row.date, kg, typed: true, copy: row.estimated_tdee != null && kg === profile?.weight_kg })
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || Number(a.typed) - Number(b.typed))
+  // A copy is dropped once anything newer is on record; the newest row may be the person confirming their weight.
+  return rows.filter((row, index) => !row.copy || index === rows.length - 1)
+}
+
+/** One account's body weight on a day for the bodyweight-work estimate, or null for someone else's profile or the
+    database default nobody typed. Mirrors iPhone WorkoutReceipt.bodyKG. */
+export function bodyweightOnDay(data: BodyweightInput, ownerId: string | null | undefined, day: string): number | null {
+  const profile = data.profile
+  if (!profile || !ownerId || profile.user_id !== ownerId) return null
+  const scale = weighIns(ownerId, data)
+  const kg = scale.filter((row) => row.date >= FIRST_DATED_WEIGH_IN && row.date <= day && row.kg >= 30 && row.kg <= 300).at(-1)?.kg
+    ?? profile.weight_kg
+  if (!Number.isFinite(kg) || kg < 10 || kg > 500) return null
+  if (kg === 70 && !bespokeProtocolFor(profile) && !scale.some((row) => row.kg === 70)) return null
+  return kg
 }
 
 /** How many dumbbells one rep of this logged exercise moves: 2 for a pair, else 1. */

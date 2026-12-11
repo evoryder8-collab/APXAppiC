@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ACCENTS, type Accent } from '../../lib/theme'
 import type { IntroLanguage } from '../../lib/introLanguage'
 import type { WorkoutLog } from '../../lib/types'
-import { distinctInsightTexts, sessionStrengthInsights, workoutReceiptSummary, type SessionStrengthInsight } from '../../lib/strengthProgress'
+import { bodyweightOnDay, distinctInsightTexts, sessionStrengthInsights, workoutReceiptSummary, type SessionStrengthInsight } from '../../lib/strengthProgress'
 import { useStore } from '../../store/AppStore'
 import { AccentChip, Sheet } from '../ui'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
@@ -109,7 +109,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent }: { open: 
   }, [ownedLogs])
   const insights = receipt ? sessionStrengthInsights(data, receipt.id) : []
   const insightLines = distinctInsightTexts(insights.map((insight) => insightText(insight, language)))
-  const summary = receipt ? workoutReceiptSummary(receipt, ownedLogs, data.exercises) : null
+  const summary = receipt ? workoutReceiptSummary(receipt, ownedLogs, data.exercises, bodyweightOnDay(data, receipt.user_id, receipt.date)) : null
 
   const persistPatch = (id: string, patch: Partial<WorkoutLog>) => {
     const current = logs.find((candidate) => candidate.id === id)
@@ -132,7 +132,9 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent }: { open: 
       {warmup ? <div className="mt-4"><Metric label={t(warmup.title)} value={`${Math.floor(warmup.seconds / 60)}:${String(warmup.seconds % 60).padStart(2, '0')}`} /></div>
         : summary && <><div className="mt-4 grid grid-cols-3 gap-2"><Metric label={copy.volume} value={summary.volumeUnknown ? '\u2014' : `${Math.round(summary.volumeKg).toLocaleString()} kg${summary.partialVolume ? '*' : ''}`} /><Metric label={copy.sets} value={String(summary.sets)} /><Metric label={copy.movements} value={String(summary.movements)} /></div>
           {summary.partialVolume && <p className="mt-2 text-[10px] leading-relaxed font-medium text-ink-soft">{t('Volume sums each recorded load × reps. An asterisk marks incomplete records.')}</p>}
-          {summary.volumeBeyondTyped && <p className="mt-2 text-[10px] leading-relaxed font-medium text-ink-soft">{t('Each dumbbell and each side counts.')}</p>}</>}
+          {summary.volumeBeyondTyped && <p className="mt-2 text-[10px] leading-relaxed font-medium text-ink-soft">{t('Each dumbbell and each side counts.')}</p>}
+          {/* Push-ups carry no added weight, so their work is shown beside the loaded volume and never inside it. */}
+          {summary.bodyweightWorkKg != null && <div className="mt-2 rounded-2xl border border-white/80 bg-white/65 px-3 py-3 shadow-[0_14px_32px_-26px_rgba(139,92,246,.9)]"><div className="flex items-baseline justify-between gap-2"><p className="text-[8px] font-bold tracking-[0.12em] text-ink-faint uppercase">{t('Bodyweight work')}</p><p className="font-display text-lg font-black whitespace-nowrap text-ink">≈{'\u00a0'}{Math.round(summary.bodyweightWorkKg).toLocaleString()}{'\u00a0'}kg</p></div><p className="mt-1 text-[10px] leading-relaxed font-medium text-ink-soft">{t('%d push-up reps, estimated from body weight. Not counted in loaded volume.').replace('%d', summary.bodyweightReps.toLocaleString())}</p></div>}</>}
 
       {open && receipt && <WorkoutReceiptTiming key={`${receipt.user_id}:${receipt.id}`} session={receipt} />}
 
