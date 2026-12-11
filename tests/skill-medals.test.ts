@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { MOVEMENTS } from '../src/data/movements.ts'
 import { countedRepsForSet } from '../src/lib/playerTimeline.ts'
@@ -143,13 +144,13 @@ test('the closest next medal is the nearest one and names what is missing in its
 
   const next = nextMedal(standings(sessions, logs))
   assert.deepEqual(next, { drill: lSit, level: 3, missing: 8 })
-  assert.equal(nextMedalStep(next!, english), '8 more seconds on your L-Sit for Gold')
+  assert.equal(nextMedalStep(next!, english), '8\u00A0more\u00A0seconds on your L-Sit for Gold')
 
   const days = nextMedal(standings(sessions, logs.filter((log) => log.movement_id !== 'l_sit')))
   assert.deepEqual(days, { drill: getUp, level: 2, missing: 3 })
-  assert.equal(nextMedalStep(days!, english), '3 more days of Turkish Get-Up for Silver')
-  assert.equal(nextMedalStep({ drill: lSit, level: 2, missing: 1 }, english), '1 more second on your L-Sit for Silver')
-  assert.equal(nextMedalStep({ drill: getUp, level: 2, missing: 1 }, english), '1 more day of Turkish Get-Up for Silver')
+  assert.equal(nextMedalStep(days!, english), '3\u00A0more\u00A0days of Turkish Get-Up for Silver')
+  assert.equal(nextMedalStep({ drill: lSit, level: 2, missing: 1 }, english), '1\u00A0more\u00A0second on your L-Sit for Silver')
+  assert.equal(nextMedalStep({ drill: getUp, level: 2, missing: 1 }, english), '1\u00A0more\u00A0day of Turkish Get-Up for Silver')
 })
 
 test('a person with only done ticks on a hold is told to time it', () => {
@@ -159,7 +160,7 @@ test('a person with only done ticks on a hold is told to time it', () => {
 
   const next = nextMedal(standings(sessions, logs))
   assert.deepEqual(next, { drill: lSit, level: 2, missing: null })
-  assert.equal(nextMedalStep(next!, english), `Time your next L-Sit. Silver starts at ${lSit.silver} seconds.`)
+  assert.equal(nextMedalStep(next!, english), `Time your next L-Sit. Silver starts at ${lSit.silver}\u00A0seconds.`)
 })
 
 test('a workout that crosses a level reports it as new and the next workout does not', () => {
@@ -190,11 +191,36 @@ test("another account's workouts earn this account nothing", () => {
 
 test('the next step reads in Romanian and Thai with the words in their own order', () => {
   const lSit = table('l_sit'), getUp = table('turkish_get_up')
-  assert.equal(nextMedalStep({ drill: lSit, level: 3, missing: 8 }, romanian), 'Încă 8 secunde la L-Sit pentru Aur')
-  assert.equal(nextMedalStep({ drill: getUp, level: 2, missing: 3 }, romanian), 'Încă 3 zile de Turkish Get-Up pentru Argint')
+  assert.equal(nextMedalStep({ drill: lSit, level: 3, missing: 8 }, romanian), 'Încă\u00A08\u00A0secunde la L-Sit pentru Aur')
+  assert.equal(nextMedalStep({ drill: getUp, level: 2, missing: 3 }, romanian), 'Încă\u00A03\u00A0zile de Turkish Get-Up pentru Argint')
   assert.equal(nextMedalStep({ drill: lSit, level: 2, missing: null }, romanian),
-    'Cronometrează următorul L-Sit. Pentru Argint ai nevoie de 10 secunde.')
-  assert.equal(nextMedalStep({ drill: lSit, level: 3, missing: 8 }, thai), 'ค้าง L-Sit อีก 8 วินาที เพื่อรับเหรียญทอง')
-  assert.equal(nextMedalStep({ drill: getUp, level: 2, missing: 1 }, thai), 'ฝึก Turkish Get-Up อีก 1 วัน เพื่อรับเหรียญเงิน')
-  assert.equal(nextMedalStep({ drill: lSit, level: 2, missing: null }, thai), 'จับเวลา L-Sit ครั้งถัดไป เหรียญเงินเริ่มที่ 10 วินาที')
+    'Cronometrează următorul L-Sit. Pentru Argint ai nevoie de 10\u00A0secunde.')
+  assert.equal(nextMedalStep({ drill: lSit, level: 3, missing: 8 }, thai), 'ค้าง L-Sit อีก\u00A08\u00A0วินาที เพื่อรับเหรียญทอง')
+  assert.equal(nextMedalStep({ drill: getUp, level: 2, missing: 1 }, thai), 'ฝึก Turkish Get-Up อีก\u00A01\u00A0วัน เพื่อรับเหรียญเงิน')
+  assert.equal(nextMedalStep({ drill: lSit, level: 2, missing: null }, thai), 'จับเวลา L-Sit ครั้งถัดไป เหรียญเงินเริ่มที่ 10\u00A0วินาที')
+})
+
+test('the Avatar shows the Medals card under the body index, with or without a body index yet', () => {
+  const page = readFileSync(new URL('../src/pages/AvatarPage.tsx', import.meta.url), 'utf8')
+  const card = readFileSync(new URL('../src/components/avatar/SkillMedals.tsx', import.meta.url), 'utf8')
+
+  // Body index, then medals, then the radar; on a wide screen the medals take the row under both.
+  assert.match(page, /FITR MAX Body Index[\s\S]*?<SkillMedalsCard standings=\{medals\} \/>[\s\S]*?<Radar snapshot=\{now\} \/>/)
+  assert.match(page, /Private Visual Progress[\s\S]*?<SkillMedalsCard standings=\{medals\} \/>[\s\S]*?Building your baseline/)
+  assert.match(page, /medalStandings\(data\.profile\.user_id, data\)/)
+  // The page's own access check is the only one: no gate added for the medals.
+  assert.doesNotMatch(page, /can_use_avatar/)
+  assert.match(readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'), /<AccountFeature capability="can_use_avatar">/)
+
+  // How many of 87, the closest next medal in plain words, and every earned drill on one line per metal.
+  assert.match(card, /const earned = medalsEarned\(standings\)[\s\S]*formatCopy\(t\('%d of %d'\), earned, MEDAL_TOTAL\)\.replaceAll\(' ', '\\u00A0'\)/)
+  assert.match(card, /nextMedalStep\(next, t\)/)
+  for (const line of ['Your first skill or balance drill earns a Bronze medal.', 'Every medal earned.', 'Any new skill or balance drill earns Bronze.']) {
+    assert.ok(card.includes(`'${line}'`), line)
+  }
+  assert.match(card, /\(\[3, 2, 1\] as const\)\.map/)
+  assert.match(card, /replaceAll\('-', '\\u2011'\)\)\.join\('\\u00A0·  '\)/)
+  // Dark frosted glass lit by the metal, never a drawn outline.
+  assert.match(card, /backdrop-blur/)
+  assert.doesNotMatch(card, /\bborder\b|\bring-/)
 })

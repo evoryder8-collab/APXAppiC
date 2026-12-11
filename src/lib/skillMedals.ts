@@ -148,7 +148,7 @@ export function medalsRaisedBy(sessionId: string, ownerId: string | null | undef
 }
 
 /** Fills `%@` and `%d` in order, or `%1$@` by position, as a translated sentence may reorder them. */
-function format(template: string, ...values: Array<string | number>): string {
+export function formatCopy(template: string, ...values: Array<string | number>): string {
   let index = 0
   return template.replace(/%(?:(\d)\$)?[@d]/g, (_, position?: string) => String(values[position ? Number(position) - 1 : index++]))
 }
@@ -158,16 +158,16 @@ export function nextMedalStep(next: NextMedal, translate: (text: string) => stri
   const level = translate(MEDAL_LEVEL_NAMES[next.level])
   const name = next.drill.name
   // The amount is one piece so a line never breaks between a figure and its unit.
-  const amount = (text: string) => text.replaceAll(' ', ' ')
+  const amount = (text: string) => text.replaceAll(' ', '\u00A0')
   if (next.drill.measure === 'holdSeconds' && next.missing == null) {
     const needed = next.level === 2 ? next.drill.silver : next.drill.gold
-    return format(translate('Time your next %@. %@ starts at %@.'), name, level, amount(format(translate('%d seconds'), needed)))
+    return formatCopy(translate('Time your next %@. %@ starts at %@.'), name, level, amount(formatCopy(translate('%d seconds'), needed)))
   }
   const count = next.missing ?? 0
   if (next.drill.measure === 'holdSeconds') {
-    const missing = count === 1 ? translate('1 more second') : format(translate('%d more seconds'), count)
-    return format(translate('%@ on your %@ for %@'), amount(missing), name, level)
+    const missing = count === 1 ? translate('1 more second') : formatCopy(translate('%d more seconds'), count)
+    return formatCopy(translate('%@ on your %@ for %@'), amount(missing), name, level)
   }
-  const missing = count === 1 ? translate('1 more day') : format(translate('%d more days'), count)
-  return format(translate('%@ of %@ for %@'), amount(missing), name, level)
+  const missing = count === 1 ? translate('1 more day') : formatCopy(translate('%d more days'), count)
+  return formatCopy(translate('%@ of %@ for %@'), amount(missing), name, level)
 }
