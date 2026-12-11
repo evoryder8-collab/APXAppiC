@@ -1963,4 +1963,32 @@ final class SkillMedalTests: XCTestCase {
                                 startedAt: second.startedAt, completedAt: "2026-08-03T23:00:00Z", notes: "")
         XCTAssertEqual(raised(replay, among: sessions + [replay]), [], "A replayed receipt announces nothing")
     }
+
+    func testTheSimplePageNamesTheClosestMedalOnlyWhenThereIsOneToSomeoneWhoMayOpenTheAvatar() throws {
+        let app = AppSession(developerSandboxRole: .coach)
+        let ownerID = try XCTUnwrap(app.accountOperationLease()).ownerID
+        XCTAssertTrue(app.portalDestinationIsAllowed(.avatar))
+        XCTAssertNil(app.closestMedal, "Workouts without a skill or balance drill leave nothing to say")
+
+        // Holds of 22 s L-Sit, 10 s Crow and 35 s single-leg stand, and three days of Turkish get-ups.
+        let few = APEXDebugFixture.skillMedalHistory(userID: ownerID, planDay: planDay, amount: "few")
+        app.data.workoutSessions += few.sessions
+        app.data.workoutLogs += few.logs
+        XCTAssertEqual(app.closestMedal, SkillMedals.Next(drill: try table("l_sit"), level: .gold, missing: 8))
+
+        let all = APEXDebugFixture.skillMedalHistory(userID: ownerID, planDay: planDay, amount: "all")
+        app.data.workoutSessions = all.sessions
+        app.data.workoutLogs = all.logs
+        XCTAssertEqual(SkillMedals.earned(SkillMedals.standings(
+            ownerID: ownerID, sessions: all.sessions, logs: all.logs, exercises: [])), SkillMedals.total)
+        XCTAssertNil(app.closestMedal, "Every medal earned leaves nothing to say")
+
+        let locked = AppSession(developerSandboxRole: .unsubscribed)
+        let lockedOwner = try XCTUnwrap(locked.accountOperationLease()).ownerID
+        let theirs = APEXDebugFixture.skillMedalHistory(userID: lockedOwner, planDay: planDay, amount: "few")
+        locked.data.workoutSessions += theirs.sessions
+        locked.data.workoutLogs += theirs.logs
+        XCTAssertFalse(locked.portalDestinationIsAllowed(.avatar))
+        XCTAssertNil(locked.closestMedal, "An account that cannot open the Avatar is not shown its medals")
+    }
 }

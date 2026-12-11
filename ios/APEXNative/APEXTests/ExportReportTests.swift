@@ -14,6 +14,15 @@ final class ExportReportTests: XCTestCase {
     private let dayID = UUID()
     private let sessionID = UUID()
 
+    /// The report is checked in English, whatever language the app last kept on this simulator.
+    @MainActor override func setUp() async throws {
+        try await super.setUp()
+        let language = LanguageState.shared
+        let previous = language.language
+        language.language = .english
+        addTeardownBlock { @MainActor in language.language = previous }
+    }
+
     func testLocalizedMassUnitsAndIncompleteVolume() {
         let english = Locale(identifier: "en_GB")
         XCTAssertEqual(LiftedMassComparison.formattedMass(1000, locale: english), "1 ton")

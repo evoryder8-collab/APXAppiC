@@ -504,14 +504,43 @@ final class NutritionDayTests: XCTestCase {
         XCTAssertEqual(scored.input.pastTargets.first?.1.proteinG, 152)
     }
 
-    /// A recalculation at noon on `date`, as the app runs one: the goal history it notes is kept with the settings.
+    /// The settings saves `recalculate` made, one for each change to the goal history.
+    private var settingsSaves = 0
+
+    /// A recalculation at noon on `date`, as the app runs one: a goal history it changed is kept with the settings.
     @discardableResult
     private func recalculate(_ data: inout DashboardData, on date: String) throws -> FBEngineInput {
         let noon = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: date)).addingTimeInterval(12 * 3_600)
         let waterTargets = DailyWaterTargets(data: data, coachManaged: false, followsCoach: false, includeCustom: true)
         let scored = try XCTUnwrap(FitnessBrainService.scoredInput(from: data, waterTargets: waterTargets, now: noon))
-        data.settings?.addons[ScoreGoalHistory.addonKey] = scored.history.stored
+        if scored.historyChanged {
+            settingsSaves += 1
+            data.settings?.keep(scored.history)
+        }
         return scored.input
+    }
+
+    /// Build 447's goal history has no planned minutes.
+    private struct Build447GoalHistory: Codable {
+        var current: ScoreGoalHistory.Goals?
+        var past: [ScoreGoalHistory.Change] = []
+    }
+
+    /// Build 447 saving the person's goals: it writes back the goal history as its own type read it, and the
+    /// settings row keeps every other add-on on its way to the server and back.
+    private func savedByBuild447(_ settings: UserSettings?) throws -> UserSettings {
+        var settings = try XCTUnwrap(settings)
+        let read = try JSONDecoder().decode(
+            Build447GoalHistory.self, from: JSONEncoder().encode(try XCTUnwrap(settings.addons[ScoreGoalHistory.addonKey])))
+        settings.addons[ScoreGoalHistory.addonKey] = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(read))
+        return try JSONDecoder().decode(UserSettings.self, from: JSONEncoder().encode(settings))
+    }
+
+    /// The fixture's plan trains on today's weekday; this moves its training a day later in the week.
+    private func movePlanADayLater(_ data: inout DashboardData) {
+        for index in data.programDays.indices {
+            data.programDays[index].weekday = data.programDays[index].weekday % 7 + 1
+        }
     }
 
     private func ate(_ date: String, _ targets: NutritionTargets) -> DailyLog {
@@ -617,14 +646,50 @@ final class NutritionDayTests: XCTestCase {
         XCTAssertGreaterThan(had.exerciseAdjustmentML, 0, "The planned workout raised that day's goal")
 
         // The plan moves its training day. Today follows the new plan; the day already lived keeps its goal.
-        for index in fixture.programDays.indices {
-            fixture.programDays[index].weekday = fixture.programDays[index].weekday % 7 + 1
-        }
+        movePlanADayLater(&fixture)
         let input = try recalculate(&fixture, on: day(0))
         app.data = fixture
         XCTAssertEqual(app.hydrationTargetResolution(on: pastNoon).targetML, had.targetML, "The water goal the day had")
         XCTAssertEqual(input.hydrationByDay[past]?.targetML, had.targetML, "The Avatar grades the day against the same goal")
         XCTAssertEqual(app.hydrationTargetResolution(on: Date()).exerciseAdjustmentML, 0, "Today follows today's plan")
+    }
+
+    func testAPastDaysWaterGoalSurvivesAPhoneOnBuild447SavingTheGoals() throws {
+        var fixture = APEXDebugFixture.dashboard(userID: owner)
+        let past = day(-14)
+        fixture.dailyLogs = [DailyLog(
+            id: UUID(), userID: owner, date: past, kcal: nil, proteinG: nil, fatG: nil, carbsG: nil, waterL: 2,
+            estimatedTDEE: nil, computedPAL: nil, activityMode: "quick", weightKG: nil
+        )]
+        try recalculate(&fixture, on: past)
+        let app = AppSession(developerSandboxRole: .coach)
+        app.data = fixture
+        let pastNoon = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: past)).addingTimeInterval(12 * 3_600)
+        let had = app.hydrationTargetResolution(on: pastNoon)
+        XCTAssertGreaterThan(had.exerciseAdjustmentML, 0, "The planned workout raised that day's goal")
+
+        // Another phone of the person's, still on build 447, saves their goals. Then the plan moves its training day.
+        fixture.settings = try savedByBuild447(fixture.settings)
+        movePlanADayLater(&fixture)
+        let input = try recalculate(&fixture, on: day(0))
+        app.data = fixture
+        XCTAssertEqual(app.hydrationTargetResolution(on: pastNoon).targetML, had.targetML, "The water goal the day had")
+        XCTAssertEqual(input.hydrationByDay[past]?.targetML, had.targetML, "The Avatar grades the day against the same goal")
+    }
+
+    func testThePlannedMinutesSaveTheSettingsOnceADayAndOnceForAPlanChange() throws {
+        var fixture = APEXDebugFixture.dashboard(userID: owner)
+        // Every recalculation runs three times, as an app opened and refreshed several times a day does.
+        for _ in 0..<3 { try recalculate(&fixture, on: day(-7)) }
+        XCTAssertEqual(settingsSaves, 1, "The first day the app is open, a training day")
+        for _ in 0..<3 { try recalculate(&fixture, on: day(-6)) }
+        XCTAssertEqual(settingsSaves, 2, "The next day, a rest day")
+        movePlanADayLater(&fixture)
+        for _ in 0..<3 { try recalculate(&fixture, on: day(-6)) }
+        XCTAssertEqual(settingsSaves, 3, "The plan now trains that day")
+        fixture.settings = try savedByBuild447(fixture.settings)
+        for _ in 0..<3 { try recalculate(&fixture, on: day(-6)) }
+        XCTAssertEqual(settingsSaves, 3, "A save by build 447 leaves nothing to save again")
     }
 
     func testThePastDaysNutritionCardNamesItsOwnDateInsteadOfToday() throws {

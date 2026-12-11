@@ -1434,36 +1434,12 @@ private struct NewMedalsCard: View {
     private var top: SkillMedals.Level { medals.compactMap(\.level).max() ?? .bronze }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ForEach(medals, id: \.drill.movementID) { medal in
-                if let level = medal.level {
-                    HStack(spacing: 16) {
-                        MedalDisc(level: level, size: 62)
-                            .overlay {
-                                LinearGradient(colors: [.clear, .white.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
-                                    .frame(width: 22)
-                                    .rotationEffect(.degrees(18))
-                                    .offset(x: gleam * 62)
-                                    .frame(width: 62, height: 62)
-                                    .mask(Circle())
-                                    .blendMode(.plusLighter)
-                            }
-                            .scaleEffect(landed ? 1 : 0.5)
-                            .opacity(landed ? 1 : 0)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(language.text(level.medalName))
-                                .font(APEXFont.display(22))
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text(language.text(medal.drill.name))
-                                .font(APEXFont.body(14, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.74))
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
+        // A medal's name never breaks inside a word: when it does not fit beside its disc, every disc sits above,
+        // and at the largest text sizes, where "Bronzemedaille" is wider than any phone, the metal alone is named.
+        ViewThatFits(in: .horizontal) {
+            rows(AnyLayout(HStackLayout(spacing: 16)), name: \.medalName)
+            rows(AnyLayout(VStackLayout(alignment: .leading, spacing: 10)), name: \.medalName)
+            rows(AnyLayout(VStackLayout(alignment: .leading, spacing: 10)), name: \.name)
         }
         .foregroundStyle(.white)
         .padding(20)
@@ -1477,6 +1453,42 @@ private struct NewMedalsCard: View {
             }
             withAnimation(.spring(response: 0.55, dampingFraction: 0.6)) { landed = true }
             withAnimation(.easeInOut(duration: 0.9).delay(0.45)) { gleam = 1 }
+        }
+    }
+
+    private func rows(_ row: AnyLayout, name: KeyPath<SkillMedals.Level, String>) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(medals, id: \.drill.movementID) { medal in
+                if let level = medal.level {
+                    row {
+                        MedalDisc(level: level, size: 62)
+                            .overlay {
+                                LinearGradient(colors: [.clear, .white.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
+                                    .frame(width: 22)
+                                    .rotationEffect(.degrees(18))
+                                    .offset(x: gleam * 62)
+                                    .frame(width: 62, height: 62)
+                                    .mask(Circle())
+                                    .blendMode(.plusLighter)
+                            }
+                            .scaleEffect(landed ? 1 : 0.5)
+                            .opacity(landed ? 1 : 0)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(language.text(level[keyPath: name]))
+                                .font(APEXFont.display(22))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityLabel(language.text(level.medalName))
+                            Text(language.text(medal.drill.name))
+                                .font(APEXFont.body(14, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.74))
+                                .fixedSize(horizontal: false, vertical: true)
+                                // Wraps in the width left, so only the medal's name picks the layout.
+                                .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
         }
     }
 }

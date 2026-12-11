@@ -568,7 +568,7 @@ final class AvatarScoreInputTests: XCTestCase {
             from: data,
             waterTargets: DailyWaterTargets(data: data, coachManaged: false, followsCoach: false, includeCustom: true),
             now: now))
-        data.settings?.addons[ScoreGoalHistory.addonKey] = scored.history.stored
+        data.settings?.keep(scored.history)
         return try XCTUnwrap(FitnessBrainEngine.compute(scored.input, throughDate: now.apexDateKey).snapshots.last).health
     }
 
