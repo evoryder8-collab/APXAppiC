@@ -1,7 +1,7 @@
 // A standalone document: the downloaded report needs neither a login nor a network connection.
 import { athleteTitle, type TrainingProfile } from './trainingProfile.ts'
 import { datedChartAxis, distinctSessionPositions } from './datedChartAxis.ts'
-import { exerciseChartTitle, finishedWorkouts, performedWorkoutObservations, totalRecordedWork, type ExerciseFrequencyFamily, type RecordedWork, type RankedExerciseHistory, type PushUpSetup } from './strengthProgress.ts'
+import { buildExerciseFamilies, exerciseChartTitle, finishedWorkouts, performedWorkoutObservations, recordIndex, totalRecordedWork, workingLoads, type ExerciseFrequencyFamily, type RecordedWork, type RankedExerciseHistory, type PushUpSetup } from './strengthProgress.ts'
 import { formattedMass, heroLiftCaption, liftedMassCaption } from './liftedMassComparison.ts'
 import guide from '../../shared/unilateral-load-guide.json' with { type: 'json' }
 import pushUpGuide from '../../shared/push-up-load-guide.json' with { type: 'json' }
@@ -22,7 +22,8 @@ type ReportFamily = ReportWorkRow & {
 type WorkingSet = { sessionId: string; date: string; weight: number | null; reps: number | null
   pushUp?: { setup: PushUpSetup; added: number | null }
 }
-type ExerciseRecord = { before: WorkingSet; firstSessionReps: number | null; sets: WorkingSet[]; bestSingle?: WorkingSet }
+/** before: the first session with a recorded working load, the same session the chart starts with. */
+type ExerciseRecord = { before?: WorkingSet; sets: WorkingSet[]; bestSingle?: WorkingSet }
 type ReportInput = {
   name: string; locale: string; today: string; snapshots: RpgSnapshot[]; currentBodyweight?: number | null; range?: AvatarReportRange
   sessionBodyweights?: ReadonlyMap<string, number>; exerciseRecords?: ReadonlyMap<string, ExerciseRecord>; joined?: string
@@ -50,21 +51,15 @@ function loadGuide(variant: ReportFamily['variants'][number]) {
   return { id, kind: supported ? 'externalOnly' : kind }
 }
 
-function reportLoadSeries(variant: ReportFamily['variants'][number], record?: ExerciseRecord): ReportPoint[] {
-  if (!record) {
-    return variant.points.some(p => p.topWeight > 0)
-      ? variant.points.map(p => ({ date: p.date, value: p.topWeight, reps: p.topReps })) : []
-  }
-  const best = new Map<string, ReportPoint>()
-  for (const set of record.sets) {
-    if (set.weight == null || (set.weight === 0 && set.reps == null)) continue
-    const previous = best.get(set.sessionId)
-    if (!previous || set.weight > previous.value || (set.weight === previous.value && (set.reps ?? 0) > (previous.reps ?? 0))) {
-      best.set(set.sessionId, { date: set.date, value: set.weight, reps: set.reps })
-    }
-  }
-  const points = [...best.values()]
-  return points.some(p => p.value > 0) ? points : []
+/** The sessions of a variant that carry a working load, each as its heaviest set. */
+function loadedSessions(variant: ReportFamily['variants'][number]): WorkingSet[] {
+  return (variant.sessions ?? []).flatMap(({ sessionId, date, heaviestSet }) =>
+    heaviestSet ? [{ sessionId, date, weight: heaviestSet.kg, reps: heaviestSet.reps }] : [])
+}
+
+function recordSet(sets: WorkingSet[]): WorkingSet | undefined {
+  const index = recordIndex(sets.map(set => ({ kg: set.weight ?? 0, reps: set.reps })))
+  return index == null ? undefined : sets[index]
 }
 
 function validMass(kg: unknown): kg is number {
@@ -124,6 +119,11 @@ export function reportExerciseRecords(data: AppData, range: { from: string; to: 
     .sort((a,b) => a.session.date.localeCompare(b.session.date)
       || sessionTime(a.session) - sessionTime(b.session)
       || a.session.id.localeCompare(b.session.id) || a.log.set_no - b.log.set_no || a.log.id.localeCompare(b.log.id))
+  const firstLoads = new Map(buildExerciseFamilies(data, { from: '0001-01-01', to: range.to })
+    .flatMap(family => family.variants.flatMap(variant => {
+      const first = loadedSessions(variant)[0]
+      return first ? [[variant.key, first] as const] : []
+    })))
   const records = new Map<string, ExerciseRecord>()
   for (const { movement, session, log, reps } of observations) {
     const weight = log.weight_kg
@@ -135,9 +135,8 @@ export function reportExerciseRecords(data: AppData, range: { from: string; to: 
     if (setup && reps != null && (weight == null || added != null)) {
       set.pushUp = { setup, added }
     }
-    const record: ExerciseRecord = records.get(movement.key) ?? { before: set, firstSessionReps: null, sets: [] }
+    const record: ExerciseRecord = records.get(movement.key) ?? { before: firstLoads.get(movement.key), sets: [] }
     records.set(movement.key, record)
-    if (session.id === record.before.sessionId && reps != null) record.firstSessionReps = (record.firstSessionReps ?? 0) + reps
     if (session.date < range.from) continue
     record.sets.push(set)
     if (reps === 1 && set.weight != null && set.weight > (record.bestSingle?.weight ?? 0)) record.bestSingle = set
@@ -214,19 +213,6 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
   function setLabel(set: WorkingSet) {
     return [set.reps != null && repCount(set.reps), set.weight != null && fmt.format(set.weight) + ' kg'].filter(Boolean).join(' × ')
   }
-  function heaviestSet(sets: WorkingSet[], load: (set: WorkingSet) => number | null) {
-    let best: WorkingSet | undefined
-    let peak = -Infinity
-    for (const set of sets) {
-      const kg = load(set)
-      if (kg == null || set.reps == null) continue
-      if (!best || kg > peak || (kg === peak && set.reps > (best.reps ?? 0))) {
-        best = set
-        peak = kg
-      }
-    }
-    return best
-  }
   function personalRecord(set: WorkingSet, combinedKg?: number | null, single?: WorkingSet) {
     const value = (label: string, kg: number | null) => `<div><dt>${t(label)}</dt><dd>${kg == null ? '&ndash;' : fmt.format(kg) + ' kg'}</dd></div>`
     const detail = [set.reps != null && repCount(set.reps), stamp(set.date),
@@ -238,13 +224,10 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
   }
   function workingLeg(variant: ReportFamily['variants'][number], record: ExerciseRecord) {
     const load = loadGuide(variant)
-    const last = record.sets.at(-1)
-    if (!load || !last) return ''
-    const latest = record.sets.reduce((best,set) => {
-      if (set.sessionId !== last.sessionId) return best
-      if ((set.weight ?? -1) > (best.weight ?? -1)) return set
-      return set.weight === best.weight && (set.reps ?? 0) > (best.reps ?? 0) ? set : best
-    }, last)
+    // Before, after and the record all come from sessions with a recorded working load, like the chart.
+    const eligible = loadedSessions(variant)
+    const before = record.before, latest = eligible.at(-1)
+    if (!load || !before || !latest) return ''
     const kind = load.kind
     function bodyFor(set: WorkingSet) {
       const mass = options.sessionBodyweights?.get(set.sessionId)
@@ -255,7 +238,8 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
       const body = bodyFor(set)
       return kind !== 'externalOnly' && body != null && set.weight != null ? body + set.weight : null
     }
-    const best = heaviestSet(record.sets, combined) ?? heaviestSet(record.sets, set => set.weight)
+    // A personal record is the heaviest working load (then most reps); bodyweight changes cannot set one.
+    const best = recordSet(eligible)
     const art = legArt.get(load.id)
     const image = art?.startsWith('data:image/webp;base64,') ? `<img alt="" src="${escape(art)}">` : ''
     function stage(label: 'Before' | 'After', set: WorkingSet) {
@@ -267,16 +251,14 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
         const breakdown = total != null && body != null && added != null ? fmt.format(body) + ' + ' + fmt.format(added) + ' kg' : undefined
         values.push(['Body + load', total, breakdown])
       }
-      const reps = label === 'Before' && added == null && record.firstSessionReps != null
-        ? t('Recorded reps') + ' · ' + fmt.format(record.firstSessionReps)
-        : set.reps != null ? repCount(set.reps) : ''
+      const reps = set.reps != null ? repCount(set.reps) : ''
       return `<div class="leg-stage"><div class="leg-dates"><h5>${t(label)}</h5>
         <time datetime="${escape(set.date)}">${stamp(set.date)}</time>${reps ? `<span>${reps}</span>` : ''}
         ${label === 'Before' && isIsoDate(options.joined) ? `<small>${t('Joined FITR MAX')} · ${stamp(options.joined)}</small>` : ''}</div>
         ${image}<dl>${values.map(([key,value,detail]) =>
           `<div><dt>${t(key)}</dt><dd>${value == null ? '&ndash;' : fmt.format(value) + ' kg'}</dd>${detail ? `<small>${detail}</small>` : ''}</div>`).join('')}</dl></div>`
     }
-    return `<aside class="leg-load"><h4>${t('Working leg')}</h4><div class="leg-stages">${stage('Before',record.before)}${stage('After',latest)}</div>
+    return `<aside class="leg-load"><h4>${t('Working leg')}</h4><div class="leg-stages">${stage('Before',before)}${stage('After',latest)}</div>
       ${load.kind === 'sharedSupport' ? `<p class="leg-note">${t('The share on each foot varies with stance and support.')}</p>` : ''}
       ${best ? personalRecord(best, kind === 'externalOnly' ? undefined : combined(best), record.bestSingle) : ''}</aside>`
   }
@@ -312,8 +294,10 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
         ${detail ? `<small>${detail}</small>` : ''}</div>`
     }
     const first = estimates[0], latest = estimates.at(-1)
-    const best = estimates.reduce<Estimate | null>((peak, e) =>
-      e && !e.currentMass && !e.floorReference && e.added != null && (!peak || e.kg > peak.kg) ? e : peak, null)
+    // The record is the heaviest added load, as on the chart; a heavier body on another day cannot set one.
+    const dated = estimates.filter((e): e is Estimate => e != null && !e.currentMass && !e.floorReference && e.added != null)
+    const peak = recordIndex(dated.map(e => ({ kg: e.added!, reps: e.set.reps })))
+    const best = peak == null ? null : dated[peak]
     const stages = [first && first !== latest && stage('First', first, first === best), latest && stage('Latest', latest, latest === best),
       best && best !== first && best !== latest && stage('Personal record', best)].filter(Boolean)
     if (!stages.length) return ''
@@ -367,7 +351,8 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
   const repRows: string[] = []
   const lifts = families.flatMap(family => family.variants.flatMap(variant => {
     const record = options.exerciseRecords?.get(variant.key ?? '')
-    const points = reportLoadSeries(variant, record)
+    const loads = workingLoads(variant)
+    const points: ReportPoint[] = loads.map(load => ({ date: load.date, value: load.kg, reps: load.reps }))
     const { title, subtitle } = exerciseChartTitle(family, variant.name, t)
     const bodyRegion = family.region ? `<p class="body-region">${t(regionNames[family.region])}</p>` : ''
     const heading = [title, subtitle].filter(Boolean).join(' · ')
@@ -389,10 +374,10 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
     }
     const leg = record ? workingLeg(variant, record) : ''
     if (points.length < 2 && !leg && !record?.bestSingle && !hands) return []
-    const best = !leg && record && heaviestSet(record.sets, set => set.weight != null && set.weight > 0 ? set.weight : null)
+    const best = !leg && record ? recordSet(loadedSessions(variant).filter(set => (set.weight ?? 0) > 0)) : undefined
     const card = leg || (best ? personalRecord(best, undefined, record?.bestSingle) : '')
-    const chartBest = !card && points.reduce<ReportPoint | undefined>((peak, p) =>
-      !peak || p.value > peak.value || (p.value === peak.value && (p.reps ?? 0) > (peak.reps ?? 0)) ? p : peak, undefined)
+    const peak = card ? null : recordIndex(loads)
+    const chartBest = peak != null && points[peak]
     const reps = repsTotal(variant.work)
     const volume = volumeTotal(variant.work)
     const stats = [

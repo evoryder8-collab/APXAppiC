@@ -13,9 +13,10 @@ import {
   buildExerciseFamilies,
   exerciseChartTitle,
   checkinDue,
+  workingLoads,
   type DeloadState,
   type JointRegion,
-  type StrengthPoint,
+  type WorkingLoad,
 } from '../../lib/strengthProgress'
 import type { IntroLanguage } from '../../lib/introLanguage'
 import type { JointCheckin } from '../../lib/types'
@@ -78,18 +79,18 @@ function toTimestamp(date: string): number {
   return Date.parse(`${date}T12:00:00Z`)
 }
 
-function filteredPoints(points: StrengthPoint[], days: number): StrengthPoint[] {
+function filteredPoints(points: WorkingLoad[], days: number): WorkingLoad[] {
   const now = Date.now()
   const threshold = now - days * 86_400_000
   return points.filter((point) => toTimestamp(point.date) >= threshold)
 }
 
-function curveGeometry(points: StrengthPoint[], language: IntroLanguage) {
+function curveGeometry(points: WorkingLoad[], language: IntroLanguage) {
   const width = 640
   const height = 230
   const padX = 60
   const padY = 34
-  const values = points.map((point) => point.topWeight)
+  const values = points.map((point) => point.kg)
   const min = Math.min(...values)
   const max = Math.max(...values)
   const spread = Math.max(2.5, max - min)
@@ -100,7 +101,7 @@ function curveGeometry(points: StrengthPoint[], language: IntroLanguage) {
   const dates = axis.ticks.map(tick => ({ x: x(tick.fraction), label: tick.label }))
   const coords = points.map((point, index) => ({
     x: x(axis.positions[index]),
-    y: height - padY - ((point.topWeight - low) / Math.max(1, high - low)) * (height - padY * 2),
+    y: height - padY - ((point.kg - low) / Math.max(1, high - low)) * (height - padY * 2),
     point,
     index,
   }))
@@ -116,7 +117,7 @@ function curveGeometry(points: StrengthPoint[], language: IntroLanguage) {
   return { width, height, coords, ticks, dates, line, area: `${line} L ${coords.at(-1)!.x} ${height - padY} L ${coords[0].x} ${height - padY} Z` }
 }
 
-function StrengthCurve({ points }: { points: StrengthPoint[] }) {
+function StrengthCurve({ points }: { points: WorkingLoad[] }) {
   const id = useId().replace(/:/g, '')
   const { language } = useLanguage()
   const axisLabel = translateInterfaceText('Working load (kg)', language)
@@ -135,7 +136,7 @@ function StrengthCurve({ points }: { points: StrengthPoint[] }) {
       </g>)}
       {graph.area && <motion.path initial={{ opacity: 0 }} animate={{ opacity: 1 }} d={graph.area} fill={`url(#strength-area-${id})`} />}
       {graph.line && <motion.path key={graph.line} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }} d={graph.line} fill="none" stroke={`url(#strength-line-${id})`} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" filter={`url(#strength-glow-${id})`} />}
-      {graph.coords.map(({ x, y, point, index }) => <g key={`${point.sessionId}:${index}`}><circle cx={x} cy={y} r="8" fill="rgba(255,255,255,.92)" stroke={index === graph.coords.length - 1 ? '#10b981' : '#8b5cf6'} strokeWidth="4"><title>{point.date}: {point.topWeight} kg</title></circle></g>)}
+      {graph.coords.map(({ x, y, point, index }) => <g key={`${point.sessionId}:${index}`}><circle cx={x} cy={y} r="8" fill="rgba(255,255,255,.92)" stroke={index === graph.coords.length - 1 ? '#10b981' : '#8b5cf6'} strokeWidth="4"><title>{point.date}: {point.kg} kg</title></circle></g>)}
       {graph.dates.map(tick => <text key={tick.x} x={tick.x} y={graph.height - 6} textAnchor="middle" className="fill-ink-soft font-mono text-[16px]">{tick.label}</text>)}
     </svg>
   )
@@ -155,8 +156,11 @@ export function StrengthProgressPanel() {
   const copy = COPY[language]
   const t = (value: string): string => translateInterfaceText(value, language)
   const history = useMemo(() => buildExerciseFamilies(data), [data])
-  const series = history.flatMap(family => family.variants.filter(variant => variant.points.length > 0)
-    .map(variant => ({ ...variant, ...exerciseChartTitle(family, variant.name, t) })))
+  // The tiles and the chart read the working-load series the report reads.
+  const series = history.flatMap(family => family.variants.flatMap(variant => {
+    const loads = workingLoads(variant)
+    return loads.length > 0 ? [{ ...variant, loads, ...exerciseChartTitle(family, variant.name, t) }] : []
+  }))
   const [regionFilter, setRegionFilter] = useState<'all' | 'lower' | 'upper'>('all')
   const rankedFamilies = regionFilter === 'all' ? history : history.filter(family => family.region === regionFilter)
   const [showAll, setShowAll] = useState(false)
@@ -176,10 +180,10 @@ export function StrengthProgressPanel() {
 
   const active = series.find((item) => item.key === selectedKey) ?? series[0] ?? null
   const windowDays = range === 'months' ? months * 30 : range
-  const visible = active ? (windowDays === 'all' ? active.points : filteredPoints(active.points, windowDays)) : []
+  const visible = active ? (windowDays === 'all' ? active.loads : filteredPoints(active.loads, windowDays)) : []
   const start = visible[0]
   const end = visible.at(-1)
-  const change = visible.length > 1 && end ? Math.round((end.topWeight - start.topWeight) * 10) / 10 : null
+  const change = visible.length > 1 && end ? Math.round((end.kg - start.kg) * 10) / 10 : null
   const assessment = latest ? assessJointCheckin(latest, previous) : null
 
   const saveCheckin = () => {
@@ -215,9 +219,9 @@ export function StrengthProgressPanel() {
         {active ? <>
           {start && end ? <>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
-            <Metric label={copy.bestLoad} value={`${Math.max(...visible.map((point) => point.topWeight))} kg`} />
-            <Metric label={t('First load')} value={`${start.topWeight} kg`} />
-            <Metric label={t('Latest load')} value={`${end.topWeight} kg`} />
+            <Metric label={copy.bestLoad} value={`${Math.max(...visible.map((point) => point.kg))} kg`} />
+            <Metric label={t('First load')} value={`${start.kg} kg`} />
+            <Metric label={t('Latest load')} value={`${end.kg} kg`} />
             <Metric label={copy.change} value={change == null ? t('No data') : `${change > 0 ? '+' : ''}${change} kg`} positive={change != null && change > 0} />
             <Metric label={copy.sessions} value={String(visible.length)} />
           </div>

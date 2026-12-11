@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assessJointCheckin, buildExerciseFamilies, buildStrengthSeries, checkinDue, distinctInsightTexts, finishedWorkouts, sessionStrengthInsights, totalRecordedWork, withoutReplays } from '../src/lib/strengthProgress.ts'
+import { readFileSync } from 'node:fs'
+import { assessJointCheckin, buildExerciseFamilies, buildStrengthSeries, checkinDue, distinctInsightTexts, finishedWorkouts, recordIndex, sessionStrengthInsights, totalRecordedWork, withoutReplays, workingLoads } from '../src/lib/strengthProgress.ts'
 import { seedProfile } from '../src/data/seed.ts'
 import { exerciseHistory, guardianCheck, recommendLoad, typicalIncrement } from '../src/lib/progression.ts'
 import { EMPTY_DATA, type AppData, type Exercise, type JointCheckin } from '../src/lib/types.ts'
@@ -425,7 +426,6 @@ test('a replayed receipt counts once in Insights, the profile, the report and th
   const { completedWorkoutHistoryForDate, finishedWorkoutHistoryForDate } = await import('../src/lib/completedWorkoutHistory.ts')
   const { reportExerciseRecords } = await import('../src/lib/avatarReport.ts')
   const { progressStrengthComparison } = await import('../src/lib/progressComparison.ts')
-  const { readFileSync } = await import('node:fs')
   const original = receipt('original', '2026-10-30', '2026-10-30T20:05:22.981Z', '2026-10-30T21:30:00Z')
   const replay = receipt('replay', '2026-10-30', '2026-10-30T20:05:22.981Z', '2026-10-31T20:27:35Z')
   const data: AppData = { ...EMPTY_DATA, profile: seedProfile('u'), workout_sessions: [original, replay],
@@ -521,4 +521,40 @@ test('a day with no recorded load is not a zero kilogram day', () => {
 
   // A load typed as 0 is a recorded load and stays a day of its own.
   assert.deepEqual(exerciseHistory(days([{ date: '2026-01-05', weight: 0, reps: 10, rir: 1 }]), move).map((point) => point.topWeight), [0])
+})
+
+function loadHistory(name: string, movement: string, sets: Array<[string, number | null, number | null]>) {
+  const data: AppData = { ...EMPTY_DATA, profile: seedProfile('u'),
+    workout_sessions: sets.map(([date], index) => receipt(`load-${index}`, date, null, null, { program_day_id: `day-${index}` })),
+    workout_logs: sets.map(([, kg, reps], index) => ({ id: `load-set-${index}`, user_id: 'u', session_id: `load-${index}`,
+      exercise_id: null, exercise_name: name, movement_id: movement, set_no: 1, weight_kg: kg, reps, rir: null,
+      skipped: false, override_flag: false, created_at: '' })) }
+  const variant = buildExerciseFamilies(data)[0]?.variants[0]
+  assert.ok(variant)
+  return variant
+}
+
+test('a load saved without reps is that session\'s working load for the chart and the working leg', () => {
+  const squat = loadHistory('Bulgarian Split Squat', 'bulgarian_split_squat', [['2026-11-03', 20, 8], ['2026-11-10', 25, null]])
+  // A recorded load stays on the chart when its reps were cleared: the load is known, the reps are not.
+  assert.deepEqual(squat.points.map((point) => point.topWeight), [20, 25])
+  assert.deepEqual(workingLoads(squat).map((load) => load.kg), [20, 25])
+  assert.equal(workingLoads(squat).at(-1)?.reps, null)
+})
+
+test('first, latest, best and change come from one series that counts an explicit zero', () => {
+  const curl = loadHistory('Dumbbell Curl', 'dumbbell_curl', [['2026-11-03', 0, 12], ['2026-11-10', 20, 10], ['2026-11-17', 25, 10]])
+  const loads = workingLoads(curl)
+  // The report starts this exercise at its 0 kg session, so the change is 25 kg, not 5.
+  assert.deepEqual(loads.map((load) => load.kg), [0, 20, 25])
+  assert.equal(loads.at(-1)!.kg - loads[0].kg, 25)
+  assert.equal(recordIndex(loads), 2)
+  // Equal loads: the most reps win, and the earliest session wins an exact tie.
+  assert.equal(recordIndex([{ kg: 20, reps: 8 }, { kg: 20, reps: 10 }, { kg: 20, reps: 10 }, { kg: 20, reps: null }]), 1)
+  // A series that never carries a load is no chart.
+  assert.deepEqual(workingLoads(loadHistory('Dumbbell Curl', 'dumbbell_curl', [['2026-11-03', 0, 12], ['2026-11-10', null, 10]])), [])
+  // The screen's tiles and chart read that series, not their own.
+  const panel = readFileSync(new URL('../src/components/avatar/StrengthProgressPanel.tsx', import.meta.url), 'utf8')
+  assert.match(panel, /workingLoads\(variant\)/)
+  assert.doesNotMatch(panel, /\.points\b|topWeight/)
 })

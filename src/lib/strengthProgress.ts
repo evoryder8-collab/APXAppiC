@@ -86,6 +86,33 @@ interface SessionWork {
   sessionId: string
   date: string
   work: RecordedWork
+  /** The session's working load: its heaviest set with a recorded load, 0 kg included. */
+  heaviestSet?: { kg: number; reps: number | null }
+}
+
+/** One session's working load: its heaviest recorded set. */
+export interface WorkingLoad {
+  sessionId: string
+  date: string
+  kg: number
+  reps: number | null
+}
+
+/** The record among working loads: the heaviest, then the most reps at it; the earliest wins an exact tie. */
+export function recordIndex(loads: ReadonlyArray<{ kg: number; reps: number | null }>): number | null {
+  let best: number | null = null
+  loads.forEach((load, index) => {
+    const peak = best == null ? null : loads[best]
+    if (!peak || load.kg > peak.kg || (load.kg === peak.kg && (load.reps ?? 0) > (peak.reps ?? 0))) best = index
+  })
+  return best
+}
+
+/** Each session's working load, oldest first: the one series the screen and the report read First, Latest, Best
+    and Change from. A session logged at 0 kg counts; the series is empty until one carries a load. */
+export function workingLoads(variant: { sessions?: readonly SessionWork[] }): WorkingLoad[] {
+  const loads = (variant.sessions ?? []).flatMap(({ sessionId, date, heaviestSet }) => heaviestSet ? [{ sessionId, date, ...heaviestSet }] : [])
+  return loads.some((load) => load.kg > 0) ? loads : []
 }
 
 export interface RankedExerciseHistory extends ExerciseStrengthSeries {
@@ -373,6 +400,13 @@ export function buildExerciseFamilies(data: WorkoutHistoryInput, range?: { from:
     }
     accumulateWork(group.history.work, setWork)
     accumulateWork(sessionWork.work, setWork)
+    // A load saved with its reps cleared is still that session's working load; only its reps are unknown.
+    const kg = log.weight_kg
+    if (repBased && movement.measuresExternalWeight && (movement.descriptor.kind === 'strength' || movement.descriptor.kind === 'bodyweight')
+      && kg != null && Number.isFinite(kg) && kg >= 0 && (reps != null || (log.reps == null && kg > 0 && !movement.bodyweight))) {
+      const previous = sessionWork.heaviestSet
+      if (!previous || kg > previous.kg || (kg === previous.kg && (reps ?? 0) > (previous.reps ?? 0))) sessionWork.heaviestSet = { kg, reps }
+    }
     if (loadedWeight == null) continue
     const weight = loadedWeight
     const point = group.points.get(session.id) ?? {
@@ -405,7 +439,7 @@ export function buildExerciseFamilies(data: WorkoutHistoryInput, range?: { from:
     for (const [id, observation] of performed) {
       const previous = entry.sessions.get(id)
       if (previous) accumulateWork(previous.work, observation.work)
-      else entry.sessions.set(id, { ...observation, work: { ...observation.work } })
+      else entry.sessions.set(id, { sessionId: observation.sessionId, date: observation.date, work: { ...observation.work } })
     }
     entry.row.sessionCount = entry.sessions.size
     accumulateWork(entry.row.work, variant.work)
