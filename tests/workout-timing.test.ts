@@ -162,3 +162,33 @@ test('historical receipt editor keeps its saved day and recovered finished draft
     startedAt: receipt.started_at!, completedAt: null, exercises: [] })
   assert.equal(legacy.session.completed_at, null)
 })
+
+test('a blank load is not called bodyweight and a timed hold prints its time', () => {
+  const data = fixture()
+  const at = (minute: string) => `${originalDate}T10:${minute}:00.000Z`
+  data.workout_logs = [
+    { ...log, id: 'squat', exercise_name: 'Barbell Back Squat', movement_id: 'barbell_back_squat', weight_kg: null, reps: 8, created_at: at('00') },
+    { ...log, id: 'plank', exercise_name: 'Plank', movement_id: 'plank', weight_kg: null, reps: null, rir: null, duration_seconds: 60, created_at: at('05') },
+    { ...log, id: 'push-up', exercise_name: 'Push-Up', movement_id: 'push_up', weight_kg: null, reps: 12, created_at: at('10') },
+  ]
+  const report = buildReport(data, 'main', originalDate, originalDate)
+  assert.ok(report.includes('  - Set 1: 8 reps, RIR 2'), report)
+  assert.ok(report.includes('  - Set 1: 60 s\n'), report)
+  assert.ok(report.includes('  - Set 1: bodyweight, 12 reps, RIR 2'), report)
+  assert.equal(report.split('bodyweight').length - 1, 1, 'only the push-up is bodyweight work')
+})
+
+test('a replayed workout is listed once in the text report and another person\'s workout not at all', () => {
+  const data = fixture()
+  const day = data.program_days[0]
+  const original = { ...receipt, id: 'original', date: '2026-10-30', program_day_id: day.id, notes: '',
+    started_at: '2026-10-30T20:05:22.981Z', completed_at: '2026-10-30T21:30:00Z' }
+  const replay = { ...original, id: 'replay', completed_at: '2026-10-31T20:27:35Z' }
+  const stranger = { ...original, id: 'stranger', user_id: '20000000-0000-4000-8000-000000000001', started_at: '2026-10-30T07:00:00Z' }
+  data.workout_sessions = [original, replay, stranger]
+  data.workout_logs = [original, replay, stranger].map((session) => ({ ...log, id: `${session.id}-set`, session_id: session.id,
+    user_id: session.user_id, exercise_name: 'Squat', weight_kg: 40, reps: 5 }))
+  const report = buildReport(data, 'main', '2026-10-01', '2026-10-31')
+  assert.equal(report.split('### 2026-10-30').length - 1, 1, report)
+  assert.equal(report.split(`- 2026-10-30: ${day.name}`).length - 1, 1, report)
+})
