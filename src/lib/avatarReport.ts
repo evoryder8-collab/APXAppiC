@@ -125,8 +125,7 @@ export function reportExerciseRecords(data: AppData, range: { from: string; to: 
       return first ? [[variant.key, first] as const] : []
     })))
   const records = new Map<string, ExerciseRecord>()
-  for (const { movement, session, log, reps } of observations) {
-    const weight = log.weight_kg
+  for (const { movement, session, reps, loggedKg: weight } of observations) {
     const setup = movement.pushUpSetup
     if (!movement.measuresExternalWeight && !setup) continue
     const added = weight != null && Number.isFinite(weight) && weight >= 0 ? weight : null

@@ -553,6 +553,12 @@ test('first, latest, best and change come from one series that counts an explici
   assert.equal(recordIndex([{ kg: 20, reps: 8 }, { kg: 20, reps: 10 }, { kg: 20, reps: 10 }, { kg: 20, reps: null }]), 1)
   // A series that never carries a load is no chart.
   assert.deepEqual(workingLoads(loadHistory('Dumbbell Curl', 'dumbbell_curl', [['2026-11-03', 0, 12], ['2026-11-10', null, 10]])), [])
+  // A plain bodyweight movement saved without a weight carried no added load: 0 kg, "Bodyweight only".
+  const push = loadHistory('Push-Up', 'push_up', [['2026-11-03', null, 12], ['2026-11-10', 10, 8]])
+  assert.deepEqual(workingLoads(push).map((load) => [load.kg, load.reps]), [[0, 12], [10, 8]])
+  // A weighted one saved blank stays unknown (iPhone testPDFOrdersUpperAndLowerBodyChartsByRecordedLoadChange).
+  const weighted = loadHistory('Weighted or Feet-Elevated Push-Up', 'weighted_push_up', [['2026-01-05', 0, 10], ['2026-01-12', null, 10], ['2026-01-19', 12, 10]])
+  assert.deepEqual(workingLoads(weighted).map((load) => load.kg), [0, 12])
   // The screen's tiles and chart read that series, not their own.
   const panel = readFileSync(new URL('../src/components/avatar/StrengthProgressPanel.tsx', import.meta.url), 'utf8')
   assert.match(panel, /workingLoads\(variant\)/)
