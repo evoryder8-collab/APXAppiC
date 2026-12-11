@@ -37,7 +37,7 @@ import {
   type StoredPhotoBlob,
 } from '../lib/privateDb'
 import { createSessionBoundSupabase, isLocalMode, supabase } from '../lib/supabase'
-import { todayIso } from '../lib/plan'
+import { localDay } from '../lib/wearableWorkoutLinking'
 import { useStore } from './AppStore'
 
 interface SavePhotoInput {
@@ -419,7 +419,7 @@ export function ProgressPhotoStoreProvider({ children }: { children: ReactNode }
     const paths = progressStoragePaths(userId, id)
     const now = nextPhotoTimestamp()
     const photo: ProgressPhoto = {
-      id, user_id: userId, local_date: input.localDate ?? todayIso(), captured_at: now,
+      id, user_id: userId, local_date: input.localDate ?? localDay(Date.parse(now)), captured_at: now,
       pose: input.pose, framing_mode: input.framingMode ?? 'full', storage_path: paths.full, thumbnail_path: paths.thumbnail,
       width: processed.width, height: processed.height, aspect_ratio: processed.aspect_ratio,
       crop_x: 0.5, crop_y: 0.5, crop_scale: 1, reference_photo_id: input.referencePhotoId ?? null,

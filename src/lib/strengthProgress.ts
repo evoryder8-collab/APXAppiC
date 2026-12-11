@@ -1,4 +1,4 @@
-import type { AppData, Exercise, JointCheckin, RepUnit, WorkoutLog, WorkoutSession } from './types'
+import type { AppData, Exercise, JointCheckin, Profile, RepUnit, WorkoutLog, WorkoutSession } from './types'
 import pushUpGuide from '../../shared/push-up-load-guide.json' with { type: 'json' }
 import frequencyFamilies from '../../shared/exercise-frequency-families.json' with { type: 'json' }
 import { MOVEMENTS } from '../data/movements.ts'
@@ -325,16 +325,29 @@ function weighIns(ownerId: string, data: BodyweightInput): Array<{ date: string;
   return rows.filter((row, index) => !row.copy || index === rows.length - 1)
 }
 
+/** The newest usable weigh-in since `FIRST_DATED_WEIGH_IN` and on or before a day, else the profile's weight.
+    Mirrors iPhone Bodyweight.current. */
+function currentBodyweight(profile: Profile, data: BodyweightInput, day: string): number {
+  // The targets accept 30 to 300 kg, so a mistyped weigh-in outside that would block every one of them.
+  return weighIns(profile.user_id, data)
+    .filter((row) => row.date >= FIRST_DATED_WEIGH_IN && row.date <= day && row.kg >= 30 && row.kg <= 300).at(-1)?.kg
+    ?? profile.weight_kg
+}
+
+/** The profile carrying the account's one bodyweight in place of the weight it was set up with.
+    Mirrors iPhone DashboardData.weighedProfile(on:). */
+export function weighedProfile(data: BodyweightInput, day: string): Profile | null {
+  return data.profile && { ...data.profile, weight_kg: currentBodyweight(data.profile, data, day) }
+}
+
 /** One account's body weight on a day for the bodyweight-work estimate, or null for someone else's profile or the
     database default nobody typed. Mirrors iPhone WorkoutReceipt.bodyKG. */
 export function bodyweightOnDay(data: BodyweightInput, ownerId: string | null | undefined, day: string): number | null {
   const profile = data.profile
   if (!profile || !ownerId || profile.user_id !== ownerId) return null
-  const scale = weighIns(ownerId, data)
-  const kg = scale.filter((row) => row.date >= FIRST_DATED_WEIGH_IN && row.date <= day && row.kg >= 30 && row.kg <= 300).at(-1)?.kg
-    ?? profile.weight_kg
+  const kg = currentBodyweight(profile, data, day)
   if (!Number.isFinite(kg) || kg < 10 || kg > 500) return null
-  if (kg === 70 && !bespokeProtocolFor(profile) && !scale.some((row) => row.kg === 70)) return null
+  if (kg === 70 && !bespokeProtocolFor(profile) && !weighIns(ownerId, data).some((row) => row.kg === 70)) return null
   return kg
 }
 

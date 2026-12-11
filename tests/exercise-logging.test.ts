@@ -262,6 +262,76 @@ test('bodyweight work reads the day\'s weighed body and never a default nobody t
   assert.equal(bodyweightOnDay({ ...fresh, health_metrics: [{ id: 'scale', user_id: 'user', date: '2026-11-11', weight_kg: 70 }] }, 'user', '2026-11-15'), 70)
 })
 
+test('one bodyweight: the newest weigh-in since 10 November and from 30 to 300 kg, else the profile\'s weight', async () => {
+  // Web twins of the iPhone NutritionDayTests for Bodyweight.current, read through DashboardData.weighedProfile(on:).
+  const { weighedProfile } = await import('../src/lib/strengthProgress.ts')
+  const weighIn = (date: string, weight_kg: number, closed = false, user_id = 'user') =>
+    ({ id: `day-${user_id}-${date}`, user_id, date, weight_kg, estimated_tdee: closed ? 2_600 : null })
+  const health = (date: string, weight_kg: number) => ({ id: `scale-${date}`, user_id: 'user', date, weight_kg })
+  const account = (logs: object[], readings: object[] = [], weight_kg = 80) =>
+    ({ ...EMPTY_DATA, profile: { ...seedProfile('user'), weight_kg }, daily_logs: logs, health_metrics: readings }) as typeof EMPTY_DATA
+  const bodyweight = (data: typeof EMPTY_DATA, day: string) => weighedProfile(data, day)?.weight_kg
+  const today = '2026-12-01'
+
+  // testTheLatestWeighInFeedsEveryTarget
+  assert.equal(bodyweight(account([]), today), 80, 'with no weigh-in the profile\'s weight stands')
+  const weighed = account([weighIn('2026-11-22', 79), weighIn(today, 76)])
+  assert.equal(bodyweight(weighed, today), 76)
+  assert.equal(weighed.profile!.weight_kg, 80, 'the stored profile is read, never rewritten')
+  assert.equal(weighedProfile(EMPTY_DATA, today), null)
+
+  // testThisMorningsEntryOutranksAnOlderHealthReading
+  assert.equal(bodyweight(account([weighIn(today, 79.5)], [health('2026-11-24', 82)]), today), 79.5)
+  const repeated = ['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', today].map((day) => health(day, 82))
+  assert.equal(bodyweight(account([weighIn(today, 79.5)], repeated), today), 79.5, 'a week-old reading repeated onto today is still a week old')
+  assert.equal(bodyweight(account([weighIn(today, 79.5)], [health('2026-11-24', 82), health(today, 79.2)]), today), 79.5,
+    'a scale reading and a typed entry on the same morning: the person\'s own entry is the one kept')
+
+  // testTheProfilesWeightCopiedOntoAClosedDayIsNotAWeighIn
+  const closedDay = [weighIn('2026-11-12', 78.5), weighIn('2026-11-13', 80, true), weighIn('2026-11-14', 78.4)]
+  assert.equal(bodyweight(account(closedDay), '2026-11-13'), 78.5, 'the 80 kg written when the day was finalised repeats the profile')
+  assert.equal(bodyweight(account(closedDay), '2026-11-14'), 78.4)
+  assert.equal(bodyweight(account(closedDay.slice(0, 2)), '2026-11-14'), 80, 'the newest weight on record may be the person confirming it')
+
+  // testAWeighInOutsideTheAccountOrInTheFutureIsIgnored
+  assert.equal(bodyweight(account([weighIn(today, 60, false, 'someone-else'), weighIn('2026-12-03', 70), weighIn(today, 5)]), today), 80)
+
+  // testUpdatingTheAppChangesNobodysTargets
+  const older = account([weighIn('2026-10-20', 76), weighIn('2026-11-02', 80, true), weighIn('2026-11-09', 77)],
+    Array.from({ length: 12 }, (_, index) => health(`2026-11-${String(index + 1).padStart(2, '0')}`, 95)))
+  for (const day of ['2026-11-10', '2026-11-12', today]) assert.equal(bodyweight(older, day), 80, `the weight the person gave stands on ${day}`)
+
+  // testATypedWeightIsNotReplacedByAnOlderHealthReading
+  assert.equal(bodyweight(account([], [health('2023-05-01', 95)], 82), today), 82)
+  assert.equal(bodyweight(account([weighIn('2026-11-20', 82)], [health('2023-05-01', 95), health('2026-11-15', 95)], 82), today), 82)
+
+  // testAWeightSetInSettingsAfterTheLastWeighInStands
+  assert.equal(bodyweight(account([weighIn('2026-10-20', 76)]), today), 80)
+  const settingsChange = account([weighIn('2026-11-12', 76), weighIn('2026-11-15', 80)])
+  assert.equal(bodyweight(settingsChange, '2026-11-14'), 76)
+  assert.equal(bodyweight(settingsChange, today), 80)
+
+  // testTheNextWeighInAfterUpdatingMovesTheTargets
+  const next = account([weighIn('2026-10-20', 78), weighIn('2026-11-12', 76)])
+  assert.equal(bodyweight(next, '2026-11-11'), 80, 'until then the profile\'s weight stands')
+  assert.equal(bodyweight(next, '2026-11-12'), 76)
+  assert.equal(bodyweight(account([weighIn('2026-11-10', 75)]), '2026-11-10'), 75, 'a weigh-in on the first dated day counts')
+
+  // testAHealthReadingAfterTheLastTypedWeightIsUsed
+  const reading = account([weighIn('2026-11-11', 82)], [health('2026-11-10', 83), health('2026-11-13', 84)], 82)
+  assert.equal(bodyweight(reading, '2026-11-12'), 82, 'a reading sampled before the typed weight stays behind it')
+  assert.equal(bodyweight(reading, '2026-11-13'), 84)
+  assert.equal(bodyweight(reading, today), 84)
+  reading.daily_logs.push(weighIn('2026-11-13', 83.5) as never)
+  assert.equal(bodyweight(reading, today), 83.5, 'the person\'s own entry outranks a reading of the same day')
+
+  // testAWeightTheTargetsCannotUseNeverBecomesTheBodyweight
+  assert.equal(bodyweight(account([weighIn('2026-11-12', 78), weighIn('2026-11-14', 27)], [health('2026-11-15', 310)]), today), 78,
+    'the last weight the targets accept stands')
+  assert.equal(bodyweight(account([weighIn('2026-11-14', 27)]), today), 80, 'with nothing usable since, the profile\'s weight stands')
+  for (const edge of [30, 300]) assert.equal(bodyweight(account([weighIn('2026-11-14', edge)]), today), edge)
+})
+
 test('only a movement that needs dumbbells asks for the weight of one dumbbell', () => {
   // iPhone testOnlyAMovementThatNeedsDumbbellsAsksForTheWeightOfOneDumbbell
   for (const name of ['Hammer Curl', 'Dumbbell Curl', 'Goblet Squat', 'Lateral Raise']) {

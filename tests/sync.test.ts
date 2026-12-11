@@ -21,6 +21,7 @@ import {
   settingsAddonChanges,
 } from '../src/lib/sync.ts'
 import { readdirSync, readFileSync } from 'node:fs'
+import { separateWatchRecordings, watchSeparations } from '../src/lib/wearableWorkoutLinking.ts'
 
 test('a newer edit never replaces the operation currently in flight', () => {
   const queued = [
@@ -382,6 +383,64 @@ test('a settings save from a stale tab keeps every add-on key the website did no
   // A save that changes no add-on leaves the server's add-ons as they are.
   assert.deepEqual(settingsAddonChanges(cached, { ...cached }), [])
   assert.deepEqual(mergeSettingsAddons(server, cached, []), server)
+})
+
+test('a stale tab that separates a recording keeps the "Not this workout" the iPhone saved since', () => {
+  const owner = 'u'
+  const recording = (id: string) => ({ id, user_id: owner, date: '2026-12-09', healthkit_workout_id: `HK-${id}`, apex_workout_session_id: null })
+  // 1. A tab loads on Monday.
+  const monday = { interface_mode: 'advanced' }
+  // 2. On Tuesday the person taps "Not this workout" on the iPhone, for recording A and workout s1.
+  const server = { ...monday, separated_watch_recordings: { 'hk-a': ['s1'] } }
+  // 3. The tab misses that change. 4. On Wednesday the person separates recording B from workout s2 in that tab.
+  const tab = separateWatchRecordings({ workout_sessions: [], workout_logs: [], exercises: [],
+    imported_activities: [recording('a'), recording('b')], settings: { user_id: owner, addons: monday } } as never, ['b'], 's2', owner)!.addons
+  const changed = settingsAddonChanges(monday, tab)
+  assert.deepEqual(changed, ['separated_watch_recordings'])
+  // 5. The flush lays the tab's change over the server's add-ons: both separations stand.
+  const merged = mergeSettingsAddons(server, tab, changed)
+  assert.deepEqual(merged, { ...monday, separated_watch_recordings: { 'hk-a': ['s1'], 'hk-b': ['s2'] } })
+  assert.deepEqual(watchSeparations({ user_id: owner, addons: merged } as never, owner),
+    new Map([['hk-a', new Set(['s1'])], ['hk-b', new Set(['s2'])]]), 'the pairing rule keeps A apart from s1')
+  // One recording kept apart from a different workout on each side is kept apart from both.
+  assert.deepEqual(mergeSettingsAddons({ separated_watch_recordings: { 'hk-a': ['s1'] } },
+    { separated_watch_recordings: { 'hk-a': ['s3'] } }, ['separated_watch_recordings']),
+  { separated_watch_recordings: { 'hk-a': ['s1', 's3'] } })
+  // A save that does not touch the key still leaves the server's separations alone, and another changed key is still the tab's.
+  assert.deepEqual(mergeSettingsAddons(server, { ...monday, interface_mode: 'simple' }, ['interface_mode']),
+    { interface_mode: 'simple', separated_watch_recordings: { 'hk-a': ['s1'] } })
+})
+
+test("a waiting settings save and a repair merged into it keep the goal history and separations the iPhone saved since", () => {
+  const owner = 'u'
+  const row = (addons: Record<string, unknown>) => ({ user_id: owner, voice_on: true, addons })
+  // The tab loaded an older goal history, then switched to the simple screen while offline.
+  const cached = { interface_mode: 'advanced', score_goal_history: { past: [] }, archived_training_day_ids: ['day-1'] }
+  const tabSave = row({ ...cached, interface_mode: 'simple' })
+  const waiting = enqueuePendingSyncOperation([], { table: 'settings', type: 'upsert', payload: tabSave,
+    addon_keys: settingsAddonChanges(cached, tabSave.addons) }, { id: 'tab', ts: 1 })
+  // Since then the iPhone noted a goal change and a "Not this workout".
+  const iphone = { past: [{ until: '2026-12-09', goals: { weightKG: 81.5, targets: { kcal: 2400 } } }] }
+  const server = row({ ...cached, score_goal_history: iphone, separated_watch_recordings: { 'hk-a': ['s1'] } })
+
+  // The next fetch shows the server's add-ons with only the waiting save's key laid over them.
+  const fetched = replayPendingSingleton('settings', server, waiting)!
+  assert.deepEqual(fetched.addons, { ...server.addons, interface_mode: 'simple' })
+
+  // A repair of the fetched settings is merged into the waiting save, which still writes only the changed keys.
+  const repaired = row({ ...fetched.addons, archived_training_day_ids: [] })
+  const queue = enqueuePendingSyncOperation(waiting, { table: 'settings', type: 'upsert', payload: repaired,
+    addon_keys: settingsAddonChanges(fetched.addons, repaired.addons) }, { id: 'repair', ts: 2 })
+  assert.equal(queue.length, 1)
+  assert.deepEqual([...queue[0].addon_keys!].sort(), ['archived_training_day_ids', 'interface_mode'])
+  const written = mergeSettingsAddons(server.addons, (queue[0].payload as typeof repaired).addons, queue[0].addon_keys!)
+  assert.deepEqual(written, { ...server.addons, interface_mode: 'simple', archived_training_day_ids: [] })
+
+  // Every settings write the store queues names the add-on keys it changed.
+  const store = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
+  const writes = store.match(/enqueue\(\{ table: 'settings'[^}]*\}\)/g) ?? []
+  assert.equal(writes.length, 3)
+  for (const write of writes) assert.match(write, /addon_keys: settingsAddonChanges\(/, write)
 })
 
 test('coalesced settings saves keep the add-on keys of each, and a whole-row save stays whole', () => {

@@ -699,6 +699,23 @@ test('few steps never lower Health', () => {
   assert.ok(health(habit([], [], steps(9_000))).at(-1)! > health(habit([])).at(-1)!, 'a walking week lifts Health')
 })
 
+test('a Watch recording is weighed against the newest weigh-in, as the iPhone engine weighs it', async () => {
+  // iPhone FitnessBrainService.engineInput starts from data.weighedProfile(). The profile still says 80 kg and the
+  // scale said 70 kg: 260 kcal in 40 minutes is 0.081 kcal per kg per minute at 80 kg and 0.093 at 70 kg, so the
+  // recording is vigorous and counts as 80 minutes of the week.
+  const { weighedProfile } = await import('../src/lib/strengthProgress.ts')
+  const sunday = '2026-11-22'
+  const scale = { id: 'scale', user_id: owner, date: '2026-11-16', weight_kg: 70, estimated_tdee: null }
+  const weighed = { ...habit([], [walk('2026-11-17', 40, { active_energy_kcal: 260 })]), daily_logs: [scale] } as AppData
+  const setUpAt70 = { ...weighed, profile: { ...weighed.profile!, weight_kg: 70 } }
+  const scored = health({ ...weighed, profile: weighedProfile(weighed, sunday) }, rulesDay, sunday)
+  assert.deepEqual(scored, health(setUpAt70, rulesDay, sunday), 'an account weighed at 70 kg is scored like one set up at 70 kg')
+  assert.ok(scored.at(-1)! > health(weighed, rulesDay, sunday).at(-1)!, 'the profile\'s 80 kg would count 40 minutes')
+  const appStore = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
+  assert.match(appStore, /computeEngine\(\{ \.\.\.data, profile: weighedProfile\(data, scoreClock\.date\) \}, scoreClock\.date,/,
+    'the website\'s Avatar is computed from the weighed profile')
+})
+
 test('activity before the rules day is not counted', () => {
   const data = habit(week.slice(0, 5).map(day => lift(day, 60)))
   assert.deepEqual(health(data, '2026-11-09', '2026-11-12'), health(data, null, '2026-11-12'))
