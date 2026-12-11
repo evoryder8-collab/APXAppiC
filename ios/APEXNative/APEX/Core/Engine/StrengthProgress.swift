@@ -492,7 +492,7 @@ enum StrengthProgress {
         )
     }
 
-    private static func equipment(in label: String) -> Set<String> {
+    static func equipment(in label: String) -> Set<String> {
         Set(label.lowercased().split(whereSeparator: { !$0.isLetter }).compactMap { word in
             switch word {
             case "barbell", "barbells", "bb", "bbs": "barbell"

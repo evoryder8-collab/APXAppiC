@@ -109,6 +109,9 @@ function fieldsFor(kind: ExerciseLoggingKind, movement: Movement | null): Exerci
   }
 }
 
+/** Kit a name brings besides dumbbells, whose load is the whole load: a barbell shrug's is the bar's. */
+const OTHER_KIT = /\b(?:barbells?|bbs?|kettlebells?|kbs?|cables?|machines?|backpacks?|smith|bands?|banded)\b/i
+
 /** Resolve on every read. Neither the row nor the database stores a logging kind. */
 export function descriptorForExercise(exercise: {
   name: string
@@ -133,7 +136,7 @@ export function descriptorForExercise(exercise: {
     fields: fieldsFor(kind, resolvedMovement),
     supported: kind !== 'circuit',
     movementId: resolvedMovement?.id ?? exercise.movement_id ?? null,
-    loadIsPerDumbbell: resolvedMovement?.equipment.includes('dumbbells') === true,
+    loadIsPerDumbbell: resolvedMovement?.equipment.includes('dumbbells') === true && !OTHER_KIT.test(exercise.name),
   }
 }
 

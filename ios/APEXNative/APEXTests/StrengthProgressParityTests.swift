@@ -524,6 +524,23 @@ final class StrengthProgressParityTests: XCTestCase {
         XCTAssertEqual(backpack.totals.recordedReps, 20)
     }
 
+    // Website twin: 'a barbell version of a dumbbell movement counts its load once and is not labelled per dumbbell'.
+    func testABarbellVersionOfADumbbellMovementCountsItsLoadOnceAndIsNotLabelledPerDumbbell() throws {
+        let day = "2026-11-03"
+        // The catalogue files these barbell lifts under movements it loads with two dumbbells.
+        for (name, movement) in [("Barbell Shrug", "shrug"), ("Barbell Curl", "dumbbell_curl")] {
+            XCTAssertEqual(ExerciseCatalog.dumbbellsPerRep(movementID: movement), 2)
+            let barbell = try loadHistory(name, movement, [(day, 60, 10)])
+            XCTAssertEqual(barbell.totals.liftedVolumeKG, 600, name)
+            XCTAssertFalse(barbell.totals.volumeBeyondTyped, name)
+            XCTAssertFalse(ExerciseLogging.descriptor(movementNamed: name, movementID: movement).loadIsPerDumbbell,
+                           "\(name): the weight typed is the bar's, not one dumbbell's")
+        }
+        // The dumbbell version counts both and asks for one dumbbell's weight.
+        XCTAssertEqual(try loadHistory("Dumbbell Shrug", "shrug", [(day, 30, 10)]).totals.liftedVolumeKG, 600)
+        XCTAssertTrue(ExerciseLogging.descriptor(movementNamed: "Dumbbell Shrug", movementID: "shrug").loadIsPerDumbbell)
+    }
+
     func testTheTrainingProfileClassifiesByTheRepsTyped() {
         let owner = UUID()
         let session = WorkoutSession(id: UUID(), userID: owner, date: "2026-11-03", programDayID: UUID(), isLite: false,

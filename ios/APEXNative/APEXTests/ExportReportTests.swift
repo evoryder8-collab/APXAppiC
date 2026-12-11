@@ -1080,6 +1080,18 @@ final class ExportReportTests: XCTestCase {
         // The export lists the set as it was typed: the load of one dumbbell.
         let markdown = ExportReport.build(fixture, slug: "main", from: "2026-01-01", to: "2026-01-31")
         XCTAssertTrue(markdown.contains("  - Set 1: 20 kg, 10 reps, RIR 2"), markdown)
+
+        // A barbell lift moved what was typed, so the rankings say nothing more.
+        var bench = press
+        bench.exerciseName = "Barbell Bench Press"
+        bench.movementID = "barbell_bench_press"
+        let barbellPDF = AvatarReport.scoped(ownerID: user, data: data(logs: [bench]), partialScores: [:], period: .allTime,
+                                            dates: "2026-01-05"..."2026-01-05", today: "2026-01-05").pdfData()
+        let barbell = try XCTUnwrap(PDFDocument(data: barbellPDF))
+        let barbellPages = (0..<barbell.pageCount).compactMap { barbell.page(at: $0)?.string }
+        XCTAssertTrue(barbellPages.contains { $0.contains(language.text("Most trained exercises")) && $0.contains("200 kg") },
+                      "the bench press is ranked, at the 200 kg typed")
+        XCTAssertFalse(barbellPages.contains { $0.contains(language.text("Each dumbbell and each side counts.")) })
     }
 
     func testBlankLoadsStayUnknownExceptOnBodyweightMovements() {

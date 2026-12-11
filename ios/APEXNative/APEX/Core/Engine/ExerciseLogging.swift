@@ -45,7 +45,10 @@ enum ExerciseLogging {
         movementNamed name: String,
         movementID: String? = nil
     ) -> ExerciseLoggingDescriptor {
-        descriptor(for: MovementTiming.movement(named: name, movementID: movementID))
+        var descriptor = descriptor(for: MovementTiming.movement(named: name, movementID: movementID))
+        // A name that brings other kit carries the whole load: a barbell shrug's is the bar's, not one dumbbell's.
+        descriptor.loadIsPerDumbbell = descriptor.loadIsPerDumbbell && StrengthProgress.equipment(in: name).isSubset(of: ["dumbbell"])
+        return descriptor
     }
 
     static func descriptor(for movement: MovementTiming.Movement?) -> ExerciseLoggingDescriptor {

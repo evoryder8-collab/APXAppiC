@@ -5,6 +5,8 @@ import { assessJointCheckin, buildExerciseFamilies, buildStrengthSeries, checkin
 import { seedProfile } from '../src/data/seed.ts'
 import { exerciseHistory, guardianCheck, recommendLoad, typicalIncrement } from '../src/lib/progression.ts'
 import { EMPTY_DATA, type AppData, type Exercise, type JointCheckin, type ProgramDay } from '../src/lib/types.ts'
+import { descriptorForExercise } from '../src/lib/exerciseLogging.ts'
+import { dumbbellsPerRep } from '../src/data/exerciseCatalog.ts'
 
 function strengthData(): AppData {
   return {
@@ -610,6 +612,23 @@ test('totals count every dumbbell and every side while loads stay as typed', () 
     // A blank load on a lift that takes one leaves the total partial.
     assert.equal(work.missingVolume, name === 'Barbell Bench Press', label)
   }
+})
+
+// iPhone testABarbellVersionOfADumbbellMovementCountsItsLoadOnceAndIsNotLabelledPerDumbbell
+test('a barbell version of a dumbbell movement counts its load once and is not labelled per dumbbell', () => {
+  const day = '2026-11-03'
+  // The catalogue files these barbell lifts under movements it loads with two dumbbells.
+  for (const [name, movement] of [['Barbell Shrug', 'shrug'], ['Barbell Curl', 'dumbbell_curl']]) {
+    assert.equal(dumbbellsPerRep(movement), 2)
+    const barbell = loadHistory(name, movement, [[day, 60, 10]])
+    assert.equal(barbell.work.liftedKg, 600, name)
+    assert.equal(barbell.work.volumeBeyondTyped, false, name)
+    assert.equal(descriptorForExercise({ name, movement_id: movement }).loadIsPerDumbbell, false,
+      `${name}: the weight typed is the bar's, not one dumbbell's`)
+  }
+  // The dumbbell version counts both and asks for one dumbbell's weight.
+  assert.equal(loadHistory('Dumbbell Shrug', 'shrug', [[day, 30, 10]]).work.liftedKg, 600)
+  assert.equal(descriptorForExercise({ name: 'Dumbbell Shrug', movement_id: 'shrug' }).loadIsPerDumbbell, true)
 })
 
 test('the training profile classifies by the reps typed', async () => {
