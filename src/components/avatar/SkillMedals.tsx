@@ -1,8 +1,10 @@
 import { useId, type ReactNode } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import {
   formatCopy,
   MEDAL_LEVEL_NAMES,
+  MEDAL_NAMES,
   MEDAL_TOTAL,
   medalsEarned,
   nextMedal,
@@ -124,6 +126,48 @@ export function SkillMedalsCard({ standings }: { standings: MedalStanding[] }) {
           )
         })}
       </div>
+    </MedalGlass>
+  )
+}
+
+/** The reward moment on a fresh receipt: each medal the workout earned lands once, with a gleam across the metal.
+    Reduce Motion shows the same medals still. */
+export function NewMedalsCard({ medals }: { medals: MedalStanding[] }) {
+  const { language } = useLanguage()
+  const t = (value: string): string => translateInterfaceText(value, language)
+  const reduceMotion = useReducedMotion()
+  const top = Math.max(1, ...medals.map((medal) => medal.level ?? 1)) as MedalLevel
+  return (
+    <MedalGlass level={top} className="mt-4 p-5">
+      <ul data-no-translate className="space-y-3.5">
+        {medals.map((medal) => medal.level && (
+          // A name that does not fit beside its disc wraps under it, between words.
+          <li key={medal.drill.movementId} className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+            <motion.span
+              className="relative grid shrink-0"
+              initial={reduceMotion ? false : { scale: 0.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', duration: 0.55, bounce: 0.4 }}
+            >
+              <MedalDisc level={medal.level} size={62} />
+              {!reduceMotion && (
+                <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
+                  <motion.span
+                    className="absolute inset-y-0 left-1/2 -ml-[11px] w-[22px] rotate-[18deg] bg-gradient-to-r from-transparent via-white/90 to-transparent mix-blend-plus-lighter"
+                    initial={{ x: -62 }}
+                    animate={{ x: 62 }}
+                    transition={{ duration: 0.9, delay: 0.45, ease: 'easeInOut' }}
+                  />
+                </span>
+              )}
+            </motion.span>
+            <div className="min-w-[9rem] flex-1">
+              <p className="font-display text-[22px] font-bold">{t(MEDAL_NAMES[medal.level])}</p>
+              <p className="mt-[3px] text-sm font-semibold text-white/74">{medal.drill.name}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
     </MedalGlass>
   )
 }

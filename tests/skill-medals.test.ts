@@ -224,3 +224,30 @@ test('the Avatar shows the Medals card under the body index, with or without a b
   assert.match(card, /backdrop-blur/)
   assert.doesNotMatch(card, /\bborder\b|\bring-/)
 })
+
+test('the receipt names a medal only right after the workout that earned it, to someone who may open the Avatar', () => {
+  const sheet = readFileSync(new URL('../src/components/workout/WorkoutStatsSheet.tsx', import.meta.url), 'utf8')
+  const card = readFileSync(new URL('../src/components/avatar/SkillMedals.tsx', import.meta.url), 'utf8')
+  const presenters = {
+    'src/pages/Player.tsx': true,
+    'src/components/DaySheet.tsx': false,
+    'src/components/workout/CompletedWorkoutHistoryCards.tsx': false,
+    'src/pages/SimpleHome.tsx': false,
+  }
+
+  assert.match(sheet, /justFinished = false/)
+  // The same check the Avatar route makes, and the medals this one workout raised.
+  assert.match(sheet, /justFinished && receipt && clientPolicyForAccount\(appAccess, coachContext\)\.can_use_avatar\s*\? medalsRaisedBy\(receipt\.id, receipt\.user_id, data\) : \[\]/)
+  assert.match(sheet, /\{copy\.close\}>×<\/button><\/div>\s*\{newMedals\.length > 0 && <NewMedalsCard medals=\{newMedals\} \/>\}/)
+  // Only the fresh finish says so; a reopened receipt never does.
+  for (const [file, fresh] of Object.entries(presenters)) {
+    const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
+    const sheets = source.match(/<WorkoutStatsSheet\b[\s\S]*?\/>/g) ?? []
+    assert.ok(sheets.length > 0, file)
+    for (const element of sheets) assert.equal(/\bjustFinished\b/.test(element), fresh, `${file}: ${element}`)
+  }
+  // The medal lands once with a gleam; Reduce Motion shows it still.
+  assert.match(card, /export function NewMedalsCard/)
+  assert.match(card, /useReducedMotion\(\)/)
+  assert.match(card, /reduceMotion \? false : \{ scale: 0\.5, opacity: 0 \}/)
+})
