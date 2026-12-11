@@ -627,6 +627,19 @@ final class NutritionDayTests: XCTestCase {
         XCTAssertEqual(app.hydrationTargetResolution(on: Date()).exerciseAdjustmentML, 0, "Today follows today's plan")
     }
 
+    func testThePastDaysNutritionCardNamesItsOwnDateInsteadOfToday() throws {
+        let language = LanguageState.shared
+        let previous = language.language
+        defer { language.language = previous }
+        language.language = .english
+        let past = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: "2026-11-03"))
+
+        XCTAssertEqual(NutritionGlanceCard.dayLabel(for: Date(), language: language), "TODAY")
+        let label = NutritionGlanceCard.dayLabel(for: past, language: language)
+        XCTAssertNotEqual(label, "TODAY", "A past day is not today")
+        XCTAssertTrue(label.contains("2026") && label.contains("NOV") && label.contains("3"), label)
+    }
+
     // MARK: Cost
 
     func testTwoYearsOfWaterDaysWorkOutTheBodyweightOnce() throws {
