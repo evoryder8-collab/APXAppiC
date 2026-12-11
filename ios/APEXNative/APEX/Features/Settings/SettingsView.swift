@@ -320,7 +320,9 @@ struct SettingsView: View {
                                 ) {
                                     setAddon("comparison_export_mode", .string($0))
                                 }
-                                Text(language.text("Minimal exports show only FITR MAX, Before/After, and each photo's date and time."))
+                                Text(addonString("comparison_export_mode", default: "detailed") == "minimal"
+                                     ? language.text("Minimal exports show only FITR MAX, Before/After, and each photo's date and time.")
+                                     : language.text("Detailed exports add the days between the photos and what you did in that time: weight lifted, strength gained, distance, sets, reps and water."))
                                     .font(APEXFont.body(9))
                                     .foregroundStyle(APEXColor.secondaryInk)
                                     .fixedSize(horizontal: false, vertical: true)

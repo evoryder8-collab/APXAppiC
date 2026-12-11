@@ -420,6 +420,35 @@ final class LocalisationCoverageTests: XCTestCase {
         }
     }
 
+    /// Settings says what the detailed photo card shows, in the website's words (Settings.tsx, translations.ts).
+    func testSettingsSaysWhatTheDetailedPhotoCardShowsInEveryOfferedLanguage() throws {
+        let key = "Detailed exports add the days between the photos and what you did in that time: weight lifted, strength gained, distance, sets, reps and water."
+        let german = "Detaillierte Exporte zeigen zusätzlich die Tage zwischen den Fotos und was du in dieser Zeit gemacht hast: gehobenes Gewicht, gewonnene Kraft, Distanz, Sätze, Wiederholungen und Wasser."
+        let expected = [
+            "de": german,
+            "de-CH": german,
+            "es": "Las exportaciones detalladas añaden los días entre las fotos y lo que hiciste en ese tiempo: peso levantado, fuerza ganada, distancia, series, repeticiones y agua.",
+            "it": "Le esportazioni dettagliate aggiungono i giorni tra le foto e ciò che hai fatto in quel periodo: peso sollevato, forza guadagnata, distanza, serie, ripetizioni e acqua.",
+            "pt": "As exportações detalhadas acrescentam os dias entre as fotos e o que fizeste nesse tempo: peso levantado, força ganha, distância, séries, repetições e água.",
+            "ja": "詳細な書き出しには、写真と写真の間の日数と、その間に行ったこと（挙上した重量、伸びた筋力、距離、セット数、レップ数、水分）が追加されます。",
+            "ro": "Exportul detaliat adaugă zilele dintre fotografii și ce ai făcut în acest timp: greutate ridicată, forță câștigată, distanță, seturi, repetări și apă.",
+            "th": "การส่งออกแบบละเอียดจะเพิ่มจำนวนวันระหว่างสองภาพ และสิ่งที่คุณทำในช่วงนั้น ได้แก่ น้ำหนักที่ยก ความแข็งแรงที่เพิ่มขึ้น ระยะทาง จำนวนเซต จำนวนครั้ง และน้ำที่ดื่ม",
+        ]
+        for language in completeLanguages {
+            let translations = try XCTUnwrap(table(language), language)
+            XCTAssertEqual(translations[key], expected[language], language)
+            XCTAssertNil(translations["Detailed exports add elapsed days, completed workouts, and strength/load stats."],
+                         "\(language) keeps the sentence for the card before it carried the totals")
+        }
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let website = try String(contentsOf: repo.appending(path: "src/lib/translations.ts"), encoding: .utf8)
+        XCTAssertTrue(website.contains("['\(key)', '\(expected["ro"]!)', '\(expected["th"]!)']"),
+                      "Romanian and Thai read as on the website")
+        let settings = try String(contentsOf: repo.appending(path: "ios/APEXNative/APEX/Features/Settings/SettingsView.swift"), encoding: .utf8)
+        XCTAssertTrue(settings.contains("language.text(\"\(key)\")"), "Settings shows it while Detailed is chosen")
+    }
+
     func testNothingIsTranslatedToItsOwnEnglish() {
         // A key whose value equals the key is an untranslated placeholder that
         // passes every other check while showing English on screen.

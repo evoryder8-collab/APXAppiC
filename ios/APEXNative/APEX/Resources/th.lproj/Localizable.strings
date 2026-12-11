@@ -761,7 +761,7 @@
 "Destination" = "จุดหมาย";
 "Destination set" = "ตั้งจุดหมายแล้ว";
 "Detailed" = "แบบละเอียด";
-"Detailed exports add elapsed days, completed workouts, and strength/load stats." = "การส่งออกแบบละเอียดจะเพิ่มจำนวนวันที่ผ่านไป การฝึกที่เสร็จแล้ว และสถิติความแข็งแรงกับน้ำหนักฝึก";
+"Detailed exports add the days between the photos and what you did in that time: weight lifted, strength gained, distance, sets, reps and water." = "การส่งออกแบบละเอียดจะเพิ่มจำนวนวันระหว่างสองภาพ และสิ่งที่คุณทำในช่วงนั้น ได้แก่ น้ำหนักที่ยก ความแข็งแรงที่เพิ่มขึ้น ระยะทาง จำนวนเซต จำนวนครั้ง และน้ำที่ดื่ม";
 "Develop pace control and durability at the effort required by the target event." = "พัฒนาการคุมเพซและความทนในระดับแรงที่รายการเป้าหมายต้องใช้";
 "Develop repeatable running frequency with planned walking before fatigue changes movement." = "สร้างความถี่การวิ่งที่ทำซ้ำได้ด้วยช่วงเดินที่วางไว้ก่อนความล้าทำให้ท่าเปลี่ยน";
 "developing" = "กำลังพัฒนา";
