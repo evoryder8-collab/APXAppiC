@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { UI_TRANSLATIONS } from '../src/lib/translations.ts'
-import { computeTargets, earlierTargets, scoreGoalHistory, targetsOnDay, type Targets } from '../src/lib/nutrition.ts'
+import { computeTargets, earlierTargets, nutritionPlanContext, scoreGoalHistory, targetsOnDay, type Targets } from '../src/lib/nutrition.ts'
 import { nutritionDayLabel, resolveNutritionCalorieBalance } from '../src/lib/nutritionBalance.ts'
 import { simpleDailyProgress } from '../src/lib/simpleMode.ts'
 import { waterTargetResolver } from '../src/lib/dayHydration.ts'
-import { EMPTY_DATA, type AppData, type Profile } from '../src/lib/types.ts'
+import { EMPTY_DATA, type AppData, type DailyLog, type Profile } from '../src/lib/types.ts'
+import type { HydrationPreferences } from '../src/lib/hydrationLedger.ts'
+import { computeEngine } from '../src/lib/rpg.ts'
 
 const sourceRoot = new URL('../src/', import.meta.url)
 const source = (path: string): string => readFileSync(new URL(path, sourceRoot), 'utf8')
@@ -174,10 +176,59 @@ test('a past day keeps the water goal its plan and goals gave it after they chan
   const day = withHistory(past, today, 12)
   assert.equal(day.exerciseAdjustmentML, 400, 'The planned workout raised that day’s goal')
   assert.equal(day.baselineML, 2_500, 'at the weight the day had')
-  assert.equal(withoutHistory(past, today, 12).exerciseAdjustmentML, 0, 'Read without the history, as the score engine still does')
+  assert.equal(withoutHistory(past, today, 12).exerciseAdjustmentML, 0, 'Read without the history')
   assert.equal(withHistory('2026-11-20', today, 12).targetML, 3_000, 'The custom goal that day had')
   assert.equal(withHistory(today, today, 12).exerciseAdjustmentML, 0, "Today follows today's plan")
   assert.equal(withHistory(today, today, 12).baselineML, withoutHistory(today, today, 12).baselineML)
+})
+
+/* The Avatar grades each day against the targets and water goal it had (iPhone AvatarScoreInputTests and
+   NutritionDayTests: FitnessBrainService.scoredInput, FitnessBrainEngine's pastTargets). */
+const month = Array.from({ length: 30 }, (_, index) => new Date(Date.UTC(2026, 8, 1 + index)).toISOString().slice(0, 10))
+const startedSeptember = (goal: Profile['goal'], addons: Record<string, unknown> = {}): AppData => {
+  const data = account(goal, addons)
+  return { ...data, profile: { ...data.profile!, baseline_date: '2026-09-01' } }
+}
+const logged = (date: string, kcal: number | null, protein: number | null, water_l = 0): DailyLog => ({
+  id: `log-${date}`, user_id: owner, date, kcal, protein_g: protein, fat_g: null, carbs_g: null, water_l,
+  estimated_tdee: null, computed_pal: null, activity_mode: 'quick', weight_kg: null })
+const waterGoal = (target_ml: number): HydrationPreferences => ({
+  user_id: owner, target_ml, target_mode: 'custom', display_unit: 'liters', reminders_enabled: false,
+  reminder_interval_minutes: 60, quiet_hours_start_minutes: 0, quiet_hours_end_minutes: 0, shows_preset_names: true,
+  confirmation_haptics: true, motion_intensity: 'subtle', created_at: '2026-09-01T00:00:00Z', updated_at: '2026-09-01T00:00:00Z' })
+const health = (data: AppData, through: string) => computeEngine(data, through).snapshots.at(-1)!.health
+
+test('raising the water goal today leaves earlier days graded as they were', () => {
+  const drank = month.map((date) => logged(date, null, null, 2.2))
+  const before = health({ ...startedSeptember('maintain'), daily_logs: drank, hydration_preferences: waterGoal(2_000) }, '2026-10-01')
+  assert.ok(before > health({ ...startedSeptember('maintain'), hydration_preferences: waterGoal(2_000) }, '2026-10-01'), '2.2 L a day lifts Health')
+  // The goal rises to 3 L today; the iPhone noted the 2 L the days before had.
+  const goals = (customWaterML: number) => ({ ...stored(computeTargets(person('maintain'), undefined, { asOf })), customWaterML })
+  const raised = { ...startedSeptember('maintain', { score_goal_history: { current: goals(3_000), past: [{ until: '2026-10-02', goals: goals(2_000) }] } }),
+    daily_logs: drank, hydration_preferences: waterGoal(3_000) }
+  assert.equal(health(raised, '2026-10-02'), before)
+})
+
+test('changing weight or activity today leaves earlier days graded as they were', () => {
+  const had = computeTargets(startedSeptember('maintain').profile!, nutritionPlanContext(undefined))
+  assert.ok(had.isPublishable)
+  const ate = month.map((date) => logged(date, Math.round(had.kcal), Math.round(had.protein_g) + 5))
+  const before = health({ ...startedSeptember('maintain'), daily_logs: ate }, '2026-10-01')
+  assert.ok(before > health(startedSeptember('maintain'), '2026-10-01'), 'eating to the targets lifts Health')
+  const changed = startedSeptember('maintain', { score_goal_history: { past: [{ until: '2026-10-02', goals: stored(had) }] } })
+  changed.profile = { ...changed.profile!, weight_kg: 105, activity_level: 'sedentary' }
+  assert.equal(health({ ...changed, daily_logs: ate }, '2026-10-02'), before)
+})
+
+test('the Avatar grades a past day against the water goal the screens show for it', () => {
+  // On the past day the plan set 60 minutes of training; no plan trains that day now.
+  const data = account('maintain', { planned_training_minutes: { [past]: 60 } })
+  const shown = waterTargetResolver(data, false, true, scoreGoalHistory(data))(past, today, 12).targetML
+  const todaysPlan = waterTargetResolver(data, false, true)(past, today, 12).targetML
+  assert.ok(shown > todaysPlan, 'the planned workout raised that day\u2019s goal')
+  const between = { ...data, daily_logs: [logged(past, null, null, (shown + todaysPlan) / 2_000)] }
+  assert.equal(computeEngine(between, today).hydrationDays[past], false, 'short of the goal the day had')
+  assert.equal(computeEngine({ ...between, daily_logs: [logged(past, null, null, shown / 1_000)] }, today).hydrationDays[past], true)
 })
 
 test('every website screen that shows a day’s targets reads the targets that day had', () => {

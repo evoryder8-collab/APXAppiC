@@ -33,7 +33,7 @@ import { isIsoDate } from './activeDate.ts'
 import { bespokePersonaFor, bespokeProtocolFor } from './profilePolicy.ts'
 import { waterTargetResolver } from './dayHydration.ts'
 import { resolveHydrationDay } from './hydrationLedger.ts'
-import { computeTargets, nutritionPlanContext } from './nutrition.ts'
+import { computeTargets, earlierGoals, earlierTargets, nutritionPlanContext, scoreGoalHistory } from './nutrition.ts'
 import { isConditioningFocusT25 } from './focusT25.ts'
 import { normalizeMealRhythmHistory, type MealRhythmVerdict } from './mealRhythm.ts'
 import { signalBearingImportedActivitiesForOwner } from './importedActivityVisibility.ts'
@@ -404,6 +404,10 @@ export function computeEngine(data: AppData, throughDate: string,
   const dayTypeById = new Map(programDays.map((d) => [d.id, d.day_type === 'coach' ? 'custom' : d.day_type]))
   const targets = computeTargets(profile, nutritionPlanContext(data.settings?.addons.training_induction ?? data.settings?.addons.training_induction_baseline))
   const canScoreNutrition = hasScorableNutritionTargets(targets)
+  // FitnessBrainEngine: a day is graded against the targets in force on it, not against today's.
+  const goalHistory = scoreGoalHistory(data)
+  const targetsOn = (date: string) =>
+    earlierGoals(goalHistory, date) ? earlierTargets(goalHistory, date) : canScoreNutrition ? targets : null
 
   /* Pre-index activity by date */
   const activity = new Map<string, DayActivity>()
@@ -574,7 +578,7 @@ export function computeEngine(data: AppData, throughDate: string,
     a.kcal = d.kcal
     a.protein = d.protein_g
   }
-  const waterGoal = waterTargetResolver(data, context.preferCoach, context.includeCustom)
+  const waterGoal = waterTargetResolver(data, context.preferCoach, context.includeCustom, goalHistory)
   const waterLedger = new Map<string, typeof data.hydration_events>()
   for (const event of data.hydration_events ?? []) {
     if (event.user_id !== ownerID || event.amount_ml <= 0) continue
@@ -770,16 +774,17 @@ export function computeEngine(data: AppData, throughDate: string,
           }
         }
         /* --- the brain: nutrition context for this training day --- */
-        const proteinHit = canScoreNutrition
+        const dayTargets = targetsOn(date)
+        const proteinHit = dayTargets != null
           && a.protein != null
           && Number.isFinite(a.protein)
-          && a.protein >= targets.protein_g * 0.95
-        const deepDeficit = canScoreNutrition
+          && a.protein >= dayTargets.protein_g * 0.95
+        const deepDeficit = dayTargets != null
           && date < throughDate
           && (a.mealRhythmVerdict === 'complete_on_time' || a.mealRhythmVerdict === 'complete_irregular')
           && a.kcal != null
           && Number.isFinite(a.kcal)
-          && a.kcal < targets.kcal * 0.85
+          && a.kcal < dayTargets.kcal * 0.85
         const ledger = resolveHydrationDay({ ownerID, date, events: waterLedger.get(date) ?? [], legacyDrinkLiters: a.waterL ?? 0 })
         const totalML = ledger.drinkML + Math.max(ledger.foodML, context.foodWaterML?.[date] ?? 0)
         const hydrated = totalML > 0 && totalML >= waterGoal(date, throughDate, context.localHour ?? 0).targetML
@@ -886,11 +891,11 @@ export function computeEngine(data: AppData, throughDate: string,
           healthFed = true
         }
         if (
-          canScoreNutrition &&
+          dayTargets != null &&
           a.kcal != null && a.protein != null &&
           Number.isFinite(a.kcal) && Number.isFinite(a.protein) &&
-          Math.abs(a.kcal - targets.kcal) <= targets.kcal * 0.1 &&
-          a.protein >= targets.protein_g * 0.95
+          Math.abs(a.kcal - dayTargets.kcal) <= dayTargets.kcal * 0.1 &&
+          a.protein >= dayTargets.protein_g * 0.95
         ) {
           s.health += 1.4 * streakMult * headroom(s.health)
           healthFed = true
