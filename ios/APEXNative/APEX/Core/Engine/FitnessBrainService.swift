@@ -143,9 +143,9 @@ enum FitnessBrainService {
                   ) else { return nil }
             return .init(id: session.id, startedAt: startedAt)
         }
-        let completedByDay = WearableWorkoutLinking.sessionsByRecordingDay(ownedSessions.filter(\.completed))
-        let modesBySession = Dictionary(grouping: data.workoutLogs.filter { $0.userID == ownerID }, by: \.sessionID)
-            .mapValues(TrainingProfile90.modes(of:))
+        let paired = WearableWorkoutLinking.pairs(
+            sessions: data.workoutSessions, logs: data.workoutLogs, activities: data.importedActivities,
+            ownerID: profile.userID, separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: profile.userID))
         // An Orbit run the Watch recorded as well is one workout, as Insights and the 90-day profile read it.
         let imports = TrainingProfile90.withoutRecordedRuns(
             data.importedActivities.filter { $0.userID == profile.userID },
@@ -158,10 +158,8 @@ enum FitnessBrainService {
                     activity,
                     apexSessions: apexSessionIdentities
                   ) == false,
-                  // An unlinked Watch recording of an app workout is that workout, not a second one.
-                  completedByDay[activity.date]?.contains(where: {
-                      TrainingProfile90.recordsSameWorkout(activity, as: $0, modes: modesBySession[$0.id] ?? [])
-                  }) != true,
+                  // A recording the shared rule pairs with an app workout is that workout, not a second one.
+                  paired[activity.id] == nil,
                   let kind = HealthWorkoutCatalog.kind(of: activity).flatMap(FBImportKind.init(rawValue:))
             else { return nil }
             return FBImportedActivity(

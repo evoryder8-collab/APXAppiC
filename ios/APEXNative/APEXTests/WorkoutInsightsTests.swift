@@ -333,7 +333,8 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(TrainingProfile90.summarize(ownerID: ownerID, data: data, from: "2026-11-03", through: "2026-11-07")
             .classifiedWorkouts, 0, "Asked from Tuesday on, the recording is still Monday's workout.")
         XCTAssertEqual(
-            WearableWorkoutLinking.automaticLinks(sessions: [monday], activities: [watch], ownerID: ownerID)
+            WearableWorkoutLinking.automaticLinks(sessions: [monday], logs: logs, activities: [watch], ownerID: ownerID,
+                                                  separations: [:])
                 .map(\.apexWorkoutSessionID), [monday.id], "Finishing it links the recording, as on a same-day workout.")
 
         // A workout that runs past midnight is filed under the day it ended and recorded under the day it began.
@@ -345,10 +346,223 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(night.workouts, 1)
         XCTAssertEqual(night.durationMinutes, 45)
 
-        // A quick log has no start time, so nothing says when it happened: it is never paired by guesswork.
+        // A quick log has no start time: a recording of another day is never its time, and nothing is stored on a guess.
         let quick = session(date: "2026-11-02", startedAt: nil, completedAt: end.ISO8601Format())
         XCTAssertEqual(insights("2026-11-01", "2026-11-07", [quick], [watch]).workouts, 2)
-        XCTAssertTrue(WearableWorkoutLinking.automaticLinks(sessions: [quick], activities: [watch], ownerID: ownerID).isEmpty)
+        XCTAssertTrue(WearableWorkoutLinking.automaticLinks(sessions: [quick], logs: [log(sessionID: quick.id)],
+                                                            activities: [watch], ownerID: ownerID, separations: [:]).isEmpty)
+    }
+
+    private func recording(_ owner: UUID, from start: Date, to end: Date, walk: Bool = false, energy: Double? = nil,
+                           hiddenAt: String? = nil, linkedTo sessionID: UUID? = nil) -> ImportedActivity {
+        ImportedActivity(
+            id: UUID(), userID: owner, date: start.apexDateKey, kind: walk ? "endurance" : "strength",
+            activity: walk ? "Outdoor Walk" : "Traditional Strength Training",
+            durationMinutes: Int(end.timeIntervalSince(start) / 60), source: "Apple Watch", healthKitWorkoutID: UUID(),
+            startedAt: start.ISO8601Format(), endedAt: end.ISO8601Format(),
+            workoutNameKey: walk ? "health.workout.outdoor_walk" : "health.workout.traditional_strength_training",
+            activeEnergyKcal: energy, sourceBundleIdentifier: "com.apple.health",
+            apexWorkoutSessionID: sessionID, hiddenAt: hiddenAt)
+    }
+
+    private func pressLogs(_ owner: UUID, sessionID: UUID) -> [WorkoutLog] {
+        ManualWorkout.logs(userID: owner, sessionID: sessionID, exercises: [presses], base: local(day: 3, hour: 21))
+    }
+
+    private let presses = ManualWorkout.ExerciseDraft(name: "Barbell Bench Press", sets: [.init(reps: 8, weightKG: 60)])
+
+    func testAGuidedWorkoutWhoseWatchStartedTwelveMinutesEarlyAndStoppedSixLateIsOneWorkoutAndGetsTheStoredJoin() throws {
+        let start = local(day: 3, hour: 12), end = local(day: 3, hour: 12, minute: 45)
+        let guided = session(date: "2026-11-03", startedAt: start.ISO8601Format(), completedAt: end.ISO8601Format())
+        let logs = [log(sessionID: guided.id)]
+        let watch = recording(ownerID, from: start.addingTimeInterval(-12 * 60), to: end.addingTimeInterval(6 * 60))
+        var data = APEXDebugFixture.dashboard(userID: ownerID)
+        data.workoutSessions = [guided]
+        data.workoutLogs = logs
+        data.importedActivities = [watch]
+        data.orbitRuns = []
+        XCTAssertEqual(TrainingProfile90.summarize(ownerID: ownerID, data: data, through: "2026-11-07").classifiedWorkouts, 1)
+        XCTAssertEqual(WorkoutInsights.summarize(ownerID: ownerID, from: "2026-11-01", to: "2026-11-07", sessions: [guided],
+                                                 logs: logs, importedActivities: [watch]).workouts, 1)
+        XCTAssertTrue(try XCTUnwrap(FitnessBrainService.engineInput(from: data)).importedActivities.isEmpty)
+        XCTAssertEqual(WearableWorkoutLinking.automaticLinks(sessions: [guided], logs: logs, activities: [watch],
+                                                             ownerID: ownerID, separations: [:]).map(\.apexWorkoutSessionID),
+                       [guided.id], "Nobody starts and stops the Watch in step with the app: the join is stored all the same.")
+
+        // The join stored at an import and the count read on the screens come from one rule, so they never disagree.
+        for (lead, trail) in [(-40, 0), (-25, -10), (-12, 6), (-5, 0), (0, 0), (10, 30), (30, 60), (44, 60), (50, 90)] {
+            let shifted = recording(ownerID, from: start.addingTimeInterval(Double(lead) * 60),
+                                    to: end.addingTimeInterval(Double(trail) * 60))
+            let stored = WearableWorkoutLinking.automaticLinks(sessions: [guided], logs: logs, activities: [shifted],
+                                                               ownerID: ownerID, separations: [:])
+            let counted = WorkoutInsights.summarize(ownerID: ownerID, from: "2026-11-01", to: "2026-11-07",
+                                                    sessions: [guided], logs: logs, importedActivities: [shifted]).workouts
+            XCTAssertEqual(stored.isEmpty, counted == 2, "Watch \(lead) min at the start, \(trail) min at the end")
+        }
+    }
+
+    @MainActor
+    func testAQuickLogIsOfferedItsWatchRecordingNeverAWalkAndOnceSavedIsOneWorkoutWithTheWatchsLength() async throws {
+        let app = AppSession(developerSandboxRole: .coach)
+        let owner = try XCTUnwrap(app.profile?.userID)
+        app.data = APEXDebugFixture.dashboard(userID: owner)
+        app.data.workoutSessions = []
+        app.data.workoutLogs = []
+        app.data.orbitRuns = []
+        let lift = recording(owner, from: local(day: 3, hour: 12, minute: 10), to: local(day: 3, hour: 12, minute: 55),
+                             energy: 210)
+        let walk = recording(owner, from: local(day: 3, hour: 17), to: local(day: 3, hour: 17, minute: 25), walk: true)
+        app.data.importedActivities = [lift, walk]
+        let draftID = UUID()
+        let offered = WearableWorkoutLinking.suggestions(for: pressLogs(owner, sessionID: draftID), on: lift.date,
+                                                         sessionID: draftID, in: app.data, ownerID: owner)
+        XCTAssertEqual(offered.map(\.id), [lift.id], "The lift is offered. A walk is never offered for a log of presses.")
+
+        let operation = try XCTUnwrap(app.accountOperationLease())
+        let saved = try await app.saveManualWorkout(date: lift.date, title: "Presses", exercises: [presses],
+                                                    draftID: draftID, recording: lift.id, operation: operation)
+        XCTAssertTrue(saved)
+        let quick = try XCTUnwrap(app.data.workoutSessions.first { $0.id == draftID })
+        XCTAssertEqual(app.data.importedActivities.first { $0.id == lift.id }?.apexWorkoutSessionID, draftID)
+        let week = WorkoutInsights.summarize(ownerID: owner, from: "2026-11-01", to: "2026-11-07",
+                                             sessions: app.data.workoutSessions, logs: app.data.workoutLogs,
+                                             importedActivities: app.data.importedActivities)
+        XCTAssertEqual(week.workouts, 2, "The quick log and its recording are one workout. The walk is another.")
+        XCTAssertEqual(week.durationMinutes, 45 + 25, "The quick log takes the Watch's 45 minutes.")
+        XCTAssertEqual(week.activeEnergyKcal, 210)
+        XCTAssertEqual(TrainingProfile90.summarize(ownerID: owner, data: app.data, through: "2026-11-07").classifiedWorkouts, 2)
+        XCTAssertEqual(try XCTUnwrap(FitnessBrainService.engineInput(from: app.data)).importedActivities.count, 1)
+        XCTAssertEqual(WearableWorkoutLinking.recording(of: quick, in: app.data)?.id, lift.id)
+        let history = WorkoutReceipt.finishedHistory(sessions: app.data.workoutSessions, days: app.data.programDays,
+                                                     importedActivities: app.data.importedActivities,
+                                                     logs: app.data.workoutLogs, date: lift.date, ownerID: owner, limit: nil)
+        XCTAssertEqual(history.count, 2)
+        XCTAssertTrue(history.contains { if case let .apex(item) = $0 { item.linkedWearable?.id == lift.id } else { false } })
+
+        // Presses beside an outdoor walk only: nothing is offered, and they stay two workouts.
+        let alone = UUID()
+        app.data.importedActivities = [walk]
+        XCTAssertTrue(WearableWorkoutLinking.suggestions(for: pressLogs(owner, sessionID: alone), on: walk.date,
+                                                         sessionID: alone, in: app.data, ownerID: owner).isEmpty)
+        app.data.workoutSessions = []
+        app.data.workoutLogs = []
+        let savedAlone = try await app.saveManualWorkout(date: walk.date, title: "Presses", exercises: [presses],
+                                                         draftID: alone, operation: operation)
+        XCTAssertTrue(savedAlone)
+        XCTAssertEqual(WorkoutInsights.summarize(ownerID: owner, from: walk.date, to: walk.date,
+                                                 sessions: app.data.workoutSessions, logs: app.data.workoutLogs,
+                                                 importedActivities: app.data.importedActivities).workouts, 2)
+    }
+
+    func testOfTwoFittingRecordingsTheLatestIsOfferedFirstAndAHiddenOrClaimedOneNever() {
+        var data = DashboardData.empty
+        let guided = session(date: "2026-11-03", startedAt: local(day: 3, hour: 7).ISO8601Format(),
+                             completedAt: local(day: 3, hour: 7, minute: 45).ISO8601Format())
+        let other = session(date: "2026-11-03", startedAt: nil, completedAt: local(day: 3, hour: 20).ISO8601Format())
+        data.workoutSessions = [guided, other]
+        data.workoutLogs = [log(sessionID: guided.id), log(sessionID: other.id)]
+        let morning = recording(ownerID, from: local(day: 3, hour: 9), to: local(day: 3, hour: 9, minute: 40))
+        let noon = recording(ownerID, from: local(day: 3, hour: 12, minute: 10), to: local(day: 3, hour: 12, minute: 50))
+        let hidden = recording(ownerID, from: local(day: 3, hour: 14), to: local(day: 3, hour: 14, minute: 30),
+                               hiddenAt: "2026-11-03T15:00:00Z")
+        let claimed = recording(ownerID, from: local(day: 3, hour: 15), to: local(day: 3, hour: 15, minute: 30),
+                                linkedTo: other.id)
+        let duringGuided = recording(ownerID, from: local(day: 3, hour: 6, minute: 50), to: local(day: 3, hour: 7, minute: 50))
+        data.importedActivities = [morning, noon, hidden, claimed, duringGuided]
+        let draft = UUID()
+        let offered = WearableWorkoutLinking.suggestions(for: pressLogs(ownerID, sessionID: draft), on: "2026-11-03",
+                                                         sessionID: draft, in: data, ownerID: ownerID)
+        XCTAssertEqual(offered.map(\.id), [noon.id, morning.id],
+                       "The latest first. Hidden, joined to another workout or that workout's own recording: never offered.")
+    }
+
+    func testAnOldUntimedWorkoutIsOneWorkoutWithItsOnlyPossibleRecordingWhenRead() throws {
+        let typedLate = local(day: 3, hour: 21, minute: 40).ISO8601Format()
+        // Saved by this phone without a start, and as the server returns it, with its start equal to its finish.
+        for startedAt in [nil, typedLate] {
+            let quick = session(date: "2026-11-03", startedAt: startedAt, completedAt: typedLate)
+            let logs = pressLogs(ownerID, sessionID: quick.id)
+            let lift = recording(ownerID, from: local(day: 3, hour: 12, minute: 10), to: local(day: 3, hour: 12, minute: 55),
+                                 energy: 210)
+            var data = APEXDebugFixture.dashboard(userID: ownerID)
+            data.workoutSessions = [quick]
+            data.workoutLogs = logs
+            data.importedActivities = [lift]
+            data.orbitRuns = []
+            func week(_ data: DashboardData) -> WorkoutInsights.Summary {
+                WorkoutInsights.summarize(ownerID: ownerID, from: "2026-11-01", to: "2026-11-07", sessions: data.workoutSessions,
+                                          logs: data.workoutLogs, importedActivities: data.importedActivities)
+            }
+            XCTAssertEqual(week(data).workouts, 1)
+            XCTAssertEqual(week(data).durationMinutes, 45, "The time comes from the Watch.")
+            XCTAssertEqual(TrainingProfile90.summarize(ownerID: ownerID, data: data, through: "2026-11-07").classifiedWorkouts, 1)
+            XCTAssertTrue(try XCTUnwrap(FitnessBrainService.engineInput(from: data)).importedActivities.isEmpty)
+            XCTAssertEqual(WearableWorkoutLinking.recording(of: quick, in: data)?.id, lift.id)
+            let history = WorkoutReceipt.finishedHistory(sessions: data.workoutSessions, days: [], importedActivities: [lift],
+                                                         logs: logs, date: "2026-11-03", ownerID: ownerID, limit: nil)
+            XCTAssertEqual(history.count, 1)
+            XCTAssertTrue(WearableWorkoutLinking.automaticLinks(sessions: data.workoutSessions, logs: logs, activities: [lift],
+                                                                ownerID: ownerID, separations: [:]).isEmpty,
+                          "Paired when read: the stored recording is not rewritten.")
+
+            // A second strength workout that day: the pairing is no longer the only one possible.
+            let morning = session(date: "2026-11-03", startedAt: local(day: 3, hour: 7).ISO8601Format(),
+                                  completedAt: local(day: 3, hour: 7, minute: 40).ISO8601Format())
+            var crowded = data
+            crowded.workoutSessions.append(morning)
+            crowded.workoutLogs.append(log(sessionID: morning.id))
+            XCTAssertEqual(week(crowded).workouts, 3)
+            XCTAssertNil(WearableWorkoutLinking.recording(of: quick, in: crowded))
+
+            // A second free strength recording that day: which one is not known.
+            var twoRecordings = data
+            twoRecordings.importedActivities.append(recording(ownerID, from: local(day: 3, hour: 17),
+                                                              to: local(day: 3, hour: 17, minute: 30)))
+            XCTAssertEqual(week(twoRecordings).workouts, 3)
+        }
+    }
+
+    @MainActor
+    func testASeparatedWorkoutAndRecordingStayApartAfterTheNextImportOnAnyPhone() async throws {
+        let app = AppSession(developerSandboxRole: .coach)
+        let owner = try XCTUnwrap(app.profile?.userID)
+        app.data = APEXDebugFixture.dashboard(userID: owner)
+        app.data.orbitRuns = []
+        let quick = session(ownerID: owner, date: "2026-11-03", startedAt: nil,
+                            completedAt: local(day: 3, hour: 21, minute: 40).ISO8601Format())
+        let start = local(day: 4, hour: 12), end = local(day: 4, hour: 12, minute: 45)
+        let guided = session(ownerID: owner, date: "2026-11-04", startedAt: start.ISO8601Format(),
+                             completedAt: end.ISO8601Format())
+        let lift = recording(owner, from: local(day: 3, hour: 12, minute: 10), to: local(day: 3, hour: 12, minute: 55))
+        let guidedWatch = recording(owner, from: start, to: end, linkedTo: guided.id)
+        app.data.workoutSessions = [quick, guided]
+        app.data.workoutLogs = pressLogs(owner, sessionID: quick.id) + [log(sessionID: guided.id, ownerID: owner)]
+        app.data.importedActivities = [lift, guidedWatch]
+        XCTAssertEqual(WearableWorkoutLinking.recording(of: quick, in: app.data)?.id, lift.id)
+
+        let operation = try XCTUnwrap(app.accountOperationLease())
+        try await app.separateWatchRecordings([lift.id], from: quick.id, operation: operation)
+        try await app.separateWatchRecordings([guidedWatch.id], from: guided.id, operation: operation)
+        XCTAssertNil(app.data.importedActivities.first { $0.id == guidedWatch.id }?.apexWorkoutSessionID)
+
+        // Another phone signed in to the account reads the same rows and the same settings.
+        var otherPhone = DashboardData.empty
+        otherPhone.settings = app.data.settings
+        otherPhone.workoutSessions = app.data.workoutSessions
+        otherPhone.workoutLogs = app.data.workoutLogs
+        otherPhone.importedActivities = app.data.importedActivities
+        let separations = WearableWorkoutLinking.separations(in: otherPhone.settings, ownerID: owner)
+        XCTAssertNil(WearableWorkoutLinking.recording(of: quick, in: otherPhone))
+        XCTAssertNil(WearableWorkoutLinking.recording(of: guided, in: otherPhone))
+        XCTAssertTrue(WearableWorkoutLinking.automaticLinks(sessions: otherPhone.workoutSessions, logs: otherPhone.workoutLogs,
+                                                            activities: otherPhone.importedActivities, ownerID: owner,
+                                                            separations: separations).isEmpty,
+                      "The next Health import does not join them again.")
+        XCTAssertEqual(WorkoutInsights.summarize(ownerID: owner, from: "2026-11-01", to: "2026-11-07",
+                                                 sessions: otherPhone.workoutSessions, logs: otherPhone.workoutLogs,
+                                                 importedActivities: otherPhone.importedActivities,
+                                                 separations: separations).workouts, 4)
+        XCTAssertEqual(TrainingProfile90.summarize(ownerID: owner, data: otherPhone, through: "2026-11-07").classifiedWorkouts, 4)
     }
 
     func testAReplayedWorkoutIsComparedOnceBetweenTwoPhotos() {

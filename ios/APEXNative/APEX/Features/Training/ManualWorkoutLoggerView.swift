@@ -25,6 +25,7 @@ struct ManualWorkoutLoggerView: View {
     @State private var problem: String?
     @State private var draftReceiptID = UUID()
     @State private var isSaving = false
+    @State private var watchChoice: WearableLinkRequest = .automatic
 
     init(date: String, editing: WorkoutSession? = nil, onSaved: @escaping () -> Void = {}) {
         self.date = date
@@ -48,10 +49,35 @@ struct ManualWorkoutLoggerView: View {
         }
     }
 
+    private var receiptID: UUID { editing?.id ?? draftReceiptID }
+
+    /// The day's Watch recordings this workout can be, latest first. None once it has a recording of its own.
+    private var watchOffers: [ImportedActivity] {
+        guard let ownerID = session.accountOperationLease()?.ownerID,
+              !session.data.importedActivities.contains(where: { $0.userID == ownerID && $0.apexWorkoutSessionID == receiptID })
+        else { return [] }
+        let logs = ManualWorkout.logs(userID: ownerID, sessionID: receiptID, exercises: exercises, base: .now)
+        return WearableWorkoutLinking.suggestions(for: logs, on: day, sessionID: receiptID, in: session.data, ownerID: ownerID)
+    }
+
+    /// The recording kept with the workout: the latest that fits, until the person picks another or removes it.
+    private func attachedWatch(in offers: [ImportedActivity]) -> ImportedActivity? {
+        switch watchChoice {
+        case .none: nil
+        case .automatic: offers.first
+        case let .activity(id): offers.first { $0.id == id } ?? offers.first
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    let offers = watchOffers
+                    if !offers.isEmpty {
+                        watchCard(offers)
+                    }
+
                     GlassCard(radius: 24, padding: 16) {
                         VStack(alignment: .leading, spacing: 12) {
                             Text(language.text("QUICK LOG"))
@@ -160,6 +186,77 @@ struct ManualWorkoutLoggerView: View {
         return ManualWorkout.drafts(from: logs)
     }
 
+    /// The Watch recording already attached, marked as coming from the Watch, with the other fitting ones a tap away.
+    private func watchCard(_ offers: [ImportedActivity]) -> some View {
+        let attached = attachedWatch(in: offers)
+        return GlassCard(radius: 24, padding: 16) {
+            VStack(alignment: .leading, spacing: 12) {
+                Label(language.text("FROM YOUR WATCH"), systemImage: "applewatch")
+                    .font(APEXFont.mono(9, weight: .bold))
+                    .tracking(1.6)
+                    .foregroundStyle(APEXColor.cyan)
+                    .shadow(color: APEXColor.cyan.opacity(0.45), radius: 8)
+                if let attached {
+                    HStack(alignment: .top, spacing: 10) {
+                        watchSummary(attached, prominent: true)
+                        Button {
+                            watchChoice = .none
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(APEXColor.secondaryInk)
+                                .frame(width: 30, height: 30)
+                                .background(.ultraThinMaterial, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(language.text("Remove"))
+                        .accessibilityIdentifier("manual-workout-watch-remove")
+                    }
+                    .accessibilityIdentifier("manual-workout-watch-attached")
+                }
+                ForEach(offers.filter { $0.id != attached?.id }) { offer in
+                    Button {
+                        watchChoice = .activity(offer.id)
+                    } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.system(size: 17))
+                                .foregroundStyle(APEXColor.cyan.gradient)
+                            watchSummary(offer, prominent: false)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("manual-workout-watch-offer")
+                }
+            }
+        }
+    }
+
+    private func watchSummary(_ recording: ImportedActivity, prominent: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(language.workoutName(of: recording))
+                .font(prominent ? APEXFont.display(18) : APEXFont.body(14, weight: .bold))
+                .foregroundStyle(APEXColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let span = language.timeSpan(of: recording, timeZone: session.settingsTimeZone) {
+                Text(span)
+                    .font(APEXFont.mono(10, weight: .semibold))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .lineLimit(1)
+            }
+            HStack(spacing: 10) {
+                Text(language.format("%d min", recording.durationMinutes)).fixedSize()
+                if let energy = recording.activeEnergyKcal, energy.isFinite {
+                    Text(language.format("%d kcal", Int(energy.rounded()))).fixedSize()
+                }
+            }
+            .font(APEXFont.mono(9, weight: .bold))
+            .foregroundStyle(APEXColor.cyan)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     @ViewBuilder
     private func exerciseCard(_ draft: Binding<ManualWorkout.ExerciseDraft>) -> some View {
         GlassCard(radius: 20, padding: 14) {
@@ -262,6 +359,8 @@ struct ManualWorkoutLoggerView: View {
     private func save() {
         guard !isSaving, let operation = session.accountOperationLease() else { return }
         isSaving = true
+        let offers = watchOffers
+        let attached = attachedWatch(in: offers)
         Task {
             defer { isSaving = false }
             do {
@@ -271,9 +370,14 @@ struct ManualWorkoutLoggerView: View {
                     exercises: exercises,
                     draftID: draftReceiptID,
                     editing: editing?.id,
+                    recording: attached?.id,
                     operation: operation
                 )
                 guard session.accountOperationIsCurrent(operation) else { return }
+                if saved, attached == nil, !offers.isEmpty {
+                    // Removed: none of these recordings is this workout, so none is paired with it later.
+                    try await session.separateWatchRecordings(offers.map(\.id), from: receiptID, operation: operation)
+                }
                 if saved {
                     onSaved()
                     dismiss()

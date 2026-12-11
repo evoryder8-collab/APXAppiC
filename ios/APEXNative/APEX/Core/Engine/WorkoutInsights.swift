@@ -43,6 +43,7 @@ enum WorkoutInsights {
         importedActivities allImportedActivities: [ImportedActivity],
         orbitRuns: [OrbitRunRecord] = [],
         exercises: [Exercise] = [],
+        separations: [UUID: Set<UUID>] = [:],
         bodyKG: (String) -> Double? = { _ in nil }
     ) -> Summary {
         let from = min(requestedFrom, requestedTo)
@@ -63,17 +64,12 @@ enum WorkoutInsights {
         }
         let performed = allLogs.filter { $0.userID == ownerID && !$0.skipped }
         let logs = performed.filter { sessionIDs.contains($0.sessionID) }
-        // An unlinked Watch recording of an app workout is the same workout: attribute it instead of counting it twice.
+        // A recording the shared rule pairs with an app workout is that workout: attribute it instead of counting it twice.
         // It is matched against every workout, not only those in range, so it follows its workout's day in any range.
-        lazy var sessionsByDay = WearableWorkoutLinking.sessionsByRecordingDay(allOwnedSessions)
-        lazy var logsBySession = Dictionary(grouping: performed, by: \.sessionID)
-        let external = allExternal.compactMap { activity -> ImportedActivity? in
-            guard activity.apexWorkoutSessionID == nil,
-                  let session = sessionsByDay[activity.date]?.first(where: { session in
-                      TrainingProfile90.recordsSameWorkout(activity, as: session,
-                                                           modes: TrainingProfile90.modes(of: logsBySession[session.id] ?? []))
-                  }) else { return activity }
-            return activity.linkingToAPEXSession(session.id)
+        let paired = WearableWorkoutLinking.pairs(sessions: allSessions, logs: allLogs, activities: allImportedActivities,
+                                                  ownerID: ownerID, separations: separations)
+        let external = allExternal.map { activity in
+            paired[activity.id].map { activity.linkingToAPEXSession($0.id) } ?? activity
         }.filter { attributedDate($0) >= from && attributedDate($0) <= to }
         let linkedSessionIDs = Set(external.compactMap { activity -> UUID? in
             guard let sessionID = activity.apexWorkoutSessionID, sessionIDs.contains(sessionID) else { return nil }

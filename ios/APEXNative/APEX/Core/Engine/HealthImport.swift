@@ -395,8 +395,6 @@ enum ExternalWorkoutImport {
 }
 
 enum WearableWorkoutLinking {
-    private static let automaticLeadWindow: TimeInterval = 5 * 60
-
     static func candidatesForDay(
         activities: [ImportedActivity],
         ownerID: UUID,
@@ -427,50 +425,124 @@ enum WearableWorkoutLinking {
         return activity.linkingToAPEXSession(session.id)
     }
 
+    /// Settings addon: each Health workout id (lowercase) to the workouts the person said it is not.
+    static let separationsKey = "separated_watch_recordings"
+
+    /// The pairs the person separated, by Health workout id. Kept in the account's settings so every phone honours them.
+    static func separations(in settings: UserSettings?, ownerID: UUID) -> [UUID: Set<UUID>] {
+        guard let settings, settings.userID == ownerID,
+              let stored = settings.addons[separationsKey]?.objectValue else { return [:] }
+        return stored.reduce(into: [:]) { result, entry in
+            let sessions = Set((entry.value.arrayValue ?? []).compactMap { $0.stringValue.flatMap(UUID.init(uuidString:)) })
+            if let recording = UUID(uuidString: entry.key), !sessions.isEmpty { result[recording] = sessions }
+        }
+    }
+
+    /// The workout's own start and finish. A quick log has none: it is saved without a start, or with its finish as its start.
+    static func ownTime(of session: WorkoutSession) -> DateInterval? {
+        guard let start = ExternalWorkoutImport.parseTimestamp(session.startedAt),
+              let end = ExternalWorkoutImport.parseTimestamp(session.completedAt), end > start else { return nil }
+        return DateInterval(start: start, end: end)
+    }
+
+    /// Which finished workout each free recording is, by recording id: the one rule behind the stored join and every screen.
+    /// A recording is the timed workout of a fitting kind it shares at least half of the shorter of the two with (the one
+    /// it shares most with, if several). A workout without its own time takes a recording of its day only when that is the
+    /// single pairing possible: one free recording of its kind, and no other workout of that kind that day.
+    static func pairs(
+        sessions: [WorkoutSession],
+        logs: [WorkoutLog],
+        activities: [ImportedActivity],
+        ownerID: UUID,
+        separations: [UUID: Set<UUID>]
+    ) -> [UUID: WorkoutSession] {
+        let free = activities.filter { selectable($0, ownerID: ownerID, date: $0.date) }
+        guard !free.isEmpty else { return [:] }
+        let workouts = StrengthProgress.finishedWorkouts(of: ownerID, in: sessions)
+        let logsBySession = Dictionary(grouping: logs.filter { $0.userID == ownerID }, by: \.sessionID)
+        // Read on every history render: a workout's kinds are worked out only when a recording could be it.
+        var kinds: [UUID: Set<TrainingProfile90.Mode>] = [:]
+        func contains(_ mode: TrainingProfile90.Mode, _ session: WorkoutSession) -> Bool {
+            if kinds[session.id] == nil { kinds[session.id] = TrainingProfile90.modes(of: logsBySession[session.id] ?? []) }
+            return kinds[session.id]?.contains(mode) == true
+        }
+        func fits(_ activity: ImportedActivity, _ session: WorkoutSession) -> Bool {
+            guard let mode = TrainingProfile90.activityType(activity)?.mode else { return false }
+            return separations[activity.healthKitWorkoutID ?? activity.id]?.contains(session.id) != true
+                && contains(mode, session)
+        }
+
+        var paired: [UUID: WorkoutSession] = [:]
+        let timedByDay = sessionsByRecordingDay(workouts.filter { ownTime(of: $0) != nil })
+        for activity in free {
+            guard let start = ExternalWorkoutImport.parseTimestamp(activity.startedAt),
+                  let end = ExternalWorkoutImport.parseTimestamp(activity.endedAt), end > start else { continue }
+            typealias Share = (session: WorkoutSession, span: DateInterval, seconds: TimeInterval)
+            let shares = (timedByDay[activity.date] ?? []).compactMap { session -> Share? in
+                guard let span = ownTime(of: session) else { return nil }
+                let seconds = min(end, span.end).timeIntervalSince(max(start, span.start))
+                guard seconds > 0, seconds * 2 >= min(end.timeIntervalSince(start), span.duration),
+                      fits(activity, session) else { return nil }
+                return (session, span, seconds)
+            }
+            paired[activity.id] = shares.max {
+                $0.seconds != $1.seconds ? $0.seconds < $1.seconds
+                    : ($0.span.start, $0.session.id.uuidString) > ($1.span.start, $1.session.id.uuidString)
+            }?.session
+        }
+
+        let linked = Set(activities.compactMap { $0.userID == ownerID ? $0.apexWorkoutSessionID : nil })
+        let unclaimed = free.filter { paired[$0.id] == nil }
+        let workoutsByDay = sessionsByRecordingDay(workouts)
+        for session in workouts where ownTime(of: session) == nil && !linked.contains(session.id) {
+            let candidates = unclaimed.filter { $0.date == session.date && fits($0, session) }
+            guard candidates.count == 1, let recording = candidates.first,
+                  let mode = TrainingProfile90.activityType(recording)?.mode,
+                  !(workoutsByDay[session.date] ?? []).contains(where: { $0.id != session.id && contains(mode, $0) })
+            else { continue }
+            paired[recording.id] = session
+        }
+        return paired
+    }
+
+    /// The day's free recordings a quick log can be, latest first: of a kind its movements contain, not another
+    /// workout's, and not one the person separated from it. Until a movement is added any kind can fit.
+    static func suggestions(for logs: [WorkoutLog], on date: String, sessionID: UUID, in data: DashboardData,
+                            ownerID: UUID) -> [ImportedActivity] {
+        let modes = TrainingProfile90.modes(of: logs)
+        let separated = separations(in: data.settings, ownerID: ownerID)
+        let claimed = pairs(sessions: data.workoutSessions.filter { $0.id != sessionID }, logs: data.workoutLogs,
+                            activities: data.importedActivities, ownerID: ownerID, separations: separated)
+        return candidatesForDay(activities: data.importedActivities, ownerID: ownerID, date: date).filter { activity in
+            guard let mode = TrainingProfile90.activityType(activity)?.mode else { return false }
+            return claimed[activity.id] == nil && (modes.isEmpty || modes.contains(mode))
+                && separated[activity.healthKitWorkoutID ?? activity.id]?.contains(sessionID) != true
+        }
+    }
+
+    /// The recording that is this workout, joined when stored or paired when read; the latest if there are several.
+    static func recording(of session: WorkoutSession, in data: DashboardData) -> ImportedActivity? {
+        let paired = pairs(sessions: data.workoutSessions, logs: data.workoutLogs, activities: data.importedActivities,
+                           ownerID: session.userID, separations: separations(in: data.settings, ownerID: session.userID))
+        return data.importedActivities.filter {
+            $0.userID == session.userID && $0.isVisibleInAPEX
+                && !ExternalWorkoutImport.isAPEXBundleIdentifier($0.sourceBundleIdentifier ?? "")
+                && ($0.apexWorkoutSessionID ?? paired[$0.id]?.id) == session.id
+        }.max { ($0.startedAt ?? $0.date) < ($1.startedAt ?? $1.date) }
+    }
+
+    /// The joins to store: the shared pairs whose workout has its own time. A workout without one is paired when read only.
     static func automaticLinks(
         sessions: [WorkoutSession],
+        logs: [WorkoutLog],
         activities: [ImportedActivity],
-        ownerID: UUID
+        ownerID: UUID,
+        separations: [UUID: Set<UUID>]
     ) -> [ImportedActivity] {
-        let linkedSessionIDs = Set(activities.compactMap { activity -> UUID? in
-            guard activity.userID == ownerID,
-                  let sessionID = activity.apexWorkoutSessionID,
-                  ExternalWorkoutImport.isAPEXBundleIdentifier(
-                    activity.sourceBundleIdentifier ?? ""
-                  ) == false else { return nil }
-            return sessionID
-        })
-        let eligibleSessions = sessions.filter {
-            $0.userID == ownerID
-                && $0.completed
-                && linkedSessionIDs.contains($0.id) == false
-                && ExternalWorkoutImport.parseTimestamp($0.startedAt) != nil
-                && ExternalWorkoutImport.parseTimestamp($0.completedAt) != nil
-        }
-        let eligibleActivities = activities.filter {
-            selectable($0, ownerID: ownerID, date: $0.date)
-        }
-        var activityIDsBySession: [UUID: [UUID]] = [:]
-        var sessionIDsByActivity: [UUID: [UUID]] = [:]
-
-        for session in eligibleSessions {
-            let days = recordingDays(of: session)
-            for activity in eligibleActivities where days.contains(activity.date) {
-                guard overlapsAutomaticWindow(session: session, activity: activity) else { continue }
-                activityIDsBySession[session.id, default: []].append(activity.id)
-                sessionIDsByActivity[activity.id, default: []].append(session.id)
-            }
-        }
-
-        let activitiesByID = Dictionary(eligibleActivities.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-        return eligibleSessions.compactMap { session in
-            guard let candidateIDs = activityIDsBySession[session.id],
-                  candidateIDs.count == 1,
-                  let activityID = candidateIDs.first,
-                  sessionIDsByActivity[activityID]?.count == 1,
-                  let activity = activitiesByID[activityID] else { return nil }
-            return activity.linkingToAPEXSession(session.id)
-        }
+        let byID = Dictionary(activities.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        return pairs(sessions: sessions, logs: logs, activities: activities, ownerID: ownerID, separations: separations)
+            .compactMap { id, session in ownTime(of: session) == nil ? nil : byID[id]?.linkingToAPEXSession(session.id) }
+            .sorted { $0.id.uuidString < $1.id.uuidString }
     }
 
     /// The days a recording of this workout can be dated: the day it is filed under, and the local days it began and ended.
@@ -501,21 +573,6 @@ enum WearableWorkoutLinking {
             && ExternalWorkoutImport.isAPEXBundleIdentifier(
                 activity.sourceBundleIdentifier ?? ""
             ) == false
-    }
-
-    private static func overlapsAutomaticWindow(
-        session: WorkoutSession,
-        activity: ImportedActivity
-    ) -> Bool {
-        guard let sessionStart = ExternalWorkoutImport.parseTimestamp(session.startedAt),
-              let sessionEnd = ExternalWorkoutImport.parseTimestamp(session.completedAt),
-              let activityStart = ExternalWorkoutImport.parseTimestamp(activity.startedAt),
-              activityStart >= sessionStart.addingTimeInterval(-automaticLeadWindow),
-              activityStart <= sessionEnd else { return false }
-        guard let activityEnd = ExternalWorkoutImport.parseTimestamp(activity.endedAt) else {
-            return activityStart >= sessionStart
-        }
-        return activityEnd >= sessionStart
     }
 }
 

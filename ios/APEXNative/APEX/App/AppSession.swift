@@ -6356,8 +6356,10 @@ final class AppSession {
         if wearableLinkRequest == .automatic {
             linkedWearable = WearableWorkoutLinking.automaticLinks(
                 sessions: candidate.workoutSessions,
+                logs: candidate.workoutLogs,
                 activities: candidate.importedActivities,
-                ownerID: ownerID
+                ownerID: ownerID,
+                separations: WearableWorkoutLinking.separations(in: candidate.settings, ownerID: ownerID)
             ).first { $0.apexWorkoutSessionID == workout.id } ?? linkedWearable
         }
         if let linkedWearable {
@@ -7931,6 +7933,7 @@ final class AppSession {
         exercises: [ManualWorkout.ExerciseDraft],
         draftID: UUID,
         editing sessionID: UUID? = nil,
+        recording recordingID: UUID? = nil,
         operation: AccountOperationLease
     ) async throws -> Bool {
         try requireCurrentAccountOperation(operation)
@@ -8009,6 +8012,9 @@ final class AppSession {
         )
 
         let reconciled = ManualWorkout.reconcile(existing: existingLogs, next: proposed)
+        // The Watch recording the person kept attached is joined to the quick log: its start, finish and calories are the workout's.
+        let recording = recordingID.flatMap { id in data.importedActivities.first { $0.id == id && $0.userID == userID } }
+            .flatMap { WearableWorkoutLinking.explicitLink($0, to: workout) }
 
         func applyingReceipt(to current: DashboardData) -> DashboardData {
             var result = current
@@ -8020,6 +8026,9 @@ final class AppSession {
             result.workoutSessions.append(workout)
             result.workoutLogs.removeAll { $0.userID == userID && $0.sessionID == workout.id }
             result.workoutLogs.append(contentsOf: reconciled.logs)
+            if let recording, let index = result.importedActivities.firstIndex(where: { $0.id == recording.id }) {
+                result.importedActivities[index] = recording
+            }
             return result
         }
 
@@ -8032,6 +8041,9 @@ final class AppSession {
             writes.append(try .upsert(workout, table: "workout_sessions", onConflict: nil))
             writes += try reconciled.logs.map { try .upsert($0, table: "workout_logs", onConflict: nil) }
             writes += reconciled.staleIDs.map { .delete(table: "workout_logs", id: $0) }
+            if let recording {
+                writes.append(try .upsert(recording, table: "imported_activities", onConflict: "user_id,healthkit_workout_id"))
+            }
             try await offlineStore.enqueue(parent: writes[0], dependents: Array(writes.dropFirst()), for: userID)
             try requireCurrentAccountOperation(operation)
             try await offlineStore.saveDashboard(applyingReceipt(to: data), for: userID)
@@ -8327,6 +8339,53 @@ final class AppSession {
             guard accountOperationIsCurrent(operation) else { return }
             alertMessage = error.localizedDescription
         }
+    }
+
+    /// The person said these Watch recordings are not this workout. The pairs are kept in the account's settings,
+    /// so no later import or read on any phone joins them again, and a stored join between them is undone.
+    func separateWatchRecordings(
+        _ recordingIDs: [UUID],
+        from sessionID: UUID,
+        operation: AccountOperationLease
+    ) async throws {
+        try requireCurrentAccountOperation(operation)
+        let ownerID = operation.ownerID
+        let recordings = data.importedActivities.filter { $0.userID == ownerID && recordingIDs.contains($0.id) }
+        guard !recordings.isEmpty, var settings = data.settings?.rebound(to: ownerID) else { return }
+        var separated = settings.addons[WearableWorkoutLinking.separationsKey]?.objectValue ?? [:]
+        for recording in recordings {
+            let key = (recording.healthKitWorkoutID ?? recording.id).uuidString.lowercased()
+            let sessions = Set((separated[key]?.arrayValue ?? []).compactMap(\.stringValue) + [sessionID.uuidString.lowercased()])
+            separated[key] = .array(sessions.sorted().map { .string($0) })
+        }
+        settings.addons[WearableWorkoutLinking.separationsKey] = .object(separated)
+        let unlinked = recordings.filter { $0.apexWorkoutSessionID == sessionID }.map { $0.linkingToAPEXSession(nil) }
+        func separating(_ source: DashboardData) -> DashboardData {
+            var result = source
+            result.settings = settings
+            for activity in unlinked {
+                if let index = result.importedActivities.firstIndex(where: { $0.id == activity.id }) {
+                    result.importedActivities[index] = activity
+                }
+            }
+            return result
+        }
+        let queued = !unlinked.isEmpty && !isDeveloperSandbox && !APEXRuntimeEnvironment.usesLocalUITestFixture()
+        if queued {
+            // Queued behind any save that stored the join, so the join cannot land after it is undone.
+            let writes = try unlinked.map {
+                try OfflineOperation.upsert(UnlinkedImportedActivity(activity: $0), table: "imported_activities",
+                                            onConflict: "user_id,healthkit_workout_id")
+            }
+            try await offlineStore.enqueue(parent: writes[0], dependents: Array(writes.dropFirst()), for: ownerID)
+            try requireCurrentAccountOperation(operation)
+        }
+        data = separating(data)
+        recomputeBrain()
+        await persistUpsert(settings, table: "settings", onConflict: "user_id", ownerID: ownerID,
+                            expectedAccountToken: operation.generation)
+        try requireCurrentAccountOperation(operation)
+        if queued { startWorkoutSync(operation) }
     }
 
     /// Store a rewritten predefined list, keyed so an edit to one meal on one
@@ -9138,8 +9197,10 @@ final class AppSession {
         }
         let automaticLinks = WearableWorkoutLinking.automaticLinks(
             sessions: data.workoutSessions,
+            logs: data.workoutLogs,
             activities: data.importedActivities,
-            ownerID: ownerID
+            ownerID: ownerID,
+            separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: ownerID)
         )
         for linked in automaticLinks {
             data.importedActivities.removeAll { $0.id == linked.id && $0.userID == ownerID }

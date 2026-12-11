@@ -42,6 +42,12 @@ struct WorkoutReceiptSheet: View {
 
     private var timeZone: TimeZone { session.settingsTimeZone }
 
+    /// The Watch recording whose start and finish are this workout's, when the workout has no time of its own.
+    private var watchRecording: ImportedActivity? {
+        guard let receipt = ownedReceipt, WearableWorkoutLinking.ownTime(of: receipt) == nil else { return nil }
+        return WearableWorkoutLinking.recording(of: receipt, in: session.data)
+    }
+
     private var logs: [WorkoutLog] {
         WorkoutLogOrder.performedOrder(session.data, sessionID: sessionID)
     }
@@ -77,6 +83,7 @@ struct WorkoutReceiptSheet: View {
                                     .font(APEXFont.body(12))
                                 if PlayerTimeline.WarmupOnly(notes: receipt.notes) == nil {
                                     let minutes = WorkoutInsights.validDurationMinutes(startedAt: receipt.startedAt, completedAt: receipt.completedAt)
+                                        ?? watchRecording.map(\.durationMinutes)
                                     Text("\(language.text("Duration")): \(minutes.map { language.format("%d min", $0) } ?? language.text("Not recorded"))")
                                         .font(APEXFont.body(12, weight: .semibold))
                                         .accessibilityIdentifier("workout-receipt-duration")
@@ -92,6 +99,9 @@ struct WorkoutReceiptSheet: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("workout-edit-timing")
+                }
+                if let receipt = ownedReceipt, let recording = watchRecording {
+                    watchTime(recording, of: receipt)
                 }
                 if timingSaved {
                     Label(language.text("Workout date and time saved."), systemImage: "checkmark.circle.fill")
@@ -166,6 +176,44 @@ struct WorkoutReceiptSheet: View {
                 }
             }
         }
+    }
+
+    /// Where this workout's time comes from, and one tap to say the recording is another workout.
+    private func watchTime(_ recording: ImportedActivity, of receipt: WorkoutSession) -> some View {
+        GlassCard(radius: 18, padding: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "applewatch")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(APEXColor.cyan.gradient)
+                    .shadow(color: APEXColor.cyan.opacity(0.45), radius: 8)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(language.text("Time from your Watch"))
+                        .font(APEXFont.body(12, weight: .bold))
+                        .foregroundStyle(APEXColor.cyan)
+                    Text(language.workoutName(of: recording))
+                        .font(APEXFont.display(16))
+                        .foregroundStyle(APEXColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let span = language.timeSpan(of: recording, timeZone: timeZone) {
+                        Text(span)
+                            .font(APEXFont.mono(10, weight: .semibold))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                            .lineLimit(1)
+                    }
+                    Button(language.text("Not this workout")) {
+                        guard let operation = session.accountOperationLease() else { return }
+                        Task { try? await session.separateWatchRecordings([recording.id], from: receipt.id, operation: operation) }
+                    }
+                    .font(APEXFont.body(12, weight: .bold))
+                    .foregroundStyle(APEXColor.violet)
+                    .padding(.top, 4)
+                    .accessibilityIdentifier("workout-receipt-not-this-workout")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("workout-receipt-watch-time")
     }
 
     private var header: some View {
@@ -729,10 +777,29 @@ private struct WorkoutTimingEditor: View {
 
 /// A permanent, date-owned trail of finished work. The compact card is the
 /// visual receipt; expanding it exposes the full receipt and corrections.
-private extension AppSession {
+extension AppSession {
     /// The time zone chosen in Settings, else the phone's.
     var settingsTimeZone: TimeZone {
         data.settings?.addons["time_zone"]?.stringValue.flatMap(TimeZone.init(identifier:)) ?? .current
+    }
+}
+
+extension LanguageState {
+    /// A recording's own type name, as the Watch named it.
+    func workoutName(of recording: ImportedActivity) -> String {
+        language == .english ? recording.activity : text(recording.workoutNameKey ?? recording.activity)
+    }
+
+    /// A recording's start and finish, as "12:10 – 12:35" in the reader's language.
+    func timeSpan(of recording: ImportedActivity, timeZone: TimeZone) -> String? {
+        guard let start = ExternalWorkoutImport.parseTimestamp(recording.startedAt),
+              let end = ExternalWorkoutImport.parseTimestamp(recording.endedAt), end > start else { return nil }
+        let formatter = DateIntervalFormatter()
+        formatter.locale = language.locale
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        return formatter.string(from: start, to: end)
     }
 }
 
@@ -757,6 +824,10 @@ struct CompletedWorkoutHistoryCards: View {
             sessions: session.data.workoutSessions,
             days: session.data.programDays,
             importedActivities: session.data.importedActivities,
+            logs: session.data.workoutLogs,
+            separations: session.profile.map {
+                WearableWorkoutLinking.separations(in: session.data.settings, ownerID: $0.userID)
+            } ?? [:],
             date: date,
             ownerID: session.profile?.userID,
             limit: limit
@@ -888,7 +959,10 @@ struct CompletedWorkoutHistoryCards: View {
         let isExpanded = expanded.contains(item.id)
         let logs = WorkoutLogOrder.performedOrder(session.data, sessionID: item.id)
         let summary = WorkoutReceipt.summarize(logs, exercises: session.data.exercises)
-        let time = item.session.completedAt.flatMap { Self.timeText($0, timeZone: session.settingsTimeZone) }
+        // A workout without its own time shows when its Watch recording says it was done.
+        let watchTime = WearableWorkoutLinking.ownTime(of: item.session) == nil
+            ? item.linkedWearable.flatMap { language.timeSpan(of: $0, timeZone: session.settingsTimeZone) } : nil
+        let time = watchTime ?? item.session.completedAt.flatMap { Self.timeText($0, timeZone: session.settingsTimeZone) }
         let currentRevealOffset = revealOffset(for: item.id)
 
         return ZStack(alignment: .trailing) {
@@ -1077,9 +1151,7 @@ struct CompletedWorkoutHistoryCards: View {
     }
 
     private func linkedWearableEvidence(_ item: ImportedActivity) -> some View {
-        let title = language.language == .english
-            ? item.activity
-            : language.text(item.workoutNameKey ?? item.activity)
+        let title = language.workoutName(of: item)
         let moment = WorkoutReceipt.externalDateText(
             item.startedAt ?? item.date,
             locale: language.language.locale,
@@ -1130,9 +1202,7 @@ struct CompletedWorkoutHistoryCards: View {
 
     private func externalHistoryCard(_ item: ImportedActivity) -> some View {
         let isExpanded = expanded.contains(item.id)
-        let title = language.language == .english
-            ? item.activity
-            : language.text(item.workoutNameKey ?? item.activity)
+        let title = language.workoutName(of: item)
         let dateText = WorkoutReceipt.externalDateText(
             item.startedAt ?? item.date,
             locale: language.language.locale,

@@ -165,20 +165,15 @@ struct TrainingProfile90: Sendable {
             .sorted { $0.apexWorkoutSessionID != nil && $1.apexWorkoutSessionID == nil }
         var importedIDs = Set<UUID>()
         var importedRuns: [String: [Date]] = [:]
-        let sessionsByDay = WearableWorkoutLinking.sessionsByRecordingDay(sessions)
-        // A receipt filed before the window can still own a recording dated inside it; its kinds were not gathered above.
-        func kinds(of session: WorkoutSession) -> Set<Mode> {
-            window.contains(session.date) ? modes[.session(session.id)] ?? []
-                : Self.modes(of: data.workoutLogs.filter { $0.userID == ownerID && $0.sessionID == session.id })
-        }
+        // A recording the shared rule pairs with an app workout is that workout, whichever day the workout is filed under.
+        let paired = WearableWorkoutLinking.pairs(
+            sessions: data.workoutSessions, logs: data.workoutLogs, activities: ownedImports, ownerID: ownerID,
+            separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: ownerID))
         let orbitRuns = data.orbitRuns.filter { $0.userID == ownerID && $0.status == "completed" }
         let standIns = orbitStandIns(of: orbitRuns, ownerID: ownerID)
         for row in visible {
             let identity = row.healthKitWorkoutID ?? row.id
-            let linked = row.apexWorkoutSessionID.flatMap { byID[$0] }
-                ?? (row.apexWorkoutSessionID == nil ? sessionsByDay[row.date]?.first {
-                    recordsSameWorkout(row, as: $0, modes: kinds(of: $0))
-                } : nil)
+            let linked = row.apexWorkoutSessionID.flatMap { byID[$0] } ?? paired[row.id]
             guard !hidden.contains(identity), row.durationMinutes > 0, let activity = activityType(row),
                   row.apexWorkoutSessionID == nil || linked != nil, window.contains(linked?.date ?? row.date),
                   importedIDs.insert(identity).inserted else { continue }
@@ -259,21 +254,7 @@ struct TrainingProfile90: Sendable {
         })
     }
 
-    /// An unlinked Watch recording describes an app receipt when it is dated a day the receipt was filed or done on,
-    /// covers at least half of the shorter of the two, and records a kind of training the receipt itself contains.
-    static func recordsSameWorkout(_ row: ImportedActivity, as session: WorkoutSession, modes: Set<Mode>) -> Bool {
-        guard WearableWorkoutLinking.recordingDays(of: session).contains(row.date),
-              let mode = activityType(row)?.mode, modes.contains(mode),
-              let start = ExternalWorkoutImport.parseTimestamp(row.startedAt),
-              let end = ExternalWorkoutImport.parseTimestamp(row.endedAt),
-              let sessionStart = ExternalWorkoutImport.parseTimestamp(session.startedAt),
-              let sessionEnd = ExternalWorkoutImport.parseTimestamp(session.completedAt),
-              end > start, sessionEnd > sessionStart else { return false }
-        let shared = min(end, sessionEnd).timeIntervalSince(max(start, sessionStart))
-        return shared > 0 && shared * 2 >= min(end.timeIntervalSince(start), sessionEnd.timeIntervalSince(sessionStart))
-    }
-
-    private static func activityType(_ row: ImportedActivity) -> (mode: Mode, running: Bool)? {
+    static func activityType(_ row: ImportedActivity) -> (mode: Mode, running: Bool)? {
         let mode: Mode
         switch HealthWorkoutCatalog.kind(of: row) {
         case "strength": mode = .resistance

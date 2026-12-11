@@ -226,7 +226,7 @@ enum APEXDebugFixture {
             status: "completed", createdAt: now, updatedAt: now
         )
 
-        return DashboardData(
+        var dashboard = DashboardData(
             profile: profile,
             settings: settings,
             meals: meals,
@@ -247,6 +247,26 @@ enum APEXDebugFixture {
             healthMetrics: healthMetrics,
             orbitRuns: [run]
         )
+        // Two Watch recordings of the day for the quick log to suggest from: a lift and an outdoor walk.
+        if ProcessInfo.processInfo.arguments.contains("-apex-ui-test"),
+           ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-watch-recordings") {
+            func recording(_ name: String, key: String, kind: String, from hour: Int, _ minute: Int, minutes: Int,
+                           kcal: Double) -> ImportedActivity {
+                let start = Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: currentDate) ?? currentDate
+                return ImportedActivity(
+                    id: UUID(), userID: userID, date: start.apexDateKey, kind: kind, activity: name,
+                    durationMinutes: minutes, source: "Apple Watch", healthKitWorkoutID: UUID(),
+                    startedAt: start.ISO8601Format(), endedAt: start.addingTimeInterval(Double(minutes) * 60).ISO8601Format(),
+                    workoutNameKey: key, activeEnergyKcal: kcal, sourceBundleIdentifier: "com.apple.health")
+            }
+            dashboard.importedActivities = [
+                recording("Traditional Strength Training", key: "health.workout.traditional_strength_training",
+                          kind: "strength", from: 12, 10, minutes: 45, kcal: 210),
+                recording("Outdoor Walk", key: "health.workout.outdoor_walk", kind: "endurance", from: 16, 5,
+                          minutes: 25, kcal: 95),
+            ]
+        }
+        return dashboard
     }
 
     private static func exercise(

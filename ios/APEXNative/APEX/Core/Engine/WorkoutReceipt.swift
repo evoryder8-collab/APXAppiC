@@ -529,7 +529,9 @@ extension WorkoutReceipt {
         fileprivate var chronologicalKey: String {
             switch self {
             case let .apex(item):
-                item.session.completedAt ?? item.session.startedAt ?? item.session.date
+                // A workout without its own time is placed where its Watch recording says it was done.
+                (WearableWorkoutLinking.ownTime(of: item.session) == nil ? item.linkedWearable?.endedAt : nil)
+                    ?? item.session.completedAt ?? item.session.startedAt ?? item.session.date
             case let .external(item):
                 item.startedAt ?? item.date
             }
@@ -540,6 +542,8 @@ extension WorkoutReceipt {
         sessions: [WorkoutSession],
         days: [ProgramDay],
         importedActivities: [ImportedActivity],
+        logs: [WorkoutLog] = [],
+        separations: [UUID: Set<UUID>] = [:],
         date: String?,
         ownerID: UUID?,
         limit: Int?
@@ -573,12 +577,16 @@ extension WorkoutReceipt {
                             apexSessions: apexSessionIdentities
                         ) == false
                 }
+            // A recording the shared rule pairs with a workout when read is that workout's, as a stored join is.
+            let paired = WearableWorkoutLinking.pairs(sessions: sessions, logs: logs, activities: importedActivities,
+                                                      ownerID: ownerID, separations: separations)
+            func linkedID(_ activity: ImportedActivity) -> UUID? { activity.apexWorkoutSessionID ?? paired[activity.id]?.id }
             var linkedBySession: [UUID: ImportedActivity] = [:]
             for activity in visibleExternal.sorted(by: {
                 ($0.startedAt ?? $0.endedAt ?? $0.date)
                     > ($1.startedAt ?? $1.endedAt ?? $1.date)
             }) {
-                if let sessionID = activity.apexWorkoutSessionID,
+                if let sessionID = linkedID(activity),
                    linkedBySession[sessionID] == nil {
                     linkedBySession[sessionID] = activity
                 }
@@ -592,7 +600,7 @@ extension WorkoutReceipt {
             externalItems = visibleExternal
                 .filter {
                     guard date == nil || $0.date == date else { return false }
-                    guard let linkedID = $0.apexWorkoutSessionID else { return true }
+                    guard let linkedID = linkedID($0) else { return true }
                     return visibleAPEXSessionIDs.contains(linkedID) == false
                 }
                 .map(FinishedHistoryItem.external)

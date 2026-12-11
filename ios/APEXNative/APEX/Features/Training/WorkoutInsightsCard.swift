@@ -80,6 +80,7 @@ struct WorkoutInsightsCard: View {
             importedActivities: session.data.importedActivities,
             orbitRuns: session.data.orbitRuns,
             exercises: session.data.exercises,
+            separations: WearableWorkoutLinking.separations(in: session.data.settings, ownerID: ownerID),
             bodyKG: { WorkoutReceipt.bodyKG(ownerID: ownerID, data: session.data, on: $0) }
         )
     }

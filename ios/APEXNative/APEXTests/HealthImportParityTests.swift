@@ -153,14 +153,27 @@ final class HealthImportParityTests: XCTestCase {
         )
     }
 
-    func testOneOverlappingWearableWorkoutLinksAtTheInclusiveFiveMinuteBoundary() {
+    /// One set of strength work in each workout, so the recordings' kind fits it.
+    private func linkingLogs(_ sessions: [WorkoutSession]) -> [WorkoutLog] {
+        sessions.map {
+            WorkoutLog(id: UUID(), userID: $0.userID, sessionID: $0.id, exerciseID: nil, exerciseName: "Squat",
+                       setNumber: 1, weightKG: 50, reps: 10, rir: nil, skipped: false, overrideFlag: false,
+                       createdAt: $0.completedAt ?? "")
+        }
+    }
+
+    private func automaticLinks(_ sessions: [WorkoutSession], _ activities: [ImportedActivity],
+                                ownerID: UUID) -> [ImportedActivity] {
+        WearableWorkoutLinking.automaticLinks(sessions: sessions, logs: linkingLogs(sessions), activities: activities,
+                                              ownerID: ownerID, separations: [:])
+    }
+
+    func testOneOverlappingWearableWorkoutLinksAndOneThatEndedBeforeTheStartDoesNot() {
         let ownerID = UUID()
         let session = linkingSession(ownerID: ownerID)
         let boundary = linkingActivity(ownerID: ownerID)
 
-        let links = WearableWorkoutLinking.automaticLinks(
-            sessions: [session], activities: [boundary], ownerID: ownerID
-        )
+        let links = automaticLinks([session], [boundary], ownerID: ownerID)
 
         XCTAssertEqual(links.map(\.id), [boundary.id])
         XCTAssertEqual(links.first?.apexWorkoutSessionID, session.id)
@@ -169,26 +182,33 @@ final class HealthImportParityTests: XCTestCase {
             startedAt: "2026-08-29T09:50:00.000Z",
             endedAt: "2026-08-29T09:59:59.000Z"
         )
+        XCTAssertTrue(automaticLinks([session], [endedBeforeStart], ownerID: ownerID).isEmpty)
         XCTAssertTrue(WearableWorkoutLinking.automaticLinks(
-            sessions: [session], activities: [endedBeforeStart], ownerID: ownerID
-        ).isEmpty)
+            sessions: [session], logs: [], activities: [boundary], ownerID: ownerID, separations: [:]
+        ).isEmpty, "A workout with no recorded work says nothing about its kind, so no recording is joined to it.")
     }
 
-    func testAutomaticWearableAssociationRefusesAmbiguousActivitiesAndSessions() {
+    func testARecordingBelongsToTheOneWorkoutItSharesMostTimeWithAndAWorkoutMayHaveSeveral() {
         let ownerID = UUID()
-        let firstSession = linkingSession(ownerID: ownerID)
-        let firstActivity = linkingActivity(ownerID: ownerID, startedAt: "2026-08-29T09:58:00.000Z")
-        let secondActivity = linkingActivity(ownerID: ownerID, startedAt: "2026-08-29T10:02:00.000Z")
-        XCTAssertTrue(WearableWorkoutLinking.automaticLinks(
-            sessions: [firstSession], activities: [firstActivity, secondActivity], ownerID: ownerID
-        ).isEmpty)
+        let session = linkingSession(ownerID: ownerID)
+        // The Watch workout was ended and started again halfway: both recordings are this workout.
+        let firstHalf = linkingActivity(ownerID: ownerID, startedAt: "2026-08-29T09:58:00.000Z",
+                                        endedAt: "2026-08-29T10:30:00.000Z")
+        let secondHalf = linkingActivity(ownerID: ownerID, startedAt: "2026-08-29T10:30:00.000Z",
+                                         endedAt: "2026-08-29T11:02:00.000Z")
+        XCTAssertEqual(Set(automaticLinks([session], [firstHalf, secondHalf], ownerID: ownerID).map(\.id)),
+                       [firstHalf.id, secondHalf.id])
+        XCTAssertEqual(Set(automaticLinks([session], [firstHalf, secondHalf], ownerID: ownerID)
+            .map(\.apexWorkoutSessionID)), [session.id])
 
-        let secondSession = linkingSession(
-            ownerID: ownerID, startedAt: "2026-08-29T10:01:00.000Z"
-        )
-        XCTAssertTrue(WearableWorkoutLinking.automaticLinks(
-            sessions: [firstSession, secondSession], activities: [secondActivity], ownerID: ownerID
-        ).isEmpty)
+        let early = linkingSession(ownerID: ownerID, startedAt: "2026-08-29T10:00:00.000Z",
+                                   completedAt: "2026-08-29T10:30:00.000Z")
+        let late = linkingSession(ownerID: ownerID, startedAt: "2026-08-29T10:30:00.000Z",
+                                  completedAt: "2026-08-29T11:00:00.000Z")
+        let across = linkingActivity(ownerID: ownerID, startedAt: "2026-08-29T10:05:00.000Z",
+                                     endedAt: "2026-08-29T10:50:00.000Z")
+        XCTAssertEqual(automaticLinks([early, late], [across], ownerID: ownerID).map(\.apexWorkoutSessionID), [early.id],
+                       "One recording belongs to one workout: the one it shares 25 minutes with, not 20.")
     }
 
     func testManualWearableChoicesAreOwnerDayScopedExternalAndNewestFirst() {
