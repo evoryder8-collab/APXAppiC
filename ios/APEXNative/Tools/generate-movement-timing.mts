@@ -21,6 +21,7 @@ import {
   MOVEMENTS,
   MOVEMENT_ALIASES,
 } from '../../../src/data/movements.ts'
+import { coreCredit } from '../../../src/lib/performedWorkoutAttribution.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const out = join(here, '..', 'APEX', 'Resources', 'movement-timing.json')
@@ -48,6 +49,8 @@ const movements = MOVEMENTS.map((m) => ({
   entity_type: m.entityType,
   disciplines: m.disciplines,
   primary_muscles: m.primaryMuscles,
+  /* Decided once, on the website, from fields this file does not carry. */
+  core_credit: coreCredit(m.id),
   prescription: m.prescription,
 })).concat(CARDIO_MODALITIES.map((modality) => ({
   id: modality.id,
@@ -61,6 +64,7 @@ const movements = MOVEMENTS.map((m) => ({
   entity_type: 'cardio_modality',
   disciplines: ['cardio'],
   primary_muscles: [],
+  core_credit: 'none' as const,
   prescription: 'duration_distance',
 })))
 

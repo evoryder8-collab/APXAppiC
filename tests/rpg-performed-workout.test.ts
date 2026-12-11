@@ -3,8 +3,9 @@ import test, { mock } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { equalStartingPoints, saveRemoteStartingPoints } from '../src/lib/avatarStartingPoints.ts'
 import { avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, observedDomainScores, publishableSnapshots, reconcileRulesDay, saveRemoteRulesDay } from '../src/lib/rpg.ts'
-import { performedWorkoutTypes } from '../src/lib/performedWorkoutAttribution.ts'
+import { coreCredit, performedWorkoutTypes } from '../src/lib/performedWorkoutAttribution.ts'
 import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
+import movementTiming from '../ios/APEXNative/APEX/Resources/movement-timing.json' with { type: 'json' }
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { buildParityFixture, buildParityFixtureScenarios, PARITY_FIXTURE_PATH } from '../ios/APEXNative/Tools/generate-parity-fixtures.mts'
@@ -405,10 +406,10 @@ test('every day before the rules day matches the old engine', () => {
 test('a skill drill feeds the bar of its muscles', () => {
   const before = underRules(baseline)
   const cases: Array<[string, Array<(typeof bars)[number]>]> = [
-    ['muscle_up_practice', ['strength_upper']],
+    ['muscle_up_practice', ['strength_upper', 'strength_core']],
     ['l_sit', ['strength_lower', 'strength_core']],
     ['front_lever_tuck_hold', ['strength_core']],
-    ['german_hang', ['strength_upper']],
+    ['german_hang', ['strength_upper', 'strength_core']],
     ['short_foot', ['joint']],
   ]
   for (const [movement, fed] of cases) {
@@ -484,6 +485,90 @@ test('a refused write of the rules day resolves without throwing, so nothing wai
   })
   assert.equal(await saveRemoteRulesDay(client, owner, '2026-12-12'), null)
   assert.equal(await saveRemoteRulesDay(client, owner, '2026-12-12'), '2026-12-05', 'the server keeps the earliest day')
+})
+
+/* ---- Braced work moves Core in part (web twins of FitnessBrainParityTests) ---- */
+const lifted = (...movements: string[]) =>
+  custom(movements.map((movement_id, index) => log({ id: `lift-${index}`, movement_id, exercise_name: movement_id })))
+const plankDay = (...braced: string[]) => custom([done('plank', { duration_seconds: 60 }), ...lifted(...braced).workout_logs])
+const guarded = '9a0fffbc-bb02-40ac-834a-d4e339b32574'
+const asGuarded = (data: AppData): AppData => {
+  const mine = <Row extends { user_id: string }>(rows: Row[]) => rows.map(row => ({ ...row, user_id: guarded }))
+  return { ...data, profile: { ...data.profile!, user_id: guarded, profile_kind: 'bespoke', bespoke_protocol_id: 'constantine-v8.5' },
+    program_days: mine(data.program_days), workout_sessions: mine(data.workout_sessions), workout_logs: mine(data.workout_logs),
+    imported_activities: mine(data.imported_activities), settings: null }
+}
+
+test('a push-up only day moves Core by a quarter of a direct day', () => {
+  const before = underRules(baseline).strength_core
+  const direct = underRules(plankDay()).strength_core - before
+  const pushUps = underRules(lifted('push_up')).strength_core
+  // A plank adds 2 × 1.005 × (1 − 50/110) = 1.10 at 50, and a quarter of that is 0.27.
+  assert.equal(pushUps, 50.3)
+  assert.ok(Math.abs(pushUps - before - direct / 4) < 0.1, `push-ups ${pushUps - before} against a plank ${direct}`)
+  assert.equal(underRules(lifted('push_up', 'push_up', 'push_up')).strength_core, pushUps, 'three sets are still one movement')
+})
+
+test('two braced movements move Core by half', () => {
+  assert.equal(underRules(lifted('push_up', 'barbell_back_squat')).strength_core, 50.5)
+})
+
+test('three braced movements still stop at half', () => {
+  assert.equal(underRules(lifted('push_up', 'barbell_back_squat', 'pull_up')).strength_core, 50.5)
+})
+
+test('one plank in the day gives full Core credit', () => {
+  const plank = underRules(plankDay()).strength_core
+  assert.equal(underRules(plankDay('push_up', 'barbell_back_squat')).strength_core, plank, 'braced work adds nothing to a direct day')
+  assert.ok(plank > underRules(lifted('push_up', 'barbell_back_squat')).strength_core)
+  assert.ok(underRules(lifted('push_up', 'barbell_back_squat')).strength_core > underRules(baseline).strength_core)
+})
+
+test('a seated machine day does not move Core', () => {
+  const before = underRules(baseline)
+  const machines = underRules(lifted('leg_extension', 'seated_leg_curl', 'machine_chest_press', 'lat_pulldown'))
+  assert.equal(machines.strength_core, before.strength_core)
+  assert.ok(machines.strength_upper > before.strength_upper && machines.strength_lower > before.strength_lower)
+  assert.ok(underRules(lifted('goblet_squat', 'push_up')).strength_core > before.strength_core, 'the same areas trained standing do')
+})
+
+test('braced work before the rules day changes nothing', () => {
+  const data = lifted('push_up', 'barbell_back_squat')
+  assert.deepEqual(computeEngine(data, date, { rulesFrom: '2026-11-03' }), computeEngine(data, date))
+  assert.ok(underRules(data).strength_core > underRules(baseline).strength_core, 'from the rules day it does')
+})
+
+test('braced work holds off Core decay only in part', () => {
+  const core = (data: AppData) => underRules(asGuarded(data)).strength_core
+  // Core starts at 51 and a day's decay toward 38.5 takes 0.28. Push-ups add a quarter of a plank's 1.08
+  // and keep a quarter of what decay takes: 51.1. Holding off all of it would give 51.3, none of it 51.0.
+  assert.equal(core(baseline), 50.7)
+  assert.equal(core(lifted('push_up')), 51.1)
+  assert.equal(core(plankDay()), 52.1)
+})
+
+test('each movement gets the Core credit a trainer would give it', () => {
+  const expected = {
+    push_up: 'indirect', incline_push_up: 'indirect', knee_push_up: 'indirect', diamond_push_up: 'indirect',
+    pike_push_up: 'indirect', barbell_back_squat: 'indirect', goblet_squat: 'indirect', barbell_overhead_press: 'indirect',
+    farmers_carry: 'indirect', kettlebell_swing: 'indirect', barbell_row: 'indirect', pull_up: 'indirect', chin_up: 'indirect',
+    plank: 'direct', conventional_deadlift: 'direct', renegade_row: 'direct',
+    leg_extension: 'none', seated_leg_curl: 'none', machine_chest_press: 'none', dumbbell_bench_press: 'none',
+    chest_supported_row: 'none', preacher_curl_machine: 'none',
+  }
+  assert.deepEqual(Object.fromEntries(Object.keys(expected).map(id => [id, coreCredit(id)])), expected)
+})
+
+test('every strength movement gets exactly one Core credit, and the iPhone catalogue carries the same', () => {
+  const counts: Record<string, number> = {}
+  for (const movement of MOVEMENTS) {
+    if (!['resistance_dynamic', 'resistance_isometric', 'plyometric'].includes(movement.entityType)) continue
+    counts[coreCredit(movement.id)] = (counts[coreCredit(movement.id)] ?? 0) + 1
+  }
+  assert.deepEqual(counts, { direct: 92, indirect: 207, none: 116 })
+  const bundled = Object.fromEntries(movementTiming.movements.map(row => [row.id, (row as { core_credit?: string }).core_credit]))
+  assert.deepEqual(bundled, Object.fromEntries([...MOVEMENTS, ...CARDIO_MODALITIES].map(row => [row.id, coreCredit(row.id)])),
+    'stale: run node --experimental-strip-types ios/APEXNative/Tools/generate-movement-timing.mts')
 })
 
 /* ---- Health follows the weekly habit (web twins of FitnessBrainParityTests) ---- */
@@ -563,13 +648,6 @@ test('activity before the rules day is not counted', () => {
 })
 
 test('a protected account decays less as its week fills, and an ordinary account never decays', () => {
-  const guarded = '9a0fffbc-bb02-40ac-834a-d4e339b32574'
-  const asGuarded = (data: AppData): AppData => {
-    const mine = <Row extends { user_id: string }>(rows: Row[]) => rows.map(row => ({ ...row, user_id: guarded }))
-    return { ...data, profile: { ...data.profile!, user_id: guarded, profile_kind: 'bespoke', bespoke_protocol_id: 'constantine-v8.5' },
-      program_days: mine(data.program_days), workout_sessions: mine(data.workout_sessions),
-      imported_activities: mine(data.imported_activities), settings: null }
-  }
   const idle = health(asGuarded(habit([]))).at(-1)!
   const oneWalk = health(asGuarded(habit([], [walk(week[0], 40)]))).at(-1)!
   const fullWeek = health(asGuarded(habit(week.slice(0, 5).map(day => lift(day, 60))))).at(-1)!

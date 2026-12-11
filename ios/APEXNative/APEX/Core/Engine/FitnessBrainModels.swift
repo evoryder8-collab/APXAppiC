@@ -205,6 +205,8 @@ public struct FBWorkoutLog: Codable, Sendable {
     public var performedTypes: [FBDayType]?
     /// What the log trains by the rules from the rules day on: trunk work feeds Core, drills feed their bars.
     public var rulesDayTypes: [FBDayType]?
+    /// How the performed work trained the trunk by the rules from the rules day; none when nothing was performed.
+    var rulesDayCoreCredit = MovementTiming.CoreCredit.none
 
     enum CodingKeys: String, CodingKey {
         case id, skipped
@@ -263,6 +265,7 @@ public struct FBWorkoutLog: Codable, Sendable {
     mutating func attributeMovements() {
         performedTypes = MovementTiming.performedWorkoutTypes(for: self)
         rulesDayTypes = MovementTiming.performedWorkoutTypes(for: self, current: true)
+        rulesDayCoreCredit = rulesDayTypes?.isEmpty == false ? MovementTiming.coreCredit(of: movementID) : .none
     }
 }
 

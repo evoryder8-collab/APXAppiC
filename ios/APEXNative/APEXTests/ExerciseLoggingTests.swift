@@ -576,7 +576,7 @@ final class ExerciseLoggingTests: XCTestCase {
             id: "grouped_rounds", name: "Grouped rounds", setupSeconds: 0, fatigueCost: 1,
             unilateral: false, repositioning: false, prescriptionMode: "rounds", loadable: true,
             entityType: "movement_sequence", disciplines: ["strength"], prescription: "rounds_duration",
-            primaryMuscles: nil
+            primaryMuscles: nil, coreCredit: .none
         ))
     }
 

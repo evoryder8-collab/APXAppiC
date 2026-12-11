@@ -459,6 +459,35 @@ for (const persona of ['june', 'matthew'] as PersonaSlug[]) {
   ]
   scenarios.push({ name: 'health_activity_week', persona: 'constantine', throughDate: '2026-06-30', data: d, rulesFrom: '2026-06-08' })
 }
+
+/* 16: braced work moves Core in part from the rules day: a quarter for one movement, half for two or more,
+   nothing beside a trunk movement or in a machine, and a protected account's decay held off in the same share */
+{
+  const d = buildSeedData('9a0fffbc-bb02-40ac-834a-d4e339b32574', 'constantine')
+  d.profile = { ...d.profile!, baseline_date: BASELINE, updated_at: TS, profile_kind: 'bespoke', bespoke_protocol_id: 'constantine-v8.5' }
+  d.program_days.push({ ...d.program_days[0], id: fid(), day_type: 'custom', title: 'Quick Log' })
+  const lift = (date: string, dayType: string, movements: string[]) => {
+    const s = session(d, date, dayType)
+    for (const movement_id of movements) {
+      log(d, s, movement_id === 'plank' ? { exercise_name: 'Plank', movement_id, reps: null, duration_seconds: 60 }
+        : movement_id === 'farmers_carry' ? { exercise_name: movement_id, movement_id, reps: null, distance_meters: 40 }
+          : { exercise_name: movement_id, movement_id, weight_kg: 40 })
+    }
+  }
+  lift('2026-06-05', 'push', ['push_up', 'barbell_back_squat'])
+  lift('2026-06-12', 'push', ['push_up'])
+  lift('2026-06-13', 'push', ['push_up', 'push_up', 'push_up'])
+  lift('2026-06-15', 'legs_a', ['push_up', 'barbell_back_squat'])
+  lift('2026-06-17', 'pull', ['push_up', 'barbell_back_squat', 'pull_up'])
+  lift('2026-06-19', 'push', ['plank', 'push_up', 'goblet_squat'])
+  lift('2026-06-22', 'legs_a', ['leg_extension', 'seated_leg_curl', 'machine_chest_press', 'lat_pulldown'])
+  lift('2026-06-24', 'custom', ['farmers_carry', 'kettlebell_swing'])
+  /* two sessions in a day, one braced movement each */
+  lift('2026-06-26', 'push', ['incline_push_up'])
+  lift('2026-06-26', 'pull', ['chin_up'])
+  lift('2026-06-29', 'upper', ['german_hang'])
+  scenarios.push({ name: 'core_indirect', persona: 'constantine', throughDate: '2026-07-10', data: d, rulesFrom: '2026-06-10' })
+}
 return scenarios
 }
 
