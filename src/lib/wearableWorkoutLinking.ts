@@ -1,7 +1,7 @@
 import { importedActivityType } from './healthImport.ts'
 import { finishedWorkouts } from './strengthProgress.ts'
 import { workoutModes, type TrainingType } from './trainingProfile.ts'
-import type { AppData, ImportedActivity, ImportedActivityKind, WorkoutSession } from './types.ts'
+import type { AppData, ImportedActivity, ImportedActivityKind, WorkoutLog, WorkoutSession } from './types.ts'
 
 const APEX_BUNDLE_ID = 'ch.apexperformance.APEX'
 
@@ -166,6 +166,40 @@ export function automaticWearableLinks(data: PairingData, ownerId: string): Impo
     const activity = byId.get(id)
     return activity && ownTime(session) ? [{ ...activity, apex_workout_session_id: session.id }] : []
   }).sort((left, right) => left.id.localeCompare(right.id))
+}
+
+/** The day's free recordings a quick log can be, latest first: of a kind its sets name, not another workout's, and not
+    one the person separated from it. Until a set the catalogue knows is added any kind can fit. */
+export function wearableSuggestions(data: PairingData, draft: { session: WorkoutSession; logs: WorkoutLog[] }, ownerId: string): ImportedActivity[] {
+  const modes = workoutModes({ workout_sessions: [draft.session], workout_logs: draft.logs, exercises: data.exercises }, ownerId)
+    .get(draft.session.id) ?? new Set<TrainingType>()
+  const claimed = watchRecordingPairs({ ...data, workout_sessions: data.workout_sessions.filter((row) => row.id !== draft.session.id) }, ownerId)
+  const separations = watchSeparations(data.settings, ownerId)
+  return wearableCandidatesForDay(data.imported_activities, ownerId, draft.session.date).filter((activity) => {
+    const mode = recordingMode(activity)
+    return mode != null && !claimed.has(activity.id) && (modes.size === 0 || modes.has(mode))
+      && !separations.get(separationKey(activity))?.has(draft.session.id.toLowerCase())
+  })
+}
+
+/** "Not this workout": the settings add-ons with these recordings kept apart from the workout on every device, and the
+    recordings whose stored join to it is undone. Null when none of them is the person's own. */
+export function separateWatchRecordings(data: PairingData, recordingIds: readonly string[], sessionId: string, ownerId: string):
+  { addons: Record<string, unknown>; unlinked: ImportedActivity[] } | null {
+  const recordings = data.imported_activities.filter((activity) => activity.user_id === ownerId && recordingIds.includes(activity.id))
+  if (!recordings.length || data.settings?.user_id !== ownerId) return null
+  const addons = { ...(data.settings.addons as Record<string, unknown>) }
+  const stored = addons[SEPARATED_WATCH_RECORDINGS]
+  const separated: Record<string, unknown> = stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...stored } : {}
+  for (const recording of recordings) {
+    const key = separationKey(recording)
+    const before = Array.isArray(separated[key]) ? (separated[key] as unknown[]).filter((id): id is string => typeof id === 'string') : []
+    separated[key] = [...new Set([...before, sessionId.toLowerCase()])].sort()
+  }
+  addons[SEPARATED_WATCH_RECORDINGS] = separated
+  const unlinked = recordings.filter((activity) => activity.apex_workout_session_id === sessionId)
+    .map((activity) => ({ ...activity, apex_workout_session_id: null }))
+  return { addons, unlinked }
 }
 
 /** Every visible recording of the person's own, with the workout the pairing rule says it is joined to it as if stored. */

@@ -10,9 +10,12 @@ import { workoutInsights } from '../src/lib/workoutInsights.ts'
 import {
   automaticWearableLinks as storedJoins,
   explicitWearableLink,
+  separateWatchRecordings,
   watchRecordingPairs,
   wearableCandidatesForDay,
+  wearableSuggestions,
 } from '../src/lib/wearableWorkoutLinking.ts'
+import { stageManualWorkoutSave } from '../src/lib/manualWorkoutSave.ts'
 
 /** One set of strength work, so a strength recording's kind fits the workout. */
 function squat(sessionId: string): WorkoutLog {
@@ -195,10 +198,50 @@ test('wearable recovery copy is authored in Romanian and Thai', () => {
     'Device metrics are read-only and are not added to HealthKit energy twice.',
     'That wearable activity is no longer available. Choose it again.',
     'Completed externally from the FITR MAX guided player',
+    'FROM YOUR WATCH',
+    'Time from your Watch',
+    'Not this workout',
   ]) {
     assert.ok(UI_TRANSLATIONS[key]?.ro)
     assert.ok(UI_TRANSLATIONS[key]?.th)
     assert.notEqual(UI_TRANSLATIONS[key]?.ro, key)
     assert.notEqual(UI_TRANSLATIONS[key]?.th, key)
   }
+})
+
+test('a quick log is offered the day\'s free recordings of a kind its sets name, latest first, and keeps the one chosen', () => {
+  const draft = { ...session({ id: 'draft', completed_at: '2026-08-29T19:00:00.000Z' }), started_at: null }
+  const morning = activity('morning', { started_at: '2026-08-29T07:00:00.000Z', ended_at: '2026-08-29T07:40:00.000Z' })
+  const evening = activity('evening', { started_at: '2026-08-29T18:00:00.000Z', ended_at: '2026-08-29T18:45:00.000Z' })
+  const run = activity('run', { kind: 'endurance', activity: 'Running', workout_name_key: 'health.workout.running',
+    started_at: '2026-08-29T12:00:00.000Z', ended_at: '2026-08-29T12:30:00.000Z' })
+  // Another workout already is the morning recording.
+  const lifted = session({ id: 'lifted', started_at: '2026-08-29T07:00:00.000Z', completed_at: '2026-08-29T07:45:00.000Z' })
+  const data = pairing([lifted], [morning, evening, run])
+  assert.deepEqual(wearableSuggestions(data, { session: draft, logs: [squat('draft')] }, 'owner').map((row) => row.id), ['evening'])
+  // Until a movement is added any kind can fit.
+  assert.deepEqual(wearableSuggestions(data, { session: draft, logs: [] }, 'owner').map((row) => row.id), ['evening', 'run'])
+  // One the person removed from this workout is not offered again; it is still offered to another.
+  const separated = pairing([lifted], [morning, evening, run], undefined, { 'hk-evening': ['draft'] })
+  assert.deepEqual(wearableSuggestions(separated, { session: draft, logs: [squat('draft')] }, 'owner'), [])
+})
+
+test('"Not this workout" separates that pair only and undoes a stored join between them', () => {
+  const quick = { ...session({ id: 'quick' }), started_at: null }
+  const joined = activity('joined', { apex_workout_session_id: 'quick' })
+  const data = pairing([quick], [joined, activity('other')], undefined, { 'hk-older': ['elsewhere'] })
+  const result = separateWatchRecordings(data, ['joined'], 'quick', 'owner')
+  assert.deepEqual(result?.addons.separated_watch_recordings, { 'hk-older': ['elsewhere'], 'hk-joined': ['quick'] })
+  assert.deepEqual(result?.unlinked.map((row) => [row.id, row.apex_workout_session_id]), [['joined', null]])
+  assert.equal(separateWatchRecordings(data, ['missing'], 'quick', 'owner'), null)
+})
+
+test('saving a quick log with its Watch recording stores the join', () => {
+  const data = { ...pairing([], [activity('evening', { started_at: '2026-08-29T18:00:00.000Z', ended_at: '2026-08-29T18:45:00.000Z' })]), profile: seedProfile('owner') }
+  const staged = stageManualWorkoutSave(data, { ownerID: 'owner', sessionID: 'quick', editing: false, date: '2026-08-29', title: '',
+    exercises: [{ id: 'squat', canonicalName: 'Squat', movementId: null, sets: [{ id: 'one', weightKg: 50, reps: 10 }] }] as never,
+    now: new Date('2026-08-29T19:00:00.000Z'), recordingID: 'evening' })
+  assert.equal(staged.data.imported_activities.find((row) => row.id === 'evening')?.apex_workout_session_id, 'quick')
+  assert.ok(staged.writes.some((write) => write.table === 'imported_activities'
+    && (write.payload as ImportedActivity).apex_workout_session_id === 'quick'))
 })

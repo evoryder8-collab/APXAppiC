@@ -6,10 +6,13 @@ import type { OwnerBoundMutationWrite } from './ownerBoundMutation.ts'
 import type { AppData, Program, ProgramDay, WorkoutLog, WorkoutSession } from './types.ts'
 import { hasLoggedFact } from './workoutSession.ts'
 import { isWorkoutDate } from './workoutTimingMetadata.ts'
+import { explicitWearableLink } from './wearableWorkoutLinking.ts'
 
 export function stageManualWorkoutSave(current: AppData, input: {
   ownerID: string; sessionID: string; editing: boolean; date: string; title: string
   exercises: ManualExerciseDraft[]; now: Date
+  /** The Watch recording kept with the quick log: stored as joined, so its start, finish and energy are the workout's. */
+  recordingID?: string | null
 }): { data: AppData; writes: OwnerBoundMutationWrite[]; result: void } {
   const { ownerID, sessionID, date, now } = input
   if (current.profile?.user_id !== ownerID) throw new Error('Your account changed. Reopen this workout.')
@@ -66,10 +69,14 @@ export function stageManualWorkoutSave(current: AppData, input: {
   writes.push({ ownerID, table: 'workout_sessions', type: 'upsert', payload: { ...session } })
   writes.push({ ownerID, table: 'workout_logs', type: 'upsert', payload: logs.map((row) => ({ ...row })) })
   for (const id of staleIds) writes.push({ ownerID, table: 'workout_logs', type: 'delete', payload: { id, user_id: ownerID } })
+  const chosen = input.recordingID ? current.imported_activities.find((row) => row.id === input.recordingID && row.user_id === ownerID) : undefined
+  const recording = chosen ? explicitWearableLink(chosen, session) : null
+  if (recording) writes.push({ ownerID, table: 'imported_activities', type: 'upsert', payload: { ...recording } })
   return { data: { ...current,
     programs: addProgram ? [...current.programs, program] : current.programs,
     program_days: addDay ? [...current.program_days, day] : current.program_days,
     workout_sessions: [...current.workout_sessions.filter((row) => row.id !== sessionID), session],
     workout_logs: [...current.workout_logs.filter((row) => row.user_id !== ownerID || row.session_id !== sessionID), ...logs],
+    imported_activities: recording ? current.imported_activities.map((row) => row.id === recording.id ? recording : row) : current.imported_activities,
   }, writes, result: undefined }
 }
