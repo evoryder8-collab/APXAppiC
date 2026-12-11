@@ -64,7 +64,7 @@ test('critical app surfaces have complete Romanian and Thai copy', () => {
     'Camera & comparison',
     'Comparison export stats',
     'Minimal exports show only FITR MAX, Before/After, and each photo’s date and time.',
-    'Detailed exports add elapsed days, completed workouts, and strength/load stats.',
+    'Detailed exports add the days between the photos and what you did in that time: weight lifted, strength gained, distance, sets, reps and water.',
     '12-Week Home Foundation',
     'Home Full Body B',
     'Natural Bodybuilding',

@@ -122,6 +122,10 @@ test('comparison export mode defaults safely and keeps minimal cards free of sta
     stats: true, athlete: true, pose: true, privateFooter: true,
   })
   assert.equal(progressPosterContent('detailed', false).stats, false, 'Totals on photos switched off leaves them off the card too.')
+  // Settings describes the card the detailed export draws: the days between the photos and the totals.
+  const settings = readFileSync(new URL('../src/pages/Settings.tsx', import.meta.url), 'utf8')
+  assert.ok(settings.includes('Detailed exports add the days between the photos and what you did in that time: weight lifted, strength gained, distance, sets, reps and water.'))
+  assert.ok(!settings.includes('completed workouts, and strength/load stats'))
 })
 
 // What it took to get to a photo: the iPhone's ProgressDepthTests cases, with their inputs and expected values.

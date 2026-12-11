@@ -976,7 +976,7 @@ const rows: Array<[string, string, string]> = [
   ['Minimal', 'Minimal', 'มินิมอล'],
   ['Detailed', 'Detaliat', 'แบบละเอียด'],
   ['Minimal exports show only FITR MAX, Before/After, and each photo’s date and time.', 'Exportul minimal arată doar FITR MAX, Înainte/După și data și ora fiecărei fotografii.', 'การส่งออกแบบมินิมอลจะแสดงเฉพาะ FITR MAX ก่อน/หลัง และวันที่กับเวลาของแต่ละภาพ'],
-  ['Detailed exports add elapsed days, completed workouts, and strength/load stats.', 'Exportul detaliat adaugă zilele trecute, antrenamentele finalizate și statisticile de forță și greutate.', 'การส่งออกแบบละเอียดจะเพิ่มจำนวนวันที่ผ่านไป การฝึกที่เสร็จแล้ว และสถิติความแข็งแรงกับน้ำหนักฝึก'],
+  ['Detailed exports add the days between the photos and what you did in that time: weight lifted, strength gained, distance, sets, reps and water.', 'Exportul detaliat adaugă zilele dintre fotografii și ce ai făcut în acest timp: greutate ridicată, forță câștigată, distanță, seturi, repetări și apă.', 'การส่งออกแบบละเอียดจะเพิ่มจำนวนวันระหว่างสองภาพ และสิ่งที่คุณทำในช่วงนั้น ได้แก่ น้ำหนักที่ยก ความแข็งแรงที่เพิ่มขึ้น ระยะทาง จำนวนเซต จำนวนครั้ง และน้ำที่ดื่ม'],
 
   // Visual progress
   ['Visual Progress', 'Progres vizual', 'ภาพความก้าวหน้า'],
