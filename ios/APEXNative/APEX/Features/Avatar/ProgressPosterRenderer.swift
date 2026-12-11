@@ -31,11 +31,8 @@ enum ProgressPosterRenderer {
         var content: ProgressComparison.PosterContent
         var torsoLayout: Bool
         var athleteName: String
-        var daysApart: Int
-        var workouts: Int
-        var averageLoadDeltaKG: Double?
-        var matchedExercises: Int
-        var loadedSets: Int
+        /// What happened between the two photos, as the screen shows it: days first, then each total's difference.
+        var figures: [ProgressPhotoEngine.Journey.Figure]
         var beforeWeightKG: Double?
         var afterWeightKG: Double?
     }
@@ -119,7 +116,7 @@ enum ProgressPosterRenderer {
                   alignment: .right, content: input.content)
 
             if input.content.stats {
-                drawStats(input)
+                drawStats(input.figures, cg)
                 if let before = input.beforeWeightKG, let after = input.afterWeightKG {
                     drawWeight(before: before, after: after)
                 }
@@ -242,38 +239,62 @@ enum ProgressPosterRenderer {
         }
     }
 
-    private static func drawStats(_ input: Input) {
-        let statsX: CGFloat = 60
-        let statsY: CGFloat = 1018
-        let statsWidth: CGFloat = 960
-        let statsHeight: CGFloat = 176
-        let box = CGRect(x: statsX, y: statsY, width: statsWidth, height: statsHeight)
+    /// The work between the photos leads, large and lit; the other figures sit quiet in two columns beside it.
+    /// The panel grows upward from just above the body-weight line, so nothing is cut or shrunk to fit.
+    private static func drawStats(_ figures: [ProgressPhotoEngine.Journey.Figure], _ cg: CGContext) {
+        guard let lead = figures.first(where: { $0.kind != .days }) ?? figures.first else { return }
+        let rest = figures.filter { $0 != lead }
+        let boxX: CGFloat = 60, boxWidth: CGFloat = 960, bottom: CGFloat = 1196, pad: CGFloat = 34
+        let leadWidth: CGFloat = rest.isEmpty ? boxWidth - pad * 2 : 330
+        let cellWidth = (boxWidth - pad * 2 - leadWidth - 40) / 2
+
+        func block(_ figure: ProgressPhotoEngine.Journey.Figure, value: UIFont, caption: UIFont) -> NSAttributedString {
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineBreakMode = .byWordWrapping
+            paragraph.paragraphSpacing = 2
+            let text = NSMutableAttributedString(string: figure.value + "\n", attributes: [
+                .font: value, .foregroundColor: UIColor.white, .paragraphStyle: paragraph,
+            ])
+            text.append(NSAttributedString(string: figure.caption, attributes: [
+                .font: caption, .foregroundColor: UIColor.white.withAlphaComponent(0.62), .paragraphStyle: paragraph,
+            ]))
+            if let detail = figure.detail {
+                text.append(NSAttributedString(string: "\n" + detail, attributes: [
+                    .font: caption, .foregroundColor: UIColor.white.withAlphaComponent(0.45), .paragraphStyle: paragraph,
+                ]))
+            }
+            return text
+        }
+        func height(_ text: NSAttributedString, width: CGFloat) -> CGFloat {
+            ceil(text.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                                   options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height)
+        }
+
+        let leadText = block(lead, value: display(72, .black), caption: mono(17, .bold))
+        let cells = rest.map { block($0, value: display(32, .heavy), caption: mono(14, .bold)) }
+        let rows = stride(from: 0, to: cells.count, by: 2).map { Array(cells[$0..<min($0 + 2, cells.count)]) }
+        let rowHeights = rows.map { row in row.map { height($0, width: cellWidth - 16) }.max() ?? 0 }
+        let rowGap: CGFloat = 18
+        let quietHeight = rowHeights.reduce(0, +) + rowGap * CGFloat(max(0, rows.count - 1))
+        let boxHeight = pad * 2 + max(height(leadText, width: leadWidth), quietHeight)
+        let box = CGRect(x: boxX, y: bottom - boxHeight, width: boxWidth, height: boxHeight)
         UIColor.white.withAlphaComponent(0.07).setFill()
         UIBezierPath(roundedRect: box, cornerRadius: 34).fill()
 
-        let columns: [(String, String, String)] = [
-            ("DAYS", "\(input.daysApart)", "BETWEEN"),
-            ("WORKOUTS", "\(input.workouts)", "COMPLETED"),
-            (
-                "AVG LOAD / SET",
-                input.averageLoadDeltaKG.map { "\($0 > 0 ? "+" : "")\(formatted($0)) KG" } ?? "-",
-                "\(input.matchedExercises) MATCHED"
-            ),
-            ("WEIGHTED SETS", "\(input.loadedSets)", "LOGGED"),
-        ]
-        let columnWidth = statsWidth / CGFloat(columns.count)
-        for (index, column) in columns.enumerated() {
-            let x = statsX + CGFloat(index) * columnWidth + 26
-            if index > 0 {
-                UIColor.white.withAlphaComponent(0.12).setFill()
-                UIRectFill(CGRect(x: statsX + CGFloat(index) * columnWidth, y: statsY + 26, width: 1, height: statsHeight - 52))
+        cg.saveGState()
+        cg.setShadow(offset: .zero, blur: 28, color: UIColor(red: 0.545, green: 0.361, blue: 0.965, alpha: 0.75).cgColor)
+        leadText.draw(with: CGRect(x: box.minX + pad, y: box.minY + pad, width: leadWidth, height: boxHeight),
+                      options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+        cg.restoreGState()
+
+        var y = box.minY + pad
+        for (row, rowHeight) in zip(rows, rowHeights) {
+            for (column, cell) in row.enumerated() {
+                let x = box.minX + pad + leadWidth + 40 + CGFloat(column) * cellWidth
+                cell.draw(with: CGRect(x: x, y: y, width: cellWidth - 16, height: rowHeight),
+                          options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
             }
-            text(column.0, at: CGPoint(x: x, y: statsY + 42 - 13), width: columnWidth - 30,
-                 font: mono(13, .bold), colour: .white.withAlphaComponent(0.55))
-            text(column.1, at: CGPoint(x: x, y: statsY + 96 - 34), width: columnWidth - 30,
-                 font: display(34, .black), colour: .white)
-            text(column.2, at: CGPoint(x: x, y: statsY + 130 - 13), width: columnWidth - 30,
-                 font: mono(13, .bold), colour: .white.withAlphaComponent(0.45))
+            y += rowHeight + rowGap
         }
     }
 

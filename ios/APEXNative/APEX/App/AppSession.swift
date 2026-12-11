@@ -6328,6 +6328,11 @@ final class AppSession {
         thumbnail: Bool,
         operation: AccountOperationLease
     ) async throws -> URL {
+        #if DEBUG
+        if APEXRuntimeEnvironment.usesLocalUITestFixture() {
+            return try APEXDebugFixture.progressPlaceholder(for: photo, thumbnail: thumbnail)
+        }
+        #endif
         if isDeveloperSandbox { throw CancellationError() }
         try requireCurrentAccountOperation(operation)
         guard photo.userID == operation.ownerID else { throw CancellationError() }

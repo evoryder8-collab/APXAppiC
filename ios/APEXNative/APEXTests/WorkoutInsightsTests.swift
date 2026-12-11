@@ -756,27 +756,6 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(halves.distanceKM, 10)
     }
 
-    func testAReplayedWorkoutIsComparedOnceBetweenTwoPhotos() {
-        let day = UUID()
-        func receipt(_ date: String, finished: String, owner: UUID? = nil) -> WorkoutSession {
-            WorkoutSession(id: UUID(), userID: owner ?? ownerID, date: date, programDayID: day, isLite: false, isDeload: false,
-                           isEventRecovery: false, completed: true, qualityScore: 1, startedAt: date + "T10:00:00Z",
-                           completedAt: date + finished, notes: "")
-        }
-        let first = receipt("2026-08-01", finished: "T11:00:00Z"), second = receipt("2026-08-29", finished: "T11:00:00Z")
-        // An older client replayed the finished draft: the same performance again under a new id.
-        let replay = receipt("2026-08-29", finished: "T11:05:00Z")
-        let sessions = [first, second, replay, receipt("2026-08-15", finished: "T11:00:00Z", owner: otherID)]
-        let logs = [log(sessionID: first.id, weight: 50), log(sessionID: second.id, weight: 60), log(sessionID: replay.id, weight: 60)]
-        let shared = WorkoutInsights.summarize(ownerID: ownerID, from: "2026-08-01", to: "2026-08-29", sessions: sessions,
-                                               logs: logs, importedActivities: [])
-        XCTAssertEqual(shared.workouts, 2)
-        let strength = ProgressComparison.strength(sessions: sessions.filter { $0.userID == ownerID }, logs: logs,
-                                                   firstDate: "2026-08-01", secondDate: "2026-08-29")
-        XCTAssertEqual(strength.loadedSets, shared.sets, "The comparison counts the sets Insights counts.")
-        XCTAssertEqual(strength.averageLoadDeltaKG, 10)
-    }
-
     func testEveryWorkoutCountReadsOnePersonsFinishedWorkoutsWithAReplayCountedOnce() throws {
         let done = session(), replay = WorkoutSession(
             id: UUID(), userID: ownerID, date: done.date, programDayID: done.programDayID, isLite: false, isDeload: false,

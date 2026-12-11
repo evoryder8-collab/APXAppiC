@@ -35,6 +35,8 @@ struct VisualProgressView: View {
     /// screen cannot open with nothing to show, or be emptied by the timeline
     /// reloading underneath it.
     @State private var comparing: ProgressComparisonPair?
+    /// The checkpoint opened large from the timeline.
+    @State private var opened: ProgressPhoto?
     @State private var preparationTask: Task<Void, Never>?
     @State private var preparationID: UUID?
     /// Older photos loaded as the timeline is scrolled, beyond the first page.
@@ -103,7 +105,7 @@ struct VisualProgressView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 if let selectedImage {
-                    ProgressImageCard(image: selectedImage, title: "New capture", includeStats: includeStats, snapshot: session.data.snapshots.max { $0.date < $1.date })
+                    ProgressImageCard(image: selectedImage, title: "New capture", figures: includeStats ? figures(through: (capturedDate ?? .now).apexDateKey) : [])
                     GlassCard(radius: 29, padding: 19) {
                         VStack(alignment: .leading, spacing: 14) {
                             Picker("Pose", selection: $pose) {
@@ -175,9 +177,9 @@ struct VisualProgressView: View {
                 GlassCard(radius: 29, padding: 18) {
                     Toggle(isOn: $includeStats) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(language.text("Include stats"))
+                            Text(language.text("Totals on photos"))
                                 .font(APEXFont.display(18))
-                            Text(language.text("Overlay compact performance bars on comparison photos"))
+                            Text(language.text("Weight lifted, distance, sets, reps, water and strength gained up to each photo"))
                                 .font(APEXFont.body(11, weight: .medium))
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
@@ -204,10 +206,14 @@ struct VisualProgressView: View {
                                 RemoteProgressImageCard(
                                     photo: photo,
                                     title: photo.id == pair.before.id ? "Before" : "After",
-                                    includeStats: includeStats,
-                                    snapshot: snapshot(for: photo),
                                     compact: true
                                 )
+                            }
+                        }
+                        .overlay(alignment: .bottom) {
+                            if includeStats {
+                                ProgressJourneyStrip(figures: between(pair), compact: true)
+                                    .padding(8)
                             }
                         }
                     }
@@ -231,17 +237,17 @@ struct VisualProgressView: View {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         Text(language.text("Timeline"))
                             .font(APEXFont.display(25))
-                        Text(language.text("Select any two checkpoints to compare them."))
+                        Text(language.text("Tap a photo to open it. Tick two to compare."))
                             .font(APEXFont.body(12, weight: .medium))
                             .foregroundStyle(APEXColor.secondaryInk)
                         ForEach(photos) { photo in
                             ProgressTimelineRow(
                                 photo: photo,
                                 selected: comparisonSelection.contains(photo.id),
-                                sign: signThumbnail
-                            ) {
-                                toggleComparison(photo.id)
-                            }
+                                sign: signThumbnail,
+                                open: { opened = photo },
+                                toggle: { toggleComparison(photo.id) }
+                            )
                             .layoutFrame("timelineRow \(photo.id)")
                         }
                         if !reachedFirstPhoto, photos.count >= ProgressPhotoEngine.pageSize {
@@ -309,6 +315,7 @@ struct VisualProgressView: View {
             captureOperation = nil
             captureRequestID = nil
             comparing = nil
+            opened = nil
             comparisonSelection = []
             showCamera = false
         }
@@ -375,6 +382,16 @@ struct VisualProgressView: View {
                 )
             }
         }
+        .fullScreenCover(item: $opened) { photo in
+            ProgressPhotoViewer(
+                photo: photo,
+                figures: includeStats ? figures(through: photo.localDate) : [],
+                selected: comparisonSelection.contains(photo.id),
+                toggle: { toggleComparison(photo.id) },
+                onClose: { opened = nil }
+            )
+            .environment(session)
+        }
         .fullScreenCover(item: $comparing) { pair in
             ProgressComparisonView(
                 before: pair.before, after: pair.after,
@@ -415,11 +432,18 @@ struct VisualProgressView: View {
         }
     }
 
-    private func snapshot(for photo: ProgressPhoto) -> RPGSnapshot? {
-        session.data.snapshots
-            .filter { $0.date <= photo.localDate }
-            .sorted { $0.date > $1.date }
-            .first
+    /// Read when shown, for the one photo or pair on screen, never for every row of the timeline.
+    private func figures(through day: String) -> [ProgressPhotoEngine.Journey.Figure] {
+        guard let ownerID = session.accountOperationLease()?.ownerID else { return [] }
+        return ProgressPhotoEngine.journey(ownerID: ownerID, through: day, data: session.data)
+            .figures(session.progressUnits, language: language)
+    }
+
+    private func between(_ pair: ProgressComparisonPair) -> [ProgressPhotoEngine.Journey.Figure] {
+        guard let ownerID = session.accountOperationLease()?.ownerID else { return [] }
+        let journey = { ProgressPhotoEngine.journey(ownerID: ownerID, through: $0, data: session.data) }
+        return (journey(pair.after.localDate) - journey(pair.before.localDate))
+            .figures(session.progressUnits, language: language, days: ProgressPhotoEngine.daysBetween(pair.before, pair.after))
     }
 
     private func toggleComparison(_ id: UUID) {
@@ -536,12 +560,87 @@ struct VisualProgressView: View {
     }
 }
 
+extension AppSession {
+    /// The person's own units: their weight setting, their water setting, and miles when their phone measures in miles.
+    var progressUnits: ProgressPhotoEngine.Journey.Units {
+        .init(weight: .current(data.settings), miles: Locale.current.measurementSystem != .metric,
+              gallons: hydrationPreferences?.displayUnit == "gallons")
+    }
+}
+
+/// What it took to get to a photo, on the photo: thin dark glass low on it, the work leading and the rest quiet beside it.
+struct ProgressJourneyStrip: View {
+    let figures: [ProgressPhotoEngine.Journey.Figure]
+    var compact = false
+
+    var body: some View {
+        if let lead = figures.first(where: { $0.kind != .days }) ?? figures.first {
+            let rest = figures.filter { $0 != lead }
+            VStack(alignment: .leading, spacing: compact ? 3 : 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Text(lead.value)
+                        .font(APEXFont.display(compact ? 24 : 32, weight: .heavy))
+                        .foregroundStyle(LinearGradient(colors: [.white, Color(red: 0.82, green: 0.78, blue: 1)],
+                                                        startPoint: .top, endPoint: .bottom))
+                        .shadow(color: APEXColor.violet.opacity(0.8), radius: 12)
+                    Text(lead.caption)
+                        .font(APEXFont.body(compact ? 11 : 13, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if lead.detail != nil || !rest.isEmpty {
+                    Text(quiet(rest, after: lead.detail))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, compact ? 12 : 16)
+            .padding(.vertical, compact ? 9 : 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: compact ? 18 : 24, style: .continuous))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: compact ? 18 : 24, style: .continuous))
+            .environment(\.colorScheme, .dark)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(([lead] + rest).map(\.spoken).joined(separator: ". "))
+            .layoutFrame(compact ? "betweenStrip" : "journeyStrip")
+        }
+    }
+
+    /// The other figures as one line that wraps between figures, a figure's number never parted from its unit.
+    private func quiet(_ figures: [ProgressPhotoEngine.Journey.Figure], after detail: String?) -> AttributedString {
+        var line = AttributedString()
+        func separate() {
+            guard !line.characters.isEmpty else { return }
+            var dot = AttributedString("\u{00A0}\u{00A0}·  ")
+            dot.foregroundColor = .white.opacity(0.35)
+            line += dot
+        }
+        func quietText(_ text: String) -> AttributedString {
+            var part = AttributedString(text)
+            part.font = APEXFont.body(compact ? 10 : 12, weight: .medium)
+            part.foregroundColor = .white.opacity(0.62)
+            return part
+        }
+        if let detail { line += quietText(detail) }
+        for figure in figures {
+            separate()
+            var value = AttributedString(figure.value)
+            value.font = APEXFont.display(compact ? 13 : 15, weight: .bold)
+            value.foregroundColor = .white
+            line += value + quietText(" " + figure.caption)
+            if let detail = figure.detail {
+                separate()
+                line += quietText(detail)
+            }
+        }
+        return line
+    }
+}
+
 private struct ProgressImageCard: View {
     @State private var language = LanguageState.shared
     let image: UIImage
     let title: String
-    let includeStats: Bool
-    let snapshot: RPGSnapshot?
+    let figures: [ProgressPhotoEngine.Journey.Figure]
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -555,36 +654,18 @@ private struct ProgressImageCard: View {
                 }
                 .clipped()
             LinearGradient(colors: [.clear, .black.opacity(0.68)], startPoint: .center, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 10) {
                 Text(language.text(title).uppercased(with: language.language.locale))
                     .font(APEXFont.mono(11))
                     .tracking(1.5)
-                if includeStats, let snapshot {
-                    compactBar("OVERALL", snapshot.overall, APEXColor.violet)
-                    compactBar("HEALTH", snapshot.health, APEXColor.green)
-                    compactBar("JOINTS", snapshot.joint, APEXColor.amber)
-                }
+                    .foregroundStyle(.white)
+                ProgressJourneyStrip(figures: figures)
             }
-            .foregroundStyle(.white)
-            .padding(18)
-            .frame(maxWidth: 230, alignment: .leading)
+            .padding(12)
         }
         .frame(height: 470)
         .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
         .layoutFrame("reviewCard")
-    }
-
-    private func compactBar(_ title: String, _ value: Double, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(language.format("%@  %d", language.text(title), Int(value.rounded()))).font(APEXFont.mono(8))
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.2))
-                    Capsule().fill(color).frame(width: proxy.size.width * min(max(value / 100, 0), 1))
-                }
-            }
-            .frame(height: 5)
-        }
     }
 }
 
@@ -594,43 +675,58 @@ private struct ProgressTimelineRow: View {
     let photo: ProgressPhoto
     let selected: Bool
     let sign: ((ProgressPhoto) async throws -> URL)?
-    let action: () -> Void
+    let open: () -> Void
+    let toggle: () -> Void
     /// The thumbnail's signed link, and when it was signed.
     @State private var thumbnail: (url: URL, signedAt: Date)?
 
     var body: some View {
-        Button(action: action) {
-            GlassCard(radius: 23, padding: 12) {
-                HStack(spacing: 13) {
-                    AsyncImage(url: thumbnail?.url) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
-                        } else {
-                            ZStack {
-                                APEXColor.violet.opacity(0.1)
-                                Image(systemName: "lock.fill").foregroundStyle(APEXColor.violet)
+        GlassCard(radius: 23, padding: 12) {
+            HStack(spacing: 6) {
+                Button(action: open) {
+                    HStack(spacing: 13) {
+                        AsyncImage(url: thumbnail?.url) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            } else {
+                                ZStack {
+                                    APEXColor.violet.opacity(0.1)
+                                    Image(systemName: "lock.fill").foregroundStyle(APEXColor.violet)
+                                }
                             }
                         }
-                    }
-                    .frame(width: 62, height: 76)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .frame(width: 62, height: 76)
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(language.dateKey(photo.localDate))
-                            .font(APEXFont.display(17))
-                        Text("\(language.text(photo.pose.capitalized)) · \(photo.note.isEmpty ? language.text("Private checkpoint") : photo.note)")
-                            .font(APEXFont.body(12, weight: .medium))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                            .lineLimit(2)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(language.dateKey(photo.localDate))
+                                .font(APEXFont.display(17))
+                            Text("\(language.text(photo.pose.capitalized)) · \(photo.note.isEmpty ? language.text("Private checkpoint") : photo.note)")
+                                .font(APEXFont.body(12, weight: .medium))
+                                .foregroundStyle(APEXColor.secondaryInk)
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer()
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("progress-open-\(photo.id.uuidString)")
+
+                Button(action: toggle) {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(selected ? APEXColor.violet : APEXColor.secondaryInk.opacity(0.4))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(language.format("Compare %@", language.dateKey(photo.localDate)))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("progress-select-\(photo.id.uuidString)")
+                .layoutFrame("select \(photo.id)")
             }
         }
-        .buttonStyle(.plain)
         .task(id: photo.thumbnailPath) {
             guard let operation = session.accountOperationLease() else {
                 thumbnail = nil
@@ -661,89 +757,139 @@ private struct ProgressTimelineRow: View {
     }
 }
 
+/// One checkpoint opened large: its date and pose, what it took to get there, and the choice to compare it.
+private struct ProgressPhotoViewer: View {
+    @State private var language = LanguageState.shared
+    let photo: ProgressPhoto
+    let figures: [ProgressPhotoEngine.Journey.Figure]
+    let selected: Bool
+    let toggle: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Spacer()
+                    Button(language.text("Close"), action: onClose)
+                        .font(APEXFont.body(14, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 44)
+                        .background(.white.opacity(0.12), in: Capsule())
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("progress-photo-close")
+                }
+                RemoteProgressImageCard(photo: photo, title: photo.pose.capitalized, figures: figures, compact: false,
+                                        fitsPhoto: true)
+                if !photo.note.isEmpty {
+                    Text(photo.note)
+                        .font(APEXFont.body(14, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button(action: toggle) {
+                    Label(language.text(selected ? "Remove from comparison" : "Add to comparison"),
+                          systemImage: selected ? "checkmark.circle.fill" : "circle")
+                        .font(APEXFont.body(14, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(
+                            selected ? AnyShapeStyle(APEXColor.violet.gradient) : AnyShapeStyle(.white.opacity(0.1)),
+                            in: Capsule()
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("progress-photo-compare")
+            }
+            .padding(18)
+        }
+        .background(Color.black.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .accessibilityIdentifier("progress-photo-viewer")
+    }
+}
+
 private struct RemoteProgressImageCard: View {
     @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
     let photo: ProgressPhoto
     let title: String
-    let includeStats: Bool
-    let snapshot: RPGSnapshot?
+    var figures: [ProgressPhotoEngine.Journey.Figure] = []
     let compact: Bool
+    /// Drawn in the photo's own shape, never wider than a portrait card, rather than at the list's fixed height.
+    var fitsPhoto = false
     @State private var imageURL: URL?
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            AsyncImage(url: imageURL) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFill()
-                } else if phase.error != nil {
-                    ContentUnavailableView("Preview unavailable", systemImage: "photo.badge.exclamationmark")
-                } else {
-                    ZStack {
-                        APEXColor.violet.opacity(0.1)
-                        ProgressView()
-                    }
+        sized
+            .clipShape(RoundedRectangle(cornerRadius: compact ? 24 : 34, style: .continuous))
+            .task(id: photo.storagePath) {
+                guard let operation = session.accountOperationLease() else {
+                    imageURL = nil
+                    return
+                }
+                do {
+                    let url = try await session.signedProgressURL(
+                        for: photo,
+                        thumbnail: false,
+                        operation: operation
+                    )
+                    guard session.accountOperationIsCurrent(operation) else { return }
+                    imageURL = url
+                } catch is CancellationError {
+                    return
+                } catch {
+                    guard session.accountOperationIsCurrent(operation) else { return }
+                    imageURL = nil
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
+    }
 
-            LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .center, endPoint: .bottom)
-
-            VStack(alignment: .leading, spacing: compact ? 4 : 7) {
-                Text(language.text(title).uppercased(with: language.language.locale))
-                    .font(APEXFont.mono(compact ? 8 : 11))
-                    .tracking(1.2)
-                Text(language.dateKey(photo.localDate))
-                    .font(APEXFont.mono(compact ? 7 : 9))
-                    .opacity(0.82)
-                if includeStats, let snapshot {
-                    miniBar("FITNESS", snapshot.overall, APEXColor.violet)
-                    miniBar("HEALTH", snapshot.health, APEXColor.green)
-                    miniBar("JOINTS", snapshot.joint, APEXColor.amber)
-                    miniBar("ENDURANCE", snapshot.endurance, APEXColor.cyan)
-                }
-            }
-            .foregroundStyle(.white)
-            .padding(compact ? 10 : 16)
-            .frame(maxWidth: compact ? 150 : 225, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: compact ? 330 : 470)
-        .clipShape(RoundedRectangle(cornerRadius: compact ? 24 : 34, style: .continuous))
-        .task(id: photo.storagePath) {
-            guard let operation = session.accountOperationLease() else {
-                imageURL = nil
-                return
-            }
-            do {
-                let url = try await session.signedProgressURL(
-                    for: photo,
-                    thumbnail: false,
-                    operation: operation
-                )
-                guard session.accountOperationIsCurrent(operation) else { return }
-                imageURL = url
-            } catch is CancellationError {
-                return
-            } catch {
-                guard session.accountOperationIsCurrent(operation) else { return }
-                imageURL = nil
-            }
+    @ViewBuilder private var sized: some View {
+        if fitsPhoto {
+            card.frame(maxWidth: .infinity)
+                .aspectRatio(min(0.8, ProgressPhotoEngine.comparisonAspectRatio(photo, photo)), contentMode: .fit)
+        } else {
+            card.frame(maxWidth: .infinity).frame(height: compact ? 330 : 470)
         }
     }
 
-    private func miniBar(_ title: String, _ value: Double, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(language.format("%@ %d", language.text(title), Int(value.rounded())))
-                .font(APEXFont.mono(compact ? 6 : 8))
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.22))
-                    Capsule().fill(color).frame(width: proxy.size.width * min(max(value / 100, 0), 1))
+    private var card: some View {
+        ZStack(alignment: compact ? .topLeading : .bottomLeading) {
+            Color.clear.overlay {
+                AsyncImage(url: imageURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else if phase.error != nil {
+                        ContentUnavailableView("Preview unavailable", systemImage: "photo.badge.exclamationmark")
+                    } else {
+                        ZStack {
+                            APEXColor.violet.opacity(0.1)
+                            ProgressView()
+                        }
+                    }
                 }
             }
-            .frame(height: compact ? 3 : 5)
+            .clipped()
+
+            LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .center, endPoint: compact ? .top : .bottom)
+
+            VStack(alignment: .leading, spacing: compact ? 4 : 10) {
+                VStack(alignment: .leading, spacing: compact ? 4 : 7) {
+                    Text(language.text(title).uppercased(with: language.language.locale))
+                        .font(APEXFont.mono(compact ? 8 : 11))
+                        .tracking(1.2)
+                    Text(language.dateKey(photo.localDate))
+                        .font(APEXFont.mono(compact ? 7 : 9))
+                        .opacity(0.82)
+                }
+                .foregroundStyle(.white)
+                .accessibilityElement(children: .combine)
+                if !figures.isEmpty { ProgressJourneyStrip(figures: figures) }
+            }
+            .padding(compact ? 10 : 12)
         }
     }
 }

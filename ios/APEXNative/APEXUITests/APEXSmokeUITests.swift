@@ -582,6 +582,54 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Chest-supported rows"].exists)
     }
 
+    /// A checkpoint on the timeline opens large with what it took to get there. The round control beside it
+    /// still picks it for comparison, without opening it.
+    func testTappingACheckpointOpensItsPhotoAndTheRoundControlStillPicksItToCompare() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-progress-photos")
+        app.launch()
+        let avatar = app.buttons["portal.avatar"]
+        XCTAssertTrue(avatar.waitForExistence(timeout: 5))
+        avatar.tap()
+        let link = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Private Visual Progress")).firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 4))
+        link.tap()
+
+        let latest = "F0F0F0F0-0000-4000-8000-00000000F002", first = "F0F0F0F0-0000-4000-8000-00000000F001"
+        let open = app.buttons["progress-open-" + latest]
+        XCTAssertTrue(scrollUntilVisible(open, in: app), app.debugDescription)
+        capture("Visual progress timeline")
+        open.tap()
+        let viewer = app.descendants(matching: .any)["progress-photo-viewer"]
+        XCTAssertTrue(viewer.waitForExistence(timeout: 4), "tapping a checkpoint did not open its photo")
+        let totals = viewer.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "lifted")).firstMatch
+        XCTAssertTrue(totals.waitForExistence(timeout: 4), "the opened photo shows no totals")
+        capture("Opened checkpoint with its totals")
+        app.buttons["progress-photo-close"].tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 3))
+
+        let pickLatest = app.buttons["progress-select-" + latest]
+        XCTAssertTrue(pickLatest.exists)
+        XCTAssertGreaterThanOrEqual(pickLatest.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(pickLatest.frame.height, 44)
+        XCTAssertTrue(pickLatest.label.hasPrefix("Compare "), pickLatest.label)
+        pickLatest.tap()
+        XCTAssertFalse(viewer.waitForExistence(timeout: 1), "the round control opened the photo instead of picking it")
+        XCTAssertTrue(pickLatest.isSelected)
+        let pickFirst = app.buttons["progress-select-" + first]
+        XCTAssertTrue(scrollUntilVisible(pickFirst, in: app))
+        pickFirst.tap()
+
+        let compare = app.buttons["progress-compare"]
+        XCTAssertTrue(compare.waitForExistence(timeout: 3))
+        let between = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "74 days")).firstMatch
+        XCTAssertTrue(scrollUntilVisible(between, in: app), "the pair does not show what happened between")
+        capture("Pair with what happened between")
+        compare.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["comparison-export"].waitForExistence(timeout: 4))
+        capture("Comparison with what happened between")
+    }
+
     func testAvatarCalibrationControlSitsAboveStatsAndResumesProgress() {
         let app = configuredApp()
         app.launch()

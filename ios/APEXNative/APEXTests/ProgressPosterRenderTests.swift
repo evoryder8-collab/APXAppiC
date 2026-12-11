@@ -27,6 +27,18 @@ final class ProgressPosterRenderTests: XCTestCase {
         }
     }
 
+    /// Every figure a pair can show, the longest German a person sees on the card.
+    private static let between: [ProgressPhotoEngine.Journey.Figure] = [
+        .init(kind: .days, value: "74", caption: "Tage", spoken: "74 Tage"),
+        .init(kind: .moved, value: "212,4\u{00A0}t", caption: "gehoben", spoken: "212,4 Tonnen gehoben"),
+        .init(kind: .strength, value: "+52\u{00A0}kg", caption: "über 9 Übungen",
+              detail: "Am meisten: Bulgarische Kniebeuge mit Kurzhanteln +12,5\u{00A0}kg", spoken: "+52 Kilogramm über 9 Übungen"),
+        .init(kind: .distance, value: "86,2\u{00A0}km", caption: "zurückgelegt", spoken: "86,2 Kilometer zurückgelegt"),
+        .init(kind: .sets, value: "1.240", caption: "Sätze", spoken: "1.240 Sätze"),
+        .init(kind: .reps, value: "9.870", caption: "Wdh", spoken: "9.870 Wdh"),
+        .init(kind: .water, value: "310\u{00A0}L", caption: "Wasser", spoken: "310 Liter Wasser"),
+    ]
+
     private func input(detailed: Bool) -> ProgressPosterRenderer.Input {
         ProgressPosterRenderer.Input(
             before: swatch([.systemTeal, .black]),
@@ -40,11 +52,7 @@ final class ProgressPosterRenderTests: XCTestCase {
             content: ProgressComparison.posterContent(detailed ? .detailed : .minimal),
             torsoLayout: false,
             athleteName: "Constantine",
-            daysApart: 107,
-            workouts: 42,
-            averageLoadDeltaKG: 7.5,
-            matchedExercises: 6,
-            loadedSets: 148,
+            figures: Self.between,
             beforeWeightKG: 74.4,
             afterWeightKG: 71.0
         )
@@ -68,6 +76,44 @@ final class ProgressPosterRenderTests: XCTestCase {
             try? FileManager.default.removeItem(at: out)
             try data.write(to: out)
         }
+    }
+
+    /// The rows of one column of the card where two renders differ.
+    private func differingRows(_ a: UIImage, _ b: UIImage, column: Int) throws -> [Int] {
+        let first = try XCTUnwrap(a.cgImage), second = try XCTUnwrap(b.cgImage)
+        let left = try XCTUnwrap(CFDataGetBytePtr(try XCTUnwrap(first.dataProvider?.data)))
+        let right = try XCTUnwrap(CFDataGetBytePtr(try XCTUnwrap(second.dataProvider?.data)))
+        return (0..<first.height).filter { row in
+            let offset = row * first.bytesPerRow + column * (first.bitsPerPixel / 8)
+            return (0..<3).contains { left[offset + $0] != right[offset + $0] }
+        }
+    }
+
+    /// What happened between the photos sits low on the card, below the middle of the body and clear of
+    /// the body-weight line, however many figures it holds.
+    func testTheFiguresBetweenThePhotosSitLowOnTheCard() throws {
+        var everything = input(detailed: true)
+        everything.beforeWeightKG = nil
+        everything.afterWeightKG = nil
+        var nothing = everything
+        nothing.figures = []
+        var daysOnly = everything
+        daysOnly.figures = [Self.between[0]]
+        let full = ProgressPosterRenderer.render(everything), empty = ProgressPosterRenderer.render(nothing)
+
+        /* Down the panel's left edge and down the right-hand column of figures. */
+        for column in [70, 760] {
+            let rows = try differingRows(full, empty, column: column)
+            let top = try XCTUnwrap(rows.min(), "no figures were drawn in column \(column)")
+            XCTAssertGreaterThan(top, 1350 / 2, "the figures reach up over the middle of the photos")
+            XCTAssertLessThan(try XCTUnwrap(rows.max()), 1210, "the figures run into the body-weight line")
+        }
+        XCTAssertFalse(try differingRows(ProgressPosterRenderer.render(daysOnly), empty, column: 70).isEmpty,
+                       "the days alone still make a panel")
+        let url = try XCTUnwrap(ProgressPosterRenderer.write(full))
+        let out = URL(fileURLWithPath: "/tmp/apex-poster-journey.png")
+        try? FileManager.default.removeItem(at: out)
+        try FileManager.default.copyItem(at: url, to: out)
     }
 
     /// Minimal must not leak the stats it exists to withhold.

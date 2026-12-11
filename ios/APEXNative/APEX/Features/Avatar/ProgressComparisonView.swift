@@ -51,6 +51,15 @@ struct ProgressComparisonView: View {
             .filter { $0.date >= from && $0.date <= to }.count
     }
 
+    /// What happened between the two photos: each total at the later one minus the earlier one's.
+    private func between(days: Int?) -> [ProgressPhotoEngine.Journey.Figure] {
+        guard let ownerID = session.accountOperationLease()?.ownerID,
+              before.userID == ownerID, after.userID == ownerID else { return [] }
+        let journey = { ProgressPhotoEngine.journey(ownerID: ownerID, through: $0, data: session.data) }
+        return (journey(max(before.localDate, after.localDate)) - journey(min(before.localDate, after.localDate)))
+            .figures(session.progressUnits, language: language, days: days)
+    }
+
     private var exportMode: ProgressComparison.ExportMode {
         ProgressComparison.resolveExportMode(session.data.settings?.addons["comparison_export_mode"])
     }
@@ -60,6 +69,8 @@ struct ProgressComparisonView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 pair
+                /* Under the panels rather than on them: they are small here, and dragged to inspect the body. */
+                if includeStats { ProgressJourneyStrip(figures: between(days: nil), compact: true) }
                 controls
                 exportCard
             }
@@ -371,12 +382,6 @@ struct ProgressComparisonView: View {
               before.userID == operation.ownerID,
               after.userID == operation.ownerID else { return }
         isExporting = true
-        let strength = ProgressComparison.strength(
-            sessions: session.data.workoutSessions.filter { $0.userID == operation.ownerID },
-            logs: session.data.workoutLogs.filter { $0.userID == operation.ownerID },
-            firstDate: before.localDate,
-            secondDate: after.localDate
-        )
         let bothTorso = ProgressPhotoEngine.framingMode(before) == .torso
             && ProgressPhotoEngine.framingMode(after) == .torso
         let input = ProgressPosterRenderer.Input(
@@ -395,11 +400,7 @@ struct ProgressComparisonView: View {
             athleteName: session.profile.flatMap {
                 $0.userID == operation.ownerID ? $0.displayName : nil
             } ?? "",
-            daysApart: daysApart,
-            workouts: workoutsBetween,
-            averageLoadDeltaKG: strength.averageLoadDeltaKG,
-            matchedExercises: strength.matchedExercises,
-            loadedSets: strength.loadedSets,
+            figures: between(days: daysApart),
             beforeWeightKG: before.weightKG,
             afterWeightKG: after.weightKG
         )

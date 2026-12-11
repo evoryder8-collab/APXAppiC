@@ -104,6 +104,191 @@ final class ProgressDepthTests: XCTestCase {
     /// person. Its answer is therefore in the upright picture, and has to be
     /// turned back before it is used to read the depth map, which is not
     /// turned. Read unturned, the pill reports the wall beside the person.
+    // MARK: What it took to get to a photo
+
+    private let journeyOwner = UUID(uuidString: "5A5A5A5A-0000-4000-8000-00000000A001")!
+
+    private func receipt(_ date: String, finished: String = "T11:00:00Z", programDay: UUID = UUID()) -> WorkoutSession {
+        WorkoutSession(id: UUID(), userID: journeyOwner, date: date, programDayID: programDay, isLite: false, isDeload: false,
+                       isEventRecovery: false, completed: true, qualityScore: 1, startedAt: date + "T10:00:00Z",
+                       completedAt: date + finished, notes: "")
+    }
+
+    private func set(_ session: WorkoutSession, _ name: String, kg: Double, reps: Int, skipped: Bool = false) -> WorkoutLog {
+        WorkoutLog(id: UUID(), userID: journeyOwner, sessionID: session.id, exerciseID: nil, exerciseName: name, setNumber: 1,
+                   weightKG: kg, reps: reps, rir: nil, durationSeconds: nil, skipped: skipped, overrideFlag: false,
+                   createdAt: session.date + "T10:15:00Z")
+    }
+
+    private func water(_ date: String, litres: Double) -> DailyLog {
+        DailyLog(id: UUID(), userID: journeyOwner, date: date, kcal: nil, proteinG: nil, fatG: nil, carbsG: nil, waterL: litres,
+                 estimatedTDEE: nil, computedPAL: nil, activityMode: "quick", weightKG: nil)
+    }
+
+    /// Squat 60 → 100 → 80, bench 40 → 65, row 30 → 50, and a deadlift done once.
+    private func journeyData() -> DashboardData {
+        var data = DashboardData.empty
+        let first = receipt("2026-09-01"), second = receipt("2026-09-15"), third = receipt("2026-09-29")
+        data.workoutSessions = [first, second, third]
+        data.workoutLogs = [
+            set(first, "Squat", kg: 60, reps: 5), set(first, "Bench press", kg: 40, reps: 5), set(first, "Barbell row", kg: 30, reps: 8),
+            set(second, "Squat", kg: 100, reps: 5), set(second, "Bench press", kg: 65, reps: 5),
+            set(second, "Barbell row", kg: 50, reps: 8), set(second, "Deadlift", kg: 120, reps: 5),
+            set(third, "Squat", kg: 80, reps: 5),
+        ]
+        data.dailyLogs = [water("2026-09-01", litres: 2.5), water("2026-09-20", litres: 3)]
+        data.hydrationEvents = [HydrationEvent(
+            id: UUID(), userID: journeyOwner, clientIdempotencyKey: "iphone:journey-1", localDate: "2026-09-15",
+            occurredAt: "2026-09-15T08:00:00Z", amountML: 500, kind: .water, paletteToken: "aqua", iconToken: "drop.fill",
+            source: .iPhone, healthKitSampleID: nil, createdAt: "2026-09-15T08:00:00Z", updatedAt: "2026-09-15T08:00:00Z")]
+        return data
+    }
+
+    func testTotalsUpToAPhotoLeaveOutWorkLoggedAfterIt() {
+        let data = journeyData()
+        let early = ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-14", data: data)
+        XCTAssertEqual(early.movedKG, 60 * 5 + 40 * 5 + 30 * 8, "only the first workout was done by then")
+        XCTAssertEqual(early.sets, 3)
+        XCTAssertEqual(early.reps, 18)
+        XCTAssertEqual(early.waterML, 2_500)
+        XCTAssertEqual(early.strengthAddedKG, 0)
+
+        let late = ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-29", data: data)
+        XCTAssertEqual(late.movedKG, 740 + 500 + 325 + 400 + 600 + 400)
+        XCTAssertEqual(late.sets, 8)
+        XCTAssertEqual(late.waterML, 2_500 + 500 + 3_000)
+
+        XCTAssertEqual(ProgressPhotoEngine.journey(ownerID: UUID(), through: "2026-09-29", data: data), .init(),
+                       "another person's work is never theirs")
+    }
+
+    func testAReplayedWorkoutCountsOnceAndASkippedSetNotAtAll() {
+        var data = DashboardData.empty
+        let day = UUID()
+        let done = receipt("2026-09-01", programDay: day)
+        // An older client replayed the finished draft: the same performance again under a new id.
+        let replay = receipt("2026-09-01", finished: "T11:05:00Z", programDay: day)
+        data.workoutSessions = [done, replay]
+        data.workoutLogs = [
+            set(done, "Squat", kg: 60, reps: 5), set(done, "Squat", kg: 60, reps: 5, skipped: true),
+            set(replay, "Squat", kg: 60, reps: 5),
+        ]
+        let journey = ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-01", data: data)
+        XCTAssertEqual(journey.movedKG, 300)
+        XCTAssertEqual(journey.sets, 1)
+        XCTAssertEqual(journey.reps, 5)
+    }
+
+    func testARunTheWatchAlsoRecordedAddsItsDistanceOnce() {
+        var data = DashboardData.empty
+        let run = OrbitRunRecord(
+            id: UUID(), userID: journeyOwner, clientIdempotencyKey: "run-journey", localDate: "2026-09-11",
+            startedAt: "2026-09-11T12:00:00Z", endedAt: "2026-09-11T12:40:00Z", mission: "easy_run", routeID: nil,
+            campaignSessionID: nil, shoeID: nil, samples: [], pauses: [], manualLapsM: [],
+            metrics: ["distance_m": .number(5_000), "moving_s": .number(2_400)], checkIn: [:],
+            nutritionAdjustmentAppliedAt: nil, status: "completed", createdAt: "", updatedAt: "")
+        data.orbitRuns = [run]
+        data.importedActivities = [
+            ImportedActivity(id: APEXStableID.orbitStandInID(runID: run.id, userID: journeyOwner), userID: journeyOwner,
+                             date: run.localDate, kind: "endurance", activity: "APEX Orbit: easy run", durationMinutes: 40,
+                             source: "APEX Orbit"),
+            ImportedActivity(id: UUID(), userID: journeyOwner, date: run.localDate, kind: "endurance", activity: "Running",
+                             durationMinutes: 40, source: "Apple Watch", healthKitWorkoutID: UUID(),
+                             startedAt: "2026-09-11T12:00:30Z", endedAt: "2026-09-11T12:40:00Z",
+                             workoutNameKey: "health.workout.outdoor_run", distanceKM: 5,
+                             sourceBundleIdentifier: "com.apple.health"),
+        ]
+        XCTAssertEqual(ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-30", data: data).distanceKM,
+                       5, accuracy: 0.001)
+        XCTAssertEqual(ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-10", data: data).distanceKM, 0)
+    }
+
+    func testStrengthAddedIsEachLiftsBestOverItsFirstAndNeverFalls() throws {
+        let data = journeyData()
+        let journey = ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-29", data: data)
+        XCTAssertEqual(journey.strengthAddedKG, 85, "squat +40, bench +25, row +20; the squat's lower last load takes nothing back")
+        XCTAssertEqual(journey.liftsGained, 3, "a deadlift done once adds nothing")
+        let biggest = try XCTUnwrap(journey.biggestGain)
+        XCTAssertEqual(biggest.name, "Squat")
+        XCTAssertEqual(biggest.kg, 40)
+
+        // Each lift's figure is the strength panel's Best working load minus its First load.
+        for lift in StrengthProgress.exerciseHistory(ownerID: journeyOwner, sessions: data.workoutSessions, logs: data.workoutLogs) {
+            let expected = ["Squat": 40.0, "Bench press": 25, "Barbell row": 20, "Deadlift": 0][lift.name]
+            XCTAssertEqual(journey.gains[lift.key]?.kg, try XCTUnwrap(expected, lift.name), lift.name)
+        }
+    }
+
+    func testEachComparedDifferenceIsTheLaterTotalMinusTheEarlier() {
+        let data = journeyData()
+        let earlier = ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-01", data: data)
+        let later = ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-29", data: data)
+        let between = later - earlier
+        XCTAssertEqual(between.movedKG, 2_225)
+        XCTAssertEqual(between.sets, 5)
+        XCTAssertEqual(between.reps, 28)
+        XCTAssertEqual(between.waterML, 3_500)
+        XCTAssertEqual(between.strengthAddedKG, 85)
+        XCTAssertEqual(between.liftsGained, 3)
+        XCTAssertEqual(between.biggestGain?.name, "Squat")
+        for (key, gain) in later.gains {
+            XCTAssertEqual(between.gains[key]?.kg, gain.kg - (earlier.gains[key]?.kg ?? 0), gain.name)
+        }
+    }
+
+    func testAZeroTotalIsHidden() {
+        let language = LanguageState.shared
+        let previous = language.language
+        language.language = .english
+        defer { language.language = previous }
+        XCTAssertEqual(ProgressPhotoEngine.Journey().figures(.init(), language: language), [])
+        var onlyHolds = ProgressPhotoEngine.Journey()
+        onlyHolds.sets = 3
+        XCTAssertEqual(onlyHolds.figures(.init(), language: language).map(\.kind), [.sets],
+                       "timed holds are sets without reps, and nothing else was done")
+        XCTAssertEqual(ProgressPhotoEngine.Journey().figures(.init(), language: language, days: 0), [])
+        XCTAssertEqual(ProgressPhotoEngine.Journey().figures(.init(), language: language, days: 74).map(\.value),
+                       ["74"])
+    }
+
+    func testPoundsAndMilesWhenThePersonUsesThemAndTonnesFromAThousandKilograms() throws {
+        let language = LanguageState.shared
+        let previous = language.language
+        language.language = .english
+        defer { language.language = previous }
+        let nbsp = "\u{00A0}"
+        func value(_ journey: ProgressPhotoEngine.Journey, _ kind: ProgressPhotoEngine.Journey.Figure.Kind,
+                   _ units: ProgressPhotoEngine.Journey.Units = .init()) -> String? {
+            journey.figures(units, language: language).first { $0.kind == kind }?.value
+        }
+        var journey = ProgressPhotoEngine.Journey()
+        journey.movedKG = 999
+        XCTAssertEqual(value(journey, .moved), "999" + nbsp + "kg")
+        journey.movedKG = 1_000
+        XCTAssertEqual(value(journey, .moved), "1" + nbsp + "t")
+        journey.movedKG = 12_440
+        XCTAssertEqual(value(journey, .moved), "12.4" + nbsp + "t")
+        journey.movedKG = 212_300
+        XCTAssertEqual(value(journey, .moved), "212" + nbsp + "t")
+
+        journey.distanceKM = 16.0934
+        journey.waterML = 3_785
+        journey.gains = ["squat": .init(name: "Squat", kg: 40), "bench": .init(name: "Bench press", kg: 20)]
+        XCTAssertEqual(value(journey, .distance), "16.1" + nbsp + "km")
+        XCTAssertEqual(value(journey, .water), "3.8" + nbsp + "L")
+        XCTAssertEqual(value(journey, .strength), "+60" + nbsp + "kg")
+
+        let imperial = ProgressPhotoEngine.Journey.Units(weight: .pounds, miles: true, gallons: true)
+        XCTAssertEqual(value(journey, .moved, imperial), "468,041" + nbsp + "lb")
+        XCTAssertEqual(value(journey, .distance, imperial), "10" + nbsp + "mi")
+        XCTAssertEqual(value(journey, .water, imperial), "1" + nbsp + "gal")
+        XCTAssertEqual(value(journey, .strength, imperial), "+132" + nbsp + "lb")
+        let strength = try XCTUnwrap(journey.figures(imperial, language: language).first { $0.kind == .strength })
+        XCTAssertEqual(strength.caption, "across 2 lifts")
+        XCTAssertEqual(strength.detail, "Biggest: Squat +88" + nbsp + "lb")
+        XCTAssertFalse(strength.spoken.isEmpty)
+    }
+
     func testDistanceIsReadFromThePersonNotTheWallBesideThem() throws {
         let width = 64, height = 48
         var buffer: CVPixelBuffer?
