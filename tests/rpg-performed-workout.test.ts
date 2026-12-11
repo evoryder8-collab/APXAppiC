@@ -3,7 +3,7 @@ import test, { mock } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { equalStartingPoints, saveRemoteStartingPoints } from '../src/lib/avatarStartingPoints.ts'
 import { avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, observedDomainScores, publishableSnapshots, reconcileRulesDay, saveRemoteRulesDay } from '../src/lib/rpg.ts'
-import { coreCredit, performedWorkoutTypes } from '../src/lib/performedWorkoutAttribution.ts'
+import { coreCredit, performedWorkoutTypes, type CoreCredit } from '../src/lib/performedWorkoutAttribution.ts'
 import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
 import movementTiming from '../ios/APEXNative/APEX/Resources/movement-timing.json' with { type: 'json' }
 import { createHash } from 'node:crypto'
@@ -551,13 +551,47 @@ test('each movement gets the Core credit a trainer would give it', () => {
   const expected = {
     push_up: 'indirect', incline_push_up: 'indirect', knee_push_up: 'indirect', diamond_push_up: 'indirect',
     pike_push_up: 'indirect', barbell_back_squat: 'indirect', goblet_squat: 'indirect', barbell_overhead_press: 'indirect',
-    farmers_carry: 'indirect', kettlebell_swing: 'indirect', barbell_row: 'indirect', pull_up: 'indirect', chin_up: 'indirect',
-    plank: 'direct', conventional_deadlift: 'direct', renegade_row: 'direct',
+    kettlebell_swing: 'indirect', barbell_row: 'indirect', pull_up: 'indirect', chin_up: 'indirect',
+    plank: 'direct', conventional_deadlift: 'direct', renegade_row: 'direct', farmers_carry: 'direct',
     leg_extension: 'none', seated_leg_curl: 'none', machine_chest_press: 'none', dumbbell_bench_press: 'none',
     chest_supported_row: 'none', preacher_curl_machine: 'none',
   }
   assert.deepEqual(Object.fromEntries(Object.keys(expected).map(id => [id, coreCredit(id)])), expected)
 })
+
+/* One movement done with another implement gets the same Core credit (twins of FitnessBrainParityTests). */
+const coreFamilies: Array<[string, CoreCredit, string[]]> = [
+  ['every loaded carry is direct', 'direct', ['farmers_carry', 'kettlebell_farmers_walk', 'farmers_walk_with_trap_bar',
+    'suitcase_carry', 'yoke_walk', 'bottoms_up_carry', 'kettlebell_bottoms_up_carry', 'waiter_walk', 'overhead_carry', 'kettlebell_overhead_carry']],
+  ['every renegade row holds a plank on one arm, so it is direct', 'direct',
+    ['renegade_row', 'kettlebell_renegade_row', 'dumbbell_renegade_row_with_push_up', 'kettlebell_push_up_to_row']],
+  ['both Copenhagen planks are direct', 'direct', ['copenhagen_plank', 'copenhagen_side_plank_long_lever']],
+  ['glute bridges and hip thrusts are done with the back supported, so they give none', 'none', ['glute_bridge',
+    'barbell_glute_bridge', 'single_leg_glute_bridge', 'hip_thrust_barbell', 'barbell_hip_thrust_single_leg', 'hip_thrust_dumbbell',
+    'b_stance_hip_thrust', 'hip_thrust_bodyweight', 'single_leg_hip_thrust_bodyweight', 'frog_pump', 'machine_hip_thrust', 'hip_thrust_smith']],
+  ['the cable pull-through is a standing hinge, so it still counts in part', 'indirect', ['cable_pull_through']],
+  ['a leg curl with the hips held up counts in part', 'indirect',
+    ['sliding_leg_curl', 'hamstring_walkout', 'glute_ham_walkout', 'nordic_curl', 'nordic_eccentric']],
+  ['a Smith machine squat loads the trunk as a barbell squat does', 'indirect',
+    ['smith_machine_squat', 'smith_machine_back_squat', 'smith_split_squat', 'barbell_back_squat', 'split_squat']],
+  ['Smith machine presses and the Smith hip thrust give none', 'none',
+    ['smith_machine_bench_press', 'smith_machine_incline_bench_press', 'incline_smith_press', 'smith_machine_shoulder_press', 'hip_thrust_smith']],
+  ['both bench dips give none', 'none', ['bench_dip_feet_on_floor', 'bench_dip_feet_elevated']],
+  ['isolation work standing at a cable gives none', 'none', ['cable_fly', 'cable_cross_over_high_to_low',
+    'cable_cross_over_low_to_high', 'standing_cable_fly', 'cable_lateral_raise', 'cable_kickback', 'cable_hip_flexion']],
+  ['a straight-arm pulldown counts in part with a cable or a band', 'indirect', ['straight_arm_pulldown', 'band_straight_arm_pulldown']],
+  ['every lat pulldown is done seated or kneeling, so it gives none', 'none',
+    ['lat_pulldown', 'band_lat_pulldown', 'lat_pulldown_single_arm', 'towel_door_pulldown']],
+  ['every good morning is direct', 'direct', ['good_morning', 'band_good_morning', 'kettlebell_good_morning']],
+  ['a suitcase deadlift is direct with a dumbbell or a kettlebell', 'direct', ['suitcase_deadlift', 'kettlebell_suitcase_deadlift']],
+  ['a lunge with a twist is direct with a mace or a kettlebell', 'direct', ['steel_mace_rotational_lunge', 'kettlebell_lunge_with_rotation']],
+]
+for (const [family, credit, ids] of coreFamilies) {
+  test(family, () => {
+    assert.deepEqual(ids.filter(id => !MOVEMENTS.some(movement => movement.id === id)), [], 'every name is in the catalogue')
+    assert.deepEqual(Object.fromEntries(ids.map(id => [id, coreCredit(id)])), Object.fromEntries(ids.map(id => [id, credit])))
+  })
+}
 
 test('every strength movement gets exactly one Core credit, and the iPhone catalogue carries the same', () => {
   const counts: Record<string, number> = {}
@@ -565,7 +599,7 @@ test('every strength movement gets exactly one Core credit, and the iPhone catal
     if (!['resistance_dynamic', 'resistance_isometric', 'plyometric'].includes(movement.entityType)) continue
     counts[coreCredit(movement.id)] = (counts[coreCredit(movement.id)] ?? 0) + 1
   }
-  assert.deepEqual(counts, { direct: 92, indirect: 207, none: 116 })
+  assert.deepEqual(counts, { direct: 103, indirect: 182, none: 130 })
   const bundled = Object.fromEntries(movementTiming.movements.map(row => [row.id, (row as { core_credit?: string }).core_credit]))
   assert.deepEqual(bundled, Object.fromEntries([...MOVEMENTS, ...CARDIO_MODALITIES].map(row => [row.id, coreCredit(row.id)])),
     'stale: run node --experimental-strip-types ios/APEXNative/Tools/generate-movement-timing.mts')

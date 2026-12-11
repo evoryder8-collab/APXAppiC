@@ -570,13 +570,49 @@ final class FitnessBrainParityTests: XCTestCase {
         let expected: [String: MovementTiming.CoreCredit] = [
             "push_up": .indirect, "incline_push_up": .indirect, "knee_push_up": .indirect, "diamond_push_up": .indirect,
             "pike_push_up": .indirect, "barbell_back_squat": .indirect, "goblet_squat": .indirect,
-            "barbell_overhead_press": .indirect, "farmers_carry": .indirect, "kettlebell_swing": .indirect,
+            "barbell_overhead_press": .indirect, "kettlebell_swing": .indirect,
             "barbell_row": .indirect, "pull_up": .indirect, "chin_up": .indirect,
-            "plank": .direct, "conventional_deadlift": .direct, "renegade_row": .direct,
+            "plank": .direct, "conventional_deadlift": .direct, "renegade_row": .direct, "farmers_carry": .direct,
             "leg_extension": .none, "seated_leg_curl": .none, "machine_chest_press": .none,
             "dumbbell_bench_press": .none, "chest_supported_row": .none, "preacher_curl_machine": .none,
         ]
         XCTAssertEqual(Dictionary(uniqueKeysWithValues: expected.keys.map { ($0, MovementTiming.coreCredit(of: $0)) }), expected)
+    }
+
+    /// Twins of the website's family table: one movement done with another implement gets the same Core credit.
+    func testOneMovementWithAnotherImplementGetsTheSameCoreCredit() {
+        let families: [(String, MovementTiming.CoreCredit, [String])] = [
+            ("every loaded carry", .direct, ["farmers_carry", "kettlebell_farmers_walk", "farmers_walk_with_trap_bar",
+                "suitcase_carry", "yoke_walk", "bottoms_up_carry", "kettlebell_bottoms_up_carry", "waiter_walk", "overhead_carry",
+                "kettlebell_overhead_carry"]),
+            ("renegade rows", .direct, ["renegade_row", "kettlebell_renegade_row", "dumbbell_renegade_row_with_push_up",
+                "kettlebell_push_up_to_row"]),
+            ("Copenhagen planks", .direct, ["copenhagen_plank", "copenhagen_side_plank_long_lever"]),
+            ("glute bridges and hip thrusts", .none, ["glute_bridge", "barbell_glute_bridge", "single_leg_glute_bridge",
+                "hip_thrust_barbell", "barbell_hip_thrust_single_leg", "hip_thrust_dumbbell", "b_stance_hip_thrust",
+                "hip_thrust_bodyweight", "single_leg_hip_thrust_bodyweight", "frog_pump", "machine_hip_thrust", "hip_thrust_smith"]),
+            ("the standing pull-through", .indirect, ["cable_pull_through"]),
+            ("leg curls with the hips held up", .indirect, ["sliding_leg_curl", "hamstring_walkout", "glute_ham_walkout",
+                "nordic_curl", "nordic_eccentric"]),
+            ("Smith machine squats", .indirect, ["smith_machine_squat", "smith_machine_back_squat", "smith_split_squat",
+                "barbell_back_squat", "split_squat"]),
+            ("Smith machine presses and hip thrust", .none, ["smith_machine_bench_press", "smith_machine_incline_bench_press",
+                "incline_smith_press", "smith_machine_shoulder_press", "hip_thrust_smith"]),
+            ("bench dips", .none, ["bench_dip_feet_on_floor", "bench_dip_feet_elevated"]),
+            ("isolation at a cable", .none, ["cable_fly", "cable_cross_over_high_to_low", "cable_cross_over_low_to_high",
+                "standing_cable_fly", "cable_lateral_raise", "cable_kickback", "cable_hip_flexion"]),
+            ("straight-arm pulldowns", .indirect, ["straight_arm_pulldown", "band_straight_arm_pulldown"]),
+            ("lat pulldowns", .none, ["lat_pulldown", "band_lat_pulldown", "lat_pulldown_single_arm", "towel_door_pulldown"]),
+            ("good mornings", .direct, ["good_morning", "band_good_morning", "kettlebell_good_morning"]),
+            ("suitcase deadlifts", .direct, ["suitcase_deadlift", "kettlebell_suitcase_deadlift"]),
+            ("lunges with a twist", .direct, ["steel_mace_rotational_lunge", "kettlebell_lunge_with_rotation"]),
+        ]
+        let catalogued = Set(MovementTiming.cataloguedMovements.map(\.id))
+        for (family, credit, ids) in families {
+            XCTAssertEqual(ids.filter { !catalogued.contains($0) }, [], "\(family): every name is in the catalogue")
+            XCTAssertEqual(Dictionary(uniqueKeysWithValues: ids.map { ($0, MovementTiming.coreCredit(of: $0)) }),
+                           Dictionary(uniqueKeysWithValues: ids.map { ($0, credit) }), family)
+        }
     }
 
     /// The website checks that this catalogue carries its answer for every movement; both pin the same counts.
@@ -585,7 +621,7 @@ final class FitnessBrainParityTests: XCTestCase {
             ["resistance_dynamic", "resistance_isometric", "plyometric"].contains($0.entityType)
         }
         let counts = Dictionary(grouping: strength) { MovementTiming.coreCredit(of: $0.id) }.mapValues(\.count)
-        XCTAssertEqual(counts, [.direct: 92, .indirect: 207, .none: 116])
+        XCTAssertEqual(counts, [.direct: 103, .indirect: 182, .none: 130])
     }
 
     // MARK: - Health follows the weekly habit (twins of rpg-performed-workout.test.ts)

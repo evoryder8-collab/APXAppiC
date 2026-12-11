@@ -16988,10 +16988,10 @@
      "joint": 45.2,
      "flexibility": 28.5,
      "endurance": 31.6,
-     "strength": 50.5,
+     "strength": 50.7,
      "strength_upper": 59.6,
      "strength_lower": 44.2,
-     "strength_core": 47.7
+     "strength_core": 48.2
     },
     "sampled_snapshots": [
      {
@@ -17054,29 +17054,29 @@
       "id": "snap-2026-06-29",
       "user_id": "9a0fffbc-bb02-40ac-834a-d4e339b32574",
       "date": "2026-06-29",
-      "overall": 43.8,
+      "overall": 43.9,
       "health": 49.5,
       "joint": 47.3,
       "flexibility": 29.2,
       "endurance": 33,
-      "strength": 53.9,
+      "strength": 54.1,
       "strength_upper": 63.7,
       "strength_lower": 47.6,
-      "strength_core": 50.3
+      "strength_core": 50.9
      },
      {
       "id": "snap-2026-07-06",
       "user_id": "9a0fffbc-bb02-40ac-834a-d4e339b32574",
       "date": "2026-07-06",
-      "overall": 42.3,
+      "overall": 42.4,
       "health": 47.6,
       "joint": 45.9,
       "flexibility": 28.7,
       "endurance": 32,
-      "strength": 51.6,
+      "strength": 51.8,
       "strength_upper": 61,
       "strength_lower": 45.3,
-      "strength_core": 48.6
+      "strength_core": 49.1
      }
     ],
     "synergies": []

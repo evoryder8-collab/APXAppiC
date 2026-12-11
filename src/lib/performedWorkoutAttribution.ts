@@ -19,17 +19,33 @@ const corrections: Record<string, { muscles?: string[]; core?: CoreCredit }> = {
   // shortcut: the catalogue lists German Hang under "hips" only; it loads the shoulders, chest and biceps in
   // extension. Correct its muscles in tools/exercise_enrichment.py when the movement library is next regenerated.
   german_hang: { muscles: ['front_delts', 'chest', 'biceps'] },
-  // shortcut: the catalogue leaves out the bench, or the floor, these three are done lying on. Add it in
-  // tools/exercise_enrichment.py when the movement library is next regenerated, and drop these.
+  // shortcut: the catalogue leaves out the bench, or the floor, these are done on: lying for the rows and the
+  // pullover, hands behind on a bench for the dips. Add it in tools/exercise_enrichment.py when the movement
+  // library is next regenerated, and drop these.
   kettlebell_chest_supported_row: { core: 'none' },
   prone_floor_row: { core: 'none' },
   dumbbell_pullover_to_press: { core: 'none' },
+  bench_dip_feet_on_floor: { core: 'none' },
+  bench_dip_feet_elevated: { core: 'none' },
   // shortcut: hands on a kettlebell read as a free-weight press done lying down; it is a push-up. Drop this
   // when the catalogue records the floor position.
   kettlebell_crush_grip_push_up: { core: 'indirect' },
-  // shortcut: the catalogue files the Nordic curl as leg isolation with no trunk muscle; the body is held
-  // straight as in the Nordic eccentric. Correct its stabilisers in tools/exercise_enrichment.py.
-  nordic_curl: { core: 'indirect' },
+  // shortcut: the catalogue files these cable flies as presses with the trunk as a stabiliser, and Cable Fly as
+  // isolation. Refile them as isolation_upper in tools/exercise_enrichment.py, and drop these.
+  cable_cross_over_high_to_low: { core: 'none' },
+  cable_cross_over_low_to_high: { core: 'none' },
+  standing_cable_fly: { core: 'none' },
+  // shortcut: the catalogue gives these the muscles of a plain row, plank, hinge or lunge, where their twin with
+  // another implement lists the trunk as a prime mover (Renegade Row, Copenhagen Side Plank, Good Morning,
+  // Suitcase Deadlift, Steel Mace Rotational Lunge). Correct their muscles in tools/exercise_enrichment.py.
+  kettlebell_renegade_row: { core: 'direct' },
+  dumbbell_renegade_row_with_push_up: { core: 'direct' },
+  kettlebell_push_up_to_row: { core: 'direct' },
+  copenhagen_plank: { core: 'direct' },
+  band_good_morning: { core: 'direct' },
+  kettlebell_good_morning: { core: 'direct' },
+  kettlebell_suitcase_deadlift: { core: 'direct' },
+  kettlebell_lunge_with_rotation: { core: 'direct' },
 }
 const coreTypes = new Set(['resistance_dynamic', 'resistance_isometric', 'plyometric', 'skill_drill'])
 const hangingKit = new Set(['pull_up_bar', 'rings', 'rope', 'dip_bars'])
@@ -38,25 +54,40 @@ const pressesAndPulls = new Set(['horizontal_push', 'vertical_push', 'horizontal
 const isolationPatterns = new Set(['isolation_upper', 'isolation_lower', 'calf'])
 
 /**
- * Direct: a trunk muscle is a prime mover. Indirect: the trunk holds the body or the load steady and
- * nothing does that job for it. None: a machine, a bench or the floor holds the body, or an isolation
- * movement leaves the trunk at rest. Read from the catalogue's own fields; pattern and equipment
- * cover the movements that list no trunk muscle.
+ * Direct: a trunk muscle is a prime mover, or a load is carried. Indirect: the trunk holds the body or
+ * the load steady and nothing does that job for it. None: a machine, a bench or the floor holds the body,
+ * or an isolation movement leaves the trunk at rest. Read from the catalogue's own fields; pattern and
+ * equipment cover the movements that list no trunk muscle. One movement done with another implement
+ * gets the same answer.
  */
 export function coreCredit(movementID: string): CoreCredit {
   const movement = movements.get(movementID)
   if (!movement || !coreTypes.has(movement.entityType)) return 'none'
   const fix = corrections[movement.id]
+  // A loaded carry is trunk work whatever is carried.
+  if (movement.pattern === 'carry') return 'direct'
   if ([...movement.primaryMuscles, ...(fix?.muscles ?? [])].some((muscle) => trunkMuscles.has(muscle))) return 'direct'
   if (fix?.core) return fix.core
   const kit = [...movement.equipment, ...movement.equipmentAnyOf.flat()]
+  const isolation = isolationPatterns.has(movement.pattern)
+  // The Smith machine guides the bar, but in a squat or a lunge the load still sits on the trunk.
+  if (movement.equipment.includes('smith_machine') && (movement.pattern === 'squat' || movement.pattern === 'lunge')) return 'indirect'
   if (movement.stabilityDemand <= 1 || movement.equipment.some((item) => item.endsWith('_machine') || item === 'reformer')) return 'none'
   if (kit.some((item) => hangingKit.has(item))) return 'indirect'
+  // A hinge to a glute lockout is a bridge or a hip thrust, done lying with the back supported. The cable
+  // pull-through is the one done standing.
+  if (movement.pattern === 'hip_hinge' && movement.tempoClass === 'glute_lockout' && !kit.includes('cable_stack')) return 'none'
+  // With no machine, a leg curl holds the hips up and a straight-arm pulldown keeps the trunk from arching.
+  if (isolation && movement.primaryMuscles.some((muscle) => muscle === 'hamstrings' || muscle === 'lats')) return 'indirect'
+  // Isolation work standing at a cable gives none, even where the catalogue lists the trunk.
+  if (isolation && kit.includes('cable_stack')) return 'none'
   if (pressesAndPulls.has(movement.pattern) && movement.equipment.some((item) => item === 'bench' || item === 'adjustable_bench')) return 'none'
   // A free weight pushed away from the chest or pulled from overhead is worked lying down.
   if ((movement.pattern === 'horizontal_push' || movement.pattern === 'vertical_pull') && kit.some((item) => freeWeights.has(item))) return 'none'
+  // A bent-arm pull from overhead with nothing to hang from is a pulldown, done seated or kneeling.
+  if (movement.pattern === 'vertical_pull' && [...movement.primaryMuscles, ...movement.secondaryMuscles].includes('biceps')) return 'none'
   if ([...movement.secondaryMuscles, ...movement.stabilizerMuscles].some((muscle) => trunkMuscles.has(muscle))) return 'indirect'
-  return isolationPatterns.has(movement.pattern) ? 'none' : 'indirect'
+  return isolation ? 'none' : 'indirect'
 }
 
 function positive(value: number | null | undefined): boolean {
