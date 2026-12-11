@@ -104,10 +104,11 @@ test('a workout recorded twice keeps both recordings, and a recording goes to th
   assert.deepEqual(automaticWearableLinks([early, late], [across], 'owner').map((row) => row.apex_workout_session_id), ['early'])
 })
 
-test('a recording joins only a workout whose sets name its kind, or whose sets name none, and never one it was separated from', () => {
+test('a recording joins a workout whose sets name its kind, or the only one it shares its time with, and never one it was separated from', () => {
   const workout = session()
   const run = activity('run', { kind: 'endurance', activity: 'Running', workout_name_key: 'health.workout.running' })
-  assert.deepEqual(automaticWearableLinks([workout], [run], 'owner'), [])
+  // The only workout it shares its time with, whatever its kind: squats the Watch recorded as a run.
+  assert.deepEqual(automaticWearableLinks([workout], [run], 'owner').map((row) => row.apex_workout_session_id), ['session'])
   // A workout whose sets name no kind (a done check, a warm-up, a day closed as finished): the shared time decides.
   assert.deepEqual(storedJoins(pairing([workout], [run], []), 'owner').map((row) => row.apex_workout_session_id), ['session'])
   // "Not this workout" keeps that pair apart on every read, and the recording stays free for another workout.
@@ -115,6 +116,46 @@ test('a recording joins only a workout whose sets name its kind, or whose sets n
   assert.deepEqual(storedJoins(pairing([workout], [lifted], undefined, { 'HK-LIFTED': ['SESSION'] }), 'owner'), [])
   assert.deepEqual(storedJoins(pairing([workout], [lifted], undefined, { 'hk-lifted': ['another-workout'] }), 'owner')
     .map((row) => row.id), ['lifted'])
+})
+
+// iPhone testALiftTheWatchRecordedAsHIITOrOtherIsOneWorkoutAndKindOnlyChoosesAmongSeveral
+test('a lift the Watch recorded as HIIT or Other is one workout, and kind only chooses among several', () => {
+  const lifting = session({ id: 'lifting', started_at: '2026-08-29T18:00:00.000Z', completed_at: '2026-08-29T18:40:00.000Z' })
+  const yoga = session({ id: 'yoga', started_at: '2026-08-29T18:10:00.000Z', completed_at: '2026-08-29T18:50:00.000Z' })
+  const pigeon: WorkoutLog = { id: 'pigeon', user_id: 'owner', session_id: 'yoga', exercise_id: null, exercise_name: 'Pigeon Pose',
+    movement_id: 'pigeon_pose', set_no: 1, weight_kg: null, reps: null, rir: null, duration_seconds: 60, skipped: false,
+    override_flag: false, created_at: '' }
+  const hiit = (id: string, started_at: string, ended_at: string) => activity(id, { kind: 'endurance',
+    activity: 'High Intensity Interval Training', workout_name_key: 'health.workout.high_intensity_interval_training', started_at, ended_at })
+  const check = (sessions: WorkoutSession[], logs: WorkoutLog[], recording: ImportedActivity, joins: string | null, label: string,
+    separated: Record<string, string[]> = {}) => {
+    const data = pairing(sessions, [recording], logs, separated)
+    assert.deepEqual(storedJoins(data, 'owner').map((row) => row.apex_workout_session_id), joins ? [joins] : [], label)
+    const workouts = sessions.length + (joins ? 0 : 1)
+    assert.equal(workoutInsights({ ownerID: 'owner', from: '2026-08-24', to: '2026-08-30', sessions, logs, exercises: [],
+      importedActivities: [recording], settings: data.settings }).workouts, workouts, label)
+    assert.equal(trainingProfile(data, [], '2026-08-30').workouts, workouts, label)
+    assert.equal(signalBearingImportedActivitiesForOwner(data).length, joins ? 0 : 1, label)
+  }
+  check([lifting], [squat('lifting')], hiit('hiit', '2026-08-29T17:58:00.000Z', '2026-08-29T18:41:00.000Z'), 'lifting',
+    'lifting with an overlapping HIIT recording is one workout')
+  check([lifting], [squat('lifting')], activity('other', { kind: 'mobility', activity: 'Other', workout_name_key: 'health.workout.other',
+    started_at: '2026-08-29T17:58:00.000Z', ended_at: '2026-08-29T18:41:00.000Z' }), 'lifting',
+  'lifting with an overlapping Other recording is one workout')
+
+  // The recording shares more time with the yoga, but only the lifting is of its kind.
+  check([lifting, yoga], [squat('lifting'), pigeon], activity('strength', { started_at: '2026-08-29T18:12:00.000Z',
+    ended_at: '2026-08-29T18:50:00.000Z' }), 'lifting', 'of two overlapping workouts the one of its kind')
+  check([lifting, yoga], [squat('lifting'), pigeon], hiit('hiit', '2026-08-29T18:12:00.000Z', '2026-08-29T18:50:00.000Z'), null,
+    'of two overlapping workouts neither of its kind: which one is not known')
+
+  check([lifting], [squat('lifting')], hiit('hiit', '2026-08-29T17:58:00.000Z', '2026-08-29T18:41:00.000Z'), null,
+    'separated stays separated', { 'hk-hiit': ['lifting'] })
+
+  // A quick log has no time of its own, so kind still decides there.
+  const quick = { ...session({ id: 'quick', completed_at: '2026-08-29T21:40:00.000Z' }), started_at: null }
+  check([quick], [squat('quick')], hiit('hiit', '2026-08-29T12:10:00.000Z', '2026-08-29T12:55:00.000Z'), null,
+    "a quick log and the day's one recording of another kind stay apart")
 })
 
 test('a quick log without its own time takes the single recording that can be it, when read and not stored', () => {
@@ -161,7 +202,7 @@ test('the Avatar reads a recording the rule pairs with a workout as that workout
     [], 'the Watch started twelve minutes early and stopped six late')
   const run = activity('run', { kind: 'endurance', activity: 'Running', workout_name_key: 'health.workout.running' })
   assert.deepEqual(fed(pairing([workout], [run], [])), [], 'sets that name no kind leave the shared time to decide')
-  assert.deepEqual(fed(pairing([workout], [run])), ['run'], 'squats are not the run recorded over them')
+  assert.deepEqual(fed(pairing([workout], [run])), [], 'the only workout a run recording shares its time with is that run, whatever its kind')
   for (const started_at of [null, '2026-08-29T21:40:00.000Z']) {
     const quick = { ...session({ id: 'quick', completed_at: '2026-08-29T21:40:00.000Z' }), started_at }
     const lift = activity('lift', { started_at: '2026-08-29T12:10:00.000Z', ended_at: '2026-08-29T12:55:00.000Z' })

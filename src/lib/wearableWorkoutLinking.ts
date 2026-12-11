@@ -102,10 +102,12 @@ function sessionsByRecordingDay(sessions: readonly WorkoutSession[]): Map<string
 
 /**
  * Which finished workout each free recording is, by recording id: the one rule behind the stored join and every screen
- * (WearableWorkoutLinking.pairs on the iPhone). A recording is the timed workout it shares at least half of the shorter of
- * the two with (the one it shares most with, if several), when its kind is one the workout's sets name; sets that name
- * none leave the shared time to decide. A workout without its own time takes a recording of its day only when that is the
- * single pairing possible: one free recording of a kind its sets name, and no other workout of that kind that day.
+ * (WearableWorkoutLinking.pairs on the iPhone). A recording can be a timed workout of its day it shares at least half of
+ * the shorter of the two with, unless the person separated them. Of those, it is the one it shares most time with among
+ * the workouts its kind fits: a kind the workout's sets name, or any kind when the sets name none. When none fits it is
+ * the only one there is, whatever its kind (a lift the Watch recorded as HIIT or Other), and with several it stays free.
+ * A workout without its own time takes a recording of its day only when that is the single pairing possible: one free
+ * recording of a kind its sets name, and no other workout of that kind that day.
  */
 export function watchRecordingPairs(data: PairingData, ownerId: string): Map<string, WorkoutSession> {
   const pairs = new Map<string, WorkoutSession>()
@@ -115,9 +117,11 @@ export function watchRecordingPairs(data: PairingData, ownerId: string): Map<str
   const separations = watchSeparations(data.settings, ownerId)
   let modes: Map<string, Set<TrainingType>> | undefined
   const named = (session: WorkoutSession) => (modes ??= workoutModes(data, ownerId)).get(session.id) ?? new Set<TrainingType>()
+  const separated = (activity: ImportedActivity, session: WorkoutSession): boolean =>
+    separations.get(separationKey(activity))?.has(session.id.toLowerCase()) === true
   const fits = (activity: ImportedActivity, session: WorkoutSession): boolean => {
     const mode = recordingMode(activity)
-    if (!mode || separations.get(separationKey(activity))?.has(session.id.toLowerCase())) return false
+    if (!mode || separated(activity, session)) return false
     // A plan day's type is no evidence against what the Watch recorded: a T25 day can be recorded as Cross Training.
     return named(session).size === 0 ? ownTime(session) != null : named(session).has(mode)
   }
@@ -127,14 +131,19 @@ export function watchRecordingPairs(data: PairingData, ownerId: string): Map<str
     const start = validTime(activity.started_at)
     const end = validTime(activity.ended_at)
     if (start == null || end == null || end <= start) continue
-    let best: { session: WorkoutSession; start: number; shared: number } | null = null
+    const shares: { session: WorkoutSession; start: number; shared: number }[] = []
     for (const session of timedByDay.get(activity.date) ?? []) {
       const span = ownTime(session)!
       const shared = Math.min(end, span.end) - Math.max(start, span.start)
-      if (shared <= 0 || shared * 2 < Math.min(end - start, span.end - span.start) || !fits(activity, session)) continue
+      if (shared <= 0 || shared * 2 < Math.min(end - start, span.end - span.start) || separated(activity, session)) continue
+      shares.push({ session, start: span.start, shared })
+    }
+    const fitting = shares.filter((share) => fits(activity, share.session))
+    let best: (typeof shares)[number] | null = null
+    for (const share of fitting.length === 0 && shares.length === 1 ? shares : fitting) {
       // Equal shares go to the workout that began first.
-      if (!best || shared > best.shared || (shared === best.shared
-        && (span.start < best.start || (span.start === best.start && session.id < best.session.id)))) best = { session, start: span.start, shared }
+      if (!best || share.shared > best.shared || (share.shared === best.shared
+        && (share.start < best.start || (share.start === best.start && share.session.id < best.session.id)))) best = share
     }
     if (best) pairs.set(activity.id, best.session)
   }

@@ -446,11 +446,12 @@ enum WearableWorkoutLinking {
     }
 
     /// Which finished workout each free recording is, by recording id: the one rule behind the stored join and every screen.
-    /// A recording is the timed workout it shares at least half of the shorter of the two with (the one it shares most
-    /// with, if several), when its kind is one the workout's sets name; sets that name none (done checks, a warm-up, a day
-    /// closed as already finished) leave the shared time to decide. A workout without its own time takes a recording of
-    /// its day only when that is the single pairing possible: one free recording of a kind its sets name, and no other
-    /// workout of that kind that day.
+    /// A recording can be a timed workout of its day it shares at least half of the shorter of the two with, unless the
+    /// person separated them. Of those, it is the one it shares most time with among the workouts its kind fits: a kind
+    /// the workout's sets name, or any kind when the sets name none (done checks, a warm-up, a day closed as already
+    /// finished). When none fits it is the only one there is, whatever its kind (a lift the Watch recorded as HIIT or
+    /// Other), and with several it stays free. A workout without its own time takes a recording of its day only when that
+    /// is the single pairing possible: one free recording of a kind its sets name, and no other workout of that kind that day.
     static func pairs(
         sessions: [WorkoutSession],
         logs: [WorkoutLog],
@@ -473,9 +474,11 @@ enum WearableWorkoutLinking {
             return found
         }
         func contains(_ mode: TrainingProfile90.Mode, _ session: WorkoutSession) -> Bool { named(session).contains(mode) }
+        func separated(_ activity: ImportedActivity, _ session: WorkoutSession) -> Bool {
+            separations[activity.healthKitWorkoutID ?? activity.id]?.contains(session.id) == true
+        }
         func fits(_ activity: ImportedActivity, _ session: WorkoutSession) -> Bool {
-            guard let mode = TrainingProfile90.activityType(activity)?.mode,
-                  separations[activity.healthKitWorkoutID ?? activity.id]?.contains(session.id) != true else { return false }
+            guard let mode = TrainingProfile90.activityType(activity)?.mode, !separated(activity, session) else { return false }
             // A plan day's type is no evidence against what the Watch recorded: a T25 day can be recorded as Cross Training.
             return named(session).isEmpty ? ownTime(of: session) != nil : contains(mode, session)
         }
@@ -490,10 +493,11 @@ enum WearableWorkoutLinking {
                 guard let span = ownTime(of: session) else { return nil }
                 let seconds = min(end, span.end).timeIntervalSince(max(start, span.start))
                 guard seconds > 0, seconds * 2 >= min(end.timeIntervalSince(start), span.duration),
-                      fits(activity, session) else { return nil }
+                      !separated(activity, session) else { return nil }
                 return (session, span, seconds)
             }
-            paired[activity.id] = shares.max {
+            let fitting = shares.filter { fits(activity, $0.session) }
+            paired[activity.id] = (fitting.isEmpty && shares.count == 1 ? shares : fitting).max {
                 $0.seconds != $1.seconds ? $0.seconds < $1.seconds
                     : ($0.span.start, $0.session.id.uuidString) > ($1.span.start, $1.session.id.uuidString)
             }?.session

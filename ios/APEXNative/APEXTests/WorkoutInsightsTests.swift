@@ -468,12 +468,85 @@ final class WorkoutInsightsTests: XCTestCase {
             XCTAssertTrue(try XCTUnwrap(FitnessBrainService.engineInput(from: data)).importedActivities.isEmpty, label)
         }
 
-        // Sets that name a kind still decide it: presses are not the outdoor walk recorded over them.
+        // Sets that name another kind: the only workout the recording shares its time with is still it.
         let lifting = session(date: start.apexDateKey, startedAt: start.ISO8601Format(), completedAt: end.ISO8601Format())
         let walk = recording(ownerID, from: start, to: end, walk: true)
-        XCTAssertTrue(WearableWorkoutLinking.automaticLinks(sessions: [lifting], logs: pressLogs(ownerID, sessionID: lifting.id),
-                                                            activities: [walk], exercises: [], ownerID: ownerID,
-                                                            separations: [:]).isEmpty)
+        XCTAssertEqual(WearableWorkoutLinking.automaticLinks(sessions: [lifting], logs: pressLogs(ownerID, sessionID: lifting.id),
+                                                             activities: [walk], exercises: [], ownerID: ownerID,
+                                                             separations: [:]).map(\.apexWorkoutSessionID), [lifting.id])
+    }
+
+    /// A Watch recording of any Health kind: "high_intensity_interval_training" is endurance, "other" names no kind.
+    private func watch(_ key: String, _ activity: String, kind: String, from start: Date, to end: Date) -> ImportedActivity {
+        ImportedActivity(
+            id: UUID(), userID: ownerID, date: start.apexDateKey, kind: kind, activity: activity,
+            durationMinutes: Int(end.timeIntervalSince(start) / 60), source: "Apple Watch", healthKitWorkoutID: UUID(),
+            startedAt: start.ISO8601Format(), endedAt: end.ISO8601Format(), workoutNameKey: "health.workout.\(key)",
+            sourceBundleIdentifier: "com.apple.health")
+    }
+
+    // Website twin: 'a lift the Watch recorded as HIIT or Other is one workout, and kind only chooses among several'.
+    func testALiftTheWatchRecordedAsHIITOrOtherIsOneWorkoutAndKindOnlyChoosesAmongSeveral() throws {
+        let start = local(day: 4, hour: 18), end = local(day: 4, hour: 18, minute: 40)
+        let lifting = session(date: start.apexDateKey, startedAt: start.ISO8601Format(), completedAt: end.ISO8601Format())
+        let yoga = session(date: start.apexDateKey, startedAt: local(day: 4, hour: 18, minute: 10).ISO8601Format(),
+                           completedAt: local(day: 4, hour: 18, minute: 50).ISO8601Format())
+        var pigeon = log(sessionID: yoga.id, weight: nil, reps: nil, duration: 60)
+        pigeon.exerciseName = "Pigeon Pose"
+        pigeon.movementID = "pigeon_pose"
+        let liftLogs = pressLogs(ownerID, sessionID: lifting.id)
+        func hiit(from: Date, to: Date) -> ImportedActivity {
+            watch("high_intensity_interval_training", "High Intensity Interval Training", kind: "endurance", from: from, to: to)
+        }
+        func check(_ sessions: [WorkoutSession], _ logs: [WorkoutLog], _ recording: ImportedActivity, joins expected: UUID?,
+                   separations: [UUID: Set<UUID>] = [:], _ label: String) throws {
+            var data = APEXDebugFixture.dashboard(userID: ownerID)
+            data.workoutSessions = sessions
+            data.workoutLogs = logs
+            data.importedActivities = [recording]
+            data.orbitRuns = []
+            if !separations.isEmpty {
+                data.settings?.addons[WearableWorkoutLinking.separationsKey] = .object(separations.reduce(into: [:]) {
+                    $0[$1.key.uuidString.lowercased()] = .array($1.value.map { .string($0.uuidString.lowercased()) })
+                })
+            }
+            XCTAssertEqual(WearableWorkoutLinking.automaticLinks(sessions: sessions, logs: logs, activities: [recording],
+                                                                 exercises: data.exercises, ownerID: ownerID,
+                                                                 separations: separations).map(\.apexWorkoutSessionID),
+                           expected.map { [$0] } ?? [], label)
+            let workouts = sessions.count + (expected == nil ? 1 : 0)
+            XCTAssertEqual(WorkoutInsights.summarize(ownerID: ownerID, from: "2026-11-01", to: "2026-11-07", sessions: sessions,
+                                                     logs: logs, importedActivities: [recording],
+                                                     separations: separations).workouts, workouts, label)
+            XCTAssertEqual(TrainingProfile90.summarize(ownerID: ownerID, data: data, through: "2026-11-07").classifiedWorkouts,
+                           workouts, label)
+            XCTAssertEqual(try XCTUnwrap(FitnessBrainService.engineInput(from: data)).importedActivities.count,
+                           expected == nil ? 1 : 0, label)
+        }
+        let around = (start.addingTimeInterval(-120), end.addingTimeInterval(60))
+        try check([lifting], liftLogs, hiit(from: around.0, to: around.1), joins: lifting.id,
+                  "lifting with an overlapping HIIT recording is one workout")
+        try check([lifting], liftLogs, watch("other", "Other", kind: "mobility", from: around.0, to: around.1), joins: lifting.id,
+                  "lifting with an overlapping Other recording is one workout")
+
+        // The recording shares more time with the yoga, but only the lifting is of its kind.
+        let inside = (local(day: 4, hour: 18, minute: 12), local(day: 4, hour: 18, minute: 50))
+        try check([lifting, yoga], liftLogs + [pigeon],
+                  watch("traditional_strength_training", "Traditional Strength Training", kind: "strength",
+                        from: inside.0, to: inside.1), joins: lifting.id,
+                  "of two overlapping workouts the one of its kind")
+        try check([lifting, yoga], liftLogs + [pigeon], hiit(from: inside.0, to: inside.1), joins: nil,
+                  "of two overlapping workouts neither of its kind: which one is not known")
+
+        let separated = hiit(from: around.0, to: around.1)
+        try check([lifting], liftLogs, separated, joins: nil,
+                  separations: [try XCTUnwrap(separated.healthKitWorkoutID): [lifting.id]], "separated stays separated")
+
+        // A quick log has no time of its own, so kind still decides there.
+        let quick = session(date: start.apexDateKey, startedAt: nil, completedAt: local(day: 4, hour: 21, minute: 40).ISO8601Format())
+        try check([quick], pressLogs(ownerID, sessionID: quick.id), hiit(from: local(day: 4, hour: 12, minute: 10),
+                                                                          to: local(day: 4, hour: 12, minute: 55)),
+                  joins: nil, "a quick log and the day's one recording of another kind stay apart")
     }
 
     @MainActor
