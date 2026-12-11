@@ -291,6 +291,14 @@ test('tonnes from a thousand kilograms, each figure held to its unit, in every l
   assert.equal(moved(1_000), '1' + nbsp + 't')
   assert.equal(moved(12_440), '12.4' + nbsp + 't')
   assert.equal(moved(212_300), '212' + nbsp + 't')
+  // A screen reader says the tonnes the eye reads, in the plural the number takes.
+  const spoken = (kg: number, language: 'en' | 'ro' | 'th' = 'en') => figure({ ...EMPTY_JOURNEY, movedKg: kg }, 'moved', language)?.spoken
+  assert.equal(spoken(999), '999 kilograms lifted')
+  assert.equal(spoken(1_040), '1 tonne lifted')
+  assert.equal(spoken(12_440), '12.4 tonnes lifted')
+  assert.equal(spoken(12_440, 'ro'), '12,4 tone ridicate')
+  assert.equal(spoken(220_300, 'ro'), '220 de tone ridicate')
+  assert.equal(spoken(12_440, 'th'), '12.4 ตัน ที่ยก')
 
   const journey: ProgressJourney = { ...EMPTY_JOURNEY, movedKg: 12_440, distanceKm: 16.0934, waterMl: 3_785, sets: 1_240, reps: 9_870,
     gains: { squat: { name: 'Squat', kg: 40 }, bench: { name: 'Bench press', kg: 20 } } }

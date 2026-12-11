@@ -123,13 +123,18 @@ export interface JourneyFigure {
 const JOURNEY_COPY: Record<IntroLanguage, {
   lifted: string; covered: string; water: string; day: string; days: string; set: string; sets: string; rep: string; reps: string
   lifts: (count: number) => string; biggest: (name: string, gain: string) => string
+  /** Tonnes read out, which Intl has no unit for: the number as shown and the plural it takes. */
+  tonnes: (number: string, plural: Intl.LDMLPluralRule) => string
 }> = {
   en: { lifted: 'lifted', covered: 'covered', water: 'water', day: 'day', days: 'days', set: 'set', sets: 'sets', rep: 'rep', reps: 'reps',
-    lifts: (count) => `across ${count} lifts`, biggest: (name, gain) => `Biggest: ${name} ${gain}` },
+    lifts: (count) => `across ${count} lifts`, biggest: (name, gain) => `Biggest: ${name} ${gain}`,
+    tonnes: (number, plural) => `${number} ${plural === 'one' ? 'tonne' : 'tonnes'}` },
   ro: { lifted: 'ridicate', covered: 'parcurși', water: 'apă', day: 'zi', days: 'zile', set: 'set', sets: 'seturi', rep: 'rep.', reps: 'repetări',
-    lifts: (count) => `la ${count} exerciții`, biggest: (name, gain) => `Cel mai mare salt: ${name} ${gain}` },
+    lifts: (count) => `la ${count} exerciții`, biggest: (name, gain) => `Cel mai mare salt: ${name} ${gain}`,
+    tonnes: (number, plural) => `${number} ${plural === 'one' ? 'tonă' : plural === 'few' ? 'tone' : 'de tone'}` },
   th: { lifted: 'ที่ยก', covered: 'ระยะทาง', water: 'น้ำ', day: 'วัน', days: 'วัน', set: 'เซต', sets: 'เซต', rep: 'ครั้ง', reps: 'ครั้ง',
-    lifts: (count) => `ใน ${count} ท่า`, biggest: (name, gain) => `เพิ่มมากที่สุด: ${name} ${gain}` },
+    lifts: (count) => `ใน ${count} ท่า`, biggest: (name, gain) => `เพิ่มมากที่สุด: ${name} ${gain}`,
+    tonnes: (number) => `${number} ตัน` },
 }
 
 type Amount = { shown: string; spoken: string }
@@ -140,11 +145,13 @@ export function journeyFigures(journey: ProgressJourney, language: IntroLanguage
   { days, translate = (text: string) => text }: { days?: number; translate?: (text: string) => string } = {}): JourneyFigure[] {
   const copy = JOURNEY_COPY[language]
   // One decimal below 100, none above. The no-break space keeps a number on its unit's line.
-  const quantity = (value: number, symbol: string, unit: string): Amount | null => {
+  const quantity = (value: number, symbol: string, unit: string | typeof copy.tonnes): Amount | null => {
     if (!Number.isFinite(value) || value < 0.05) return null
     const digits = { maximumFractionDigits: value >= 99.95 ? 0 : 1 }
-    return { shown: new Intl.NumberFormat(language, digits).format(value) + '\u00A0' + symbol,
-      spoken: new Intl.NumberFormat(language, { ...digits, style: 'unit', unit, unitDisplay: 'long' }).format(value) }
+    const number = new Intl.NumberFormat(language, digits).format(value)
+    return { shown: number + '\u00A0' + symbol, spoken: typeof unit === 'string'
+      ? new Intl.NumberFormat(language, { ...digits, style: 'unit', unit, unitDisplay: 'long' }).format(value)
+      : unit(number, new Intl.PluralRules(language, digits).select(value)) }
   }
   const kg = (value: number) => quantity(value, 'kg', 'kilogram')
   const figure = (kind: JourneyFigure['kind'], amount: Amount | null, caption: string, sign = '', detail?: Amount | null): JourneyFigure | null =>
@@ -158,8 +165,7 @@ export function journeyFigures(journey: ProgressJourney, language: IntroLanguage
   }
 
   const lifted = kg(journey.movedKg)
-  // Intl has no tonne to read out, so a tonne figure is spoken in kilograms.
-  const moved = lifted && journey.movedKg >= 999.5 ? { ...lifted, shown: quantity(journey.movedKg / 1_000, 't', 'kilogram')!.shown } : lifted
+  const moved = lifted && journey.movedKg >= 999.5 ? quantity(journey.movedKg / 1_000, 't', copy.tonnes) : lifted
   const strength = journeyStrength(journey)
   const name = strength.biggest && translate(strength.biggest.name)
   const top = strength.biggest && kg(strength.biggest.kg)
