@@ -251,3 +251,20 @@ test('the receipt names a medal only right after the workout that earned it, to 
   assert.match(card, /useReducedMotion\(\)/)
   assert.match(card, /reduceMotion \? false : \{ scale: 0\.5, opacity: 0 \}/)
 })
+
+test('the Simple page names the closest medal on its body index card, only to someone who may open the Avatar', () => {
+  const simple = readFileSync(new URL('../src/pages/SimpleHome.tsx', import.meta.url), 'utf8')
+
+  // Nothing to say before any drill, or once every medal is earned: nextMedal is null then.
+  assert.equal(nextMedal(standings([], [])), null)
+  const days = Array.from({ length: 30 }, (_, day) => workout(`2027-01-${String(day + 1).padStart(2, '0')}`))
+  const logs = MEDAL_DRILLS.flatMap((row) => row.measure === 'holdSeconds'
+    ? [drill(row.movementId, days[0], { seconds: row.gold })]
+    : days.slice(0, row.gold).map((session) => drill(row.movementId, session)))
+  const every = standings(days, logs)
+  assert.equal(medalsEarned(every), MEDAL_TOTAL)
+  assert.equal(nextMedal(every), null, 'Every medal earned leaves nothing to say')
+
+  assert.match(simple, /const closestMedal = useMemo\(\(\) => coachPolicy\.can_use_avatar && profile\s*\? nextMedal\(medalStandings\(profile\.user_id, data\)\) : null/)
+  assert.match(simple, /Your body index[\s\S]*?\{closestMedal && <div [^>]*><MedalDisc level=\{closestMedal\.level\} size=\{18\} \/><p className="[^"]*">\{nextMedalStep\(closestMedal, t\)\}<\/p><\/div>\}/)
+})
