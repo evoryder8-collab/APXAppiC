@@ -31,6 +31,9 @@ import {
 import { ACCENTS, type Accent } from '../../lib/theme'
 import type { SetEntry } from '../../lib/workoutSession'
 import { stageManualWorkoutSave } from '../../lib/manualWorkoutSave'
+import { externalWorkoutReceiptPresentation } from '../../lib/completedWorkoutHistory'
+import { separateWatchRecordings, wearableSuggestions } from '../../lib/wearableWorkoutLinking'
+import type { Settings, WorkoutLog, WorkoutSession } from '../../lib/types'
 import { timeZoneFromSettings, zonedClock } from '../../lib/mealTiming'
 import { performedWorkoutDay } from '../../lib/workoutTimingMetadata'
 import { useStore } from '../../store/AppStore'
@@ -110,7 +113,7 @@ export function ManualWorkoutLogger({
   initialPresetSignature?: string | null
   accent?: Accent
 }) {
-  const { data, commitOwnerBoundMutation, toast } = useStore()
+  const { data, commitOwnerBoundMutation, setSettings, toast } = useStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -126,6 +129,8 @@ export function ManualWorkoutLogger({
   activeOwner.current = ownerId
   const [isSaving, setIsSaving] = useState(false)
   const [performedDate, setPerformedDate] = useState(date)
+  // The Watch recording kept with this quick log: undefined keeps the latest offer, null keeps none.
+  const [watchChoice, setWatchChoice] = useState<string | null | undefined>(undefined)
   const [recentChoices, setRecentChoices] = useState<string[]>([])
   useEffect(() => { setRecentChoices(loadQuickLogRecents(ownerId)) }, [ownerId, open])
   const [focusedExercise, setFocusedExercise] = useState<string | null>(null)
@@ -164,6 +169,7 @@ export function ManualWorkoutLogger({
     if (loadedEditorRef.current === loadKey) return
     loadedEditorRef.current = loadKey
     draftReceiptID.current = editSessionId ?? crypto.randomUUID()
+    setWatchChoice(undefined)
     savingRef.current = false
     setIsSaving(false)
     setPerformedDate(editorDraft?.session.date ?? performedWorkoutDay(date, today))
@@ -211,7 +217,30 @@ export function ManualWorkoutLogger({
       : exercise))
   }
 
+  const watchOffers = useMemo(() => {
+    const sessionID = draftReceiptID.current
+    if (!open || !ownerId || !sessionID || editSessionId) return []
+    const draft: WorkoutSession = { id: sessionID, user_id: ownerId, date: performedDate, program_day_id: 'quick-log', is_lite: false,
+      is_deload: false, is_event_recovery: false, completed: true, quality_score: 1, started_at: null, completed_at: null, notes: '' }
+    const logs: WorkoutLog[] = exercises.flatMap((exercise) => exercise.sets.map((set, index) => ({
+      id: `${exercise.id}:${set.id}`, user_id: ownerId, session_id: sessionID, exercise_id: null, exercise_name: exercise.canonicalName,
+      movement_id: exercise.movementId ?? null, set_no: index + 1, weight_kg: set.weightKg, reps: set.reps, rir: null,
+      duration_seconds: set.durationSeconds ?? null, distance_meters: set.distanceMeters ?? null,
+      skipped: false, override_flag: false, created_at: '',
+    })))
+    return wearableSuggestions(data, { session: draft, logs }, ownerId)
+  }, [data, editSessionId, exercises, open, ownerId, performedDate])
+  const watchKept = watchChoice === undefined ? watchOffers[0] ?? null : watchOffers.find((offer) => offer.id === watchChoice) ?? null
+  const watchTimeZone = timeZoneFromSettings(data.settings)
+  const removeWatch = (recordingId: string): void => {
+    setWatchChoice(null)
+    const sessionID = draftReceiptID.current
+    const separated = ownerId && sessionID ? separateWatchRecordings(data, [recordingId], sessionID, ownerId) : null
+    if (separated) setSettings({ addons: separated.addons as Settings['addons'] })
+  }
+
   const reset = (): void => {
+    setWatchChoice(undefined)
     setTitle('')
     setQuery('')
     setExercises([])
@@ -222,7 +251,8 @@ export function ManualWorkoutLogger({
     if (!ownerId || !sessionID || savingRef.current) return
     savingRef.current = true
     setIsSaving(true)
-    const input = { ownerID: ownerId, sessionID, editing: Boolean(editSessionId), date: performedDate, title, exercises, now: new Date() }
+    const input = { ownerID: ownerId, sessionID, editing: Boolean(editSessionId), date: performedDate, title, exercises, now: new Date(),
+      recordingID: watchKept?.id ?? null }
     try {
       await commitOwnerBoundMutation(ownerId, (current) => stageManualWorkoutSave(current, input))
       if (activeOwner.current !== ownerId || draftReceiptID.current !== sessionID) return
@@ -255,6 +285,27 @@ export function ManualWorkoutLogger({
         <input type="date" value={performedDate} max={today} disabled={isSaving || !!editSessionId}
           onChange={(event) => setPerformedDate(event.target.value)} className="rounded-xl bg-white/80 px-3 py-2" />
       </label>
+      {watchKept && (() => {
+        const kept = externalWorkoutReceiptPresentation(watchKept, language, watchTimeZone, t)
+        return (
+          <div className="mt-3 flex items-start justify-between gap-3 rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 to-cyan-50 p-3" data-quick-log-watch>
+            <div className="min-w-0">
+              <p className="font-mono text-[8px] font-black tracking-[.14em] text-sky-800 uppercase">{t('FROM YOUR WATCH')}</p>
+              <p className="mt-1 break-words font-display text-sm font-black text-ink">{kept.title}</p>
+              <p className="mt-1 break-words font-mono text-[9px] font-bold text-ink-faint">{[kept.moment, kept.duration].filter(Boolean).join(' · ')}</p>
+            </div>
+            <button type="button" onClick={() => removeWatch(watchKept.id)} aria-label={t('Not this workout')} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/80 font-black text-sky-900">×</button>
+          </div>
+        )
+      })()}
+      {watchOffers.some((offer) => offer.id !== watchKept?.id) && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {watchOffers.filter((offer) => offer.id !== watchKept?.id).map((offer) => {
+            const shown = externalWorkoutReceiptPresentation(offer, language, watchTimeZone, t)
+            return <button key={offer.id} type="button" onClick={() => setWatchChoice(offer.id)} className="min-h-9 rounded-xl bg-sky-50 px-3 py-2 text-left text-[10px] font-black text-sky-900">{shown.title} · {shown.moment}</button>
+          })}
+        </div>
+      )}
       {exercises.length === 0 && presets.length > 0 && (
         <div className="mt-4">
           <div className="flex items-end justify-between gap-2"><div><p className="font-display text-base font-bold text-ink">{t('Ready when you are')}</p><p className="text-[10px] font-semibold text-ink-faint">{t('Ranked from your weekday rhythm and previous workout')}</p></div><span className="font-mono text-[9px] font-black text-cyan-700">{t('SMART PRESETS')}</span></div>

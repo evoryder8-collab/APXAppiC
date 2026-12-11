@@ -46,6 +46,39 @@ export const ACTIVITY_KIND: Record<string, ImportedActivityKind> = {
   Pilates: 'mobility',
 }
 
+/** Each Apple Health workout type's name key and what it trains, as the iPhone's HealthWorkoutCatalog stores it. */
+const HEALTH_WORKOUT_KINDS = new Map<string, string>(Object.entries({
+  strength: 'climbing core_training cross_training functional_strength_training gymnastics traditional_strength_training wrestling',
+  mobility: 'archery barre bowling cooldown fishing flexibility mind_and_body pilates preparation_and_recovery tai_chi yoga',
+  endurance: 'american_football australian_football badminton baseball basketball boxing cardio_dance cricket cross_country_skiing '
+    + 'curling cycling dance dance_training disc_sports downhill_skiing elliptical equestrian_sports fencing fitness_gaming golf '
+    + 'hand_cycling handball high_intensity_interval_training hiking hockey hunting indoor_cycling indoor_run indoor_walk jump_rope '
+    + 'kickboxing lacrosse martial_arts mixed_cardio mixed_metabolic_cardio outdoor_cycling outdoor_run outdoor_walk paddle_sports '
+    + 'pickleball play racquetball rowing rugby running sailing skating_sports snow_sports snowboarding soccer social_dance softball '
+    + 'squash stair_climbing stairs step_training surfing_sports swim_bike_run swimming table_tennis tennis track_and_field transition '
+    + 'underwater_diving volleyball walking water_fitness water_polo water_sports wheelchair_run wheelchair_walk',
+  other: 'other unknown',
+}).flatMap(([kind, keys]) => keys.split(' ').map((key) => [`health.workout.${key}`, kind] as const)))
+
+/** What a stored Apple Health workout trained: its name key's kind, else the kind it was saved with. "Other" and
+    unknown types say nothing about the training and give null (HealthWorkoutCatalog.kind on the iPhone). */
+export function healthWorkoutKind(row: Pick<ImportedActivity, 'kind' | 'activity' | 'workout_name_key'>): ImportedActivityKind | null {
+  const unnamed = ['other', 'apple health workout'].includes(row.activity.toLowerCase())
+  const kind = HEALTH_WORKOUT_KINDS.get(row.workout_name_key ?? '') ?? (unnamed ? 'other' : row.kind)
+  return kind === 'other' ? null : kind as ImportedActivityKind
+}
+
+const RUN_LABELS = new Set(['running', 'run', 'indoorrun', 'outdoorrun'])
+
+/** A recording's kind of training and whether it is a run, or null for a recording that names no training. */
+export function importedActivityType(row: Pick<ImportedActivity, 'kind' | 'activity' | 'workout_name_key'>): { kind: ImportedActivityKind; running: boolean } | null {
+  const kind = healthWorkoutKind(row)
+  if (!kind) return null
+  const running = [row.workout_name_key, row.activity].some((label) =>
+    label != null && RUN_LABELS.has(label.toLowerCase().replaceAll('health.workout.', '').replace(/\P{L}/gu, '')))
+  return { kind, running }
+}
+
 const MIN_WORKOUT_MIN = 8
 
 function attr(line: string, name: string): string | null {

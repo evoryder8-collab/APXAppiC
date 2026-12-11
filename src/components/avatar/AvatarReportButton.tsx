@@ -32,7 +32,7 @@ export function AvatarReportButton() {
         name: profile.display_name, locale: language, today, range, currentBodyweight: reportBodyweight(data, today),
         joined: accountCreatedAt?.slice(0,10), exerciseRecords: reportExerciseRecords(data, range),
         sessionBodyweights: reportSessionBodyweights(data, range.to), families: buildExerciseFamilies(data, range),
-        training: trainingProfile(data, runs, range.to, range.allTime ? undefined : range.from),
+        training: trainingProfile(data, runs, range.to, range.allTime ? undefined : range.from, accountCreatedAt),
         snapshots: snapshots.filter(s => s.user_id === profile.user_id && s.date >= range.from && s.date <= range.to),
         observed: range.allTime ? avatarDomainScores : {}, translate: t,
       }, import.meta.env.BASE_URL)

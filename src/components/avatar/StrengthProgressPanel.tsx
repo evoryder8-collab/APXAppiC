@@ -148,10 +148,10 @@ function regionLabel(region: JointRegion, language: IntroLanguage): string {
 }
 
 export function StrengthProgressPanel() {
-  const { data, setSettings } = useStore()
+  const { data, setSettings, accountCreatedAt } = useStore()
   const { state: { runs } } = useOrbitStore()
   const today = todayIso()
-  const profile = useMemo(() => trainingProfile(data, runs, today), [data, runs, today])
+  const profile = useMemo(() => trainingProfile(data, runs, today, undefined, accountCreatedAt), [data, runs, today, accountCreatedAt])
   const { language } = useLanguage()
   const copy = COPY[language]
   const t = (value: string): string => translateInterfaceText(value, language)

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { assessJointCheckin, buildExerciseFamilies, buildStrengthSeries, checkinDue, distinctInsightTexts, finishedWorkouts, recordIndex, sessionStrengthInsights, totalRecordedWork, withoutReplays, workingLoads } from '../src/lib/strengthProgress.ts'
 import { seedProfile } from '../src/data/seed.ts'
 import { exerciseHistory, guardianCheck, recommendLoad, typicalIncrement } from '../src/lib/progression.ts'
-import { EMPTY_DATA, type AppData, type Exercise, type JointCheckin } from '../src/lib/types.ts'
+import { EMPTY_DATA, type AppData, type Exercise, type JointCheckin, type ProgramDay } from '../src/lib/types.ts'
 
 function strengthData(): AppData {
   return {
@@ -553,8 +553,68 @@ test('first, latest, best and change come from one series that counts an explici
   assert.equal(recordIndex([{ kg: 20, reps: 8 }, { kg: 20, reps: 10 }, { kg: 20, reps: 10 }, { kg: 20, reps: null }]), 1)
   // A series that never carries a load is no chart.
   assert.deepEqual(workingLoads(loadHistory('Dumbbell Curl', 'dumbbell_curl', [['2026-11-03', 0, 12], ['2026-11-10', null, 10]])), [])
+  // A plain bodyweight movement saved without a weight carried no added load: 0 kg, "Bodyweight only".
+  const push = loadHistory('Push-Up', 'push_up', [['2026-11-03', null, 12], ['2026-11-10', 10, 8]])
+  assert.deepEqual(workingLoads(push).map((load) => [load.kg, load.reps]), [[0, 12], [10, 8]])
+  // A weighted one saved blank stays unknown (iPhone testPDFOrdersUpperAndLowerBodyChartsByRecordedLoadChange).
+  const weighted = loadHistory('Weighted or Feet-Elevated Push-Up', 'weighted_push_up', [['2026-01-05', 0, 10], ['2026-01-12', null, 10], ['2026-01-19', 12, 10]])
+  assert.deepEqual(workingLoads(weighted).map((load) => load.kg), [0, 12])
   // The screen's tiles and chart read that series, not their own.
   const panel = readFileSync(new URL('../src/components/avatar/StrengthProgressPanel.tsx', import.meta.url), 'utf8')
   assert.match(panel, /workingLoads\(variant\)/)
   assert.doesNotMatch(panel, /\.points\b|topWeight/)
+})
+
+test('a new account\'s profile starts at its first evidence and a short span gives no weekly rate', async () => {
+  const { trainingProfile, trainingProfileLines } = await import('../src/lib/trainingProfile.ts')
+  // iPhone testANewAccountsProfileStartsAtItsFirstEvidence: eight workouts in an account two weeks old.
+  const dates = [-13, -11, -9, -7, -5, -3, -1, 0].map((days) => new Date(Date.parse('2026-11-09T12:00:00Z') + days * 86_400_000).toISOString().slice(0, 10))
+  const data: AppData = { ...EMPTY_DATA, profile: seedProfile('u'),
+    workout_sessions: dates.map((date, index) => receipt(`new-${index}`, date, null, null, { program_day_id: `day-${index}` })),
+    workout_logs: dates.map((_, index) => ({ id: `goblet-${index}`, user_id: 'u', session_id: `new-${index}`, exercise_id: null,
+      exercise_name: 'Goblet Squat', set_no: 1, weight_kg: 12, reps: 10, rir: null, skipped: false, override_flag: false, created_at: '' })) }
+  const profile = trainingProfile(data, [], '2026-11-09', undefined, '2026-10-27T08:00:00Z')
+  assert.equal(profile.from, '2026-10-27')
+  assert.equal(profile.days, 14)
+  assert.match(trainingProfileLines(profile, 'en', (s) => s).join(' '), /Workouts per week 4\b/)
+  // A weekly rate from less than a week of history would extrapolate, not describe.
+  const oneDay = trainingProfile(data, [], '2026-11-09', '2026-11-09')
+  assert.doesNotMatch(trainingProfileLines(oneDay, 'en', (s) => s).join(' '), /Workouts per week/)
+})
+
+test('the profile reads a recording by its Health name key, then its stored kind, and unidentified work by its planned day', async () => {
+  const { trainingProfile } = await import('../src/lib/trainingProfile.ts')
+  const watch = (id: string, date: string, activity: string, kind: 'strength' | 'endurance' | 'mobility', key?: string) => ({
+    id, user_id: 'u', date, kind, activity, duration_min: 45, source: 'Apple Watch', healthkit_workout_id: `hk-${id}`,
+    workout_name_key: key ?? null })
+  const data: AppData = { ...EMPTY_DATA, profile: seedProfile('u'), imported_activities: [
+    watch('boxing', '2026-11-02', 'Boxing', 'endurance', 'health.workout.boxing'),
+    watch('dance', '2026-11-03', 'Dance', 'endurance', 'health.workout.dance'),
+    // The name key wins over a kind stored by an older import.
+    watch('cross', '2026-11-04', 'Cross Training', 'endurance', 'health.workout.cross_training'),
+    // "Other" names no training.
+    watch('other', '2026-11-05', 'Other', 'mobility'),
+  ] }
+  const recordings = trainingProfile(data, [], '2026-11-08')
+  assert.deepEqual(recordings.counts, { Resistance: 1, Cardio: 2, Mobility: 0 })
+  assert.equal(recordings.workouts, 3)
+
+  // Work the catalogue cannot identify is the day it was planned as (TrainingProfile90.swift:128-137).
+  const day = (id: string, day_type: ProgramDay['day_type']): ProgramDay => ({ id, user_id: 'u', program_id: 'p', weekday: 1, name: id,
+    day_type, est_minutes: 30, warmup_note: '', sort_order: 0 })
+  const planned: AppData = { ...EMPTY_DATA, profile: seedProfile('u'),
+    program_days: [day('t25', 't25'), day('flow', 'mobility'), day('own', 'custom')],
+    workout_sessions: [receipt('t25', '2026-11-06', null, null, { program_day_id: 't25' }),
+      receipt('flow', '2026-11-07', null, null, { program_day_id: 'flow' }), receipt('own', '2026-11-08', null, null, { program_day_id: 'own' })],
+    workout_logs: [
+      { id: 'episode', user_id: 'u', session_id: 't25', exercise_id: null, exercise_name: 'Focus T25 · Core Speed', set_no: 1,
+        weight_kg: null, reps: 1500, rir: null, skipped: false, override_flag: false, created_at: '' },
+      { id: 'flow-set', user_id: 'u', session_id: 'flow', exercise_id: null, exercise_name: 'My morning flow', set_no: 1,
+        weight_kg: null, reps: 1, rir: null, skipped: false, override_flag: false, created_at: '' },
+      { id: 'own-set', user_id: 'u', session_id: 'own', exercise_id: null, exercise_name: 'My own thing', set_no: 1,
+        weight_kg: null, reps: 1, rir: null, skipped: false, override_flag: false, created_at: '' },
+    ] }
+  const byDay = trainingProfile(planned, [], '2026-11-08')
+  assert.deepEqual(byDay.counts, { Resistance: 0, Cardio: 1, Mobility: 1 })
+  assert.equal(byDay.workouts, 2)
 })

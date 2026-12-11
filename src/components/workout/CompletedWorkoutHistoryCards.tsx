@@ -13,7 +13,8 @@ import { timeZoneFromSettings } from '../../lib/mealTiming'
 import type { Accent } from '../../lib/theme'
 import { ACCENTS } from '../../lib/theme'
 import { workoutLogsInPerformedOrder } from '../../lib/workoutLogOrder'
-import { isAPEXWorkoutSourceBundle } from '../../lib/wearableWorkoutLinking'
+import { isAPEXWorkoutSourceBundle, ownTime, separateWatchRecordings } from '../../lib/wearableWorkoutLinking'
+import type { Settings } from '../../lib/types'
 import { useStore } from '../../store/AppStore'
 import { WorkoutStatsSheet } from './WorkoutStatsSheet'
 
@@ -28,7 +29,7 @@ export function CompletedWorkoutHistoryCards({
   accent?: Accent
   includeQuickLogs?: boolean
 }) {
-  const { data, remove, toast, upsert } = useStore()
+  const { data, remove, setSettings, toast, upsert } = useStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const timeZone = timeZoneFromSettings(data.settings)
@@ -46,6 +47,15 @@ export function CompletedWorkoutHistoryCards({
     )),
     [data, date, includeQuickLogs, limit],
   )
+
+  // "Not this workout": kept apart in the account settings, so no later read on any device pairs them again.
+  const notThisWorkout = (recordingId: string, sessionId: string): void => {
+    const ownerId = data.profile?.user_id ?? data.settings?.user_id
+    const separated = ownerId ? separateWatchRecordings(data, [recordingId], sessionId, ownerId) : null
+    if (!separated) return
+    separated.unlinked.forEach((activity) => upsert('imported_activities', activity))
+    setSettings({ addons: separated.addons as Settings['addons'] })
+  }
 
   if (history.length === 0) return null
 
@@ -224,6 +234,8 @@ export function CompletedWorkoutHistoryCards({
         const linkedReceipt = linkedWearable
           ? externalWorkoutReceiptPresentation(linkedWearable, language, timeZone, t)
           : null
+        // A workout without its own time takes its start and finish from the Watch recording.
+        const watchTime = Boolean(linkedWearable) && !ownTime(session)
         const swipeOffset = liveSwipe?.id === session.id
           ? liveSwipe.offset
           : revealedSessionId === session.id ? -88 : 0
@@ -280,7 +292,7 @@ export function CompletedWorkoutHistoryCards({
                   </div>
                   {linkedWearable && linkedReceipt && (
                     <div className="mt-3 rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 to-cyan-50 p-3" data-linked-wearable-evidence>
-                      <p className="font-mono text-[8px] font-black tracking-[.14em] text-sky-800 uppercase">{t('Linked wearable effort')}</p>
+                      <p className="font-mono text-[8px] font-black tracking-[.14em] text-sky-800 uppercase">{t(watchTime ? 'Time from your Watch' : 'Linked wearable effort')}</p>
                       <p className="mt-1 break-words font-display text-sm font-black text-ink">{linkedReceipt.title}</p>
                       <p className="mt-1 break-words font-mono text-[9px] font-bold leading-relaxed text-ink-faint">{[linkedReceipt.moment, linkedReceipt.duration, linkedWearable.source].filter(Boolean).join(' · ')}</p>
                       {(linkedReceipt.energy || linkedReceipt.distance) && (
@@ -290,6 +302,9 @@ export function CompletedWorkoutHistoryCards({
                         </div>
                       )}
                       <p className="mt-2 text-[10px] leading-relaxed font-semibold text-sky-900/70">{t('Device metrics are read-only and are not added to HealthKit energy twice.')}</p>
+                      {watchTime && (
+                        <button type="button" onClick={() => notThisWorkout(linkedWearable.id, session.id)} className="mt-2 min-h-9 text-[11px] font-black text-violet-700" data-not-this-workout>{t('Not this workout')}</button>
+                      )}
                     </div>
                   )}
                   <div className="mt-3 space-y-2" data-completed-workout-receipt>

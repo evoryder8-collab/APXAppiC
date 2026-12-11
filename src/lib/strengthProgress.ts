@@ -348,7 +348,9 @@ export function* performedWorkoutObservations(data: WorkoutHistoryInput, range?:
     // Old strength receipts sometimes recorded a working load without reps.
     if (!performed && !(loaded && log.reps == null)) continue
 
-    yield { session, log, movement, name: movement.displayName, loadedWeight: loaded ? weight : null, reps, repBased }
+    // A plain bodyweight movement saved without a weight carried no added load; a weighted one stays unknown.
+    const loggedKg = weight ?? (movement.bodyweight && !/weighted/i.test(`${name} ${log.movement_id ?? ''}`) ? 0 : null)
+    yield { session, log, movement, name: movement.displayName, loadedWeight: loaded ? weight : null, loggedKg, reps, repBased }
   }
 }
 
@@ -366,7 +368,7 @@ export function buildExerciseFamilies(data: WorkoutHistoryInput, range?: { from:
     points: Map<string, StrengthPoint>
   }>()
 
-  for (const { session, log, movement, name, loadedWeight, reps, repBased } of performedWorkoutObservations(data, range)) {
+  for (const { session, log, movement, name, loadedWeight, loggedKg, reps, repBased } of performedWorkoutObservations(data, range)) {
     const group = groups.get(movement.key) ?? {
       family: movement.family,
       history: {
@@ -401,7 +403,7 @@ export function buildExerciseFamilies(data: WorkoutHistoryInput, range?: { from:
     accumulateWork(group.history.work, setWork)
     accumulateWork(sessionWork.work, setWork)
     // A load saved with its reps cleared is still that session's working load; only its reps are unknown.
-    const kg = log.weight_kg
+    const kg = loggedKg
     if (repBased && movement.measuresExternalWeight && (movement.descriptor.kind === 'strength' || movement.descriptor.kind === 'bodyweight')
       && kg != null && Number.isFinite(kg) && kg >= 0 && (reps != null || (log.reps == null && kg > 0 && !movement.bodyweight))) {
       const previous = sessionWork.heaviestSet

@@ -1,6 +1,8 @@
-import type { ImportedActivity, WorkoutSession } from './types.ts'
+import { importedActivityType } from './healthImport.ts'
+import { finishedWorkouts } from './strengthProgress.ts'
+import { workoutModes, type TrainingType } from './trainingProfile.ts'
+import type { AppData, ImportedActivity, ImportedActivityKind, WorkoutLog, WorkoutSession } from './types.ts'
 
-const AUTOMATIC_LEAD_WINDOW_MS = 5 * 60 * 1000
 const APEX_BUNDLE_ID = 'ch.apexperformance.APEX'
 
 export function isAPEXWorkoutSourceBundle(value: string | null | undefined): boolean {
@@ -53,64 +55,159 @@ export function explicitWearableLink(
   return { ...activity, apex_workout_session_id: session.id }
 }
 
-function overlapsAutomaticWindow(session: WorkoutSession, activity: ImportedActivity): boolean {
-  const sessionStart = validTime(session.started_at)
-  const sessionEnd = validTime(session.completed_at)
-  const activityStart = validTime(activity.started_at)
-  const activityEnd = validTime(activity.ended_at)
-  if (sessionStart == null || sessionEnd == null || activityStart == null) return false
-  if (activityStart < sessionStart - AUTOMATIC_LEAD_WINDOW_MS || activityStart > sessionEnd) return false
-  // A workout that ended before APEX began was already over and cannot be the
-  // simultaneous effort. If no end exists, only a start during APEX proves overlap.
-  return activityEnd == null ? activityStart >= sessionStart : activityEnd >= sessionStart
+/** Settings add-on: each Health workout id to the workouts the person said it is not. */
+export const SEPARATED_WATCH_RECORDINGS = 'separated_watch_recordings'
+
+export type PairingData = Pick<AppData, 'workout_sessions' | 'workout_logs' | 'exercises' | 'imported_activities' | 'settings'>
+
+/** The pairs the person separated, by Health workout id. Kept in the account's settings so every device honours them. */
+export function watchSeparations(settings: PairingData['settings'], ownerId: string): Map<string, Set<string>> {
+  const stored: unknown = settings?.user_id === ownerId ? (settings.addons as Record<string, unknown> | undefined)?.[SEPARATED_WATCH_RECORDINGS] : null
+  const separations = new Map<string, Set<string>>()
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return separations
+  for (const [recording, sessions] of Object.entries(stored)) {
+    const ids = new Set((Array.isArray(sessions) ? sessions : []).flatMap((id) => typeof id === 'string' ? [id.toLowerCase()] : []))
+    if (ids.size) separations.set(recording.toLowerCase(), ids)
+  }
+  return separations
+}
+
+export const separationKey = (activity: ImportedActivity): string => (activity.healthkit_workout_id || activity.id).toLowerCase()
+
+/** The workout's own start and finish. A quick log has none: it is saved without a start, or with its finish as its start. */
+export function ownTime(session: WorkoutSession): { start: number; end: number } | null {
+  const start = validTime(session.started_at)
+  const end = validTime(session.completed_at)
+  return start != null && end != null && end > start ? { start, end } : null
+}
+
+const localDay = (time: number): string => {
+  const day = new Date(time)
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+}
+
+/** The days a recording of this workout can be dated: the day it is filed under, and the local days it began and ended. */
+export function recordingDays(session: WorkoutSession): Set<string> {
+  return new Set([session.date, ...[session.started_at, session.completed_at].flatMap((value) => {
+    const time = validTime(value)
+    return time == null ? [] : [localDay(time)]
+  })])
+}
+
+function sessionsByRecordingDay(sessions: readonly WorkoutSession[]): Map<string, WorkoutSession[]> {
+  const index = new Map<string, WorkoutSession[]>()
+  for (const session of sessions) for (const day of recordingDays(session)) index.set(day, [...(index.get(day) ?? []), session])
+  return index
+}
+
+const recordingModes: Record<ImportedActivityKind, TrainingType> = { strength: 'Resistance', endurance: 'Cardio', mobility: 'Mobility' }
+const recordingMode = (activity: ImportedActivity): TrainingType | null => {
+  const kind = importedActivityType(activity)?.kind
+  return kind ? recordingModes[kind] : null
 }
 
 /**
- * Produce only bi-unique associations: one candidate for the APEX session and
- * one candidate session for the wearable activity. Ambiguity is resolved by
- * the explicit chooser instead of a timing guess.
+ * Which finished workout each free recording is, by recording id: the one rule behind the stored join and every screen
+ * (WearableWorkoutLinking.pairs on the iPhone). A recording is the timed workout it shares at least half of the shorter of
+ * the two with (the one it shares most with, if several), when its kind is one the workout's sets name; sets that name
+ * none leave the shared time to decide. A workout without its own time takes a recording of its day only when that is the
+ * single pairing possible: one free recording of a kind its sets name, and no other workout of that kind that day.
  */
-export function automaticWearableLinks(
-  sessions: readonly WorkoutSession[],
-  activities: readonly ImportedActivity[],
-  ownerId: string,
-): ImportedActivity[] {
-  const linkedSessionIds = new Set(activities.flatMap((activity) => (
-    activity.user_id === ownerId
-      && activity.apex_workout_session_id
-      && !isAPEXWorkoutSourceBundle(activity.source_bundle_id)
-      ? [activity.apex_workout_session_id]
-      : []
-  )))
-  const eligibleSessions = sessions.filter((session) => (
-    session.user_id === ownerId
-    && session.completed
-    && !linkedSessionIds.has(session.id)
-    && validTime(session.started_at) != null
-    && validTime(session.completed_at) != null
-  ))
-  const eligibleActivities = activities.filter((activity) => (
-    isSelectableExternalActivity(activity, ownerId, activity.date)
-  ))
-  const activityIdsBySession = new Map<string, string[]>()
-  const sessionIdsByActivity = new Map<string, string[]>()
-
-  for (const session of eligibleSessions) {
-    for (const activity of eligibleActivities) {
-      if (session.date !== activity.date || !overlapsAutomaticWindow(session, activity)) continue
-      activityIdsBySession.set(session.id, [...(activityIdsBySession.get(session.id) ?? []), activity.id])
-      sessionIdsByActivity.set(activity.id, [...(sessionIdsByActivity.get(activity.id) ?? []), session.id])
-    }
+export function watchRecordingPairs(data: PairingData, ownerId: string): Map<string, WorkoutSession> {
+  const pairs = new Map<string, WorkoutSession>()
+  const free = data.imported_activities.filter((activity) => isSelectableExternalActivity(activity, ownerId, activity.date))
+  if (!free.length) return pairs
+  const workouts = finishedWorkouts(ownerId, data.workout_sessions)
+  const separations = watchSeparations(data.settings, ownerId)
+  let modes: Map<string, Set<TrainingType>> | undefined
+  const named = (session: WorkoutSession) => (modes ??= workoutModes(data, ownerId)).get(session.id) ?? new Set<TrainingType>()
+  const fits = (activity: ImportedActivity, session: WorkoutSession): boolean => {
+    const mode = recordingMode(activity)
+    if (!mode || separations.get(separationKey(activity))?.has(session.id.toLowerCase())) return false
+    // A plan day's type is no evidence against what the Watch recorded: a T25 day can be recorded as Cross Training.
+    return named(session).size === 0 ? ownTime(session) != null : named(session).has(mode)
   }
 
-  const activitiesById = new Map(eligibleActivities.map((activity) => [activity.id, activity]))
-  return eligibleSessions.flatMap((session) => {
-    const candidateIds = activityIdsBySession.get(session.id) ?? []
-    if (candidateIds.length !== 1) return []
-    const activityId = candidateIds[0]
-    if ((sessionIdsByActivity.get(activityId) ?? []).length !== 1) return []
-    const activity = activitiesById.get(activityId)
-    return activity ? [{ ...activity, apex_workout_session_id: session.id }] : []
+  const timedByDay = sessionsByRecordingDay(workouts.filter((session) => ownTime(session)))
+  for (const activity of free) {
+    const start = validTime(activity.started_at)
+    const end = validTime(activity.ended_at)
+    if (start == null || end == null || end <= start) continue
+    let best: { session: WorkoutSession; start: number; shared: number } | null = null
+    for (const session of timedByDay.get(activity.date) ?? []) {
+      const span = ownTime(session)!
+      const shared = Math.min(end, span.end) - Math.max(start, span.start)
+      if (shared <= 0 || shared * 2 < Math.min(end - start, span.end - span.start) || !fits(activity, session)) continue
+      // Equal shares go to the workout that began first.
+      if (!best || shared > best.shared || (shared === best.shared
+        && (span.start < best.start || (span.start === best.start && session.id < best.session.id)))) best = { session, start: span.start, shared }
+    }
+    if (best) pairs.set(activity.id, best.session)
+  }
+
+  const linked = new Set(data.imported_activities.flatMap((activity) => (
+    activity.user_id === ownerId && activity.apex_workout_session_id ? [activity.apex_workout_session_id] : [])))
+  const unclaimed = free.filter((activity) => !pairs.has(activity.id))
+  const workoutsByDay = sessionsByRecordingDay(workouts)
+  for (const session of workouts) {
+    if (ownTime(session) || linked.has(session.id)) continue
+    const candidates = unclaimed.filter((activity) => activity.date === session.date && fits(activity, session))
+    const mode = candidates.length === 1 ? recordingMode(candidates[0]) : null
+    if (!mode || (workoutsByDay.get(session.date) ?? []).some((other) => other.id !== session.id && named(other).has(mode))) continue
+    pairs.set(candidates[0].id, session)
+  }
+  return pairs
+}
+
+/** The joins to store: the pairs whose workout has its own time. A workout without one is paired when read only. */
+export function automaticWearableLinks(data: PairingData, ownerId: string): ImportedActivity[] {
+  const byId = new Map(data.imported_activities.map((activity) => [activity.id, activity]))
+  return [...watchRecordingPairs(data, ownerId)].flatMap(([id, session]) => {
+    const activity = byId.get(id)
+    return activity && ownTime(session) ? [{ ...activity, apex_workout_session_id: session.id }] : []
+  }).sort((left, right) => left.id.localeCompare(right.id))
+}
+
+/** The day's free recordings a quick log can be, latest first: of a kind its sets name, not another workout's, and not
+    one the person separated from it. Until a set the catalogue knows is added any kind can fit. */
+export function wearableSuggestions(data: PairingData, draft: { session: WorkoutSession; logs: WorkoutLog[] }, ownerId: string): ImportedActivity[] {
+  const modes = workoutModes({ workout_sessions: [draft.session], workout_logs: draft.logs, exercises: data.exercises }, ownerId)
+    .get(draft.session.id) ?? new Set<TrainingType>()
+  const claimed = watchRecordingPairs({ ...data, workout_sessions: data.workout_sessions.filter((row) => row.id !== draft.session.id) }, ownerId)
+  const separations = watchSeparations(data.settings, ownerId)
+  return wearableCandidatesForDay(data.imported_activities, ownerId, draft.session.date).filter((activity) => {
+    const mode = recordingMode(activity)
+    return mode != null && !claimed.has(activity.id) && (modes.size === 0 || modes.has(mode))
+      && !separations.get(separationKey(activity))?.has(draft.session.id.toLowerCase())
+  })
+}
+
+/** "Not this workout": the settings add-ons with these recordings kept apart from the workout on every device, and the
+    recordings whose stored join to it is undone. Null when none of them is the person's own. */
+export function separateWatchRecordings(data: PairingData, recordingIds: readonly string[], sessionId: string, ownerId: string):
+  { addons: Record<string, unknown>; unlinked: ImportedActivity[] } | null {
+  const recordings = data.imported_activities.filter((activity) => activity.user_id === ownerId && recordingIds.includes(activity.id))
+  if (!recordings.length || data.settings?.user_id !== ownerId) return null
+  const addons = { ...(data.settings.addons as Record<string, unknown>) }
+  const stored = addons[SEPARATED_WATCH_RECORDINGS]
+  const separated: Record<string, unknown> = stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...stored } : {}
+  for (const recording of recordings) {
+    const key = separationKey(recording)
+    const before = Array.isArray(separated[key]) ? (separated[key] as unknown[]).filter((id): id is string => typeof id === 'string') : []
+    separated[key] = [...new Set([...before, sessionId.toLowerCase()])].sort()
+  }
+  addons[SEPARATED_WATCH_RECORDINGS] = separated
+  const unlinked = recordings.filter((activity) => activity.apex_workout_session_id === sessionId)
+    .map((activity) => ({ ...activity, apex_workout_session_id: null }))
+  return { addons, unlinked }
+}
+
+/** Every visible recording of the person's own, with the workout the pairing rule says it is joined to it as if stored. */
+export function withWatchPairs<T extends ImportedActivity>(activities: readonly T[], data: PairingData, ownerId: string): T[] {
+  const pairs = watchRecordingPairs(data, ownerId)
+  return activities.map((activity) => {
+    const session = activity.apex_workout_session_id ? undefined : pairs.get(activity.id)
+    return session ? { ...activity, apex_workout_session_id: session.id } : activity
   })
 }
 

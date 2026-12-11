@@ -236,3 +236,28 @@ test('a workout left open overnight adds no recorded time beyond six hours', () 
   assert.equal(workoutInsights({ ownerID: 'owner', from: '2026-08-29', to: '2026-08-29', sessions: [sixHours], logs: [],
     importedActivities: [] }).durationMinutes, 360)
 })
+
+test('an Orbit run, its stand-in row and its Watch recording are one workout with the run\'s distance', async () => {
+  const { importedActivityId } = await import('../src/lib/ids.ts')
+  const { orbitUuid } = await import('../src/orbit/domain/ids.ts')
+  const run = { id: 'run-11', user_id: 'owner', client_idempotency_key: 'run-11-12', local_date: '2026-11-11',
+    started_at: '2026-11-11T12:00:00Z', ended_at: '2026-11-11T12:40:00Z', status: 'completed' as const,
+    metrics: { distance_m: 5_000 } }
+  // The iPhone and the website name the row saved beside a run differently; both are stored without a distance.
+  const standIn = (id: string): ImportedActivity => ({ id, user_id: 'owner', date: run.local_date, kind: 'endurance',
+    activity: 'APEX Orbit: easy run', duration_min: 40, source: 'APEX Orbit' })
+  const watch: ImportedActivity = { id: 'watch', user_id: 'owner', date: run.local_date, kind: 'endurance', activity: 'Running',
+    duration_min: 40, source: 'Apple Watch', healthkit_workout_id: 'hk-run', started_at: '2026-11-11T12:00:30Z',
+    ended_at: '2026-11-11T12:40:00Z', workout_name_key: 'health.workout.outdoor_run', distance_km: 5,
+    source_bundle_id: 'com.apple.health' }
+  const insights = (rows: ImportedActivity[]) => workoutInsights({ ownerID: 'owner', from: run.local_date, to: run.local_date,
+    sessions: [], logs: [], importedActivities: rows, orbitRuns: [run] })
+  for (const id of [orbitUuid('owner', 'imported:run-11'), importedActivityId(run.local_date, 'owner', 'orbit:run-11')]) {
+    assert.equal(insights([standIn(id)]).workouts, 1)
+    assert.equal(insights([standIn(id)]).distanceKm, 5, 'A run saved by the iPhone or by the website shows its distance.')
+    const both = insights([standIn(id), watch])
+    assert.equal(both.workouts, 1, 'The run and the Watch\'s recording of it are one workout.')
+    assert.equal(both.durationMinutes, 40)
+    assert.equal(both.distanceKm, 5)
+  }
+})

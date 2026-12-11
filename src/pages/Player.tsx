@@ -586,11 +586,12 @@ export function Player() {
         return
       }
     } else if (externalCompletionRequest == null) {
-      linkedWearable = automaticWearableLinks(
-        [...data.workout_sessions, session],
-        data.imported_activities,
-        ownerId,
-      ).find((activity) => activity.apex_workout_session_id === session.id) ?? null
+      // The rule every screen reads: the recording that shares the most of this workout's time, of a kind its sets name.
+      linkedWearable = automaticWearableLinks({
+        ...data,
+        workout_sessions: [...data.workout_sessions.filter((saved) => saved.id !== session.id), session],
+        workout_logs: [...data.workout_logs.filter((saved) => saved.session_id !== session.id), ...logs],
+      }, ownerId).find((activity) => activity.apex_workout_session_id === session.id) ?? null
     }
     upsert('workout_sessions', session)
     logs.forEach((log) => upsert('workout_logs', log))

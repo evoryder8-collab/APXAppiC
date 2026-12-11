@@ -12,7 +12,8 @@ const loads = (...rows: Array<[string, number, number | null]>) =>
   rows.map(([date, kg, reps], i) => ({ sessionId: 'session-' + i, date, work: noWork, heaviestSet: { kg, reps } }))
 const input = { name: 'A <B>', locale: 'en', today: '2026-11-08', snapshots: [],
   observed: { flexibility: 0 }, training: { focus: 'Limited history' as const, workouts: 0,
-    counts: { Resistance: 0, Cardio: 0, Mobility: 0 }, running: 0, medianReps: null, comparison: null }, families: [], translate: (s: string) => s }
+    counts: { Resistance: 0, Cardio: 0, Mobility: 0 }, running: 0, medianReps: null, comparison: null, from: '2026-08-11', days: 90 },
+  families: [], translate: (s: string) => s }
 
 test('report preserves partial scores and only charts recorded data', () => {
   const html = avatarReportHTML(input)
@@ -91,8 +92,9 @@ test('strength pages lead with the greatest load change across regions, includin
   })
   data.workout_logs = [
     log('s0','Dumbbell Hip Thrust','hip_thrust_dumbbell',10), log('s1','Dumbbell Hip Thrust','hip_thrust_dumbbell',15),
-    log('s0','Strict Push-Up','push_up',0), log('s1','Strict Push-Up','push_up',16),
-    log('s2','Strict Push-Up','push_up',null),
+    // A plain push-up saved blank carried no added load; a weighted one saved blank stays unknown.
+    log('s0','Strict Push-Up','push_up',null), log('s1','Strict Push-Up','push_up',16),
+    log('s2','Weighted Push-Up','weighted_push_up',null),
     log('s0','Dumbbell Romanian Deadlift','dumbbell_romanian_deadlift',16),
     log('s1','Dumbbell Romanian Deadlift','dumbbell_romanian_deadlift',16,null),
     log('s0','Reverse Lunge','reverse_lunge',30), log('s1','Reverse Lunge','reverse_lunge',14),
@@ -156,7 +158,12 @@ test('push-up hand estimates separate body contribution, recorded added load and
   assert.match(panel(report(new Map(),41)), /At current bodyweight/)
   assert.doesNotMatch(panel(report(new Map(),41)), /Personal record/)
   assert.equal(panel(report(new Map())),undefined)
+  // A plain push-up saved without a weight carried no added load, as on the iPhone
+  // (testEstimatedPushUpHandLoadUsesDatedBodyweightAndExplicitAddedLoad); a weighted one saved blank stays unknown.
   data.workout_logs.forEach(log => { log.weight_kg = null })
+  assert.match(panel(report()), /≈ 26 kg[\s\S]*?Bodyweight only/)
+  assert.doesNotMatch(panel(report()), /Added weight not recorded/)
+  data.workout_logs.forEach(log => { log.exercise_name = 'Weighted Push-Up'; log.movement_id = 'weighted_push_up' })
   assert.match(panel(report()), /≈ 26 kg[\s\S]*?Added weight not recorded/)
   assert.doesNotMatch(panel(report()), /Added weight 0 kg|Personal record/)
   data.workout_logs.forEach(log => { log.weight_kg = 10; log.exercise_name = 'Weighted or Feet-Elevated Push-Up'; log.movement_id = 'weighted_push_up' })
@@ -166,9 +173,10 @@ test('push-up hand estimates separate body contribution, recorded added load and
   const bodyweightSets = [{...data.workout_logs[1],id:'zero1',weight_kg:0,reps:7,set_no:2},
     {...data.workout_logs[1],id:'zero2',weight_kg:0,reps:5,set_no:3},
     {...data.workout_logs[1],id:'skipped',weight_kg:0,reps:99,set_no:4,skipped:true},
-    {...data.workout_logs[1],id:'unknown',weight_kg:null,reps:99,set_no:5}]
+    {...data.workout_logs[1],id:'blank',weight_kg:null,reps:99,set_no:5}]
   data.workout_logs.push(...bodyweightSets)
-  assert.match(report(), /<b>Bodyweight only<\/b> · Performed sets 2 · 12 reps/)
+  // The blank set counts as bodyweight work alongside the explicit 0 kg sets.
+  assert.match(report(), /<b>Bodyweight only<\/b> · Performed sets 3 · 111 reps/)
   const high = { ...data.workout_logs[2], set_no:2, id:'outside', weight_kg:40 }
   data.workout_logs.push(high)
   assert.match(report(), /#3 · Nov 2, 2026 · 10 reps × 40 kg/)

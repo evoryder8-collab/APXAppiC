@@ -6,6 +6,7 @@ import { todayIso } from '../../lib/plan'
 import { workoutInsights } from '../../lib/workoutInsights'
 import { workoutInsightsCardBlob } from '../../lib/workoutInsightsCard'
 import { useStore } from '../../store/AppStore'
+import { useOrbitStore } from '../../orbit/store/OrbitStore'
 import { GlassCard } from '../ui'
 
 type RangeMode = 'day' | 'week' | 'year' | 'custom'
@@ -50,6 +51,7 @@ export function WorkoutInsightsCard({
   collapsedInitially?: boolean
 }) {
   const { data, toast } = useStore()
+  const { state: { runs } } = useOrbitStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const ownerID = data.profile?.user_id ?? data.settings?.user_id ?? ''
@@ -82,7 +84,9 @@ export function WorkoutInsightsCard({
     logs: data.workout_logs,
     exercises: data.exercises,
     importedActivities: data.imported_activities,
-  }), [data.exercises, data.imported_activities, data.workout_logs, data.workout_sessions, ownerID, range.from, range.to])
+    orbitRuns: runs,
+    settings: data.settings,
+  }), [data.exercises, data.imported_activities, data.settings, data.workout_logs, data.workout_sessions, ownerID, range.from, range.to, runs])
   const number = useMemo(() => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }), [language])
   const missing = '\u2014'
   const footnote = [t('Only recorded workout facts. Linked wearable energy is counted once.'),
