@@ -453,6 +453,22 @@ test('a rules day later than tomorrow came from a clock set ahead and is chosen 
   assert.equal(keptRulesDay([null, null], '2026-11-01', '2026-12-20'), '2026-12-21')
 })
 
+test('tomorrow and today are the same days east of UTC+12 as west of UTC', () => {
+  const zone = process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  try {
+    for (const where of ['Pacific/Auckland', 'America/Los_Angeles']) {
+      process.env.TZ = where
+      assert.equal(firstRulesDay('2026-11-01', '2026-12-11'), '2026-12-12', `${where}: an account with history starts tomorrow`)
+      assert.equal(keptRulesDay(['2026-12-12', null], '2026-11-01', '2026-12-11'), '2026-12-12', `${where}: a kept tomorrow stays`)
+      assert.equal(keptRulesDay([null, null], '2026-11-01', '2026-12-11'), '2026-12-12', `${where}: none kept, tomorrow`)
+      assert.deepEqual(computeEngine(custom(), date).snapshots.map(row => row.date), ['2026-11-01', date],
+        `${where}: the Avatar's days run from the start date to today`)
+    }
+  } finally {
+    process.env.TZ = zone
+  }
+})
+
 test('no account is scored by the current rules before they shipped', () => {
   assert.equal(firstRulesDay('2026-11-01', '2026-12-01'), '2026-12-11', 'a device clock set early')
   assert.equal(firstRulesDay('2026-12-05', '2026-12-05'), '2026-12-11')
