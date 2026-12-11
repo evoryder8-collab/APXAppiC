@@ -1,10 +1,11 @@
-import type { AppData, JointCheckin, RepUnit, WorkoutSession } from './types'
+import type { AppData, Exercise, JointCheckin, RepUnit, WorkoutLog, WorkoutSession } from './types'
 import pushUpGuide from '../../shared/push-up-load-guide.json' with { type: 'json' }
 import frequencyFamilies from '../../shared/exercise-frequency-families.json' with { type: 'json' }
 import { MOVEMENTS } from '../data/movements.ts'
 import { catalogExerciseByName } from '../data/exerciseCatalog.ts'
 import { descriptorForExercise, isValidExerciseFacts } from './exerciseLogging.ts'
 import { parseTreadmillLog } from './manualWorkout.ts'
+import { isFocusT25Name } from './focusT25.ts'
 
 export type JointRegion = 'arms' | 'core' | 'legs'
 export type DeloadState = 'clear' | 'watch' | 'regional_deload' | 'whole_deload' | 'stop_and_review'
@@ -55,6 +56,30 @@ export function totalRecordedWork(rows: ReadonlyArray<{ work: RecordedWork }>): 
   const total = emptyWork()
   for (const row of rows) accumulateWork(total, row.work)
   return total
+}
+
+export interface WorkoutReceiptSummary {
+  volumeKg: number
+  /** A loaded set saved without its load or reps makes the volume a lower bound. */
+  partialVolume: boolean
+  /** No recorded load and a blank one: the volume is unknown, not 0 kg. */
+  volumeUnknown: boolean
+  sets: number
+  movements: number
+}
+
+/** A finished workout's receipt reads the totals Insights and the report read. */
+export function workoutReceiptSummary(session: WorkoutSession, logs: readonly WorkoutLog[], exercises: Exercise[] = []): WorkoutReceiptSummary {
+  const work = totalRecordedWork(buildExerciseFamilies({ profile: { user_id: session.user_id }, exercises,
+    workout_sessions: [session], workout_logs: logs.filter((log) => !isFocusT25Name(log.exercise_name)) }))
+  return {
+    volumeKg: work.liftedKg ?? 0,
+    partialVolume: work.missingVolume,
+    volumeUnknown: work.liftedKg == null && work.missingVolume,
+    sets: work.sets,
+    // Conditioning counts as a movement; one with every set marked not completed was not performed.
+    movements: new Set(logs.filter((log) => !log.skipped).map((log) => log.exercise_name)).size,
+  }
 }
 
 interface SessionWork {
