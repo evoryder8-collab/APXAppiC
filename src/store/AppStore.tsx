@@ -41,7 +41,7 @@ import type { HydrationPreferences } from '../lib/hydrationLedger'
 import { inferredHydrationTargetMode } from '../lib/hydration'
 import { EMPTY_DATA } from '../lib/types'
 import {
-  avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, publishableSnapshots, observedDomainScores,
+  avatarPublicationPayload, computeEngine, earliestRulesDay, keptRulesDay, publishableSnapshots, observedDomainScores,
   reconcileRulesDay, saveRemoteRulesDay, type StatBlock, type SynergyEvent,
 } from '../lib/rpg'
 import { eventContextFor } from '../lib/plan'
@@ -1560,7 +1560,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     let stored: string | null = null
     try { stored = localStorage.getItem(key) } catch { /* storage unavailable: the server copy still holds it */ }
     const day = earliestRulesDay(adoptedRulesDay?.owner === rulesOwner ? adoptedRulesDay.day : null)
-      ?? earliestRulesDay(stored, serverRulesDay) ?? firstRulesDay(rulesBaseline, scoreClock.date)
+      ?? keptRulesDay([stored, serverRulesDay], rulesBaseline, scoreClock.date)
     try { if (stored !== day) localStorage.setItem(key, day) } catch { /* kept for this session only */ }
     return day
   }, [rulesOwner, rulesBaseline, serverRulesDay, adoptedRulesDay, scoreClock.date])

@@ -1071,6 +1071,13 @@ export function earliestRulesDay(...days: Array<string | null | undefined>): str
   return day == null ? null : day < RULES_FLOOR ? RULES_FLOOR : day
 }
 
+/** The day this device scores by: the earliest it kept or the server holds, else the first. A day later than tomorrow
+    came from a clock set ahead, so it is chosen again; the server's earliest day then wins as for any other. */
+export function keptRulesDay(kept: Array<string | null | undefined>, baselineDate: string, today: string): string {
+  const latest = addDaysIso(today, 1)
+  return earliestRulesDay(...kept.filter(day => day != null && day <= latest)) ?? firstRulesDay(baselineDate, today)
+}
+
 /** The server's answer to this device's write wins, later or earlier, so every device scores the account alike. */
 export function reconcileRulesDay(local: string, saved: string | null): string {
   return earliestRulesDay(saved) ?? local

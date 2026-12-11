@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test, { mock } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { equalStartingPoints, saveRemoteStartingPoints } from '../src/lib/avatarStartingPoints.ts'
-import { avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, observedDomainScores, publishableSnapshots, reconcileRulesDay, saveRemoteRulesDay } from '../src/lib/rpg.ts'
+import { avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, keptRulesDay, observedDomainScores, publishableSnapshots, reconcileRulesDay, saveRemoteRulesDay } from '../src/lib/rpg.ts'
 import { coreCredit, performedWorkoutTypes, type CoreCredit } from '../src/lib/performedWorkoutAttribution.ts'
 import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
 import movementTiming from '../ios/APEXNative/APEX/Resources/movement-timing.json' with { type: 'json' }
@@ -442,6 +442,15 @@ test('the rules day is tomorrow and the earliest wins', () => {
   assert.equal(firstRulesDay('2026-12-11', '2026-12-11'), '2026-12-11', 'a new account starts on its start date')
   assert.equal(earliestRulesDay('2026-12-14', '2026-12-12', null, undefined, 'tomorrow'), '2026-12-12')
   assert.equal(earliestRulesDay(null, undefined), null)
+})
+
+test('a rules day later than tomorrow came from a clock set ahead and is chosen again', () => {
+  // The first launch of this build ran with the clock months ahead; the clock is right again on 20 Dec.
+  assert.equal(keptRulesDay(['2027-06-02', null], '2026-11-01', '2026-12-20'), '2026-12-21', 'a day no right clock could have chosen')
+  assert.equal(keptRulesDay(['2026-12-12', '2027-06-02'], '2026-11-01', '2026-12-20'), '2026-12-12', 'the server holds the clock-ahead day')
+  assert.equal(keptRulesDay(['2026-12-21', undefined], '2026-11-01', '2026-12-20'), '2026-12-21', 'tomorrow is a day this device chooses')
+  assert.equal(keptRulesDay([null, '2026-12-12'], '2026-11-01', '2026-12-20'), '2026-12-12')
+  assert.equal(keptRulesDay([null, null], '2026-11-01', '2026-12-20'), '2026-12-21')
 })
 
 test('no account is scored by the current rules before they shipped', () => {
