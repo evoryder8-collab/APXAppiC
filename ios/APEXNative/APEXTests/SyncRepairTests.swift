@@ -210,6 +210,15 @@ final class SyncRepairTests: XCTestCase {
         }
     }
 
+    func testTheDeviceAdoptsTheServersRulesDayEvenWhenLaterButNeverBeforeTheFloor() async {
+        let later = await AvatarRulesDay.reconcile(local: "2026-12-12") { _ in "2026-12-14" }
+        XCTAssertEqual(later, "2026-12-14", "every device scores the account from the day the server keeps")
+        let early = await AvatarRulesDay.reconcile(local: "2026-12-12") { _ in "2026-12-05" }
+        XCTAssertEqual(early, "2026-12-11", "never before the day the rules shipped")
+        let garbled = await AvatarRulesDay.reconcile(local: "2026-12-12") { _ in "tomorrow" }
+        XCTAssertEqual(garbled, "2026-12-12")
+    }
+
     func testARefusedRulesDayWriteKeepsTheLocalDayAndNeverRidesOnSettingsOrTheQueue() async throws {
         // A server without the column refuses the one-column write: the device keeps its day, once.
         let attempts = RulesDayWriteCount()
@@ -220,8 +229,8 @@ final class SyncRepairTests: XCTestCase {
         XCTAssertEqual(kept, "2026-12-12")
         let tried = await attempts.value
         XCTAssertEqual(tried, 1)
-        let adopted = await AvatarRulesDay.reconcile(local: "2026-12-12") { _ in "2026-12-05" }
-        XCTAssertEqual(adopted, "2026-12-05", "the server keeps the earliest day")
+        let adopted = await AvatarRulesDay.reconcile(local: "2026-12-14") { _ in "2026-12-12" }
+        XCTAssertEqual(adopted, "2026-12-12", "the server keeps the earliest day")
         let unanswered = await AvatarRulesDay.reconcile(local: "2026-12-12") { _ in nil }
         XCTAssertEqual(unanswered, "2026-12-12")
 

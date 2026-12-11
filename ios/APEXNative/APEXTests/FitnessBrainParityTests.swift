@@ -464,8 +464,15 @@ final class FitnessBrainParityTests: XCTestCase {
                        "an account with history starts tomorrow")
         XCTAssertEqual(AvatarRulesDay.first(baselineDate: "2026-12-11", today: "2026-12-11"), "2026-12-11",
                        "a new account starts on its start date")
-        XCTAssertEqual(AvatarRulesDay.earliest("2026-12-12", "2026-12-05", nil, "tomorrow"), "2026-12-05")
+        XCTAssertEqual(AvatarRulesDay.earliest("2026-12-14", "2026-12-12", nil, "tomorrow"), "2026-12-12")
         XCTAssertNil(AvatarRulesDay.earliest(nil, nil))
+    }
+
+    func testNoAccountIsScoredByTheCurrentRulesBeforeTheyShipped() {
+        XCTAssertEqual(AvatarRulesDay.first(baselineDate: "2026-11-01", today: "2026-12-01"), "2026-12-11",
+                       "a device clock set early")
+        XCTAssertEqual(AvatarRulesDay.first(baselineDate: "2026-12-05", today: "2026-12-05"), "2026-12-11")
+        XCTAssertEqual(AvatarRulesDay.earliest("2026-12-12", "2026-12-05"), "2026-12-11", "a day kept from before the floor")
     }
 
     func testTheStoredAvatarRowKeepsNineValues() throws {

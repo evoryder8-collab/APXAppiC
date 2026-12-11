@@ -386,21 +386,25 @@ enum FitnessBrainService {
 /// The additional JSON column is independent of legacy scores older apps still update.
 /// The day an account's current Avatar rules start: Core Strength, and drills and trunk work feeding bars.
 enum AvatarRulesDay {
+    /// The day the current rules shipped. No account is scored by them before it.
+    static let floor = "2026-12-11"
+
     /// A new account starts the current rules on its start date; an account with history starts
     /// tomorrow, so an update moves nothing.
     static func first(baselineDate: String, today: String) -> String {
-        baselineDate >= today ? baselineDate : FBDate.addDays(today, 1)
+        max(floor, baselineDate >= today ? baselineDate : FBDate.addDays(today, 1))
     }
 
     static func earliest(_ days: String?...) -> String? {
-        days.compactMap { $0 }.filter { FBDate.validDate($0) != nil }.min()
+        days.compactMap { $0 }.filter { FBDate.validDate($0) != nil }.min().map { max(floor, $0) }
     }
 
     /// Records the day on the account in its own one-column write and returns the day to score by:
-    /// the server keeps the earliest. A refused or failed write keeps the local day and is not retried here.
+    /// the server's, later or earlier, so every device scores the account alike. A refused or failed
+    /// write keeps the local day and is not retried here.
     static func reconcile(local: String, write: @Sendable (String) async throws -> String?) async -> String {
         guard let saved = try? await write(local) else { return local }
-        return earliest(local, saved) ?? local
+        return earliest(saved) ?? local
     }
 }
 

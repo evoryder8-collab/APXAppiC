@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test, { mock } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { equalStartingPoints, saveRemoteStartingPoints } from '../src/lib/avatarStartingPoints.ts'
-import { avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, observedDomainScores, publishableSnapshots, saveRemoteRulesDay } from '../src/lib/rpg.ts'
+import { avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, observedDomainScores, publishableSnapshots, reconcileRulesDay, saveRemoteRulesDay } from '../src/lib/rpg.ts'
 import { performedWorkoutTypes } from '../src/lib/performedWorkoutAttribution.ts'
 import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
 import { createHash } from 'node:crypto'
@@ -438,8 +438,21 @@ test('every catalogued strength, skill and balance movement feeds a bar', () => 
 test('the rules day is tomorrow and the earliest wins', () => {
   assert.equal(firstRulesDay('2026-11-01', '2026-12-11'), '2026-12-12', 'an account with history starts tomorrow')
   assert.equal(firstRulesDay('2026-12-11', '2026-12-11'), '2026-12-11', 'a new account starts on its start date')
-  assert.equal(earliestRulesDay('2026-12-12', '2026-12-05', null, undefined, 'tomorrow'), '2026-12-05')
+  assert.equal(earliestRulesDay('2026-12-14', '2026-12-12', null, undefined, 'tomorrow'), '2026-12-12')
   assert.equal(earliestRulesDay(null, undefined), null)
+})
+
+test('no account is scored by the current rules before they shipped', () => {
+  assert.equal(firstRulesDay('2026-11-01', '2026-12-01'), '2026-12-11', 'a device clock set early')
+  assert.equal(firstRulesDay('2026-12-05', '2026-12-05'), '2026-12-11')
+  assert.equal(earliestRulesDay('2026-12-12', '2026-12-05'), '2026-12-11', 'a day kept from before the floor')
+})
+
+test('the device adopts the server\'s rules day even when later, but never before the floor', () => {
+  assert.equal(reconcileRulesDay('2026-12-12', '2026-12-14'), '2026-12-14', 'every device scores the account from the day the server keeps')
+  assert.equal(reconcileRulesDay('2026-12-12', '2026-12-05'), '2026-12-11', 'never before the day the rules shipped')
+  assert.equal(reconcileRulesDay('2026-12-12', null), '2026-12-12', 'a refused write keeps the local day')
+  assert.equal(reconcileRulesDay('2026-12-12', 'tomorrow'), '2026-12-12')
 })
 
 test('the stored Avatar row keeps nine values', () => {

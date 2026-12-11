@@ -1024,13 +1024,23 @@ export function avatarPublicationPayload(raw: RpgSnapshot, latest: RpgSnapshot |
   return { ...nine(raw), id: rpgSnapshotId(raw.date, raw.user_id), verified_avatar: latest ? verified : null }
 }
 
+/** The day the current rules shipped. No account is scored by them before it. */
+const RULES_FLOOR = '2026-12-11'
+
 /** A new account starts the current rules on its start date; an account with history starts tomorrow, so an update moves nothing. */
 export function firstRulesDay(baselineDate: string, today: string): string {
-  return baselineDate >= today ? baselineDate : addDaysIso(today, 1)
+  const day = baselineDate >= today ? baselineDate : addDaysIso(today, 1)
+  return day < RULES_FLOOR ? RULES_FLOOR : day
 }
 
 export function earliestRulesDay(...days: Array<string | null | undefined>): string | null {
-  return days.filter((day): day is string => day != null && isIsoDate(day)).sort()[0] ?? null
+  const day = days.filter((day): day is string => day != null && isIsoDate(day)).sort()[0]
+  return day == null ? null : day < RULES_FLOOR ? RULES_FLOOR : day
+}
+
+/** The server's answer to this device's write wins, later or earlier, so every device scores the account alike. */
+export function reconcileRulesDay(local: string, saved: string | null): string {
+  return earliestRulesDay(saved) ?? local
 }
 
 /** Records the rules day on the account and returns the day the server keeps, or null while it cannot. Never throws. */
