@@ -23,7 +23,7 @@ import { useFoodStore } from '../store/FoodStore'
 import { ACCENTS } from '../lib/theme'
 import { ACTIVITY_MULTIPLIERS, activityLevelLabel, buildTargetMealPlan, computeTargets, goalPresetsForPlan, nutritionPlanContext, type TargetMeal } from '../lib/nutrition'
 import { guidedProgramForDate, planForDate, simpleWorkoutPlans, workoutPlanSlug, workoutPlanRoute } from '../lib/plan'
-import { dailyGuidedSessions, guidedPlayerDraftKey, guidedPlayerDraftMatches } from '../lib/dailyGuidedSessions'
+import { dailyGuidedSessions, guidedPlayerDraftKey, guidedPlayerDraftMatches, guidedPlayerDraftSaved } from '../lib/dailyGuidedSessions'
 import { dailyLogId } from '../lib/ids'
 import type { ActivityLevel, DailyLog, Supplement } from '../lib/types'
 import { aggregateConsumedMeals, displayFoodName, reconcileConsumedMeals, type ComposerFoodItem, type FoodRecord, type LoggedMeal, type MealSlot } from '../lib/food'
@@ -340,7 +340,7 @@ export function SimpleHome() {
         try {
           const draft = JSON.parse(localStorage.getItem(guidedPlayerDraftKey(identity)) ?? 'null')
           const block = draft ? buildTimeline(candidate)[draft.idx] : undefined
-          if (guidedPlayerDraftMatches(draft, identity) && block) {
+          if (guidedPlayerDraftMatches(draft, identity) && block && !guidedPlayerDraftSaved(draft, data.workout_sessions)) {
             resumableModes.set(programDayId, lite)
             break
           }

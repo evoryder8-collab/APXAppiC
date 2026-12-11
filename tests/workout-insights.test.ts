@@ -13,7 +13,7 @@ function session(id: string, overrides: Partial<WorkoutSession> = {}): WorkoutSe
     id,
     user_id: overrides.user_id ?? 'owner',
     date: overrides.date ?? '2026-08-29',
-    program_day_id: overrides.program_day_id ?? 'day',
+    program_day_id: overrides.program_day_id ?? `day-${id}`,
     is_lite: false,
     is_deload: false,
     is_event_recovery: false,

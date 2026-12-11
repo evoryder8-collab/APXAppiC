@@ -1,5 +1,5 @@
 import { warmupReceipt } from './workoutTimingMetadata.ts'
-import { buildExerciseFamilies, totalRecordedWork } from './strengthProgress.ts'
+import { buildExerciseFamilies, finishedWorkouts, totalRecordedWork } from './strengthProgress.ts'
 import type { Exercise, ImportedActivity, WorkoutLog, WorkoutSession } from './types.ts'
 import { isAPEXWorkoutSourceBundle, unsharedRecordingParts } from './wearableWorkoutLinking.ts'
 
@@ -73,7 +73,7 @@ function isVisibleExternal(activity: ImportedActivity, ownerID: string): boolean
 export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSummary {
   const from = input.from <= input.to ? input.from : input.to
   const to = input.from <= input.to ? input.to : input.from
-  const allOwnedSessions = input.sessions.filter((session) => session.user_id === input.ownerID && session.completed)
+  const allOwnedSessions = finishedWorkouts(input.ownerID, input.sessions)
   const ownedSessionDates = new Map(allOwnedSessions.map((session) => [session.id, session.date]))
   const allExternal = input.importedActivities.filter((activity) => isVisibleExternal(activity, input.ownerID))
   const sessions = allOwnedSessions.filter((session) => inRange(session.date, from, to))

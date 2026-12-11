@@ -1,4 +1,4 @@
-import type { AppData, JointCheckin, RepUnit } from './types'
+import type { AppData, JointCheckin, RepUnit, WorkoutSession } from './types'
 import pushUpGuide from '../../shared/push-up-load-guide.json' with { type: 'json' }
 import frequencyFamilies from '../../shared/exercise-frequency-families.json' with { type: 'json' }
 import { MOVEMENTS } from '../data/movements.ts'
@@ -218,6 +218,29 @@ export function estimatedOneRepMax(weight: number, reps: number | null): number 
   return Math.round(weight * (1 + boundedReps / 30) * 10) / 10
 }
 
+type ReplayCandidate = Pick<WorkoutSession, 'id' | 'user_id' | 'program_day_id' | 'completed' | 'started_at' | 'completed_at'>
+
+/** One person's finished workouts, a replayed receipt once: the list a workout count reads. */
+export function finishedWorkouts<T extends ReplayCandidate>(ownerId: string | null | undefined, sessions: readonly T[]): T[] {
+  return withoutReplays(sessions.filter((session) => session.user_id === ownerId && session.completed))
+}
+
+/** A client that replays a finished draft saves the same performance again under a new id.
+    Two receipts for one programme day that started at the same instant are that one workout. */
+export function withoutReplays<T extends ReplayCandidate>(sessions: readonly T[]): T[] {
+  const kept = new Map<string, T>()
+  for (const session of sessions) {
+    const started = session.started_at?.trim() ?? ''
+    const key = !started || !session.completed ? session.id : [session.user_id, session.program_day_id, started].join('|')
+    const existing = kept.get(key)
+    // Keep the receipt that was finished first; the replay arrives later.
+    const finished = session.completed_at ?? '~'
+    const existingFinished = existing?.completed_at ?? '~'
+    if (!existing || finished < existingFinished || (finished === existingFinished && session.id < existing.id)) kept.set(key, session)
+  }
+  return [...kept.values()]
+}
+
 type WorkoutHistoryInput = Pick<AppData, 'workout_sessions' | 'workout_logs' | 'exercises'> & {
   profile?: { user_id: string } | null
   settings?: { user_id: string } | null
@@ -226,9 +249,8 @@ type WorkoutHistoryInput = Pick<AppData, 'workout_sessions' | 'workout_logs' | '
 export function* performedWorkoutObservations(data: WorkoutHistoryInput, range?: { from: string; to: string }) {
   const owner = data.profile?.user_id ?? data.settings?.user_id
   if (!owner) return
-  const sessions = new Map(data.workout_sessions
-    .filter((session) => session.user_id === owner && session.completed
-      && (!range || (session.date >= range.from && session.date <= range.to)))
+  const sessions = new Map(finishedWorkouts(owner, data.workout_sessions)
+    .filter((session) => !range || (session.date >= range.from && session.date <= range.to))
     .map((session) => [session.id, session]))
   const ownedExercises = data.exercises.filter(exercise => exercise.user_id === owner)
   const prescribedUnits = new Map(ownedExercises.map(exercise => [exercise.id, exercise.rep_unit]))

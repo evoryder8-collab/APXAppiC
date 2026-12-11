@@ -73,3 +73,13 @@ export function guidedPlayerDraftMatches(value: unknown, identity: GuidedPlayerD
     && typeof draft.elapsed === 'number' && Number.isFinite(draft.elapsed) && draft.elapsed >= 0
     && typeof draft.paused === 'boolean'
 }
+
+/** A draft whose workout is already saved under its start is finished: restoring it would save that workout again. */
+export function guidedPlayerDraftSaved(
+  draft: { ownerId: string; programDayId?: string; startedAt?: string },
+  sessions: readonly WorkoutSession[],
+): boolean {
+  const started = Date.parse(draft.startedAt ?? '')
+  return Number.isFinite(started) && sessions.some((session) => session.completed && session.user_id === draft.ownerId
+    && session.program_day_id === draft.programDayId && Date.parse(session.started_at ?? '') === started)
+}

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assessJointCheckin, buildExerciseFamilies, buildStrengthSeries, checkinDue, distinctInsightTexts, sessionStrengthInsights, totalRecordedWork } from '../src/lib/strengthProgress.ts'
+import { assessJointCheckin, buildExerciseFamilies, buildStrengthSeries, checkinDue, distinctInsightTexts, finishedWorkouts, sessionStrengthInsights, totalRecordedWork, withoutReplays } from '../src/lib/strengthProgress.ts'
 import { seedProfile } from '../src/data/seed.ts'
-import { recommendLoad } from '../src/lib/progression.ts'
+import { exerciseHistory, guardianCheck, recommendLoad, typicalIncrement } from '../src/lib/progression.ts'
 import { EMPTY_DATA, type AppData, type Exercise, type JointCheckin } from '../src/lib/types.ts'
 
 function strengthData(): AppData {
@@ -406,4 +406,119 @@ test('training profile deduplicates Health and Orbit, skips unknown and hidden c
   assert.equal(result.workouts,3)
   assert.equal(result.focus,'Running-focused')
   assert.equal(trainingProfile(data,[],'2026-11-08').focus,'Limited history')
+})
+
+function receipt(id: string, date: string, start: string | null, end: string | null, overrides: Partial<AppData['workout_sessions'][number]> = {}) {
+  return { id, user_id: 'u', date, program_day_id: 'day', is_lite: false, is_deload: false, is_event_recovery: false,
+    completed: true, quality_score: 1, started_at: start, completed_at: end, notes: '', ...overrides }
+}
+
+function hipThrustSets(sessionId: string): AppData['workout_logs'] {
+  return [1, 2, 3].map((set_no) => ({ id: `${sessionId}-${set_no}`, user_id: 'u', session_id: sessionId, exercise_id: null,
+    exercise_name: 'B-Stance or Single-Leg Hip Thrust', set_no, weight_kg: 36, reps: 10, rir: null,
+    skipped: false, override_flag: false, created_at: '' }))
+}
+
+test('a replayed receipt counts once in Insights, the profile, the report and the photo poster', async () => {
+  const { workoutInsights } = await import('../src/lib/workoutInsights.ts')
+  const { trainingProfile } = await import('../src/lib/trainingProfile.ts')
+  const { completedWorkoutHistoryForDate, finishedWorkoutHistoryForDate } = await import('../src/lib/completedWorkoutHistory.ts')
+  const { reportExerciseRecords } = await import('../src/lib/avatarReport.ts')
+  const { progressStrengthComparison } = await import('../src/lib/progressComparison.ts')
+  const { readFileSync } = await import('node:fs')
+  const original = receipt('original', '2026-10-30', '2026-10-30T20:05:22.981Z', '2026-10-30T21:30:00Z')
+  const replay = receipt('replay', '2026-10-30', '2026-10-30T20:05:22.981Z', '2026-10-31T20:27:35Z')
+  const data: AppData = { ...EMPTY_DATA, profile: seedProfile('u'), workout_sessions: [original, replay],
+    workout_logs: [...hipThrustSets('original'), ...hipThrustSets('replay')] }
+
+  assert.deepEqual(withoutReplays([replay, original]).map((session) => session.id), ['original'], 'The receipt finished first is the workout.')
+  const [family] = buildExerciseFamilies(data)
+  assert.equal(family.sessionCount, 1)
+  assert.equal(family.work.liftedKg, 1_080)
+  const insight = workoutInsights({ ownerID: 'u', from: '2026-10-30', to: '2026-10-30', sessions: data.workout_sessions,
+    logs: data.workout_logs, importedActivities: [] })
+  assert.equal(insight.workouts, 1)
+  assert.equal(insight.sets, 3)
+  assert.equal(insight.volumeKg, 1_080)
+  assert.equal(completedWorkoutHistoryForDate({ ...data, program_days: [] }, '2026-10-30').length, 1)
+  const watch = { id: 'watch', user_id: 'u', date: '2026-10-30', kind: 'strength' as const, activity: 'Traditional Strength Training',
+    duration_min: 80, source: 'Apple Watch', healthkit_workout_id: 'hk-watch', apex_workout_session_id: 'replay' }
+  assert.deepEqual(finishedWorkoutHistoryForDate({ ...data, program_days: [], imported_activities: [watch] }, '2026-10-30')
+    .map((item) => item.id), ['original'], 'A recording joined to the replay is not listed as a second workout.')
+  assert.equal(trainingProfile(data, [], '2026-10-30', '2026-10-30').workouts, 1)
+  assert.equal(reportExerciseRecords(data, { from: '2026-10-30', to: '2026-10-30' }).values().next().value?.sets.length, 3)
+  assert.equal(progressStrengthComparison(data, '2026-10-30', '2026-10-30').loadedSets, 3)
+  const poster = readFileSync(new URL('../src/pages/VisualProgress.tsx', import.meta.url), 'utf8')
+  assert.match(poster, /finishedWorkouts\(/, 'The photo poster counts finished workouts by the shared rule.')
+  assert.doesNotMatch(poster, /session\.completed &&/)
+})
+
+test('every workout count reads one person\'s finished workouts with a replay counted once', () => {
+  const done = receipt('done', '2026-08-29', '2026-08-29T10:00:00.000Z', '2026-08-29T11:00:00.000Z')
+  const replay = receipt('replay', '2026-08-29', '2026-08-29T10:00:00.000Z', '2026-08-29T11:05:00.000Z')
+  const counted = finishedWorkouts('u', [done, replay,
+    receipt('other', '2026-08-29', '2026-08-29T10:00:00.000Z', null, { user_id: 'someone-else', program_day_id: 'other-day' }),
+    receipt('open', '2026-08-29', '2026-08-29T10:00:00.000Z', null, { completed: false, program_day_id: 'open-day' })])
+  assert.deepEqual(counted.map((session) => session.id), ['done'], 'One finished workout: not its replay, another person\'s, or an open one.')
+  // Without a start there is no instant to replay, and another programme day is another workout.
+  assert.equal(withoutReplays([receipt('a', '2026-08-29', null, null), receipt('b', '2026-08-29', null, null)]).length, 2)
+  assert.equal(withoutReplays([done, { ...replay, program_day_id: 'other-day' }]).length, 2)
+})
+
+test('a replayed workout is compared once between two photos', async () => {
+  const { workoutInsights } = await import('../src/lib/workoutInsights.ts')
+  const { progressStrengthComparison } = await import('../src/lib/progressComparison.ts')
+  const squat = (id: string, sessionId: string, weight: number) => ({ id, user_id: 'u', session_id: sessionId, exercise_id: null,
+    exercise_name: 'Squat', set_no: 1, weight_kg: weight, reps: 10, rir: null, skipped: false, override_flag: false, created_at: '' })
+  const first = receipt('first', '2026-08-01', '2026-08-01T10:00:00Z', '2026-08-01T11:00:00Z', { program_day_id: 'photo-day' })
+  const second = receipt('second', '2026-08-29', '2026-08-29T10:00:00Z', '2026-08-29T11:00:00Z', { program_day_id: 'photo-day' })
+  // An older client replayed the finished draft: the same performance again under a new id.
+  const replay = receipt('replay', '2026-08-29', '2026-08-29T10:00:00Z', '2026-08-29T11:05:00Z', { program_day_id: 'photo-day' })
+  const someoneElse = receipt('else', '2026-08-15', '2026-08-15T10:00:00Z', '2026-08-15T11:00:00Z', { user_id: 'someone-else' })
+  const data: AppData = { ...EMPTY_DATA, profile: seedProfile('u'), workout_sessions: [first, second, replay, someoneElse],
+    workout_logs: [squat('l1', 'first', 50), squat('l2', 'second', 60), squat('l3', 'replay', 60), { ...squat('l4', 'else', 200), user_id: 'someone-else' }] }
+  const shared = workoutInsights({ ownerID: 'u', from: '2026-08-01', to: '2026-08-29', sessions: data.workout_sessions,
+    logs: data.workout_logs, importedActivities: [] })
+  assert.equal(shared.workouts, 2)
+  const strength = progressStrengthComparison(data, '2026-08-01', '2026-08-29')
+  assert.equal(strength.loadedSets, shared.sets, 'The comparison counts the sets Insights counts.')
+  assert.equal(strength.averageLoadDeltaKg, 10)
+})
+
+test('a day with no recorded load is not a zero kilogram day', () => {
+  const move: Exercise = {
+    id: 'bench', user_id: 'u', program_day_id: 'd', name: 'Bench Press', sets: 1,
+    rep_min: 8, rep_max: 12, rep_unit: 'reps', per_side: false, rest_sec: 120,
+    tempo_up_s: 1, tempo_down_s: 2, tempo_pause_s: 0, tempo_note: '', notes: '',
+    increment_kg: 2.5, is_lite: false, optional: false, sort_order: 0,
+  }
+  const days = (sets: Array<{ date: string; weight: number | null; reps: number; rir: number }>): AppData => ({
+    ...EMPTY_DATA,
+    workout_sessions: sets.map((set, index) => receipt(`s${index}`, set.date, null, null, { program_day_id: 'd' })),
+    workout_logs: sets.map((set, index) => ({ id: `l${index}`, user_id: 'u', session_id: `s${index}`, exercise_id: 'bench',
+      exercise_name: 'Bench Press', set_no: 1, weight_kg: set.weight, reps: set.reps, rir: set.rir,
+      skipped: false, override_flag: false, created_at: '' })),
+  })
+  // The load of the middle day was cleared on its receipt, which stores it as empty.
+  const cleared = days([
+    { date: '2026-01-05', weight: 40, reps: 10, rir: 1 },
+    { date: '2026-01-12', weight: null, reps: 10, rir: 1 },
+    { date: '2026-01-19', weight: 42.5, reps: 10, rir: 1 },
+  ])
+  const history = exerciseHistory(cleared, move)
+  assert.deepEqual(history.map((point) => point.topWeight), [40, 42.5])
+  assert.equal(typicalIncrement(history, 5), 2.5, 'The step was 2.5 kg, not 42.5 from nothing.')
+
+  // Cleared on the latest day: the last load on record is the one to repeat, and the one "previous" names.
+  const latest = days([
+    { date: '2026-01-05', weight: 40, reps: 10, rir: 1 },
+    { date: '2026-01-12', weight: null, reps: 12, rir: 2 },
+  ])
+  const recommendation = recommendLoad(latest, move)
+  assert.equal(recommendation.previous?.weight, 40)
+  assert.equal(recommendation.weight, 40)
+  assert.equal(guardianCheck(40, recommendation, 1.5).triggered, false, 'Repeating the last load is no spike.')
+
+  // A load typed as 0 is a recorded load and stays a day of its own.
+  assert.deepEqual(exerciseHistory(days([{ date: '2026-01-05', weight: 0, reps: 10, rir: 1 }]), move).map((point) => point.topWeight), [0])
 })

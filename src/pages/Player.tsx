@@ -57,7 +57,7 @@ import {
   wearableCandidatesForDay,
 } from '../lib/wearableWorkoutLinking'
 
-import { guidedPlayerDraftKey, guidedPlayerDraftMatches } from '../lib/dailyGuidedSessions'
+import { guidedPlayerDraftKey, guidedPlayerDraftMatches, guidedPlayerDraftSaved } from '../lib/dailyGuidedSessions'
 
 interface SetResult extends SetEntry {
   skipped: boolean
@@ -197,9 +197,9 @@ export function Player() {
   const [state, dispatch] = useReducer(reducer, null, (): PlayerState => {
     try {
       const saved = JSON.parse(localStorage.getItem(persistKey) ?? 'null') as
-        | (PlayerState & { slug: string; date: string; lite: boolean; programDayId?: string; persistedAt?: string })
+        | (PlayerState & { ownerId: string; slug: string; date: string; lite: boolean; programDayId?: string; persistedAt?: string })
         | null
-      if (ownerId && saved && guidedPlayerDraftMatches(saved, draftIdentity)) {
+      if (ownerId && saved && guidedPlayerDraftMatches(saved, draftIdentity) && !guidedPlayerDraftSaved(saved, data.workout_sessions)) {
         const restoredResults = Object.fromEntries(Object.entries(saved.results ?? {}).map(([key, result]) => [key, {
           ...result,
           sets: (result.sets ?? []).map((set) => ({ ...set, weight: set.weight ?? result.weight ?? null })),
@@ -231,10 +231,12 @@ export function Player() {
   })
 
   const date = performedWorkoutDay(prescriptionDate, zonedClock(state.startedAt, playerTimeZone).date)
+  // Set once the finished workout is saved: its draft is gone and must not be written back.
+  const savedRef = useRef(false)
 
   /* persist on change so backgrounding mid-session loses nothing */
   useEffect(() => {
-    if (!ownerId) return
+    if (!ownerId || savedRef.current) return
     localStorage.setItem(
       persistKey,
       JSON.stringify({ ...state, ...draftIdentity, persistedAt: new Date().toISOString() }),
@@ -301,7 +303,7 @@ export function Player() {
           stopSpeech()
           dispatch({ type: 'pause', paused: true })
         }
-        if (ownerId) localStorage.setItem(
+        if (ownerId && !savedRef.current) localStorage.setItem(
           persistKey,
           JSON.stringify({
             ...current.state,
@@ -501,7 +503,6 @@ export function Player() {
   useEffect(() => {
     if (finished && !state.completedAt && !state.completionTimeUnknown) dispatch({ type: 'recordCompletion', completedAt: new Date().toISOString() })
   }, [finished, state.completedAt, state.completionTimeUnknown])
-  const savedRef = useRef(false)
   const [summary, setSummary] = useState<{ quality: number; streak: number; deltas: string[]; sessionId: string; completedAt: string | null } | null>(null)
   const [showStats, setShowStats] = useState(false)
 

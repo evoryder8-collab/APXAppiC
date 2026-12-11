@@ -1,7 +1,7 @@
 // A standalone document: the downloaded report needs neither a login nor a network connection.
 import { athleteTitle, type TrainingProfile } from './trainingProfile.ts'
 import { datedChartAxis, distinctSessionPositions } from './datedChartAxis.ts'
-import { exerciseChartTitle, performedWorkoutObservations, totalRecordedWork, type ExerciseFrequencyFamily, type RecordedWork, type RankedExerciseHistory, type PushUpSetup } from './strengthProgress.ts'
+import { exerciseChartTitle, finishedWorkouts, performedWorkoutObservations, totalRecordedWork, type ExerciseFrequencyFamily, type RecordedWork, type RankedExerciseHistory, type PushUpSetup } from './strengthProgress.ts'
 import { formattedMass, heroLiftCaption, liftedMassCaption } from './liftedMassComparison.ts'
 import guide from '../../shared/unilateral-load-guide.json' with { type: 'json' }
 import pushUpGuide from '../../shared/push-up-load-guide.json' with { type: 'json' }
@@ -101,7 +101,7 @@ export function reportSessionBodyweights(data: AppData, through: string): Map<st
 
   const dates = [...days.keys()].sort()
   const result = new Map<string, number>()
-  const sessions = data.workout_sessions.filter(s => s.user_id === owner && s.completed && s.date <= through && isIsoDate(s.date))
+  const sessions = finishedWorkouts(owner, data.workout_sessions).filter(s => s.date <= through && isIsoDate(s.date))
     .sort((a,b) => a.date.localeCompare(b.date))
   let day = 0
   let previous: number | undefined
