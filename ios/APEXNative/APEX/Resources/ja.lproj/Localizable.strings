@@ -2213,7 +2213,13 @@
 
 /* Translation coverage closure 421-455 · 2026-08-27 */
 "Hydration settings, presets and history" = "水分補給の設定、プリセット、履歴";
-"Hydration, calories near target, protein and sleep evidence feed this signal. Log the day consistently before changing the plan." = "水分補給、目標に近いカロリー、タンパク質、睡眠の記録がこの指標の根拠になります。プランを変える前に、毎日きちんと記録しましょう。";
+"Hydration, calories near target, protein and sleep feed this signal. So does your week. Aim for three active days, 150 active minutes and two strength days in the last seven days. Health grows faster when sleep and meals back up the training." = "水分補給、目標に近いカロリー、タンパク質、睡眠がこの指標を支えます。1週間の活動も同じです。直近7日間で、活動日3日、活動時間150分、筋トレの日2日を目指しましょう。睡眠と食事がトレーニングを支えるほど、より速く伸びます。";
+"One more active day this week would lift Health the most." = "今週あと1日活動すると、健康が最も伸びます。";
+"%d more active days this week would lift Health the most." = "今週あと%d日活動すると、健康が最も伸びます。";
+"%d more active minutes this week would lift Health the most." = "今週あと%d分活動すると、健康が最も伸びます。";
+"One more strength day this week would lift Health the most." = "今週あと1日筋トレをすると、健康が最も伸びます。";
+"%d more strength days this week would lift Health the most." = "今週あと%d日筋トレをすると、健康が最も伸びます。";
+"Your week is complete, so Health grows every day, rest days too." = "今週の目標は達成済みです。休養日も含めて、健康は毎日伸びます。";
 "I accept the Terms of Use" = "利用規約に同意する";
 "I don't accept" = "同意しない";
 "I explicitly consent to the processing of my health and fitness data described in the Privacy Policy" = "プライバシーポリシーに記載されている健康とフィットネスデータの処理に明示的に同意します";

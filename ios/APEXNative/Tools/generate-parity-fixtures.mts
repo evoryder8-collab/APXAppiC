@@ -137,6 +137,7 @@ function imported(
   date: string,
   kind: ImportedActivity['kind'],
   minutes: number,
+  opts: Partial<ImportedActivity> = {},
 ): void {
   data.imported_activities.push({
     id: fid(),
@@ -146,6 +147,7 @@ function imported(
     activity: 'Fixture',
     duration_min: minutes,
     source: 'Fixture',
+    ...opts,
   })
 }
 
@@ -411,6 +413,51 @@ for (const persona of ['june', 'matthew'] as PersonaSlug[]) {
   log(d, session(d, '2026-06-22', 'mobility'), { exercise_name: 'Single-Leg Stand', movement_id: 'single_leg_stand', reps: null })
   session(d, '2026-06-24', 'legs_a')
   scenarios.push({ name: 'rules_day_boundary', persona: 'constantine', throughDate: '2026-07-15', data: d, rulesFrom: '2026-06-15' })
+}
+
+/* 15: Health follows the weekly habit from the rules day; the week before it is not counted */
+{
+  const d = base('constantine')
+  const targets = computeTargets(d.profile!)
+  const timed = (date: string, dayType: string, minutes: number, opts: Partial<WorkoutSession> = {}) => session(d, date, dayType, {
+    started_at: `${date}T07:00:00.000Z`,
+    completed_at: new Date(Date.parse(`${date}T07:00:00.000Z`) + minutes * 60_000).toISOString(),
+    ...opts,
+  })
+  for (const date of ['2026-06-02', '2026-06-03', '2026-06-04', '2026-06-05']) timed(date, 'push', 60)
+  /* a steady week: strength with protein and water, a vigorous T25, a walk, steps and exercise minutes */
+  timed('2026-06-09', 'legs_a', 50)
+  daily(d, '2026-06-09', { kcal: targets.kcal, protein_g: Math.ceil(targets.protein_g), water_l: 3 })
+  timed('2026-06-10', 't25', 30)
+  imported(d, '2026-06-11', 'endurance', 45, { active_energy_kcal: 120 })
+  timed('2026-06-12', 'pull', 55)
+  daily(d, '2026-06-12', { water_l: 3 })
+  /* a draft reopened the next day keeps its first start, so its timed sets count instead */
+  log(d, timed('2026-06-14', 'push', 0, { completed_at: '2026-06-15T09:00:00.000Z' }),
+    { exercise_name: 'Plank', movement_id: 'plank', reps: null, duration_seconds: 90 })
+  /* an untimed quick log is an active strength day with no minutes */
+  session(d, '2026-06-16', 'upper')
+  /* a vigorous recording, then a strength recording that is not */
+  imported(d, '2026-06-18', 'endurance', 40, { active_energy_kcal: 400 })
+  imported(d, '2026-06-19', 'strength', 25, { active_energy_kcal: 150 })
+  /* overreaching: four long hard days on low sleep */
+  for (const date of ['2026-06-22', '2026-06-23', '2026-06-24', '2026-06-25']) timed(date, 't25', 90)
+  daily(d, '2026-06-23', { water_l: 3 })
+  const sleep = (date: string, score: number) =>
+    ({ date, source: 'apple' as const, sleep_score: score, sleep_pct: null, recovery_pct: null, updated_at: TS })
+  d.settings!.addons.recovery_history = [
+    sleep('2026-06-09', 75), sleep('2026-06-10', 85), sleep('2026-06-12', 65), sleep('2026-06-16', 70),
+    sleep('2026-06-22', 40), sleep('2026-06-23', 45), sleep('2026-06-24', 50), sleep('2026-06-26', 82),
+  ]
+  const watch = (date: string, steps: number, minutes: number) => ({
+    date, steps, active_calories: 0, exercise_minutes: minutes,
+    suggested_level: 'moderate' as const, selected_level: 'moderate' as const, updated_at: TS,
+  })
+  d.settings!.addons.watch_activity_history = [
+    watch('2026-06-02', 12_000, 60), watch('2026-06-13', 9_000, 25), watch('2026-06-17', 3_000, 0),
+    watch('2026-06-20', 8_000, 0), watch('2026-06-20', 6_000, 35),
+  ]
+  scenarios.push({ name: 'health_activity_week', persona: 'constantine', throughDate: '2026-06-30', data: d, rulesFrom: '2026-06-08' })
 }
 return scenarios
 }

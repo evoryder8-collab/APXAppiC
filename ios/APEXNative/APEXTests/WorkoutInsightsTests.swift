@@ -289,6 +289,26 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertTrue(fed.isEmpty, "The recording is Monday's workout, as Insights and the profile read it.")
     }
 
+    func testAWorkoutTheWatchAlsoRecordedCountsOnce() throws {
+        // Monday's plan day, done on Tuesday with the Watch started ten minutes early: one active day, 45 minutes.
+        let start = local(day: 3, hour: 12), end = local(day: 3, hour: 12, minute: 45)
+        let monday = session(date: "2026-11-02", startedAt: start.ISO8601Format(), completedAt: end.ISO8601Format())
+        var data = APEXDebugFixture.dashboard(userID: ownerID)
+        data.profile?.baselineDate = "2026-11-01"
+        data.orbitRuns = []
+        func health(sessions: [WorkoutSession], recordings: [ImportedActivity]) throws -> Double {
+            data.workoutSessions = sessions
+            data.workoutLogs = sessions.map { log(sessionID: $0.id) }
+            data.importedActivities = recordings
+            var input = try XCTUnwrap(FitnessBrainService.engineInput(from: data))
+            input.rulesFrom = "2026-11-01"
+            return try XCTUnwrap(FitnessBrainEngine.compute(input, throughDate: "2026-11-08").snapshots.last).health
+        }
+        let once = try health(sessions: [monday], recordings: [])
+        XCTAssertGreaterThan(once, try health(sessions: [], recordings: []), "the workout moves Health")
+        XCTAssertEqual(try health(sessions: [monday], recordings: [watchRecording(from: start.addingTimeInterval(-600), to: end)]), once)
+    }
+
     func testAHoldsOnlyWorkoutAndItsWatchRecordingAreOneWorkoutInInsightsAsInTheProfile() {
         let start = local(day: 3, hour: 12), end = local(day: 3, hour: 12, minute: 30)
         let holds = session(date: "2026-11-03", startedAt: start.ISO8601Format(), completedAt: end.ISO8601Format())

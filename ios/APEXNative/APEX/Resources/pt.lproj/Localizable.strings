@@ -2213,7 +2213,13 @@
 
 /* Translation coverage closure 421-455 · 2026-08-27 */
 "Hydration settings, presets and history" = "Definições de hidratação, predefinições e histórico";
-"Hydration, calories near target, protein and sleep evidence feed this signal. Log the day consistently before changing the plan." = "Hidratação, calorias perto do objetivo, proteína e dados de sono alimentam este sinal. Regista o dia com regularidade antes de mudar o plano.";
+"Hydration, calories near target, protein and sleep feed this signal. So does your week. Aim for three active days, 150 active minutes and two strength days in the last seven days. Health grows faster when sleep and meals back up the training." = "Hidratação, calorias perto do objetivo, proteína e sono alimentam este sinal. A tua semana também. Procura ter três dias ativos, 150 minutos ativos e dois dias de força nos últimos sete dias. Cresce mais depressa quando o sono e as refeições apoiam o treino.";
+"One more active day this week would lift Health the most." = "O que mais faria subir a tua Saúde esta semana é mais um dia ativo.";
+"%d more active days this week would lift Health the most." = "O que mais faria subir a tua Saúde esta semana é somar mais %d dias ativos.";
+"%d more active minutes this week would lift Health the most." = "O que mais faria subir a tua Saúde esta semana é somar mais %d minutos ativos.";
+"One more strength day this week would lift Health the most." = "O que mais faria subir a tua Saúde esta semana é mais um dia de força.";
+"%d more strength days this week would lift Health the most." = "O que mais faria subir a tua Saúde esta semana é somar mais %d dias de força.";
+"Your week is complete, so Health grows every day, rest days too." = "A tua semana está completa, por isso a tua Saúde sobe todos os dias, também nos dias de descanso.";
 "I accept the Terms of Use" = "Aceito os Termos de Utilização";
 "I don't accept" = "Não aceito";
 "I explicitly consent to the processing of my health and fitness data described in the Privacy Policy" = "Consinto explicitamente o tratamento dos meus dados de saúde e fitness descritos na Política de Privacidade";

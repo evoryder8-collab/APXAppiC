@@ -4124,7 +4124,13 @@
 "Search the movement library and assemble a session that belongs to you." = "Caută în biblioteca de mișcări și construiește o sesiune care e a ta.";
 "Turn on the short induction in Transition and Main Phase." = "Activează introducerea scurtă în Faza de tranziție și Faza principală.";
 "Your generated plan is active. Rebuild it any time, or restore your original programme from Settings." = "Planul tău generat e activ. Îl poți reconstrui oricând sau poți reveni la programul original din Setări.";
-"Hydration, calories near target, protein and sleep evidence feed this signal. Log the day consistently before changing the plan." = "Hidratarea, caloriile aproape de țintă, proteina și somnul alimentează acest semnal. Înregistrează ziua constant înainte să schimbi planul.";
+"Hydration, calories near target, protein and sleep feed this signal. So does your week. Aim for three active days, 150 active minutes and two strength days in the last seven days. Health grows faster when sleep and meals back up the training." = "Hidratarea, caloriile aproape de țintă, proteina și somnul alimentează acest semnal. La fel și săptămâna ta. Țintește trei zile active, 150 de minute active și două zile de forță în ultimele șapte zile. Crește mai repede când somnul și mesele susțin antrenamentul.";
+"One more active day this week would lift Health the most." = "Încă o zi activă săptămâna aceasta ți-ar crește cel mai mult Sănătatea.";
+"%d more active days this week would lift Health the most." = "Încă %d zile active săptămâna aceasta ți-ar crește cel mai mult Sănătatea.";
+"%d more active minutes this week would lift Health the most." = "Încă %d min de mișcare săptămâna aceasta ți-ar crește cel mai mult Sănătatea.";
+"One more strength day this week would lift Health the most." = "Încă o zi de forță săptămâna aceasta ți-ar crește cel mai mult Sănătatea.";
+"%d more strength days this week would lift Health the most." = "Încă %d zile de forță săptămâna aceasta ți-ar crește cel mai mult Sănătatea.";
+"Your week is complete, so Health grows every day, rest days too." = "Săptămâna ta e completă, așa că Sănătatea crește în fiecare zi, inclusiv în zilele de odihnă.";
 "Use the weekly load-tolerance check and keep demanding sessions pain-free. FITR MAX uses the trend for load guidance, not diagnosis." = "Folosește verificarea săptămânală a toleranței la efort și ține sesiunile grele fără durere. FITR MAX folosește tendința pentru ghidarea încărcăturii, nu pentru diagnostic.";
 "Apple Health sleep, HRV and resting heart rate import automatically. Earlier history keeps its source and is never reinterpreted." = "Somnul, HRV și pulsul de repaus din Apple Health se importă automat. Istoricul mai vechi își păstrează sursa și nu e reinterpretat.";
 "Minimal shows only FITR MAX, Before/After, and each photo’s date and time." = "Minimal arată doar FITR MAX, Înainte/După și data și ora fiecărei poze.";

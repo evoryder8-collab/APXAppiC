@@ -38,6 +38,13 @@ private struct Input: Decodable, Sendable {
 private struct Addons: Decodable, Sendable {
     let recovery_history: [FBRecoveryCheckin]?
     let meal_rhythm_history: [String: FBMealRhythmDayRaw]?
+    let watch_activity_history: [WatchDay]?
+}
+
+private struct WatchDay: Decodable, Sendable {
+    let date: String
+    let steps: Int
+    let exercise_minutes: Int
 }
 
 private struct Expected: Decodable, Sendable {
@@ -327,8 +334,9 @@ final class FitnessBrainParityTests: XCTestCase {
 
     // MARK: - The rules day: Core Strength, drills and trunk work (twins of rpg-performed-workout.test.ts)
 
+    /// Health follows the week from the rules day, so any workout moves it. These read the bars a movement feeds.
     private static var bars: [KeyPath<FBSnapshot, Double>] {
-        [\.health, \.joint, \.flexibility, \.endurance, \.strengthUpper, \.strengthLower, \.strengthCore]
+        [\.joint, \.flexibility, \.endurance, \.strengthUpper, \.strengthLower, \.strengthCore]
     }
 
     private func rulesLog(_ movementID: String, session: String = "session", exercise: String? = nil,
@@ -473,6 +481,116 @@ final class FitnessBrainParityTests: XCTestCase {
         XCTAssertEqual(Set(payload.keys), nine.union(["id", "user_id", "verified_avatar"]))
     }
 
+    // MARK: - Health follows the weekly habit (twins of rpg-performed-workout.test.ts)
+
+    private static let week = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"]
+
+    private func lift(_ day: String, minutes: Int = 50, programDay: String = "pull-day") -> FBWorkoutSession {
+        FBWorkoutSession(id: "lift-\(day)", date: day, programDayID: programDay, isDeload: false,
+                         isEventRecovery: false, completed: true, qualityScore: 1,
+                         startedAt: "\(day)T10:00:00.000Z",
+                         completedAt: "\(day)T\(10 + minutes / 60):\(String(format: "%02d", minutes % 60)):00.000Z")
+    }
+
+    private func walk(_ day: String, _ minutes: Double) -> FBImportedActivity {
+        FBImportedActivity(date: day, kind: .endurance, durationMin: minutes, activeKcal: minutes * 3)
+    }
+
+    private func habit(_ sessions: [FBWorkoutSession], _ imported: [FBImportedActivity] = []) -> FBEngineInput {
+        var input = performedWorkoutInput()
+        input.programDays = [FBProgramDayRef(id: "pull-day", dayType: .pull), FBProgramDayRef(id: "t25-day", dayType: .t25)]
+        input.workoutSessions = sessions
+        input.importedActivities = imported
+        input.rulesFrom = "2026-11-01"
+        return input
+    }
+
+    private func health(_ input: FBEngineInput, through: String = week[6]) -> [Double] {
+        FitnessBrainEngine.compute(input, throughDate: through).snapshots.map(\.health)
+    }
+
+    private func steadyWeek() -> FBEngineInput {
+        habit([lift(Self.week[0]), lift(Self.week[2]), lift(Self.week[4])], [walk(Self.week[1], 30), walk(Self.week[3], 30)])
+    }
+
+    func testASteadyWeekPaysHealthMoreThanOneHugeDay() throws {
+        let idle = try XCTUnwrap(health(habit([])).last)
+        let steady = try XCTUnwrap(health(steadyWeek()).last)
+        let hike = try XCTUnwrap(health(habit([], [walk(Self.week[0], 240)])).last)
+        XCTAssertGreaterThan(hike, idle, "one long hike still pays a little")
+        XCTAssertGreaterThan(steady, hike)
+    }
+
+    func testOverreachingWithPoorRecoveryPaysLess() throws {
+        let nights = [40.0, 40, 70, 40, 40].enumerated().map {
+            FBRecoveryCheckin(date: Self.week[$0.offset], source: .apple, sleepScore: $0.element, recoveryPct: nil)
+        }
+        var steady = steadyWeek()
+        steady.recoveryHistory = nights
+        var overreach = habit([lift(Self.week[0], minutes: 75), lift(Self.week[2], minutes: 75), lift(Self.week[4], minutes: 75)]
+            + [Self.week[1], Self.week[3], Self.week[5]].map { lift($0, minutes: 60, programDay: "t25-day") })
+        overreach.recoveryHistory = nights
+        XCTAssertLessThan(try XCTUnwrap(health(overreach).last), try XCTUnwrap(health(steady).last))
+    }
+
+    func testARestDayInsideAFullWeekEarnsTheSameGain() {
+        let five = Self.week.prefix(5).map { lift($0, minutes: 60) }
+        let rested = health(habit(five))
+        let trainedThrough = health(habit(five + [lift(Self.week[5], minutes: 60)]))
+        XCTAssertGreaterThan(rested[5], rested[4], "the rest day still gains")
+        XCTAssertEqual(rested[5], trainedThrough[5], "resting inside a full week pays what training that day pays")
+    }
+
+    func testFewStepsNeverLowerHealth() throws {
+        func steps(_ count: Int) -> FBEngineInput {
+            var input = habit([])
+            for day in Self.week { input.watchActivityByDay[day] = (count, 0) }
+            return input
+        }
+        XCTAssertEqual(health(steps(2_000)), health(habit([])))
+        XCTAssertGreaterThan(try XCTUnwrap(health(steps(9_000)).last), try XCTUnwrap(health(habit([])).last),
+                             "a walking week lifts Health")
+    }
+
+    func testActivityBeforeTheRulesDayIsNotCounted() throws {
+        var input = habit(Self.week.prefix(5).map { lift($0, minutes: 60) })
+        input.rulesFrom = nil
+        let old = health(input, through: "2026-11-12")
+        input.rulesFrom = "2026-11-09"
+        XCTAssertEqual(health(input, through: "2026-11-12"), old)
+        input.rulesFrom = Self.week[0]
+        XCTAssertGreaterThan(try XCTUnwrap(health(input, through: "2026-11-12").last), try XCTUnwrap(old.last))
+    }
+
+    func testTheWeekNamesTheHabitThatWouldLiftHealthMost() {
+        XCTAssertEqual(FitnessBrainEngine.compute(steadyWeek(), throughDate: Self.week[6]).week,
+                       FBWeekHabit(activeDays: 5, minutes: 210, strengthDays: 3))
+        XCTAssertNil(FitnessBrainEngine.compute(steadyWeek(), throughDate: "2026-10-31").week, "no week before the rules day")
+        XCTAssertNil(FBWeekHabit(activeDays: 5, minutes: 210, strengthDays: 3).nextStep, "the week is complete")
+        XCTAssertEqual(FBWeekHabit(activeDays: 0, minutes: 0, strengthDays: 0).nextStep, .minutes(150))
+        XCTAssertEqual(FBWeekHabit(activeDays: 3, minutes: 112, strengthDays: 2).nextStep, .minutes(40))
+        XCTAssertEqual(FBWeekHabit(activeDays: 1, minutes: 150, strengthDays: 1).nextStep, .activeDays(2))
+        XCTAssertEqual(FBWeekHabit(activeDays: 3, minutes: 148, strengthDays: 1).nextStep, .strengthDays(1))
+    }
+
+    func testAProtectedAccountDecaysLessAsItsWeekFillsAndAnOrdinaryAccountNeverDecays() throws {
+        func guarded(_ input: FBEngineInput) -> FBEngineInput {
+            var input = input
+            input.profile = bespokeProfile()
+            input.profile.baselineDate = "2026-11-01"
+            return input
+        }
+        let idle = try XCTUnwrap(health(guarded(habit([]))).last)
+        let oneWalk = try XCTUnwrap(health(guarded(habit([], [walk(Self.week[0], 40)]))).last)
+        let fullWeek = try XCTUnwrap(health(guarded(habit(Self.week.prefix(5).map { lift($0, minutes: 60) }))).last)
+        XCTAssertLessThan(idle, oneWalk)
+        XCTAssertLessThan(oneWalk, fullWeek)
+        let ordinary = health(habit(Self.week.prefix(5).map { lift($0, minutes: 60) }), through: "2026-11-28")
+        for index in ordinary.indices.dropFirst() {
+            XCTAssertGreaterThanOrEqual(ordinary[index], ordinary[index - 1], "day \(index)")
+        }
+    }
+
     private static let fixture: Fixture = {
         guard let url = Bundle(for: FitnessBrainParityTests.self)
             .url(forResource: "engine-parity", withExtension: "json"),
@@ -503,6 +621,11 @@ final class FitnessBrainParityTests: XCTestCase {
             mealRhythmHistory: input.settings_addons?.meal_rhythm_history ?? [:]
         )
         engine.rulesFrom = input.rules_from
+        for day in input.settings_addons?.watch_activity_history ?? [] {
+            let known = engine.watchActivityByDay[day.date]
+            engine.watchActivityByDay[day.date] = (max(known?.steps ?? 0, day.steps),
+                                                   max(known?.exerciseMinutes ?? 0, day.exercise_minutes))
+        }
         for log in input.daily_logs {
             if let target = input.hydration_targets?[log.date] {
                 engine.hydrationByDay[log.date] = (Int((log.waterL * 1000).rounded()), target)

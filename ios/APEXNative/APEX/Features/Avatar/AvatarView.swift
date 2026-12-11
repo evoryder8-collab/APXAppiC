@@ -401,6 +401,11 @@ struct AvatarView: View {
                         Text(needHeadline(for: stat)).font(APEXFont.display(20))
                         Text(language.text(needExplanation(for: stat)))
                             .font(APEXFont.body(13, weight: .medium)).foregroundStyle(APEXColor.secondaryInk).lineSpacing(3)
+                        if stat.key == "health", let line = healthWeekLine {
+                            Text(line).font(APEXFont.body(13, weight: .semibold)).foregroundStyle(stat.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("avatar.health-week")
+                        }
                     }
                     .padding(16).background(stat.color.opacity(0.055), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(stat.color.opacity(0.16)))
@@ -647,13 +652,29 @@ struct AvatarView: View {
 
     private func needExplanation(for stat: AvatarStat) -> String {
         switch stat.key {
-        case "health": return "Hydration, calories near target, protein and sleep evidence feed this signal. Log the day consistently before changing the plan."
+        case "health": return "Hydration, calories near target, protein and sleep feed this signal. So does your week. Aim for three active days, 150 active minutes and two strength days in the last seven days. Health grows faster when sleep and meals back up the training."
         case "joint": return "Use the weekly load-tolerance check and keep demanding sessions pain-free. FITR MAX uses the trend for load guidance, not diagnosis."
         case "flexibility": return "Two short mobility exposures this week are a higher-return choice than one exhausting stretch session."
         case "endurance": return "Add one controlled aerobic session that preserves the surrounding strength and recovery work."
         case "upper": return "Keep two clean upper-body exposures and progress only after the top of the rep range is repeatable."
         case "core": return "Add two short trunk exposures this week, such as planks, carries or hanging holds, and keep the spine neutral under load."
         default: return "Protect both weekly lower-body exposures while keeping fatigue controlled and technique honest."
+        }
+    }
+
+    /// The one habit that would lift Health most this week, from the engine's reading of the last seven days.
+    private var healthWeekLine: String? {
+        guard let week = session.healthWeek else { return nil }
+        func kept(_ key: String, _ figure: Int) -> String {
+            language.format(key, figure).replacingOccurrences(of: "\(figure) ", with: "\(figure)\u{00A0}")
+        }
+        switch week.nextStep {
+        case nil: return language.text("Your week is complete, so Health grows every day, rest days too.")
+        case .activeDays(1): return language.text("One more active day this week would lift Health the most.")
+        case .activeDays(let days): return kept("%d more active days this week would lift Health the most.", days)
+        case .minutes(let minutes): return kept("%d more active minutes this week would lift Health the most.", minutes)
+        case .strengthDays(1): return language.text("One more strength day this week would lift Health the most.")
+        case .strengthDays(let days): return kept("%d more strength days this week would lift Health the most.", days)
         }
     }
 

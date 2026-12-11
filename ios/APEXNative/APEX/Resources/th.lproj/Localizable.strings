@@ -4124,7 +4124,13 @@
 "Search the movement library and assemble a session that belongs to you." = "ค้นหาในคลังท่าออกกำลังกาย แล้วประกอบเซสชันที่เป็นของคุณเอง";
 "Turn on the short induction in Transition and Main Phase." = "เปิดคำแนะนำเริ่มต้นสั้น ๆ ในเฟสเปลี่ยนผ่านและเฟสหลัก";
 "Your generated plan is active. Rebuild it any time, or restore your original programme from Settings." = "แผนที่สร้างไว้กำลังใช้งานอยู่ สร้างใหม่ได้ทุกเมื่อ หรือกลับไปใช้โปรแกรมเดิมได้จากการตั้งค่า";
-"Hydration, calories near target, protein and sleep evidence feed this signal. Log the day consistently before changing the plan." = "การดื่มน้ำ แคลอรีใกล้เป้า โปรตีน และการนอน เป็นข้อมูลของสัญญาณนี้ บันทึกให้สม่ำเสมอก่อนเปลี่ยนแผน";
+"Hydration, calories near target, protein and sleep feed this signal. So does your week. Aim for three active days, 150 active minutes and two strength days in the last seven days. Health grows faster when sleep and meals back up the training." = "การดื่มน้ำ แคลอรีใกล้เป้า โปรตีน และการนอน เป็นข้อมูลของสัญญาณนี้ สัปดาห์ของคุณก็เช่นกัน ตั้งเป้าออกกำลังกาย 3 วัน รวม 150 นาที และฝึกแรง 2 วัน ภายใน 7 วันล่าสุด ค่านี้จะเพิ่มเร็วขึ้นเมื่อการนอนและมื้ออาหารช่วยหนุนการฝึก";
+"One more active day this week would lift Health the most." = "ออกกำลังกายเพิ่มอีก 1 วันในสัปดาห์นี้ จะช่วยเพิ่มค่าสุขภาพได้มากที่สุด";
+"%d more active days this week would lift Health the most." = "ออกกำลังกายเพิ่มอีก %d วันในสัปดาห์นี้ จะช่วยเพิ่มค่าสุขภาพได้มากที่สุด";
+"%d more active minutes this week would lift Health the most." = "ออกกำลังกายเพิ่มอีก %d นาทีในสัปดาห์นี้ จะช่วยเพิ่มค่าสุขภาพได้มากที่สุด";
+"One more strength day this week would lift Health the most." = "ฝึกแรงเพิ่มอีก 1 วันในสัปดาห์นี้ จะช่วยเพิ่มค่าสุขภาพได้มากที่สุด";
+"%d more strength days this week would lift Health the most." = "ฝึกแรงเพิ่มอีก %d วันในสัปดาห์นี้ จะช่วยเพิ่มค่าสุขภาพได้มากที่สุด";
+"Your week is complete, so Health grows every day, rest days too." = "สัปดาห์นี้ครบแล้ว ค่าสุขภาพจะเพิ่มขึ้นทุกวัน รวมถึงวันพักด้วย";
 "Use the weekly load-tolerance check and keep demanding sessions pain-free. FITR MAX uses the trend for load guidance, not diagnosis." = "ใช้การตรวจความทนต่อโหลดรายสัปดาห์ และให้เซสชันหนักปราศจากความเจ็บ FITR MAX ใช้แนวโน้มเพื่อแนะนำน้ำหนัก ไม่ใช่เพื่อวินิจฉัย";
 "Apple Health sleep, HRV and resting heart rate import automatically. Earlier history keeps its source and is never reinterpreted." = "การนอน HRV และอัตราการเต้นหัวใจขณะพักจาก Apple Health นำเข้าอัตโนมัติ ประวัติเดิมยังคงแหล่งที่มาและไม่ถูกตีความใหม่";
 "Minimal shows only FITR MAX, Before/After, and each photo’s date and time." = "แบบย่อแสดงเฉพาะ FITR MAX ก่อน/หลัง และวันเวลาของแต่ละรูป";
