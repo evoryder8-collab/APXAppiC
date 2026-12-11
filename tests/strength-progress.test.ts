@@ -54,6 +54,18 @@ test('progression requires explicit reserve at or above the two-RIR target', () 
   }
 })
 
+test('a dumbbell press suggests the next load of one dumbbell', () => {
+  // iPhone testADumbbellPressSuggestsTheNextLoadOfOneDumbbell
+  const { data, exercise } = progressionData(2)
+  const move = { ...exercise, name: 'Flat Dumbbell Press', movement_id: 'dumbbell_bench_press' }
+  data.workout_logs = [1, 2].map((set_no) => ({ ...data.workout_logs[0], id: `press-${set_no}`, set_no,
+    exercise_name: move.name, movement_id: move.movement_id, weight_kg: 20, reps: 12 }))
+  // The totals count both dumbbells; the suggestion stays with the 20 kg typed for one.
+  const recommendation = recommendLoad(data, move)
+  assert.equal(recommendation.weight, 22.5)
+  assert.equal(recommendation.previous?.weight, 20)
+})
+
 test('a revisioned exercise keeps same-account movement progression without borrowing another account', () => {
   const { data, exercise } = progressionData(2)
   const rebuilt = { ...exercise, id: 'bench-generation-2' }
@@ -279,16 +291,19 @@ test('lifetime work sums actual external kg × measured reps from each eligible 
   const families = buildExerciseFamilies(data)
   const hip = families.find(f => f.name === 'Hip Thrust')!
   assert.equal(hip.sessionCount,1)
-  assert.deepEqual(hip.work,{sets:5, recordedReps:23, liftedKg:880, loadedReps:19, missingReps:true, missingVolume:true})
+  // The B-Stance thrust is typed per side: 6 a side moved 30 kg on 12 reps.
+  const moved = { repsBeyondTyped:true, volumeBeyondTyped:true }
+  const typed = { repsBeyondTyped:false, volumeBeyondTyped:false }
+  assert.deepEqual(hip.work,{sets:5, recordedReps:29, liftedKg:1060, loadedReps:25, missingReps:true, missingVolume:true, ...moved})
   assert.deepEqual(hip.variants.find(v => v.name === 'Dumbbell Hip Thrust')?.work,
-    {sets:4, recordedReps:17, liftedKg:700, loadedReps:13, missingReps:true, missingVolume:true})
+    {sets:4, recordedReps:17, liftedKg:700, loadedReps:13, missingReps:true, missingVolume:true, ...typed})
   const unilateral = hip.variants.find(v => v.name.startsWith('B-Stance'))!
-  assert.equal(unilateral.work.liftedKg,180)
+  assert.equal(unilateral.work.liftedKg,360)
   assert.deepEqual(unilateral.points.map(p => p.topWeight),[30])
   assert.deepEqual(families.find(f => f.name === 'Push-Up')?.work,
-    {sets:3, recordedReps:24, liftedKg:60, loadedReps:6, missingReps:false, missingVolume:false})
+    {sets:3, recordedReps:24, liftedKg:60, loadedReps:6, missingReps:false, missingVolume:false, ...typed})
   assert.deepEqual(families.find(f => f.name === 'Pull-Up')?.work,
-    {sets:3, recordedReps:24, liftedKg:null, loadedReps:0, missingReps:false, missingVolume:false})
+    {sets:3, recordedReps:24, liftedKg:null, loadedReps:0, missingReps:false, missingVolume:false, ...typed})
   assert.equal(families.find(f => f.name === 'Row')?.work.recordedReps,12)
   assert.equal(families.find(f => f.name === 'Row')?.work.liftedKg,null)
   for (const name of ['Treadmill Run','Wrist Roller']) {
@@ -296,7 +311,7 @@ test('lifetime work sums actual external kg × measured reps from each eligible 
     assert.equal(families.find(f => f.name === name)?.work.liftedKg,null)
   }
   assert.deepEqual(totalRecordedWork(families), {
-    sets: 14, recordedReps: 83, liftedKg: 940, loadedReps: 25, missingReps: true, missingVolume: true,
+    sets: 14, recordedReps: 89, liftedKg: 1120, loadedReps: 31, missingReps: true, missingVolume: true, ...moved,
   })
 })
 
@@ -320,9 +335,11 @@ test('family charts aggregate variations per completed session and keep same-day
   const pushUp = history.find(family => family.name === 'Push-Up')!
   assert.deepEqual(pushUp.sessions.map(s => [s.sessionId,s.work.recordedReps]), [['am',18],['pm',9]])
   const splitSquat = history.find(family => family.name === 'Split Squat')!
-  assert.deepEqual(splitSquat.sessions.map(s => [s.work.liftedKg,s.work.missingVolume]), [[112,false],[null,true]])
-  assert.equal(history.find(family => family.name === 'Lunge')?.work.liftedKg,70)
-  assert.equal(totalRecordedWork(history).liftedKg,182)
+  // 14 kg × 8 a side counts both sides; the plural name is no catalogue movement, so its dumbbell count is unknown.
+  assert.deepEqual(splitSquat.sessions.map(s => [s.work.liftedKg,s.work.missingVolume]), [[224,false],[null,true]])
+  // Two 7 kg dumbbells, 10 lunges a side.
+  assert.equal(history.find(family => family.name === 'Lunge')?.work.liftedKg,280)
+  assert.equal(totalRecordedWork(history).liftedKg,504)
 })
 
 test('legacy holds, checkmarks and timed prescriptions count as sets without contributing reps or load', () => {
@@ -351,6 +368,7 @@ test('legacy holds, checkmarks and timed prescriptions count as sets without con
   assert.equal(families.find(f => f.name === 'Cable hold practice')?.work.recordedReps,null)
   assert.deepEqual(totalRecordedWork(families), {
     sets:11, recordedReps:8, liftedKg:80, loadedReps:8, missingReps:false, missingVolume:false,
+    repsBeyondTyped:false, volumeBeyondTyped:false,
   })
 })
 
@@ -434,12 +452,13 @@ test('a replayed receipt counts once in Insights, the profile, the report and th
   assert.deepEqual(withoutReplays([replay, original]).map((session) => session.id), ['original'], 'The receipt finished first is the workout.')
   const [family] = buildExerciseFamilies(data)
   assert.equal(family.sessionCount, 1)
-  assert.equal(family.work.liftedKg, 1_080)
+  // 36 kg × 10 a side, three sets (iPhone: 2 160).
+  assert.equal(family.work.liftedKg, 2_160)
   const insight = workoutInsights({ ownerID: 'u', from: '2026-10-30', to: '2026-10-30', sessions: data.workout_sessions,
     logs: data.workout_logs, importedActivities: [] })
   assert.equal(insight.workouts, 1)
   assert.equal(insight.sets, 3)
-  assert.equal(insight.volumeKg, 1_080)
+  assert.equal(insight.volumeKg, 2_160)
   assert.equal(completedWorkoutHistoryForDate({ ...data, program_days: [] }, '2026-10-30').length, 1)
   const watch = { id: 'watch', user_id: 'u', date: '2026-10-30', kind: 'strength' as const, activity: 'Traditional Strength Training',
     duration_min: 80, source: 'Apple Watch', healthkit_workout_id: 'hk-watch', apex_workout_session_id: 'replay' }
@@ -533,6 +552,97 @@ function loadHistory(name: string, movement: string, sets: Array<[string, number
   assert.ok(variant)
   return variant
 }
+
+test('every movement that needs dumbbells says how many one rep moves', async () => {
+  // iPhone testEveryMovementThatNeedsDumbbellsSaysHowManyOneRepMoves
+  const { EXERCISE_CATALOG, dumbbellsPerRep } = await import('../src/data/exerciseCatalog.ts')
+  for (const id of new Set(EXERCISE_CATALOG.map((item) => item.movementID))) {
+    const count = dumbbellsPerRep(id)
+    const item = EXERCISE_CATALOG.find((candidate) => candidate.movementID === id)!
+    if (item.equipment.split(' · ').includes('Dumbbells')) assert.ok(count === 1 || count === 2, `${id} needs dumbbells, so one rep moves one or two`)
+    else assert.equal(count, null, `${id} needs no dumbbells`)
+  }
+  assert.equal(dumbbellsPerRep('dumbbell_bench_press'), 2)
+  assert.equal(dumbbellsPerRep('goblet_squat'), 1)
+  assert.equal(dumbbellsPerRep('one_arm_dumbbell_row'), 1)
+  assert.equal(dumbbellsPerRep('bulgarian_split_squat'), 2)
+})
+
+test('totals count every dumbbell and every side while loads stay as typed', () => {
+  // iPhone testTotalsCountEveryDumbbellAndEverySideWhileLoadsStayAsTyped
+  const day = '2026-11-03'
+  // Two 20 kg dumbbells pressed 10 times moved 400 kg; 20 kg stays the load of each dumbbell.
+  const bench = loadHistory('Flat Dumbbell Press', 'dumbbell_bench_press', [[day, 20, 10]])
+  assert.equal(bench.work.liftedKg, 400)
+  assert.equal(bench.work.recordedReps, 10)
+  assert.equal(bench.work.liftedKg! / bench.work.loadedReps, 40)
+  assert.equal(bench.work.volumeBeyondTyped, true)
+  assert.equal(bench.work.repsBeyondTyped, false)
+  assert.deepEqual(workingLoads(bench).map((load) => load.kg), [20])
+  assert.deepEqual(bench.points.map((point) => point.topWeight), [20])
+  assert.equal(loadHistory('Goblet Squat', 'goblet_squat', [[day, 20, 10]]).work.liftedKg, 200)
+  // 15 kg in each hand, 10 a side: 30 kg moved on each of 20 reps.
+  const split = loadHistory('Bulgarian Split Squat', 'bulgarian_split_squat', [[day, 15, 10]])
+  assert.equal(split.work.liftedKg, 600)
+  assert.equal(split.work.recordedReps, 20)
+  assert.equal(split.work.repsBeyondTyped, true)
+  assert.deepEqual(workingLoads(split).map((load) => load.kg), [15])
+  const row = loadHistory('One-Arm Dumbbell Row', 'one_arm_dumbbell_row', [[day, 20, 10]])
+  assert.equal(row.work.liftedKg, 400)
+  assert.equal(row.work.recordedReps, 20)
+  // A barbell and an exercise the catalogue does not know move what was typed.
+  for (const typed of [loadHistory('Barbell Back Squat', 'barbell_back_squat', [[day, 100, 5]]), loadHistory('Garage Press', '', [[day, 100, 5]])]) {
+    assert.equal(typed.work.liftedKg, 500)
+    assert.equal(typed.work.recordedReps, 5)
+    assert.equal(typed.work.volumeBeyondTyped || typed.work.repsBeyondTyped, false)
+  }
+  // A backpack is the whole load: only the two sides count twice.
+  const backpack = loadHistory('Reverse Lunge (backpack)', 'reverse_lunge', [[day, 10, 10]])
+  assert.equal(backpack.work.liftedKg, 200)
+  assert.equal(backpack.work.recordedReps, 20)
+
+  // The same rule with the set saved under a programme row that says whether it is done per side.
+  const cases: Array<[name: string, movement: string | null, kg: number | null, reps: number, perSide: boolean, moved: number | null, movedReps: number]> = [
+    ['Flat Dumbbell Press', 'dumbbell_bench_press', 20, 10, false, 400, 10],
+    ['Goblet Squat', 'goblet_squat', 20, 10, false, 200, 10],
+    ['Bulgarian Split Squat', 'bulgarian_split_squat', 15, 10, true, 600, 20],
+    ['One-Arm Dumbbell Row', 'one_arm_dumbbell_row', 20, 10, true, 400, 20],
+    ['Alternating Dumbbell Bench Press', 'alternating_dumbbell_bench_press', 20, 10, true, 400, 20],
+    ['Barbell Back Squat', 'barbell_back_squat', 100, 5, false, 500, 5],
+    ['Garage Press', null, 100, 5, false, 500, 5],
+    ['Reverse Lunge (backpack)', 'reverse_lunge', 10, 10, true, 200, 20],
+    ['B-Stance or Single-Leg Hip Thrust', 'b_stance_hip_thrust', 36, 10, true, 720, 20],
+    ['Dumbbell Curl', 'dumbbell_curl', 3.5, 8, false, 56, 8],
+    ['Weighted Push-Up', 'weighted_push_up', 10, 8, false, 80, 8],
+    ['Garage Press', null, 10, 10, true, 200, 20],
+    ['Dead Bug', 'dead_bug', null, 10, true, null, 20],
+    ['Barbell Bench Press', 'barbell_bench_press', null, 10, false, null, 10],
+  ]
+  for (const [name, movement, kg, reps, perSide, moved, movedReps] of cases) {
+    const data: AppData = { ...EMPTY_DATA, profile: seedProfile('u'),
+      exercises: [{ ...progressionData(2).exercise, id: 'row', name, movement_id: movement, per_side: perSide }],
+      workout_sessions: [receipt('moved', day, null, null)],
+      workout_logs: [{ id: 'moved-set', user_id: 'u', session_id: 'moved', exercise_id: 'row', exercise_name: name, movement_id: movement,
+        set_no: 1, weight_kg: kg, reps, rir: 2, skipped: false, override_flag: false, created_at: '' }] }
+    const work = totalRecordedWork(buildExerciseFamilies(data))
+    const label = `${name} ${kg ?? 'blank'} × ${reps}${perSide ? ' a side' : ''}`
+    assert.equal(work.liftedKg, moved, label)
+    assert.equal(work.recordedReps, movedReps, label)
+    assert.equal(work.sets, 1, label)
+    // A blank load on a lift that takes one leaves the total partial.
+    assert.equal(work.missingVolume, name === 'Barbell Bench Press', label)
+  }
+})
+
+test('the training profile classifies by the reps typed', async () => {
+  // iPhone testTheTrainingProfileClassifiesByTheRepsTyped
+  const { trainingProfile } = await import('../src/lib/trainingProfile.ts')
+  const data: AppData = { ...EMPTY_DATA, profile: seedProfile('u'), workout_sessions: [receipt('split', '2026-11-03', null, null)],
+    workout_logs: [{ id: 'split-set', user_id: 'u', session_id: 'split', exercise_id: null, exercise_name: 'Bulgarian Split Squat',
+      movement_id: 'bulgarian_split_squat', set_no: 1, weight_kg: 15, reps: 10, rir: 2, skipped: false, override_flag: false, created_at: '' }] }
+  // Ten a side is a set of ten for the rep range, although the totals count twenty.
+  assert.equal(trainingProfile(data, [], '2026-11-03').medianReps, 10)
+})
 
 test('a load saved without reps is that session\'s working load for the chart and the working leg', () => {
   const squat = loadHistory('Bulgarian Split Squat', 'bulgarian_split_squat', [['2026-11-03', 20, 8], ['2026-11-10', 25, null]])

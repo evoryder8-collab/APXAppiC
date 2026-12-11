@@ -131,7 +131,8 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent }: { open: 
 
       {warmup ? <div className="mt-4"><Metric label={t(warmup.title)} value={`${Math.floor(warmup.seconds / 60)}:${String(warmup.seconds % 60).padStart(2, '0')}`} /></div>
         : summary && <><div className="mt-4 grid grid-cols-3 gap-2"><Metric label={copy.volume} value={summary.volumeUnknown ? '\u2014' : `${Math.round(summary.volumeKg).toLocaleString()} kg${summary.partialVolume ? '*' : ''}`} /><Metric label={copy.sets} value={String(summary.sets)} /><Metric label={copy.movements} value={String(summary.movements)} /></div>
-          {summary.partialVolume && <p className="mt-2 text-[10px] leading-relaxed font-medium text-ink-soft">{t('Volume sums each recorded load × reps. An asterisk marks incomplete records.')}</p>}</>}
+          {summary.partialVolume && <p className="mt-2 text-[10px] leading-relaxed font-medium text-ink-soft">{t('Volume sums each recorded load × reps. An asterisk marks incomplete records.')}</p>}
+          {summary.volumeBeyondTyped && <p className="mt-2 text-[10px] leading-relaxed font-medium text-ink-soft">{t('Each dumbbell and each side counts.')}</p>}</>}
 
       {open && receipt && <WorkoutReceiptTiming key={`${receipt.user_id}:${receipt.id}`} session={receipt} />}
 

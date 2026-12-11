@@ -28,6 +28,8 @@ export interface WorkoutInsightSummary {
   reps: number
   volumeKg: number | null
   partialVolume: boolean
+  /** The reps or volume counted every dumbbell or both sides: "Each dumbbell and each side counts." */
+  countsBeyondTyped: boolean
   distanceKm: number | null
   anniversaryYears: 1 | 5 | 10 | null
 }
@@ -168,6 +170,7 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     reps: work.recordedReps ?? 0,
     volumeKg: work.liftedKg,
     partialVolume: work.liftedKg != null && work.missingVolume,
+    countsBeyondTyped: work.repsBeyondTyped || work.volumeBeyondTyped,
     distanceKm: externalDistanceFacts.length + loggedDistanceFacts.length > 0
       ? externalDistanceFacts.reduce((total, value) => total + value, 0)
         + loggedDistanceFacts.reduce((total, value) => total + value, 0) / 1_000

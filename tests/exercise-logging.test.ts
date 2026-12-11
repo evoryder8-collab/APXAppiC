@@ -168,16 +168,42 @@ test('the receipt, Insights and the report share one volume rule', () => {
     set('Dumbbell Romanian Deadlift', null, 12, { movement_id: 'dumbbell_romanian_deadlift' }),
     set('Weighted or Feet-Elevated Push-Up', 0, 15, { movement_id: 'weighted_push_up' })]
   const summary = receipt(logs)
-  assert.equal(summary.volumeKg, 360, 'Band resistance is not lifted mass and 0 kg adds nothing.')
+  assert.equal(summary.volumeKg, 720, 'Band resistance is not lifted mass and 0 kg adds nothing; the thrust is 10 a side.')
   assert.equal(summary.partialVolume, true, 'A blank load on a weighted lift makes the total a lower bound.')
   assert.equal(summary.volumeUnknown, false)
-  assert.equal(insights(logs).volumeKg, 360)
+  assert.equal(insights(logs).volumeKg, 720)
   assert.equal(insights(logs).partialVolume, true)
   assert.equal(receipt([set('B-Stance or Single-Leg Hip Thrust', null, 10)]).volumeUnknown, true, 'Only a blank load: the volume is unknown, not 0 kg.')
   for (const screen of ['../src/components/workout/WorkoutStatsSheet.tsx', '../src/components/workout/CompletedWorkoutHistoryCards.tsx']) {
     const source = readFileSync(new URL(screen, import.meta.url), 'utf8')
     assert.match(source, /workoutReceiptSummary\(/, `${screen} reads the shared receipt totals.`)
     assert.match(source, /volumeUnknown \? '\\u2014'/, `${screen} prints a dash for a volume it does not know.`)
+  }
+})
+
+test('the receipt and Insights count every dumbbell and every side', () => {
+  // iPhone testTheReceiptAndInsightsCountEveryDumbbellAndEverySide
+  const squat = set('Barbell Back Squat', 100, 5, { movement_id: 'barbell_back_squat' })
+  const logs = [set('Flat Dumbbell Press', 20, 10, { movement_id: 'dumbbell_bench_press' }),
+    set('Bulgarian Split Squat', 15, 10, { movement_id: 'bulgarian_split_squat' }), squat]
+  // 2 × 20 kg × 10 + 2 × 15 kg × 10 a side + 100 kg × 5
+  const summary = receipt(logs)
+  assert.equal(summary.volumeKg, 1_500)
+  assert.equal(summary.sets, 3)
+  assert.equal(summary.volumeBeyondTyped, true)
+  assert.equal(insights(logs).volumeKg, 1_500)
+  assert.equal(insights(logs).reps, 35)
+  assert.equal(insights(logs).countsBeyondTyped, true)
+  // A barbell lift moved what was typed, so nothing needs saying.
+  assert.equal(receipt([squat]).volumeKg, 500)
+  assert.equal(receipt([squat]).volumeBeyondTyped, false)
+  assert.equal(insights([squat]).countsBeyondTyped, false)
+  // Where a total sits beside typed sets, one line says why it is more than their product.
+  for (const [screen, flag] of [['../src/components/workout/WorkoutStatsSheet.tsx', 'summary.volumeBeyondTyped'],
+    ['../src/components/workout/CompletedWorkoutHistoryCards.tsx', 'summary.volumeBeyondTyped'],
+    ['../src/components/workout/WorkoutInsightsCard.tsx', 'summary.countsBeyondTyped']]) {
+    const source = readFileSync(new URL(screen, import.meta.url), 'utf8')
+    assert.ok(source.includes(`${flag} && `) && source.includes("t('Each dumbbell and each side counts.')"), `${screen} says each dumbbell and side counts`)
   }
 })
 

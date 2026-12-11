@@ -188,6 +188,7 @@ export function WorkoutInsightsCard({
       </div>)}
     </div>
     <p className="mt-4 text-[10px] font-semibold leading-relaxed text-ink-faint">{footnote}</p>
+    {summary.countsBeyondTyped && <p className="mt-1 text-[10px] font-semibold leading-relaxed text-ink-faint">{t('Each dumbbell and each side counts.')}</p>}
     </>}
   </GlassCard>
 }
