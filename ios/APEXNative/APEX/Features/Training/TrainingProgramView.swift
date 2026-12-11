@@ -1265,7 +1265,7 @@ struct TrackedWorkoutView: View {
             }
         }
         .fullScreenCover(item: $completedSession) { finished in
-            WorkoutReceiptSheet(sessionID: finished.id) {
+            WorkoutReceiptSheet(sessionID: finished.id, justFinished: true) {
                 completedSession = nil
                 dismiss()
             }
@@ -2114,7 +2114,7 @@ struct WorkoutPlayerView: View {
         /* The receipt is the task now, not a glance, so it takes the screen
            and closing it closes the finished session with it. */
         .fullScreenCover(item: $completedSession) { finished in
-            WorkoutReceiptSheet(sessionID: finished.id) {
+            WorkoutReceiptSheet(sessionID: finished.id, justFinished: true) {
                 completedSession = nil
                 dismiss()
             }

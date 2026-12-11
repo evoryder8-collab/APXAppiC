@@ -888,6 +888,42 @@ final class AppSession {
                     performedFinish: Date().addingTimeInterval(-60).ISO8601Format()
                 ))
             }
+            if let amount = defaults.string(forKey: "fitr-ui-test-medals"), let ownerID = data.profile?.userID {
+                // Launch with `-fitr-ui-test-medals none|few|all` to open the Avatar on that many medals.
+                let history = APEXDebugFixture.skillMedalHistory(userID: ownerID, planDay: data.workoutSessions.first?.programDayID ?? UUID(),
+                                                                 amount: amount)
+                data.workoutSessions += history.sessions
+                data.workoutLogs += history.logs
+                navigationPath = [.avatar]
+            }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-medal-receipt"),
+               var exercise = data.exercises.first {
+                // A finished L-Sit held past the Gold time: saving it announces the medal on the receipt.
+                exercise.name = "L-Sit"
+                exercise.movementID = "l_sit"
+                exercise.sets = 1
+                exercise.repMin = 20
+                exercise.repMax = 30
+                exercise.repUnit = "seconds"
+                data.exercises.removeAll { $0.programDayID == exercise.programDayID }
+                data.exercises.append(exercise)
+                data.settings?.voiceOn = false
+                PlayerTimeline.DraftStore.save(PlayerTimeline.SessionDraft(
+                    userID: exercise.userID, dayID: exercise.programDayID,
+                    date: Date().apexDateKey, lite: false, exerciseIDs: [exercise.id],
+                    phase: "complete", currentIndex: 0, currentSet: 1,
+                    actualReps: 0, currentWeight: 0,
+                    timerRemaining: 0, timerTotal: 0, paused: false,
+                    setInputs: [WorkoutSetInput(
+                        exerciseID: exercise.id, exerciseName: exercise.name,
+                        setNumber: 1, weightKG: nil, reps: nil, rir: nil,
+                        movementID: exercise.movementID, durationSeconds: 32, skipped: false
+                    )],
+                    startedAt: Date().addingTimeInterval(-120),
+                    repElapsed: 0, announcedRep: 0, persistedAt: Date().ISO8601Format(),
+                    performedFinish: Date().addingTimeInterval(-60).ISO8601Format()
+                ))
+            }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-warmup-walk"),
                let program = data.programs.first(where: { $0.slug == "transition" }),
                let index = data.programDays.firstIndex(where: { $0.programID == program.id }) {

@@ -249,6 +249,38 @@ enum APEXDebugFixture {
         )
     }
 
+    /// Finished skill and balance drill workouts for an invented person, to look at the Avatar's medals:
+    /// "few" earns a handful, "all" earns every medal, anything else earns none.
+    static func skillMedalHistory(userID: UUID, planDay: UUID, amount: String) -> (sessions: [WorkoutSession], logs: [WorkoutLog]) {
+        let few: [(String, Int?, Int)] = [("l_sit", 22, 1), ("crow_pose", 10, 1), ("single_leg_stand", 35, 1), ("turkish_get_up", nil, 3)]
+        let plan: [(String, Int?, Int)] = switch amount {
+        case "few": few
+        case "all": SkillMedals.drills.map { ($0.movementID, $0.measure == .holdSeconds ? $0.gold : nil, $0.measure == .holdSeconds ? 1 : $0.gold) }
+        default: []
+        }
+        let days = plan.map(\.2).max() ?? 0
+        var sessions: [WorkoutSession] = []
+        var logs: [WorkoutLog] = []
+        for daysAgo in stride(from: days, to: 0, by: -1) {
+            let date = Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date())!.apexDateKey
+            let session = WorkoutSession(
+                id: UUID(), userID: userID, date: date, programDayID: planDay, isLite: false, isDeload: false,
+                isEventRecovery: false, completed: true, qualityScore: 1, startedAt: date + "T07:00:00Z",
+                completedAt: date + "T07:30:00Z", notes: "Skill practice"
+            )
+            sessions.append(session)
+            for (movementID, seconds, count) in plan where daysAgo <= count {
+                logs.append(WorkoutLog(
+                    id: UUID(), userID: userID, sessionID: session.id, exerciseID: nil,
+                    exerciseName: MovementTiming.movement(named: movementID, movementID: movementID)?.name ?? movementID,
+                    setNumber: 1, weightKG: nil, reps: nil, rir: nil, movementID: movementID, durationSeconds: seconds,
+                    skipped: false, overrideFlag: false, createdAt: date + "T07:20:00Z"
+                ))
+            }
+        }
+        return (sessions, logs)
+    }
+
     private static func exercise(
         userID: UUID,
         dayID: UUID,

@@ -306,3 +306,190 @@ enum ExerciseLogging {
         }
     }
 }
+
+// MARK: - Skill and balance medals
+
+/// Every skill and balance drill earns Bronze, Silver and Gold, worked out from the finished workouts each time
+/// they are read. Nothing is stored, so a person who practised before this build already holds what they earned.
+enum SkillMedals {
+    enum Level: Int, CaseIterable, Comparable, Sendable {
+        case bronze = 1, silver, gold
+
+        static func < (lhs: Level, rhs: Level) -> Bool { lhs.rawValue < rhs.rawValue }
+
+        var name: String {
+            switch self {
+            case .bronze: "Bronze"
+            case .silver: "Silver"
+            case .gold: "Gold"
+            }
+        }
+
+        var medalName: String {
+            switch self {
+            case .bronze: "Bronze medal"
+            case .silver: "Silver medal"
+            case .gold: "Gold medal"
+            }
+        }
+    }
+
+    /// What Silver and Gold ask for: the longest single timed hold, or the days the drill was done.
+    enum Measure: Sendable { case holdSeconds, practiceDays }
+
+    struct Drill: Equatable, Sendable {
+        let movementID: String
+        let measure: Measure
+        let silver: Int
+        let gold: Int
+
+        var name: String { MovementTiming.movement(named: movementID, movementID: movementID)?.name ?? movementID }
+    }
+
+    /// The one table to adjust. Bronze is the first time a drill is done, and a done tick without a time counts.
+    /// Holds are in seconds of one hold; a one-sided hold is recorded as its weaker side. Other drills count days.
+    static let drills: [Drill] = [
+        Drill(movementID: "l_sit", measure: .holdSeconds, silver: 10, gold: 30),
+        Drill(movementID: "open_tuck_l_sit", measure: .holdSeconds, silver: 20, gold: 45),
+        Drill(movementID: "straddle_l_sit", measure: .holdSeconds, silver: 10, gold: 20),
+        Drill(movementID: "v_sit_hold", measure: .holdSeconds, silver: 5, gold: 15),
+        Drill(movementID: "manna_progression_hold", measure: .holdSeconds, silver: 5, gold: 10),
+        Drill(movementID: "wall_handstand_hold", measure: .holdSeconds, silver: 30, gold: 60),
+        Drill(movementID: "crow_pose", measure: .holdSeconds, silver: 15, gold: 30),
+        Drill(movementID: "planche_lean", measure: .holdSeconds, silver: 20, gold: 45),
+        Drill(movementID: "tuck_planche_hold", measure: .holdSeconds, silver: 10, gold: 20),
+        Drill(movementID: "front_lever_tuck_hold", measure: .holdSeconds, silver: 10, gold: 20),
+        Drill(movementID: "front_lever_advanced_tuck", measure: .holdSeconds, silver: 8, gold: 15),
+        Drill(movementID: "back_lever_tuck_hold", measure: .holdSeconds, silver: 15, gold: 30),
+        Drill(movementID: "back_lever_full_hold", measure: .holdSeconds, silver: 5, gold: 15),
+        Drill(movementID: "german_hang", measure: .holdSeconds, silver: 30, gold: 60),
+        Drill(movementID: "human_flag_progression", measure: .holdSeconds, silver: 5, gold: 15),
+        Drill(movementID: "muscle_up_practice", measure: .practiceDays, silver: 6, gold: 18),
+        Drill(movementID: "planche_push_up", measure: .practiceDays, silver: 6, gold: 18),
+        Drill(movementID: "one_arm_pull_up_assisted", measure: .practiceDays, silver: 6, gold: 18),
+        Drill(movementID: "skin_the_cat", measure: .practiceDays, silver: 6, gold: 18),
+        Drill(movementID: "turkish_get_up", measure: .practiceDays, silver: 8, gold: 24),
+        Drill(movementID: "short_foot", measure: .practiceDays, silver: 10, gold: 30),
+        Drill(movementID: "single_leg_stand", measure: .holdSeconds, silver: 30, gold: 60),
+        Drill(movementID: "eyes_closed_balance", measure: .holdSeconds, silver: 10, gold: 30),
+        Drill(movementID: "tandem_stance", measure: .holdSeconds, silver: 30, gold: 60),
+        Drill(movementID: "airplane_balance", measure: .holdSeconds, silver: 15, gold: 30),
+        Drill(movementID: "heel_toe_walk", measure: .practiceDays, silver: 10, gold: 30),
+        Drill(movementID: "single_leg_reach", measure: .practiceDays, silver: 8, gold: 24),
+        Drill(movementID: "single_leg_balance_reach", measure: .practiceDays, silver: 8, gold: 24),
+        Drill(movementID: "step_down_control", measure: .practiceDays, silver: 8, gold: 24),
+    ]
+
+    static let total = drills.count * Level.allCases.count
+
+    /// Where one person stands on one drill.
+    struct Standing: Equatable, Sendable {
+        let drill: Drill
+        let level: Level?
+        /// The longest single timed hold; nil until a hold is timed.
+        let bestHoldSeconds: Int?
+        let practiceDays: Int
+    }
+
+    /// The unlock nearest to done.
+    struct Next: Equatable, Sendable {
+        let drill: Drill
+        let level: Level
+        /// Seconds or days still missing; nil for a hold that has only ever been ticked as done.
+        let missing: Int?
+    }
+
+    /// One standing per drill, in the table's order.
+    static func standings(ownerID: UUID, sessions: [WorkoutSession], logs: [WorkoutLog], exercises: [Exercise]) -> [Standing] {
+        standings(ownerID: ownerID, finished: StrengthProgress.finishedWorkouts(of: ownerID, in: sessions),
+                  logs: logs, exercises: exercises)
+    }
+
+    private static let drillByID = Dictionary(uniqueKeysWithValues: drills.map { ($0.movementID, $0) })
+
+    private static func standings(ownerID: UUID, finished: [WorkoutSession], logs: [WorkoutLog],
+                                  exercises: [Exercise]) -> [Standing] {
+        let dates = Dictionary(finished.map { ($0.id, $0.date) }, uniquingKeysWith: { first, _ in first })
+        let plannedUnit = Dictionary(exercises.filter { $0.userID == ownerID }.map { ($0.id, $0.repUnit) },
+                                     uniquingKeysWith: { first, _ in first })
+        var days: [String: Set<String>] = [:]
+        var holds: [String: Int] = [:]
+        for log in logs where log.userID == ownerID && !log.skipped {
+            guard let date = dates[log.sessionID],
+                  let id = MovementTiming.movement(named: log.exerciseName, movementID: log.movementID)?.id,
+                  drillByID[id] != nil else { continue }
+            days[id, default: []].insert(date)
+            // Early players saved a hold planned in seconds as its reps.
+            let legacy = log.exerciseID.flatMap { plannedUnit[$0] } == "seconds" ? log.reps : nil
+            if let seconds = log.durationSeconds ?? legacy, seconds > 0 {
+                holds[id] = max(holds[id] ?? 0, seconds)
+            }
+        }
+        return drills.map { drill in
+            let practiced = days[drill.movementID]?.count ?? 0
+            let best = holds[drill.movementID]
+            let measured = drill.measure == .holdSeconds ? best ?? 0 : practiced
+            let level: Level? = practiced == 0 ? nil
+                : measured >= drill.gold ? .gold : measured >= drill.silver ? .silver : .bronze
+            return Standing(drill: drill, level: level, bestHoldSeconds: best, practiceDays: practiced)
+        }
+    }
+
+    static func earned(_ standings: [Standing]) -> Int {
+        standings.reduce(0) { $0 + ($1.level?.rawValue ?? 0) }
+    }
+
+    /// Among drills already started, the next level closest to done. A hold never timed counts as not begun,
+    /// because its seconds are unknown.
+    static func next(in standings: [Standing]) -> Next? {
+        let candidates = standings.enumerated().compactMap { order, standing -> (Next, Double, Int, Int)? in
+            guard let level = standing.level, let target = Level(rawValue: level.rawValue + 1) else { return nil }
+            let drill = standing.drill
+            let needed = target == .silver ? drill.silver : drill.gold
+            let have = drill.measure == .holdSeconds ? standing.bestHoldSeconds : standing.practiceDays
+            let next = Next(drill: drill, level: target, missing: have.map { needed - $0 })
+            return (next, Double(have ?? 0) / Double(needed), standing.practiceDays, order)
+        }
+        return candidates.max { lhs, rhs in
+            (lhs.1, lhs.2, -lhs.3) < (rhs.1, rhs.2, -rhs.3)
+        }?.0
+    }
+
+    /// The drills a finished workout raised, each at the level it reached. A workout that only repeats what
+    /// other workouts already earned raises nothing.
+    static func raised(by sessionID: UUID, ownerID: UUID, sessions: [WorkoutSession], logs: [WorkoutLog],
+                       exercises: [Exercise]) -> [Standing] {
+        let finished = StrengthProgress.finishedWorkouts(of: ownerID, in: sessions)
+        guard finished.contains(where: { $0.id == sessionID }) else { return [] }
+        let before = standings(ownerID: ownerID, finished: finished.filter { $0.id != sessionID },
+                               logs: logs, exercises: exercises)
+        let after = standings(ownerID: ownerID, finished: finished, logs: logs, exercises: exercises)
+        return zip(before, after).compactMap { old, new in
+            (new.level?.rawValue ?? 0) > (old.level?.rawValue ?? 0) ? new : nil
+        }
+    }
+}
+
+extension SkillMedals {
+    /// The next step in the words a coach would use, with the missing amount in the drill's own unit.
+    @MainActor
+    static func nextStep(_ next: Next, language: LanguageState) -> String {
+        let name = language.text(next.drill.name)
+        let level = language.text(next.level.name)
+        // The amount is one piece so a line never breaks between a figure and its unit.
+        func amount(_ text: String) -> String { text.replacingOccurrences(of: " ", with: "\u{00A0}") }
+        switch (next.drill.measure, next.missing) {
+        case (.holdSeconds, nil):
+            let needed = next.level == .silver ? next.drill.silver : next.drill.gold
+            return language.format("Time your next %@. %@ starts at %@.", name, level,
+                                   amount(language.format("%d seconds", needed)))
+        case let (.holdSeconds, seconds?):
+            let missing = seconds == 1 ? language.text("1 more second") : language.format("%d more seconds", seconds)
+            return language.format("%@ on your %@ for %@", amount(missing), name, level)
+        case let (.practiceDays, days):
+            let count = days ?? 0
+            let missing = count == 1 ? language.text("1 more day") : language.format("%d more days", count)
+            return language.format("%@ of %@ for %@", amount(missing), name, level)
+        }
+    }
+}
