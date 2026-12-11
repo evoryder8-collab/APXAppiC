@@ -31,7 +31,7 @@ struct NutritionView: View {
     }
     private var targets: NutritionTargets? { session.data.nutritionTargets(on: dayKey) }
     /// A day that kept earlier targets shows them without today's goal and level, which did not set them.
-    private var namesTodaysGoal: Bool { session.data.scoreGoalHistory.earlierTargets(on: dayKey) == nil }
+    private var namesTodaysGoal: Bool { session.data.pastTargets(on: dayKey) == nil }
 
     private var goalLabel: String {
         guard let goal = session.profile?.goal else { return "Goal" }

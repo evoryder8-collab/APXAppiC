@@ -774,11 +774,17 @@ export function earlierTargets(history: ScoreGoalHistory, day: string): GoalsADa
     ? targets : null
 }
 
-/** Today's targets with the calories and macros the day had in their place when they have changed since. */
+/** The calories and macros a past day had when they have changed since. Today reads today's, whatever a clock set
+    ahead once noted, as its water goal does (DashboardData.pastTargets on the iPhone). */
+export function pastTargets(history: ScoreGoalHistory, day: string, today: string): GoalsADayHad['targets'] | null {
+  return day < today ? earlierTargets(history, day) : null
+}
+
+/** Today's targets with the calories and macros a past day had in their place when they have changed since. */
 export function targetsOnDay<T extends Pick<Targets, 'kcal' | 'protein_g' | 'fat_g' | 'carbs_g'>>(
-  today: T, history: ScoreGoalHistory, day: string,
+  current: T, history: ScoreGoalHistory, day: string, today: string,
 ): T {
-  const had = earlierTargets(history, day)
-  return had ? { ...today, kcal: Math.round(had.kcal), protein_g: Math.round(had.protein_g),
-    fat_g: Math.round(had.fat_g), carbs_g: Math.round(had.carbs_g) } : today
+  const had = pastTargets(history, day, today)
+  return had ? { ...current, kcal: Math.round(had.kcal), protein_g: Math.round(had.protein_g),
+    fat_g: Math.round(had.fat_g), carbs_g: Math.round(had.carbs_g) } : current
 }

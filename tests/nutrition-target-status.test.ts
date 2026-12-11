@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { UI_TRANSLATIONS } from '../src/lib/translations.ts'
-import { computeTargets, earlierTargets, nutritionPlanContext, scoreGoalHistory, targetsOnDay, type Targets } from '../src/lib/nutrition.ts'
+import { computeTargets, earlierTargets, nutritionPlanContext, pastTargets, scoreGoalHistory, targetsOnDay, type Targets } from '../src/lib/nutrition.ts'
 import { nutritionDayLabel, resolveNutritionCalorieBalance } from '../src/lib/nutritionBalance.ts'
 import { simpleDailyProgress } from '../src/lib/simpleMode.ts'
 import { waterTargetResolver } from '../src/lib/dayHydration.ts'
@@ -133,7 +133,7 @@ test('a past day that met its targets still reads as met after the targets chang
   assert.ok(now.kcal > had.kcal)
   const history = scoreGoalHistory(data)
 
-  const shown = targetsOnDay(now, history, past)
+  const shown = targetsOnDay(now, history, past, today)
   assert.deepEqual([shown.kcal, shown.protein_g, shown.carbs_g, shown.fat_g], [had.kcal, had.protein_g, had.carbs_g, had.fat_g],
     'The day keeps the targets it had')
   const balance = resolveNutritionCalorieBalance(shown.kcal, had.kcal)
@@ -144,18 +144,38 @@ test('a past day that met its targets still reads as met after the targets chang
     supplements: [], goal: 'maintain' })
   assert.equal(ring(shown), 100, 'The Simple ring closes as it did on the day')
 
-  assert.deepEqual(targetsOnDay(now, history, today), now, "Today reads against today's targets")
+  assert.deepEqual(targetsOnDay(now, history, today, today), now, "Today reads against today's targets")
   assert.ok(ring(now) < 100)
   assert.equal(earlierTargets(history, today), null)
   assert.notEqual(earlierTargets(history, past), null)
 })
 
+// iPhone testTodayReadsItsOwnTargetsEvenWhenAClockSetAheadNotedALaterChange
+test('today reads its own targets even when a clock set ahead noted a later change', () => {
+  const had = computeTargets(person('maintain'), undefined, { asOf })
+  // The goal changed while the clock was three days ahead, so the history says the old goal held until then.
+  const data = account('bulk', { score_goal_history: {
+    current: stored(computeTargets(person('bulk'), undefined, { asOf })),
+    past: [{ until: '2026-12-14', goals: stored(had) }],
+  } })
+  const now = computeTargets(data.profile!, undefined, { asOf })
+  assert.ok(now.kcal > had.kcal)
+  const history = scoreGoalHistory(data)
+
+  // The clock is right again.
+  assert.deepEqual(targetsOnDay(now, history, today, today), now, "Today reads against today's targets")
+  assert.equal(pastTargets(history, today, today), null, 'and the Nutrition and Simple pages name today\'s goal beside them')
+  const shown = targetsOnDay(now, history, past, today)
+  assert.deepEqual([shown.kcal, shown.protein_g, shown.carbs_g, shown.fat_g], [had.kcal, had.protein_g, had.carbs_g, had.fat_g],
+    'A past day keeps the targets it had')
+})
+
 test("a day before any goal history, or another account's history, reads against today's targets", () => {
   const now = computeTargets(person('bulk'), undefined, { asOf })
-  assert.deepEqual(targetsOnDay(now, scoreGoalHistory(account('bulk')), past), now, 'An account whose history was never written')
+  assert.deepEqual(targetsOnDay(now, scoreGoalHistory(account('bulk')), past, today), now, 'An account whose history was never written')
   const foreign = account('bulk', { score_goal_history: { past: [{ until: today, goals: stored(computeTargets(person('maintain'), undefined, { asOf })) }] } })
   foreign.settings = { ...foreign.settings!, user_id: 'someone-else' }
-  assert.deepEqual(targetsOnDay(now, scoreGoalHistory(foreign), past), now, 'Settings of another account are not this one')
+  assert.deepEqual(targetsOnDay(now, scoreGoalHistory(foreign), past, today), now, 'Settings of another account are not this one')
   const broken = account('bulk', { score_goal_history: { past: [{ until: today, goals: { weightKG: 80 } }] } })
   assert.deepEqual(scoreGoalHistory(broken).past, [], 'A history that does not decode whole is no history, as on the iPhone')
 })
@@ -236,11 +256,11 @@ test('every website screen that shows a day’s targets reads the targets that d
   const simple = source('pages/SimpleHome.tsx')
   const composer = source('components/food/MealComposer.tsx')
 
-  assert.match(nutrition, /targetsOnDay\(resolved, goalHistory, selectedLogDate\)/)
+  assert.match(nutrition, /targetsOnDay\(resolved, goalHistory, selectedLogDate, today\)/)
   assert.match(nutrition, /waterTargetResolver\(data, coachPolicy\.can_follow_coach_plan,\s*coachPolicy\.can_create_custom_workouts, goalHistory\)/)
-  assert.match(simple, /targetsOnDay\(computeTargets\(profile, planNutritionContext\), goalHistory, selectedDate\)/)
+  assert.match(simple, /targetsOnDay\(computeTargets\(profile, planNutritionContext\), goalHistory, selectedDate, today\)/)
   assert.match(simple, /waterTargetResolver\(data, [^)]*, goalHistory\)/)
-  assert.match(composer, /targetsOnDay\(computeTargets\([\s\S]*?scoreGoalHistory\(data\), mealDate\)/)
+  assert.match(composer, /targetsOnDay\(computeTargets\([\s\S]*?scoreGoalHistory\(data\), mealDate, currentClock\.date\)/)
   // A day that kept earlier targets does not print today's goal name and activity level beside them.
   assert.match(nutrition, /namesTodaysGoal \? `\$\{nutritionPrescription\.kcal\} kcal · \$\{activeDayLabel\} · \$\{activeNutritionGoalPreset\.label\}` : `\$\{nutritionPrescription\.kcal\} kcal`/)
   assert.match(nutrition, /\{namesTodaysGoal && <AccentChip accent=\{amber\}>/)

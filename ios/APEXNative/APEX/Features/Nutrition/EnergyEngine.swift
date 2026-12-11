@@ -1019,6 +1019,12 @@ extension DashboardData {
         ScoreGoalHistory(settings: settings?.userID == profile?.userID ? settings : nil)
     }
 
+    /// The calories and macros a past day had when they have changed since. Today reads today's, whatever a clock
+    /// set ahead once noted, as its water goal does.
+    func pastTargets(on day: String, now: Date = .now) -> FBTargets? {
+        day < now.apexDateKey ? scoreGoalHistory.earlierTargets(on: day) : nil
+    }
+
     /// The targets a day is shown and judged against on the Nutrition and Simple screens and in its meal guides:
     /// today's, with the calories and macros the day had in their place when they have changed since, as in the report.
     func nutritionTargets(on day: String) -> NutritionTargets? {
@@ -1031,7 +1037,7 @@ extension DashboardData {
             settings: settings,
             wearableActiveCalories: WearableActivityRecord.activeCalories(on: day, settings: settings, ownerID: profile.userID)
         )
-        guard let had = scoreGoalHistory.earlierTargets(on: day) else { return today }
+        guard let had = pastTargets(on: day) else { return today }
         return NutritionTargets(
             bmr: today.bmr, tdee: today.tdee, targetCalories: Int(had.kcal.rounded()), proteinG: Int(had.proteinG.rounded()),
             fatG: Int(had.fatG.rounded()), carbsG: Int(had.carbsG.rounded()), pal: today.pal, level: today.level,

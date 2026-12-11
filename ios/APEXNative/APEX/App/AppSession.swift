@@ -2472,7 +2472,7 @@ final class AppSession {
     private func avatarRulesDay(for userID: UUID, baselineDate: String, today: String) -> String {
         let key = Self.avatarRulesDayKey(userID)
         let stored = UserDefaults.standard.string(forKey: key)
-        let day = AvatarRulesDay.earliest(stored) ?? AvatarRulesDay.first(baselineDate: baselineDate, today: today)
+        let day = AvatarRulesDay.kept(stored, baselineDate: baselineDate, today: today)
         if stored != day { UserDefaults.standard.set(day, forKey: key) }
         return day
     }

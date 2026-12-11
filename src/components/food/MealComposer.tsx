@@ -406,9 +406,9 @@ export function MealComposer({
   const dailyTargets = useMemo(
     () => data.profile
       ? targetsOnDay(computeTargets(data.profile, nutritionPlanContext(data.settings?.addons.training_induction ?? data.settings?.addons.training_induction_baseline)),
-        scoreGoalHistory(data), mealDate)
+        scoreGoalHistory(data), mealDate, currentClock.date)
       : null,
-    [data, mealDate],
+    [currentClock.date, data, mealDate],
   )
   const postWorkoutDinnerActive = mealBlockId === 'post_workout'
     && (data.settings?.addons.adaptive_post_workout_dinner ?? true)

@@ -14,7 +14,7 @@ import {
   SectionHeader,
   Toggle,
 } from '../components/ui'
-import { activityLevelLabel, computeTargets, buildTargetMealPlan, ACTIVITY_MULTIPLIERS, earlierTargets, goalPresetForPlan, goalPresetsForPlan, nutritionPlanContext, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
+import { activityLevelLabel, computeTargets, buildTargetMealPlan, ACTIVITY_MULTIPLIERS, goalPresetForPlan, goalPresetsForPlan, nutritionPlanContext, pastTargets, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
 import { nutritionDayLabel } from '../lib/nutritionBalance'
 import { dailyLogId } from '../lib/ids'
 import type { ActivityLevel, DailyLog } from '../lib/types'
@@ -288,15 +288,15 @@ export function Nutrition() {
   const coachPolicy = clientPolicyForAccount(appAccess, coachContext)
   // A past day keeps the targets it had: the goal history the iPhone keeps with the settings.
   const goalHistory = useMemo(() => scoreGoalHistory(data), [data])
-  const namesTodaysGoal = earlierTargets(goalHistory, selectedLogDate) == null
+  const namesTodaysGoal = pastTargets(goalHistory, selectedLogDate, today) == null
   const waterGoal = useMemo(() => waterTargetResolver(data, coachPolicy.can_follow_coach_plan,
     coachPolicy.can_create_custom_workouts, goalHistory), [data, coachPolicy.can_follow_coach_plan, coachPolicy.can_create_custom_workouts, goalHistory])
   const hydrationTarget = profile ? waterGoal(selectedLogDate, today, Math.floor(clockToMinute(zonedClock(new Date(), mealTimeZone).time) / 60)) : null
   const targets = useMemo(() => {
     const resolved = resolveActivityAdjustedTargets(quickTargets, activityEstimate, usesWholeDayProtocol)
-    const day = resolved && targetsOnDay(resolved, goalHistory, selectedLogDate)
+    const day = resolved && targetsOnDay(resolved, goalHistory, selectedLogDate, today)
     return day && hydrationTarget ? { ...day, water_l: hydrationTarget.targetML / 1_000 } : day
-  }, [activityEstimate, goalHistory, hydrationTarget, quickTargets, selectedLogDate, usesWholeDayProtocol])
+  }, [activityEstimate, goalHistory, hydrationTarget, quickTargets, selectedLogDate, today, usesWholeDayProtocol])
   const nutritionPrescription = targets ? publishableNutritionPrescription(targets) : null
   const [showBmrInfo, setShowBmrInfo] = useState(false)
   const [waterDraft, setWaterDraft] = useState('0')

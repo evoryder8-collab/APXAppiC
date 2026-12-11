@@ -21,7 +21,7 @@ import { AnimatePresence, motion, Reorder, useDragControls } from 'framer-motion
 import { useStore } from '../store/AppStore'
 import { useFoodStore } from '../store/FoodStore'
 import { ACCENTS } from '../lib/theme'
-import { ACTIVITY_MULTIPLIERS, activityLevelLabel, buildTargetMealPlan, computeTargets, earlierTargets, goalPresetsForPlan, nutritionPlanContext, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
+import { ACTIVITY_MULTIPLIERS, activityLevelLabel, buildTargetMealPlan, computeTargets, goalPresetsForPlan, nutritionPlanContext, pastTargets, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
 import { nutritionDayLabel } from '../lib/nutritionBalance'
 import { medalStandings, nextMedal, nextMedalStep } from '../lib/skillMedals'
 import { MedalDisc } from '../components/avatar/SkillMedals'
@@ -208,12 +208,12 @@ export function SimpleHome() {
   const activeNutritionGoalPreset = nutritionGoalPresets.find((preset) => preset.goal === profile?.goal) ?? nutritionGoalPresets[1]
   // A past day keeps the targets it had: the goal history the iPhone keeps with the settings.
   const goalHistory = useMemo(() => scoreGoalHistory(data), [data])
-  const namesTodaysGoal = earlierTargets(goalHistory, selectedDate) == null
+  const namesTodaysGoal = pastTargets(goalHistory, selectedDate, today) == null
   // The medal closest to done, for someone who may open the Avatar; null when there is nothing to say.
   const closestMedal = useMemo(() => coachPolicy.can_use_avatar && profile
     ? nextMedal(medalStandings(profile.user_id, data)) : null, [coachPolicy.can_use_avatar, data, profile])
-  const targets = useMemo(() => profile ? targetsOnDay(computeTargets(profile, planNutritionContext), goalHistory, selectedDate) : null,
-    [goalHistory, planNutritionContext, profile, selectedDate])
+  const targets = useMemo(() => profile ? targetsOnDay(computeTargets(profile, planNutritionContext), goalHistory, selectedDate, today) : null,
+    [goalHistory, planNutritionContext, profile, selectedDate, today])
   const nutritionPrescription = targets ? publishableNutritionPrescription(targets) : null
   const activeDayLabel = profile
     ? activityLevelLabel(profile.activity_level, targets?.isPublishable ? 'Adaptive' : 'Target unavailable')

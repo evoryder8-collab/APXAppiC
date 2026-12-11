@@ -597,6 +597,29 @@ final class NutritionDayTests: XCTestCase {
         XCTAssertLessThan(simpleRing(ate: had, against: today), 100)
     }
 
+    // Website twin: 'today reads its own targets even when a clock set ahead noted a later change'.
+    func testTodayReadsItsOwnTargetsEvenWhenAClockSetAheadNotedALaterChange() throws {
+        var fixture = data()
+        let past = day(-14)
+        let had = try XCTUnwrap(fixture.nutritionTargets(on: past))
+        try recalculate(&fixture, on: day(-20))
+        // The goal changes while the phone's clock is three days ahead, so the history says the old goal held until then.
+        fixture.profile?.goal = .bulk
+        try recalculate(&fixture, on: day(3))
+        var unwritten = fixture
+        unwritten.settings?.addons[ScoreGoalHistory.addonKey] = nil
+        let today = try XCTUnwrap(unwritten.nutritionTargets(on: day(0)))
+        XCTAssertGreaterThan(today.targetCalories, had.targetCalories)
+
+        // The clock is right again.
+        XCTAssertEqual(fixture.nutritionTargets(on: day(0)), today, "Today reads against today's targets")
+        XCTAssertNil(fixture.pastTargets(on: day(0)), "and the Nutrition screen names today's goal beside them")
+        let share = MealBlocks.guideShare(for: "lunch", enabled: MealBlocks.enabled(fixture.settings?.addons["meal_blocks"]))
+        XCTAssertEqual(try XCTUnwrap(MealBlocks.macroGuide(for: "lunch", day: day(0), data: fixture)).protein,
+                       Double(today.proteinG) * share, accuracy: 0.001, "A meal added today is guided by them too")
+        XCTAssertEqual(fixture.nutritionTargets(on: past)?.targetCalories, had.targetCalories, "A past day keeps the targets it had")
+    }
+
     func testTheScreenAndTheReportJudgeAPastDayAgainstTheSameTargets() throws {
         var fixture = data()
         let past = day(-14)
