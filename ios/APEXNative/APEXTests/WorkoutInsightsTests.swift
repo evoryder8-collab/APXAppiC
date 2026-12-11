@@ -619,6 +619,8 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(offered.others.map(\.id), [other.id, run.id])
         XCTAssertEqual(WearableLinkRequest.automatic.recording(among: offered)?.id, evening.id, "A recording of its kind is kept as before.")
         XCTAssertEqual(WearableLinkRequest.activity(run.id).recording(among: offered)?.id, run.id, "Another kind is kept once picked.")
+        XCTAssertNil(WearableLinkRequest.activity(morning.id).recording(among: offered),
+                     "A pick another workout took while the sheet was open is not swapped for another recording.")
         XCTAssertNil(WearableLinkRequest.none.recording(among: offered), "A removed recording is not kept.")
         // Until a movement is added any kind fits; a recording that names no kind never does.
         let empty = offers([], in: data)

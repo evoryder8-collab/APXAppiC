@@ -650,12 +650,12 @@ enum WearableLinkRequest: Equatable, Sendable {
     case activity(UUID)
 
     /// The recording kept with a quick log: the latest of its kind, until the person picks one or removes it.
-    /// A recording of another kind is kept only when picked.
+    /// A recording of another kind is kept only when picked. A pick no longer offered keeps none.
     func recording(among offers: WatchOffers) -> ImportedActivity? {
         switch self {
         case .none: nil
         case .automatic: offers.fitting.first
-        case let .activity(id): offers.all.first { $0.id == id } ?? offers.fitting.first
+        case let .activity(id): offers.all.first { $0.id == id }
         }
     }
 }
