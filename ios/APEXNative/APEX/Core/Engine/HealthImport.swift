@@ -457,8 +457,10 @@ enum WearableWorkoutLinking {
     /// person separated them. Of those, it is the one it shares most time with among the workouts its kind fits: a kind
     /// the workout's sets name, or any kind when the sets name none (done checks, a warm-up, a day closed as already
     /// finished). When none fits it is the only one there is, whatever its kind (a lift the Watch recorded as HIIT or
-    /// Other), and with several it stays free. A workout without its own time takes a recording of its day only when that
-    /// is the single pairing possible: one free recording of a kind its sets name, and no other workout of that kind that day.
+    /// Other), when the time they share is also at least half of that workout's own. With several, or with less of the
+    /// workout (a run late in a lift left open all day), it stays free. A workout without its own time takes a recording of
+    /// its day only when that is the single pairing possible: one free recording of a kind its sets name, and no other
+    /// workout of that kind that day.
     static func pairs(
         sessions: [WorkoutSession],
         logs: [WorkoutLog],
@@ -507,7 +509,8 @@ enum WearableWorkoutLinking {
             }
             let fitting = shares.filter { fits(activity, $0.session) }
             // Equal shares: the shorter workout, which the recording covers more of, then the one that began first, then the id.
-            paired[activity.id] = (fitting.isEmpty && shares.count == 1 ? shares : fitting).max {
+            paired[activity.id] = (fitting.isEmpty && shares.count == 1
+                ? shares.filter { $0.seconds * 2 >= $0.span.duration } : fitting).max {
                 $0.seconds != $1.seconds ? $0.seconds < $1.seconds
                     : ($0.span.duration, $0.span.start, $0.session.id.uuidString.lowercased())
                         > ($1.span.duration, $1.span.start, $1.session.id.uuidString.lowercased())

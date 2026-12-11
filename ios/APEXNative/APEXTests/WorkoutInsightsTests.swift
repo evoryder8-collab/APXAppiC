@@ -542,6 +542,25 @@ final class WorkoutInsightsTests: XCTestCase {
         try check([lifting], liftLogs, separated, joins: nil,
                   separations: [try XCTUnwrap(separated.healthKitWorkoutID): [lifting.id]], "separated stays separated")
 
+        // Of another kind, it is the only workout it shares its time with only when that time is half the workout's or more.
+        let open = session(date: start.apexDateKey, startedAt: local(day: 4, hour: 8).ISO8601Format(),
+                           completedAt: local(day: 4, hour: 20).ISO8601Format())
+        let hour = session(date: start.apexDateKey, startedAt: start.ISO8601Format(),
+                           completedAt: local(day: 4, hour: 19).ISO8601Format())
+        try check([open], pressLogs(ownerID, sessionID: open.id),
+                  watch("running", "Running", kind: "endurance", from: start, to: local(day: 4, hour: 18, minute: 45)),
+                  joins: nil, "a lift left open from 08:00 to 20:00 and a 45-minute run at 18:00 stay two workouts")
+        try check([hour], pressLogs(ownerID, sessionID: hour.id),
+                  hiit(from: local(day: 4, hour: 18, minute: 5), to: local(day: 4, hour: 18, minute: 55)), joins: hour.id,
+                  "a 60-minute lift the Watch recorded as HIIT for 50 minutes is one workout")
+        try check([hour], pressLogs(ownerID, sessionID: hour.id),
+                  recording(ownerID, from: local(day: 4, hour: 18, minute: 20), to: local(day: 4, hour: 18, minute: 40), walk: true),
+                  joins: nil, "a 20-minute walk inside a 60-minute lift stays its own workout")
+        try check([lifting], liftLogs,
+                  watch("running", "Running", kind: "endurance", from: local(day: 4, hour: 17, minute: 25),
+                        to: local(day: 4, hour: 18, minute: 55)), joins: lifting.id,
+                  "a 90-minute recording of another kind around a 40-minute workout joins it")
+
         // A quick log has no time of its own, so kind still decides there.
         let quick = session(date: start.apexDateKey, startedAt: nil, completedAt: local(day: 4, hour: 21, minute: 40).ISO8601Format())
         try check([quick], pressLogs(ownerID, sessionID: quick.id), hiit(from: local(day: 4, hour: 12, minute: 10),

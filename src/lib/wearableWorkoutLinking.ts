@@ -105,9 +105,10 @@ function sessionsByRecordingDay(sessions: readonly WorkoutSession[]): Map<string
  * (WearableWorkoutLinking.pairs on the iPhone). A recording can be a timed workout of its day it shares at least half of
  * the shorter of the two with, unless the person separated them. Of those, it is the one it shares most time with among
  * the workouts its kind fits: a kind the workout's sets name, or any kind when the sets name none. When none fits it is
- * the only one there is, whatever its kind (a lift the Watch recorded as HIIT or Other), and with several it stays free.
- * A workout without its own time takes a recording of its day only when that is the single pairing possible: one free
- * recording of a kind its sets name, and no other workout of that kind that day.
+ * the only one there is, whatever its kind (a lift the Watch recorded as HIIT or Other), when the time they share is also
+ * at least half of that workout's own. With several, or with less of the workout (a run late in a lift left open all
+ * day), it stays free. A workout without its own time takes a recording of its day only when that is the single pairing
+ * possible: one free recording of a kind its sets name, and no other workout of that kind that day.
  */
 export function watchRecordingPairs(data: PairingData, ownerId: string): Map<string, WorkoutSession> {
   const pairs = new Map<string, WorkoutSession>()
@@ -140,7 +141,7 @@ export function watchRecordingPairs(data: PairingData, ownerId: string): Map<str
     }
     const fitting = shares.filter((share) => fits(activity, share.session))
     let best: (typeof shares)[number] | null = null
-    for (const share of fitting.length === 0 && shares.length === 1 ? shares : fitting) {
+    for (const share of fitting.length === 0 && shares.length === 1 ? shares.filter((lone) => lone.shared * 2 >= lone.length) : fitting) {
       // Equal shares: the shorter workout, which the recording covers more of, then the one that began first, then the id.
       if (!best || share.shared > best.shared || (share.shared === best.shared && (share.length < best.length
         || (share.length === best.length && (share.start < best.start

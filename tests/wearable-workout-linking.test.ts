@@ -153,6 +153,20 @@ test('a lift the Watch recorded as HIIT or Other is one workout, and kind only c
   check([lifting], [squat('lifting')], hiit('hiit', '2026-08-29T17:58:00.000Z', '2026-08-29T18:41:00.000Z'), null,
     'separated stays separated', { 'hk-hiit': ['lifting'] })
 
+  // Of another kind, it is the only workout it shares its time with only when that time is half the workout's or more.
+  const open = session({ id: 'open', started_at: '2026-08-29T08:00:00.000Z', completed_at: '2026-08-29T20:00:00.000Z' })
+  const hour = session({ id: 'hour', started_at: '2026-08-29T18:00:00.000Z', completed_at: '2026-08-29T19:00:00.000Z' })
+  const outside = (id: string, key: string, started_at: string, ended_at: string) => activity(id, { kind: 'endurance',
+    activity: key, workout_name_key: `health.workout.${key}`, started_at, ended_at })
+  check([open], [squat('open')], outside('run', 'running', '2026-08-29T18:00:00.000Z', '2026-08-29T18:45:00.000Z'), null,
+    'a lift left open from 08:00 to 20:00 and a 45-minute run at 18:00 stay two workouts')
+  check([hour], [squat('hour')], hiit('hiit', '2026-08-29T18:05:00.000Z', '2026-08-29T18:55:00.000Z'), 'hour',
+    'a 60-minute lift the Watch recorded as HIIT for 50 minutes is one workout')
+  check([hour], [squat('hour')], outside('walk', 'outdoor_walk', '2026-08-29T18:20:00.000Z', '2026-08-29T18:40:00.000Z'), null,
+    'a 20-minute walk inside a 60-minute lift stays its own workout')
+  check([lifting], [squat('lifting')], outside('long', 'running', '2026-08-29T17:25:00.000Z', '2026-08-29T18:55:00.000Z'),
+    'lifting', 'a 90-minute recording of another kind around a 40-minute workout joins it')
+
   // A quick log has no time of its own, so kind still decides there.
   const quick = { ...session({ id: 'quick', completed_at: '2026-08-29T21:40:00.000Z' }), started_at: null }
   check([quick], [squat('quick')], hiit('hiit', '2026-08-29T12:10:00.000Z', '2026-08-29T12:55:00.000Z'), null,
