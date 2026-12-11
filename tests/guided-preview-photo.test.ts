@@ -11,6 +11,12 @@ test('all catalog movements map to shipped artwork; legacy names, substitutions 
     assert.ok(id && ['', '-1'].some(suffix => existsSync(new URL(folder + id + suffix + '.webp', import.meta.url))), exercise.name)
   }
   assert.equal(previewPhotoID({ name: 'Weighted Dumbbell Hip Thrust' }), 'hip_thrust_dumbbell')
+  for (const name of ['B-Stance or Single-Leg Hip Thrust', 'Single-Leg or B-Stance Hip Thrust']) {
+    assert.equal(previewPhotoID({ name }), 'b_stance_hip_thrust')
+    for (const movement_id of ['b_stance_hip_thrust', 'single_leg_hip_thrust_bodyweight']) {
+      assert.equal(previewPhotoID({ name, movement_id }), movement_id)
+    }
+  }
   assert.equal(previewPhotoID({ name: 'Any 10-min HIIT video', movement_id: 'burpee' }), null)
   assert.equal(previewPhotoID({ name: 'My custom exercise' }), null)
 })

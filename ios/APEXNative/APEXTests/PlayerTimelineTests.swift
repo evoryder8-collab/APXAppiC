@@ -116,6 +116,27 @@ final class PlayerTimelineTests: XCTestCase {
             return samples
         }
         let pushUpArtwork = GuidedArtwork.pair(id, cadence)
+        var hipThrust = exercise("B-Stance or Single-Leg Hip Thrust", perSide: true)
+        hipThrust.tempoPause = 0
+        for name in ["B-Stance or Single-Leg Hip Thrust", "Single-Leg or B-Stance Hip Thrust"] {
+            hipThrust.name = name
+            for movementID in [nil, "b_stance_hip_thrust", "single_leg_hip_thrust_bodyweight"] {
+                hipThrust.movementID = movementID
+                let artwork = try XCTUnwrap(GuidedArtwork.movement(hipThrust), name)
+                XCTAssertEqual(artwork.stem, movementID ?? "b_stance_hip_thrust")
+                XCTAssertEqual(artwork.motionFrames()?.count, 8)
+            }
+        }
+        hipThrust.movementID = "b_stance_hip_thrust"
+        let hipArtwork = try XCTUnwrap(GuidedArtwork.movement(hipThrust))
+        func hipPose(_ time: Double) throws -> [UInt8] {
+            try thumbnail(GuidedArtworkView(artwork: hipArtwork, exercise: hipThrust, elapsed: time, side: .left))
+        }
+        let bottom = try hipPose(0)
+        let top = try hipPose(1)
+        XCTAssertNotEqual(bottom, top)
+        XCTAssertNotEqual(top, try hipPose(2))
+        XCTAssertEqual(bottom, try hipPose(3))
         let raised = try thumbnail(GuidedArtworkView(artwork: pushUpArtwork, exercise: pushUp, elapsed: 0))
         let lowered = try thumbnail(GuidedArtworkView(artwork: pushUpArtwork, exercise: pushUp, elapsed: 1))
         XCTAssertGreaterThan(zip(raised, lowered).filter { abs(Int($0) - Int($1)) > 25 }.count, 50)
