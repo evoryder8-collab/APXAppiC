@@ -752,7 +752,8 @@ struct SimpleHomeView: View {
                 title: "Your body index",
                 subtitle: avatarSubtitle,
                 trailing: latestSnapshot.map { String(Int($0.overall.rounded())) } ?? "—",
-                color: APEXColor.green
+                color: APEXColor.green,
+                medal: session.closestMedal
             )
         }
         .buttonStyle(.plain)
@@ -1058,6 +1059,7 @@ private struct SimpleMetric: View {
 
 private struct SimpleShortcutCard: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var language = LanguageState.shared
 
     /// Clean hides the explanatory line; Detailed keeps it.
@@ -1070,29 +1072,47 @@ private struct SimpleShortcutCard: View {
     let subtitle: String
     let trailing: String
     let color: Color
+    /// The medal closest to done, shown in every interface mode: it is what brings people back.
+    var medal: SkillMedals.Next? = nil
 
     var body: some View {
-        HStack(spacing: 13) {
-            Image(systemName: icon)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 48, height: 48)
-                .background(color.gradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(language.text(title))
-                    .font(APEXFont.display(17))
-                if showsGuidance {
-                    Text(language.text(subtitle))
-                        .font(APEXFont.body(10, weight: .medium))
-                        .foregroundStyle(APEXColor.secondaryInk)
-                        .lineLimit(2)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 13) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(color.gradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(language.text(title))
+                        .font(APEXFont.display(17))
+                    if showsGuidance {
+                        Text(language.text(subtitle))
+                            .font(APEXFont.body(10, weight: .medium))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                Spacer(minLength: 4)
+                Text(language.text(trailing))
+                    .font(APEXFont.mono(trailing.count <= 3 ? 19 : 9))
+                    .foregroundStyle(color)
+            }
+            // Under the heading, across the card, so a figure keeps to the line of its unit; large text puts the disc above.
+            if let medal {
+                let row = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .top, spacing: 7))
+                row {
+                    MedalDisc(level: medal.level, size: 18)
+                    Text(SkillMedals.nextStep(medal, language: language))
+                        .font(APEXFont.body(13, weight: .semibold))
+                        .foregroundStyle(APEXColor.ink)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            Spacer(minLength: 4)
-            Text(language.text(trailing))
-                .font(APEXFont.mono(trailing.count <= 3 ? 19 : 9))
-                .foregroundStyle(color)
         }
         .padding(15)
         .background(.ultraThinMaterial.opacity(0.9), in: RoundedRectangle(cornerRadius: 27, style: .continuous))

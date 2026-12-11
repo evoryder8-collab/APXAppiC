@@ -778,6 +778,13 @@ final class AppSession {
         )
     }
 
+    /// The medal closest to done, for someone who may open the Avatar; nil when there is nothing to say.
+    var closestMedal: SkillMedals.Next? {
+        guard portalDestinationIsAllowed(.avatar), let ownerID = accountOperationLease()?.ownerID else { return nil }
+        return SkillMedals.next(in: SkillMedals.standings(
+            ownerID: ownerID, sessions: data.workoutSessions, logs: data.workoutLogs, exercises: data.exercises))
+    }
+
     @discardableResult
     func openPortalDestination(_ destination: PortalDestination) -> Bool {
         guard portalDestinationIsAllowed(destination) else {
