@@ -30,6 +30,7 @@ enum MovementTiming {
         let disciplines: [String]
         let prescription: String
         let primaryMuscles: [String]?
+        let coreCredit: CoreCredit
 
         private enum CodingKeys: String, CodingKey {
             case id, name, unilateral, repositioning, loadable
@@ -39,6 +40,7 @@ enum MovementTiming {
             case entityType = "entity_type"
             case disciplines, prescription
             case primaryMuscles = "primary_muscles"
+            case coreCredit = "core_credit"
         }
 
         /// Whether counting a rep cadence means anything here. A stretch flow,
@@ -189,11 +191,17 @@ enum MovementTiming {
         var types: [FBDayType] = []
         if !muscles.isDisjoint(with: upper) { types.append(.upper) }
         if !muscles.isDisjoint(with: lower) { types.append(.legsA) }
-        if current && !muscles.isDisjoint(with: ["core", "obliques", "erectors", "spinal_erectors", "full_body"]) {
-            types.append(.core)
-        }
+        if current && movement.coreCredit == .direct { types.append(.core) }
         if current && muscles.contains("foot_intrinsics") { types.append(.balance) }
         return types
+    }
+
+    /// How a movement trains the trunk: a prime mover, held steady with nothing else holding it, or not at all.
+    /// The website decides it from catalogue fields this bundle does not carry; generate-movement-timing.mts exports it.
+    enum CoreCredit: String, Decodable, Sendable { case direct, indirect, none }
+
+    static func coreCredit(of movementID: String?) -> CoreCredit {
+        movementID.flatMap { byID[$0]?.coreCredit } ?? .none
     }
 
     // shortcut: the catalogue lists German Hang under "hips" only; it loads the shoulders, chest and biceps in

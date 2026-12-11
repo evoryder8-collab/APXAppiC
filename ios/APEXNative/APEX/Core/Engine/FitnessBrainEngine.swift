@@ -183,6 +183,8 @@ public enum FitnessBrainEngine {
         var mealRhythmScore: Double?
         var mealRhythmVerdict: FBMealRhythmVerdict?
         var streak = 0
+        /// Movements that held the trunk steady without training it, by the best quality they were done at.
+        var braced: [String: Double] = [:]
     }
 
     static let upperTypes: Set<FBDayType> = [.push, .pull, .upper]
@@ -312,6 +314,11 @@ public enum FitnessBrainEngine {
                 session, logs: logsBySession[session.id] ?? [], current: rulesApply(session.date))
         }
         let domains: [FBDayType] = [.upper, .legsA, .mobility, .cardio, .core, .balance]
+        // From the rules day, performed work whose trunk only held steady moves Core in part.
+        func brace(_ log: FBWorkoutLog, date: String, quality: Double) {
+            guard rulesApply(date), log.rulesDayCoreCredit == .indirect, let movementID = log.movementID else { return }
+            day(date).braced[movementID] = max(day(date).braced[movementID] ?? 0, quality)
+        }
 
         var missedDomains: [String: Set<FBDayType>] = [:]
         var uncertainWorkoutDates = Set<String>()
@@ -341,6 +348,7 @@ public enum FitnessBrainEngine {
             // identifies nothing. A cardio label always stands: conditioning is often built from
             // strength movements.
             let logs = logsBySession[s.id] ?? []
+            for log in logs { brace(log, date: s.date, quality: quality) }
             let proved = Set(logs.flatMap { $0.types(current: rulesApply(s.date)) })
             let labelled = type.activityDomain == .cardio || proved.isEmpty
                 || logs.contains { ($0.movementID ?? "").isEmpty && $0.hasPerformedWork }
@@ -370,6 +378,7 @@ public enum FitnessBrainEngine {
                   log.hasRecordedWork(current: rulesApply(session.date)),
                   !session.isEventRecovery, dayTypeByID[session.programDayID] == .custom,
                   let quality = qualityBySession[session.id], quality > 0 else { continue }
+            brace(log, date: session.date, quality: quality)
             for type in log.types(current: rulesApply(session.date)) {
                 guard let domain = type.activityDomain else { continue }
                 customByDate[session.date, default: [:]][domain] = max(
@@ -596,6 +605,7 @@ public enum FitnessBrainEngine {
             }
 
             var fuelled = false, strengthDay = false
+            var coreShare = 0.0
             if let a {
                 if let missed = missedDomains[date], !uncertainWorkoutDates.contains(date) {
                     let performed = Set(a.types.compactMap { $0.type.activityDomain })
@@ -696,6 +706,13 @@ public enum FitnessBrainEngine {
                         s.joint += 1.4 * q * headroom(s.joint)
                         fedJoint = true
                     }
+                }
+                // Without a trunk movement, braced work earns a quarter of Core's gain for one movement, half for more.
+                if current && !fedCore, let best = a.braced.values.max() {
+                    coreShare = a.braced.count > 1 ? 0.5 : 0.25
+                    let q = max(0, min(1, best)) * streakMult
+                    s.strengthCore += 2.0 * strengthMult * coreShare * q * headroom(s.strengthCore)
+                    observe("core", date)
                 }
 
                 /* Wearable imports feed stats at reduced credit */
@@ -821,7 +838,9 @@ public enum FitnessBrainEngine {
                     s.health = decayed + (s.health - decayed) * min(1, weekShare)
                 }
                 if current && !fedCore {
-                    s.strengthCore = decay(s.strengthCore, floor: floors.strengthCore, halfLife: halfLife.strengthCore)
+                    // Braced work keeps its share of what decay would take.
+                    let decayed = decay(s.strengthCore, floor: floors.strengthCore, halfLife: halfLife.strengthCore)
+                    s.strengthCore = decayed + (s.strengthCore - decayed) * coreShare
                 }
             }
 

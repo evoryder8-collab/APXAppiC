@@ -38,7 +38,7 @@ import { isConditioningFocusT25 } from './focusT25.ts'
 import { normalizeMealRhythmHistory, type MealRhythmVerdict } from './mealRhythm.ts'
 import { signalBearingImportedActivitiesForOwner } from './importedActivityVisibility.ts'
 import { normalizeWatchActivityHistory } from './personalProtocol.ts'
-import { hasPerformedWorkoutFacts, performedWorkoutTypes, recordedWorkoutQuality, workoutActivityDomain, type PerformedWorkoutType } from './performedWorkoutAttribution.ts'
+import { coreCredit, hasPerformedWorkoutFacts, performedWorkoutTypes, recordedWorkoutQuality, workoutActivityDomain, type PerformedWorkoutType } from './performedWorkoutAttribution.ts'
 
 export interface StatBlock {
   health: number
@@ -355,6 +355,8 @@ interface DayActivity {
   mealRhythmScore: number | null
   mealRhythmVerdict: MealRhythmVerdict | null
   streak: number
+  /** Movements that held the trunk steady without training it, by the best quality they were done at. */
+  braced: Map<string, number>
 }
 
 const UPPER_TYPES: WorkoutActivityType[] = ['push', 'pull', 'upper']
@@ -407,7 +409,7 @@ export function computeEngine(data: AppData, throughDate: string,
         waterL: null, kcal: null, protein: null,
         importStrengthMin: 0, importEnduranceMin: 0, importMobilityMin: 0,
         vo2: null, recoveryScore: null, recoverySource: null, streak: 0,
-        mealRhythmScore: null, mealRhythmVerdict: null,
+        mealRhythmScore: null, mealRhythmVerdict: null, braced: new Map(),
       }
       activity.set(date, a)
     }
@@ -418,6 +420,12 @@ export function computeEngine(data: AppData, throughDate: string,
   const sessionById = new Map(workoutSessions.map((s) => [s.id, s]))
   const typesByLog = new Map(workoutLogs.map((log) => [log, performedWorkoutTypes(log, rulesApply(sessionById.get(log.session_id)?.date ?? ''))]))
   const typesOf = (log: WorkoutLog) => typesByLog.get(log) ?? []
+  // From the rules day, performed work whose trunk only held steady moves Core in part.
+  const brace = (log: WorkoutLog, date: string, quality: number) => {
+    if (!rulesApply(date) || !typesOf(log).length || coreCredit(log.movement_id ?? '') !== 'indirect') return
+    const braced = getDay(date).braced
+    braced.set(log.movement_id!, Math.max(braced.get(log.movement_id!) ?? 0, quality))
+  }
   const logsBySession = new Map<string, typeof workoutLogs>()
   for (const log of workoutLogs) {
     const logs = logsBySession.get(log.session_id) ?? []
@@ -456,6 +464,7 @@ export function computeEngine(data: AppData, throughDate: string,
     // mobility label speaks only for work the receipt cannot identify, or when it identifies
     // nothing. A cardio label always stands: conditioning is often built from strength movements.
     const logs = logsBySession.get(s.id) ?? []
+    for (const log of logs) brace(log, s.date, quality)
     const proved = new Set(logs.flatMap(typesOf))
     const label = workoutActivityDomain(type)
     const labelled = label === 'cardio' || proved.size === 0
@@ -491,6 +500,7 @@ export function computeEngine(data: AppData, throughDate: string,
       || dayTypeById.get(session.program_day_id) !== 'custom') continue
     const quality = qualityBySession.get(session.id) ?? 0
     if (quality === 0) continue
+    brace(log, session.date, quality)
     for (const type of typesOf(log)) {
       const domains = customByDate.get(session.date) ?? new Map<PerformedWorkoutType, number>()
       domains.set(type, Math.max(domains.get(type) ?? 0, quality))
@@ -735,6 +745,7 @@ export function computeEngine(data: AppData, throughDate: string,
 
       let fuelled = false
       let strengthDay = false
+      let coreShare = 0
       if (a) {
         const missed = skippedDomains.get(date)
         if (missed && !uncertainWorkoutDates.has(date)) {
@@ -830,6 +841,13 @@ export function computeEngine(data: AppData, throughDate: string,
             s.joint += 1.4 * q * headroom(s.joint)
             fed.joint = true
           }
+        }
+        // Without a trunk movement, braced work earns a quarter of Core's gain for one movement, half for more.
+        if (current && !fed.core && a.braced.size) {
+          coreShare = a.braced.size > 1 ? 0.5 : 0.25
+          const q = Math.max(0, Math.min(1, Math.max(...a.braced.values()))) * streakMult
+          s.strength_core += 2.0 * strengthMult * coreShare * q * headroom(s.strength_core)
+          observe('strength_core', date)
         }
 
         /* --- Apple Health imports feed stats at reduced credit --- */
@@ -958,7 +976,11 @@ export function computeEngine(data: AppData, throughDate: string,
           const decayed = decay(s.health, FLOORS.health, HALF_LIFE.health)
           s.health = decayed + (s.health - decayed) * Math.min(1, weekShare)
         }
-        if (current && !fed.core) s.strength_core = decay(s.strength_core, FLOORS.strength_core, HALF_LIFE.strength_core)
+        if (current && !fed.core) {
+          // Braced work keeps its share of what decay would take.
+          const decayed = decay(s.strength_core, FLOORS.strength_core, HALF_LIFE.strength_core)
+          s.strength_core = decayed + (s.strength_core - decayed) * coreShare
+        }
       }
 
       if (authored && healthCalibration?.source === 'manual' && healthCalibration.date === date

@@ -420,10 +420,10 @@ final class FitnessBrainParityTests: XCTestCase {
     func testASkillDrillFeedsTheBarOfItsMuscles() throws {
         let before = try underRules([])
         let cases: [(String, [KeyPath<FBSnapshot, Double>])] = [
-            ("muscle_up_practice", [\.strengthUpper]),
+            ("muscle_up_practice", [\.strengthUpper, \.strengthCore]),
             ("l_sit", [\.strengthLower, \.strengthCore]),
             ("front_lever_tuck_hold", [\.strengthCore]),
-            ("german_hang", [\.strengthUpper]),
+            ("german_hang", [\.strengthUpper, \.strengthCore]),
             ("short_foot", [\.joint]),
         ]
         for (movement, fed) in cases {
@@ -486,6 +486,142 @@ final class FitnessBrainParityTests: XCTestCase {
                                  "strength_upper", "strength_lower"]
         XCTAssertEqual(Set(try XCTUnwrap(payload["verified_avatar"] as? [String: Any]).keys), nine)
         XCTAssertEqual(Set(payload.keys), nine.union(["id", "user_id", "verified_avatar"]))
+    }
+
+    // MARK: - Braced work moves Core in part (twins of rpg-performed-workout.test.ts)
+
+    private func lifted(_ movements: String...) -> [FBWorkoutLog] {
+        movements.enumerated().map { index, movement in
+            var log = rulesLog(movement, reps: 10, weight: 80)
+            log.id = "lift-\(index)"
+            return log
+        }
+    }
+
+    private func plankDay() -> [FBWorkoutLog] { [rulesLog("plank", duration: 60)] }
+
+    func testAPushUpOnlyDayMovesCoreByAQuarterOfADirectDay() throws {
+        let before = try underRules([]).strengthCore
+        let direct = try underRules(plankDay()).strengthCore - before
+        let pushUps = try underRules(lifted("push_up")).strengthCore
+        // A plank adds 2 × 1.005 × (1 − 50/110) = 1.10 at 50, and a quarter of that is 0.27.
+        XCTAssertEqual(pushUps, 50.3)
+        XCTAssertEqual(pushUps - before, direct / 4, accuracy: 0.1)
+        XCTAssertEqual(try underRules(lifted("push_up", "push_up", "push_up")).strengthCore, pushUps,
+                       "three sets are still one movement")
+    }
+
+    func testTwoBracedMovementsMoveCoreByHalf() throws {
+        XCTAssertEqual(try underRules(lifted("push_up", "barbell_back_squat")).strengthCore, 50.5)
+    }
+
+    func testThreeBracedMovementsStillStopAtHalf() throws {
+        XCTAssertEqual(try underRules(lifted("push_up", "barbell_back_squat", "pull_up")).strengthCore, 50.5)
+    }
+
+    func testOnePlankInTheDayGivesFullCoreCredit() throws {
+        let plank = try underRules(plankDay()).strengthCore
+        let braced = try underRules(lifted("push_up", "barbell_back_squat")).strengthCore
+        XCTAssertEqual(try underRules(plankDay() + lifted("push_up", "barbell_back_squat")).strengthCore, plank,
+                       "braced work adds nothing to a direct day")
+        XCTAssertGreaterThan(plank, braced)
+        XCTAssertGreaterThan(braced, try underRules([]).strengthCore)
+    }
+
+    func testASeatedMachineDayDoesNotMoveCore() throws {
+        let before = try underRules([])
+        let machines = try underRules(lifted("leg_extension", "seated_leg_curl", "machine_chest_press", "lat_pulldown"))
+        XCTAssertEqual(machines.strengthCore, before.strengthCore)
+        XCTAssertGreaterThan(machines.strengthUpper, before.strengthUpper)
+        XCTAssertGreaterThan(machines.strengthLower, before.strengthLower)
+        XCTAssertGreaterThan(try underRules(lifted("goblet_squat", "push_up")).strengthCore, before.strengthCore,
+                             "the same areas trained standing do")
+    }
+
+    func testBracedWorkBeforeTheRulesDayChangesNothing() throws {
+        var input = performedWorkoutInput()
+        input.workoutLogs = lifted("push_up", "barbell_back_squat")
+        let old = FitnessBrainEngine.compute(input, throughDate: "2026-11-02")
+        input.rulesFrom = "2026-11-03"
+        let next = FitnessBrainEngine.compute(input, throughDate: "2026-11-02")
+        XCTAssertEqual(next.snapshots, old.snapshots)
+        XCTAssertEqual(next.synergies, old.synergies)
+        XCTAssertGreaterThan(try underRules(input.workoutLogs).strengthCore, try underRules([]).strengthCore,
+                             "from the rules day it does")
+    }
+
+    func testBracedWorkHoldsOffCoreDecayOnlyInPart() throws {
+        func core(_ logs: [FBWorkoutLog]) throws -> Double {
+            var input = performedWorkoutInput()
+            input.profile = bespokeProfile()
+            input.profile.baselineDate = "2026-11-01"
+            input.rulesFrom = "2026-11-01"
+            input.workoutLogs = logs
+            return try XCTUnwrap(FitnessBrainEngine.compute(input, throughDate: "2026-11-02").snapshots.last).strengthCore
+        }
+        // Core starts at 51 and a day's decay toward 38.5 takes 0.28. Push-ups add a quarter of a plank's 1.08
+        // and keep a quarter of what decay takes: 51.1. Holding off all of it would give 51.3, none of it 51.0.
+        XCTAssertEqual(try core([]), 50.7)
+        XCTAssertEqual(try core(lifted("push_up")), 51.1)
+        XCTAssertEqual(try core(plankDay()), 52.1)
+    }
+
+    func testEachMovementGetsTheCoreCreditATrainerWouldGiveIt() {
+        let expected: [String: MovementTiming.CoreCredit] = [
+            "push_up": .indirect, "incline_push_up": .indirect, "knee_push_up": .indirect, "diamond_push_up": .indirect,
+            "pike_push_up": .indirect, "barbell_back_squat": .indirect, "goblet_squat": .indirect,
+            "barbell_overhead_press": .indirect, "kettlebell_swing": .indirect,
+            "barbell_row": .indirect, "pull_up": .indirect, "chin_up": .indirect,
+            "plank": .direct, "conventional_deadlift": .direct, "renegade_row": .direct, "farmers_carry": .direct,
+            "leg_extension": .none, "seated_leg_curl": .none, "machine_chest_press": .none,
+            "dumbbell_bench_press": .none, "chest_supported_row": .none, "preacher_curl_machine": .none,
+        ]
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: expected.keys.map { ($0, MovementTiming.coreCredit(of: $0)) }), expected)
+    }
+
+    /// Twins of the website's family table: one movement done with another implement gets the same Core credit.
+    func testOneMovementWithAnotherImplementGetsTheSameCoreCredit() {
+        let families: [(String, MovementTiming.CoreCredit, [String])] = [
+            ("every loaded carry", .direct, ["farmers_carry", "kettlebell_farmers_walk", "farmers_walk_with_trap_bar",
+                "suitcase_carry", "yoke_walk", "bottoms_up_carry", "kettlebell_bottoms_up_carry", "waiter_walk", "overhead_carry",
+                "kettlebell_overhead_carry"]),
+            ("renegade rows", .direct, ["renegade_row", "kettlebell_renegade_row", "dumbbell_renegade_row_with_push_up",
+                "kettlebell_push_up_to_row"]),
+            ("Copenhagen planks", .direct, ["copenhagen_plank", "copenhagen_side_plank_long_lever"]),
+            ("glute bridges and hip thrusts", .none, ["glute_bridge", "barbell_glute_bridge", "single_leg_glute_bridge",
+                "hip_thrust_barbell", "barbell_hip_thrust_single_leg", "hip_thrust_dumbbell", "b_stance_hip_thrust",
+                "hip_thrust_bodyweight", "single_leg_hip_thrust_bodyweight", "frog_pump", "machine_hip_thrust", "hip_thrust_smith"]),
+            ("the standing pull-through", .indirect, ["cable_pull_through"]),
+            ("leg curls with the hips held up", .indirect, ["sliding_leg_curl", "hamstring_walkout", "glute_ham_walkout",
+                "nordic_curl", "nordic_eccentric"]),
+            ("Smith machine squats", .indirect, ["smith_machine_squat", "smith_machine_back_squat", "smith_split_squat",
+                "barbell_back_squat", "split_squat"]),
+            ("Smith machine presses and hip thrust", .none, ["smith_machine_bench_press", "smith_machine_incline_bench_press",
+                "incline_smith_press", "smith_machine_shoulder_press", "hip_thrust_smith"]),
+            ("bench dips", .none, ["bench_dip_feet_on_floor", "bench_dip_feet_elevated"]),
+            ("isolation at a cable", .none, ["cable_fly", "cable_cross_over_high_to_low", "cable_cross_over_low_to_high",
+                "standing_cable_fly", "cable_lateral_raise", "cable_kickback", "cable_hip_flexion"]),
+            ("straight-arm pulldowns", .indirect, ["straight_arm_pulldown", "band_straight_arm_pulldown"]),
+            ("lat pulldowns", .none, ["lat_pulldown", "band_lat_pulldown", "lat_pulldown_single_arm", "towel_door_pulldown"]),
+            ("good mornings", .direct, ["good_morning", "band_good_morning", "kettlebell_good_morning"]),
+            ("suitcase deadlifts", .direct, ["suitcase_deadlift", "kettlebell_suitcase_deadlift"]),
+            ("lunges with a twist", .direct, ["steel_mace_rotational_lunge", "kettlebell_lunge_with_rotation"]),
+        ]
+        let catalogued = Set(MovementTiming.cataloguedMovements.map(\.id))
+        for (family, credit, ids) in families {
+            XCTAssertEqual(ids.filter { !catalogued.contains($0) }, [], "\(family): every name is in the catalogue")
+            XCTAssertEqual(Dictionary(uniqueKeysWithValues: ids.map { ($0, MovementTiming.coreCredit(of: $0)) }),
+                           Dictionary(uniqueKeysWithValues: ids.map { ($0, credit) }), family)
+        }
+    }
+
+    /// The website checks that this catalogue carries its answer for every movement; both pin the same counts.
+    func testEveryStrengthMovementGetsExactlyOneCoreCreditOnBothPlatforms() {
+        let strength = MovementTiming.cataloguedMovements.filter {
+            ["resistance_dynamic", "resistance_isometric", "plyometric"].contains($0.entityType)
+        }
+        let counts = Dictionary(grouping: strength) { MovementTiming.coreCredit(of: $0.id) }.mapValues(\.count)
+        XCTAssertEqual(counts, [.direct: 103, .indirect: 182, .none: 130])
     }
 
     // MARK: - Health follows the weekly habit (twins of rpg-performed-workout.test.ts)

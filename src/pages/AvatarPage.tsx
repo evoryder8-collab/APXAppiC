@@ -357,6 +357,9 @@ export function AvatarPage() {
                           </div>
                         </div>
                       ))}
+                      <p className="text-[11px] font-semibold text-ink-faint sm:col-span-3">
+                        Braced work such as push-ups and squats counts toward Core Strength in part.
+                      </p>
                       {now.strength_lower < now.strength_upper - 3 && (
                         <p className="text-[11px] font-semibold text-ink-faint sm:col-span-3">
                           Leg XP boosted 1.25x until the bars converge.
