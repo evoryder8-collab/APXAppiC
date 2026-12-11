@@ -67,7 +67,7 @@ enum WorkoutInsights {
         // A recording the shared rule pairs with an app workout is that workout: attribute it instead of counting it twice.
         // It is matched against every workout, not only those in range, so it follows its workout's day in any range.
         let paired = WearableWorkoutLinking.pairs(sessions: allSessions, logs: allLogs, activities: allImportedActivities,
-                                                  ownerID: ownerID, separations: separations)
+                                                  exercises: exercises, ownerID: ownerID, separations: separations)
         let external = allExternal.map { activity in
             paired[activity.id].map { activity.linkingToAPEXSession($0.id) } ?? activity
         }.filter { attributedDate($0) >= from && attributedDate($0) <= to }
@@ -76,9 +76,10 @@ enum WorkoutInsights {
             return sessionID
         })
 
-        var durationMinutes = external.reduce(0) { total, activity in
-            total + max(0, activity.durationMinutes)
-        }
+        let parts = WearableWorkoutLinking.unsharedParts(of: external)
+        var durationMinutes = Int(external.reduce(0.0) { total, activity in
+            total + Double(max(0, activity.durationMinutes)) * parts[activity.id, default: 1]
+        }.rounded())
         for session in sessions where !linkedSessionIDs.contains(session.id) {
             if let warmup = PlayerTimeline.WarmupOnly(notes: session.notes) {
                 durationMinutes += max(1, Int((Double(warmup.seconds) / 60).rounded()))
@@ -94,13 +95,13 @@ enum WorkoutInsights {
 
         let energyFacts = external.compactMap { activity -> Double? in
             guard let value = activity.activeEnergyKcal, value.isFinite, value >= 0 else { return nil }
-            return value
+            return value * parts[activity.id, default: 1]
         }
         let externalDistanceFacts = external.compactMap { activity -> Double? in
             // A stand-in is stored without a distance: its run has it.
             let run = standIns[activity.id]?.metrics["distance_m"]?.numberValue.map { $0 / 1_000 }
             guard let value = activity.distanceKM ?? run, value.isFinite, value >= 0 else { return nil }
-            return value
+            return value * parts[activity.id, default: 1]
         }
         let loggedDistanceFacts = logs.compactMap { log -> Double? in
             guard !linkedSessionIDs.contains(log.sessionID),

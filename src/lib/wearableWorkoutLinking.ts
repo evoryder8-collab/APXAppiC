@@ -113,3 +113,35 @@ export function automaticWearableLinks(
     return activity ? [{ ...activity, apex_workout_session_id: session.id }] : []
   })
 }
+
+/**
+ * The part of each joined recording no earlier recording of its workout already covers, by recording id. The Watch
+ * and another app can both write one session to Health: the time they share is the workout's once, and so are its
+ * energy and distance, each recording's taken at its own rate for the time only it covers.
+ */
+export function unsharedRecordingParts(recordings: readonly ImportedActivity[]): Map<string, number> {
+  const groups = new Map<string, { id: string, start: number, end: number }[]>()
+  for (const recording of recordings) {
+    const start = validTime(recording.started_at)
+    const end = validTime(recording.ended_at)
+    const workout = recording.apex_workout_session_id
+    if (!workout || start == null || end == null || end <= start) continue
+    groups.set(workout, [...(groups.get(workout) ?? []), { id: recording.id, start, end }])
+  }
+  const parts = new Map<string, number>()
+  for (const group of groups.values()) {
+    let covered: { start: number, end: number } | null = null
+    group.sort((left, right) => left.start - right.start || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+    for (const recording of group) {
+      const shared = covered
+        ? Math.max(0, Math.min(covered.end, recording.end) - Math.max(covered.start, recording.start))
+        : 0
+      parts.set(recording.id, 1 - shared / (recording.end - recording.start))
+      // Taken in order of start, a later recording can only reach the stretch covered last.
+      covered = covered && covered.end >= recording.start
+        ? { start: covered.start, end: Math.max(covered.end, recording.end) }
+        : { start: recording.start, end: recording.end }
+    }
+  }
+  return parts
+}

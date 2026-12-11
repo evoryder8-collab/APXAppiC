@@ -145,7 +145,7 @@ enum FitnessBrainService {
         }
         let paired = WearableWorkoutLinking.pairs(
             sessions: data.workoutSessions, logs: data.workoutLogs, activities: data.importedActivities,
-            ownerID: profile.userID, separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: profile.userID))
+            exercises: data.exercises, ownerID: profile.userID, separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: profile.userID))
         // An Orbit run the Watch recorded as well is one workout, as Insights and the 90-day profile read it.
         let imports = TrainingProfile90.withoutRecordedRuns(
             data.importedActivities.filter { $0.userID == profile.userID },

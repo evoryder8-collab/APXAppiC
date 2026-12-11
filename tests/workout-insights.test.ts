@@ -54,6 +54,8 @@ function activity(id: string, overrides: Partial<ImportedActivity> = {}): Import
     duration_min: overrides.duration_min ?? 58,
     source: 'Apple Watch',
     source_bundle_id: overrides.source_bundle_id ?? 'com.apple.health',
+    started_at: overrides.started_at ?? null,
+    ended_at: overrides.ended_at ?? null,
     active_energy_kcal: overrides.active_energy_kcal,
     distance_km: overrides.distance_km,
     apex_workout_session_id: overrides.apex_workout_session_id ?? null,
@@ -114,6 +116,31 @@ test('standalone imports count once while hidden, mirrored, foreign, skipped, an
   assert.equal(result.sets, 1)
   assert.equal(result.reps, 10)
   assert.equal(result.volumeKg, 500)
+})
+
+test('two recordings joined to one workout count the time they share once', () => {
+  // The Watch and a running app both wrote the same run to Health; a third recording lies inside it.
+  const joined = (id: string, start: string, end: string, minutes: number, kcal: number, km: number) => activity(id, {
+    apex_workout_session_id: 'run', started_at: `2026-08-29T${start}:00.000Z`, ended_at: `2026-08-29T${end}:00.000Z`,
+    duration_min: minutes, active_energy_kcal: kcal, distance_km: km,
+  })
+  const result = workoutInsights({
+    ownerID: 'owner',
+    from: '2026-08-29',
+    to: '2026-08-29',
+    sessions: [session('run', { started_at: '2026-08-29T06:00:00.000Z', completed_at: '2026-08-29T07:00:00.000Z' })],
+    logs: [],
+    importedActivities: [
+      joined('watch', '06:00', '07:00', 60, 600, 10),
+      joined('app', '06:02', '07:05', 63, 570, 10.4),
+      joined('inside', '06:20', '06:40', 20, 250, 4),
+    ],
+  })
+
+  assert.equal(result.workouts, 1)
+  assert.equal(result.durationMinutes, 65)
+  assert.ok(Math.abs((result.activeEnergyKcal ?? 0) - (600 + 570 * 5 / 63)) < 0.001)
+  assert.ok(Math.abs((result.distanceKm ?? 0) - (10 + 10.4 * 5 / 63)) < 0.0001)
 })
 
 test('missing optional workout facts stay absent instead of becoming invented zeroes', () => {

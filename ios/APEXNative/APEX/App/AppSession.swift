@@ -6358,6 +6358,7 @@ final class AppSession {
                 sessions: candidate.workoutSessions,
                 logs: candidate.workoutLogs,
                 activities: candidate.importedActivities,
+                exercises: candidate.exercises,
                 ownerID: ownerID,
                 separations: WearableWorkoutLinking.separations(in: candidate.settings, ownerID: ownerID)
             ).first { $0.apexWorkoutSessionID == workout.id } ?? linkedWearable
@@ -9199,6 +9200,7 @@ final class AppSession {
             sessions: data.workoutSessions,
             logs: data.workoutLogs,
             activities: data.importedActivities,
+            exercises: data.exercises,
             ownerID: ownerID,
             separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: ownerID)
         )

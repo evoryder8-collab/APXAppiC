@@ -543,6 +543,7 @@ extension WorkoutReceipt {
         days: [ProgramDay],
         importedActivities: [ImportedActivity],
         logs: [WorkoutLog] = [],
+        exercises: [Exercise] = [],
         separations: [UUID: Set<UUID>] = [:],
         date: String?,
         ownerID: UUID?,
@@ -579,7 +580,7 @@ extension WorkoutReceipt {
                 }
             // A recording the shared rule pairs with a workout when read is that workout's, as a stored join is.
             let paired = WearableWorkoutLinking.pairs(sessions: sessions, logs: logs, activities: importedActivities,
-                                                      ownerID: ownerID, separations: separations)
+                                                      exercises: exercises, ownerID: ownerID, separations: separations)
             func linkedID(_ activity: ImportedActivity) -> UUID? { activity.apexWorkoutSessionID ?? paired[activity.id]?.id }
             var linkedBySession: [UUID: ImportedActivity] = [:]
             for activity in visibleExternal.sorted(by: {

@@ -60,15 +60,6 @@ struct ManualWorkoutLoggerView: View {
         return WearableWorkoutLinking.suggestions(for: logs, on: day, sessionID: receiptID, in: session.data, ownerID: ownerID)
     }
 
-    /// The recording kept with the workout: the latest that fits, until the person picks another or removes it.
-    private func attachedWatch(in offers: [ImportedActivity]) -> ImportedActivity? {
-        switch watchChoice {
-        case .none: nil
-        case .automatic: offers.first
-        case let .activity(id): offers.first { $0.id == id } ?? offers.first
-        }
-    }
-
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -188,7 +179,7 @@ struct ManualWorkoutLoggerView: View {
 
     /// The Watch recording already attached, marked as coming from the Watch, with the other fitting ones a tap away.
     private func watchCard(_ offers: [ImportedActivity]) -> some View {
-        let attached = attachedWatch(in: offers)
+        let attached = watchChoice.recording(among: offers)
         return GlassCard(radius: 24, padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
                 Label(language.text("FROM YOUR WATCH"), systemImage: "applewatch")
@@ -360,7 +351,7 @@ struct ManualWorkoutLoggerView: View {
         guard !isSaving, let operation = session.accountOperationLease() else { return }
         isSaving = true
         let offers = watchOffers
-        let attached = attachedWatch(in: offers)
+        let attached = watchChoice.recording(among: offers)
         Task {
             defer { isSaving = false }
             do {

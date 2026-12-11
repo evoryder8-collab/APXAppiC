@@ -825,6 +825,7 @@ struct CompletedWorkoutHistoryCards: View {
             days: session.data.programDays,
             importedActivities: session.data.importedActivities,
             logs: session.data.workoutLogs,
+            exercises: session.data.exercises,
             separations: session.profile.map {
                 WearableWorkoutLinking.separations(in: session.data.settings, ownerID: $0.userID)
             } ?? [:],

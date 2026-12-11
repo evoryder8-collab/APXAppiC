@@ -1,7 +1,7 @@
 import { warmupReceipt } from './workoutTimingMetadata.ts'
 import { buildExerciseFamilies, totalRecordedWork } from './strengthProgress.ts'
 import type { Exercise, ImportedActivity, WorkoutLog, WorkoutSession } from './types.ts'
-import { isAPEXWorkoutSourceBundle } from './wearableWorkoutLinking.ts'
+import { isAPEXWorkoutSourceBundle, unsharedRecordingParts } from './wearableWorkoutLinking.ts'
 
 export interface WorkoutInsightInput {
   ownerID: string
@@ -92,9 +92,11 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     && !entry.skipped
   ))
 
-  let durationMinutes = external.reduce((total, activity) => (
-    total + (Number.isFinite(activity.duration_min) && activity.duration_min > 0 ? activity.duration_min : 0)
-  ), 0)
+  const parts = unsharedRecordingParts(external)
+  const part = (activity: ImportedActivity): number => parts.get(activity.id) ?? 1
+  let durationMinutes = Math.round(external.reduce((total, activity) => (
+    total + (Number.isFinite(activity.duration_min) && activity.duration_min > 0 ? activity.duration_min * part(activity) : 0)
+  ), 0))
   for (const session of sessions) {
     if (linkedSessionIDs.has(session.id)) continue
     const warmup = warmupReceipt(session.notes)
@@ -114,11 +116,15 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
   }
 
   const energyFacts = external
-    .map((activity) => activity.active_energy_kcal)
-    .filter((value): value is number => value != null && Number.isFinite(value) && value >= 0)
+    .flatMap((activity) => {
+      const value = activity.active_energy_kcal
+      return value != null && Number.isFinite(value) && value >= 0 ? [value * part(activity)] : []
+    })
   const externalDistanceFacts = external
-    .map((activity) => activity.distance_km)
-    .filter((value): value is number => value != null && Number.isFinite(value) && value >= 0)
+    .flatMap((activity) => {
+      const value = activity.distance_km
+      return value != null && Number.isFinite(value) && value >= 0 ? [value * part(activity)] : []
+    })
   const loggedDistanceFacts = logs
     .filter((entry) => !linkedSessionIDs.has(entry.session_id))
     .map((entry) => entry.distance_meters)

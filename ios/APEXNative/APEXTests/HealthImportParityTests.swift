@@ -165,7 +165,7 @@ final class HealthImportParityTests: XCTestCase {
     private func automaticLinks(_ sessions: [WorkoutSession], _ activities: [ImportedActivity],
                                 ownerID: UUID) -> [ImportedActivity] {
         WearableWorkoutLinking.automaticLinks(sessions: sessions, logs: linkingLogs(sessions), activities: activities,
-                                              ownerID: ownerID, separations: [:])
+                                              exercises: [], ownerID: ownerID, separations: [:])
     }
 
     func testOneOverlappingWearableWorkoutLinksAndOneThatEndedBeforeTheStartDoesNot() {
@@ -183,9 +183,9 @@ final class HealthImportParityTests: XCTestCase {
             endedAt: "2026-08-29T09:59:59.000Z"
         )
         XCTAssertTrue(automaticLinks([session], [endedBeforeStart], ownerID: ownerID).isEmpty)
-        XCTAssertTrue(WearableWorkoutLinking.automaticLinks(
-            sessions: [session], logs: [], activities: [boundary], ownerID: ownerID, separations: [:]
-        ).isEmpty, "A workout with no recorded work says nothing about its kind, so no recording is joined to it.")
+        XCTAssertEqual(WearableWorkoutLinking.automaticLinks(
+            sessions: [session], logs: [], activities: [boundary], exercises: [], ownerID: ownerID, separations: [:]
+        ).map(\.apexWorkoutSessionID), [session.id], "A workout with no set names no kind: the time it shares decides.")
     }
 
     func testARecordingBelongsToTheOneWorkoutItSharesMostTimeWithAndAWorkoutMayHaveSeveral() {

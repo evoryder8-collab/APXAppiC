@@ -106,8 +106,7 @@ struct TrainingProfile90: Sendable {
         let window = from...to
         let sessions = StrengthProgress.finishedWorkouts(of: ownerID, in: data.workoutSessions)
         let byID = Dictionary(sessions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let units = Dictionary(data.exercises.filter { $0.userID == ownerID }.map { ($0.id, $0.repUnit) },
-                               uniquingKeysWith: { first, _ in first })
+        let units = Self.units(of: data.exercises, ownerID: ownerID)
         var modes: [Receipt: Set<Mode>] = [:]
         var runs: Set<Receipt> = []
         var seen = Set<UUID>()
@@ -118,34 +117,12 @@ struct TrainingProfile90: Sendable {
         for log in data.workoutLogs where log.userID == ownerID && !log.skipped {
             guard let session = byID[log.sessionID], window.contains(session.date), seen.insert(log.id).inserted else { continue }
             performed.insert(session.id)
-            let movement = MovementTiming.movement(named: log.exerciseName, movementID: log.movementID)
-            let descriptor = ExerciseLogging.descriptor(for: movement)
-            if log.exerciseName.contains(" · "), let treadmill = ManualWorkout.parseTreadmill(log.exerciseName),
-               treadmill.metrics.durationMinutes > 0, treadmill.metrics.distanceKM > 0 {
-                modes[.session(session.id), default: []].insert(.cardio)
-                if movement?.id == "run_outdoor" || treadmill.name.lowercased().split(whereSeparator: { !$0.isLetter }).contains(where: { $0 == "run" || $0 == "running" }) { runs.insert(.session(session.id)) }
-                continue
-            }
-            guard ExerciseLogging.isValid(WorkoutReceipt.editInput(log), descriptor: descriptor) else { continue }
-            switch movement?.entityType {
-            case "cardio_modality", "conditioning_complex":
-                modes[.session(session.id), default: []].insert(.cardio)
-                if movement?.id == "run_outdoor" { runs.insert(.session(session.id)) }
-            case "yoga_pose", "mobility_drill", "balance_drill":
-                modes[.session(session.id), default: []].insert(.mobility)
-            case "resistance_isometric":
-                modes[.session(session.id), default: []].insert(.resistance)
-            case "resistance_dynamic", nil:
-                let load = log.weightKG ?? 0
-                guard movement != nil || StrengthProgress.isKnownFamilyAlias(log.exerciseName) || (load.isFinite && load > 0),
-                      let reps = log.reps, reps > 0, descriptor.fields.contains(.reps),
-                      [log.exerciseID.flatMap { units[$0] }, movement.flatMap { catalogUnits[$0.id] }]
-                        .compactMap({ $0 }).allSatisfy({ $0 == "reps" || $0 == "max" }) else { continue }
-                modes[.session(session.id), default: []].insert(.resistance)
-                if session.date >= split { repsBySession[session.id, default: 0] += reps }
-                if load.isFinite && load > 0 { loadLogs[reps, default: []].append(log) }
-            default: break
-            }
+            guard let set = activityType(log, units: units) else { continue }
+            modes[.session(session.id), default: []].insert(set.mode)
+            if set.running { runs.insert(.session(session.id)) }
+            guard set.lifted, let reps = log.reps else { continue }
+            if session.date >= split { repsBySession[session.id, default: 0] += reps }
+            if let load = log.weightKG, load.isFinite && load > 0 { loadLogs[reps, default: []].append(log) }
         }
 
         // Performed work the catalogue cannot identify is the day it was planned as, the rule the Avatar scores use.
@@ -167,7 +144,8 @@ struct TrainingProfile90: Sendable {
         var importedRuns: [String: [Date]] = [:]
         // A recording the shared rule pairs with an app workout is that workout, whichever day the workout is filed under.
         let paired = WearableWorkoutLinking.pairs(
-            sessions: data.workoutSessions, logs: data.workoutLogs, activities: ownedImports, ownerID: ownerID,
+            sessions: data.workoutSessions, logs: data.workoutLogs, activities: ownedImports, exercises: data.exercises,
+            ownerID: ownerID,
             separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: ownerID))
         let orbitRuns = data.orbitRuns.filter { $0.userID == ownerID && $0.status == "completed" }
         let standIns = orbitStandIns(of: orbitRuns, ownerID: ownerID)
@@ -240,18 +218,41 @@ struct TrainingProfile90: Sendable {
         return imports.filter { row in standIns[row.id].map { !recorded($0, among: runningStarts) } ?? true }
     }
 
-    /// The kinds of training a receipt's performed sets contain.
-    static func modes(of logs: [WorkoutLog]) -> Set<Mode> {
-        Set(logs.compactMap { log -> Mode? in
-            guard !log.skipped else { return nil }
-            if log.exerciseName.contains(" · "), ManualWorkout.parseTreadmill(log.exerciseName) != nil { return .cardio }
-            switch MovementTiming.movement(named: log.exerciseName, movementID: log.movementID)?.entityType {
-            case "cardio_modality", "conditioning_complex": return .cardio
-            case "yoga_pose", "mobility_drill", "balance_drill": return .mobility
-            case "resistance_isometric": return .resistance
-            default: return (log.reps ?? 0) > 0 || (log.weightKG ?? 0) > 0 ? .resistance : nil
-            }
-        })
+    /// The kinds of training a receipt's performed sets name, read as the profile reads them.
+    static func modes(of logs: [WorkoutLog], units: [UUID: String]) -> Set<Mode> {
+        Set(logs.compactMap { activityType($0, units: units)?.mode })
+    }
+
+    /// What one performed set is by the catalogue: its kind, whether it is a run, and whether its reps are a lift's.
+    /// Nil for work the catalogue cannot identify, such as a Focus T25 move's seconds kept as its count.
+    static func activityType(_ log: WorkoutLog, units: [UUID: String]) -> (mode: Mode, running: Bool, lifted: Bool)? {
+        guard !log.skipped else { return nil }
+        let movement = MovementTiming.movement(named: log.exerciseName, movementID: log.movementID)
+        if log.exerciseName.contains(" · "), let treadmill = ManualWorkout.parseTreadmill(log.exerciseName),
+           treadmill.metrics.durationMinutes > 0, treadmill.metrics.distanceKM > 0 {
+            let words = treadmill.name.lowercased().split(whereSeparator: { !$0.isLetter })
+            return (.cardio, movement?.id == "run_outdoor" || words.contains { $0 == "run" || $0 == "running" }, false)
+        }
+        let descriptor = ExerciseLogging.descriptor(for: movement)
+        guard ExerciseLogging.isValid(WorkoutReceipt.editInput(log), descriptor: descriptor) else { return nil }
+        switch movement?.entityType {
+        case "cardio_modality", "conditioning_complex": return (.cardio, movement?.id == "run_outdoor", false)
+        case "yoga_pose", "mobility_drill", "balance_drill": return (.mobility, false, false)
+        case "resistance_isometric": return (.resistance, false, false)
+        case "resistance_dynamic", nil:
+            let load = log.weightKG ?? 0
+            guard movement != nil || StrengthProgress.isKnownFamilyAlias(log.exerciseName) || (load.isFinite && load > 0),
+                  let reps = log.reps, reps > 0, descriptor.fields.contains(.reps),
+                  [log.exerciseID.flatMap { units[$0] }, movement.flatMap { catalogUnits[$0.id] }]
+                    .compactMap({ $0 }).allSatisfy({ $0 == "reps" || $0 == "max" }) else { return nil }
+            return (.resistance, false, true)
+        default: return nil
+        }
+    }
+
+    /// Each plan exercise's rep unit, for one person.
+    static func units(of exercises: [Exercise], ownerID: UUID) -> [UUID: String] {
+        Dictionary(exercises.filter { $0.userID == ownerID }.map { ($0.id, $0.repUnit) }, uniquingKeysWith: { first, _ in first })
     }
 
     static func activityType(_ row: ImportedActivity) -> (mode: Mode, running: Bool)? {
