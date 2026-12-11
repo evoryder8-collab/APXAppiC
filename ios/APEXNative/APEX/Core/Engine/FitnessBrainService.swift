@@ -383,7 +383,6 @@ enum FitnessBrainService {
     }
 }
 
-/// The additional JSON column is independent of legacy scores older apps still update.
 /// The day an account's current Avatar rules start: Core Strength, and drills and trunk work feeding bars.
 enum AvatarRulesDay {
     /// The day the current rules shipped. No account is scored by them before it.
@@ -408,6 +407,7 @@ enum AvatarRulesDay {
     }
 }
 
+/// The additional JSON column is independent of legacy scores older apps still update.
 struct AvatarScorePublication: Encodable, Equatable, Sendable {
     let row: RPGSnapshot
     let verified: FBSnapshot?

@@ -221,7 +221,6 @@ public struct FBWorkoutLog: Codable, Sendable {
         case distanceMeters = "distance_meters"
         case workSeconds = "work_seconds"
         case performedTypes = "performed_types"
-        case rulesDayTypes = "rules_day_types"
     }
 
     public init(

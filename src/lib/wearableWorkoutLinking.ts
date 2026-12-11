@@ -1,7 +1,6 @@
-import { importedActivityType } from './healthImport.ts'
 import { finishedWorkouts } from './strengthProgress.ts'
-import { workoutModes, type TrainingType } from './trainingProfile.ts'
-import type { AppData, ImportedActivity, ImportedActivityKind, WorkoutLog, WorkoutSession } from './types.ts'
+import { recordingMode, workoutModes, type TrainingType } from './trainingModes.ts'
+import type { AppData, ImportedActivity, WorkoutLog, WorkoutSession } from './types.ts'
 
 const APEX_BUNDLE_ID = 'ch.apexperformance.APEX'
 
@@ -99,12 +98,6 @@ function sessionsByRecordingDay(sessions: readonly WorkoutSession[]): Map<string
   const index = new Map<string, WorkoutSession[]>()
   for (const session of sessions) for (const day of recordingDays(session)) index.set(day, [...(index.get(day) ?? []), session])
   return index
-}
-
-const recordingModes: Record<ImportedActivityKind, TrainingType> = { strength: 'Resistance', endurance: 'Cardio', mobility: 'Mobility' }
-const recordingMode = (activity: ImportedActivity): TrainingType | null => {
-  const kind = importedActivityType(activity)?.kind
-  return kind ? recordingModes[kind] : null
 }
 
 /**

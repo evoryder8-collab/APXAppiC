@@ -78,8 +78,9 @@ struct WorkoutReceiptSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                if !newMedals.isEmpty {
-                    NewMedalsCard(medals: newMedals)
+                let medals = newMedals
+                if !medals.isEmpty {
+                    NewMedalsCard(medals: medals)
                 }
                 if let receipt = ownedReceipt {
                     Button {
