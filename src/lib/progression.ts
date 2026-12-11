@@ -162,9 +162,11 @@ export function exerciseHistory(data: AppData, exercise: Exercise): ExerciseHist
     byDate.set(session.date, entry)
   }
   return [...byDate.entries()]
+    // A day whose load was left empty or cleared says nothing about load: it is no 0 kg day.
+    .filter(([, e]) => e.weights.length > 0)
     .map(([date, e]) => ({
       date,
-      topWeight: e.weights.length ? Math.max(...e.weights) : 0,
+      topWeight: Math.max(...e.weights),
       allTopReps:
         e.reps.length > 0 &&
         e.reps.every((r) => r.reps != null && r.reps >= exercise.rep_max && exercise.rep_max > 0),

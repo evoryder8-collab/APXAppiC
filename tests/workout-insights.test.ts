@@ -13,7 +13,7 @@ function session(id: string, overrides: Partial<WorkoutSession> = {}): WorkoutSe
     id,
     user_id: overrides.user_id ?? 'owner',
     date: overrides.date ?? '2026-08-29',
-    program_day_id: overrides.program_day_id ?? 'day',
+    program_day_id: overrides.program_day_id ?? `day-${id}`,
     is_lite: false,
     is_deload: false,
     is_event_recovery: false,
@@ -215,4 +215,24 @@ test('dashboard and export agree on historic completed external load in the sele
   assert.equal(summary.volumeKg,sameDate.liftedKg)
   const all = workoutInsights({ ownerID, sessions, logs, exercises, importedActivities:[], from:'2026-01-01', to:'2026-08-29' })
   assert.equal(all.volumeKg,1140)
+})
+
+test('Insights counts the sets with recorded work and a timed hold saved as reps is not reps', () => {
+  const exercises = [{ id: 'hold', user_id: 'owner', name: 'Legacy hold', rep_unit: 'seconds' as const }]
+  const logs = [log('squat', 'a', { reps: 10 }), log('cleared', 'a', { set_no: 2, reps: null, weight_kg: null }),
+    { ...log('hold', 'a', { exercise_name: 'Legacy hold', reps: 60, weight_kg: null }), exercise_id: 'hold' }]
+  const summary = workoutInsights({ ownerID: 'owner', from: '2026-08-29', to: '2026-08-29', sessions: [session('a')],
+    logs, exercises, importedActivities: [] })
+  assert.equal(summary.sets, 2, 'The squat set and the hold were done; the set whose numbers were cleared was not.')
+  assert.equal(summary.reps, 10, 'Sixty seconds of hold are not sixty reps.')
+})
+
+test('a workout left open overnight adds no recorded time beyond six hours', () => {
+  const reopened = session('reopened', { started_at: '2026-08-29T18:00:00.000Z', completed_at: '2026-08-30T19:00:00.000Z' })
+  const summary = workoutInsights({ ownerID: 'owner', from: '2026-08-29', to: '2026-08-29', sessions: [reopened],
+    logs: [log('timed', 'reopened', { duration_seconds: 90 })], importedActivities: [] })
+  assert.equal(summary.durationMinutes, 2, 'A draft reopened the next day keeps its first start; that span is not training time.')
+  const sixHours = session('long', { started_at: '2026-08-29T08:00:00.000Z', completed_at: '2026-08-29T14:00:00.000Z' })
+  assert.equal(workoutInsights({ ownerID: 'owner', from: '2026-08-29', to: '2026-08-29', sessions: [sixHours], logs: [],
+    importedActivities: [] }).durationMinutes, 360)
 })

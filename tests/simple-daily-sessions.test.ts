@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { buildSeedData } from '../src/data/seed.ts'
 import { programDaysForDate } from '../src/lib/plan.ts'
-import { dailyGuidedSessions, guidedPlayerDraftKey, guidedPlayerDraftMatches } from '../src/lib/dailyGuidedSessions.ts'
+import { dailyGuidedSessions, guidedPlayerDraftKey, guidedPlayerDraftMatches, guidedPlayerDraftSaved } from '../src/lib/dailyGuidedSessions.ts'
 import * as dailySessionModel from '../src/lib/dailyGuidedSessions.ts'
 import type { WorkoutSession } from '../src/lib/types.ts'
 
@@ -110,4 +111,19 @@ test('June’s dated active programme stays main while a non-active transition w
   assert.equal(programDaysForDate(data,'main',date).every(plan=>!plan.exercises.length),true)
   assert.ok(programDaysForDate(data,'transition',date).some(plan=>plan.programDay?.name==='Pull B' && plan.exercises.length))
   assert.ok(programDaysForDate(data,'main','2026-11-09').some(plan=>plan.exercises.length))
+})
+
+test('a draft whose workout is already saved is not restored, so finishing it cannot save a replay', () => {
+  const programDayId = plans[0].programDay!.id
+  const draft = { ownerId: owner, programDayId, startedAt: `${date}T07:00:00.000Z` }
+  assert.equal(guidedPlayerDraftSaved(draft, []), false)
+  // The server returns the saved start in its own format; it is still the same instant.
+  assert.equal(guidedPlayerDraftSaved(draft, [receipt(programDayId, { started_at: `${date}T07:00:00+00:00` })]), true)
+  for (const other of [receipt(programDayId, { user_id: 'another-owner' }), receipt(programDayId, { completed: false }),
+    receipt(plans[1].programDay!.id), receipt(programDayId, { started_at: `${date}T08:00:00Z` }), receipt(programDayId, { started_at: null })]) {
+    assert.equal(guidedPlayerDraftSaved(draft, [other]), false)
+  }
+  const player = readFileSync(new URL('../src/pages/Player.tsx', import.meta.url), 'utf8')
+  assert.match(player, /guidedPlayerDraftSaved\(saved, data\.workout_sessions\)/, 'The player starts fresh instead of saving a saved draft again.')
+  assert.match(player, /if \(!ownerId \|\| savedRef\.current\) return/, 'A saved workout\'s draft is not written back.')
 })

@@ -1,5 +1,5 @@
 import { warmupReceipt } from './workoutTimingMetadata.ts'
-import { buildExerciseFamilies, totalRecordedWork } from './strengthProgress.ts'
+import { buildExerciseFamilies, finishedWorkouts, totalRecordedWork } from './strengthProgress.ts'
 import type { Exercise, ImportedActivity, WorkoutLog, WorkoutSession } from './types.ts'
 import { isAPEXWorkoutSourceBundle, unsharedRecordingParts } from './wearableWorkoutLinking.ts'
 
@@ -36,7 +36,8 @@ function validDurationMinutes(startedAt?: string | null, completedAt?: string | 
   if (!startedAt || !completedAt) return null
   const start = Date.parse(startedAt)
   const end = Date.parse(completedAt)
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null
+  // A draft reopened the next day keeps its first start; a span over six hours is not training time.
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 6 * 3_600_000) return null
   return Math.max(1, Math.round((end - start) / 60_000))
 }
 
@@ -73,7 +74,7 @@ function isVisibleExternal(activity: ImportedActivity, ownerID: string): boolean
 export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSummary {
   const from = input.from <= input.to ? input.from : input.to
   const to = input.from <= input.to ? input.to : input.from
-  const allOwnedSessions = input.sessions.filter((session) => session.user_id === input.ownerID && session.completed)
+  const allOwnedSessions = finishedWorkouts(input.ownerID, input.sessions)
   const ownedSessionDates = new Map(allOwnedSessions.map((session) => [session.id, session.date]))
   const allExternal = input.importedActivities.filter((activity) => isVisibleExternal(activity, input.ownerID))
   const sessions = allOwnedSessions.filter((session) => inRange(session.date, from, to))
@@ -130,7 +131,7 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     .map((entry) => entry.distance_meters)
     .filter((value): value is number => value != null && Number.isFinite(value) && value >= 0)
 
-  const reps = logs.reduce((total, entry) => total + Math.max(0, entry.reps ?? 0), 0)
+  // Sets, reps and volume share the report's rules, so a timed hold stored in the reps field is not a repetition.
   const work = totalRecordedWork(buildExerciseFamilies({
     profile: { user_id: input.ownerID }, exercises: input.exercises ?? [],
     workout_sessions: sessions, workout_logs: logs,
@@ -152,8 +153,8 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     activeDays: activeDates.size,
     durationMinutes,
     activeEnergyKcal: energyFacts.length > 0 ? energyFacts.reduce((total, value) => total + value, 0) : null,
-    sets: logs.length,
-    reps,
+    sets: work.sets,
+    reps: work.recordedReps ?? 0,
     volumeKg: work.liftedKg,
     partialVolume: work.liftedKg != null && work.missingVolume,
     distanceKm: externalDistanceFacts.length + loggedDistanceFacts.length > 0

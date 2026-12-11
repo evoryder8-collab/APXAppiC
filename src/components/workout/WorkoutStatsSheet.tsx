@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ACCENTS, type Accent } from '../../lib/theme'
 import type { IntroLanguage } from '../../lib/introLanguage'
 import type { WorkoutLog } from '../../lib/types'
-import { distinctInsightTexts, sessionStrengthInsights, type SessionStrengthInsight } from '../../lib/strengthProgress'
+import { distinctInsightTexts, sessionStrengthInsights, workoutReceiptSummary, type SessionStrengthInsight } from '../../lib/strengthProgress'
 import { useStore } from '../../store/AppStore'
 import { AccentChip, Sheet } from '../ui'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
@@ -12,7 +12,6 @@ import { workoutLogsInPerformedOrder } from '../../lib/workoutLogOrder'
 import {
   descriptorForExercise,
   isValidExerciseFacts,
-  loadedStrengthVolume,
   normalizeExerciseFacts,
   workoutLogFactSummary,
 } from '../../lib/exerciseLogging'
@@ -110,9 +109,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent }: { open: 
   }, [ownedLogs])
   const insights = receipt ? sessionStrengthInsights(data, receipt.id) : []
   const insightLines = distinctInsightTexts(insights.map((insight) => insightText(insight, language)))
-  const workingLogs = ownedLogs.filter((log) => !isFocusT25Name(log.exercise_name))
-  const volume = loadedStrengthVolume(workingLogs)
-  const workingSets = workingLogs.filter((log) => !log.skipped).length
+  const summary = receipt ? workoutReceiptSummary(receipt, ownedLogs, data.exercises) : null
 
   const persistPatch = (id: string, patch: Partial<WorkoutLog>) => {
     const current = logs.find((candidate) => candidate.id === id)
@@ -133,7 +130,8 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent }: { open: 
       <div className="flex items-start justify-between gap-3"><div><p className="font-mono text-[9px] font-black tracking-[0.18em] uppercase" style={{ color: accent.deep }}>{copy.eyebrow}</p><h2 className="mt-1 font-display text-2xl font-black text-ink">{copy.title}</h2><p className="mt-1 max-w-xl text-xs leading-relaxed font-medium text-ink-soft">{copy.subtitle}</p></div><button type="button" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink/6 text-lg font-black text-ink-soft" aria-label={copy.close}>×</button></div>
 
       {warmup ? <div className="mt-4"><Metric label={t(warmup.title)} value={`${Math.floor(warmup.seconds / 60)}:${String(warmup.seconds % 60).padStart(2, '0')}`} /></div>
-        : <div className="mt-4 grid grid-cols-3 gap-2"><Metric label={copy.volume} value={`${Math.round(volume).toLocaleString()} kg`} /><Metric label={copy.sets} value={String(workingSets)} /><Metric label={copy.movements} value={String(groups.length)} /></div>}
+        : summary && <><div className="mt-4 grid grid-cols-3 gap-2"><Metric label={copy.volume} value={summary.volumeUnknown ? '\u2014' : `${Math.round(summary.volumeKg).toLocaleString()} kg${summary.partialVolume ? '*' : ''}`} /><Metric label={copy.sets} value={String(summary.sets)} /><Metric label={copy.movements} value={String(summary.movements)} /></div>
+          {summary.partialVolume && <p className="mt-2 text-[10px] leading-relaxed font-medium text-ink-soft">{t('Volume sums each recorded load × reps. An asterisk marks incomplete records.')}</p>}</>}
 
       {open && receipt && <WorkoutReceiptTiming key={`${receipt.user_id}:${receipt.id}`} session={receipt} />}
 

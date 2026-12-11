@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { loadedStrengthVolume, workoutLogFactSummary } from '../../lib/exerciseLogging'
+import { workoutLogFactSummary } from '../../lib/exerciseLogging'
+import { workoutReceiptSummary } from '../../lib/strengthProgress'
 import {
   collapsedWorkoutDeleteTrayVisible,
   completedWorkoutDeletionPlan,
@@ -216,9 +217,8 @@ export function CompletedWorkoutHistoryCards({
         const { session, title, isQuickLog, linkedWearable } = entry
         const open = expanded.has(session.id)
         const logs = workoutLogsInPerformedOrder(data, session.id)
-        const working = logs.filter((log) => !log.skipped)
-        const movements = new Set(logs.map((log) => log.exercise_name)).size
-        const volume = loadedStrengthVolume(working)
+        const summary = workoutReceiptSummary(session, logs, data.exercises)
+        const movements = summary.movements
         const time = session.completed_at?.slice(11, 16) ?? null
         const groups = groupReceiptLogs(logs)
         const linkedReceipt = linkedWearable
@@ -258,7 +258,7 @@ export function CompletedWorkoutHistoryCards({
                 <span className="min-w-0 flex-1">
                   <span className="block font-mono text-[8px] font-black tracking-[.14em] text-emerald-800 uppercase">{t(isQuickLog ? 'Quick Log complete' : 'Tracked workout complete')}</span>
                   <span className="mt-1 block break-words font-display text-base font-black leading-tight text-ink">{t(title)}</span>
-                  <span className="mt-1 block font-mono text-[9px] font-bold text-ink-faint">{[session.date, time, `${working.length} ${t('working sets')}`, `${movements} ${t(movements === 1 ? 'movement' : 'movements')}`, linkedWearable ? t('Wearable linked') : null].filter(Boolean).join(' · ')}</span>
+                  <span className="mt-1 block font-mono text-[9px] font-bold text-ink-faint">{[session.date, time, `${summary.sets} ${t('working sets')}`, `${movements} ${t(movements === 1 ? 'movement' : 'movements')}`, linkedWearable ? t('Wearable linked') : null].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span aria-hidden className={`mt-1 text-lg font-black text-emerald-800 transition ${open ? 'rotate-180' : ''}`}>⌄</span>
               </button>
@@ -274,8 +274,8 @@ export function CompletedWorkoutHistoryCards({
                     >×</button>
                   </div>
                   <div className="mt-[-2.25rem] grid grid-cols-3 gap-2 pr-11">
-                    <HistoryMetric label={t('Loaded volume')} value={`${Math.round(volume).toLocaleString()} kg`} />
-                    <HistoryMetric label={t('Working sets')} value={String(working.length)} />
+                    <HistoryMetric label={t('Loaded volume')} value={summary.volumeUnknown ? '\u2014' : `${Math.round(summary.volumeKg).toLocaleString()} kg${summary.partialVolume ? '*' : ''}`} />
+                    <HistoryMetric label={t('Working sets')} value={String(summary.sets)} />
                     <HistoryMetric label={t('Movements')} value={String(movements)} />
                   </div>
                   {linkedWearable && linkedReceipt && (

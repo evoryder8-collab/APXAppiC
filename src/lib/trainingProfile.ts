@@ -2,7 +2,7 @@ import type { OrbitRun } from '../orbit/domain/types'
 import { canonicalTrainingGoal } from './nutrition.ts'
 import { ACTIVITY_KIND } from './healthImport.ts'
 import type { AppData } from './types'
-import { performedWorkoutObservations } from './strengthProgress.ts'
+import { finishedWorkouts, performedWorkoutObservations } from './strengthProgress.ts'
 import { isAPEXWorkoutSourceBundle } from './wearableWorkoutLinking.ts'
 
 type ProfileRun = Pick<OrbitRun, 'id' | 'user_id' | 'client_idempotency_key' | 'local_date' | 'started_at' | 'ended_at' | 'status'>
@@ -81,7 +81,7 @@ export function trainingProfile(data: AppData, runs: ProfileRun[], today: string
     comparisons.set(key, row)
   }
 
-  const ownedReceipts = new Map(data.workout_sessions.filter(s => s.user_id === owner && s.completed).map(s => [s.id,s]))
+  const ownedReceipts = new Map(finishedWorkouts(owner, data.workout_sessions).map(s => [s.id,s]))
   const importedRuns = new Map<string, number[]>()
   const externalIDs = new Set<string>()
   const hidden = new Set(data.imported_activities.filter(a => a.user_id === owner && a.hidden_at).map(a => a.healthkit_workout_id || a.id))

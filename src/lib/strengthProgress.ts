@@ -1,10 +1,11 @@
-import type { AppData, JointCheckin, RepUnit } from './types'
+import type { AppData, Exercise, JointCheckin, RepUnit, WorkoutLog, WorkoutSession } from './types'
 import pushUpGuide from '../../shared/push-up-load-guide.json' with { type: 'json' }
 import frequencyFamilies from '../../shared/exercise-frequency-families.json' with { type: 'json' }
 import { MOVEMENTS } from '../data/movements.ts'
 import { catalogExerciseByName } from '../data/exerciseCatalog.ts'
 import { descriptorForExercise, isValidExerciseFacts } from './exerciseLogging.ts'
 import { parseTreadmillLog } from './manualWorkout.ts'
+import { isFocusT25Name } from './focusT25.ts'
 
 export type JointRegion = 'arms' | 'core' | 'legs'
 export type DeloadState = 'clear' | 'watch' | 'regional_deload' | 'whole_deload' | 'stop_and_review'
@@ -57,10 +58,61 @@ export function totalRecordedWork(rows: ReadonlyArray<{ work: RecordedWork }>): 
   return total
 }
 
+export interface WorkoutReceiptSummary {
+  volumeKg: number
+  /** A loaded set saved without its load or reps makes the volume a lower bound. */
+  partialVolume: boolean
+  /** No recorded load and a blank one: the volume is unknown, not 0 kg. */
+  volumeUnknown: boolean
+  sets: number
+  movements: number
+}
+
+/** A finished workout's receipt reads the totals Insights and the report read. */
+export function workoutReceiptSummary(session: WorkoutSession, logs: readonly WorkoutLog[], exercises: Exercise[] = []): WorkoutReceiptSummary {
+  const work = totalRecordedWork(buildExerciseFamilies({ profile: { user_id: session.user_id }, exercises,
+    workout_sessions: [session], workout_logs: logs.filter((log) => !isFocusT25Name(log.exercise_name)) }))
+  return {
+    volumeKg: work.liftedKg ?? 0,
+    partialVolume: work.missingVolume,
+    volumeUnknown: work.liftedKg == null && work.missingVolume,
+    sets: work.sets,
+    // Conditioning counts as a movement; one with every set marked not completed was not performed.
+    movements: new Set(logs.filter((log) => !log.skipped).map((log) => log.exercise_name)).size,
+  }
+}
+
 interface SessionWork {
   sessionId: string
   date: string
   work: RecordedWork
+  /** The session's working load: its heaviest set with a recorded load, 0 kg included. */
+  heaviestSet?: { kg: number; reps: number | null }
+}
+
+/** One session's working load: its heaviest recorded set. */
+export interface WorkingLoad {
+  sessionId: string
+  date: string
+  kg: number
+  reps: number | null
+}
+
+/** The record among working loads: the heaviest, then the most reps at it; the earliest wins an exact tie. */
+export function recordIndex(loads: ReadonlyArray<{ kg: number; reps: number | null }>): number | null {
+  let best: number | null = null
+  loads.forEach((load, index) => {
+    const peak = best == null ? null : loads[best]
+    if (!peak || load.kg > peak.kg || (load.kg === peak.kg && (load.reps ?? 0) > (peak.reps ?? 0))) best = index
+  })
+  return best
+}
+
+/** Each session's working load, oldest first: the one series the screen and the report read First, Latest, Best
+    and Change from. A session logged at 0 kg counts; the series is empty until one carries a load. */
+export function workingLoads(variant: { sessions?: readonly SessionWork[] }): WorkingLoad[] {
+  const loads = (variant.sessions ?? []).flatMap(({ sessionId, date, heaviestSet }) => heaviestSet ? [{ sessionId, date, ...heaviestSet }] : [])
+  return loads.some((load) => load.kg > 0) ? loads : []
 }
 
 export interface RankedExerciseHistory extends ExerciseStrengthSeries {
@@ -218,6 +270,29 @@ export function estimatedOneRepMax(weight: number, reps: number | null): number 
   return Math.round(weight * (1 + boundedReps / 30) * 10) / 10
 }
 
+type ReplayCandidate = Pick<WorkoutSession, 'id' | 'user_id' | 'program_day_id' | 'completed' | 'started_at' | 'completed_at'>
+
+/** One person's finished workouts, a replayed receipt once: the list a workout count reads. */
+export function finishedWorkouts<T extends ReplayCandidate>(ownerId: string | null | undefined, sessions: readonly T[]): T[] {
+  return withoutReplays(sessions.filter((session) => session.user_id === ownerId && session.completed))
+}
+
+/** A client that replays a finished draft saves the same performance again under a new id.
+    Two receipts for one programme day that started at the same instant are that one workout. */
+export function withoutReplays<T extends ReplayCandidate>(sessions: readonly T[]): T[] {
+  const kept = new Map<string, T>()
+  for (const session of sessions) {
+    const started = session.started_at?.trim() ?? ''
+    const key = !started || !session.completed ? session.id : [session.user_id, session.program_day_id, started].join('|')
+    const existing = kept.get(key)
+    // Keep the receipt that was finished first; the replay arrives later.
+    const finished = session.completed_at ?? '~'
+    const existingFinished = existing?.completed_at ?? '~'
+    if (!existing || finished < existingFinished || (finished === existingFinished && session.id < existing.id)) kept.set(key, session)
+  }
+  return [...kept.values()]
+}
+
 type WorkoutHistoryInput = Pick<AppData, 'workout_sessions' | 'workout_logs' | 'exercises'> & {
   profile?: { user_id: string } | null
   settings?: { user_id: string } | null
@@ -226,9 +301,8 @@ type WorkoutHistoryInput = Pick<AppData, 'workout_sessions' | 'workout_logs' | '
 export function* performedWorkoutObservations(data: WorkoutHistoryInput, range?: { from: string; to: string }) {
   const owner = data.profile?.user_id ?? data.settings?.user_id
   if (!owner) return
-  const sessions = new Map(data.workout_sessions
-    .filter((session) => session.user_id === owner && session.completed
-      && (!range || (session.date >= range.from && session.date <= range.to)))
+  const sessions = new Map(finishedWorkouts(owner, data.workout_sessions)
+    .filter((session) => !range || (session.date >= range.from && session.date <= range.to))
     .map((session) => [session.id, session]))
   const ownedExercises = data.exercises.filter(exercise => exercise.user_id === owner)
   const prescribedUnits = new Map(ownedExercises.map(exercise => [exercise.id, exercise.rep_unit]))
@@ -326,6 +400,13 @@ export function buildExerciseFamilies(data: WorkoutHistoryInput, range?: { from:
     }
     accumulateWork(group.history.work, setWork)
     accumulateWork(sessionWork.work, setWork)
+    // A load saved with its reps cleared is still that session's working load; only its reps are unknown.
+    const kg = log.weight_kg
+    if (repBased && movement.measuresExternalWeight && (movement.descriptor.kind === 'strength' || movement.descriptor.kind === 'bodyweight')
+      && kg != null && Number.isFinite(kg) && kg >= 0 && (reps != null || (log.reps == null && kg > 0 && !movement.bodyweight))) {
+      const previous = sessionWork.heaviestSet
+      if (!previous || kg > previous.kg || (kg === previous.kg && (reps ?? 0) > (previous.reps ?? 0))) sessionWork.heaviestSet = { kg, reps }
+    }
     if (loadedWeight == null) continue
     const weight = loadedWeight
     const point = group.points.get(session.id) ?? {
@@ -358,7 +439,7 @@ export function buildExerciseFamilies(data: WorkoutHistoryInput, range?: { from:
     for (const [id, observation] of performed) {
       const previous = entry.sessions.get(id)
       if (previous) accumulateWork(previous.work, observation.work)
-      else entry.sessions.set(id, { ...observation, work: { ...observation.work } })
+      else entry.sessions.set(id, { sessionId: observation.sessionId, date: observation.date, work: { ...observation.work } })
     }
     entry.row.sessionCount = entry.sessions.size
     accumulateWork(entry.row.work, variant.work)

@@ -6,14 +6,15 @@ import {
   derivePaceSecondsPerKilometre,
   descriptorForExercise,
   isValidExerciseFacts,
-  loadedStrengthVolume,
   normalizeExerciseFacts,
   workoutLogFactSummary,
   type ExerciseLoggingKind,
 } from '../src/lib/exerciseLogging.ts'
 import { compareExerciseProgress, progressForWorkoutLog } from '../src/lib/progression.ts'
 import { buildSessionRecords, hasLoggedFact, type SetEntry } from '../src/lib/workoutSession.ts'
-import { EMPTY_DATA, type WorkoutLog } from '../src/lib/types.ts'
+import { EMPTY_DATA, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
+import { workoutReceiptSummary } from '../src/lib/strengthProgress.ts'
+import { workoutInsights } from '../src/lib/workoutInsights.ts'
 
 function log(facts: Partial<WorkoutLog>): WorkoutLog {
   return {
@@ -118,12 +119,66 @@ test('normalization makes bodyweight explicit and skipped facts empty', () => {
   )
 })
 
+const workout: WorkoutSession = { id: 'session', user_id: 'user', date: '2026-12-09', program_day_id: 'day', is_lite: false,
+  is_deload: false, is_event_recovery: false, completed: true, quality_score: 1, started_at: null,
+  completed_at: '2026-12-09T09:00:00.000Z', notes: '' }
+let setNumber = 0
+function set(exercise_name: string, weight_kg: number | null, reps: number | null, facts: Partial<WorkoutLog> = {}): WorkoutLog {
+  return log({ id: `set-${++setNumber}`, exercise_name, weight_kg, reps, ...facts })
+}
+const receipt = (logs: WorkoutLog[]) => workoutReceiptSummary(workout, logs)
+const insights = (logs: WorkoutLog[]) => workoutInsights({ ownerID: 'user', from: workout.date, to: workout.date,
+  sessions: [workout], logs, importedActivities: [] })
+
 test('loaded volume counts added bodyweight load but never assistance', () => {
-  assert.equal(loadedStrengthVolume([
-    log({ exercise_name: 'Bench Press', movement_id: 'bench_press_barbell', weight_kg: 50, reps: 10 }),
-    log({ exercise_name: 'Pull-Up', movement_id: 'pull_up', weight_kg: -20, reps: 8 }),
-    log({ exercise_name: 'Weighted Push-Up', movement_id: 'weighted_push_up', weight_kg: 7, reps: 10 }),
-  ]), 570)
+  const summary = receipt([
+    set('Bench Press', 50, 10),
+    set('Pull-Up', -20, 8, { movement_id: 'pull_up' }),
+    set('Weighted Push-Up', 7, 10, { movement_id: 'weighted_push_up' }),
+  ])
+  assert.equal(summary.volumeKg, 570)
+  assert.equal(summary.sets, 3)
+})
+
+test('the receipt counts the performed sets and movements that Insights counts', () => {
+  // Three push-up sets, the reps of one cleared afterwards: two sets were performed.
+  const pushUps = [1, 2, 3].map((number) => set('Push-Up', null, number === 2 ? null : 10, { set_no: number, movement_id: 'push_up' }))
+  assert.equal(insights(pushUps).sets, 2)
+  assert.equal(receipt(pushUps).sets, insights(pushUps).sets, 'The receipt and Insights count the same sets.')
+  // Five movements, every set of one of them marked not completed: four were performed.
+  const five = ['Push-Up', 'Squat', 'Lunge', 'Plank', 'Row'].flatMap((name) => [1, 2].map((number) =>
+    set(name, null, name === 'Row' ? null : 10, { set_no: number, skipped: name === 'Row' })))
+  assert.equal(receipt(five).movements, 4, 'A movement nobody did is not a movement of the workout.')
+})
+
+test('receipt volume is weight times reps, a skipped set adds nothing and conditioning is no working set', () => {
+  const squatAndBench = receipt([set('Back squat', 100, 5), set('Back squat', 100, 5, { set_no: 2 }), set('Bench press', 60, 8)])
+  assert.deepEqual([squatAndBench.volumeKg, squatAndBench.sets, squatAndBench.movements], [1_480, 3, 2])
+  const skipped = receipt([set('Back squat', 100, 5), set('Back squat', 100, 5, { set_no: 2, skipped: true })])
+  assert.deepEqual([skipped.volumeKg, skipped.sets, skipped.movements], [500, 1, 1], 'A skipped set is still a movement performed.')
+  const conditioning = receipt([set('Back squat', 100, 5), set('Focus T25 Alpha Cardio', null, null)])
+  assert.deepEqual([conditioning.volumeKg, conditioning.sets, conditioning.movements], [500, 1, 2], 'Conditioning was performed but is no working set.')
+  const missing = receipt([set('Pull-up', null, 8), set('Plank', 0, null)])
+  assert.equal(missing.volumeKg, 0)
+  assert.equal(missing.sets, 1, 'The pull-ups were performed; a plank with no time recorded was not.')
+})
+
+test('the receipt, Insights and the report share one volume rule', () => {
+  const logs = [set('Band Abduction', 13, 20), set('B-Stance or Single-Leg Hip Thrust', 36, 10),
+    set('Dumbbell Romanian Deadlift', null, 12, { movement_id: 'dumbbell_romanian_deadlift' }),
+    set('Weighted or Feet-Elevated Push-Up', 0, 15, { movement_id: 'weighted_push_up' })]
+  const summary = receipt(logs)
+  assert.equal(summary.volumeKg, 360, 'Band resistance is not lifted mass and 0 kg adds nothing.')
+  assert.equal(summary.partialVolume, true, 'A blank load on a weighted lift makes the total a lower bound.')
+  assert.equal(summary.volumeUnknown, false)
+  assert.equal(insights(logs).volumeKg, 360)
+  assert.equal(insights(logs).partialVolume, true)
+  assert.equal(receipt([set('B-Stance or Single-Leg Hip Thrust', null, 10)]).volumeUnknown, true, 'Only a blank load: the volume is unknown, not 0 kg.')
+  for (const screen of ['../src/components/workout/WorkoutStatsSheet.tsx', '../src/components/workout/CompletedWorkoutHistoryCards.tsx']) {
+    const source = readFileSync(new URL(screen, import.meta.url), 'utf8')
+    assert.match(source, /workoutReceiptSummary\(/, `${screen} reads the shared receipt totals.`)
+    assert.match(source, /volumeUnknown \? '\\u2014'/, `${screen} prints a dash for a volume it does not know.`)
+  }
 })
 
 test('pace is derived from two measured facts and never persisted', () => {

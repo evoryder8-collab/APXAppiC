@@ -8,6 +8,8 @@ import { seedProfile } from '../src/data/seed.ts'
 import { liftedMassCaption } from '../src/lib/liftedMassComparison.ts'
 
 const noWork = { sets: 0, recordedReps: null, liftedKg: null, loadedReps: 0, missingReps: false, missingVolume: false }
+const loads = (...rows: Array<[string, number, number | null]>) =>
+  rows.map(([date, kg, reps], i) => ({ sessionId: 'session-' + i, date, work: noWork, heaviestSet: { kg, reps } }))
 const input = { name: 'A <B>', locale: 'en', today: '2026-11-08', snapshots: [],
   observed: { flexibility: 0 }, training: { focus: 'Limited history' as const, workouts: 0,
     counts: { Resistance: 0, Cardio: 0, Mobility: 0 }, running: 0, medianReps: null, comparison: null }, families: [], translate: (s: string) => s }
@@ -27,7 +29,7 @@ test('report exports every frequency rank, graphs only loaded exercises and esca
   const families = Array.from({ length: 11 }, (_,i) => ({
     key: 'lift-' + i, sessions: [], name: 'Lift '+i+' <test>', work: noWork, sessionCount: 20-i, variants: [{
       name: 'Variation '+i, work: noWork, sessionCount: 20-i,
-      points: i ? [{date:'2026-10-01',topWeight:50,topReps:8}, {date:'2026-11-06',topWeight:52.5,topReps:6}] : [],
+      points: [], sessions: i ? loads(['2026-10-01',50,8], ['2026-11-06',52.5,6]) : [],
     }],
   }))
   const html = avatarReportHTML({ ...input, families })
@@ -41,8 +43,8 @@ test('report exports every frequency rank, graphs only loaded exercises and esca
 test('family frequency keeps each variation while charts require comparable sessions of the same variation', () => {
   const html = avatarReportHTML({ ...input, families: [{
     key: 'family:hip_thrust', sessions: [], name: 'Hip Thrust', work: { ...noWork, recordedReps: 123, liftedKg: 1500, loadedReps: 100, missingVolume: true }, sessionCount: 3, variants: [
-      { name: 'Dumbbell Hip Thrust', work: { ...noWork, recordedReps: 83, liftedKg: 1200, loadedReps: 80 }, sessionCount: 2, points: [{date:'2026-09-01',topWeight:24,topReps:8},{date:'2026-09-12',topWeight:28,topReps:6}] },
-      { name: 'Single-Leg Hip Thrust', work: { ...noWork, recordedReps: 40, liftedKg: 300, loadedReps: 20, missingVolume: true }, sessionCount: 2, points: [{date:'2026-09-01',topWeight:8,topReps:10}] },
+      { name: 'Dumbbell Hip Thrust', work: { ...noWork, recordedReps: 83, liftedKg: 1200, loadedReps: 80 }, sessionCount: 2, points: [], sessions: loads(['2026-09-01',24,8], ['2026-09-12',28,6]) },
+      { name: 'Single-Leg Hip Thrust', work: { ...noWork, recordedReps: 40, liftedKg: 300, loadedReps: 20, missingVolume: true }, sessionCount: 2, points: [], sessions: loads(['2026-09-01',8,10]) },
     ],
   }] })
   assert.equal((html.match(/<tr class="family">/g) ?? []).length, 1)
@@ -60,9 +62,8 @@ test('family frequency keeps each variation while charts require comparable sess
 
 test('report leads with the athlete category, totals and comparison before secondary detail or charts', () => {
   const work = { ...noWork, sets:4, recordedReps:28, liftedKg:160, loadedReps:16, missingReps:true, missingVolume:true }
-  const points = [{ date:'2026-11-07', topWeight:10, topReps:8 }, { date:'2026-11-07', topWeight:14, topReps:null }]
   const family = { name:'Split Squat', work, sessionCount:2,
-    variants:[{ name:'Bulgarian Split Squat', work, sessionCount:2, points }] }
+    variants:[{ name:'Bulgarian Split Squat', work, sessionCount:2, points: [], sessions: loads(['2026-11-07',10,8], ['2026-11-07',14,null]) }] }
   const training = { ...input.training, focus:'Resistance-focused' as const, workouts:3, counts:{ Resistance:3, Cardio:0, Mobility:0 }, comparison:{name:'Split Squat', reps:8, previous:10, recent:14} }
   const html = avatarReportHTML({ ...input, training, families:[family] })
   assert.match(html, /<header class="profile">.*<h1>Strength athlete<\/h1>.*<\/header>/)
@@ -301,21 +302,16 @@ function recordedHistory() {
 const period = {from:'2026-11-01',to:'2026-11-06',allTime:false}
 function exampleReport() {
   const data = recordedHistory()
-  const exerciseRecords = reportExerciseRecords(data, period)
-  const key = 'movement:reverse_lunge'
-  const points = exerciseRecords.get(key).sets.filter(set => set.sessionId === 's2' || set.weight === 26).map(set => ({
-    sessionId:set.sessionId,date:set.date,topWeight:set.weight,topReps:set.reps,
-  }))
-  return {...input,joined:'2025-08-05',range:period,currentBodyweight:88,exerciseRecords,
-    sessionBodyweights:new Map([['s0',39],['s1',42],['s2',41]]),
-    families:[{key:'family:lunge',name:'Lunge',work:noWork,sessionCount:2,variants:[{key,name:'Reverse Lunge',points,work:noWork,sessionCount:2}]},
-      {name:'Bench Press',work:noWork,sessionCount:1,variants:[{key:'movement:barbell_bench_press',name:'Bench Press',points:[],work:noWork,sessionCount:1}]}]}
+  return {...input,joined:'2025-08-05',range:period,currentBodyweight:88,exerciseRecords:reportExerciseRecords(data, period),
+    sessionBodyweights:new Map([['s0',39],['s1',42],['s2',41]]), families:buildExerciseFamilies(data, period)}
 }
-test('split records keep lifetime first, current in-range work, mid-period best and a lighter real single', () => {
+test('split records keep the first recorded load, current in-range work, mid-period best and a lighter real single', () => {
   const html = avatarReportHTML(exampleReport())
-  assert.match(html, /<h5>Before<\/h5>[\s\S]*?Jan 1, 2026<\/time>[\s\S]*?Joined FITR MAX · Aug 5, 2025[\s\S]*?Added weight<\/dt><dd>0 kg[\s\S]*?Body \+ load<\/dt><dd>39 kg/)
+  // Before is the first session's working load: its heaviest set, 10 kg, not its first set at 0 kg.
+  assert.match(html, /<h5>Before<\/h5>[\s\S]*?Jan 1, 2026<\/time><span>8 reps<\/span>[\s\S]*?Joined FITR MAX · Aug 5, 2025[\s\S]*?Added weight<\/dt><dd>10 kg[\s\S]*?Body \+ load<\/dt><dd>49 kg/)
   assert.match(html, /<h5>After<\/h5>[\s\S]*?Nov 2, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>12 kg[\s\S]*?Body \+ load<\/dt><dd>53 kg/)
-  assert.match(html, /class="personal-record"><h4>Personal record<\/h4><p>6 reps · Nov 1, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>25 kg<\/dd><\/div><div><dt>Body \+ load<\/dt><dd>67 kg<\/dd>/)
+  // 26 kg saved with its reps cleared is still the heaviest working load of the period.
+  assert.match(html, /class="personal-record"><h4>Personal record<\/h4><p>Nov 1, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>26 kg<\/dd><\/div><div><dt>Body \+ load<\/dt><dd>68 kg<\/dd>/)
   assert.match(html, /class="personal-record"><h4>Personal record<\/h4><p>3 reps · Nov 2, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>40 kg<\/dd>/)
   assert.match(html, /Best single<\/b> · 1 rep × 24 kg · Nov 1, 2026/)
   assert.match(html, /Best single<\/b> · 1 rep × 35 kg · Nov 2, 2026/)
@@ -331,18 +327,19 @@ test('an ordinary exercise performed once needs an actual single for a record ca
   assert.doesNotMatch(html, /<section class="lifts">/)
 })
 
-test('an unrecorded starting weight stays unknown and old sessions do not borrow current profile mass', () => {
+test('a session without a recorded load is no starting point and old sessions do not borrow current profile mass', () => {
   const data = recordedHistory()
-  data.workout_logs[0].weight_kg = null
+  data.workout_logs.filter(log => log.session_id === 's0').forEach(log => { log.weight_kg = null })
   const exerciseRecords = reportExerciseRecords(data,period)
-  assert.equal(exerciseRecords.get('movement:reverse_lunge').before.weight,null)
+  const { date, weight, reps } = exerciseRecords.get('movement:reverse_lunge').before
+  assert.deepEqual({ date, weight, reps }, { date:'2026-11-01', weight:26, reps:null })
   const html=avatarReportHTML({...exampleReport(),exerciseRecords,joined:undefined,sessionBodyweights:new Map()})
-  assert.match(html,/Jan 1, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>&ndash;<\/dd>[\s\S]*?Body \+ load<\/dt><dd>&ndash;<\/dd>/)
-  assert.match(html,/Personal record<\/h4><p>6 reps · Nov 1, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>25 kg<\/dd><\/div><div><dt>Body \+ load<\/dt><dd>&ndash;<\/dd>/)
+  assert.match(html,/<h5>Before<\/h5>\s*<time datetime="2026-11-01">Nov 1, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>26 kg<\/dd>[\s\S]*?Body \+ load<\/dt><dd>&ndash;<\/dd>/)
+  assert.match(html,/Personal record<\/h4><p>Nov 1, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>26 kg<\/dd><\/div><div><dt>Body \+ load<\/dt><dd>&ndash;<\/dd>/)
   assert.doesNotMatch(html,/Joined FITR MAX|88 kg/)
 })
 
-test('a mixed-era hip thrust history keeps the earliest reps, chart and actual record for its owner', () => {
+test('a mixed-era hip thrust history starts at its first recorded load and keeps the chart and actual record for its owner', () => {
   const profile = seedProfile('user')
   const name = 'B-Stance or Single-Leg Hip Thrust'
   const days = [
@@ -367,7 +364,9 @@ test('a mixed-era hip thrust history keeps the earliest reps, chart and actual r
   assert.deepEqual(variant.work, {sets:8, recordedReps:80, liftedKg:1320, loadedReps:60, missingReps:false, missingVolume:true})
   const exerciseRecords = reportExerciseRecords(data, range)
   const html = avatarReportHTML({...input, range, families, exerciseRecords})
-  assert.match(html, /<h5>Before<\/h5>\s*<time datetime="2026-08-07">Aug 7, 2026<\/time><span>Recorded reps · 20<\/span>[\s\S]*?Added weight<\/dt><dd>&ndash;<\/dd>/)
+  // The before panel starts at the first recorded load, the same session the chart starts with.
+  assert.match(html, /<h5>Before<\/h5>\s*<time datetime="2026-08-14">Aug 14, 2026<\/time><span>10 reps<\/span>[\s\S]*?Added weight<\/dt><dd>8 kg<\/dd>/)
+  assert.doesNotMatch(legPanel(html), /Aug 7, 2026|Recorded reps · 20|&ndash;/)
   assert.match(html, /#1 · Aug 14, 2026 · 10 reps × 8 kg/)
   assert.match(html, /<h4>Personal record<\/h4><p>10 reps · Nov 6, 2026<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>36 kg<\/dd>/)
   assert.doesNotMatch(html, /<dt>Body \+ load|Best single|1RM/)
@@ -399,7 +398,7 @@ test('download embeds the same exercise illustration in both columns and keeps v
   const webp = 'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA=='
   const fetchImage = t.mock.method(globalThis,'fetch',async () => new Response(Buffer.from(webp,'base64')))
   const html = await downloadableAvatarReport(exampleReport(),'/app/')
-  assert.deepEqual(fetchImage.mock.calls.map(call=>call.arguments[0]),['/app/leg-anatomy/reverse_lunge.webp'])
+  assert.deepEqual(fetchImage.mock.calls.map(call=>call.arguments[0]).filter(url=>url.includes('leg-anatomy')),['/app/leg-anatomy/reverse_lunge.webp'])
   assert.equal((html.match(/<img alt="" src="data:image\/webp;base64,/g) ?? []).length,2)
   fetchImage.mock.mockImplementation(async () => new Response('missing',{status:404}))
   const offline = await downloadableAvatarReport(exampleReport(),'/app/')
@@ -420,4 +419,58 @@ test('session bodyweights exclude other accounts, superseded data, unsupported v
     workout_sessions:[session('early','2026-10-29',null),session('am','2026-11-01','2026-11-01T10:30:00Z'),
       session('pm','2026-11-01','2026-11-01T12:00:00Z'),session('next','2026-11-02',null)]},'2026-11-02')
   assert.deepEqual([...masses],[['am',72],['pm',69],['next',74]])
+})
+
+function splitSquatReport(rows: Array<[string, number | null, number | null]>, options: { range?: { from: string; to: string; allTime: boolean };
+  weights?: Array<[string, number]>; joined?: string } = {}) {
+  const profile = seedProfile('user')
+  const data = { ...EMPTY_DATA, profile,
+    workout_sessions: rows.map(([date], i) => ({ id: 'leg' + i, date, user_id: 'user', completed: true, started_at: date + 'T10:00:00Z' })),
+    workout_logs: rows.map(([, weight_kg, reps], i) => ({ id: 'leg-set' + i, user_id: 'user', session_id: 'leg' + i, exercise_id: null,
+      exercise_name: 'Bulgarian Split Squat', movement_id: 'bulgarian_split_squat', set_no: 1, weight_kg, reps, rir: 2, skipped: false })),
+    health_metrics: [...(options.weights ?? []).map(([date, weight_kg], i) => ({ id: 'weight' + i, user_id: 'user', date, weight_kg })),
+      { id: 'foreign', user_id: 'another', date: '2026-03-17', weight_kg: 150 }],
+  }
+  const range = options.range ?? { from: rows[0][0], to: rows.at(-1)![0], allTime: true }
+  return avatarReportHTML({ ...input, range, joined: options.joined, families: buildExerciseFamilies(data, range),
+    exerciseRecords: reportExerciseRecords(data, range), sessionBodyweights: reportSessionBodyweights(data, range.to) })
+}
+const legPanel = (html: string) => html.split('<aside class="leg-load">')[1]?.split('</aside>')[0] ?? ''
+
+test('a load without reps reaches the working-leg panel as it reaches the chart', () => {
+  const html = splitSquatReport([['2026-11-03', 20, 8], ['2026-11-10', 25, null]])
+  // The chart's latest and best is the 25 kg day, so the panel's record cannot be the 20 kg day before it.
+  assert.match(legPanel(html), /<h4>Personal record<\/h4><p>Nov 10, 2026<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>25 kg/)
+  assert.doesNotMatch(legPanel(html), /8 reps · Nov 3, 2026/)
+  assert.doesNotMatch(html, /\b0 reps/)
+})
+
+test('the working-leg record is the heaviest working load, not the heaviest body plus load', () => {
+  const html = splitSquatReport([['2026-02-01', 0, 8], ['2026-03-03', 12, 8], ['2026-03-10', 24, 8], ['2026-03-17', 20, 8],
+    ['2026-03-24', 20, 8], ['2026-03-31', 18, 8], ['2026-04-01', 200, 8]], {
+    range: { from: '2026-03-01', to: '2026-03-31', allTime: false }, joined: '2026-01-30',
+    weights: [['2026-01-31', 61], ['2026-02-28', 60], ['2026-03-10', 45], ['2026-03-16', 70], ['2026-03-31', 55]],
+  })
+  const panel = legPanel(html)
+  assert.match(panel, /<h5>Before<\/h5>\s*<time datetime="2026-02-01">Feb 1, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>0 kg[\s\S]*?Body \+ load<\/dt><dd>61 kg/)
+  assert.match(panel, /<h5>After<\/h5>\s*<time datetime="2026-03-31">Mar 31, 2026<\/time>[\s\S]*?Added weight<\/dt><dd>18 kg[\s\S]*?Body \+ load<\/dt><dd>73 kg/)
+  // 20 kg at 70 kg of body is 90 kg in all, yet 24 kg is the heaviest load lifted.
+  assert.match(panel, /<h4>Personal record<\/h4><p>8 reps · Mar 10, 2026 · Best in range<\/p>\s*<dl><div><dt>Added weight<\/dt><dd>24 kg<\/dd><\/div><div><dt>Body \+ load<\/dt><dd>69 kg/)
+  assert.match(html, /Joined FITR MAX/)
+  assert.doesNotMatch(html, /200 kg|150 kg/)
+})
+
+test('the push-up personal record is the heaviest added load, not the heaviest body', () => {
+  const data = recordedHistory()
+  data.workout_sessions = [{ id:'p0', date:'2026-01-05', user_id:'user', completed:true }, { id:'p1', date:'2026-01-12', user_id:'user', completed:true }]
+  data.workout_logs = [['p0',10],['p1',5]].map(([session_id, weight_kg]) => ({ id:session_id+'-set', session_id, weight_kg, reps:8,
+    exercise_name:'Strict Push-Up', movement_id:'push_up', user_id:'user', exercise_id:null, set_no:1, skipped:false }))
+  const range = {from:'2026-01-01',to:'2026-01-31',allTime:true}
+  const html = avatarReportHTML({...input, range, families:buildExerciseFamilies(data,range), exerciseRecords:reportExerciseRecords(data,range),
+    sessionBodyweights:new Map([['p0',60],['p1',70]]), currentBodyweight:70})
+  const panel = html.split('<aside class="push-load">')[1]?.split('</aside>')[0] ?? ''
+  // 60 kg of body with 10 kg added is about 45 kg at the hands; 70 kg with 5 kg added is about 47 kg.
+  assert.match(panel, /≈ 45 kg[\s\S]*?≈ 47 kg/)
+  assert.match(panel, /First · Personal record/, 'the 10 kg day is the record, as it is on the chart')
+  assert.doesNotMatch(panel, /Latest · Personal record/)
 })

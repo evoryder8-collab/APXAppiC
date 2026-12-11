@@ -18,6 +18,7 @@ import { PhotoComparison } from '../components/progress/PhotoComparison'
 import { useOrbitText } from '../orbit/ui/i18n'
 import { useLanguage } from '../lib/i18n'
 import { progressStrengthComparison, resolveProgressExportMode } from '../lib/progressComparison'
+import { finishedWorkouts } from '../lib/strengthProgress'
 
 const ProgressCamera = lazy(() => import('../components/progress/ProgressCamera').then((module) => ({ default: module.ProgressCamera })))
 const violet = ACCENTS.violet
@@ -76,7 +77,7 @@ export function VisualProgress() {
     if (!left || !right) return 0
     const from = left.local_date < right.local_date ? left.local_date : right.local_date
     const to = left.local_date > right.local_date ? left.local_date : right.local_date
-    return data.workout_sessions.filter((session) => session.completed && session.date >= from && session.date <= to).length
+    return finishedWorkouts(left.user_id, data.workout_sessions).filter((session) => session.date >= from && session.date <= to).length
   }, [data.workout_sessions, left, right])
   const strengthComparison = useMemo(() => left && right
     ? progressStrengthComparison(data, left.local_date, right.local_date)

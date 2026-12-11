@@ -3,6 +3,7 @@ import { manualWorkoutTitle } from './manualWorkout.ts'
 import { workoutGeneratedActivityIDs } from './workoutTimingMetadata.ts'
 import type { IntroLanguage } from './introLanguage.ts'
 import { visibleImportedActivitiesForOwner } from './importedActivityVisibility.ts'
+import { withoutReplays } from './strengthProgress.ts'
 import type { AppData, ImportedActivity, WorkoutSession } from './types.ts'
 
 export interface CompletedWorkoutHistoryItem {
@@ -153,7 +154,7 @@ export function completedWorkoutHistoryForDate(
   const ownerId = data.profile?.user_id ?? data.settings?.user_id ?? null
   const days = new Map(data.program_days.map((day) => [day.id, day]))
 
-  const history = data.workout_sessions
+  const history = withoutReplays(data.workout_sessions)
     .filter((session) => (
       session.completed
       && (date == null || session.date === date)
@@ -207,7 +208,10 @@ export function finishedWorkoutHistoryForDate(
     id: item.session.id,
     sortTime: item.session.completed_at ?? item.session.started_at ?? `${item.session.date}T00:00:00.000Z`,
   }))
-  const visibleAPEXSessionIDs = new Set(completedWorkoutHistoryForDate(data).map((item) => item.session.id))
+  // A recording joined to a replayed receipt belongs to the workout listed in the replay's place.
+  const ownerId = data.profile?.user_id ?? data.settings?.user_id ?? null
+  const visibleAPEXSessionIDs = new Set(data.workout_sessions
+    .filter((session) => session.completed && (!ownerId || session.user_id === ownerId)).map((session) => session.id))
   const external: FinishedWorkoutHistoryItem[] = visibleExternal
     .filter((activity) => (
       (date == null || activity.date === date)

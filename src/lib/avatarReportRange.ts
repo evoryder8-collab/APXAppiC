@@ -2,6 +2,7 @@ import type { AppData, RpgSnapshot } from './types'
 import type { OrbitRun } from '../orbit/domain/types'
 import { isIsoDate } from './activeDate.ts'
 import { visibleImportedActivitiesForOwner } from './importedActivityVisibility.ts'
+import { finishedWorkouts } from './strengthProgress.ts'
 
 export const reportPeriods = { month: '1 month', quarter: '3 months', half: '6 months', year: '1 year', all: 'All time', custom: 'Custom' } as const
 export type ReportPeriod = keyof typeof reportPeriods
@@ -24,7 +25,7 @@ export function avatarReportRange(period: ReportPeriod, today: string, earliest:
 
 export function earliestReportDate(data: AppData, runs: OrbitRun[], snapshots: RpgSnapshot[], today: string): string {
   const owner = data.profile?.user_id
-  const sessions = new Map(data.workout_sessions.filter(s => s.user_id === owner && s.completed).map(s => [s.id, s.date]))
+  const sessions = new Map(finishedWorkouts(owner, data.workout_sessions).map(s => [s.id, s.date]))
   const dates = [...sessions.values(),
     ...visibleImportedActivitiesForOwner(data).flatMap(a => {
       const date = a.apex_workout_session_id ? sessions.get(a.apex_workout_session_id) : a.date

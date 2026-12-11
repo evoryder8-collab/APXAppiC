@@ -1,5 +1,6 @@
 import type { IntroLanguage } from './introLanguage'
 import { formatProgressPhotoMoment, progressFramingMode, type ComparisonView, type ComparisonViews, type ProgressPhoto } from './progressPhoto.ts'
+import { finishedWorkouts } from './strengthProgress.ts'
 import type { AppData, Settings, WorkoutLog } from './types'
 
 export interface ProgressStrengthComparison {
@@ -43,8 +44,8 @@ function mean(values: number[]): number {
 export function progressStrengthComparison(data: AppData, firstDate: string, secondDate: string): ProgressStrengthComparison {
   const from = firstDate <= secondDate ? firstDate : secondDate
   const to = firstDate <= secondDate ? secondDate : firstDate
-  const sessions = new Map(data.workout_sessions
-    .filter((session) => session.completed && session.date >= from && session.date <= to)
+  const sessions = new Map(finishedWorkouts(data.profile?.user_id ?? data.settings?.user_id, data.workout_sessions)
+    .filter((session) => session.date >= from && session.date <= to)
     .map((session) => [session.id, session.date]))
   const logs = data.workout_logs.filter((log) => !log.skipped && log.weight_kg != null && log.weight_kg > 0 && sessions.has(log.session_id))
   const grouped = new Map<string, Map<string, number[]>>()

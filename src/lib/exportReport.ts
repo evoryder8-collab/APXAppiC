@@ -7,6 +7,8 @@ import { analyzeMealTiming, fallbackMealTime, timedMeal, zonedClock } from './me
 import { normalizeMealRhythmHistory } from './mealRhythm.ts'
 import { workoutLogsInPerformedOrder } from './workoutLogOrder.ts'
 import { withoutWorkoutTimingMetadata } from './workoutTimingMetadata.ts'
+import { withoutReplays } from './strengthProgress.ts'
+import { descriptorForExercise } from './exerciseLogging.ts'
 
 export interface MealTimingReportContext {
   meals: LoggedMeal[]
@@ -33,7 +35,9 @@ export function buildReport(
 
   /* Calendar overview */
   lines.push('## Calendar overview')
-  const sessions = data.workout_sessions
+  const owner = data.profile?.user_id ?? data.settings?.user_id
+  // A replayed receipt is the same workout saved twice; it is listed once, as every count reads it.
+  const sessions = withoutReplays(data.workout_sessions.filter((s) => s.user_id === owner))
     .filter((s) => s.date >= fromIso && s.date <= toIso)
     .sort((a, b) => a.date.localeCompare(b.date))
   const deloads = new Set(data.deload_marks.map((m) => m.date))
@@ -76,13 +80,17 @@ export function buildReport(
       if (l.skipped) {
         lines.push(`  - Set ${l.set_no}: skipped`)
       } else {
+        // A blank load is bodyweight only on a bodyweight movement; elsewhere it is unknown and stays unsaid.
+        const bodyweight = descriptorForExercise({ name, movement_id: l.movement_id }).kind === 'bodyweight'
+          && !`${name} ${l.movement_id ?? ''}`.toLowerCase().includes('weighted')
         const bits = [
-          l.weight_kg != null ? `${l.weight_kg} kg` : 'bodyweight',
+          l.weight_kg != null ? `${l.weight_kg} kg` : bodyweight ? 'bodyweight' : null,
+          l.duration_seconds != null ? `${l.duration_seconds} s` : null,
           l.reps != null ? `${l.reps} reps` : null,
           l.rir != null ? `RIR ${l.rir}` : null,
           l.override_flag ? 'guardian override' : null,
         ].filter(Boolean)
-        lines.push(`  - Set ${l.set_no}: ${bits.join(', ')}`)
+        lines.push(`  - Set ${l.set_no}: ${bits.length > 0 ? bits.join(', ') : '\u2014'}`)
       }
     }
     lines.push('')
