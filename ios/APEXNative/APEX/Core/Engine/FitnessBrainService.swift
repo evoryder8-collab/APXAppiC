@@ -398,10 +398,11 @@ enum AvatarRulesDay {
         days.compactMap { $0 }.filter { FBDate.validDate($0) != nil }.min().map { max(floor, $0) }
     }
 
-    /// The day this device scores by: the one it kept, else the first. A kept day later than tomorrow came from a
-    /// clock set ahead, so it is chosen again; the server's earliest day then wins as for any other.
+    /// The day this device scores by: the one it kept, else the first. Two time zones can be more than a day apart (an
+    /// update in New Zealand, then Hawaii the same day), so a kept day up to two days after today stands. A later one came
+    /// from a clock set ahead, so it is chosen again; the server's earliest day then wins as for any other.
     static func kept(_ stored: String?, baselineDate: String, today: String) -> String {
-        earliest(stored.flatMap { $0 <= FBDate.addDays(today, 1) ? $0 : nil }) ?? first(baselineDate: baselineDate, today: today)
+        earliest(stored.flatMap { $0 <= FBDate.addDays(today, 2) ? $0 : nil }) ?? first(baselineDate: baselineDate, today: today)
     }
 
     /// Records the day on the account in its own one-column write and returns the day to score by:

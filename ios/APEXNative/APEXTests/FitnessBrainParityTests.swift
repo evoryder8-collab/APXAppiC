@@ -481,12 +481,16 @@ final class FitnessBrainParityTests: XCTestCase {
         XCTAssertNil(AvatarRulesDay.earliest(nil, nil))
     }
 
-    func testARulesDayLaterThanTomorrowCameFromAClockSetAheadAndIsChosenAgain() {
+    func testARulesDayMoreThanTwoDaysAheadCameFromAClockSetAheadAndIsChosenAgain() {
         // The first launch of this build ran with the clock months ahead; the clock is right again on 20 Dec.
         XCTAssertEqual(AvatarRulesDay.kept("2027-06-02", baselineDate: "2026-11-01", today: "2026-12-20"), "2026-12-21",
                        "a day no right clock could have chosen is chosen again")
         XCTAssertEqual(AvatarRulesDay.kept("2026-12-21", baselineDate: "2026-11-01", today: "2026-12-20"), "2026-12-21",
                        "tomorrow is a day this device chooses")
+        XCTAssertEqual(AvatarRulesDay.kept("2026-12-22", baselineDate: "2026-11-01", today: "2026-12-20"), "2026-12-22",
+                       "updated in New Zealand and landed in Hawaii the same day: two days ahead is a right clock in another zone")
+        XCTAssertEqual(AvatarRulesDay.kept("2026-12-23", baselineDate: "2026-11-01", today: "2026-12-20"), "2026-12-21",
+                       "three days ahead no right clock chose")
         XCTAssertEqual(AvatarRulesDay.kept("2026-12-12", baselineDate: "2026-11-01", today: "2026-12-20"), "2026-12-12")
         XCTAssertEqual(AvatarRulesDay.kept(nil, baselineDate: "2026-11-01", today: "2026-12-20"), "2026-12-21")
     }

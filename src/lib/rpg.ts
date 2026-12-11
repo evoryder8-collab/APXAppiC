@@ -1071,10 +1071,11 @@ export function earliestRulesDay(...days: Array<string | null | undefined>): str
   return day == null ? null : day < RULES_FLOOR ? RULES_FLOOR : day
 }
 
-/** The day this device scores by: the earliest it kept or the server holds, else the first. A day later than tomorrow
-    came from a clock set ahead, so it is chosen again; the server's earliest day then wins as for any other. */
+/** The day this device scores by: the earliest it kept or the server holds, else the first. Two time zones can be more
+    than a day apart (an update in New Zealand, then Hawaii the same day), so a day up to two days after today stands. A
+    later one came from a clock set ahead, so it is chosen again; the server's earliest day then wins as for any other. */
 export function keptRulesDay(kept: Array<string | null | undefined>, baselineDate: string, today: string): string {
-  const latest = addDaysIso(today, 1)
+  const latest = addDaysIso(today, 2)
   return earliestRulesDay(...kept.filter(day => day != null && day <= latest)) ?? firstRulesDay(baselineDate, today)
 }
 

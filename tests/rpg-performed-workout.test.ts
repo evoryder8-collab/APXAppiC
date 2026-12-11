@@ -444,11 +444,14 @@ test('the rules day is tomorrow and the earliest wins', () => {
   assert.equal(earliestRulesDay(null, undefined), null)
 })
 
-test('a rules day later than tomorrow came from a clock set ahead and is chosen again', () => {
+test('a rules day more than two days ahead came from a clock set ahead and is chosen again', () => {
   // The first launch of this build ran with the clock months ahead; the clock is right again on 20 Dec.
   assert.equal(keptRulesDay(['2027-06-02', null], '2026-11-01', '2026-12-20'), '2026-12-21', 'a day no right clock could have chosen')
   assert.equal(keptRulesDay(['2026-12-12', '2027-06-02'], '2026-11-01', '2026-12-20'), '2026-12-12', 'the server holds the clock-ahead day')
   assert.equal(keptRulesDay(['2026-12-21', undefined], '2026-11-01', '2026-12-20'), '2026-12-21', 'tomorrow is a day this device chooses')
+  assert.equal(keptRulesDay(['2026-12-22', null], '2026-11-01', '2026-12-20'), '2026-12-22',
+    'updated in New Zealand and landed in Hawaii the same day: two days ahead is a right clock in another zone')
+  assert.equal(keptRulesDay(['2026-12-23', null], '2026-11-01', '2026-12-20'), '2026-12-21', 'three days ahead no right clock chose')
   assert.equal(keptRulesDay([null, '2026-12-12'], '2026-11-01', '2026-12-20'), '2026-12-12')
   assert.equal(keptRulesDay([null, null], '2026-11-01', '2026-12-20'), '2026-12-21')
 })
