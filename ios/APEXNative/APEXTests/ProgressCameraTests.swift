@@ -351,8 +351,7 @@ final class ProgressCameraTests: XCTestCase {
             before: frame, after: frame, beforeMoment: "", afterMoment: "", beforePose: "", afterPose: "",
             views: views, fit: ProgressPhotoEngine.comparisonFit(before, after),
             content: ProgressComparison.posterContent(.minimal), torsoLayout: false, athleteName: "",
-            daysApart: 61, workouts: 0, averageLoadDeltaKG: nil, matchedExercises: 0, loadedSets: 0,
-            beforeWeightKG: nil, afterWeightKG: nil
+            figures: [], beforeWeightKG: nil, afterWeightKG: nil
         ))
         /* The card's panes are 504 by 1278, from x 36 and from x 540. */
         let onCard = (
@@ -390,6 +389,72 @@ final class ProgressCameraTests: XCTestCase {
                         "\(context): \(name) spans x \(Int(frame.minX))...\(Int(frame.maxX)) on a screen \(Int(layout.safe.width)) wide"
                     )
                 }
+            }
+        }
+    }
+
+    /// The totals on a photo sit low on it, below the middle of the body and inside the photo, in German
+    /// at the narrowest and widest phones, with one total, a few, or every one of them.
+    func testTotalsOnAPhotoSitLowOnItInGermanAtEveryWidth() async throws {
+        let original = LanguageState.shared.language
+        defer { LanguageState.shared.language = original }
+        LanguageState.shared.language = .german
+        func history(_ owner: UUID, lifts: [String], water: Bool, run: Bool) -> (DashboardData) -> DashboardData {
+            { base in
+                var data = base
+                data.workoutSessions = []
+                data.workoutLogs = []
+                data.importedActivities = []
+                data.orbitRuns = []
+                data.hydrationEvents = []
+                data.dailyLogs = water ? (1...30).map { day in
+                    DailyLog(id: UUID(), userID: owner, date: String(format: "2026-10-%02d", day), kcal: nil, proteinG: nil,
+                             fatG: nil, carbsG: nil, waterL: 2.6, estimatedTDEE: nil, computedPAL: nil,
+                             activityMode: "quick", weightKG: nil)
+                } : []
+                for (index, date) in ["2026-09-01", "2026-10-01", "2026-11-01"].enumerated() where !lifts.isEmpty {
+                    let session = WorkoutSession(
+                        id: UUID(), userID: owner, date: date, programDayID: UUID(), isLite: false, isDeload: false,
+                        isEventRecovery: false, completed: true, qualityScore: 1, startedAt: date + "T10:00:00Z",
+                        completedAt: date + "T11:00:00Z", notes: "")
+                    data.workoutSessions.append(session)
+                    for lift in lifts {
+                        data.workoutLogs.append(WorkoutLog(
+                            id: UUID(), userID: owner, sessionID: session.id, exerciseID: nil, exerciseName: lift, setNumber: 1,
+                            weightKG: 1_200 + Double(index) * 20, reps: 8, rir: nil, skipped: false, overrideFlag: false,
+                            createdAt: date + "T10:15:00Z"))
+                    }
+                }
+                if run {
+                    data.importedActivities = [ImportedActivity(
+                        id: UUID(), userID: owner, date: "2026-10-12", kind: "endurance", activity: "Running", durationMinutes: 95,
+                        source: "Apple Watch", healthKitWorkoutID: UUID(), startedAt: "2026-10-12T07:00:00Z",
+                        endedAt: "2026-10-12T08:35:00Z", workoutNameKey: "health.workout.outdoor_run", distanceKM: 1_234.5,
+                        sourceBundleIdentifier: "com.apple.health")]
+                }
+                return data
+            }
+        }
+        for width: CGFloat in [320, 375, 390, 430] {
+            for (name, kinds) in [
+                ("one total", (lifts: [String](), water: true, run: false)),
+                ("a few", (lifts: ["Squat"], water: false, run: false)),
+                ("every total", (lifts: ["Bulgarian split squat", "Romanian deadlift", "Incline dumbbell bench press"],
+                                 water: true, run: true)),
+            ] {
+                let session = AppSession(developerSandboxRole: .coach)
+                let owner = try XCTUnwrap(session.accountOperationLease()).ownerID
+                session.data = history(owner, lifts: kinds.lifts, water: kinds.water, run: kinds.run)(session.data)
+                let view = VisualProgressView(reviewing: photo(CGSize(width: 1800, height: 2400))).environment(session)
+                let context = "de, \(Int(width)) wide, \(name)"
+                let layout = try await layOut(
+                    view, size: CGSize(width: width, height: 900), expecting: ["reviewCard", "journeyStrip"],
+                    named: "totals on a photo, \(context)"
+                )
+                let card = try XCTUnwrap(layout.frames["reviewCard"], context)
+                let strip = try XCTUnwrap(layout.frames["journeyStrip"], "\(context): no totals on the photo")
+                XCTAssertTrue(card.insetBy(dx: -0.5, dy: -0.5).contains(strip), "\(context): the totals \(strip.integral) leave the photo \(card.integral)")
+                XCTAssertGreaterThan(strip.minY, card.midY, "\(context): the totals reach over the middle of the photo")
             }
         }
     }

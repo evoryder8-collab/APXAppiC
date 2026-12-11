@@ -64,9 +64,6 @@ private struct ProgressFixture: Decodable {
     let snapshot_for_date: [SnapshotCase]
     let storage_paths: PathRow
     let poster_content: [PosterCase]
-    let strength: [StrengthCase]
-    let sessions: [SessionRow]
-    let logs: [LogRow]
 }
 
 private struct PhotoRow: Decodable {
@@ -92,13 +89,6 @@ private struct SnapshotCase: Decodable { let date: String; let expected: String?
 private struct PathRow: Decodable { let full: String; let thumbnail: String }
 private struct PosterCase: Decodable { let mode: String; let expected: PosterRow }
 private struct PosterRow: Decodable { let stats: Bool; let athlete: Bool; let pose: Bool; let privateFooter: Bool }
-private struct StrengthCase: Decodable { let first: String; let second: String; let expected: StrengthRow }
-private struct StrengthRow: Decodable { let averageLoadDeltaKg: Double?; let matchedExercises: Int; let loadedSets: Int }
-private struct SessionRow: Decodable { let id: String; let date: String; let completed: Bool }
-private struct LogRow: Decodable {
-    let id: String; let session_id: String; let exercise_id: String?
-    let exercise_name: String; let weight_kg: Double?; let skipped: Bool
-}
 
 final class ProgressParityTests: XCTestCase {
     private static let fixture: ProgressFixture = {
@@ -109,17 +99,6 @@ final class ProgressParityTests: XCTestCase {
         }
         return try! JSONDecoder().decode(ProgressFixture.self, from: data)
     }()
-
-    /* String ids in the fixture are not UUIDs, so they are mapped to stable
-       ones here; only ordering and grouping depend on their identity. The
-       namespace user is fixed on purpose: seeding it with a fresh UUID gives
-       the same name a different id on every call, which silently defeats the
-       grouping this suite exists to check. */
-    private static let fixtureNamespace = UUID(uuidString: "00000000-0000-4000-8000-000000000000")!
-
-    private func stableID(_ raw: String) -> UUID {
-        APEXStableID.scopedUUID(namespace: "fixture", date: raw, userID: Self.fixtureNamespace)
-    }
 
     private func photo(_ row: PhotoRow) -> ProgressPhoto {
         ProgressPhoto(
@@ -726,41 +705,6 @@ final class ProgressParityTests: XCTestCase {
             let content = ProgressComparison.posterContent(mode)
             XCTAssertEqual(content.stats, scenario.expected.stats, scenario.mode)
             XCTAssertEqual(content.privateFooter, scenario.expected.privateFooter, scenario.mode)
-        }
-    }
-
-    func testStrengthComparisonMatchesTheWeb() {
-        var sessionIDs: [String: UUID] = [:]
-        let sessions = Self.fixture.sessions.map { row -> WorkoutSession in
-            let id = stableID(row.id)
-            sessionIDs[row.id] = id
-            return WorkoutSession(
-                id: id, userID: UUID(), date: row.date, programDayID: UUID(),
-                isLite: false, isDeload: false, isEventRecovery: false,
-                completed: row.completed, qualityScore: 1,
-                startedAt: nil, completedAt: nil, notes: ""
-            )
-        }
-        let logs = Self.fixture.logs.map { row in
-            WorkoutLog(
-                id: UUID(), userID: UUID(), sessionID: sessionIDs[row.session_id] ?? UUID(),
-                exerciseID: row.exercise_id.map { stableID($0) },
-                exerciseName: row.exercise_name, setNumber: 1,
-                weightKG: row.weight_kg, reps: 8, rir: nil, skipped: row.skipped,
-                overrideFlag: false, createdAt: "2026-06-01T12:00:00.000Z"
-            )
-        }
-        for scenario in Self.fixture.strength {
-            let result = ProgressComparison.strength(
-                sessions: sessions, logs: logs,
-                firstDate: scenario.first, secondDate: scenario.second
-            )
-            XCTAssertEqual(result.matchedExercises, scenario.expected.matchedExercises, "\(scenario.first)..\(scenario.second)")
-            XCTAssertEqual(result.loadedSets, scenario.expected.loadedSets, "\(scenario.first)..\(scenario.second)")
-            XCTAssertEqual(result.averageLoadDeltaKG == nil, scenario.expected.averageLoadDeltaKg == nil)
-            if let expected = scenario.expected.averageLoadDeltaKg {
-                XCTAssertEqual(result.averageLoadDeltaKG ?? .nan, expected, accuracy: 0.0001)
-            }
         }
     }
 

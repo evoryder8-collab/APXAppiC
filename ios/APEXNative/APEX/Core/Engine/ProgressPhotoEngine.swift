@@ -330,6 +330,157 @@ enum ProgressPhotoEngine {
         return formatter.string(from: captured)
     }
 
+    /// What it took to get to a photo: the work one person recorded up to and including its day.
+    struct Journey: Equatable, Sendable {
+        struct Gain: Equatable, Sendable {
+            let name: String
+            var kg: Double
+        }
+
+        var movedKG = 0.0
+        var distanceKM = 0.0
+        var sets = 0
+        var reps = 0
+        var waterML = 0
+        /// Each lift's best working load minus its first, keyed as the strength history keys it.
+        var gains: [String: Gain] = [:]
+
+        var strengthAddedKG: Double { gains.values.reduce(0) { $0 + $1.kg } }
+        var liftsGained: Int { gains.values.count { $0.kg > 0 } }
+        var biggestGain: Gain? {
+            gains.values.filter { $0.kg > 0 }.max { ($0.kg, $1.name) < ($1.kg, $0.name) }
+        }
+
+        /// What happened between two photos: each total of the later one minus the earlier one's.
+        static func - (later: Self, earlier: Self) -> Self {
+            var gains = later.gains
+            for (key, gain) in earlier.gains {
+                gains[key, default: Gain(name: gain.name, kg: 0)].kg -= gain.kg
+            }
+            return Journey(
+                movedKG: later.movedKG - earlier.movedKG,
+                distanceKM: later.distanceKM - earlier.distanceKM,
+                sets: later.sets - earlier.sets,
+                reps: later.reps - earlier.reps,
+                waterML: later.waterML - earlier.waterML,
+                gains: gains
+            )
+        }
+
+        struct Units: Equatable, Sendable {
+            var weight: WeightUnit = .kilograms
+            var miles = false
+            var gallons = false
+        }
+
+        struct Figure: Equatable, Sendable {
+            enum Kind: String, Sendable { case moved, strength, distance, sets, reps, water, days }
+            let kind: Kind
+            let value: String
+            let caption: String
+            var detail: String?
+            let spoken: String
+        }
+
+        /// What a photo shows, the work first and `days` before it on a comparison. A total that rounds to nothing is left out.
+        @MainActor
+        func figures(_ units: Units, language: LanguageState, days: Int? = nil) -> [Figure] {
+            let locale = language.language.locale
+            /// One decimal below 100, none above; pounds are always whole, as every other screen shows them.
+            func quantity(_ value: Double, _ symbol: String, _ unit: Dimension, whole: Bool = false) -> (shown: String, spoken: String)? {
+                let style = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...(whole || value >= 99.95 ? 0 : 1)))
+                guard value.isFinite, value >= (whole ? 0.5 : 0.05) else { return nil }
+                return (value.formatted(style.locale(locale)) + "\u{00A0}" + symbol,
+                        Measurement(value: value, unit: unit).formatted(.measurement(
+                            width: .wide, usage: .asProvided, numberFormatStyle: style).locale(locale)))
+            }
+            func weight(_ kg: Double) -> (shown: String, spoken: String)? {
+                units.weight == .pounds
+                    ? quantity(units.weight.value(fromKilograms: kg), "lb", UnitMass.pounds, whole: true)
+                    : quantity(kg, "kg", UnitMass.kilograms)
+            }
+            func figure(_ kind: Figure.Kind, _ amount: (shown: String, spoken: String)?, caption: String,
+                        sign: String = "", detail: (shown: String, spoken: String)? = nil) -> Figure? {
+                amount.map {
+                    Figure(kind: kind, value: sign + $0.shown, caption: caption, detail: detail?.shown,
+                           spoken: [sign + $0.spoken + " " + caption, detail?.spoken].compactMap { $0 }.joined(separator: ". "))
+                }
+            }
+            func count(_ value: Int, _ kind: Figure.Kind, one: String, many: String) -> Figure? {
+                guard value > 0 else { return nil }
+                let shown = value.formatted(.number.locale(locale))
+                return Figure(kind: kind, value: shown, caption: language.text(value == 1 ? one : many),
+                              spoken: shown + " " + language.text(value == 1 ? one : many))
+            }
+
+            let moved = units.weight == .kilograms && movedKG >= 999.5
+                ? quantity(movedKG / 1_000, "t", UnitMass.metricTons) : weight(movedKG)
+            let strength: Figure? = biggestGain.flatMap { biggest in
+                let name = language.text(biggest.name)
+                guard liftsGained > 1 else { return figure(.strength, weight(strengthAddedKG), caption: name, sign: "+") }
+                let top = weight(biggest.kg).map { (language.format("Biggest: %@ %@", name, "+" + $0.shown),
+                                                    language.format("Biggest: %@ %@", name, "+" + $0.spoken)) }
+                return figure(.strength, weight(strengthAddedKG), caption: language.format("across %d lifts", liftsGained),
+                              sign: "+", detail: top)
+            }
+            return [
+                days.flatMap { count($0, .days, one: "day", many: "days") },
+                figure(.moved, moved, caption: language.text("lifted")),
+                strength,
+                figure(.distance, units.miles ? quantity(distanceKM / 1.609_344, "mi", UnitLength.miles)
+                                              : quantity(distanceKM, "km", UnitLength.kilometers), caption: language.text("covered")),
+                count(sets, .sets, one: "set", many: "sets"),
+                count(reps, .reps, one: "rep", many: "reps"),
+                figure(.water, units.gallons ? quantity(Double(waterML) / 3_785.411_784, "gal", UnitVolume.gallons)
+                                             : quantity(Double(waterML) / 1_000, "L", UnitVolume.liters), caption: language.text("water")),
+            ].compactMap { $0 }
+        }
+    }
+
+    /// Everything one person recorded up to and including `day`, read through the rules every other total uses:
+    /// Workout insights for the work and the distance, the strength panel for each lift, the nutrition report for water.
+    static func journey(ownerID: UUID, through day: String, data: DashboardData) -> Journey {
+        let insights = WorkoutInsights.summarize(
+            ownerID: ownerID, from: "0000-01-01", to: day,
+            sessions: data.workoutSessions, logs: data.workoutLogs, importedActivities: data.importedActivities,
+            orbitRuns: data.orbitRuns, exercises: data.exercises,
+            separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: ownerID)
+        )
+        var gains: [String: Journey.Gain] = [:]
+        let lifts = StrengthProgress.exerciseHistory(
+            ownerID: ownerID, sessions: data.workoutSessions.filter { $0.date <= day }, logs: data.workoutLogs,
+            exercises: data.exercises
+        )
+        for lift in lifts {
+            let loads = lift.workingLoads
+            guard let first = loads.first,
+                  let best = StrengthProgress.recordIndex(loads.map { ($0.kg, $0.reps) }).map({ loads[$0].kg }) else { continue }
+            gains[lift.key] = Journey.Gain(name: lift.name, kg: best - first.kg)
+        }
+
+        var legacyLitres: [String: Double] = [:]
+        for log in data.dailyLogs where log.userID == ownerID && log.date <= day && legacyLitres[log.date] == nil {
+            legacyLitres[log.date] = log.waterL
+        }
+        var events: [String: [HydrationEvent]] = [:]
+        for event in data.hydrationEvents ?? [] where event.userID == ownerID && event.localDate <= day {
+            events[event.localDate, default: []].append(event)
+        }
+        let waterML = Set(legacyLitres.keys).union(events.keys).reduce(0) { total, date in
+            total + HydrationLedger.resolve(ownerID: ownerID, date: date, events: events[date] ?? [],
+                                            legacyDrinkLiters: legacyLitres[date] ?? 0).drinkML
+        }
+
+        return Journey(
+            movedKG: insights.volumeKG ?? 0,
+            distanceKM: insights.distanceKM ?? 0,
+            sets: insights.sets,
+            reps: insights.reps,
+            waterML: waterML,
+            gains: gains
+        )
+    }
+
     static func daysBetween(_ a: ProgressPhoto, _ b: ProgressPhoto) -> Int {
         guard let first = APEXDateMath.date(from: a.localDate),
               let second = APEXDateMath.date(from: b.localDate) else { return 0 }

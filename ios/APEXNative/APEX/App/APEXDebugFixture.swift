@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import UIKit
 
 enum APEXDebugFixture {
     static func juneSunday() -> DashboardData {
@@ -266,7 +267,76 @@ enum APEXDebugFixture {
                           minutes: 25, kcal: 95),
             ]
         }
+        if ProcessInfo.processInfo.arguments.contains("-apex-ui-test"),
+           ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-progress-photos") {
+            addProgressJourney(to: &dashboard, userID: userID, currentDate: currentDate)
+        }
         return dashboard
+    }
+
+    static let firstProgressPhotoID = UUID(uuidString: "F0F0F0F0-0000-4000-8000-00000000F001")!
+    static let latestProgressPhotoID = UUID(uuidString: "F0F0F0F0-0000-4000-8000-00000000F002")!
+
+    /// Two invented checkpoints 74 days apart and the training, runs and water recorded around them.
+    private static func addProgressJourney(to data: inout DashboardData, userID: UUID, currentDate: Date) {
+        func day(_ offset: Int) -> String {
+            (Calendar.current.date(byAdding: .day, value: offset, to: currentDate) ?? currentDate).apexDateKey
+        }
+        data.progressPhotos = [(latestProgressPhotoID, 0), (firstProgressPhotoID, -74)].map { id, offset in
+            ProgressPhoto(
+                id: id, userID: userID, localDate: day(offset), capturedAt: day(offset) + "T07:30:00Z", pose: "front",
+                storagePath: "\(userID)/\(id)-original.jpg", thumbnailPath: "\(userID)/\(id)-thumb.jpg",
+                width: 1800, height: 2400, aspectRatio: 0.75, cropX: 0.5, cropY: 0.5, cropScale: 1,
+                referencePhotoID: nil, weightKG: nil, note: "", clientIdempotencyKey: "ui-test-progress-\(offset)"
+            )
+        }
+        let lifts: [(name: String, start: Double, step: Double, reps: Int)] = [
+            ("Squat", 60, 2.5, 6), ("Bench press", 40, 1.25, 8), ("Barbell row", 35, 1.25, 10),
+        ]
+        for (index, offset) in stride(from: -74, through: -2, by: 4).enumerated() {
+            let date = day(offset)
+            let session = WorkoutSession(
+                id: UUID(), userID: userID, date: date, programDayID: UUID(), isLite: false, isDeload: false,
+                isEventRecovery: false, completed: true, qualityScore: 0.9, startedAt: date + "T17:00:00Z",
+                completedAt: date + "T18:00:00Z", notes: ""
+            )
+            data.workoutSessions.append(session)
+            for lift in lifts {
+                for set in 1...4 {
+                    data.workoutLogs.append(WorkoutLog(
+                        id: UUID(), userID: userID, sessionID: session.id, exerciseID: nil, exerciseName: lift.name,
+                        setNumber: set, weightKG: lift.start + lift.step * Double(index), reps: lift.reps, rir: 2,
+                        skipped: false, overrideFlag: false, createdAt: date + "T17:30:00Z"
+                    ))
+                }
+            }
+        }
+        for offset in -74 ... -1 {
+            data.dailyLogs.append(DailyLog(
+                id: UUID(), userID: userID, date: day(offset), kcal: nil, proteinG: nil, fatG: nil, carbsG: nil,
+                waterL: 2.4, estimatedTDEE: nil, computedPAL: nil, activityMode: "quick", weightKG: nil
+            ))
+        }
+    }
+
+    /// A generated stand-in for a progress photo, so the UI tests never need a real one.
+    static func progressPlaceholder(for photo: ProgressPhoto, thumbnail: Bool) throws -> URL {
+        let size = thumbnail ? CGSize(width: 240, height: 320) : CGSize(width: 900, height: 1200)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let early = photo.id == firstProgressPhotoID
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let colours = (early ? [UIColor.systemIndigo, UIColor.black] : [UIColor.systemTeal, UIColor.black]).map(\.cgColor)
+            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours as CFArray, locations: [0, 1])!
+            context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+            UIColor.white.withAlphaComponent(0.22).setFill()
+            UIBezierPath(roundedRect: CGRect(x: size.width * 0.36, y: size.height * 0.12, width: size.width * 0.28,
+                                             height: size.height * 0.8), cornerRadius: size.width * 0.14).fill()
+        }
+        let url = FileManager.default.temporaryDirectory
+            .appending(path: "progress-placeholder-\(photo.id.uuidString)-\(thumbnail ? "thumb" : "full").png")
+        try image.pngData()?.write(to: url)
+        return url
     }
 
     private static func exercise(
