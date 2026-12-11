@@ -29,17 +29,9 @@ struct NutritionView: View {
             ownerID: profile.userID
         )
     }
-    private var targets: NutritionTargets? {
-        guard let profile = session.data.weighedProfile() else { return nil }
-        return EnergyEngine.targets(
-            profile: profile,
-            logs: dayActivities,
-            catalog: session.data.activityTypes,
-            planContext: NutritionGoalPolicy.context(from: session.data.settings),
-            settings: session.data.settings,
-            wearableActiveCalories: dayWearableActiveCalories
-        )
-    }
+    private var targets: NutritionTargets? { session.data.nutritionTargets(on: dayKey) }
+    /// A day that kept earlier targets shows them without today's goal and level, which did not set them.
+    private var namesTodaysGoal: Bool { session.data.scoreGoalHistory.earlierTargets(on: dayKey) == nil }
 
     private var goalLabel: String {
         guard let goal = session.profile?.goal else { return "Goal" }
@@ -119,14 +111,16 @@ struct NutritionView: View {
                         CollapsibleSection(
                             id: "activities",
                             title: language.text("Activity & nutrition targets"),
-                            subtitle: targets.isPublishable
+                            subtitle: !targets.isPublishable
+                                ? language.text("This target needs review before use.")
+                                : namesTodaysGoal
                                 ? language.format(
                                     "%d kcal · %@ · %@",
                                     targets.targetCalories,
                                     language.text(targets.level.title),
                                     language.text(goalLabel)
                                 )
-                                : language.text("This target needs review before use.")
+                                : language.format("%d kcal", targets.targetCalories)
                         ) {
                             VStack(spacing: 18) {
                                 TodaysActivitiesPanel(
@@ -141,7 +135,8 @@ struct NutritionView: View {
                                     precise: EnergyEngine.hasMeaningfulActivity(
                                         wearableActiveCalories: dayWearableActiveCalories,
                                         logs: dayActivities
-                                    )
+                                    ),
+                                    namesGoal: namesTodaysGoal
                                 )
                             }
                         }
@@ -488,6 +483,7 @@ private struct DailyTargetsCard: View {
     @State private var language = LanguageState.shared
     let targets: NutritionTargets
     let precise: Bool
+    let namesGoal: Bool
 
     private var activeGoalLabel: String {
         guard let goal = session.profile?.goal else { return "Goal" }
@@ -504,13 +500,15 @@ private struct DailyTargetsCard: View {
                     Text(language.text("Daily targets"))
                         .font(APEXFont.display(27))
                     Spacer()
-                    Text(language.text(activeGoalLabel).uppercased(with: language.language.locale))
-                        .font(APEXFont.mono(10))
-                        .tracking(1.2)
-                        .foregroundStyle(APEXColor.amberDeep)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 8)
-                        .background(APEXColor.amber.opacity(0.1), in: Capsule())
+                    if namesGoal {
+                        Text(language.text(activeGoalLabel).uppercased(with: language.language.locale))
+                            .font(APEXFont.mono(10))
+                            .tracking(1.2)
+                            .foregroundStyle(APEXColor.amberDeep)
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 8)
+                            .background(APEXColor.amber.opacity(0.1), in: Capsule())
+                    }
                 }
 
                 if targets.isPublishable {

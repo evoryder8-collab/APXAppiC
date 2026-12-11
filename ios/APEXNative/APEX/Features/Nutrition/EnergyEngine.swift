@@ -1013,4 +1013,30 @@ extension DashboardData {
         profile.weightKG = Bodyweight.current(profile: profile, data: self, on: day)
         return profile
     }
+
+    /// The goals the profile's owner had on earlier days, kept with their settings.
+    var scoreGoalHistory: ScoreGoalHistory {
+        ScoreGoalHistory(stored: settings?.userID == profile?.userID ? settings?.addons[ScoreGoalHistory.addonKey] : nil)
+    }
+
+    /// The targets a day is shown and judged against on the Nutrition and Simple screens and in its meal guides:
+    /// today's, with the calories and macros the day had in their place when they have changed since, as in the report.
+    func nutritionTargets(on day: String) -> NutritionTargets? {
+        guard let profile = weighedProfile() else { return nil }
+        let today = EnergyEngine.targets(
+            profile: profile,
+            logs: activityLogs.filter { $0.userID == profile.userID && $0.date == day },
+            catalog: activityTypes,
+            planContext: NutritionGoalPolicy.context(from: settings),
+            settings: settings,
+            wearableActiveCalories: WearableActivityRecord.activeCalories(on: day, settings: settings, ownerID: profile.userID)
+        )
+        guard let had = scoreGoalHistory.earlierTargets(on: day) else { return today }
+        return NutritionTargets(
+            bmr: today.bmr, tdee: today.tdee, targetCalories: Int(had.kcal.rounded()), proteinG: Int(had.proteinG.rounded()),
+            fatG: Int(had.fatG.rounded()), carbsG: Int(had.carbsG.rounded()), pal: today.pal, level: today.level,
+            estimatedLevel: today.estimatedLevel, restingEnergyProvenance: today.restingEnergyProvenance,
+            targetProvenance: today.targetProvenance, reviewReasons: today.reviewReasons
+        )
+    }
 }

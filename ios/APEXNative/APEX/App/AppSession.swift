@@ -954,6 +954,24 @@ final class AppSession {
                 ])
                 data.settings = settings
             }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-earlier-targets"),
+               let input = FitnessBrainService.engineInput(from: data), let ownerID = data.profile?.userID {
+                // Until today the goal was Maintain, and a week ago the person ate exactly its targets.
+                var maintain = input.profile
+                maintain.goal = .maintain
+                let earlier = FitnessBrainTargets.computeTargets(maintain, asOf: Date().apexDateKey,
+                                                                 trainingGoal: input.trainingGoal, planWeeks: input.planWeeks)
+                var history = ScoreGoalHistory()
+                history.past = [.init(until: Date().apexDateKey, goals: .init(customWaterML: nil, weightKG: maintain.weightKG, targets: earlier))]
+                data.settings?.addons[ScoreGoalHistory.addonKey] = history.stored
+                let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date())!
+                data.dailyLogs.append(DailyLog(
+                    id: UUID(), userID: ownerID, date: weekAgo.apexDateKey, kcal: Int(earlier.kcal), proteinG: Int(earlier.proteinG),
+                    fatG: Int(earlier.fatG), carbsG: Int(earlier.carbsG), waterL: 0, estimatedTDEE: nil, computedPAL: nil,
+                    activityMode: "quick", weightKG: nil))
+                browsingDate = weekAgo
+                navigationPath = [.nutrition]
+            }
             if ProcessInfo.processInfo.arguments.contains("-apex-ui-test-installed-plan"),
                var settings = data.settings {
                 // The installed-plan walkthrough checks the controls of a prescribed Monday.
@@ -3400,11 +3418,10 @@ final class AppSession {
     func hydrationTargetResolution(on date: Date, now: Date = .now) -> HydrationTargetResolution {
         let day = date.apexDateKey
         // A past day keeps the goal it had, the one the Avatar grades it against.
-        let history = day < now.apexDateKey && data.settings?.userID == data.profile?.userID
-            ? data.settings?.addons[ScoreGoalHistory.addonKey] : nil
+        let history = day < now.apexDateKey ? data.scoreGoalHistory : ScoreGoalHistory()
         return DailyWaterTargets(data: data, coachManaged: coachContext.capabilities.sponsoredClient && !coachClientPolicy.canCreateCustomWorkouts,
                           followsCoach: coachClientPolicy.canFollowCoachPlan, includeCustom: coachClientPolicy.canCreateCustomWorkouts)
-            .resolve(day: day, now: now, goals: ScoreGoalHistory(stored: history).earlierGoals(on: day))
+            .resolve(day: day, now: now, goals: history.earlierGoals(on: day), plannedMinutes: history.plannedMinutes?[day])
     }
 
     var hydrationPresets: [HydrationPreset] {

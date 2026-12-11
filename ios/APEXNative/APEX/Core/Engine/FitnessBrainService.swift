@@ -212,13 +212,15 @@ enum FitnessBrainService {
         // They keep it: the weigh-in the bodyweight now follows applies from today.
         let seeded = history.current == nil && history.note(goals(weightKG: profile.weightKG), today: today)
         let goals = goals(weightKG: input.profile.weightKG)
-        let changed = history.note(goals, today: today) || seeded
+        let goalsChanged = history.note(goals, today: today) || seeded
+        let planChanged = history.note(plannedMinutes: waterTargets.plannedMinutes(on: today), today: today)
         for (day, totalML) in waterTotals(data, ownerID: profile.userID) {
             let dayGoals = history.goals(on: day, now: goals)
-            input.hydrationByDay[day] = (totalML, waterTargets.resolve(day: day, now: now, goals: dayGoals).targetML)
+            input.hydrationByDay[day] = (totalML, waterTargets.resolve(
+                day: day, now: now, goals: dayGoals, plannedMinutes: history.plannedMinutes?[day]).targetML)
         }
         input.pastTargets = history.past.map { ($0.until, $0.goals.targets) }
-        return (input, history, changed)
+        return (input, history, goalsChanged || planChanged)
     }
 
     /// Fold meals and the hydration ledger once when replaying many days of history.
@@ -408,6 +410,9 @@ struct ScoreGoalHistory: Codable, Equatable, Sendable {
 
     var current: Goals?
     var past: [Change] = []
+    /// The minutes of training the plan set on each day the app was open, so a plan changed later leaves
+    /// that day's water goal alone. Optional: histories stored before it decode without it.
+    var plannedMinutes: [String: Int]?
 
     init() {}
 
@@ -429,6 +434,13 @@ struct ScoreGoalHistory: Codable, Equatable, Sendable {
         earlierGoals(on: day) ?? now
     }
 
+    /// The calories and macros a day is judged against on every screen and in the report, when
+    /// they have changed since; nil when today's apply.
+    func earlierTargets(on day: String) -> FBTargets? {
+        guard let targets = earlierGoals(on: day)?.targets, targets.isPublishable else { return nil }
+        return targets
+    }
+
     /// Records today's goals and reports whether the history changed. The first change of a
     /// day keeps the goals that applied until yesterday; later changes that day replace today's.
     mutating func note(_ now: Goals, today: String) -> Bool {
@@ -436,6 +448,15 @@ struct ScoreGoalHistory: Codable, Equatable, Sendable {
         if let current, past.last?.until != today { past.append(Change(until: today, goals: current)) }
         current = now
         past = Array(past.suffix(730))
+        return true
+    }
+
+    /// Records the training today's plan sets and reports whether the history changed.
+    mutating func note(plannedMinutes minutes: Int, today: String) -> Bool {
+        guard plannedMinutes?[today] != minutes else { return false }
+        var days = plannedMinutes ?? [:]
+        days[today] = minutes
+        plannedMinutes = days.count > 730 ? Dictionary(uniqueKeysWithValues: days.sorted { $0.key > $1.key }.prefix(730).map { ($0.key, $0.value) }) : days
         return true
     }
 }
@@ -466,8 +487,9 @@ struct DailyWaterTargets {
         wearable = Dictionary(WearableActivityRecord.history(from: history).map { ($0.date, $0) }, uniquingKeysWith: { _, latest in latest })
     }
 
-    /// `goals` are the water goal and bodyweight in force on that day; nil means today's.
-    func resolve(day: String, now: Date, goals: ScoreGoalHistory.Goals? = nil) -> HydrationTargetResolution {
+    /// `goals` are the water goal and bodyweight in force on that day, and `plannedMinutes` the training its plan
+    /// set; nil means today's.
+    func resolve(day: String, now: Date, goals: ScoreGoalHistory.Goals? = nil, plannedMinutes: Int? = nil) -> HydrationTargetResolution {
         guard let profile = data.profile else { return HydrationTargetPolicy.resolve(sex: "male", weightKG: 87) }
         let preferences = data.hydrationPreferences.flatMap { $0.userID == profile.userID ? $0 : nil }
         // A graded day brings its bodyweight; sorting every weigh-in again for each one is only needed for today's.
@@ -477,16 +499,7 @@ struct DailyWaterTargets {
         if let customML {
             return HydrationTargetPolicy.resolve(sex: profile.sex, weightKG: weightKG, mode: .custom, customTargetML: customML)
         }
-        let hasInduction = data.settings?.addons["training_induction"]?.objectValue != nil
-        let main = phaseDays["main"]?.isEmpty == false
-        let transition = phaseDays["transition"]?.isEmpty == false
-        let slug = SimpleHomeLogic.guidedProgramSlug(persona: profile.persona, mainIsUsable: main, transitionIsUsable: transition,
-            coachManaged: coachManaged, coachIsUsable: followsCoach && phaseDays["coach"]?.isEmpty == false,
-            transitionInductionIsUsable: hasInduction && transition && TrainingPlanEngine.isInsideInductionWindow(data, slug: "transition", date: day),
-            mainInductionIsUsable: hasInduction && main && TrainingPlanEngine.isInsideInductionWindow(data, slug: "main", date: day))
-        let inside = TrainingPlanEngine.isInsideInductionWindow(data, slug: slug, date: day)
-        let days = (inside ? (phaseDays[slug] ?? []) : []) + (includesCustom ? (phaseDays["custom"] ?? []) : [])
-        let planned = days.filter { RecoveryPlanner.day($0, matches: day) }.reduce(0) { $0 + max(0, $1.estimatedMinutes) }
+        let planned = plannedMinutes ?? self.plannedMinutes(on: day)
         let record = wearable[day]
         let logs = activity[day] ?? []
         let minutes = max(record?.exerciseMinutes ?? 0, logs.reduce(0) { $0 + max(0, $1.durationMinutes ?? 0) })
@@ -496,5 +509,20 @@ struct DailyWaterTargets {
             activeCalories: EnergyEngine.resolvedActiveCalories(wearableActiveCalories: record?.activeCalories, logs: logs),
             steps: record?.steps, dateRelation: day < today ? .past : day > today ? .future : .today,
             localHour: Calendar.current.component(.hour, from: now))
+    }
+
+    /// The minutes of training the current plan sets on a day.
+    func plannedMinutes(on day: String) -> Int {
+        guard let profile = data.profile else { return 0 }
+        let hasInduction = data.settings?.addons["training_induction"]?.objectValue != nil
+        let main = phaseDays["main"]?.isEmpty == false
+        let transition = phaseDays["transition"]?.isEmpty == false
+        let slug = SimpleHomeLogic.guidedProgramSlug(persona: profile.persona, mainIsUsable: main, transitionIsUsable: transition,
+            coachManaged: coachManaged, coachIsUsable: followsCoach && phaseDays["coach"]?.isEmpty == false,
+            transitionInductionIsUsable: hasInduction && transition && TrainingPlanEngine.isInsideInductionWindow(data, slug: "transition", date: day),
+            mainInductionIsUsable: hasInduction && main && TrainingPlanEngine.isInsideInductionWindow(data, slug: "main", date: day))
+        let inside = TrainingPlanEngine.isInsideInductionWindow(data, slug: slug, date: day)
+        let days = (inside ? (phaseDays[slug] ?? []) : []) + (includesCustom ? (phaseDays["custom"] ?? []) : [])
+        return days.filter { RecoveryPlanner.day($0, matches: day) }.reduce(0) { $0 + max(0, $1.estimatedMinutes) }
     }
 }
