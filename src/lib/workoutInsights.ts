@@ -2,6 +2,7 @@ import { warmupReceipt } from './workoutTimingMetadata.ts'
 import { buildExerciseFamilies, finishedWorkouts, totalRecordedWork } from './strengthProgress.ts'
 import type { Exercise, ImportedActivity, WorkoutLog, WorkoutSession } from './types.ts'
 import { isAPEXWorkoutSourceBundle, unsharedRecordingParts } from './wearableWorkoutLinking.ts'
+import { orbitStandIns, withoutRecordedRuns, type ProfileRun } from './trainingProfile.ts'
 
 export interface WorkoutInsightInput {
   ownerID: string
@@ -11,6 +12,7 @@ export interface WorkoutInsightInput {
   logs: WorkoutLog[]
   exercises?: Exercise[]
   importedActivities: ImportedActivity[]
+  orbitRuns?: readonly ProfileRun[]
 }
 
 export interface WorkoutInsightSummary {
@@ -76,7 +78,9 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
   const to = input.from <= input.to ? input.to : input.from
   const allOwnedSessions = finishedWorkouts(input.ownerID, input.sessions)
   const ownedSessionDates = new Map(allOwnedSessions.map((session) => [session.id, session.date]))
-  const allExternal = input.importedActivities.filter((activity) => isVisibleExternal(activity, input.ownerID))
+  // An Orbit run reaches this card as its stand-in row; when the Watch recorded the run too, that recording is the workout.
+  const standIns = orbitStandIns(input.orbitRuns ?? [], input.ownerID)
+  const allExternal = withoutRecordedRuns(input.importedActivities.filter((activity) => isVisibleExternal(activity, input.ownerID)), standIns)
   const sessions = allOwnedSessions.filter((session) => inRange(session.date, from, to))
   const sessionIDs = new Set(sessions.map((session) => session.id))
   const attributedDate = (activity: ImportedActivity): string =>
@@ -123,7 +127,9 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     })
   const externalDistanceFacts = external
     .flatMap((activity) => {
-      const value = activity.distance_km
+      // A stand-in is stored without a distance: its run has it.
+      const run = standIns.get(activity.id)?.metrics.distance_m
+      const value = activity.distance_km ?? (run == null ? null : run / 1_000)
       return value != null && Number.isFinite(value) && value >= 0 ? [value * part(activity)] : []
     })
   const loggedDistanceFacts = logs

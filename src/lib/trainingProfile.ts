@@ -1,12 +1,49 @@
 import type { OrbitRun } from '../orbit/domain/types'
 import { canonicalTrainingGoal } from './nutrition.ts'
-import { ACTIVITY_KIND } from './healthImport.ts'
-import type { AppData } from './types'
+import { ACTIVITY_KIND, importedActivityType } from './healthImport.ts'
+import { importedActivityId } from './ids.ts'
+import { orbitUuid } from '../orbit/domain/ids.ts'
+import type { AppData, ImportedActivity } from './types'
 import { finishedWorkouts, performedWorkoutObservations } from './strengthProgress.ts'
 import { isAPEXWorkoutSourceBundle } from './wearableWorkoutLinking.ts'
 
-type ProfileRun = Pick<OrbitRun, 'id' | 'user_id' | 'client_idempotency_key' | 'local_date' | 'started_at' | 'ended_at' | 'status'>
+export type ProfileRun = Pick<OrbitRun, 'id' | 'user_id' | 'client_idempotency_key' | 'local_date' | 'started_at' | 'ended_at' | 'status'>
   & { metrics: Pick<OrbitRun['metrics'], 'distance_m'> }
+
+/** Every finished Orbit run's stand-in row among the imports, by the row's id. The run is saved beside such a row so
+    Workout insights and the Avatar see it; the iPhone and the website name the row differently. */
+export function orbitStandIns<R extends ProfileRun>(runs: readonly R[], ownerId: string): Map<string, R> {
+  const rows = new Map<string, R>()
+  for (const run of runs) {
+    if (run.user_id !== ownerId || run.status !== 'completed') continue
+    const id = run.id.toLowerCase()
+    rows.set(orbitUuid(ownerId, `imported:${id}`), run)
+    rows.set(importedActivityId(run.local_date, ownerId, `orbit:${id}`), run)
+  }
+  return rows
+}
+
+/** A running recording that began within two minutes of an Orbit run, on its day, is that run. */
+function recordedRun(run: ProfileRun, runningStarts: ReadonlyMap<string, number[]>): boolean {
+  const start = Date.parse(run.started_at)
+  return runningStarts.get(run.local_date)?.some((time) => Math.abs(time - start) <= 120_000) ?? false
+}
+
+/** One person's imports without the stand-in of any Orbit run the Watch recorded as well, so the run is one workout. */
+export function withoutRecordedRuns<T extends ImportedActivity>(imports: readonly T[], standIns: ReadonlyMap<string, ProfileRun>): T[] {
+  if (!standIns.size) return [...imports]
+  const runningStarts = new Map<string, number[]>()
+  for (const row of imports) {
+    const start = Date.parse(row.started_at ?? '')
+    if (row.hidden_at || !(row.duration_min > 0) || !importedActivityType(row)?.running
+      || isAPEXWorkoutSourceBundle(row.source_bundle_id) || !Number.isFinite(start)) continue
+    runningStarts.set(row.date, [...(runningStarts.get(row.date) ?? []), start])
+  }
+  return imports.filter((row) => {
+    const run = standIns.get(row.id)
+    return !run || !recordedRun(run, runningStarts)
+  })
+}
 type TrainingType = 'Resistance' | 'Cardio' | 'Mobility'
 type Focus = 'Limited history' | 'Resistance-focused' | 'Running-focused' | 'Cardio-focused' | 'Mobility-focused' | 'Mixed training'
 type Comparison = { name: string; reps: number; previous: number; recent: number }
@@ -120,7 +157,7 @@ export function trainingProfile(data: AppData, runs: ProfileRun[], today: string
     const key = run.client_idempotency_key || run.id
     if (!(Date.parse(run.ended_at) > start) || orbitKeys.has(key)) continue
     orbitKeys.add(key)
-    if (importedRuns.get(run.local_date)?.some(time => Math.abs(time - start) <= 120_000)) continue
+    if (recordedRun(run, importedRuns)) continue
     const receipt = 'orbit:' + run.id
     running.add(receipt)
     types.Cardio.add(receipt)
