@@ -26,6 +26,7 @@ struct ManualWorkoutLoggerView: View {
     @State private var draftReceiptID = UUID()
     @State private var isSaving = false
     @State private var watchChoice: WearableLinkRequest = .automatic
+    @State private var watchOffers = WatchOffers()
 
     init(date: String, editing: WorkoutSession? = nil, onSaved: @escaping () -> Void = {}) {
         self.date = date
@@ -52,7 +53,7 @@ struct ManualWorkoutLoggerView: View {
     private var receiptID: UUID { editing?.id ?? draftReceiptID }
 
     /// The day's Watch recordings this workout can be, its kind first. None once it has a recording of its own.
-    private var watchOffers: WatchOffers {
+    private func freshWatchOffers() -> WatchOffers {
         guard let ownerID = session.accountOperationLease()?.ownerID,
               !session.data.importedActivities.contains(where: { $0.userID == ownerID && $0.apexWorkoutSessionID == receiptID })
         else { return WatchOffers() }
@@ -60,13 +61,35 @@ struct ManualWorkoutLoggerView: View {
         return WearableWorkoutLinking.suggestions(for: logs, on: day, sessionID: receiptID, in: session.data, ownerID: ownerID)
     }
 
+    /// What the offers depend on. Finding them pairs the whole Watch history, so they are found again when one of these
+    /// changes, not on every keystroke: the kinds the sets name, not the numbers typed into them. Unchanged rows compare
+    /// by reference, so the check is cheap.
+    private struct OfferInputs: Equatable {
+        var ownerID: UUID
+        var day: String
+        var modes: Set<TrainingProfile90.Mode>
+        var recordings: [ImportedActivity]
+        var workouts: [WorkoutSession]
+        var sets: [WorkoutLog]
+        var exercises: [Exercise]
+        var settings: UserSettings?
+    }
+
+    private var offerInputs: OfferInputs? {
+        guard let ownerID = session.accountOperationLease()?.ownerID else { return nil }
+        let logs = ManualWorkout.logs(userID: ownerID, sessionID: receiptID, exercises: exercises, base: .now)
+        let units = TrainingProfile90.units(of: session.data.exercises, ownerID: ownerID)
+        return OfferInputs(ownerID: ownerID, day: day, modes: TrainingProfile90.modes(of: logs, units: units),
+                           recordings: session.data.importedActivities, workouts: session.data.workoutSessions,
+                           sets: session.data.workoutLogs, exercises: session.data.exercises, settings: session.data.settings)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    let offers = watchOffers
-                    if !offers.all.isEmpty {
-                        watchCard(offers)
+                    if !watchOffers.all.isEmpty {
+                        watchCard(watchOffers)
                     }
 
                     GlassCard(radius: 24, padding: 16) {
@@ -151,6 +174,7 @@ struct ManualWorkoutLoggerView: View {
                 Button(language.text("OK"), role: .cancel) {}
             }
             .onAppear(perform: load)
+            .onChange(of: offerInputs, initial: true) { watchOffers = freshWatchOffers() }
         }
     }
 

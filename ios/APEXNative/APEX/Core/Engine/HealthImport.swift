@@ -347,10 +347,17 @@ enum ExternalWorkoutImport {
 
     static func parseTimestamp(_ value: String?) -> Date? {
         guard let value else { return nil }
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return fractional.date(from: value) ?? ISO8601DateFormatter().date(from: value)
+        return fractionalSeconds.date(from: value) ?? wholeSeconds.date(from: value)
     }
+
+    // Made once: two new formatters for every timestamp were most of the time spent pairing a long Watch history.
+    // Their options are set here and never changed, so any thread can read dates with them.
+    nonisolated(unsafe) private static let fractionalSeconds: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+    nonisolated(unsafe) private static let wholeSeconds = ISO8601DateFormatter()
 
     static func parseDay(_ value: String) -> Date? {
         let formatter = DateFormatter()
@@ -486,10 +493,12 @@ enum WearableWorkoutLinking {
         var paired: [UUID: WorkoutSession] = [:]
         let timedByDay = sessionsByRecordingDay(workouts.filter { ownTime(of: $0) != nil })
         for activity in free {
-            guard let start = ExternalWorkoutImport.parseTimestamp(activity.startedAt),
+            // Most recordings share no day with a timed workout: they are not read further.
+            guard let sameDay = timedByDay[activity.date],
+                  let start = ExternalWorkoutImport.parseTimestamp(activity.startedAt),
                   let end = ExternalWorkoutImport.parseTimestamp(activity.endedAt), end > start else { continue }
             typealias Share = (session: WorkoutSession, span: DateInterval, seconds: TimeInterval)
-            let shares = (timedByDay[activity.date] ?? []).compactMap { session -> Share? in
+            let shares = sameDay.compactMap { session -> Share? in
                 guard let span = ownTime(of: session) else { return nil }
                 let seconds = min(end, span.end).timeIntervalSince(max(start, span.start))
                 guard seconds > 0, seconds * 2 >= min(end.timeIntervalSince(start), span.duration),

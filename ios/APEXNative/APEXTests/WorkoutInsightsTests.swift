@@ -873,6 +873,32 @@ final class WorkoutInsightsTests: XCTestCase {
                        [late.id])
     }
 
+    /// A heavy Watch wearer's history as the quick logger reads it: 900 recordings and 300 workouts over two and a half
+    /// years. XCTest prints the time; the test asserts only that every workout found its recording.
+    func testPairingTwoAndAHalfYearsOfWatchHistoryPerformance() throws {
+        let base = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(year: 2024, month: 6, day: 1, hour: 7)))
+        var sessions: [WorkoutSession] = [], logs: [WorkoutLog] = [], recordings: [ImportedActivity] = []
+        for index in 0..<900 {
+            let start = base.addingTimeInterval(Double(index) * 86_400)
+            if index % 3 == 0 {
+                let workout = session(date: start.apexDateKey, startedAt: start.ISO8601Format(),
+                                      completedAt: start.addingTimeInterval(2_700).ISO8601Format())
+                sessions.append(workout)
+                logs += pressLogs(ownerID, sessionID: workout.id)
+                recordings.append(recording(ownerID, from: start.addingTimeInterval(-60), to: start.addingTimeInterval(2_760)))
+            } else {
+                recordings.append(recording(ownerID, from: start.addingTimeInterval(36_000), to: start.addingTimeInterval(37_800),
+                                            walk: true))
+            }
+        }
+        var paired: [UUID: WorkoutSession] = [:]
+        measure {
+            paired = WearableWorkoutLinking.pairs(sessions: sessions, logs: logs, activities: recordings, exercises: [],
+                                                  ownerID: ownerID, separations: [:])
+        }
+        XCTAssertEqual(paired.count, 300)
+    }
+
     func testTwoRecordingsOfOneWorkoutCountTheTimeTheyShareOnce() {
         // The Watch and a running app both write the same run to Health; both are joined to the workout.
         let workout = session(date: local(day: 9, hour: 6).apexDateKey, startedAt: local(day: 9, hour: 6).ISO8601Format(),
