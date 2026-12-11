@@ -411,6 +411,38 @@ test('a stale tab that separates a recording keeps the "Not this workout" the iP
     { interface_mode: 'simple', separated_watch_recordings: { 'hk-a': ['s1'] } })
 })
 
+test("a waiting settings save and a repair merged into it keep the goal history and separations the iPhone saved since", () => {
+  const owner = 'u'
+  const row = (addons: Record<string, unknown>) => ({ user_id: owner, voice_on: true, addons })
+  // The tab loaded an older goal history, then switched to the simple screen while offline.
+  const cached = { interface_mode: 'advanced', score_goal_history: { past: [] }, archived_training_day_ids: ['day-1'] }
+  const tabSave = row({ ...cached, interface_mode: 'simple' })
+  const waiting = enqueuePendingSyncOperation([], { table: 'settings', type: 'upsert', payload: tabSave,
+    addon_keys: settingsAddonChanges(cached, tabSave.addons) }, { id: 'tab', ts: 1 })
+  // Since then the iPhone noted a goal change and a "Not this workout".
+  const iphone = { past: [{ until: '2026-12-09', goals: { weightKG: 81.5, targets: { kcal: 2400 } } }] }
+  const server = row({ ...cached, score_goal_history: iphone, separated_watch_recordings: { 'hk-a': ['s1'] } })
+
+  // The next fetch shows the server's add-ons with only the waiting save's key laid over them.
+  const fetched = replayPendingSingleton('settings', server, waiting)!
+  assert.deepEqual(fetched.addons, { ...server.addons, interface_mode: 'simple' })
+
+  // A repair of the fetched settings is merged into the waiting save, which still writes only the changed keys.
+  const repaired = row({ ...fetched.addons, archived_training_day_ids: [] })
+  const queue = enqueuePendingSyncOperation(waiting, { table: 'settings', type: 'upsert', payload: repaired,
+    addon_keys: settingsAddonChanges(fetched.addons, repaired.addons) }, { id: 'repair', ts: 2 })
+  assert.equal(queue.length, 1)
+  assert.deepEqual([...queue[0].addon_keys!].sort(), ['archived_training_day_ids', 'interface_mode'])
+  const written = mergeSettingsAddons(server.addons, (queue[0].payload as typeof repaired).addons, queue[0].addon_keys!)
+  assert.deepEqual(written, { ...server.addons, interface_mode: 'simple', archived_training_day_ids: [] })
+
+  // Every settings write the store queues names the add-on keys it changed.
+  const store = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
+  const writes = store.match(/enqueue\(\{ table: 'settings'[^}]*\}\)/g) ?? []
+  assert.equal(writes.length, 3)
+  for (const write of writes) assert.match(write, /addon_keys: settingsAddonChanges\(/, write)
+})
+
 test('coalesced settings saves keep the add-on keys of each, and a whole-row save stays whole', () => {
   const first = enqueuePendingSyncOperation([],
     { table: 'settings', type: 'upsert', payload: { user_id: 'u', addons: { a: 1 } }, addon_keys: ['a'] },

@@ -1213,6 +1213,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         next.profile = recovered.data as AppData['profile']
       }
 
+      // A repair writes only the add-on keys it changed, so it never sends this copy's other keys over newer ones.
+      const fetchedAddons = next.settings?.addons ?? {}
       const protectedProgrammeRepair = repairProtectedOriginalTrainingProgrammeAddons(next)
       if (protectedProgrammeRepair && next.settings) {
         next.settings = { ...next.settings, addons: protectedProgrammeRepair }
@@ -1236,7 +1238,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           /* Definition rows go first and the profile version marker goes last.
              A second device can therefore resume an interrupted repair safely. */
           if ((repair.settingsChanged || protectedProgrammeRepair) && repair.data.settings) {
-            enqueue({ table: 'settings', type: 'upsert', payload: repair.data.settings })
+            enqueue({ table: 'settings', type: 'upsert', payload: repair.data.settings,
+              addon_keys: settingsAddonChanges(fetchedAddons, repair.data.settings.addons) })
           }
           for (const id of repair.removed.meals) {
             enqueue({ table: 'meals', type: 'delete', payload: { id } })
@@ -1260,7 +1263,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       } else {
         persist(normalizeAppData(next))
         if (protectedProgrammeRepair && next.settings) {
-          enqueue({ table: 'settings', type: 'upsert', payload: next.settings })
+          enqueue({ table: 'settings', type: 'upsert', payload: next.settings,
+            addon_keys: settingsAddonChanges(fetchedAddons, next.settings.addons) })
         }
       }
     } catch {

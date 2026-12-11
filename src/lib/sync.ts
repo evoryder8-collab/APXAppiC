@@ -367,12 +367,17 @@ export function replayPendingSingleton<T extends object>(
   serverRow: T | null,
   operations: readonly PendingSyncOperation[],
 ): T | null {
+  const addons = (value: object) => (value as { addons?: Record<string, unknown> }).addons ?? {}
   let row = serverRow
   for (const operation of operations) {
     if (operation.table !== table) continue
     const latest = operationRows(operation).at(-1)
     if (!latest) continue
-    row = operation.type === 'delete' ? null : normalizeSyncRecord(table, latest) as unknown as T
+    const replayed = normalizeSyncRecord(table, latest)
+    // A save that names its changed add-on keys lays only those over the add-ons the server holds, as its write will.
+    row = operation.type === 'delete' ? null : (operation.addon_keys && row
+      ? { ...replayed, addons: mergeSettingsAddons(addons(row), addons(replayed), operation.addon_keys) }
+      : replayed) as unknown as T
   }
   return row
 }
