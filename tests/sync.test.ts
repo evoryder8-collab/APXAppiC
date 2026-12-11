@@ -20,7 +20,7 @@ import {
   mergeSettingsAddons,
   settingsAddonChanges,
 } from '../src/lib/sync.ts'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 
 test('a newer edit never replaces the operation currently in flight', () => {
   const queued = [
@@ -401,4 +401,36 @@ test('coalesced settings saves keep the add-on keys of each, and a whole-row sav
   const store = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
   assert.match(store, /addon_keys: settingsAddonChanges\(cur\.settings\.addons, settings\.addons\)/)
   assert.match(store, /mergeSettingsAddons\(/)
+})
+
+test("a website settings save leaves the iPhone's goal history and planned minutes exactly as the server holds them", () => {
+  // The tab loaded an older history; since then the iPhone noted a goal change and the minutes a new plan set.
+  const cached = {
+    interface_mode: 'advanced',
+    score_goal_history: { past: [] },
+    planned_training_minutes: { '2026-12-01': 45 },
+  }
+  const server = {
+    interface_mode: 'advanced',
+    score_goal_history: { current: { weightKG: 80, targets: { kcal: 2600 } },
+      past: [{ until: '2026-12-09', goals: { customWaterML: 3000, weightKG: 81.5, targets: { kcal: 2400 } } }] },
+    planned_training_minutes: { '2026-12-01': 45, '2026-12-08': 60 },
+  }
+  // Every kind of save the website makes: one add-on changed, several changed, none changed.
+  for (const edited of [
+    { ...cached, interface_mode: 'simple' },
+    { ...cached, interface_mode: 'simple', weight_unit: 'kg', simple_show_orbit: false },
+    { ...cached },
+  ]) {
+    const changed = settingsAddonChanges(cached, edited)
+    assert.ok(!changed.includes('score_goal_history') && !changed.includes('planned_training_minutes'))
+    const merged = mergeSettingsAddons(server, edited, changed)
+    assert.equal(merged.score_goal_history, server.score_goal_history)
+    assert.equal(merged.planned_training_minutes, server.planned_training_minutes)
+  }
+  // Nothing on the website writes either key: it only reads them, in one place.
+  const writers = readdirSync(new URL('../src/', import.meta.url), { recursive: true, encoding: 'utf8' })
+    .filter((file) => /\.tsx?$/.test(file))
+    .filter((file) => /score_goal_history|planned_training_minutes/.test(readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')))
+  assert.deepEqual(writers, ['lib/nutrition.ts'])
 })
