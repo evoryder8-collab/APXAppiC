@@ -197,7 +197,7 @@ enum FitnessBrainService {
         guard var input = engineInput(from: data), let profile = data.profile else { return nil }
         let today = now.apexDateKey
         let settings = data.settings?.userID == profile.userID ? data.settings : nil
-        var history = ScoreGoalHistory(stored: settings?.addons[ScoreGoalHistory.addonKey])
+        var history = ScoreGoalHistory(settings: settings)
         let preferences = data.hydrationPreferences.flatMap { $0.userID == profile.userID ? $0 : nil }
         func goals(weightKG: Double) -> ScoreGoalHistory.Goals {
             var graded = input.profile
@@ -394,6 +394,8 @@ struct AvatarScorePublication: Encodable, Equatable, Sendable {
 /// days before it keep the goals they had, so changing a goal never regrades history.
 struct ScoreGoalHistory: Codable, Equatable, Sendable {
     static let addonKey = "score_goal_history"
+    /// Planned minutes have a key of their own: builds 421 to 447 rewrite `addonKey` through a type without them.
+    static let plannedMinutesAddonKey = "planned_training_minutes"
 
     struct Goals: Codable, Equatable, Sendable {
         /// The custom daily water goal, or nil while the goal is automatic.
@@ -411,8 +413,10 @@ struct ScoreGoalHistory: Codable, Equatable, Sendable {
     var current: Goals?
     var past: [Change] = []
     /// The minutes of training the plan set on each day the app was open, so a plan changed later leaves
-    /// that day's water goal alone. Optional: histories stored before it decode without it.
+    /// that day's water goal alone.
     var plannedMinutes: [String: Int]?
+
+    private enum CodingKeys: String, CodingKey { case current, past }
 
     init() {}
 
@@ -421,6 +425,14 @@ struct ScoreGoalHistory: Codable, Equatable, Sendable {
             .flatMap { try? JSONDecoder().decode(ScoreGoalHistory.self, from: $0) } ?? ScoreGoalHistory()
     }
 
+    /// The history kept with these settings.
+    init(settings: UserSettings?) {
+        self.init(stored: settings?.addons[Self.addonKey])
+        plannedMinutes = settings?.addons[Self.plannedMinutesAddonKey]?.objectValue?
+            .compactMapValues { $0.numberValue.flatMap { Int(exactly: $0) } }
+    }
+
+    /// The goals and targets alone, as `addonKey` holds them.
     var stored: JSONValue? {
         (try? JSONEncoder().encode(self)).flatMap { try? JSONDecoder().decode(JSONValue.self, from: $0) }
     }
@@ -458,6 +470,14 @@ struct ScoreGoalHistory: Codable, Equatable, Sendable {
         days[today] = minutes
         plannedMinutes = days.count > 730 ? Dictionary(uniqueKeysWithValues: days.sorted { $0.key > $1.key }.prefix(730).map { ($0.key, $0.value) }) : days
         return true
+    }
+}
+
+extension UserSettings {
+    /// Keeps the goal history with the settings, under the keys `ScoreGoalHistory(settings:)` reads.
+    mutating func keep(_ history: ScoreGoalHistory) {
+        addons[ScoreGoalHistory.addonKey] = history.stored
+        addons[ScoreGoalHistory.plannedMinutesAddonKey] = history.plannedMinutes.map { .object($0.mapValues { .number(Double($0)) }) }
     }
 }
 

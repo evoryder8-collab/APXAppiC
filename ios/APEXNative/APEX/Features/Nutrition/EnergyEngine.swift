@@ -1016,7 +1016,7 @@ extension DashboardData {
 
     /// The goals the profile's owner had on earlier days, kept with their settings.
     var scoreGoalHistory: ScoreGoalHistory {
-        ScoreGoalHistory(stored: settings?.userID == profile?.userID ? settings?.addons[ScoreGoalHistory.addonKey] : nil)
+        ScoreGoalHistory(settings: settings?.userID == profile?.userID ? settings : nil)
     }
 
     /// The targets a day is shown and judged against on the Nutrition and Simple screens and in its meal guides:

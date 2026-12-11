@@ -2448,7 +2448,7 @@ final class AppSession {
         // The local UI-test fixture is unauthenticated and must not reach the remote store.
         if APEXRuntimeEnvironment.usesLocalUITestFixture() { return }
         #endif
-        settings.addons[ScoreGoalHistory.addonKey] = history.stored
+        settings.keep(history)
         brainRecomputing = true
         data.settings = settings
         brainRecomputing = false
