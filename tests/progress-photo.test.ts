@@ -33,6 +33,7 @@ import {
 } from '../src/lib/progressComparison.ts'
 import { buildExerciseFamilies, recordIndex, workingLoads } from '../src/lib/strengthProgress.ts'
 import { joinedDay } from '../src/lib/trainingProfile.ts'
+import { localDay } from '../src/lib/wearableWorkoutLinking.ts'
 import { APP_NAME } from '../src/lib/brand.ts'
 import { importedActivityId } from '../src/lib/ids.ts'
 import { openPrivateDb, resetPrivateDbConnection } from '../src/lib/privateDb.ts'
@@ -569,13 +570,28 @@ test('progress camera never requests audio and releases capture on page lifecycl
   assert.match(source, /const encoded[\s\S]*?stop\(\)[\s\S]*?blob = await encoded/)
 })
 
-test('a photo just taken shows the totals up to the day it will be saved under', () => {
-  // iPhone VisualProgressView: the "New capture" card carries figures(through:) while the switch is on.
+test('a photo just taken is filed under the person\'s own day and shows the totals up to it', () => {
+  // iPhone ProgressPhotoEngine files a photo under takenAt.apexDateKey, the phone's own day, and VisualProgressView's
+  // "New capture" card carries figures(through:) for that day while the switch is on.
+  const zone = process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  try {
+    process.env.TZ = 'Asia/Bangkok'
+    const takenAt = Date.parse('2026-12-11T23:30:00Z')
+    assert.equal(localDay(takenAt), '2026-12-12', 'taken at 06:30 on the 12th in Bangkok')
+    const morning = { ...journeyReceipt('2026-12-12'), started_at: '2026-12-11T23:00:00Z', completed_at: '2026-12-11T23:20:00Z' }
+    const data: AppData = { ...EMPTY_DATA, workout_sessions: [morning], workout_logs: [journeySet(morning, 'Squat', 60, 5)] }
+    assert.equal(journeyThrough(data, localDay(takenAt)).workouts, 1, 'the 06:00 workout that morning is counted')
+    assert.equal(journeyThrough(data, new Date(takenAt).toISOString().slice(0, 10)).workouts, 0, 'the UTC day, the 11th, would leave it out')
+  } finally {
+    process.env.TZ = zone
+  }
   const page = readFileSync(new URL('../src/pages/VisualProgress.tsx', import.meta.url), 'utf8')
   const store = readFileSync(new URL('../src/store/ProgressPhotoStore.tsx', import.meta.url), 'utf8')
   const camera = readFileSync(new URL('../src/components/progress/ProgressCamera.tsx', import.meta.url), 'utf8')
-  assert.match(store, /local_date: input\.localDate \?\? todayIso\(\)/, 'a new photo is saved under today')
-  assert.match(page, /camera && showTotals[\s\S]{0,120}progressJourney\(\{[^}]*through: todayIso\(\)/)
+  assert.match(store, /local_date: input\.localDate \?\? localDay\(Date\.parse\(now\)\), captured_at: now,/,
+    'a new photo is saved under the day it was taken where the person is')
+  assert.match(page, /camera && showTotals[\s\S]{0,120}progressJourney\(\{[^}]*through: localDay\(Date\.now\(\)\)/)
+  assert.doesNotMatch(store + page, /todayIso/, 'neither reads the UTC day')
   assert.match(page, /<ProgressCamera [^>]*figures=\{captureFigures\}/)
   const review = camera.slice(camera.indexOf('{preview ? ('), camera.indexOf(') : (', camera.indexOf('{preview ? (')))
   assert.match(review, /<JourneyStrip figures=\{figures\} \/>[\s\S]*Retake/, 'the totals sit above the review buttons')
