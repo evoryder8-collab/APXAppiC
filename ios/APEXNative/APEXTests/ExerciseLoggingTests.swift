@@ -123,6 +123,21 @@ final class ExerciseLoggingTests: XCTestCase {
         }
     }
 
+    func testEveryMovementThatNeedsDumbbellsSaysHowManyOneRepMoves() {
+        for id in Set(ExerciseCatalog.all.map(\.movementID)) {
+            let count = ExerciseCatalog.dumbbellsPerRep(movementID: id)
+            if ExerciseCatalog.usesDumbbells(movementID: id) {
+                XCTAssertTrue(count == 1 || count == 2, "\(id) needs dumbbells, so one rep moves one or two")
+            } else {
+                XCTAssertNil(count, "\(id) needs no dumbbells")
+            }
+        }
+        XCTAssertEqual(ExerciseCatalog.dumbbellsPerRep(movementID: "dumbbell_bench_press"), 2)
+        XCTAssertEqual(ExerciseCatalog.dumbbellsPerRep(movementID: "goblet_squat"), 1)
+        XCTAssertEqual(ExerciseCatalog.dumbbellsPerRep(movementID: "one_arm_dumbbell_row"), 1)
+        XCTAssertEqual(ExerciseCatalog.dumbbellsPerRep(movementID: "bulgarian_split_squat"), 2)
+    }
+
     func testPaceIsDerivedOnlyFromDistanceAndDuration() {
         XCTAssertEqual(
             ExerciseLogging.derivedPaceSecondsPerKilometre(

@@ -96,6 +96,31 @@ enum ExerciseCatalog {
         dumbbellMovementIDs.contains(movementID)
     }
 
+    /// How many dumbbells one rep moves, for each movement that needs dumbbells; nil for one that needs none.
+    /// The load typed is one dumbbell's, so totals multiply by this and everything else keeps the typed load.
+    static func dumbbellsPerRep(movementID: String) -> Int? { dumbbellsByMovement[movementID] }
+
+    private static let dumbbellsByMovement: [String: Int] = [
+        // A dumbbell in each hand, or both rowed or pressed in one rep.
+        "dumbbell_romanian_deadlift": 2, "single_leg_romanian_deadlift": 2, "bulgarian_split_squat": 2,
+        "split_squat": 2, "reverse_lunge": 2, "walking_lunge": 2, "forward_lunge": 2, "step_up": 2,
+        "dumbbell_bench_press": 2, "incline_dumbbell_press": 2, "dumbbell_floor_press": 2, "dumbbell_overhead_press": 2,
+        "chest_supported_row": 2, "farmers_carry": 2, "dumbbell_curl": 2, "incline_dumbbell_curl": 2, "hammer_curl": 2,
+        "lateral_raise": 2, "shrug": 2, "devils_press": 2, "man_maker": 2, "overhead_carry": 2, "arnold_press": 2,
+        "front_raise": 2, "decline_press": 2, "bent_over_dumbbell_row": 2, "dumbbell_step_up_with_knee_drive": 2,
+        "dumbbell_curtsy_lunge": 2, "dumbbell_rdl_to_row": 2, "dumbbell_renegade_row_with_push_up": 2,
+        "dumbbell_pullover_to_press": 2, "dumbbell_zottman_curl": 2, "dumbbell_reverse_fly_incline": 2,
+        "dumbbell_y_raise": 2, "dumbbell_cuban_press": 2, "dumbbell_tate_press": 2, "dumbbell_floor_fly": 2,
+        "dumbbell_squeeze_press": 2,
+        // One dumbbell: held at the chest or hips, lifted by one arm, or one arm at a time.
+        "hip_thrust_dumbbell": 1, "b_stance_hip_thrust": 1, "goblet_squat": 1, "heel_elevated_goblet_squat": 1,
+        "one_arm_dumbbell_row": 1, "suitcase_carry": 1, "overhead_triceps_extension": 1, "renegade_row": 1,
+        "suitcase_deadlift": 1, "half_kneeling_press": 1, "plank_pull_through": 1, "bird_dog_row": 1,
+        "single_arm_dumbbell_press": 1, "single_arm_floor_press": 1, "single_arm_bench_press": 1, "dumbbell_pullover": 1,
+        "dumbbell_side_bend": 1, "dumbbell_sumo_squat": 1, "alternating_dumbbell_bench_press": 1,
+        "dumbbell_cross_body_hammer_curl": 1, "dumbbell_concentration_curl": 1, "suitcase_carry_single_dumbbell": 1,
+    ]
+
     static func movementID(matchingName name: String) -> String? {
         movementIDsByName[lookupKey(name)]
     }

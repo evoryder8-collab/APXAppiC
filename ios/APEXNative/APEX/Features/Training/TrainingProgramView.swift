@@ -1929,7 +1929,12 @@ struct WorkoutPlayerView: View {
     private var completionSummary: String {
         if let warmupOnly { return "\(language.text(warmupOnly.title)) · \(clock(warmupOnly.seconds))" }
         let recorded = setInputs.filter { !$0.skipped && ExerciseLogging.isValid($0) }
-        let reps = recorded.compactMap(\.reps).reduce(0, +)
+        // A set recorded per side counts both sides, as every total does.
+        let reps = recorded.reduce(0) { total, set in
+            let movement = MovementTiming.movement(named: set.exerciseName, movementID: set.movementID)
+            let perSide = exercises.first { $0.id == set.exerciseID }?.perSide ?? false
+            return total + StrengthProgress.moved(loggedName: set.exerciseName, movement: movement, perSide: perSide).reps(set.reps ?? 0)
+        }
         if reps > 0 {
             return language.format("%d recorded · %d total reps", recorded.count, reps)
         }

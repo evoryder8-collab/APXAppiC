@@ -40,6 +40,8 @@ enum WorkoutReceipt {
         /// Kept beside loaded volume and never added to it.
         var bodyweightWorkKG: Double?
         var bodyweightReps = 0
+        /// The volume counts both dumbbells or both sides of a set, so it is more than the typed load × reps.
+        var volumeBeyondTyped = false
 
         var hasLoad: Bool { loadedVolumeKG > 0 }
         var volumeMarker: String { partialVolume ? "*" : "" }
@@ -136,7 +138,8 @@ enum WorkoutReceipt {
             movements: names.count,
             partialVolume: recorded.missingVolume,
             bodyweightWorkKG: bodyKG != nil && bodyweightReps > 0 ? bodyweightWork : nil,
-            bodyweightReps: bodyweightReps
+            bodyweightReps: bodyweightReps,
+            volumeBeyondTyped: recorded.volumeBeyondTyped
         )
     }
 

@@ -660,8 +660,14 @@ struct AvatarReport: Transferable {
             }
             func heading() {
                 begin("Most trained exercises", subtitle: language.text("Each completed workout counts once per exercise family."))
-                if rows.contains(where: { $0.totals.missingVolume || $0.totals.missingReps }) {
-                    label("* " + language.text("Incomplete records"), left, y - 8, width, size: 9.5, color: muted)
+                // Load per rep and the totals count every dumbbell and both sides, beyond the loads typed.
+                let notes = [
+                    rows.contains { $0.totals.missingVolume || $0.totals.missingReps } ? "* " + language.text("Incomplete records") : nil,
+                    rows.contains { $0.totals.repsBeyondTyped || $0.totals.volumeBeyondTyped }
+                        ? language.text("Each dumbbell and each side counts.") : nil,
+                ].compactMap { $0 }
+                if !notes.isEmpty {
+                    label(notes.joined(separator: "   ·   "), left, y - 8, width, size: 9.5, color: muted)
                     y += 8
                 }
                 let titles = columns.map { wrapped(language.text($0.title), width: $0.width - 6, size: 9, weight: .bold) }
@@ -856,7 +862,8 @@ struct AvatarReport: Transferable {
         private func metaLine(_ variant: StrengthProgress.ExerciseHistory) -> [String] {
             let totals = [(language.text("Recorded reps"), recordedReps(variant.totals)),
                           (language.text("Lifted volume"), liftedVolume(variant.totals))]
-                .compactMap { key, value in value.map { key + " " + $0 } }
+                // Non-breaking spaces keep a figure on the line of its label and unit; the line breaks between totals.
+                .compactMap { key, value in value.map { (key + " " + $0).replacingOccurrences(of: " ", with: "\u{00A0}") } }
             guard !totals.isEmpty else { return [] }
             let sessions = language.text("Sessions") + " " + String(variant.sessionCount)
             return wrapped(([language.text(report.period.rawValue), sessions] + totals).joined(separator: "   ·   "),
@@ -1453,9 +1460,13 @@ struct AvatarReport: Transferable {
                 if let kg = report.bodyweightBySession[row.sessionID] { return (kg, nil) }
                 return report.laterBodyweightBySession[row.sessionID].map { ($0.kg, $0.date) }
             }
+            // The typed load is one dumbbell's: it is shown as typed, and the body carried every dumbbell.
+            let dumbbells = StrengthProgress.moved(loggedName: variant.name, movement: MovementTiming.movement(named: variant.name, movementID: id),
+                                                   perSide: false).dumbbells
+            func added(_ kg: Double) -> String { (dumbbells > 1 && kg > 0 ? "\(dumbbells) × " : "") + weight(kg) }
             func combined(_ row: StrengthProgress.SessionTotals) -> (kg: Double, text: String)? {
                 guard support != .externalOnly, let kg = row.heaviestSet?.kg, let body = body(row) else { return nil }
-                return (body.kg + kg, printed(units(body.kg) + units(kg)))
+                return (body.kg + kg * Double(dumbbells), printed(units(body.kg) + units(kg) * Double(dumbbells)))
             }
             func entry(_ row: StrengthProgress.SessionTotals) -> LegPanel.Entry {
                 let total = combined(row)
@@ -1466,7 +1477,7 @@ struct AvatarReport: Transferable {
                 let bodyNote = total == nil ? nil : body(row).map { measured in
                     language.text("Bodyweight") + " · " + weight(measured.kg) + (measured.date.map { " · " + language.dateKey($0) } ?? "")
                 }
-                return .init(date: language.dateKey(row.date), load: row.heaviestSet.map { weight($0.kg) } ?? language.text("Not recorded"),
+                return .init(date: language.dateKey(row.date), load: row.heaviestSet.map { added($0.kg) } ?? language.text("Not recorded"),
                              loadKG: row.heaviestSet?.kg, combined: total?.text, bodyNote: bodyNote, estimate: estimate,
                              recordedReps: row.heaviestSet == nil ? row.totals.recordedReps.map { language.format("%d reps", $0) } : nil)
             }
@@ -1474,7 +1485,7 @@ struct AvatarReport: Transferable {
             let peak = StrengthProgress.recordIndex(eligible.compactMap(\.heaviestSet)).map { eligible[$0] }
             let record = peak.flatMap { row in
                 row.heaviestSet.map { set in
-                    LegPanel.Record(added: weight(set.kg), combined: combined(row)?.text,
+                    LegPanel.Record(added: added(set.kg), combined: combined(row)?.text,
                                     performance: (set.reps.map { language.format("%d reps", $0) + " · " } ?? "") + language.dateKey(row.date))
                 }
             }

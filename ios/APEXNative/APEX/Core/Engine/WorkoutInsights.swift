@@ -21,6 +21,8 @@ enum WorkoutInsights {
         let anniversaryYears: Int?
         /// Body weight moved in push-ups, estimated from each day's body weight; beside the volume, never in it.
         var bodyweightWorkKG: Double?
+        /// The reps or the volume count both dumbbells or both sides of a set, beyond the figures typed.
+        var countsBeyondTyped = false
 
         func localizedRange(locale: Locale) -> String {
             let formatter = DateFormatter()
@@ -138,7 +140,8 @@ enum WorkoutInsights {
             partialVolume: recorded.liftedVolumeKG != nil && recorded.missingVolume,
             distanceKM: externalDistanceFacts.isEmpty && loggedDistanceFacts.isEmpty ? nil : distanceFacts,
             anniversaryYears: anniversaryYears(oldestEvidenceDate: oldestEvidenceDate, from: from, to: to),
-            bodyweightWorkKG: bodyweightWork
+            bodyweightWorkKG: bodyweightWork,
+            countsBeyondTyped: recorded.repsBeyondTyped || recorded.volumeBeyondTyped
         )
     }
 

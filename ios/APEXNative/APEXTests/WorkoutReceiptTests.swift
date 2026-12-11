@@ -890,6 +890,35 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertTrue(summary.hasLoad)
     }
 
+    func testTheReceiptAndInsightsCountEveryDumbbellAndEverySide() {
+        let owner = UUID()
+        let workout = self.workout(userID: owner, date: "2026-12-10", dayID: UUID(), completedAt: "2026-12-10T09:00:00.000Z")
+        func set(_ name: String, _ movementID: String, _ kg: Double, _ reps: Int) -> WorkoutLog {
+            WorkoutLog(id: UUID(), userID: owner, sessionID: workout.id, exerciseID: nil, exerciseName: name, setNumber: 1,
+                       weightKG: kg, reps: reps, rir: 2, movementID: movementID, skipped: false, overrideFlag: false,
+                       createdAt: "2026-12-10T08:30:00.000Z")
+        }
+        let squat = set("Barbell Back Squat", "barbell_back_squat", 100, 5)
+        let logs = [set("Flat Dumbbell Press", "dumbbell_bench_press", 20, 10),
+                    set("Bulgarian Split Squat", "bulgarian_split_squat", 15, 10), squat]
+        // 2 × 20 kg × 10 + 2 × 15 kg × 10 a side + 100 kg × 5
+        let receipt = WorkoutReceipt.summarize(logs)
+        XCTAssertEqual(receipt.loadedVolumeKG, 1_500)
+        XCTAssertEqual(receipt.workingSets, 3)
+        XCTAssertTrue(receipt.volumeBeyondTyped)
+        let insights = WorkoutInsights.summarize(ownerID: owner, from: workout.date, to: workout.date, sessions: [workout],
+                                                 logs: logs, importedActivities: [])
+        XCTAssertEqual(insights.volumeKG, 1_500)
+        XCTAssertEqual(insights.reps, 35)
+        XCTAssertTrue(insights.countsBeyondTyped)
+        // A barbell lift moved what was typed, so nothing needs saying.
+        let plain = WorkoutReceipt.summarize([squat])
+        XCTAssertEqual(plain.loadedVolumeKG, 500)
+        XCTAssertFalse(plain.volumeBeyondTyped)
+        XCTAssertFalse(WorkoutInsights.summarize(ownerID: owner, from: workout.date, to: workout.date, sessions: [workout],
+                                                 logs: [squat], importedActivities: []).countsBeyondTyped)
+    }
+
     func testASkippedSetContributesNothing() {
         let summary = WorkoutReceipt.summarize([
             log("Back squat", set: 1, weight: 100, reps: 5),

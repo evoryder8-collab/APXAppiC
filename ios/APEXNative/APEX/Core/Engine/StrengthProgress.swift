@@ -67,27 +67,35 @@ enum StrengthProgress {
         private(set) var volumeKG = 0.0
         private(set) var missingReps = false
         private(set) var missingVolume = false
+        /// A per-side set added both sides to `reps`.
+        private(set) var repsBeyondTyped = false
+        /// A set added more than its typed load × reps to the volume: both dumbbells or both sides.
+        private(set) var volumeBeyondTyped = false
 
         var recordedReps: Int? { reps > 0 ? reps : nil }
         var liftedVolumeKG: Double? { loadedReps > 0 ? volumeKG : nil }
+        /// The load moved per rep, so reps × this is the volume.
         var averageLoadKG: Double? { liftedVolumeKG.map { $0 / Double(loadedReps) } }
 
-        mutating func record(_ log: WorkoutLog, measuresReps: Bool, measuresLoad: Bool) {
+        mutating func record(_ log: WorkoutLog, measuresReps: Bool, measuresLoad: Bool, moved: Moved = Moved()) {
             sets += 1
             guard measuresReps else { return }
-            guard let count = log.reps, count > 0 else {
+            guard let typed = log.reps, typed > 0 else {
                 missingReps = true
                 if measuresLoad { missingVolume = true }
                 return
             }
+            let count = moved.reps(typed)
             reps += count
+            repsBeyondTyped = repsBeyondTyped || count != typed
             guard measuresLoad else { return }
             guard let load = log.weightKG, load.isFinite, load > 0 else {
                 missingVolume = true
                 return
             }
             loadedReps += count
-            volumeKG += load * Double(count)
+            volumeKG += moved.kg(perRep: load) * Double(count)
+            volumeBeyondTyped = volumeBeyondTyped || moved != Moved()
         }
 
         mutating func add(_ other: Self) {
@@ -97,7 +105,27 @@ enum StrengthProgress {
             volumeKG += other.volumeKG
             missingReps = missingReps || other.missingReps
             missingVolume = missingVolume || other.missingVolume
+            repsBeyondTyped = repsBeyondTyped || other.repsBeyondTyped
+            volumeBeyondTyped = volumeBeyondTyped || other.volumeBeyondTyped
         }
+    }
+
+    /// What the body moved in one logged set. The load typed is one dumbbell's and the reps typed are one side's;
+    /// totals count every dumbbell and both sides, while set fields, records and load suggestions keep the typed figures.
+    struct Moved: Equatable, Sendable {
+        var dumbbells = 1
+        var sides = 1
+        func kg(perRep typed: Double) -> Double { typed * Double(dumbbells) }
+        func reps(_ typed: Int) -> Int { typed * sides }
+    }
+
+    /// The one rule every total reads. A movement the catalogue does not know moves what was typed; a name that
+    /// brings other kit (a barbell, a backpack) carries the whole load, so its dumbbell count does not apply.
+    static func moved(loggedName: String, movement: MovementTiming.Movement?, perSide: Bool) -> Moved {
+        let dumbbells = movement.flatMap { movement in
+            equipment(in: loggedName).isSubset(of: ["dumbbell"]) ? ExerciseCatalog.dumbbellsPerRep(movementID: movement.id) : nil
+        }
+        return Moved(dumbbells: dumbbells ?? 1, sides: perSide || movement?.unilateral == true ? 2 : 1)
     }
 
     struct PushUpLoadGuide: Decodable {
@@ -520,6 +548,7 @@ enum StrengthProgress {
     ) -> [ExerciseHistory] {
         let ownedExercises = exercises.filter { $0.userID == ownerID }
         let units = Dictionary(ownedExercises.map { ($0.id, $0.repUnit) }, uniquingKeysWith: { first, _ in first })
+        let perSide = Dictionary(ownedExercises.map { ($0.id, $0.perSide) }, uniquingKeysWith: { first, _ in first })
         let unitsByName = Dictionary(ownedExercises.map {
             ($0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), $0.repUnit)
         }, uniquingKeysWith: { first, next in first == next ? first : "ambiguous" })
@@ -607,7 +636,8 @@ enum StrengthProgress {
                                     family: family)
             }
             groups[key]?.sessions[session.id, default: SessionTotals(session)].totals.record(
-                log, measuresReps: measuresReps, measuresLoad: measuresExternalLoad
+                log, measuresReps: measuresReps, measuresLoad: measuresExternalLoad,
+                moved: Self.moved(loggedName: name, movement: movement, perSide: log.exerciseID.flatMap { perSide[$0] } ?? false)
             )
             if measuresReps, let reps = log.reps, reps > 0, let position = pushPosition, let guide = PushUpLoadGuide.shared,
                log.weightKG?.isFinite ?? true {

@@ -333,7 +333,8 @@ final class StrengthProgressParityTests: XCTestCase {
         XCTAssertEqual(pushUp.totals.recordedReps, 40)
         XCTAssertEqual(pushUp.totals.liftedVolumeKG, 80)
         XCTAssertEqual(pushUp.totals.averageLoadKG, 10)
-        XCTAssertEqual(hip.totals.liftedVolumeKG, (20 + 25 + 70 + 75 + 30 + 26) * 8 as Double)
+        // The B-stance thrust is 8 a side: both sides count.
+        XCTAssertEqual(hip.totals.liftedVolumeKG, (20 + 25 + 70 + 75 + 26) * 8 + 30 * 8 * 2 as Double)
         XCTAssertNil(families.first { $0.name == "Heel Walk" }?.totals.recordedReps)
         XCTAssertTrue(pushUp.variants.allSatisfy { $0.points.isEmpty })
         let combined = try XCTUnwrap(families.first { $0.name == "Cable Curl + Rope Pressdown" })
@@ -486,6 +487,55 @@ final class StrengthProgressParityTests: XCTestCase {
         // The working-leg panel reads the heaviest set, so it has to hold that load too.
         XCTAssertEqual(squat.sessions.map { $0.heaviestSet?.kg }, [20, 25])
         XCTAssertNil(squat.sessions.last?.heaviestSet?.reps)
+    }
+
+    func testTotalsCountEveryDumbbellAndEverySideWhileLoadsStayAsTyped() throws {
+        let day = "2026-11-03"
+        // Two 20 kg dumbbells pressed 10 times moved 400 kg; 20 kg stays the load of each dumbbell.
+        let bench = try loadHistory("Flat Dumbbell Press", "dumbbell_bench_press", [(day, 20, 10)])
+        XCTAssertEqual(bench.totals.liftedVolumeKG, 400)
+        XCTAssertEqual(bench.totals.recordedReps, 10)
+        XCTAssertEqual(bench.totals.averageLoadKG, 40)
+        XCTAssertTrue(bench.totals.volumeBeyondTyped)
+        XCTAssertFalse(bench.totals.repsBeyondTyped)
+        XCTAssertEqual(bench.workingLoads.map(\.kg), [20])
+        XCTAssertEqual(bench.points.map(\.topWeight), [20])
+        XCTAssertEqual(bench.sessions.first?.heaviestSet?.kg, 20)
+        XCTAssertEqual(try loadHistory("Goblet Squat", "goblet_squat", [(day, 20, 10)]).totals.liftedVolumeKG, 200)
+        // 15 kg in each hand, 10 a side: 30 kg moved on each of 20 reps.
+        let split = try loadHistory("Bulgarian Split Squat", "bulgarian_split_squat", [(day, 15, 10)])
+        XCTAssertEqual(split.totals.liftedVolumeKG, 600)
+        XCTAssertEqual(split.totals.recordedReps, 20)
+        XCTAssertTrue(split.totals.repsBeyondTyped)
+        XCTAssertEqual(split.workingLoads.map(\.kg), [15])
+        let row = try loadHistory("One-Arm Dumbbell Row", "one_arm_dumbbell_row", [(day, 20, 10)])
+        XCTAssertEqual(row.totals.liftedVolumeKG, 400)
+        XCTAssertEqual(row.totals.recordedReps, 20)
+        // A barbell and an exercise the catalogue does not know move what was typed.
+        for typed in [try loadHistory("Barbell Back Squat", "barbell_back_squat", [(day, 100, 5)]),
+                      try loadHistory("Garage Press", "", [(day, 100, 5)])] {
+            XCTAssertEqual(typed.totals.liftedVolumeKG, 500)
+            XCTAssertEqual(typed.totals.recordedReps, 5)
+            XCTAssertFalse(typed.totals.volumeBeyondTyped || typed.totals.repsBeyondTyped)
+        }
+        // A backpack is the whole load: only the two sides count twice.
+        let backpack = try loadHistory("Reverse Lunge (backpack)", "reverse_lunge", [(day, 10, 10)])
+        XCTAssertEqual(backpack.totals.liftedVolumeKG, 200)
+        XCTAssertEqual(backpack.totals.recordedReps, 20)
+    }
+
+    func testTheTrainingProfileClassifiesByTheRepsTyped() {
+        let owner = UUID()
+        let session = WorkoutSession(id: UUID(), userID: owner, date: "2026-11-03", programDayID: UUID(), isLite: false,
+                                     isDeload: false, isEventRecovery: false, completed: true, qualityScore: 1,
+                                     startedAt: nil, completedAt: nil, notes: "")
+        var data = DashboardData()
+        data.workoutSessions = [session]
+        data.workoutLogs = [WorkoutLog(id: UUID(), userID: owner, sessionID: session.id, exerciseID: nil,
+                                       exerciseName: "Bulgarian Split Squat", setNumber: 1, weightKG: 15, reps: 10, rir: 2,
+                                       movementID: "bulgarian_split_squat", skipped: false, overrideFlag: false, createdAt: "")]
+        // Ten a side is a set of ten for the rep range, although the totals count twenty.
+        XCTAssertEqual(TrainingProfile90.summarize(ownerID: owner, data: data, through: session.date).recentMedianReps, 10)
     }
 
     func testFirstLatestBestAndChangeComeFromOneSeriesThatCountsAnExplicitZero() throws {

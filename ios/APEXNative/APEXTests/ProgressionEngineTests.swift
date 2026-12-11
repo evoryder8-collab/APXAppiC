@@ -105,6 +105,20 @@ final class ProgressionEngineTests: XCTestCase {
         XCTAssertEqual(recommendation.previous?.weight, 60)
     }
 
+    func testADumbbellPressSuggestsTheNextLoadOfOneDumbbell() {
+        var move = exercise()
+        move.name = "Flat Dumbbell Press"
+        move.movementID = "dumbbell_bench_press"
+        let history = data(move, sets: [
+            (date: "2026-01-05", weight: 20, reps: 12, rir: 2),
+            (date: "2026-01-05", weight: 20, reps: 12, rir: 2),
+        ])
+        // The totals count both dumbbells; the suggestion stays with the 20 kg typed for one.
+        let recommendation = ProgressionEngine.recommend(history, exercise: move)
+        XCTAssertEqual(recommendation.weight, 22.5)
+        XCTAssertEqual(recommendation.previous?.weight, 20)
+    }
+
     func testMissingReserveDoesNotEarnTheIncrement() {
         let move = exercise()
         let history = data(move, sets: [

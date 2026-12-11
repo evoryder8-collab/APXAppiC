@@ -350,7 +350,9 @@ final class ExportReportTests: XCTestCase {
         XCTAssertTrue(charts.contains(language.format("%d reps", 10) + " × 18 kg"))
         XCTAssertTrue(charts.contains(language.text("Working leg")))
         XCTAssertTrue(charts.contains(language.text("Front foot · estimated")))
-        XCTAssertTrue(charts.contains("≈ 66 kg"))
+        // The front foot carries about 84% of the body and both 18 kg dumbbells: 0.8436 × (60 + 36).
+        XCTAssertTrue(charts.contains("≈ 81 kg"))
+        XCTAssertTrue(charts.contains("2 × 18 kg") && charts.contains("96 kg"), charts)
         XCTAssertTrue(charts.contains(language.text("Body + load")))
         XCTAssertTrue(charts.contains(language.text("Added weight")))
         XCTAssertTrue(charts.contains(language.text("Before").uppercased(with: language.language.locale)))
@@ -360,9 +362,13 @@ final class ExportReportTests: XCTestCase {
         XCTAssertTrue(charts.contains(language.text("Bodyweight only")))
         XCTAssertFalse(charts.contains(language.text("Added weight not recorded")))
         XCTAssertFalse(charts.contains(language.text("Dumbbell Curl")))
-        for (reps, kg) in [(18, 292), (30, 332)] {
-            XCTAssertTrue(charts.contains(language.text("Recorded reps") + " " + String(reps)))
-            XCTAssertTrue(charts.contains(language.text("Lifted volume") + " " + String(kg) + " kg"))
+        // Both are per side with a dumbbell in each hand: 2 × (14 × 8 + 18 × 10) × 2 and 2 × (10 × 14 + 12 × 16) × 2.
+        // Each total keeps its label, figure and unit on one line.
+        let lines = charts.components(separatedBy: .newlines).map { $0.replacingOccurrences(of: "\u{00A0}", with: " ") }
+        for (reps, kg) in [(36, 1_168.0), (60, 1_328.0)] {
+            XCTAssertTrue(lines.contains { $0.contains(language.text("Recorded reps") + " " + String(reps)) })
+            XCTAssertTrue(lines.contains { $0.contains(language.text("Lifted volume") + " "
+                + LiftedMassComparison.formattedMass(kg, locale: language.language.locale)) }, charts)
         }
         let rankings = try XCTUnwrap(pages.first { $0.contains(language.text("Most trained exercises")) })
         XCTAssertTrue(rankings.contains(language.text("Most trained exercises")))
@@ -371,11 +377,13 @@ final class ExportReportTests: XCTestCase {
         for section in ["Reps per session", "Recorded volume per session", "Avatar scores"] {
             XCTAssertFalse(pages.contains { $0.contains(language.text(section)) })
         }
-        XCTAssertTrue(summary.contains("708 kg"))
+        // The legs above and three sets of 3.5 kg curls with a dumbbell in each hand.
+        let lifted = 1_168.0 + 1_328 + 2 * 3.5 * 8 * 3
+        XCTAssertTrue(summary.contains(LiftedMassComparison.formattedMass(lifted, locale: language.language.locale)), summary)
         XCTAssertTrue(summary.split(whereSeparator: { $0.isWhitespace }).contains("10"))
-        XCTAssertTrue(summary.split(whereSeparator: { $0.isWhitespace }).contains("117"))
+        XCTAssertTrue(summary.split(whereSeparator: { $0.isWhitespace }).contains("165"))
         let summaryText = summary.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        let mass = try XCTUnwrap(LiftedMassComparison.caption(kilograms: 708))
+        let mass = try XCTUnwrap(LiftedMassComparison.caption(kilograms: lifted))
         XCTAssertTrue(summaryText.contains(mass.caption))
         XCTAssertNotNil(mass.artworkURL)
         let summaryIndex = try XCTUnwrap(pages.firstIndex(of: summary))
@@ -397,7 +405,7 @@ final class ExportReportTests: XCTestCase {
         }, nil)
         XCTAssertTrue(hasImage, "The summary page must embed the selected object illustration.")
         XCTAssertTrue(summaryText.contains(try XCTUnwrap(mass.fact)))
-        let hero = try XCTUnwrap(LiftedMassComparison.heroCaption(kilograms: 708))
+        let hero = try XCTUnwrap(LiftedMassComparison.heroCaption(kilograms: lifted))
         XCTAssertTrue(summaryText.contains(hero.caption))
         let linkURLs = (0..<document.pageCount).compactMap { document.page(at: $0) }.flatMap(\.annotations).compactMap { ($0.action as? PDFActionURL)?.url }
         XCTAssertTrue(linkURLs.contains(mass.source))
@@ -667,7 +675,8 @@ final class ExportReportTests: XCTestCase {
         XCTAssertEqual(history.count, 1)
         XCTAssertEqual(exercise.sessions.map { $0.heaviestSet?.kg }, [nil, 8, 36])
         XCTAssertEqual(exercise.points.map(\.topWeight), [8, 36])
-        XCTAssertEqual(exercise.totals.recordedReps, 80)
+        // Ten a side on each of eight sets: both sides count.
+        XCTAssertEqual(exercise.totals.recordedReps, 160)
         let report = AvatarReport.scoped(ownerID: user, data: fixture, partialScores: [:], period: .allTime,
                                         dates: "2026-08-07"..."2026-11-06", today: "2026-11-08")
         let pdf = report.pdfData()
@@ -718,13 +727,14 @@ final class ExportReportTests: XCTestCase {
         })
         let text = try XCTUnwrap(page.string)
         XCTAssertTrue(text.contains("Best working load") && text.contains("8 reps × 24 kg"))
-        XCTAssertTrue(text.contains("≈ 62 kg"))
-        XCTAssertTrue(text.contains("73 kg"))
+        // 18 kg in each hand on a 55 kg body: 91 kg, and the front foot carries about 84% of it.
+        XCTAssertTrue(text.contains("≈ 77 kg"))
+        XCTAssertTrue(text.contains("2 × 18 kg") && text.contains("91 kg"))
         XCTAssertTrue(text.contains("0 kg"))
         XCTAssertTrue(text.contains("BEFORE") && text.contains(language.dateKey("2026-02-01")))
         XCTAssertTrue(text.contains("AFTER") && text.contains(language.dateKey("2026-03-31")))
         // The record is the heaviest working load; a heavier bodyweight on another day cannot set it.
-        XCTAssertTrue(text.contains("PERSONAL RECORD") && text.contains("24 kg") && text.contains("69 kg"))
+        XCTAssertTrue(text.contains("PERSONAL RECORD") && text.contains("2 × 24 kg") && text.contains("93 kg"))
         XCTAssertTrue(text.contains("8 reps · " + language.dateKey("2026-03-10")))
         XCTAssertTrue(try XCTUnwrap(document.string).contains("Joined FITR MAX"))
         XCTAssertFalse(text.contains("200 kg"))
@@ -733,10 +743,12 @@ final class ExportReportTests: XCTestCase {
             let mark = try XCTUnwrap(document.findString(label, withOptions: .literal).first { $0.pages.first == cover }, label)
             return mark.bounds(for: cover).midY
         }
-        let hero = try XCTUnwrap(LiftedMassComparison.heroCaption(kilograms: 752))
+        // Five sets of 8 a side with a dumbbell in each hand: 2 × (12 + 24 + 20 + 20 + 18) × 16.
+        let hero = try XCTUnwrap(LiftedMassComparison.heroCaption(kilograms: 3_008))
+        let object = try XCTUnwrap(LiftedMassComparison.caption(kilograms: 3_008)).caption
         XCTAssertGreaterThan(try coverY("Strength athlete"), try coverY("Training totals"))
-        XCTAssertGreaterThan(try coverY("Training totals"), try coverY("Around 4x Treadmills"))
-        XCTAssertGreaterThan(try coverY("Around 4x Treadmills"), try coverY(hero.caption))
+        XCTAssertGreaterThan(try coverY("Training totals"), try coverY(object))
+        XCTAssertGreaterThan(try coverY(object), try coverY(hero.caption))
         XCTAssertGreaterThan(try coverY("Strength athlete"), try coverY("Classified workouts"))
         XCTAssertGreaterThan(try coverY("Classified workouts"), try coverY("Training totals"))
         let copy = try XCTUnwrap(document.string)
@@ -989,12 +1001,13 @@ final class ExportReportTests: XCTestCase {
         XCTAssertEqual(StrengthProgress.withoutReplays([replay, original]).map(\.id), [original.id])
         let history = StrengthProgress.exerciseHistory(ownerID: user, sessions: fixture.workoutSessions, logs: logs)
         XCTAssertEqual(history.first?.sessionCount, 1)
-        XCTAssertEqual(history.first?.totals.liftedVolumeKG, 1_080)
+        // Three sets of 36 kg, ten a side.
+        XCTAssertEqual(history.first?.totals.liftedVolumeKG, 2_160)
         let insight = WorkoutInsights.summarize(ownerID: user, from: "2026-10-30", to: "2026-10-30", sessions: fixture.workoutSessions,
                                                 logs: logs, importedActivities: [])
         XCTAssertEqual(insight.workouts, 1)
         XCTAssertEqual(insight.sets, 3)
-        XCTAssertEqual(insight.volumeKG, 1_080)
+        XCTAssertEqual(insight.volumeKG, 2_160)
         XCTAssertEqual(WorkoutReceipt.history(sessions: fixture.workoutSessions, days: [], date: "2026-10-30", ownerID: user).count, 1)
         XCTAssertEqual(TrainingProfile90.summarize(ownerID: user, data: fixture, from: "2026-10-30", through: "2026-10-30").classifiedWorkouts, 1)
     }
@@ -1028,13 +1041,36 @@ final class ExportReportTests: XCTestCase {
                     set(day, "Dumbbell Romanian Deadlift", nil, 12, movement: "dumbbell_romanian_deadlift"),
                     set(day, "Weighted or Feet-Elevated Push-Up", 0, 15, movement: "weighted_push_up")]
         let receipt = WorkoutReceipt.summarize(logs)
-        XCTAssertEqual(receipt.loadedVolumeKG, 360, "Band resistance is not lifted mass and 0 kg adds nothing")
+        XCTAssertEqual(receipt.loadedVolumeKG, 720, "Band resistance is not lifted mass and 0 kg adds nothing; the thrust is 10 a side")
         XCTAssertTrue(receipt.partialVolume, "A blank load on a weighted lift makes the total a lower bound")
         let insight = WorkoutInsights.summarize(ownerID: user, from: day.date, to: day.date, sessions: [day], logs: logs, importedActivities: [])
-        XCTAssertEqual(insight.volumeKG, 360)
+        XCTAssertEqual(insight.volumeKG, 720)
         XCTAssertTrue(insight.partialVolume)
         let blankOnly = WorkoutReceipt.summarize([set(day, "B-Stance or Single-Leg Hip Thrust", nil, 10)])
         XCTAssertTrue(blankOnly.volumeUnknown)
+    }
+
+    @MainActor
+    func testThePDFCountsBothDumbbellsAndTheExportKeepsTheTypedSet() throws {
+        let language = LanguageState.shared
+        let previous = language.language
+        language.language = .english
+        defer { language.language = previous }
+        let press = WorkoutLog(id: UUID(), userID: user, sessionID: sessionID, exerciseID: nil, exerciseName: "Flat Dumbbell Press",
+                               setNumber: 1, weightKG: 20, reps: 10, rir: 2, movementID: "dumbbell_bench_press",
+                               skipped: false, overrideFlag: false, createdAt: "2026-01-05T10:00:00Z")
+        let fixture = data(logs: [press])
+        let pdf = AvatarReport.scoped(ownerID: user, data: fixture, partialScores: [:], period: .allTime,
+                                     dates: "2026-01-05"..."2026-01-05", today: "2026-01-05").pdfData()
+        let document = try XCTUnwrap(PDFDocument(data: pdf))
+        let pages = (0..<document.pageCount).compactMap { document.page(at: $0)?.string }
+        XCTAssertTrue(try XCTUnwrap(pages.first).contains("400 kg"), "two 20 kg dumbbells pressed 10 times")
+        let rankings = try XCTUnwrap(pages.first { $0.contains(language.text("Most trained exercises")) })
+        XCTAssertTrue(rankings.contains("400 kg") && rankings.contains("40 kg"), rankings)
+        XCTAssertTrue(rankings.contains(language.text("Each dumbbell and each side counts.")), rankings)
+        // The export lists the set as it was typed: the load of one dumbbell.
+        let markdown = ExportReport.build(fixture, slug: "main", from: "2026-01-01", to: "2026-01-31")
+        XCTAssertTrue(markdown.contains("  - Set 1: 20 kg, 10 reps, RIR 2"), markdown)
     }
 
     func testBlankLoadsStayUnknownExceptOnBodyweightMovements() {
@@ -1213,7 +1249,7 @@ final class ExportReportTests: XCTestCase {
     func testInPoundsAChangeAndASumAreTheFiguresPrintedBesideThem() throws {
         let first = session("2026-11-03"), second = session("2026-11-10")
         // 21 kg prints 46 lb and 23 kg prints 51 lb, so the change is 5 lb although 2 kg alone rounds to 4.
-        // A 70.5 kg body prints 155 lb, so body + 46 lb is 201 lb although 91.5 kg alone rounds to 202.
+        // A 70.5 kg body prints 155 lb.
         let logs = [set(first, "Bulgarian Split Squat", 21, 8, movement: "bulgarian_split_squat"),
                     set(second, "Bulgarian Split Squat", 23, 8, movement: "bulgarian_split_squat")]
         let report = AvatarReport(ownerID: user, displayName: "Sample", snapshots: [], partialScores: [:],
@@ -1223,8 +1259,9 @@ final class ExportReportTests: XCTestCase {
         XCTAssertTrue(text.contains("46 lb") && text.contains("51 lb") && text.contains("155 lb"), text)
         XCTAssertTrue(text.contains("+5 lb"), text)
         XCTAssertFalse(text.contains("+4 lb"), text)
-        XCTAssertTrue(text.contains("201 lb"), text)
-        XCTAssertFalse(text.contains("202 lb"), text)
+        // Body + both dumbbells: 155 + 2 × 46 = 247 lb, although 112.5 kg alone rounds to 248.
+        XCTAssertTrue(text.contains("2 × 46 lb") && text.contains("247 lb"), text)
+        XCTAssertFalse(text.contains("248 lb"), text)
     }
 
     // MARK: Markdown export

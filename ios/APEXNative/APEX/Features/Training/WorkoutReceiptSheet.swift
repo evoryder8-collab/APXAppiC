@@ -244,6 +244,13 @@ struct WorkoutReceiptSheet: View {
                     .font(APEXFont.body(10))
                     .foregroundStyle(APEXColor.secondaryInk)
             }
+            // The sets below show one dumbbell and one side, so a volume beyond their product says why.
+            if summary.volumeBeyondTyped {
+                Text(language.text("Each dumbbell and each side counts."))
+                    .font(APEXFont.body(10))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .accessibilityIdentifier("workout-receipt-moved-note")
+            }
             // Push-ups carry no added weight, so their work is shown beside the loaded volume and never inside it.
             if let work = summary.bodyweightWorkKG {
                 VStack(alignment: .leading, spacing: 4) {
@@ -1069,6 +1076,17 @@ struct CompletedWorkoutHistoryCards: View {
                 }
                 .padding(.horizontal, 15)
                 .padding(.top, 12)
+
+                // As on the receipt, the sets below show one dumbbell and one side.
+                if summary.volumeBeyondTyped {
+                    Text(language.text("Each dumbbell and each side counts."))
+                        .font(APEXFont.body(10))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 15)
+                        .padding(.top, 6)
+                        .accessibilityIdentifier("completed-workout-moved-note")
+                }
 
                 if let linkedWearable = item.linkedWearable {
                     linkedWearableEvidence(linkedWearable)

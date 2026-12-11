@@ -215,6 +215,13 @@ struct WorkoutInsightsCard: View {
                     .foregroundStyle(APEXColor.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
 
+                if summary.countsBeyondTyped {
+                    Text(language.text("Each dumbbell and each side counts."))
+                        .font(APEXFont.body(10, weight: .semibold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 if let errorMessage {
                     Text(errorMessage)
                         .font(APEXFont.body(11, weight: .semibold))
