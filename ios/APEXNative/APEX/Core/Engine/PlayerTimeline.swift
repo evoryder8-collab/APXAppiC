@@ -76,14 +76,17 @@ enum PlayerTimeline {
     }
 
     /// A lunge steps out and comes back, so the legs can swap every rep: left 1,
-    /// right 1, left 2. A split squat or a step-up holds its stance until the
-    /// side is done, and kit that has to be carried across rules it out too.
+    /// right 1, left 2, whether the hands hold two dumbbells or a bar sits in the
+    /// rack. A split squat or a step-up holds its stance until the side is done,
+    /// and kit fixed to one side, a landmine or one racked kettlebell, keeps it too.
     static func canAlternateSides(_ exercise: Exercise) -> Bool {
         guard usesSides(exercise), usesAutomaticCadence(for: exercise) else { return false }
         let movement = MovementTiming.movement(named: exercise.name, movementID: exercise.movementID)
-        guard movement?.repositioning != true, movement?.countsReps != false else { return false }
+        guard movement?.countsReps != false, !oneSidedLunges.contains(movement?.id ?? "") else { return false }
         return [movement?.id, exercise.name].contains { $0?.localizedCaseInsensitiveContains("lunge") == true }
     }
+
+    private static let oneSidedLunges: Set = ["landmine_reverse_lunge", "landmine_lateral_lunge", "kettlebell_reverse_lunge_to_press"]
 
     /// The rep a paced set is on after `elapsed` seconds of movement, or nil
     /// before the first one. With alternating legs every lunge is counted, so

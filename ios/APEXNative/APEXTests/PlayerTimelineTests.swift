@@ -29,10 +29,14 @@ final class PlayerTimelineTests: XCTestCase {
     }
 
     func testLungesSwapLegsEveryRepWhileSplitSquatsKeepOneLegAtATime() {
-        for name in ["Reverse Lunge", "Forward Lunge", "Walking Lunge", "Reverse Lunge (backpack)", "Supported Reverse Lunge"] {
+        // Two dumbbells in the hands or a bar in the front rack go with the body, so the legs can swap without putting anything down.
+        for name in ["Reverse Lunge", "Forward Lunge", "Walking Lunge", "Reverse Lunge (backpack)", "Supported Reverse Lunge",
+                     "Front Rack Lunge"] {
             XCTAssertTrue(PlayerTimeline.canAlternateSides(exercise(name, perSide: true)), name)
         }
-        for name in ["Bulgarian Split Squat", "Split Squat", "Step-Up", "Landmine Reverse Lunge", "Single-Arm Dumbbell Row"] {
+        // A fixed stance, a landmine or one kettlebell racked on one side keeps the leg until the side is done.
+        for name in ["Bulgarian Split Squat", "Split Squat", "Step-Up", "Landmine Reverse Lunge", "Landmine Lateral Lunge",
+                     "Kettlebell Reverse Lunge to Press", "Single-Arm Dumbbell Row"] {
             XCTAssertFalse(PlayerTimeline.canAlternateSides(exercise(name, perSide: true)), name)
         }
         XCTAssertFalse(
