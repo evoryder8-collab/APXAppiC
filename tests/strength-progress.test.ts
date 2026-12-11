@@ -443,7 +443,7 @@ test('a replayed receipt counts once in Insights, the profile, the report and th
   const { trainingProfile } = await import('../src/lib/trainingProfile.ts')
   const { completedWorkoutHistoryForDate, finishedWorkoutHistoryForDate } = await import('../src/lib/completedWorkoutHistory.ts')
   const { reportExerciseRecords } = await import('../src/lib/avatarReport.ts')
-  const { progressStrengthComparison } = await import('../src/lib/progressComparison.ts')
+  const { progressJourney } = await import('../src/lib/progressComparison.ts')
   const original = receipt('original', '2026-10-30', '2026-10-30T20:05:22.981Z', '2026-10-30T21:30:00Z')
   const replay = receipt('replay', '2026-10-30', '2026-10-30T20:05:22.981Z', '2026-10-31T20:27:35Z')
   const data: AppData = { ...EMPTY_DATA, profile: seedProfile('u'), workout_sessions: [original, replay],
@@ -466,10 +466,8 @@ test('a replayed receipt counts once in Insights, the profile, the report and th
     .map((item) => item.id), ['original'], 'A recording joined to the replay is not listed as a second workout.')
   assert.equal(trainingProfile(data, [], '2026-10-30', '2026-10-30').workouts, 1)
   assert.equal(reportExerciseRecords(data, { from: '2026-10-30', to: '2026-10-30' }).values().next().value?.sets.length, 3)
-  assert.equal(progressStrengthComparison(data, '2026-10-30', '2026-10-30').loadedSets, 3)
-  const poster = readFileSync(new URL('../src/pages/VisualProgress.tsx', import.meta.url), 'utf8')
-  assert.match(poster, /finishedWorkouts\(/, 'The photo poster counts finished workouts by the shared rule.')
-  assert.doesNotMatch(poster, /session\.completed &&/)
+  const journey = progressJourney({ data, ownerId: 'u', through: '2026-10-30' })
+  assert.deepEqual([journey.workouts, journey.sets, journey.movedKg], [1, 3, 2_160], 'The photo totals and the poster read the workout once.')
 })
 
 test('every workout count reads one person\'s finished workouts with a replay counted once', () => {
@@ -482,26 +480,6 @@ test('every workout count reads one person\'s finished workouts with a replay co
   // Without a start there is no instant to replay, and another programme day is another workout.
   assert.equal(withoutReplays([receipt('a', '2026-08-29', null, null), receipt('b', '2026-08-29', null, null)]).length, 2)
   assert.equal(withoutReplays([done, { ...replay, program_day_id: 'other-day' }]).length, 2)
-})
-
-test('a replayed workout is compared once between two photos', async () => {
-  const { workoutInsights } = await import('../src/lib/workoutInsights.ts')
-  const { progressStrengthComparison } = await import('../src/lib/progressComparison.ts')
-  const squat = (id: string, sessionId: string, weight: number) => ({ id, user_id: 'u', session_id: sessionId, exercise_id: null,
-    exercise_name: 'Squat', set_no: 1, weight_kg: weight, reps: 10, rir: null, skipped: false, override_flag: false, created_at: '' })
-  const first = receipt('first', '2026-08-01', '2026-08-01T10:00:00Z', '2026-08-01T11:00:00Z', { program_day_id: 'photo-day' })
-  const second = receipt('second', '2026-08-29', '2026-08-29T10:00:00Z', '2026-08-29T11:00:00Z', { program_day_id: 'photo-day' })
-  // An older client replayed the finished draft: the same performance again under a new id.
-  const replay = receipt('replay', '2026-08-29', '2026-08-29T10:00:00Z', '2026-08-29T11:05:00Z', { program_day_id: 'photo-day' })
-  const someoneElse = receipt('else', '2026-08-15', '2026-08-15T10:00:00Z', '2026-08-15T11:00:00Z', { user_id: 'someone-else' })
-  const data: AppData = { ...EMPTY_DATA, profile: seedProfile('u'), workout_sessions: [first, second, replay, someoneElse],
-    workout_logs: [squat('l1', 'first', 50), squat('l2', 'second', 60), squat('l3', 'replay', 60), { ...squat('l4', 'else', 200), user_id: 'someone-else' }] }
-  const shared = workoutInsights({ ownerID: 'u', from: '2026-08-01', to: '2026-08-29', sessions: data.workout_sessions,
-    logs: data.workout_logs, importedActivities: [] })
-  assert.equal(shared.workouts, 2)
-  const strength = progressStrengthComparison(data, '2026-08-01', '2026-08-29')
-  assert.equal(strength.loadedSets, shared.sets, 'The comparison counts the sets Insights counts.')
-  assert.equal(strength.averageLoadDeltaKg, 10)
 })
 
 test('a day with no recorded load is not a zero kilogram day', () => {

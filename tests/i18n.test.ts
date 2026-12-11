@@ -23,6 +23,8 @@ test('critical app surfaces have complete Romanian and Thai copy', () => {
     'What your body needs',
     'Include stats',
     'No FITR MAX stats for this date',
+    'Totals on photos',
+    'Weight lifted, distance, sets, reps, water and strength gained up to each photo',
     'Interface mode',
     'Today’s checklist',
     'FITR MAX Body Index',

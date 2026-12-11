@@ -26,9 +26,13 @@ import {
   zoomComparisonView,
   type ProgressPhoto,
 } from '../src/lib/progressPhoto.ts'
-import type { RpgSnapshot } from '../src/lib/types.ts'
-import { progressPosterContent, progressStrengthComparison, resolveProgressExportMode } from '../src/lib/progressComparison.ts'
-import { buildSeedData } from '../src/data/seed.ts'
+import { EMPTY_DATA, type AppData, type DailyLog, type ImportedActivity, type RpgSnapshot, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
+import {
+  EMPTY_JOURNEY, journeyBetween, journeyFigures, journeyStrength, progressJourney, progressPosterContent, resolveProgressExportMode,
+  type JourneyFigure, type ProgressJourney,
+} from '../src/lib/progressComparison.ts'
+import { buildExerciseFamilies, recordIndex, workingLoads } from '../src/lib/strengthProgress.ts'
+import { importedActivityId } from '../src/lib/ids.ts'
 import { openPrivateDb, resetPrivateDbConnection } from '../src/lib/privateDb.ts'
 import { releaseProgressCamera } from '../src/lib/mediaCapture.ts'
 
@@ -117,29 +121,202 @@ test('comparison export mode defaults safely and keeps minimal cards free of sta
   assert.deepEqual(progressPosterContent('detailed'), {
     stats: true, athlete: true, pose: true, privateFooter: true,
   })
+  assert.equal(progressPosterContent('detailed', false).stats, false, 'Totals on photos switched off leaves them off the card too.')
 })
 
-test('comparison strength uses matched movements instead of letting extra sets dominate', () => {
-  const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-  const data = buildSeedData(userId, 'constantine')
-  data.workout_sessions = [
-    { id: 'before', user_id: userId, date: '2026-06-02', program_day_id: 'p1', is_lite: false, is_deload: false, is_event_recovery: false, completed: true, quality_score: 1, started_at: '2026-06-02T08:00:00Z', completed_at: '2026-06-02T09:00:00Z', notes: '' },
-    { id: 'after', user_id: userId, date: '2026-06-28', program_day_id: 'p1', is_lite: false, is_deload: false, is_event_recovery: false, completed: true, quality_score: 1, started_at: '2026-06-28T08:00:00Z', completed_at: '2026-06-28T09:00:00Z', notes: '' },
-  ]
-  const log = (id: string, sessionId: string, exerciseName: string, setNo: number, weight: number) => ({
-    id, user_id: userId, session_id: sessionId, exercise_id: null, exercise_name: exerciseName,
-    set_no: setNo, weight_kg: weight, reps: 8, rir: 2, skipped: false, override_flag: false,
-    created_at: `${sessionId === 'before' ? '2026-06-02' : '2026-06-28'}T09:00:00Z`,
-  })
-  data.workout_logs = [
-    log('a1', 'before', 'Squat', 1, 80), log('a2', 'before', 'Squat', 2, 80), log('a3', 'after', 'Squat', 1, 90),
-    log('b1', 'before', 'Bench press', 1, 60), log('b2', 'after', 'Bench press', 1, 64), log('b3', 'after', 'Bench press', 2, 64), log('b4', 'after', 'Bench press', 3, 64),
-  ]
-  assert.deepEqual(progressStrengthComparison(data, '2026-06-01', '2026-06-30'), {
-    averageLoadDeltaKg: 7,
-    matchedExercises: 2,
-    loadedSets: 7,
-  })
+// What it took to get to a photo: the iPhone's ProgressDepthTests cases, with their inputs and expected values.
+const journeyOwner = '5a5a5a5a-0000-4000-8000-00000000a001'
+let journeyIds = 0
+const journeyId = () => `00000000-0000-4000-8000-${String(++journeyIds).padStart(12, '0')}`
+
+function journeyReceipt(date: string, finished = 'T11:00:00Z', programDay = journeyId()): WorkoutSession {
+  return { id: journeyId(), user_id: journeyOwner, date, program_day_id: programDay, is_lite: false, is_deload: false,
+    is_event_recovery: false, completed: true, quality_score: 1, started_at: `${date}T10:00:00Z`, completed_at: date + finished, notes: '' }
+}
+
+function journeySet(session: WorkoutSession, name: string, kg: number | null, reps: number | null, extra: Partial<WorkoutLog> = {}): WorkoutLog {
+  return { id: journeyId(), user_id: journeyOwner, session_id: session.id, exercise_id: null, exercise_name: name, set_no: 1,
+    weight_kg: kg, reps, rir: null, skipped: false, override_flag: false, created_at: `${session.date}T10:15:00Z`, ...extra }
+}
+
+function journeyWater(date: string, litres: number): DailyLog {
+  return { id: journeyId(), user_id: journeyOwner, date, kcal: null, protein_g: null, fat_g: null, carbs_g: null, water_l: litres,
+    estimated_tdee: null, computed_pal: null, activity_mode: 'quick', weight_kg: null }
+}
+
+/** Squat 60 → 100 → 80, bench 40 → 65, row 30 → 50, and a deadlift done once. */
+function journeyData(): AppData {
+  const first = journeyReceipt('2026-09-01'), second = journeyReceipt('2026-09-15'), third = journeyReceipt('2026-09-29')
+  return {
+    ...EMPTY_DATA,
+    workout_sessions: [first, second, third],
+    workout_logs: [
+      journeySet(first, 'Squat', 60, 5), journeySet(first, 'Bench press', 40, 5), journeySet(first, 'Barbell row', 30, 8),
+      journeySet(second, 'Squat', 100, 5), journeySet(second, 'Bench press', 65, 5),
+      journeySet(second, 'Barbell row', 50, 8), journeySet(second, 'Deadlift', 120, 5),
+      journeySet(third, 'Squat', 80, 5),
+    ],
+    daily_logs: [journeyWater('2026-09-01', 2.5), journeyWater('2026-09-20', 3)],
+    hydration_events: [{
+      id: journeyId(), user_id: journeyOwner, client_idempotency_key: 'iphone:journey-1', local_date: '2026-09-15',
+      occurred_at: '2026-09-15T08:00:00Z', amount_ml: 500, kind: 'water', palette_token: 'aqua', icon_token: 'drop.fill',
+      source: 'iphone', healthkit_sample_id: null, created_at: '2026-09-15T08:00:00Z', updated_at: '2026-09-15T08:00:00Z',
+    }],
+  }
+}
+
+const journeyThrough = (data: AppData, through: string, joined?: string | null) =>
+  progressJourney({ data, ownerId: journeyOwner, through, joined })
+
+test('totals up to a photo leave out work logged after it', () => {
+  const data = journeyData()
+  const early = journeyThrough(data, '2026-09-14')
+  assert.equal(early.movedKg, 60 * 5 + 40 * 5 + 30 * 8, 'only the first workout was done by then')
+  assert.equal(early.sets, 3)
+  assert.equal(early.reps, 18)
+  assert.equal(early.waterMl, 2_500)
+  assert.equal(journeyStrength(early).addedKg, 0)
+
+  const late = journeyThrough(data, '2026-09-29')
+  assert.equal(late.movedKg, 740 + 500 + 325 + 400 + 600 + 400)
+  assert.equal(late.sets, 8)
+  assert.equal(late.waterMl, 2_500 + 500 + 3_000)
+
+  assert.deepEqual(progressJourney({ data, ownerId: 'bbbbbbbb-0000-4000-8000-000000000002', through: '2026-09-29' }), EMPTY_JOURNEY,
+    'another person\'s work is never theirs')
+})
+
+test('a replayed workout counts once and a skipped set not at all', () => {
+  const day = journeyId()
+  const done = journeyReceipt('2026-09-01', 'T11:00:00Z', day)
+  // An older client replayed the finished draft: the same performance again under a new id.
+  const replay = journeyReceipt('2026-09-01', 'T11:05:00Z', day)
+  const data: AppData = { ...EMPTY_DATA, workout_sessions: [done, replay], workout_logs: [
+    journeySet(done, 'Squat', 60, 5), journeySet(done, 'Squat', 60, 5, { skipped: true }), journeySet(replay, 'Squat', 60, 5),
+  ] }
+  const journey = journeyThrough(data, '2026-09-01')
+  assert.equal(journey.movedKg, 300)
+  assert.equal(journey.sets, 1)
+  assert.equal(journey.reps, 5)
+})
+
+test('a run the Watch also recorded adds its distance once', () => {
+  const run = { id: 'run-journey', user_id: journeyOwner, client_idempotency_key: 'run-journey', local_date: '2026-09-11',
+    started_at: '2026-09-11T12:00:00Z', ended_at: '2026-09-11T12:40:00Z', status: 'completed' as const, metrics: { distance_m: 5_000 } }
+  const data: AppData = { ...EMPTY_DATA, imported_activities: [
+    { id: importedActivityId(run.local_date, journeyOwner, `orbit:${run.id}`), user_id: journeyOwner, date: run.local_date,
+      kind: 'endurance', activity: 'APEX Orbit: easy run', duration_min: 40, source: 'APEX Orbit' },
+    { id: journeyId(), user_id: journeyOwner, date: run.local_date, kind: 'endurance', activity: 'Running', duration_min: 40,
+      source: 'Apple Watch', healthkit_workout_id: journeyId(), started_at: '2026-09-11T12:00:30Z', ended_at: '2026-09-11T12:40:00Z',
+      workout_name_key: 'health.workout.outdoor_run', distance_km: 5, source_bundle_id: 'com.apple.health' },
+  ] }
+  const distance = (through: string) => progressJourney({ data, ownerId: journeyOwner, through, runs: [run] }).distanceKm
+  assert.ok(Math.abs(distance('2026-09-30') - 5) < 0.001)
+  assert.equal(distance('2026-09-10'), 0)
+})
+
+test('a Watch walk from before the person joined adds no distance, one on the join day counts, and a distance typed into a set before it still counts', () => {
+  const walk = (date: string, km: number): ImportedActivity => ({ id: journeyId(), user_id: journeyOwner, date, kind: 'endurance',
+    activity: 'Walking', duration_min: 30, source: 'Apple Watch', healthkit_workout_id: journeyId(), started_at: `${date}T07:00:00Z`,
+    ended_at: `${date}T07:30:00Z`, workout_name_key: 'health.workout.outdoor_walk', distance_km: km, source_bundle_id: 'com.apple.health' })
+  // The first Health sync brings in Watch history from before the account existed.
+  const typed = journeyReceipt('2026-09-05')
+  const data: AppData = { ...EMPTY_DATA, workout_sessions: [typed],
+    workout_logs: [journeySet(typed, 'Rowing', null, null, { distance_meters: 1_500, duration_seconds: 420 })],
+    imported_activities: [walk('2026-09-01', 3), walk('2026-09-10', 2)] }
+  assert.equal(journeyThrough(data, '2026-09-30', '2026-09-10T08:00:00Z').distanceKm, 2 + 1.5,
+    'the walk on the join day and the rowing logged in the app count; the walk before joining does not')
+  assert.equal(journeyThrough(data, '2026-09-30', null).distanceKm, 3 + 2 + 1.5, 'with no join day known, every recording counts')
+})
+
+test('strength added is each lift\'s best over its first and never falls', () => {
+  const data = journeyData()
+  const journey = journeyThrough(data, '2026-09-29')
+  const strength = journeyStrength(journey)
+  assert.equal(strength.addedKg, 85, 'squat +40, bench +25, row +20; the squat\'s lower last load takes nothing back')
+  assert.equal(strength.lifts, 3, 'a deadlift done once adds nothing')
+  assert.equal(strength.biggest?.name, 'Squat')
+  assert.equal(strength.biggest?.kg, 40)
+  assert.equal(journeyStrength(journeyThrough(data, '2026-09-15')).addedKg, 85, 'a later photo never shows less')
+
+  // Each lift's figure is the strength panel's Best working load minus its First load.
+  const expected: Record<string, number> = { Squat: 40, 'Bench press': 25, 'Barbell row': 20, Deadlift: 0 }
+  const lifts = buildExerciseFamilies({ ...data, profile: { user_id: journeyOwner } }).flatMap((family) => family.variants)
+  assert.equal(lifts.length, 4)
+  for (const lift of lifts) {
+    const loads = workingLoads(lift)
+    assert.equal(loads[recordIndex(loads)!].kg - loads[0].kg, expected[lift.name], lift.name)
+    assert.equal(journey.gains[lift.key]?.kg, expected[lift.name], lift.name)
+  }
+})
+
+test('each compared difference is the later total minus the earlier', () => {
+  const data = journeyData()
+  const earlier = journeyThrough(data, '2026-09-01')
+  const later = journeyThrough(data, '2026-09-29')
+  const between = journeyBetween(later, earlier)
+  assert.equal(between.movedKg, 2_225)
+  assert.equal(between.sets, 5)
+  assert.equal(between.reps, 28)
+  assert.equal(between.waterMl, 3_500)
+  assert.equal(between.workouts, 2, 'the header\'s workouts between come from the same difference as the totals')
+  const strength = journeyStrength(between)
+  assert.equal(strength.addedKg, 85)
+  assert.equal(strength.lifts, 3)
+  assert.equal(strength.biggest?.name, 'Squat')
+  for (const [key, gain] of Object.entries(later.gains)) {
+    assert.equal(between.gains[key]?.kg, gain.kg - (earlier.gains[key]?.kg ?? 0), gain.name)
+  }
+})
+
+test('a zero total is hidden', () => {
+  assert.deepEqual(journeyFigures(EMPTY_JOURNEY, 'en'), [])
+  const onlyHolds: ProgressJourney = { ...EMPTY_JOURNEY, sets: 3 }
+  assert.deepEqual(journeyFigures(onlyHolds, 'en').map((figure) => figure.kind), ['sets'],
+    'timed holds are sets without reps, and nothing else was done')
+  assert.deepEqual(journeyFigures(EMPTY_JOURNEY, 'en', { days: 0 }), [])
+  assert.deepEqual(journeyFigures(EMPTY_JOURNEY, 'en', { days: 74 }).map((figure) => figure.value), ['74'])
+})
+
+test('tonnes from a thousand kilograms, each figure held to its unit, in every language', () => {
+  const nbsp = ' '
+  const figure = (journey: ProgressJourney, kind: JourneyFigure['kind'], language: 'en' | 'ro' | 'th' = 'en') =>
+    journeyFigures(journey, language).find((value) => value.kind === kind)
+  const moved = (kg: number) => figure({ ...EMPTY_JOURNEY, movedKg: kg }, 'moved')?.value
+  assert.equal(moved(999), '999' + nbsp + 'kg')
+  assert.equal(moved(1_000), '1' + nbsp + 't')
+  assert.equal(moved(12_440), '12.4' + nbsp + 't')
+  assert.equal(moved(212_300), '212' + nbsp + 't')
+
+  const journey: ProgressJourney = { ...EMPTY_JOURNEY, movedKg: 12_440, distanceKm: 16.0934, waterMl: 3_785, sets: 1_240, reps: 9_870,
+    gains: { squat: { name: 'Squat', kg: 40 }, bench: { name: 'Bench press', kg: 20 } } }
+  assert.equal(figure(journey, 'distance')?.value, '16.1' + nbsp + 'km')
+  assert.equal(figure(journey, 'water')?.value, '3.8' + nbsp + 'L')
+  assert.equal(figure(journey, 'sets')?.value, '1,240')
+  const strength = figure(journey, 'strength')
+  assert.equal(strength?.value, '+60' + nbsp + 'kg')
+  assert.equal(strength?.caption, 'across 2 lifts')
+  assert.equal(strength?.detail, 'Biggest: Squat +40' + nbsp + 'kg')
+  assert.match(strength?.spoken ?? '', /60 kilograms across 2 lifts/)
+  assert.equal(figure({ ...EMPTY_JOURNEY, gains: { squat: { name: 'Squat', kg: 40 } } }, 'strength')?.caption, 'Squat',
+    'one lift is named instead of counted')
+
+  assert.equal(figure(journey, 'moved', 'ro')?.value, '12,4' + nbsp + 't')
+  assert.deepEqual(journeyFigures(journey, 'ro').map((value) => value.caption),
+    ['ridicate', 'la 2 exerciții', 'parcurși', 'seturi', 'repetări', 'apă'])
+  assert.deepEqual(journeyFigures(journey, 'th').map((value) => value.caption),
+    ['ที่ยก', 'ใน 2 ท่า', 'ระยะทาง', 'เซต', 'ครั้ง', 'น้ำ'])
+  assert.equal(figure(journey, 'strength', 'ro')?.detail, 'Cel mai mare salt: Squat +40' + nbsp + 'kg')
+})
+
+test('the totals strip spaces its figures apart and never parts a number from its unit', () => {
+  const strip = readFileSync(new URL('../src/components/progress/PhotoComparison.tsx', import.meta.url), 'utf8')
+  const start = strip.indexOf('export function JourneyStrip')
+  assert.ok(start >= 0, 'the strip exists')
+  const body = strip.slice(start)
+  assert.match(body, /flex-wrap/)
+  assert.doesNotMatch(body.slice(0, body.indexOf('\n}\n')), /·/, 'no dot can be left hanging at the end of a line')
+  assert.match(body, /whitespace-nowrap/)
 })
 
 test('photo stat overlays use the latest snapshot on or before capture and never borrow from the future', () => {

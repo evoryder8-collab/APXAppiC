@@ -12,8 +12,7 @@ import {
   progressStoragePaths, snapshotForProgressDate, updateComparisonViews, zoomComparisonView,
   type ProgressPhoto,
 } from '../../../src/lib/progressPhoto.ts'
-import { progressStrengthComparison, progressPosterContent, resolveProgressExportMode } from '../../../src/lib/progressComparison.ts'
-import type { AppData } from '../../../src/lib/types.ts'
+import { progressPosterContent, resolveProgressExportMode } from '../../../src/lib/progressComparison.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const OUT = join(HERE, '..', 'APEXTests', 'Fixtures', 'progress-parity.json')
@@ -34,32 +33,6 @@ const photos = [
   photo('44444444-0000-4000-8000-000000000004', '2026-08-17', 'back', 0.667, 'no-framing-prefix'),
 ]
 
-let seq = 0
-const fid = () => { seq += 1; return `33333333-0000-4000-8000-${String(seq).padStart(12, '0')}` }
-const sessions: unknown[] = []
-const logs: unknown[] = []
-function session(date: string, completed = true): string {
-  const id = fid()
-  sessions.push({ id, user_id: USER, date, completed })
-  return id
-}
-function set(sessionId: string, exerciseId: string | null, name: string, weight: number | null, skipped = false): void {
-  logs.push({ id: fid(), session_id: sessionId, exercise_id: exerciseId, exercise_name: name, set_no: 1, weight_kg: weight, reps: 8, skipped })
-}
-const early = session('2026-05-10')
-set(early, 'ex-bench', 'Bench press', 60); set(early, 'ex-bench', 'Bench press', 62.5)
-set(early, 'ex-squat', 'Back squat', 90)
-set(early, null, 'One-off machine', 40)
-const late = session('2026-08-02')
-set(late, 'ex-bench', 'Bench press', 70); set(late, 'ex-bench', 'Bench press', 72.5)
-set(late, 'ex-squat', 'Back squat', 100)
-set(late, 'ex-curl', 'Biceps curl', 15, true)
-const outside = session('2026-09-01')
-set(outside, 'ex-bench', 'Bench press', 90)
-const abandoned = session('2026-06-01', false)
-set(abandoned, 'ex-squat', 'Back squat', 200)
-
-const data = { workout_sessions: sessions, workout_logs: logs } as unknown as AppData
 const snapshots = [
   { date: '2026-05-01', level: 4 }, { date: '2026-06-20', level: 6 }, { date: '2026-09-01', level: 9 },
 ] as never[]
@@ -110,11 +83,5 @@ writeFileSync(OUT, `${JSON.stringify({
   storage_paths: progressStoragePaths('99999999-0000-4000-8000-000000000001', '44444444-0000-4000-8000-000000000001'),
   export_mode: [['minimal', resolveProgressExportMode('minimal')], ['detailed', resolveProgressExportMode('detailed')], ['nonsense', resolveProgressExportMode('nonsense')], ['null', resolveProgressExportMode(null)]],
   poster_content: (['detailed', 'minimal'] as const).map((mode) => ({ mode, expected: progressPosterContent(mode) })),
-  strength: [
-    { first: '2026-05-04', second: '2026-08-10' },
-    { first: '2026-08-10', second: '2026-05-04' },
-    { first: '2026-05-04', second: '2026-05-20' },
-  ].map((range) => ({ ...range, expected: progressStrengthComparison(data, range.first, range.second) })),
-  sessions, logs,
 }, null, 2)}\n`)
 console.log(`wrote ${OUT}`)

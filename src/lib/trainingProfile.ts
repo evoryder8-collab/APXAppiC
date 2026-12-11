@@ -102,17 +102,24 @@ export function workoutModes(data: Pick<AppData, 'workout_sessions' | 'workout_l
   return modes
 }
 
+/** The day an account was created, from its creation time; null when that time is unknown. */
+export function joinedDay(joined?: string | null): string | null {
+  const day = joined?.slice(0, 10)
+  return isIsoDate(day) ? day : null
+}
+
 /** joined: the account's creation time, when the data is the signed-in person's own. */
 export function trainingProfile(data: AppData, runs: ProfileRun[], today: string, rangeStart?: string, joined?: string | null): TrainingProfile {
   const owner = data.profile?.user_id ?? data.settings?.user_id
   const end = Date.parse(today + 'T12:00:00Z')
   const daysAgo = (days: number) => new Date(end - days * dayMilliseconds).toISOString().slice(0,10)
+  const joinDay = joinedDay(joined)
   // A newer account's rolling profile starts at its first evidence, so rates are not diluted by days before it existed.
   const firstEvidence = [
     ...data.workout_sessions.filter(s => s.user_id === owner && s.completed).map(s => s.date),
     ...data.imported_activities.filter(a => a.user_id === owner && !a.hidden_at).map(a => a.date),
     ...runs.filter(r => r.user_id === owner && r.status === 'completed').map(r => r.local_date),
-    ...(joined ? [joined.slice(0, 10)] : []),
+    ...(joinDay ? [joinDay] : []),
   ].filter(date => isIsoDate(date) && date <= today).sort()[0]
   const rolling = daysAgo(89)
   const from = rangeStart ?? (firstEvidence && firstEvidence > rolling ? firstEvidence : rolling)

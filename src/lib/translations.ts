@@ -1035,6 +1035,8 @@ const rows: Array<[string, string, string]> = [
   ['No note', 'Fără notă', 'ไม่มีหมายเหตุ'],
   ['Delete private photo', 'Șterge fotografia privată', 'ลบภาพส่วนตัว'],
   ['Include stats', 'Include statistici', 'แสดงค่าร่างกาย'],
+  ['Totals on photos', 'Totaluri pe fotografii', 'ยอดรวมบนภาพ'],
+  ['Weight lifted, distance, sets, reps, water and strength gained up to each photo', 'Greutate ridicată, distanță, seturi, repetări, apă și forță câștigată până la fiecare fotografie', 'น้ำหนักที่ยก ระยะทาง เซต ครั้ง น้ำ และความแข็งแรงที่เพิ่มขึ้น จนถึงแต่ละภาพ'],
   ['Include stats in comparison', 'Include statistici în comparație', 'แสดงค่าร่างกายในการเปรียบเทียบ'],
   ['Before', 'Înainte', 'ก่อน'],
   ['After', 'După', 'หลัง'],

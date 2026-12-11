@@ -12,13 +12,13 @@ import {
 import { parseDecimalInput } from '../lib/food'
 import { useProgressPhotoStore } from '../store/ProgressPhotoStore'
 import { useStore } from '../store/AppStore'
-import { AccentChip, GlassCard, GradientButton, SectionHeader } from '../components/ui'
+import { AccentChip, GlassCard, GradientButton, SectionHeader, Toggle } from '../components/ui'
 import { CameraIcon } from '../components/Icons'
-import { PhotoComparison } from '../components/progress/PhotoComparison'
+import { JourneyStrip, PhotoComparison } from '../components/progress/PhotoComparison'
 import { useOrbitText } from '../orbit/ui/i18n'
-import { useLanguage } from '../lib/i18n'
-import { progressStrengthComparison, resolveProgressExportMode } from '../lib/progressComparison'
-import { finishedWorkouts } from '../lib/strengthProgress'
+import { translateInterfaceText, useLanguage } from '../lib/i18n'
+import { EMPTY_JOURNEY, journeyBetween, journeyFigures, progressJourney, resolveProgressExportMode } from '../lib/progressComparison'
+import { useOrbitStore } from '../orbit/store/OrbitStore'
 
 const ProgressCamera = lazy(() => import('../components/progress/ProgressCamera').then((module) => ({ default: module.ProgressCamera })))
 const violet = ACCENTS.violet
@@ -32,7 +32,8 @@ function PhotoImage({ photo, thumbnail = false, className = '' }: { photo: Progr
 }
 
 export function VisualProgress() {
-  const { data } = useStore()
+  const { data, accountCreatedAt } = useStore()
+  const { state: { runs } } = useOrbitStore()
   const store = useProgressPhotoStore()
   const t = useOrbitText()
   const { language } = useLanguage()
@@ -50,6 +51,8 @@ export function VisualProgress() {
   const [compareOpen, setCompareOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
   const [deleteSelectionConfirm, setDeleteSelectionConfirm] = useState(false)
+  // Not stored, as on the iPhone: the page opens with the totals on.
+  const [showTotals, setShowTotals] = useState(true)
   const poseLabel = (value: ProgressPose): string => ({
     en: { front: 'Front', side: 'Side', back: 'Back' },
     ro: { front: 'Față', side: 'Profil', back: 'Spate' },
@@ -73,15 +76,16 @@ export function VisualProgress() {
     setCompareIds((current) => current.filter((id) => store.photos.some((photo) => photo.id === id)))
   }, [store.photos])
 
-  const workoutCount = useMemo(() => {
-    if (!left || !right) return 0
-    const from = left.local_date < right.local_date ? left.local_date : right.local_date
-    const to = left.local_date > right.local_date ? left.local_date : right.local_date
-    return finishedWorkouts(left.user_id, data.workout_sessions).filter((session) => session.date >= from && session.date <= to).length
-  }, [data.workout_sessions, left, right])
-  const strengthComparison = useMemo(() => left && right
-    ? progressStrengthComparison(data, left.local_date, right.local_date)
-    : { averageLoadDeltaKg: null, matchedExercises: 0, loadedSets: 0 }, [data, left, right])
+  // Read when shown, for the one photo or pair on screen, never for every tile of the timeline.
+  const between = useMemo(() => {
+    if (!left || !right || left.user_id !== right.user_id) return EMPTY_JOURNEY
+    const journey = (through: string) => progressJourney({ data, ownerId: left.user_id, through, runs, joined: accountCreatedAt })
+    const [earlier, later] = [left.local_date, right.local_date].sort()
+    return journeyBetween(journey(later), journey(earlier))
+  }, [accountCreatedAt, data, left, right, runs])
+  const openedFigures = useMemo(() => selected && showTotals
+    ? journeyFigures(progressJourney({ data, ownerId: selected.user_id, through: selected.local_date, runs, joined: accountCreatedAt }), language, { translate: (text) => translateInterfaceText(text, language) })
+    : [], [accountCreatedAt, data, language, runs, selected, showTotals])
 
   const begin = () => setGuide(true)
   const openCamera = () => { setGuide(false); setCamera(true) }
@@ -156,6 +160,10 @@ export function VisualProgress() {
                   </button>
                 )}
               </div>
+              <GlassCard className="mb-3 flex items-center justify-between gap-3 p-3">
+                <div className="min-w-0"><p className="text-xs font-bold text-ink">{t('Totals on photos')}</p><p className="mt-0.5 text-[10px] font-medium text-ink-soft">{t('Weight lifted, distance, sets, reps, water and strength gained up to each photo')}</p></div>
+                <Toggle on={showTotals} onChange={setShowTotals} accent={violet} label={t('Totals on photos')} />
+              </GlassCard>
               {selecting && (
                 <GlassCard accent={violet} className="mb-3 flex items-center justify-between gap-3 p-3">
                   <div className="min-w-0 flex-1"><p className="text-xs font-bold text-ink">{t('Choose photos')}</p><p className="mt-0.5 truncate text-[10px] font-medium text-ink-soft">{compareIds.length} {t('selected · choose exactly 2 to compare')}</p></div>
@@ -224,8 +232,8 @@ export function VisualProgress() {
         <PhotoComparison
           left={left}
           right={right}
-          workoutCount={workoutCount}
-          strengthComparison={strengthComparison}
+          between={between}
+          includeTotals={showTotals}
           athleteName={data.profile?.display_name ?? 'FITR MAX athlete'}
           exportMode={resolveProgressExportMode(data.settings?.addons.comparison_export_mode)}
           photoUrls={{ ...store.thumbnailUrls, ...store.fullUrls }}
@@ -239,7 +247,7 @@ export function VisualProgress() {
         <div className="fixed inset-0 z-[85] flex flex-col bg-[#090a0f] text-white" role="dialog" aria-modal="true">
           <div className="flex items-center justify-between px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-3"><div><p className="font-mono text-xs font-bold">{formatProgressPhotoMoment(selected, language)} · {poseLabel(selected.pose)}</p><p className="text-[10px] text-white/55">{selected.weight_kg ? `${selected.weight_kg} kg · ` : ''}{selected.sync_status}</p></div><button type="button" onClick={() => setSelected(null)} className="rounded-full bg-white/12 px-4 py-2 text-sm font-bold">Close</button></div>
           <div className="min-h-0 flex-1 overflow-hidden"><PhotoImage photo={selected} className="h-full w-full object-contain" /></div>
-          <div className="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]"><p className="text-xs text-white/70">{selected.note || 'No note'}</p>{deleteConfirm === selected.id ? <div className="mt-3 flex gap-2"><button type="button" onClick={() => { void store.deletePhoto(selected.id); setSelected(null); setDeleteConfirm(null) }} className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold">Delete forever</button><button type="button" onClick={() => setDeleteConfirm(null)} className="rounded-xl bg-white/12 px-4 py-2 text-xs font-bold">Cancel</button></div> : <button type="button" onClick={() => setDeleteConfirm(selected.id)} className="mt-3 text-xs font-bold text-red-300">Delete private photo</button>}</div>
+          <div className="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">{openedFigures.length > 0 && <div className="mb-3"><JourneyStrip figures={openedFigures} /></div>}<p className="text-xs text-white/70">{selected.note || 'No note'}</p>{deleteConfirm === selected.id ? <div className="mt-3 flex gap-2"><button type="button" onClick={() => { void store.deletePhoto(selected.id); setSelected(null); setDeleteConfirm(null) }} className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold">Delete forever</button><button type="button" onClick={() => setDeleteConfirm(null)} className="rounded-xl bg-white/12 px-4 py-2 text-xs font-bold">Cancel</button></div> : <button type="button" onClick={() => setDeleteConfirm(selected.id)} className="mt-3 text-xs font-bold text-red-300">Delete private photo</button>}</div>
         </div>
       )}
 
