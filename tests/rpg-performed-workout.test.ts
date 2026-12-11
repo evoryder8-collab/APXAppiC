@@ -546,6 +546,11 @@ test('a workout the Watch also recorded counts once', () => {
   const once = health(habit([monday]))
   assert.ok(once.at(-1)! > health(habit([])).at(-1)!, 'the workout moves Health')
   assert.deepEqual(health(habit([monday], [recording])), once)
+  // Not joined when stored: the iPhone's pairing rule makes it the same workout, so Health is the same on both.
+  const unlinked = walk(week[1], 55, { kind: 'strength', activity: 'Traditional Strength Training',
+    workout_name_key: 'health.workout.traditional_strength_training', healthkit_workout_id: 'hk-monday',
+    source_bundle_id: 'com.apple.health', started_at: `${week[1]}T11:50:00.000Z`, ended_at: `${week[1]}T12:45:00.000Z` })
+  assert.deepEqual(health(habit([monday], [unlinked])), once)
 })
 
 test('few steps never lower Health', () => {

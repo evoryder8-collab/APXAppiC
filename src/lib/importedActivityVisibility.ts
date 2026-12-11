@@ -1,4 +1,5 @@
 import type { AppData, ImportedActivity } from './types.ts'
+import { watchRecordingPairs, type PairingData } from './wearableWorkoutLinking.ts'
 
 const APEX_BUNDLE_ID = 'ch.apexperformance.APEX'
 const APEX_MIRROR_WINDOW_MS = 5 * 60 * 1000
@@ -58,13 +59,16 @@ export function visibleImportedActivitiesForOwner(
 
 /**
  * Imported workouts that may independently affect fitness scoring. A wearable
- * activity linked to an APEX receipt is evidence for that receipt, not a second
+ * activity linked to an APEX receipt, or paired with one by the iPhone's rule
+ * (FitnessBrainService.engineInput), is evidence for that receipt, not a second
  * workout signal.
  */
 export function signalBearingImportedActivitiesForOwner(
-  data: ImportedActivityVisibilityData,
+  data: ImportedActivityVisibilityData & PairingData,
 ): ImportedActivity[] {
+  const ownerID = data.profile?.user_id ?? data.settings?.user_id ?? null
+  const paired = ownerID ? watchRecordingPairs(data, ownerID) : new Map()
   return visibleImportedActivitiesForOwner(data).filter(
-    (activity) => activity.apex_workout_session_id == null,
+    (activity) => activity.apex_workout_session_id == null && !paired.has(activity.id),
   )
 }

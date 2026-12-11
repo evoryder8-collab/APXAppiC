@@ -16,6 +16,7 @@ import {
   wearableSuggestions,
 } from '../src/lib/wearableWorkoutLinking.ts'
 import { stageManualWorkoutSave } from '../src/lib/manualWorkoutSave.ts'
+import { signalBearingImportedActivitiesForOwner } from '../src/lib/importedActivityVisibility.ts'
 
 /** One set of strength work, so a strength recording's kind fits the workout. */
 function squat(sessionId: string): WorkoutLog {
@@ -144,6 +145,34 @@ test('Workout insights, the 90-day profile and the history read a paired recordi
   const apart = pairing([quick], [recording], undefined, { 'hk-evening': ['quick'] })
   assert.equal(trainingProfile(apart, [], '2026-11-07').workouts, 2)
   assert.equal(finishedWorkoutHistoryForDate(apart, '2026-11-04').length, 2)
+})
+
+// The iPhone's FitnessBrainService.engineInput cases (AvatarScoreInputTests, WorkoutInsightsTests), read from the Avatar's input.
+test('the Avatar reads a recording the rule pairs with a workout as that workout, and every other recording as its own', () => {
+  const fed = (data: AppData) => signalBearingImportedActivitiesForOwner(data).map((row) => row.id).sort()
+  const workout = session()
+  assert.deepEqual(fed(pairing([workout], [activity('watch')])), [], 'an unlinked recording of the workout is not a second one')
+  assert.deepEqual(fed(pairing([workout], [activity('evening', { started_at: '2026-08-29T18:00:00.000Z', ended_at: '2026-08-29T18:56:00.000Z' })])),
+    ['evening'], 'a recording later that day is its own workout')
+  const dayLate = session({ id: 'day-late', date: '2026-08-28', started_at: '2026-08-29T12:00:00.000Z', completed_at: '2026-08-29T12:45:00.000Z' })
+  assert.deepEqual(fed(pairing([dayLate], [activity('next-day', { started_at: '2026-08-29T11:50:00.000Z', ended_at: '2026-08-29T12:45:00.000Z' })])),
+    [], 'a plan day done a day late, the Watch started ten minutes early')
+  assert.deepEqual(fed(pairing([workout], [activity('loose', { started_at: '2026-08-29T09:48:00.000Z', ended_at: '2026-08-29T11:06:00.000Z' })])),
+    [], 'the Watch started twelve minutes early and stopped six late')
+  const run = activity('run', { kind: 'endurance', activity: 'Running', workout_name_key: 'health.workout.running' })
+  assert.deepEqual(fed(pairing([workout], [run], [])), [], 'sets that name no kind leave the shared time to decide')
+  assert.deepEqual(fed(pairing([workout], [run])), ['run'], 'squats are not the run recorded over them')
+  for (const started_at of [null, '2026-08-29T21:40:00.000Z']) {
+    const quick = { ...session({ id: 'quick', completed_at: '2026-08-29T21:40:00.000Z' }), started_at }
+    const lift = activity('lift', { started_at: '2026-08-29T12:10:00.000Z', ended_at: '2026-08-29T12:55:00.000Z' })
+    assert.deepEqual(fed(pairing([quick], [lift])), [], 'an untimed quick log takes its only possible recording')
+    const morning = session({ id: 'morning', started_at: '2026-08-29T07:00:00.000Z', completed_at: '2026-08-29T07:40:00.000Z' })
+    assert.deepEqual(fed(pairing([quick, morning], [lift])), ['lift'], 'with a second strength workout that day it is not the only one')
+    const second = activity('second', { started_at: '2026-08-29T17:00:00.000Z', ended_at: '2026-08-29T17:40:00.000Z' })
+    assert.deepEqual(fed(pairing([quick], [lift, second])), ['lift', 'second'], 'with two recordings of its kind, which one is not known')
+  }
+  assert.deepEqual(fed(pairing([workout], [activity('watch')], undefined, { 'hk-watch': ['session'] })), ['watch'],
+    '"Not this workout" makes it its own workout again')
 })
 
 test('manual choices are external, owner/day scoped, unlinked, and newest first', () => {
