@@ -5,6 +5,7 @@ import {
   collapsedWorkoutDeleteTrayVisible,
   completedWorkoutDeletionPlan,
   externalWorkoutReceiptPresentation,
+  historyCardTime,
   externalWorkoutHidePlan,
   finishedWorkoutHistoryForDate,
 } from '../../lib/completedWorkoutHistory'
@@ -229,7 +230,7 @@ export function CompletedWorkoutHistoryCards({
         const logs = workoutLogsInPerformedOrder(data, session.id)
         const summary = workoutReceiptSummary(session, logs, data.exercises)
         const movements = summary.movements
-        const time = session.completed_at?.slice(11, 16) ?? null
+        const time = historyCardTime(session, linkedWearable, language, timeZone)
         const groups = groupReceiptLogs(logs)
         const linkedReceipt = linkedWearable
           ? externalWorkoutReceiptPresentation(linkedWearable, language, timeZone, t)

@@ -599,3 +599,22 @@ test('calendar activity pulses ignore hidden imports without removing them from 
   assert.match(healthImport, /data\.imported_activities\.map\(\(a\) => `\$\{a\.date\}\|\$\{a\.kind\}\|\$\{a\.duration_min\}`\)/)
   assert.doesNotMatch(healthImport, /imported_activities\.filter\([^\n]*hidden_at/)
 })
+
+test('the collapsed card shows the Watch recording\'s time for a workout without its own, in the person\'s time zone', () => {
+  // iPhone CompletedWorkoutHistoryCards: watchTime ?? timeText(completedAt, settings time zone)
+  const { historyCardTime } = completedWorkoutHistoryModule
+  const quickLog = { id: 'quick', user_id: 'owner', date: '2026-12-09', program_day_id: 'day', is_lite: false, is_deload: false,
+    is_event_recovery: false, completed: true, quality_score: 1, started_at: null, completed_at: '2026-12-09T09:00:00.000Z', notes: '' }
+  const recording = { id: 'watch', user_id: 'owner', date: '2026-12-09', kind: 'strength' as const, activity: 'Traditional Strength Training',
+    duration_min: 25, source: 'Apple Watch', started_at: '2026-12-09T07:10:00Z', ended_at: '2026-12-09T07:35:00Z' }
+  // A quick log saved at 11:00 in Bucharest was done 09:10 to 09:35 by its Watch recording.
+  assert.equal(historyCardTime(quickLog, recording, 'en', 'Europe/Bucharest'), '09:10 – 09:35')
+  // Without a recording it shows when it was saved, in the person's time zone and not in UTC.
+  assert.equal(historyCardTime(quickLog, null, 'en', 'Europe/Bucharest'), '11:00')
+  // A workout with its own start and finish keeps its own finish time.
+  assert.equal(historyCardTime({ ...quickLog, started_at: '2026-12-09T08:20:00.000Z' }, recording, 'en', 'Europe/Bucharest'), '11:00')
+  assert.equal(historyCardTime({ ...quickLog, completed_at: null }, null, 'en', 'Europe/Bucharest'), null)
+  const card = readFileSync(new URL('../src/components/workout/CompletedWorkoutHistoryCards.tsx', import.meta.url), 'utf8')
+  assert.match(card, /historyCardTime\(session, linkedWearable, language, timeZone\)/)
+  assert.doesNotMatch(card, /completed_at\?\.slice\(11, 16\)/)
+})

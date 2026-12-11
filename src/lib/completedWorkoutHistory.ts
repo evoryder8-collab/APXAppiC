@@ -48,6 +48,28 @@ const WORKOUT_RECEIPT_LOCALE: Record<IntroLanguage, string> = {
 }
 
 /**
+ * The collapsed history card's time, in the person's time zone. A workout without its own time shows when
+ * its Watch recording says it was done; otherwise it shows when it finished. Mirrors iPhone
+ * CompletedWorkoutHistoryCards.
+ */
+export function historyCardTime(
+  session: WorkoutSession,
+  linked: ImportedActivity | null | undefined,
+  language: IntroLanguage,
+  timeZone: string,
+): string | null {
+  const clock = new Intl.DateTimeFormat(WORKOUT_RECEIPT_LOCALE[language], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone })
+  if (linked && !ownTime(session)) {
+    const start = Date.parse(linked.started_at ?? '')
+    const end = Date.parse(linked.ended_at ?? '')
+    // The span stays on one line.
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) return `${clock.format(start)}\u00a0–\u00a0${clock.format(end)}`
+  }
+  const finished = Date.parse(session.completed_at ?? '')
+  return Number.isFinite(finished) ? clock.format(finished) : null
+}
+
+/**
  * Build the visible Apple Health receipt using the language selected inside
  * APEX. The stored fallback name remains authoritative for English and for a
  * future HealthKit key that has not reached the web translation table yet.
