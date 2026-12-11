@@ -1388,11 +1388,12 @@ private struct NewMedalsCard: View {
                             Text(language.text(level[keyPath: name]))
                                 .font(APEXFont.display(22))
                                 .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityLabel(language.text(level.medalName))
                             Text(language.text(medal.drill.name))
                                 .font(APEXFont.body(14, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.74))
                                 .fixedSize(horizontal: false, vertical: true)
-                                // Wraps in the width left, so only the medal's name decides between the two layouts.
+                                // Wraps in the width left, so only the medal's name picks the layout.
                                 .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
                         }
                     }
