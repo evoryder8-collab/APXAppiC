@@ -349,7 +349,7 @@ final class ProgressCameraTests: XCTestCase {
 
         let card = ProgressPosterRenderer.render(ProgressPosterRenderer.Input(
             before: frame, after: frame, beforeMoment: "", afterMoment: "", beforePose: "", afterPose: "",
-            views: views, fit: ProgressPhotoEngine.comparisonFit(before, after),
+            words: .init(LanguageState.shared), views: views, fit: ProgressPhotoEngine.comparisonFit(before, after),
             content: ProgressComparison.posterContent(.minimal), torsoLayout: false, athleteName: "",
             figures: [], beforeWeightKG: nil, afterWeightKG: nil
         ))
@@ -455,6 +455,167 @@ final class ProgressCameraTests: XCTestCase {
                 let strip = try XCTUnwrap(layout.frames["journeyStrip"], "\(context): no totals on the photo")
                 XCTAssertTrue(card.insetBy(dx: -0.5, dy: -0.5).contains(strip), "\(context): the totals \(strip.integral) leave the photo \(card.integral)")
                 XCTAssertGreaterThan(strip.minY, card.midY, "\(context): the totals reach over the middle of the photo")
+            }
+        }
+    }
+
+    /// Figures with every total, a few, or one, as `Journey.figures` writes them in the current language.
+    private func figureSets() -> [(name: String, figures: [ProgressPhotoEngine.Journey.Figure])] {
+        var everything = ProgressPhotoEngine.Journey(movedKG: 104_300, distanceKM: 86.2, sets: 1_240, reps: 9_870, waterML: 310_000)
+        everything.gains = [
+            "squat": .init(name: "Squat", kg: 45), "split": .init(name: "Bulgarian split squat", kg: 12.5),
+            "bench": .init(name: "Incline dumbbell bench press", kg: 20),
+        ]
+        let few = ProgressPhotoEngine.Journey(movedKG: 9_500, sets: 230, reps: 1_847)
+        let one = ProgressPhotoEngine.Journey(waterML: 78_000)
+        let language = LanguageState.shared
+        return [
+            ("one total", one.figures(.init(), language: language)),
+            ("a few", few.figures(.init(), language: language)),
+            ("every total", everything.figures(.init(), language: language, days: 74)),
+        ]
+    }
+
+    /// Where the quiet figures of a strip landed, in order, and the dot before each one after the first.
+    private func quietFigures(_ layout: Layout) -> [(figure: CGRect, dot: CGRect?)] {
+        (0...).lazy.map { index in (index, layout.frames["quiet \(index)"]) }
+            .prefix { $0.1 != nil }
+            .map { index, figure in (figure!, layout.frames["dot \(index)"]) }
+    }
+
+    /// When the totals wrap, a dot only ever sits between two figures on one line: none is left at the end of a
+    /// line or opens the next. English and German, the narrowest to the widest phone, one total, a few and all.
+    func testADotOnlySitsBetweenTwoTotalsOnOneLine() async throws {
+        let original = LanguageState.shared.language
+        defer { LanguageState.shared.language = original }
+        for language in [AppLanguage.english, .german] {
+            LanguageState.shared.language = language
+            for width: CGFloat in [320, 375, 390, 430] {
+                for (name, figures) in figureSets() {
+                    for compact in [false, true] {
+                        let context = "\(language.rawValue), \(Int(width)) wide, \(name)\(compact ? ", under a pair" : "")"
+                        let strip = compact ? "betweenStrip" : "journeyStrip"
+                        let view = ProgressJourneyStrip(figures: figures, compact: compact)
+                            .padding(18)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                            .background(Color.black)
+                        let layout = try await layOut(view, size: CGSize(width: width, height: 420), expecting: [strip],
+                                                      named: "dots, \(context)")
+                        let box = try XCTUnwrap(layout.frames[strip], context)
+                        let quiet = quietFigures(layout)
+                        XCTAssertEqual(quiet.isEmpty, name == "one total", "\(context): \(quiet.count) quiet figures")
+                        for (index, part) in quiet.enumerated() {
+                            XCTAssertTrue(box.insetBy(dx: -0.5, dy: -0.5).contains(part.figure),
+                                          "\(context): figure \(index) at \(part.figure.integral) leaves the strip \(box.integral)")
+                            guard index > 0 else { continue }
+                            let previous = quiet[index - 1].figure
+                            let dot = part.dot ?? .zero
+                            // Figures on one line sit on one baseline, so their boxes overlap even when their tops differ.
+                            if part.figure.minY < previous.maxY - 1, previous.minY < part.figure.maxY - 1 {
+                                XCTAssertGreaterThan(dot.width, 0.5, "\(context): figures \(index - 1) and \(index) share a line with no dot")
+                                XCTAssertTrue(previous.maxX <= dot.minX + 0.5 && dot.maxX <= part.figure.minX + 0.5,
+                                              "\(context): dot \(index) at \(dot) is not between its figures")
+                                XCTAssertTrue(dot.minY >= part.figure.minY - 0.5 && dot.maxY <= part.figure.maxY + 0.5,
+                                              "\(context): dot \(index) is off its line")
+                            } else {
+                                XCTAssertLessThan(dot.width, 0.5, "\(context): a dot hangs at the end of a line before figure \(index)")
+                                XCTAssertGreaterThanOrEqual(part.figure.minY, previous.maxY - 0.5, "\(context): figure \(index) goes back up")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Heavy lifting on four days between August and mid-October, a long run, and water every day.
+    private func richHistory(_ owner: UUID, into data: inout DashboardData) {
+        data.workoutSessions = []
+        data.workoutLogs = []
+        data.hydrationEvents = []
+        data.orbitRuns = []
+        data.dailyLogs = (1...30).map { day in
+            DailyLog(id: UUID(), userID: owner, date: String(format: "2026-09-%02d", day), kcal: nil, proteinG: nil,
+                     fatG: nil, carbsG: nil, waterL: 2.6, estimatedTDEE: nil, computedPAL: nil,
+                     activityMode: "quick", weightKG: nil)
+        }
+        for (index, date) in ["2026-08-01", "2026-09-01", "2026-10-01", "2026-10-14"].enumerated() {
+            let session = WorkoutSession(
+                id: UUID(), userID: owner, date: date, programDayID: UUID(), isLite: false, isDeload: false,
+                isEventRecovery: false, completed: true, qualityScore: 1, startedAt: date + "T10:00:00Z",
+                completedAt: date + "T11:00:00Z", notes: "")
+            data.workoutSessions.append(session)
+            for lift in ["Bulgarian split squat", "Romanian deadlift", "Incline dumbbell bench press"] {
+                for set in 1...5 {
+                    data.workoutLogs.append(WorkoutLog(
+                        id: UUID(), userID: owner, sessionID: session.id, exerciseID: nil, exerciseName: lift, setNumber: set,
+                        weightKG: 1_200 + Double(index) * 20, reps: 88, rir: nil, skipped: false, overrideFlag: false,
+                        createdAt: date + "T10:15:00Z"))
+                }
+            }
+        }
+        data.importedActivities = [ImportedActivity(
+            id: UUID(), userID: owner, date: "2026-09-12", kind: "endurance", activity: "Running", durationMinutes: 95,
+            source: "Apple Watch", healthKitWorkoutID: UUID(), startedAt: "2026-09-12T07:00:00Z",
+            endedAt: "2026-09-12T08:35:00Z", workoutNameKey: "health.workout.outdoor_run", distanceKM: 1_234.5,
+            sourceBundleIdentifier: "com.apple.health")]
+    }
+
+    /// The opened photo, the pair and the comparison keep their totals on the screen, on their photo or wholly under
+    /// it, each figure whole, at the narrowest and the widest phone, in English and German. The app's fonts follow the
+    /// device's text size, which a view cannot override, so this runs at the size the simulator is set to; it is run
+    /// at the largest with `xcrun simctl ui <device> content_size accessibility-extra-extra-extra-large`.
+    func testTheTotalsStayWholeOnEveryScreenThatShowsThemAtTheDevicesTextSize() async throws {
+        let original = LanguageState.shared.language
+        defer { LanguageState.shared.language = original }
+        let image = photo(CGSize(width: 1800, height: 2400))
+        let textSize = UIApplication.shared.preferredContentSizeCategory
+        let sizeName = textSize.rawValue.replacingOccurrences(of: "UICTContentSizeCategory", with: "") + " text"
+        for language in [AppLanguage.english, .german] {
+            LanguageState.shared.language = language
+            for width: CGFloat in [320, 430] {
+                let session = AppSession(developerSandboxRole: .coach)
+                let owner = try XCTUnwrap(session.accountOperationLease()).ownerID
+                richHistory(owner, into: &session.data)
+                let before = row(owner: owner, date: "2026-08-01", key: "ax-before")
+                let after = row(owner: owner, date: "2026-10-14", key: "ax-after")
+                session.data.progressPhotos = [after, before]
+                let figures = ProgressPhotoEngine.journey(ownerID: owner, through: after.localDate, data: session.data)
+                    .figures(session.progressUnits, language: LanguageState.shared)
+                let screens: [(name: String, strip: String, holder: String, view: AnyView)] = [
+                    ("opened photo", "journeyStrip", "photoCard", AnyView(ProgressPhotoViewer(
+                        photo: after, figures: figures, selected: false, toggle: {}, onClose: {}).environment(session))),
+                    ("pair", "betweenStrip", "pairCards",
+                     AnyView(VisualProgressView(ticked: [before.id, after.id]).environment(session))),
+                    ("comparison", "betweenStrip", "afterPanel", AnyView(ProgressComparisonView(
+                        before: before, after: after, onClose: {}, loadImage: { _ in image }).environment(session))),
+                ]
+                for screen in screens {
+                    let context = "\(language.rawValue), \(Int(width)) wide, \(screen.name), \(sizeName)"
+                    let layout = try await layOut(
+                        screen.view, size: CGSize(width: width, height: 2_600), expecting: [screen.strip, screen.holder],
+                        named: context
+                    )
+                    let strip = try XCTUnwrap(layout.frames[screen.strip], "\(context): no totals")
+                    let holder = try XCTUnwrap(layout.frames[screen.holder], context)
+                    XCTAssertTrue(strip.minX >= layout.safe.minX - 0.5 && strip.maxX <= layout.safe.maxX + 0.5,
+                                  "\(context): the totals \(strip.integral) are wider than the screen \(layout.safe.integral)")
+                    XCTAssertTrue(holder.insetBy(dx: -0.5, dy: -0.5).contains(strip) || strip.minY >= holder.maxY - 0.5,
+                                  "\(context): the totals \(strip.integral) are cut off by or run over their photo \(holder.integral)")
+                    for name in ["lead"] + quietFigures(layout).indices.map({ "quiet \($0)" }) {
+                        guard let figure = layout.frames[name] else { continue }
+                        XCTAssertTrue(strip.insetBy(dx: -0.5, dy: -0.5).contains(figure),
+                                      "\(context): \(name) at \(figure.integral) is cut off by the strip \(strip.integral)")
+                    }
+                    guard screen.name == "comparison" else { continue }
+                    layout.assertReachable(["close", "beforePanel", "afterPanel", "beforeLabel", "afterLabel"], context)
+                    for side in ["before", "after"] {
+                        let panel = try XCTUnwrap(layout.frames["\(side)Panel"], context)
+                        let label = try XCTUnwrap(layout.frames["\(side)Label"], context)
+                        XCTAssertTrue(panel.insetBy(dx: -0.5, dy: -0.5).contains(label) || label.minY >= panel.maxY - 0.5,
+                                      "\(context): the \(side) label \(label.integral) is cut off by its panel \(panel.integral)")
+                    }
+                }
             }
         }
     }

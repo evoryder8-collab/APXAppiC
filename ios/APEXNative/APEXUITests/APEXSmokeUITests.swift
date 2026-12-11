@@ -627,6 +627,12 @@ final class APEXSmokeUITests: XCTestCase {
         capture("Pair with what happened between")
         compare.tap()
         XCTAssertTrue(app.descendants(matching: .any)["comparison-export"].waitForExistence(timeout: 4))
+        /* The totals under the photos start after the first photo's day, so the count above them does too: of the
+           fixture's 19 workouts from that day on, the one on it is left out, and today's workout is in. */
+        let count = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "completed workouts between")).firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 3))
+        // The count is held to its words by a no-break space, so it never sits on a line of its own.
+        XCTAssertEqual(count.label.replacingOccurrences(of: "\u{00A0}", with: " "), "19 completed workouts between")
         capture("Comparison with what happened between")
     }
 

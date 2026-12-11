@@ -24,6 +24,7 @@ enum ProgressPosterRenderer {
         var afterMoment: String
         var beforePose: String
         var afterPose: String
+        var words: Words
         var views: ProgressPhotoEngine.ComparisonViews
         /// How much smaller than filling its pane each photo is drawn:
         /// `ProgressPhotoEngine.comparisonFit`, as the screen draws them.
@@ -35,6 +36,25 @@ enum ProgressPosterRenderer {
         var figures: [ProgressPhotoEngine.Journey.Figure]
         var beforeWeightKG: Double?
         var afterWeightKG: Double?
+    }
+
+    /// The card's own words, in the language of the person who makes it.
+    struct Words {
+        let kicker: String
+        let before: String
+        let after: String
+        let bodyWeight: String
+        let kilograms: String
+        let footer: String
+
+        @MainActor init(_ language: LanguageState) {
+            kicker = language.text("PRIVATE PROGRESS")
+            before = language.text("BEFORE")
+            after = language.text("AFTER")
+            bodyWeight = language.text("BODY WEIGHT")
+            kilograms = language.text("KG")
+            footer = language.text("CREATED PRIVATELY ON DEVICE")
+        }
     }
 
     static func render(_ input: Input) -> UIImage {
@@ -98,7 +118,7 @@ enum ProgressPosterRenderer {
             drawDivider(cg, x: photoX + paneWidth - 1, y: photoY, height: photoHeight)
 
             if input.content.stats {
-                text("FITR MAX • PRIVATE PROGRESS", at: CGPoint(x: 72, y: 88 - 21),
+                text(input.words.kicker, at: CGPoint(x: 72, y: 88 - 21),
                      font: mono(21, .black), colour: UIColor(red: 0.773, green: 0.722, blue: 1, alpha: 1))
                 if input.content.athlete, !input.athleteName.isEmpty {
                     text(input.athleteName, at: CGPoint(x: 72, y: 128 - 25),
@@ -108,25 +128,26 @@ enum ProgressPosterRenderer {
 
             let labelY: CGFloat = input.content.stats ? 198 : 118
             let momentY: CGFloat = input.content.stats ? 228 : 148
-            label("BEFORE", moment: input.beforeMoment, pose: input.beforePose,
+            label(input.words.before, moment: input.beforeMoment, pose: input.beforePose,
                   x: photoX + 28, labelY: labelY, momentY: momentY,
                   alignment: .left, content: input.content)
-            label("AFTER", moment: input.afterMoment, pose: input.afterPose,
+            label(input.words.after, moment: input.afterMoment, pose: input.afterPose,
                   x: photoX + photoWidth - 28, labelY: labelY, momentY: momentY,
                   alignment: .right, content: input.content)
 
             if input.content.stats {
                 drawStats(input.figures, cg)
                 if let before = input.beforeWeightKG, let after = input.afterWeightKG {
-                    drawWeight(before: before, after: after)
+                    drawWeight(before: before, after: after, words: input.words)
                 }
                 if input.content.privateFooter {
-                    text("CREATED PRIVATELY ON DEVICE", at: CGPoint(x: 72, y: 1287 - 14),
+                    text(input.words.footer, at: CGPoint(x: 72, y: 1287 - 14),
                          font: mono(14, .bold), colour: .white.withAlphaComponent(0.48))
                 }
             }
 
-            text("A P E X", at: CGPoint(x: 1008 - 300, y: 1289 - 25), width: 300,
+            /* The app's one name, once: the top line says what the card is, not who made it. */
+            text(AppBrand.name, at: CGPoint(x: 1008 - 300, y: 1289 - 25), width: 300,
                  font: display(25, .black), colour: .white, alignment: .right)
             cg.restoreGState()
         }
@@ -298,9 +319,10 @@ enum ProgressPosterRenderer {
         }
     }
 
-    private static func drawWeight(before: Double, after: Double) {
+    private static func drawWeight(before: Double, after: Double, words: Words) {
         let delta = ((after - before) * 10).rounded() / 10
-        let line = "BODY WEIGHT  \(formatted(before)) → \(formatted(after)) KG  (\(delta > 0 ? "+" : "")\(formatted(delta)) KG)"
+        let change = (delta > 0 ? "+" : "") + formatted(delta)
+        let line = "\(words.bodyWeight)  \(formatted(before)) → \(formatted(after)) \(words.kilograms)  (\(change) \(words.kilograms))"
         UIColor(red: 0.722, green: 0.655, blue: 1, alpha: 0.18).setFill()
         UIBezierPath(roundedRect: CGRect(x: 72, y: 1210, width: 560, height: 50), cornerRadius: 25).fill()
         text(line, at: CGPoint(x: 94, y: 1242 - 16), width: 520,

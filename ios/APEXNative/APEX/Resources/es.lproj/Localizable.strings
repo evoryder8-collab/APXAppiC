@@ -373,11 +373,9 @@
 "%.2f / %.2f L" = "%.2f / %.2f L";
 "%.2f km" = "%.2f km";
 "%.2f km · %@" = "%.2f km · %@";
-"%@  %d" = "%@  %d";
 "%@ · %@" = "%@ · %@";
 "%@ · %d kcal" = "%@ · %d kcal";
 "%@ %@" = "%@ %@";
-"%@ %d" = "%@ %d";
 "%@%d m" = "%@%d m";
 "%d" = "%d";
 "%d %@" = "%d %@";
@@ -639,7 +637,6 @@
 "Install" = "Instalar";
 "Install the plan" = "Activar el plan";
 "Import GPX" = "Importar GPX";
-"Include stats" = "Incluir estadísticas";
 "Include recorded heart rate" = "Incluir la frecuencia cardiaca registrada";
 "Jump to today" = "Ir a hoy";
 "Keep" = "Conservar";
@@ -942,7 +939,6 @@
 "Portions adapt to your activity and goal selection." = "Las raciones se adaptan a tu actividad y objetivo.";
 "Precise mode · computed from your day" = "Modo preciso · calculado desde tu día";
 "Predefined meal lists you can hand to clients" = "Listas de comidas listas para tus clientes";
-"Overlay compact performance bars on comparison photos" = "Superponer barras de rendimiento en las fotos";
 "Totals on photos" = "Totales en las fotos";
 "Weight lifted, distance, sets, reps, water and strength gained up to each photo" = "Peso levantado, distancia, series, repeticiones, agua y fuerza ganada hasta cada foto";
 "Tap a photo to open it. Tick two to compare." = "Toca una foto para abrirla. Marca dos para compararlas.";
@@ -1177,7 +1173,6 @@
 "High-performance phase. Protect consistency and durability" = "Fase de alto rendimiento. Protege la constancia y la resistencia";
 "Performance system online" = "Sistema de rendimiento activo";
 "Select all that apply, or continue with none selected." = "Selecciona lo que aplique, o continúa sin seleccionar nada.";
-"Select any two checkpoints to compare them." = "Elige dos puntos cualesquiera para compararlos.";
 "Shoes, clothing, route, transport and start details checked." = "Zapatillas, ropa, ruta, transporte y detalles de salida comprobados.";
 "Stay inside the purpose of the run and finish with control." = "Respeta el objetivo de la carrera y termina con control.";
 "CAMERA ONLY · MICROPHONE OFF" = "SOLO CÁMARA · MICRÓFONO APAGADO";
@@ -1532,7 +1527,7 @@
 "FITR MAX PERFORMANCE DEBRIEF" = "BALANCE DE RENDIMIENTO FITR MAX";
 "FITR MAX WORKOUT STUDIO" = "FITR MAX WORKOUT STUDIO";
 "FITR MAX ORBIT · RUN INTELLIGENCE" = "FITR MAX ORBIT · INTELIGENCIA DE CARRERA";
-"FITR MAX • PRIVATE PROGRESS" = "FITR MAX • PROGRESO PRIVADO";
+"PRIVATE PROGRESS" = "PROGRESO PRIVADO";
 "NATIVE MAPKIT" = "MAPKIT NATIVO";
 "NUTRITION PER 100 %@" = "VALORES POR 100 %@";
 "FITR MAX users maintaining strength" = "Usuarios de FITR MAX que mantienen la fuerza";
@@ -1902,7 +1897,6 @@
 "<trkpt lat=\\\" \\\" lon=\\\" \\\"> </trkpt>" = "<trkpt lat=\\\" \\\" lon=\\\" \\\"> </trkpt>";
 
 /* Translation coverage closure 141-175 · 2026-08-27 */
-"A P E X" = "A P E X";
 "A bodyweight plan will be built. Nothing is being assumed." = "Se creará un plan con tu peso corporal. No damos nada por supuesto.";
 "A controlled surplus to support training progression." = "Un superávit controlado para favorecer la progresión del entrenamiento.";
 "A credible recent base may enter marathon-specific training. A newer or returning runner receives Foundation first. A timeline that is too close is explained instead of compressed." = "Con una base reciente sólida puedes pasar al entrenamiento específico de maratón. Si eres nuevo o vuelves a correr, empiezas por la fase de base. Si el plazo es demasiado corto, te lo explicamos en lugar de comprimir el plan.";
@@ -1973,7 +1967,7 @@
 "Average workout-to-meal-finish gap: " = "Tiempo medio entre el entrenamiento y el final de la comida: ";
 "Avocado, raw" = "Aguacate, crudo";
 "Avoid on high-volume weeks if pace, mood, or recovery deteriorates." = "Evítalo en semanas de mucho volumen si empeoran el ritmo, el ánimo o la recuperación.";
-"BODY WEIGHT    →   KG  (   KG)" = "PESO CORPORAL    →   KG  (   KG)";
+"BODY WEIGHT" = "PESO CORPORAL";
 
 /* Translation coverage closure 211-245 · 2026-08-27 */
 "BRouter and OpenStreetMap" = "BRouter y OpenStreetMap";

@@ -203,6 +203,65 @@ final class ProgressDepthTests: XCTestCase {
         XCTAssertEqual(ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-10", data: data).distanceKM, 0)
     }
 
+    private func walk(_ date: String, km: Double) -> ImportedActivity {
+        ImportedActivity(id: UUID(), userID: journeyOwner, date: date, kind: "endurance", activity: "Walking",
+                         durationMinutes: 50, source: "Apple Watch", healthKitWorkoutID: UUID(),
+                         startedAt: date + "T07:00:00Z", endedAt: date + "T07:50:00Z",
+                         workoutNameKey: "health.workout.outdoor_walk", distanceKM: km,
+                         sourceBundleIdentifier: "com.apple.health")
+    }
+
+    private func joined(_ day: String) throws -> DashboardData.AccountCreation {
+        .init(userID: journeyOwner, date: try XCTUnwrap(APEXDateMath.date(from: day)))
+    }
+
+    /// Apple Health hands over every walk it holds on the first sync, years before the account existed.
+    func testAWatchWalkFromBeforeThePersonJoinedAddsNoDistance() throws {
+        var data = DashboardData.empty
+        data.accountCreation = try joined("2026-09-01")
+        data.importedActivities = [walk("2024-05-03", km: 6), walk("2026-08-31", km: 4)]
+        XCTAssertEqual(ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-30", data: data).distanceKM, 0,
+                       "walks from before the person joined were counted")
+    }
+
+    func testAWatchWalkOnTheDayThePersonJoinedCounts() throws {
+        var data = DashboardData.empty
+        data.accountCreation = try joined("2026-09-01")
+        data.importedActivities = [walk("2026-08-31", km: 4), walk("2026-09-01", km: 5), walk("2026-09-20", km: 3)]
+        XCTAssertEqual(ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-30", data: data).distanceKM,
+                       8, accuracy: 0.001)
+    }
+
+    /// What the person typed into the app is theirs whatever day they gave it.
+    func testADistanceTypedIntoASetBeforeThePersonJoinedStillCounts() throws {
+        var data = DashboardData.empty
+        data.accountCreation = try joined("2026-09-01")
+        let backfilled = receipt("2026-08-20")
+        var rowed = set(backfilled, "Rowing", kg: 0, reps: 0)
+        rowed.weightKG = nil
+        rowed.reps = nil
+        rowed.distanceMeters = 2_000
+        data.workoutSessions = [backfilled]
+        data.workoutLogs = [rowed]
+        XCTAssertEqual(ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-30", data: data).distanceKM,
+                       2, accuracy: 0.001)
+    }
+
+    /// A photo's date on the comparison and the card is in the person's language, not English beside German labels.
+    func testAPhotosDateIsWrittenInThePersonsLanguage() {
+        let photo = ProgressPhoto(
+            id: UUID(), userID: journeyOwner, localDate: "2026-05-04", capturedAt: "2026-05-04T11:12:00Z", pose: "front",
+            storagePath: "a", thumbnailPath: "b", width: 3, height: 4, aspectRatio: 0.75, cropX: 0.5, cropY: 0.5,
+            cropScale: 1, referencePhotoID: nil, weightKG: nil, note: "", clientIdempotencyKey: "moment")
+        let english = ProgressPhotoEngine.moment(photo, language: .english)
+        XCTAssertTrue(english.contains("4 May 2026"), english)
+        let german = ProgressPhotoEngine.moment(photo, language: .german)
+        XCTAssertTrue(german.contains("Mai"), german)
+        XCTAssertFalse(german.contains(" at "), german)
+        let japanese = ProgressPhotoEngine.moment(photo, language: .japanese)
+        XCTAssertTrue(japanese.contains("5月"), japanese)
+    }
+
     func testStrengthAddedIsEachLiftsBestOverItsFirstAndNeverFalls() throws {
         let data = journeyData()
         let journey = ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-29", data: data)

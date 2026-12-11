@@ -766,9 +766,13 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(counted.map(\.id), [done.id], "One finished workout: not its replay, another person's, or an open one.")
         let features = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("APEX/Features")
-        for file in ["Orbit/OrbitHomeView.swift", "Avatar/AvatarView.swift", "Avatar/ProgressComparisonView.swift"] {
+        /* The comparison counts through Workout insights, which reads the same finished workouts, by way of the span
+           its totals use. */
+        for (file, count) in [("Orbit/OrbitHomeView.swift", "StrengthProgress.finishedWorkouts("),
+                              ("Avatar/AvatarView.swift", "StrengthProgress.finishedWorkouts("),
+                              ("Avatar/ProgressComparisonView.swift", "ProgressPhotoEngine.between(")] {
             let source = try String(contentsOf: features.appendingPathComponent(file), encoding: .utf8)
-            XCTAssertTrue(source.contains("StrengthProgress.finishedWorkouts("), file)
+            XCTAssertTrue(source.contains(count), file)
             XCTAssertFalse(source.contains("$0.completed &&"), "\(file) still counts finished workouts its own way.")
         }
     }

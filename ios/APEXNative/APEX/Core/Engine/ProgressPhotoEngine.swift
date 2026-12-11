@@ -308,15 +308,10 @@ enum ProgressPhotoEngine {
 
     /* Parity: formatProgressPhotoMoment. "19 Aug 2026 at 06:37", from the
        capture timestamp, falling back to midday on the local date when that
-       timestamp is unreadable. A raw ISO date is not a moment. */
+       timestamp is unreadable. A raw ISO date is not a moment. Written in the
+       person's language: the same locales as the website for English, Romanian
+       and Thai, and German dates on a German card rather than English ones. */
     static func moment(_ photo: ProgressPhoto, language: AppLanguage) -> String {
-        let locale: Locale
-        switch language {
-        case .romanian: locale = Locale(identifier: "ro_RO")
-        case .thai: locale = Locale(identifier: "th_TH")
-        case .english: locale = Locale(identifier: "en_GB")
-        default: locale = Locale(identifier: "en_GB")
-        }
         let parser = ISO8601DateFormatter()
         parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let captured = parser.date(from: photo.capturedAt)
@@ -325,9 +320,15 @@ enum ProgressPhotoEngine {
         guard let captured else { return photo.localDate }
 
         let formatter = DateFormatter()
-        formatter.locale = locale
+        formatter.locale = language.locale
         formatter.setLocalizedDateFormatFromTemplate("d MMM yyyy HH:mm")
         return formatter.string(from: captured)
+    }
+
+    /// A pose's name in the person's language, by the words the capture guide shows ("FRONT", "SIDE", "BACK"),
+    /// so "back" is never read as the word for going back. Capitalised for a screen; a card uppercases it.
+    @MainActor static func poseName(_ pose: String, language: LanguageState) -> String {
+        language.text(pose.uppercased()).capitalized(with: language.language.locale)
     }
 
     /// What it took to get to a photo: the work one person recorded up to and including its day.
@@ -342,6 +343,8 @@ enum ProgressPhotoEngine {
         var sets = 0
         var reps = 0
         var waterML = 0
+        /// Finished workouts as Workout insights counts them, a Watch recording on its own included.
+        var workouts = 0
         /// Each lift's best working load minus its first, keyed as the strength history keys it.
         var gains: [String: Gain] = [:]
 
@@ -363,6 +366,7 @@ enum ProgressPhotoEngine {
                 sets: later.sets - earlier.sets,
                 reps: later.reps - earlier.reps,
                 waterML: later.waterML - earlier.waterML,
+                workouts: later.workouts - earlier.workouts,
                 gains: gains
             )
         }
@@ -440,9 +444,14 @@ enum ProgressPhotoEngine {
     /// Everything one person recorded up to and including `day`, read through the rules every other total uses:
     /// Workout insights for the work and the distance, the strength panel for each lift, the nutrition report for water.
     static func journey(ownerID: UUID, through day: String, data: DashboardData) -> Journey {
+        // Health hands over years of recordings on the first sync; only those from the day the person joined are their journey.
+        // What they logged in the app, an Orbit run's stand-in included, is theirs whatever its date.
+        let joined = data.joinDay(of: ownerID) ?? ""
+        let standIns = TrainingProfile90.orbitStandIns(of: data.orbitRuns, ownerID: ownerID)
         let insights = WorkoutInsights.summarize(
             ownerID: ownerID, from: "0000-01-01", to: day,
-            sessions: data.workoutSessions, logs: data.workoutLogs, importedActivities: data.importedActivities,
+            sessions: data.workoutSessions, logs: data.workoutLogs,
+            importedActivities: data.importedActivities.filter { $0.date >= joined || standIns[$0.id] != nil },
             orbitRuns: data.orbitRuns, exercises: data.exercises,
             separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: ownerID)
         )
@@ -477,8 +486,18 @@ enum ProgressPhotoEngine {
             sets: insights.sets,
             reps: insights.reps,
             waterML: waterML,
+            workouts: insights.workouts,
             gains: gains
         )
+    }
+
+    /// What happened between two of one person's photos: the later photo's totals minus the earlier one's, so the
+    /// earlier photo's own day is left out. Every figure a comparison shows, its workout count included, is read here.
+    static func between(ownerID: UUID, _ first: ProgressPhoto, _ second: ProgressPhoto, data: DashboardData) -> Journey? {
+        guard first.userID == ownerID, second.userID == ownerID else { return nil }
+        let (earlier, later) = first.localDate <= second.localDate ? (first, second) : (second, first)
+        return journey(ownerID: ownerID, through: later.localDate, data: data)
+            - journey(ownerID: ownerID, through: earlier.localDate, data: data)
     }
 
     static func daysBetween(_ a: ProgressPhoto, _ b: ProgressPhoto) -> Int {
