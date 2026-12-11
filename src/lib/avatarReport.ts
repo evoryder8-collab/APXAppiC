@@ -425,10 +425,11 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
   })
   const range = options.range
   const bounds = (from: string, to: string) => stamp(from) + ' – ' + stamp(to)
-  const profileStart = training.period?.from ?? new Date(Date.parse((range?.to ?? today) + 'T12:00:00Z') - 89 * 86400000).toISOString().slice(0,10)
+  const profileStart = training.from
   const profileDetails = training.workouts ? [
     t('Classified workouts') + ' ' + fmt.format(training.workouts),
-    t('Workouts per week') + ' ' + fmt.format(training.workouts * 7 / (training.period?.days ?? 90)),
+    // A weekly rate from less than a week of history would extrapolate, not describe.
+    ...(training.days >= 7 ? [t('Workouts per week') + ' ' + fmt.format(training.workouts * 7 / training.days)] : []),
     ...Object.entries(training.counts).filter(([,count]) => count > 0).map(([label,count]) => t(label) + ' ' + fmt.format(count)),
   ].join(' · ') : ''
   return `<!doctype html><html lang="${escape(locale)}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t('Avatar report')} · FITR MAX</title><style>

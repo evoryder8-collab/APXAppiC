@@ -1,9 +1,10 @@
 import type { OrbitRun } from '../orbit/domain/types'
 import { canonicalTrainingGoal } from './nutrition.ts'
-import { ACTIVITY_KIND, importedActivityType } from './healthImport.ts'
+import { importedActivityType } from './healthImport.ts'
 import { importedActivityId } from './ids.ts'
+import { isIsoDate } from './activeDate.ts'
 import { orbitUuid } from '../orbit/domain/ids.ts'
-import type { AppData, ImportedActivity } from './types'
+import type { AppData, DayType, ImportedActivity, ImportedActivityKind } from './types'
 import { finishedWorkouts, performedWorkoutObservations } from './strengthProgress.ts'
 import { isAPEXWorkoutSourceBundle } from './wearableWorkoutLinking.ts'
 
@@ -56,6 +57,9 @@ export interface TrainingProfile {
   running: number
   medianReps: number | null
   comparison: Comparison | null
+  /** The first day the profile reads: 90 days back, or a newer account's first evidence. */
+  from: string
+  days: number
   period?: { from: string; split: string; to: string; days: number }
 }
 
@@ -66,20 +70,27 @@ const median = (values: number[]) => {
   return (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2
 }
 
-const runNames = new Set(['run', 'running', 'indoorrun', 'outdoorrun'])
-const importModes = new Map<string, TrainingType>()
-for (const [name, kind] of Object.entries(ACTIVITY_KIND)) {
-  importModes.set(name.toLowerCase(), kind === 'strength' ? 'Resistance' : kind === 'endurance' ? 'Cardio' : 'Mobility')
+const recordingModes: Record<ImportedActivityKind, TrainingType> = { strength: 'Resistance', endurance: 'Cardio', mobility: 'Mobility' }
+/** The kind of training a planned day stands for (FBDayType.activityDomain on the iPhone). */
+const dayTypeModes: Partial<Record<DayType, TrainingType>> = {
+  push: 'Resistance', pull: 'Resistance', upper: 'Resistance', legs_a: 'Resistance', legs_b: 'Resistance',
+  mobility: 'Mobility', fix: 'Mobility', t25: 'Cardio',
 }
-for (const name of [...runNames, 'indoorwalk','outdoorwalk','walking','indoorcycling','outdoorcycling','indoorcycle','outdoorcycle','hiit','stairclimber']) importModes.set(name,'Cardio')
-for (const name of ['barre','stretching','mobility']) importModes.set(name,'Mobility')
-for (const name of ['strengthtraining','weighttraining']) importModes.set(name,'Resistance')
 
-export function trainingProfile(data: AppData, runs: ProfileRun[], today: string, rangeStart?: string): TrainingProfile {
+/** joined: the account's creation time, when the data is the signed-in person's own. */
+export function trainingProfile(data: AppData, runs: ProfileRun[], today: string, rangeStart?: string, joined?: string | null): TrainingProfile {
   const owner = data.profile?.user_id ?? data.settings?.user_id
   const end = Date.parse(today + 'T12:00:00Z')
   const daysAgo = (days: number) => new Date(end - days * dayMilliseconds).toISOString().slice(0,10)
-  const from = rangeStart ?? daysAgo(89)
+  // A newer account's rolling profile starts at its first evidence, so rates are not diluted by days before it existed.
+  const firstEvidence = [
+    ...data.workout_sessions.filter(s => s.user_id === owner && s.completed).map(s => s.date),
+    ...data.imported_activities.filter(a => a.user_id === owner && !a.hidden_at).map(a => a.date),
+    ...runs.filter(r => r.user_id === owner && r.status === 'completed').map(r => r.local_date),
+    ...(joined ? [joined.slice(0, 10)] : []),
+  ].filter(date => isIsoDate(date) && date <= today).sort()[0]
+  const rolling = daysAgo(89)
+  const from = rangeStart ?? (firstEvidence && firstEvidence > rolling ? firstEvidence : rolling)
   const days = 1 + Math.round((end - Date.parse(from + 'T12:00:00Z')) / dayMilliseconds)
   const split = daysAgo(Math.ceil(days / 2) - 1)
   const types = { Resistance: new Set<string>(), Cardio: new Set<string>(), Mobility: new Set<string>() }
@@ -119,6 +130,17 @@ export function trainingProfile(data: AppData, runs: ProfileRun[], today: string
   }
 
   const ownedReceipts = new Map(finishedWorkouts(owner, data.workout_sessions).map(s => [s.id,s]))
+  // Performed work the catalogue cannot identify is the day it was planned as, the rule the Avatar scores use.
+  const dayTypes = new Map(data.program_days.map(day => [day.id, day.day_type]))
+  const classified = new Set([...types.Resistance, ...types.Cardio, ...types.Mobility])
+  for (const log of data.workout_logs) {
+    const session = ownedReceipts.get(log.session_id)
+    if (log.user_id !== owner || log.skipped || !session || session.date < from || session.date > today) continue
+    const receipt = 'session:' + session.id
+    const mode = classified.has(receipt) ? undefined : dayTypeModes[dayTypes.get(session.program_day_id) as DayType]
+    if (mode) types[mode].add(receipt)
+  }
+  const standIns = orbitStandIns(runs, owner ?? '')
   const importedRuns = new Map<string, number[]>()
   const externalIDs = new Set<string>()
   const hidden = new Set(data.imported_activities.filter(a => a.user_id === owner && a.hidden_at).map(a => a.healthkit_workout_id || a.id))
@@ -126,20 +148,18 @@ export function trainingProfile(data: AppData, runs: ProfileRun[], today: string
     && !isAPEXWorkoutSourceBundle(a.source_bundle_id) && Number.isFinite(a.duration_min) && a.duration_min > 0)
     .sort((a,b) => Number(Boolean(b.apex_workout_session_id)) - Number(Boolean(a.apex_workout_session_id)))
   for (const activity of imports) {
-    const labels = [activity.workout_name_key,activity.activity].map(text =>
-      (text ?? '').toLowerCase().replace(/^health\.workout\./, '').replace(/[^a-z]/g, ''))
-    const label = labels.find(key => importModes.has(key))
-    if (!label) continue
+    const recording = importedActivityType(activity)
+    if (!recording) continue
     const linked = activity.apex_workout_session_id ? ownedReceipts.get(activity.apex_workout_session_id) : undefined
     if (activity.apex_workout_session_id && !linked) continue
     const date = linked?.date ?? activity.date
     const id = activity.healthkit_workout_id || activity.id
     if (date < from || date > today || externalIDs.has(id)) continue
     externalIDs.add(id)
-    const receipt = linked ? 'session:' + linked.id : 'external:' + id
-    const kind = importModes.get(label)!
-    types[kind].add(receipt)
-    if (kind === 'Cardio' && runNames.has(label)) {
+    const standIn = standIns.get(activity.id)
+    const receipt = linked ? 'session:' + linked.id : standIn ? 'orbit:' + standIn.id : 'external:' + id
+    types[recordingModes[recording.kind]].add(receipt)
+    if (recording.running) {
       running.add(receipt)
       const started = Date.parse(activity.started_at ?? '')
       if (Number.isFinite(started)) {
@@ -157,8 +177,12 @@ export function trainingProfile(data: AppData, runs: ProfileRun[], today: string
     const key = run.client_idempotency_key || run.id
     if (!(Date.parse(run.ended_at) > start) || orbitKeys.has(key)) continue
     orbitKeys.add(key)
-    if (recordedRun(run, importedRuns)) continue
     const receipt = 'orbit:' + run.id
+    // The Watch recorded this run as well: that recording is the workout, so the run and its stand-in add nothing.
+    if (recordedRun(run, importedRuns)) {
+      for (const set of Object.values(types)) set.delete(receipt)
+      continue
+    }
     running.add(receipt)
     types.Cardio.add(receipt)
   }
@@ -182,7 +206,7 @@ export function trainingProfile(data: AppData, runs: ProfileRun[], today: string
   const addons = owner && data.settings?.user_id === owner ? data.settings.addons : undefined
   const goal = (addons?.training_induction ?? addons?.training_induction_baseline)?.goal
   return { focus, workouts, counts, running:running.size, medianReps:median([...recentReps.values()]), comparison,
-    muscleGrowthGoal: canonicalTrainingGoal(goal) === 'muscle', ...(rangeStart ? { period: { from, split, to: today, days } } : {}) }
+    muscleGrowthGoal: canonicalTrainingGoal(goal) === 'muscle', from, days, ...(rangeStart ? { period: { from, split, to: today, days } } : {}) }
 }
 
 export function athleteTitle(profile: TrainingProfile): string {
@@ -198,7 +222,9 @@ export function athleteTitle(profile: TrainingProfile): string {
 
 export function trainingProfileLines(profile: TrainingProfile, locale: string, t: (text: string) => string): string[] {
   const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format
-  const lines = [t('Classified workouts') + ' ' + format(profile.workouts) + ' · ' + t('Workouts per week') + ' ' + format(profile.workouts * 7 / (profile.period?.days ?? 90))]
+  // A weekly rate from less than a week of history would extrapolate, not describe.
+  const lines = [[t('Classified workouts') + ' ' + format(profile.workouts),
+    ...(profile.days >= 7 ? [t('Workouts per week') + ' ' + format(profile.workouts * 7 / profile.days)] : [])].join(' · ')]
   const counts = Object.entries(profile.counts).filter(([,count]) => count > 0)
   if (counts.length) lines.push(counts.map(([label,count]) => t(label) + ' ' + format(count)).join(' · '))
   if (profile.running) lines.push(t('Running') + ' · ' + format(profile.running))

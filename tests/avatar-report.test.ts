@@ -12,7 +12,8 @@ const loads = (...rows: Array<[string, number, number | null]>) =>
   rows.map(([date, kg, reps], i) => ({ sessionId: 'session-' + i, date, work: noWork, heaviestSet: { kg, reps } }))
 const input = { name: 'A <B>', locale: 'en', today: '2026-11-08', snapshots: [],
   observed: { flexibility: 0 }, training: { focus: 'Limited history' as const, workouts: 0,
-    counts: { Resistance: 0, Cardio: 0, Mobility: 0 }, running: 0, medianReps: null, comparison: null }, families: [], translate: (s: string) => s }
+    counts: { Resistance: 0, Cardio: 0, Mobility: 0 }, running: 0, medianReps: null, comparison: null, from: '2026-08-11', days: 90 },
+  families: [], translate: (s: string) => s }
 
 test('report preserves partial scores and only charts recorded data', () => {
   const html = avatarReportHTML(input)
