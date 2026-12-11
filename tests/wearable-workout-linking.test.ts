@@ -13,6 +13,7 @@ import {
   separateWatchRecordings,
   watchRecordingPairs,
   wearableCandidatesForDay,
+  keptWatchRecording,
   wearableSuggestions,
 } from '../src/lib/wearableWorkoutLinking.ts'
 import { stageManualWorkoutSave } from '../src/lib/manualWorkoutSave.ts'
@@ -279,21 +280,37 @@ test('wearable recovery copy is authored in Romanian and Thai', () => {
   }
 })
 
-test('a quick log is offered the day\'s free recordings of a kind its sets name, latest first, and keeps the one chosen', () => {
+// iPhone testAQuickLogIsOfferedRecordingsOfItsKindFirstThenTheOthersAndAnotherKindIsNeverTheDefault
+test('a quick log is offered recordings of its kind first, then the others, and another kind is never the default', () => {
   const draft = { ...session({ id: 'draft', completed_at: '2026-08-29T19:00:00.000Z' }), started_at: null }
   const morning = activity('morning', { started_at: '2026-08-29T07:00:00.000Z', ended_at: '2026-08-29T07:40:00.000Z' })
   const evening = activity('evening', { started_at: '2026-08-29T18:00:00.000Z', ended_at: '2026-08-29T18:45:00.000Z' })
   const run = activity('run', { kind: 'endurance', activity: 'Running', workout_name_key: 'health.workout.running',
     started_at: '2026-08-29T12:00:00.000Z', ended_at: '2026-08-29T12:30:00.000Z' })
+  const other = activity('other', { kind: 'mobility', activity: 'Other', workout_name_key: 'health.workout.other',
+    started_at: '2026-08-29T15:00:00.000Z', ended_at: '2026-08-29T15:40:00.000Z' })
+  const ids = (offers: { fitting: ImportedActivity[]; others: ImportedActivity[] }) =>
+    ({ fitting: offers.fitting.map((row) => row.id), others: offers.others.map((row) => row.id) })
   // Another workout already is the morning recording.
   const lifted = session({ id: 'lifted', started_at: '2026-08-29T07:00:00.000Z', completed_at: '2026-08-29T07:45:00.000Z' })
-  const data = pairing([lifted], [morning, evening, run])
-  assert.deepEqual(wearableSuggestions(data, { session: draft, logs: [squat('draft')] }, 'owner').map((row) => row.id), ['evening'])
-  // Until a movement is added any kind can fit.
-  assert.deepEqual(wearableSuggestions(data, { session: draft, logs: [] }, 'owner').map((row) => row.id), ['evening', 'run'])
+  const offers = wearableSuggestions(pairing([lifted], [morning, evening, run, other]), { session: draft, logs: [squat('draft')] }, 'owner')
+  assert.deepEqual(ids(offers), { fitting: ['evening'], others: ['other', 'run'] })
+  assert.equal(keptWatchRecording(offers, undefined)?.id, 'evening', 'a recording of its kind is kept as before')
+  assert.equal(keptWatchRecording(offers, 'run')?.id, 'run', 'another kind is kept once picked')
+  assert.equal(keptWatchRecording(offers, null), null, 'a removed recording is not kept')
+  // Until a movement is added any kind fits; a recording that names no kind never does.
+  assert.deepEqual(ids(wearableSuggestions(pairing([lifted], [morning, evening, run, other]), { session: draft, logs: [] }, 'owner')),
+    { fitting: ['evening', 'run'], others: ['other'] })
+
+  // A lift the Watch recorded as a run: offered, never chosen for the person.
+  const alone = wearableSuggestions(pairing([], [run]), { session: draft, logs: [squat('draft')] }, 'owner')
+  assert.deepEqual(ids(alone), { fitting: [], others: ['run'] })
+  assert.equal(keptWatchRecording(alone, undefined), null, 'another kind is never the default')
+  assert.equal(keptWatchRecording(alone, 'run')?.id, 'run')
+
   // One the person removed from this workout is not offered again; it is still offered to another.
-  const separated = pairing([lifted], [morning, evening, run], undefined, { 'hk-evening': ['draft'] })
-  assert.deepEqual(wearableSuggestions(separated, { session: draft, logs: [squat('draft')] }, 'owner'), [])
+  const separated = pairing([lifted], [morning, evening, run], undefined, { 'hk-evening': ['draft'], 'hk-run': ['draft'] })
+  assert.deepEqual(ids(wearableSuggestions(separated, { session: draft, logs: [squat('draft')] }, 'owner')), { fitting: [], others: [] })
 })
 
 test('"Not this workout" separates that pair only and undoes a stored join between them', () => {

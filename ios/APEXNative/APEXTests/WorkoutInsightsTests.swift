@@ -549,8 +549,56 @@ final class WorkoutInsightsTests: XCTestCase {
                   joins: nil, "a quick log and the day's one recording of another kind stay apart")
     }
 
+    // Website twin: 'a quick log is offered recordings of its kind first, then the others, and another kind is never the default'.
+    func testAQuickLogIsOfferedRecordingsOfItsKindFirstThenTheOthersAndAnotherKindIsNeverTheDefault() throws {
+        var data = APEXDebugFixture.dashboard(userID: ownerID)
+        data.orbitRuns = []
+        let draft = UUID()
+        let morning = recording(ownerID, from: local(day: 3, hour: 7), to: local(day: 3, hour: 7, minute: 40))
+        let evening = recording(ownerID, from: local(day: 3, hour: 18), to: local(day: 3, hour: 18, minute: 45))
+        let run = watch("running", "Running", kind: "endurance", from: local(day: 3, hour: 12), to: local(day: 3, hour: 12, minute: 30))
+        let other = watch("other", "Other", kind: "mobility", from: local(day: 3, hour: 15), to: local(day: 3, hour: 15, minute: 40))
+        // Another workout already is the morning recording.
+        let lifted = session(date: "2026-11-03", startedAt: local(day: 3, hour: 7).ISO8601Format(),
+                             completedAt: local(day: 3, hour: 7, minute: 45).ISO8601Format())
+        data.workoutSessions = [lifted]
+        data.workoutLogs = pressLogs(ownerID, sessionID: lifted.id)
+        data.importedActivities = [morning, evening, run, other]
+        func offers(_ logs: [WorkoutLog], in data: DashboardData) -> WatchOffers {
+            WearableWorkoutLinking.suggestions(for: logs, on: "2026-11-03", sessionID: draft, in: data, ownerID: ownerID)
+        }
+        let offered = offers(pressLogs(ownerID, sessionID: draft), in: data)
+        XCTAssertEqual(offered.fitting.map(\.id), [evening.id])
+        XCTAssertEqual(offered.others.map(\.id), [other.id, run.id])
+        XCTAssertEqual(WearableLinkRequest.automatic.recording(among: offered)?.id, evening.id, "A recording of its kind is kept as before.")
+        XCTAssertEqual(WearableLinkRequest.activity(run.id).recording(among: offered)?.id, run.id, "Another kind is kept once picked.")
+        XCTAssertNil(WearableLinkRequest.none.recording(among: offered), "A removed recording is not kept.")
+        // Until a movement is added any kind fits; a recording that names no kind never does.
+        let empty = offers([], in: data)
+        XCTAssertEqual(empty.fitting.map(\.id), [evening.id, run.id])
+        XCTAssertEqual(empty.others.map(\.id), [other.id])
+
+        // A lift the Watch recorded as a run: offered, never chosen for the person.
+        var alone = DashboardData.empty
+        alone.importedActivities = [run]
+        let lone = offers(pressLogs(ownerID, sessionID: draft), in: alone)
+        XCTAssertTrue(lone.fitting.isEmpty)
+        XCTAssertEqual(lone.others.map(\.id), [run.id])
+        XCTAssertNil(WearableLinkRequest.automatic.recording(among: lone), "Another kind is never the default.")
+        XCTAssertEqual(WearableLinkRequest.activity(run.id).recording(among: lone)?.id, run.id)
+
+        // One the person removed from this workout is not offered again.
+        data.settings?.addons[WearableWorkoutLinking.separationsKey] = .object([
+            try XCTUnwrap(evening.healthKitWorkoutID).uuidString.lowercased(): .array([.string(draft.uuidString.lowercased())]),
+            try XCTUnwrap(run.healthKitWorkoutID).uuidString.lowercased(): .array([.string(draft.uuidString.lowercased())]),
+        ])
+        let separated = offers(pressLogs(ownerID, sessionID: draft), in: data)
+        XCTAssertNotNil(data.settings)
+        XCTAssertEqual(separated.fitting.map(\.id) + separated.others.map(\.id), [other.id])
+    }
+
     @MainActor
-    func testAQuickLogIsOfferedItsWatchRecordingNeverAWalkAndOnceSavedIsOneWorkoutWithTheWatchsLength() async throws {
+    func testAQuickLogIsOfferedItsWatchRecordingBeforeAWalkAndOnceSavedIsOneWorkoutWithTheWatchsLength() async throws {
         let app = AppSession(developerSandboxRole: .coach)
         let owner = try XCTUnwrap(app.profile?.userID)
         app.data = APEXDebugFixture.dashboard(userID: owner)
@@ -564,7 +612,9 @@ final class WorkoutInsightsTests: XCTestCase {
         let draftID = UUID()
         let offered = WearableWorkoutLinking.suggestions(for: pressLogs(owner, sessionID: draftID), on: lift.date,
                                                          sessionID: draftID, in: app.data, ownerID: owner)
-        XCTAssertEqual(offered.map(\.id), [lift.id], "The lift is offered. A walk is never offered for a log of presses.")
+        XCTAssertEqual(offered.fitting.map(\.id), [lift.id], "The lift is offered first and kept.")
+        XCTAssertEqual(offered.others.map(\.id), [walk.id], "The walk is offered after it, never kept for a log of presses unasked.")
+        XCTAssertEqual(WearableLinkRequest.automatic.recording(among: offered)?.id, lift.id)
 
         let operation = try XCTUnwrap(app.accountOperationLease())
         let saved = try await app.saveManualWorkout(date: lift.date, title: "Presses", exercises: [presses],
@@ -587,11 +637,13 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(history.count, 2)
         XCTAssertTrue(history.contains { if case let .apex(item) = $0 { item.linkedWearable?.id == lift.id } else { false } })
 
-        // Presses beside an outdoor walk only: nothing is offered, and they stay two workouts.
+        // Presses beside an outdoor walk only: the walk is offered but not kept, and they stay two workouts.
         let alone = UUID()
         app.data.importedActivities = [walk]
-        XCTAssertTrue(WearableWorkoutLinking.suggestions(for: pressLogs(owner, sessionID: alone), on: walk.date,
-                                                         sessionID: alone, in: app.data, ownerID: owner).isEmpty)
+        let offeredAlone = WearableWorkoutLinking.suggestions(for: pressLogs(owner, sessionID: alone), on: walk.date,
+                                                              sessionID: alone, in: app.data, ownerID: owner)
+        XCTAssertEqual(offeredAlone.others.map(\.id), [walk.id])
+        XCTAssertNil(WearableLinkRequest.automatic.recording(among: offeredAlone))
         app.data.workoutSessions = []
         app.data.workoutLogs = []
         let savedAlone = try await app.saveManualWorkout(date: walk.date, title: "Presses", exercises: [presses],
@@ -620,8 +672,9 @@ final class WorkoutInsightsTests: XCTestCase {
         let draft = UUID()
         let offered = WearableWorkoutLinking.suggestions(for: pressLogs(ownerID, sessionID: draft), on: "2026-11-03",
                                                          sessionID: draft, in: data, ownerID: ownerID)
-        XCTAssertEqual(offered.map(\.id), [noon.id, morning.id],
+        XCTAssertEqual(offered.fitting.map(\.id), [noon.id, morning.id],
                        "The latest first. Hidden, joined to another workout or that workout's own recording: never offered.")
+        XCTAssertTrue(offered.others.isEmpty)
     }
 
     func testAnOldUntimedWorkoutIsOneWorkoutWithItsOnlyPossibleRecordingWhenRead() throws {
@@ -725,7 +778,7 @@ final class WorkoutInsightsTests: XCTestCase {
         let evening = recording(owner, from: local(day: 5, hour: 18), to: local(day: 5, hour: 18, minute: 50))
         app.data.importedActivities = [morning, evening]
         let operation = try XCTUnwrap(app.accountOperationLease())
-        func offers(_ draft: UUID) -> [ImportedActivity] {
+        func offers(_ draft: UUID) -> WatchOffers {
             WearableWorkoutLinking.suggestions(for: pressLogs(owner, sessionID: draft), on: morning.date, sessionID: draft,
                                                in: app.data, ownerID: owner)
         }
@@ -733,7 +786,7 @@ final class WorkoutInsightsTests: XCTestCase {
         // Quick log A: the evening session is attached first. The person removes it and saves, as the screen does.
         let first = UUID()
         let offeredFirst = offers(first)
-        XCTAssertEqual(offeredFirst.map(\.id), [evening.id, morning.id])
+        XCTAssertEqual(offeredFirst.fitting.map(\.id), [evening.id, morning.id])
         var choice = WearableLinkRequest.automatic
         XCTAssertEqual(choice.recording(among: offeredFirst)?.id, evening.id)
         choice = .none
@@ -742,12 +795,12 @@ final class WorkoutInsightsTests: XCTestCase {
                                                          recording: choice.recording(among: offeredFirst)?.id,
                                                          operation: operation)
         XCTAssertTrue(savedFirst)
-        try await app.separateWatchRecordings(offeredFirst.map(\.id), from: first, operation: operation)
+        try await app.separateWatchRecordings(offeredFirst.fitting.map(\.id), from: first, operation: operation)
 
         // (a) Quick log B, for the evening session, is still offered it, first.
         let second = UUID()
         let offeredSecond = offers(second)
-        XCTAssertEqual(offeredSecond.map(\.id), [evening.id, morning.id], "Not A's recordings is not nobody's.")
+        XCTAssertEqual(offeredSecond.fitting.map(\.id), [evening.id, morning.id], "Not A's recordings is not nobody's.")
         // (b) Removed, then tapped again: it is attached and saved with B, and nothing is separated.
         choice = .none
         choice = .activity(evening.id)
@@ -788,7 +841,7 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertNil(WearableWorkoutLinking.recording(of: old, in: app.data))
         let later = UUID()
         XCTAssertEqual(WearableWorkoutLinking.suggestions(for: pressLogs(owner, sessionID: later), on: late.date,
-                                                          sessionID: later, in: app.data, ownerID: owner).map(\.id),
+                                                          sessionID: later, in: app.data, ownerID: owner).fitting.map(\.id),
                        [late.id])
     }
 

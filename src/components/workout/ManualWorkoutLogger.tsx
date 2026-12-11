@@ -32,7 +32,7 @@ import { ACCENTS, type Accent } from '../../lib/theme'
 import type { SetEntry } from '../../lib/workoutSession'
 import { stageManualWorkoutSave } from '../../lib/manualWorkoutSave'
 import { externalWorkoutReceiptPresentation } from '../../lib/completedWorkoutHistory'
-import { separateWatchRecordings, wearableSuggestions } from '../../lib/wearableWorkoutLinking'
+import { keptWatchRecording, separateWatchRecordings, wearableSuggestions } from '../../lib/wearableWorkoutLinking'
 import type { Settings, WorkoutLog, WorkoutSession } from '../../lib/types'
 import { timeZoneFromSettings, zonedClock } from '../../lib/mealTiming'
 import { performedWorkoutDay } from '../../lib/workoutTimingMetadata'
@@ -219,7 +219,7 @@ export function ManualWorkoutLogger({
 
   const watchOffers = useMemo(() => {
     const sessionID = draftReceiptID.current
-    if (!open || !ownerId || !sessionID || editSessionId) return []
+    if (!open || !ownerId || !sessionID || editSessionId) return { fitting: [], others: [] }
     const draft: WorkoutSession = { id: sessionID, user_id: ownerId, date: performedDate, program_day_id: 'quick-log', is_lite: false,
       is_deload: false, is_event_recovery: false, completed: true, quality_score: 1, started_at: null, completed_at: null, notes: '' }
     const logs: WorkoutLog[] = exercises.flatMap((exercise) => exercise.sets.map((set, index) => ({
@@ -230,7 +230,7 @@ export function ManualWorkoutLogger({
     })))
     return wearableSuggestions(data, { session: draft, logs }, ownerId)
   }, [data, editSessionId, exercises, open, ownerId, performedDate])
-  const watchKept = watchChoice === undefined ? watchOffers[0] ?? null : watchOffers.find((offer) => offer.id === watchChoice) ?? null
+  const watchKept = keptWatchRecording(watchOffers, watchChoice)
   const watchTimeZone = timeZoneFromSettings(data.settings)
   const removeWatch = (recordingId: string): void => {
     setWatchChoice(null)
@@ -298,9 +298,9 @@ export function ManualWorkoutLogger({
           </div>
         )
       })()}
-      {watchOffers.some((offer) => offer.id !== watchKept?.id) && (
+      {[...watchOffers.fitting, ...watchOffers.others].some((offer) => offer.id !== watchKept?.id) && (
         <div className="mt-2 flex flex-wrap gap-2">
-          {watchOffers.filter((offer) => offer.id !== watchKept?.id).map((offer) => {
+          {[...watchOffers.fitting, ...watchOffers.others].filter((offer) => offer.id !== watchKept?.id).map((offer) => {
             const shown = externalWorkoutReceiptPresentation(offer, language, watchTimeZone, t)
             return <button key={offer.id} type="button" onClick={() => setWatchChoice(offer.id)} className="min-h-9 rounded-xl bg-sky-50 px-3 py-2 text-left text-[10px] font-black text-sky-900">{shown.title} · {shown.moment}</button>
           })}

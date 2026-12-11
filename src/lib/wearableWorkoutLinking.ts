@@ -171,18 +171,30 @@ export function automaticWearableLinks(data: PairingData, ownerId: string): Impo
   }).sort((left, right) => left.id.localeCompare(right.id))
 }
 
-/** The day's free recordings a quick log can be, latest first: of a kind its sets name, not another workout's, and not
-    one the person separated from it. Until a set the catalogue knows is added any kind can fit. */
-export function wearableSuggestions(data: PairingData, draft: { session: WorkoutSession; logs: WorkoutLog[] }, ownerId: string): ImportedActivity[] {
+/** The day's free recordings a quick log can be, latest first, not another workout's and not one the person separated
+    from it: those of a kind its sets name first, then the others, so a lift the Watch recorded as HIIT can still be kept.
+    Until a set the catalogue knows is added any kind fits (WearableWorkoutLinking.suggestions on the iPhone). */
+export function wearableSuggestions(data: PairingData, draft: { session: WorkoutSession; logs: WorkoutLog[] }, ownerId: string): WatchOffers {
   const modes = workoutModes({ workout_sessions: [draft.session], workout_logs: draft.logs, exercises: data.exercises }, ownerId)
     .get(draft.session.id) ?? new Set<TrainingType>()
   const claimed = watchRecordingPairs({ ...data, workout_sessions: data.workout_sessions.filter((row) => row.id !== draft.session.id) }, ownerId)
   const separations = watchSeparations(data.settings, ownerId)
-  return wearableCandidatesForDay(data.imported_activities, ownerId, draft.session.date).filter((activity) => {
+  const offered = wearableCandidatesForDay(data.imported_activities, ownerId, draft.session.date).filter((activity) =>
+    !claimed.has(activity.id) && !separations.get(separationKey(activity))?.has(draft.session.id.toLowerCase()))
+  const fits = (activity: ImportedActivity) => {
     const mode = recordingMode(activity)
-    return mode != null && !claimed.has(activity.id) && (modes.size === 0 || modes.has(mode))
-      && !separations.get(separationKey(activity))?.has(draft.session.id.toLowerCase())
-  })
+    return mode != null && (modes.size === 0 || modes.has(mode))
+  }
+  return { fitting: offered.filter(fits), others: offered.filter((activity) => !fits(activity)) }
+}
+
+export type WatchOffers = { fitting: ImportedActivity[]; others: ImportedActivity[] }
+
+/** The recording kept with a quick log: the latest of its kind until the person picks one (undefined) or removes it
+    (null). A recording of another kind is kept only when picked. */
+export function keptWatchRecording(offers: WatchOffers, choice: string | null | undefined): ImportedActivity | null {
+  if (choice === undefined) return offers.fitting[0] ?? null
+  return [...offers.fitting, ...offers.others].find((offer) => offer.id === choice) ?? null
 }
 
 /** "Not this workout": the settings add-ons with these recordings kept apart from the workout on every device, and the

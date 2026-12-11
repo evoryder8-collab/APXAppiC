@@ -517,20 +517,24 @@ enum WearableWorkoutLinking {
         return paired
     }
 
-    /// The day's free recordings a quick log can be, latest first: of a kind its movements contain, not another
-    /// workout's, and not one the person separated from it. Until a movement the catalogue knows is added any kind can fit.
+    /// The day's free recordings a quick log can be, latest first, not another workout's and not one the person separated
+    /// from it: those of a kind its movements contain first, then the others, so a lift the Watch recorded as HIIT can
+    /// still be kept. Until a movement the catalogue knows is added any kind fits.
     static func suggestions(for logs: [WorkoutLog], on date: String, sessionID: UUID, in data: DashboardData,
-                            ownerID: UUID) -> [ImportedActivity] {
+                            ownerID: UUID) -> WatchOffers {
         let modes = TrainingProfile90.modes(of: logs, units: TrainingProfile90.units(of: data.exercises, ownerID: ownerID))
         let separated = separations(in: data.settings, ownerID: ownerID)
         let claimed = pairs(sessions: data.workoutSessions.filter { $0.id != sessionID }, logs: data.workoutLogs,
                             activities: data.importedActivities, exercises: data.exercises, ownerID: ownerID,
                             separations: separated)
-        return candidatesForDay(activities: data.importedActivities, ownerID: ownerID, date: date).filter { activity in
-            guard let mode = TrainingProfile90.activityType(activity)?.mode else { return false }
-            return claimed[activity.id] == nil && (modes.isEmpty || modes.contains(mode))
-                && separated[activity.healthKitWorkoutID ?? activity.id]?.contains(sessionID) != true
+        let offered = candidatesForDay(activities: data.importedActivities, ownerID: ownerID, date: date).filter { activity in
+            claimed[activity.id] == nil && separated[activity.healthKitWorkoutID ?? activity.id]?.contains(sessionID) != true
         }
+        func fits(_ activity: ImportedActivity) -> Bool {
+            guard let mode = TrainingProfile90.activityType(activity)?.mode else { return false }
+            return modes.isEmpty || modes.contains(mode)
+        }
+        return WatchOffers(fitting: offered.filter(fits), others: offered.filter { !fits($0) })
     }
 
     /// The recording that is this workout, joined when stored or paired when read; the latest if there are several.
@@ -619,17 +623,25 @@ enum WearableWorkoutLinking {
     }
 }
 
+/// The Watch recordings offered to a quick log: those of its kind, then the others, each latest first.
+struct WatchOffers: Equatable, Sendable {
+    var fitting: [ImportedActivity] = []
+    var others: [ImportedActivity] = []
+    var all: [ImportedActivity] { fitting + others }
+}
+
 enum WearableLinkRequest: Equatable, Sendable {
     case automatic
     case none
     case activity(UUID)
 
-    /// The recording kept with a quick log: the latest offer, until the person picks another or removes it.
-    func recording(among offers: [ImportedActivity]) -> ImportedActivity? {
+    /// The recording kept with a quick log: the latest of its kind, until the person picks one or removes it.
+    /// A recording of another kind is kept only when picked.
+    func recording(among offers: WatchOffers) -> ImportedActivity? {
         switch self {
         case .none: nil
-        case .automatic: offers.first
-        case let .activity(id): offers.first { $0.id == id } ?? offers.first
+        case .automatic: offers.fitting.first
+        case let .activity(id): offers.all.first { $0.id == id } ?? offers.fitting.first
         }
     }
 }

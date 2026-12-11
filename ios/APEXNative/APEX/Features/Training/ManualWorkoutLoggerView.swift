@@ -51,11 +51,11 @@ struct ManualWorkoutLoggerView: View {
 
     private var receiptID: UUID { editing?.id ?? draftReceiptID }
 
-    /// The day's Watch recordings this workout can be, latest first. None once it has a recording of its own.
-    private var watchOffers: [ImportedActivity] {
+    /// The day's Watch recordings this workout can be, its kind first. None once it has a recording of its own.
+    private var watchOffers: WatchOffers {
         guard let ownerID = session.accountOperationLease()?.ownerID,
               !session.data.importedActivities.contains(where: { $0.userID == ownerID && $0.apexWorkoutSessionID == receiptID })
-        else { return [] }
+        else { return WatchOffers() }
         let logs = ManualWorkout.logs(userID: ownerID, sessionID: receiptID, exercises: exercises, base: .now)
         return WearableWorkoutLinking.suggestions(for: logs, on: day, sessionID: receiptID, in: session.data, ownerID: ownerID)
     }
@@ -65,7 +65,7 @@ struct ManualWorkoutLoggerView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     let offers = watchOffers
-                    if !offers.isEmpty {
+                    if !offers.all.isEmpty {
                         watchCard(offers)
                     }
 
@@ -177,8 +177,8 @@ struct ManualWorkoutLoggerView: View {
         return ManualWorkout.drafts(from: logs)
     }
 
-    /// The Watch recording already attached, marked as coming from the Watch, with the other fitting ones a tap away.
-    private func watchCard(_ offers: [ImportedActivity]) -> some View {
+    /// The Watch recording already attached, marked as coming from the Watch, with the day's others a tap away, its kind first.
+    private func watchCard(_ offers: WatchOffers) -> some View {
         let attached = watchChoice.recording(among: offers)
         return GlassCard(radius: 24, padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
@@ -205,7 +205,7 @@ struct ManualWorkoutLoggerView: View {
                     }
                     .accessibilityIdentifier("manual-workout-watch-attached")
                 }
-                ForEach(offers.filter { $0.id != attached?.id }) { offer in
+                ForEach(offers.all.filter { $0.id != attached?.id }) { offer in
                     Button {
                         watchChoice = .activity(offer.id)
                     } label: {
@@ -365,9 +365,10 @@ struct ManualWorkoutLoggerView: View {
                     operation: operation
                 )
                 guard session.accountOperationIsCurrent(operation) else { return }
-                if saved, attached == nil, !offers.isEmpty {
-                    // Removed: none of these recordings is this workout, so none is paired with it later.
-                    try await session.separateWatchRecordings(offers.map(\.id), from: receiptID, operation: operation)
+                if saved, attached == nil, !offers.fitting.isEmpty {
+                    // Removed: none of these recordings is this workout, so none is paired with it later. One of another
+                    // kind never is.
+                    try await session.separateWatchRecordings(offers.fitting.map(\.id), from: receiptID, operation: operation)
                 }
                 if saved {
                     onSaved()
