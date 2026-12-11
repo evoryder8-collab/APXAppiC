@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { useOrbitStore } from '../../orbit/store/OrbitStore'
-import { trainingProfile } from '../../lib/trainingProfile'
+import { joinedDay, trainingProfile } from '../../lib/trainingProfile'
 import { useStore } from '../../store/AppStore'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { todayIso } from '../../lib/plan'
@@ -21,6 +21,7 @@ export function AvatarReportButton() {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleID = useId()
   const range = avatarReportRange(period, today, earliest, customFrom, customTo)
+  const joined = joinedDay(accountCreatedAt)
   const t = (s: string) => translateInterfaceText(s, language)
   if (!data.profile) return null
   const profile = data.profile
@@ -30,7 +31,7 @@ export function AvatarReportButton() {
     try {
       const html = await downloadableAvatarReport({
         name: profile.display_name, locale: language, today, range, currentBodyweight: reportBodyweight(data, today),
-        joined: accountCreatedAt?.slice(0,10), exerciseRecords: reportExerciseRecords(data, range),
+        joined: joined && joined <= range.to ? joined : undefined, exerciseRecords: reportExerciseRecords(data, range),
         sessionBodyweights: reportSessionBodyweights(data, range.to), families: buildExerciseFamilies(data, range),
         training: trainingProfile(data, runs, range.to, range.allTime ? undefined : range.from, accountCreatedAt),
         snapshots: snapshots.filter(s => s.user_id === profile.user_id && s.date >= range.from && s.date <= range.to),

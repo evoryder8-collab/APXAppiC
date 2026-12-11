@@ -81,7 +81,8 @@ export function ownTime(session: WorkoutSession): { start: number; end: number }
   return start != null && end != null && end > start ? { start, end } : null
 }
 
-const localDay = (time: number): string => {
+/** A moment's day where the person is, as the iPhone dates it. */
+export function localDay(time: number): string {
   const day = new Date(time)
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
 }

@@ -2,6 +2,7 @@ import type { IntroLanguage } from './introLanguage'
 import { formatProgressPhotoMoment, progressFramingMode, type ComparisonView, type ComparisonViews, type ProgressPhoto } from './progressPhoto.ts'
 import { resolveHydrationDay, type HydrationEvent } from './hydrationLedger.ts'
 import { buildExerciseFamilies, recordIndex, workingLoads } from './strengthProgress.ts'
+import { APP_NAME } from './brand.ts'
 import { joinedDay, orbitStandIns, type ProfileRun } from './trainingProfile.ts'
 import type { AppData, Settings } from './types'
 import { workoutInsights } from './workoutInsights.ts'
@@ -186,13 +187,13 @@ export function journeyFigures(journey: ProgressJourney, language: IntroLanguage
 
 const POSTER_COPY = {
   en: {
-    kicker: 'FITR MAX • PRIVATE PROGRESS', before: 'BEFORE', after: 'AFTER', weight: 'BODY WEIGHT', private: 'CREATED PRIVATELY ON DEVICE', profile: 'PROFILE', side: 'SIDE', back: 'BACK', front: 'FRONT',
+    kicker: 'PRIVATE PROGRESS', before: 'BEFORE', after: 'AFTER', weight: 'BODY WEIGHT', kg: 'KG', private: 'CREATED PRIVATELY ON DEVICE', profile: 'PROFILE', side: 'SIDE', back: 'BACK', front: 'FRONT',
   },
   ro: {
-    kicker: 'FITR MAX • PROGRES PRIVAT', before: 'ÎNAINTE', after: 'DUPĂ', weight: 'GREUTATE', private: 'CREAT PRIVAT PE DISPOZITIV', profile: 'PROFIL', side: 'PROFIL', back: 'SPATE', front: 'FAȚĂ',
+    kicker: 'PROGRES PRIVAT', before: 'ÎNAINTE', after: 'DUPĂ', weight: 'GREUTATE', kg: 'KG', private: 'CREAT PRIVAT PE DISPOZITIV', profile: 'PROFIL', side: 'PROFIL', back: 'SPATE', front: 'FAȚĂ',
   },
   th: {
-    kicker: 'FITR MAX • ความก้าวหน้าส่วนตัว', before: 'ก่อน', after: 'หลัง', weight: 'น้ำหนักตัว', private: 'สร้างแบบส่วนตัวบนอุปกรณ์', profile: 'ด้านข้าง', side: 'ด้านข้าง', back: 'ด้านหลัง', front: 'ด้านหน้า',
+    kicker: 'ความก้าวหน้าส่วนตัว', before: 'ก่อน', after: 'หลัง', weight: 'น้ำหนักตัว', kg: 'กก.', private: 'สร้างแบบส่วนตัวบนอุปกรณ์', profile: 'ด้านข้าง', side: 'ด้านข้าง', back: 'ด้านหลัง', front: 'ด้านหน้า',
   },
 } satisfies Record<IntroLanguage, Record<string, string>>
 
@@ -487,7 +488,7 @@ export async function createProgressComparisonPoster(input: {
 
       if (input.left.weight_kg != null && input.right.weight_kg != null) {
         const delta = Math.round((input.right.weight_kg - input.left.weight_kg) * 10) / 10
-        const weightLine = `${copy.weight}  ${input.left.weight_kg} → ${input.right.weight_kg} KG  (${delta > 0 ? '+' : ''}${delta} KG)`
+        const weightLine = `${copy.weight}  ${input.left.weight_kg} → ${input.right.weight_kg} ${copy.kg}  (${delta > 0 ? '+' : ''}${delta} ${copy.kg})`
         context.fillStyle = 'rgba(184,167,255,.18)'
         roundedPath(context, 72, 1210, 560, 50, 25)
         context.fill()
@@ -505,7 +506,8 @@ export async function createProgressComparisonPoster(input: {
     context.textAlign = 'right'
     context.fillStyle = '#ffffff'
     context.font = '900 25px Space Grotesk Variable, Arial, sans-serif'
-    context.fillText('A P E X', 1008, 1289)
+    // The app's one name, once: the top line says what the card is, not who made it.
+    context.fillText(APP_NAME, 1008, 1289)
     context.restore()
     return canvasPng(canvas)
   } finally {

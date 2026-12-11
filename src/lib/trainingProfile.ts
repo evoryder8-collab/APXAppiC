@@ -6,7 +6,7 @@ import { isIsoDate } from './activeDate.ts'
 import { orbitUuid } from '../orbit/domain/ids.ts'
 import type { AppData, DayType, ImportedActivity, ImportedActivityKind } from './types'
 import { finishedWorkouts, performedWorkoutObservations } from './strengthProgress.ts'
-import { isAPEXWorkoutSourceBundle, withWatchPairs } from './wearableWorkoutLinking.ts'
+import { isAPEXWorkoutSourceBundle, localDay, withWatchPairs } from './wearableWorkoutLinking.ts'
 
 export type ProfileRun = Pick<OrbitRun, 'id' | 'user_id' | 'client_idempotency_key' | 'local_date' | 'started_at' | 'ended_at' | 'status'>
   & { metrics: Pick<OrbitRun['metrics'], 'distance_m'> }
@@ -102,10 +102,10 @@ export function workoutModes(data: Pick<AppData, 'workout_sessions' | 'workout_l
   return modes
 }
 
-/** The day an account was created, from its creation time; null when that time is unknown. */
+/** The day an account was created where the person is, from its creation time; null when that time is unknown. */
 export function joinedDay(joined?: string | null): string | null {
-  const day = joined?.slice(0, 10)
-  return isIsoDate(day) ? day : null
+  const time = Date.parse(joined ?? '')
+  return Number.isFinite(time) ? localDay(time) : null
 }
 
 /** joined: the account's creation time, when the data is the signed-in person's own. */

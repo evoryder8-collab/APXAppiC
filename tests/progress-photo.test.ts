@@ -28,10 +28,12 @@ import {
 } from '../src/lib/progressPhoto.ts'
 import { EMPTY_DATA, type AppData, type DailyLog, type ImportedActivity, type RpgSnapshot, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
 import {
-  EMPTY_JOURNEY, journeyBetween, journeyFigures, journeyStrength, progressJourney, progressPosterContent, resolveProgressExportMode,
-  type JourneyFigure, type ProgressJourney,
+  EMPTY_JOURNEY, createProgressComparisonPoster, journeyBetween, journeyFigures, journeyStrength, progressJourney, progressPosterContent,
+  resolveProgressExportMode, type JourneyFigure, type ProgressJourney,
 } from '../src/lib/progressComparison.ts'
 import { buildExerciseFamilies, recordIndex, workingLoads } from '../src/lib/strengthProgress.ts'
+import { joinedDay } from '../src/lib/trainingProfile.ts'
+import { APP_NAME } from '../src/lib/brand.ts'
 import { importedActivityId } from '../src/lib/ids.ts'
 import { openPrivateDb, resetPrivateDbConnection } from '../src/lib/privateDb.ts'
 import { releaseProgressCamera } from '../src/lib/mediaCapture.ts'
@@ -231,6 +233,28 @@ test('a Watch walk from before the person joined adds no distance, one on the jo
   assert.equal(journeyThrough(data, '2026-09-30', '2026-09-10T08:00:00Z').distanceKm, 2 + 1.5,
     'the walk on the join day and the rowing logged in the app count; the walk before joining does not')
   assert.equal(journeyThrough(data, '2026-09-30', null).distanceKm, 3 + 2 + 1.5, 'with no join day known, every recording counts')
+})
+
+test('the join day is the day the account was made where the person is, as the iPhone dates it', () => {
+  // iPhone DashboardData.joinDay(of:): the creation time's day in the phone's own time zone.
+  const zone = process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  try {
+    process.env.TZ = 'America/Los_Angeles'
+    assert.equal(joinedDay('2026-09-10T05:30:00Z'), '2026-09-09', 'made at 22:30 on the 9th in California')
+    process.env.TZ = 'Asia/Bangkok'
+    assert.equal(joinedDay('2026-09-09T19:30:00Z'), '2026-09-10', 'made at 02:30 on the 10th in Bangkok')
+    const walk: ImportedActivity = { id: journeyId(), user_id: journeyOwner, date: '2026-09-09', kind: 'endurance', activity: 'Walking',
+      duration_min: 30, source: 'Apple Watch', healthkit_workout_id: journeyId(), started_at: '2026-09-09T01:00:00Z',
+      ended_at: '2026-09-09T01:30:00Z', workout_name_key: 'health.workout.outdoor_walk', distance_km: 4, source_bundle_id: 'com.apple.health' }
+    assert.equal(journeyThrough({ ...EMPTY_DATA, imported_activities: [walk] }, '2026-09-30', '2026-09-09T19:30:00Z').distanceKm, 0,
+      'a walk the day before the person joined in Bangkok is not theirs')
+    assert.equal(joinedDay(null), null)
+    assert.equal(joinedDay('not a time'), null)
+  } finally {
+    process.env.TZ = zone
+  }
+  const button = readFileSync(new URL('../src/components/avatar/AvatarReportButton.tsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(button, /accountCreatedAt\?\.slice/, 'the report names the same join day as the photo totals')
 })
 
 test('strength added is each lift\'s best over its first and never falls', () => {
@@ -473,6 +497,41 @@ test('gallery processing falls back when Safari exposes but rejects createImageB
     if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument)
     else delete (globalThis as { document?: unknown }).document
   }
+})
+
+test('the comparison card prints the app\'s one name once and its words in the person\'s language', async () => {
+  // iPhone ProgressPosterRenderer: the top line says what the card is, AppBrand.name signs it, never the old codename.
+  const painted: string[] = []
+  const context = new Proxy({}, {
+    get: (_target, key) => key === 'fillText' ? (text: string) => { painted.push(text) }
+      : key === 'measureText' ? (text: string) => ({ width: text.length * 10 })
+      : key === 'createLinearGradient' || key === 'createRadialGradient' ? () => ({ addColorStop() {} })
+      : () => {},
+    set: () => true,
+  })
+  const fakeDocument = { createElement: () => ({ width: 0, height: 0, getContext: () => context,
+    toBlob: (callback: (blob: Blob) => void, type: string) => callback(new Blob(['card'], { type })) }) }
+  const saved = ['document', 'fetch', 'createImageBitmap'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const)
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: fakeDocument })
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, value: async () => new Response(new Blob(['photo'])) })
+  Object.defineProperty(globalThis, 'createImageBitmap', { configurable: true, value: async () => ({ width: 1000, height: 1500, close() {} }) })
+  try {
+    const [left, right] = [{ ...photo('a', '2026-05-04', 'front'), weight_kg: 80 }, { ...photo('b', '2026-08-10', 'back'), weight_kg: 77.5 }]
+    const view = { scale: 1, x: 0, y: 0 }
+    await createProgressComparisonPoster({ left, right, leftUrl: 'blob:a', rightUrl: 'blob:b', views: { left: view, right: view },
+      figures: journeyFigures({ ...EMPTY_JOURNEY, sets: 12 }, 'th', { days: 98 }), includeStats: true, athleteName: 'Ana', language: 'th',
+      mode: 'detailed' })
+  } finally {
+    for (const [name, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else delete (globalThis as Record<string, unknown>)[name]
+    }
+  }
+  assert.equal(painted.filter((text) => text.includes(APP_NAME)).length, 1, painted.join(' | '))
+  assert.equal(painted.at(-1), APP_NAME)
+  assert.ok(!painted.some((text) => /A P E X|APEX/.test(text)), 'the old codename')
+  assert.ok(painted.includes('ความก้าวหน้าส่วนตัว'), 'the top line in Thai')
+  assert.ok(painted.some((text) => text.startsWith('น้ำหนักตัว') && text.includes('กก.') && !text.includes('KG')), 'body weight in Thai units')
 })
 
 test('progress camera release stops every attached track and clears the video element', () => {
