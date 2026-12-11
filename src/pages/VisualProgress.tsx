@@ -10,6 +10,7 @@ import {
   type ProgressPose,
 } from '../lib/progressPhoto'
 import { parseDecimalInput } from '../lib/food'
+import { todayIso } from '../lib/plan'
 import { useProgressPhotoStore } from '../store/ProgressPhotoStore'
 import { useStore } from '../store/AppStore'
 import { AccentChip, GlassCard, GradientButton, SectionHeader, Toggle } from '../components/ui'
@@ -86,6 +87,11 @@ export function VisualProgress() {
   const openedFigures = useMemo(() => selected && showTotals
     ? journeyFigures(progressJourney({ data, ownerId: selected.user_id, through: selected.local_date, runs, joined: accountCreatedAt }), language, { translate: (text) => translateInterfaceText(text, language) })
     : [], [accountCreatedAt, data, language, runs, selected, showTotals])
+  // A photo just taken is saved under today: its review shows the totals up to today, as the iPhone's does.
+  const ownerId = data.profile?.user_id
+  const captureFigures = useMemo(() => camera && showTotals && ownerId
+    ? journeyFigures(progressJourney({ data, ownerId, through: todayIso(), runs, joined: accountCreatedAt }), language, { translate: (text) => translateInterfaceText(text, language) })
+    : [], [accountCreatedAt, camera, data, language, ownerId, runs, showTotals])
 
   const begin = () => setGuide(true)
   const openCamera = () => { setGuide(false); setCamera(true) }
@@ -226,7 +232,7 @@ export function VisualProgress() {
         </div>
       )}
 
-      {camera && <Suspense fallback={null}><ProgressCamera initialPose={pose} initialFramingMode={framingMode} referenceUrl={referenceUrl} onSave={saveCapture} onClose={() => setCamera(false)} /></Suspense>}
+      {camera && <Suspense fallback={null}><ProgressCamera initialPose={pose} initialFramingMode={framingMode} referenceUrl={referenceUrl} figures={captureFigures} onSave={saveCapture} onClose={() => setCamera(false)} /></Suspense>}
 
       {compareOpen && left && right && (
         <PhotoComparison
