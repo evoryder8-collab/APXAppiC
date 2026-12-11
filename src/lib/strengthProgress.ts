@@ -404,6 +404,15 @@ export function* performedWorkoutObservations(data: WorkoutHistoryInput, range?:
     const previous = unitsByName.get(key)
     unitsByName.set(key, previous && previous !== exercise.rep_unit ? 'ambiguous' : exercise.rep_unit)
   }
+  // Older clients saved some sets without a movement id; the same name logged with one carries it. Two ids lend neither.
+  const nameKey = (name: string) => name.toLowerCase().split(/\s+/).filter(Boolean).join(' ')
+  const movementByName = new Map<string, string>()
+  for (const log of data.workout_logs) {
+    if (log.user_id !== owner || !log.movement_id) continue
+    const key = nameKey(log.exercise_name)
+    const known = movementByName.get(key)
+    movementByName.set(key, known === undefined || known === log.movement_id ? log.movement_id : '')
+  }
   const movements = new Map<string, ReturnType<typeof historyMovement>>()
   const seen = new Set<string>()
   for (const log of data.workout_logs) {
@@ -413,8 +422,9 @@ export function* performedWorkoutObservations(data: WorkoutHistoryInput, range?:
     const treadmill = parseTreadmillLog(log.exercise_name)
     const name = (treadmill?.name ?? log.exercise_name).trim()
     if (!name) continue
-    const lookup = JSON.stringify([log.movement_id ?? null, name])
-    const movement = movements.get(lookup) ?? historyMovement(name, log.movement_id ?? null)
+    const movementId = log.movement_id || movementByName.get(nameKey(log.exercise_name)) || null
+    const lookup = JSON.stringify([movementId, name])
+    const movement = movements.get(lookup) ?? historyMovement(name, movementId)
     movements.set(lookup, movement)
     const normalized = name.toLowerCase()
     const unit = prescribedUnits.get(log.exercise_id ?? '') ?? unitsByName.get(normalized)
@@ -441,7 +451,7 @@ export function* performedWorkoutObservations(data: WorkoutHistoryInput, range?:
     if (!performed && !(loaded && log.reps == null)) continue
 
     // A plain bodyweight movement saved without a weight carried no added load; a weighted one stays unknown.
-    const loggedKg = weight ?? (movement.bodyweight && !/weighted/i.test(`${name} ${log.movement_id ?? ''}`) ? 0 : null)
+    const loggedKg = weight ?? (movement.bodyweight && !/weighted/i.test(`${name} ${movementId ?? ''}`) ? 0 : null)
     // What the body moved: the reps typed are one side's, so totals count both sides.
     const sides = perSide.get(log.exercise_id ?? '') || movement.unilateral ? 2 : 1
     yield { session, log, movement, name: movement.displayName, loadedWeight: loaded ? weight : null, loggedKg, reps, repBased, sides }

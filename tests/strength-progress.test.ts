@@ -706,3 +706,34 @@ test('the profile reads a recording by its Health name key, then its stored kind
   assert.deepEqual(byDay.counts, { Resistance: 0, Cardio: 1, Mobility: 1 })
   assert.equal(byDay.workouts, 2)
 })
+
+test('a set saved without a movement id takes it from a set of the same name', () => {
+  // iPhone testAReceiptWithoutAMovementIDJoinsTheSameNamedExercise and testInsightsVolumeMatchesAvatarForTheSelectedDatesAndRecordedExternalMass
+  const set = (id: string, session_id: string, exercise_name: string, movement_id: string | null, weight_kg: number | null, reps: number,
+    user_id = 'u') => ({ id, user_id, session_id, exercise_id: null, exercise_name, movement_id, set_no: 1, weight_kg, reps, rir: null,
+    skipped: false, override_flag: false, created_at: '' })
+  const data: AppData = { ...EMPTY_DATA, profile: seedProfile('u'),
+    workout_sessions: [receipt('early', '2026-07-28', null, null, { program_day_id: 'early' }),
+      receipt('later', '2026-09-22', null, null, { program_day_id: 'later' })],
+    workout_logs: [
+      set('max-early', 'early', 'Strict Push-Up Max Test', null, null, 16), set('max-later', 'later', 'Strict Push-Up Max Test', 'push_up', 0, 20),
+      // 14 kg in each hand, 8 a side: the set saved without its id moved what the one saved with it moved, 2 × 14 × 16.
+      set('split-early', 'early', 'Bulgarian split  squats', null, 14, 8),
+      set('split-later', 'later', 'Bulgarian Split Squats', 'bulgarian_split_squat', 14, 8),
+      set('weighted-early', 'early', 'Weighted or Feet-Elevated Push-Up', 'weighted_push_up', 6, 12),
+      set('weighted-later', 'later', 'Weighted or Feet-Elevated Push-Up', '', 6, 12),
+      // A name saved with two ids lends neither, and another account's set lends nothing.
+      set('garage', 'early', 'Garage Press', null, 20, 10), set('garage-a', 'later', 'Garage Press', 'dumbbell_bench_press', 20, 10),
+      set('garage-b', 'later', 'Garage Press', 'barbell_bench_press', 20, 10),
+      set('yard', 'early', 'Yard Row', null, 20, 10), set('yard-other', 'later', 'Yard Row', 'one_arm_dumbbell_row', 20, 10, 'someone-else'),
+    ] }
+  const variants = buildExerciseFamilies(data).flatMap((family) => family.variants)
+  const variant = (key: string) => variants.find((row) => row.key === key)
+  assert.deepEqual(variant('movement:push_up')?.sessions.map((row) => row.sessionId), ['early', 'later'])
+  assert.equal(variant('name:strict push-up max test'), undefined)
+  assert.deepEqual(variant('movement:bulgarian_split_squat')?.sessions.map((row) => [row.sessionId, row.work.liftedKg]),
+    [['early', 448], ['later', 448]])
+  assert.equal(variant('name:weighted or feet-elevated push-up')?.work.liftedKg, 2 * 6 * 12)
+  assert.equal(variant('name:garage press')?.work.liftedKg, 200)
+  assert.equal(variant('name:yard row')?.work.liftedKg, 200)
+})
