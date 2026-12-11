@@ -1,4 +1,5 @@
 import { importedActivityId } from './ids.ts'
+import { SEPARATED_WATCH_RECORDINGS } from './wearableWorkoutLinking.ts'
 
 const UPSERT_CONFLICT_TARGETS: Readonly<Record<string, string>> = {
   /* One row per day, and the server creates it under its own id when a meal
@@ -42,8 +43,24 @@ export function settingsAddonChanges(before: Record<string, unknown>, after: Rec
     before[key] !== after[key] && JSON.stringify(before[key]) !== JSON.stringify(after[key]))
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value != null && typeof value === 'object' && !Array.isArray(value)
+
+/** Each recording kept apart from the workouts either copy names. No client ever takes a separation back, so a tab
+    that missed one saved elsewhere only adds its own. */
+function unionSeparations(server: unknown, local: unknown): unknown {
+  if (!isObject(server) || !isObject(local)) return local
+  const merged = { ...server }
+  for (const [recording, sessions] of Object.entries(local)) {
+    const kept = merged[recording]
+    merged[recording] = Array.isArray(kept) && Array.isArray(sessions) ? [...new Set([...kept, ...sessions])].sort() : sessions
+  }
+  return merged
+}
+
 /** The server's add-ons with this website's changed keys laid over them: a changed key takes the website's value, or
-    is removed when the website removed it; every other key keeps the server's value. */
+    is removed when the website removed it; every other key keeps the server's value. The separated Watch recordings
+    are the one key merged per recording. */
 export function mergeSettingsAddons(
   server: Record<string, unknown>,
   local: Record<string, unknown>,
@@ -51,8 +68,8 @@ export function mergeSettingsAddons(
 ): Record<string, unknown> {
   const merged = { ...server }
   for (const key of changed) {
-    if (Object.prototype.hasOwnProperty.call(local, key)) merged[key] = local[key]
-    else delete merged[key]
+    if (!Object.prototype.hasOwnProperty.call(local, key)) delete merged[key]
+    else merged[key] = key === SEPARATED_WATCH_RECORDINGS ? unionSeparations(server[key], local[key]) : local[key]
   }
   return merged
 }

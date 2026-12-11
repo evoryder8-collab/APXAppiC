@@ -21,6 +21,7 @@ import {
   settingsAddonChanges,
 } from '../src/lib/sync.ts'
 import { readdirSync, readFileSync } from 'node:fs'
+import { separateWatchRecordings, watchSeparations } from '../src/lib/wearableWorkoutLinking.ts'
 
 test('a newer edit never replaces the operation currently in flight', () => {
   const queued = [
@@ -382,6 +383,32 @@ test('a settings save from a stale tab keeps every add-on key the website did no
   // A save that changes no add-on leaves the server's add-ons as they are.
   assert.deepEqual(settingsAddonChanges(cached, { ...cached }), [])
   assert.deepEqual(mergeSettingsAddons(server, cached, []), server)
+})
+
+test('a stale tab that separates a recording keeps the "Not this workout" the iPhone saved since', () => {
+  const owner = 'u'
+  const recording = (id: string) => ({ id, user_id: owner, date: '2026-12-09', healthkit_workout_id: `HK-${id}`, apex_workout_session_id: null })
+  // 1. A tab loads on Monday.
+  const monday = { interface_mode: 'advanced' }
+  // 2. On Tuesday the person taps "Not this workout" on the iPhone, for recording A and workout s1.
+  const server = { ...monday, separated_watch_recordings: { 'hk-a': ['s1'] } }
+  // 3. The tab misses that change. 4. On Wednesday the person separates recording B from workout s2 in that tab.
+  const tab = separateWatchRecordings({ workout_sessions: [], workout_logs: [], exercises: [],
+    imported_activities: [recording('a'), recording('b')], settings: { user_id: owner, addons: monday } } as never, ['b'], 's2', owner)!.addons
+  const changed = settingsAddonChanges(monday, tab)
+  assert.deepEqual(changed, ['separated_watch_recordings'])
+  // 5. The flush lays the tab's change over the server's add-ons: both separations stand.
+  const merged = mergeSettingsAddons(server, tab, changed)
+  assert.deepEqual(merged, { ...monday, separated_watch_recordings: { 'hk-a': ['s1'], 'hk-b': ['s2'] } })
+  assert.deepEqual(watchSeparations({ user_id: owner, addons: merged } as never, owner),
+    new Map([['hk-a', new Set(['s1'])], ['hk-b', new Set(['s2'])]]), 'the pairing rule keeps A apart from s1')
+  // One recording kept apart from a different workout on each side is kept apart from both.
+  assert.deepEqual(mergeSettingsAddons({ separated_watch_recordings: { 'hk-a': ['s1'] } },
+    { separated_watch_recordings: { 'hk-a': ['s3'] } }, ['separated_watch_recordings']),
+  { separated_watch_recordings: { 'hk-a': ['s1', 's3'] } })
+  // A save that does not touch the key still leaves the server's separations alone, and another changed key is still the tab's.
+  assert.deepEqual(mergeSettingsAddons(server, { ...monday, interface_mode: 'simple' }, ['interface_mode']),
+    { interface_mode: 'simple', separated_watch_recordings: { 'hk-a': ['s1'] } })
 })
 
 test('coalesced settings saves keep the add-on keys of each, and a whole-row save stays whole', () => {
