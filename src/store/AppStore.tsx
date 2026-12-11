@@ -45,6 +45,7 @@ import {
   reconcileRulesDay, saveRemoteRulesDay, type StatBlock, type SynergyEvent,
 } from '../lib/rpg'
 import { eventContextFor } from '../lib/plan'
+import { weighedProfile } from '../lib/strengthProgress'
 import type { ProfileRun } from '../lib/trainingProfile'
 import { activityLogId, dailyLogId } from '../lib/ids'
 import {
@@ -1574,7 +1575,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     })
   }, [rulesFrom, rulesOwner, serverRulesDay, session])
   const engine = useMemo(
-    () => computeEngine(data, scoreClock.date, {
+    () => computeEngine({ ...data, profile: weighedProfile(data, scoreClock.date) }, scoreClock.date, {
       localHour: scoreHour, preferCoach, includeCustom, rulesFrom, runs: scoringRuns,
       foodWaterML: scoringFoodWater?.ownerID === data.profile?.user_id ? scoringFoodWater?.byDay : undefined,
     }),
