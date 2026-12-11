@@ -34,7 +34,7 @@ import { mealBlockIdempotencyKey, normalizeMealBlockSettings, type MealBlockIden
 import { useStore } from '../../store/AppStore'
 import { rankMealHistoryRecommendations } from '../../lib/mealExperience'
 import { timeZoneFromSettings, zonedClock, zonedDateTimeToIso } from '../../lib/mealTiming'
-import { computeTargets, nutritionPlanContext } from '../../lib/nutrition'
+import { computeTargets, nutritionPlanContext, scoreGoalHistory, targetsOnDay } from '../../lib/nutrition'
 import { ATHLETE_SUPPORT_PROTOCOLS } from '../../lib/personalProtocol'
 import { bespokePersonaFor } from '../../lib/profilePolicy'
 import type { IntroLanguage } from '../../lib/introLanguage'
@@ -405,9 +405,10 @@ export function MealComposer({
   )
   const dailyTargets = useMemo(
     () => data.profile
-      ? computeTargets(data.profile, nutritionPlanContext(data.settings?.addons.training_induction ?? data.settings?.addons.training_induction_baseline))
+      ? targetsOnDay(computeTargets(data.profile, nutritionPlanContext(data.settings?.addons.training_induction ?? data.settings?.addons.training_induction_baseline)),
+        scoreGoalHistory(data), mealDate)
       : null,
-    [data.profile, data.settings?.addons.training_induction, data.settings?.addons.training_induction_baseline],
+    [data, mealDate],
   )
   const postWorkoutDinnerActive = mealBlockId === 'post_workout'
     && (data.settings?.addons.adaptive_post_workout_dinner ?? true)

@@ -990,7 +990,7 @@ export function Player() {
           </motion.div>
         )}
       </AnimatePresence>
-      <WorkoutStatsSheet open={showStats} onClose={() => setShowStats(false)} sessionId={summary?.sessionId ?? null} accent={accent} />
+      <WorkoutStatsSheet open={showStats} onClose={() => setShowStats(false)} sessionId={summary?.sessionId ?? null} accent={accent} justFinished />
       <AnimatePresence>
         {showExerciseList && (
           <motion.div

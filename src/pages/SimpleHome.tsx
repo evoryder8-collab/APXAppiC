@@ -21,7 +21,10 @@ import { AnimatePresence, motion, Reorder, useDragControls } from 'framer-motion
 import { useStore } from '../store/AppStore'
 import { useFoodStore } from '../store/FoodStore'
 import { ACCENTS } from '../lib/theme'
-import { ACTIVITY_MULTIPLIERS, activityLevelLabel, buildTargetMealPlan, computeTargets, goalPresetsForPlan, nutritionPlanContext, type TargetMeal } from '../lib/nutrition'
+import { ACTIVITY_MULTIPLIERS, activityLevelLabel, buildTargetMealPlan, computeTargets, earlierTargets, goalPresetsForPlan, nutritionPlanContext, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
+import { nutritionDayLabel } from '../lib/nutritionBalance'
+import { medalStandings, nextMedal, nextMedalStep } from '../lib/skillMedals'
+import { MedalDisc } from '../components/avatar/SkillMedals'
 import { guidedProgramForDate, planForDate, simpleWorkoutPlans, workoutPlanSlug, workoutPlanRoute } from '../lib/plan'
 import { dailyGuidedSessions, guidedPlayerDraftKey, guidedPlayerDraftMatches, guidedPlayerDraftSaved } from '../lib/dailyGuidedSessions'
 import { dailyLogId } from '../lib/ids'
@@ -203,7 +206,14 @@ export function SimpleHome() {
     [planNutritionContext],
   )
   const activeNutritionGoalPreset = nutritionGoalPresets.find((preset) => preset.goal === profile?.goal) ?? nutritionGoalPresets[1]
-  const targets = useMemo(() => profile ? computeTargets(profile, planNutritionContext) : null, [planNutritionContext, profile])
+  // A past day keeps the targets it had: the goal history the iPhone keeps with the settings.
+  const goalHistory = useMemo(() => scoreGoalHistory(data), [data])
+  const namesTodaysGoal = earlierTargets(goalHistory, selectedDate) == null
+  // The medal closest to done, for someone who may open the Avatar; null when there is nothing to say.
+  const closestMedal = useMemo(() => coachPolicy.can_use_avatar && profile
+    ? nextMedal(medalStandings(profile.user_id, data)) : null, [coachPolicy.can_use_avatar, data, profile])
+  const targets = useMemo(() => profile ? targetsOnDay(computeTargets(profile, planNutritionContext), goalHistory, selectedDate) : null,
+    [goalHistory, planNutritionContext, profile, selectedDate])
   const nutritionPrescription = targets ? publishableNutritionPrescription(targets) : null
   const activeDayLabel = profile
     ? activityLevelLabel(profile.activity_level, targets?.isPublishable ? 'Adaptive' : 'Target unavailable')
@@ -377,8 +387,8 @@ export function SimpleHome() {
     }, 0)
   }, [dateFoodMeals, foodStore.entries])
   const hydration = hydrationBreakdown(ledger.drinkML / 1_000, Math.max(ledger.foodML, foodWaterMl))
-  const waterGoal = useMemo(() => waterTargetResolver(data, coachPolicy.can_follow_coach_plan || sponsoredOnlyAccess, canCreateManualWorkouts),
-    [data, coachPolicy.can_follow_coach_plan, sponsoredOnlyAccess, canCreateManualWorkouts])
+  const waterGoal = useMemo(() => waterTargetResolver(data, coachPolicy.can_follow_coach_plan || sponsoredOnlyAccess, canCreateManualWorkouts, goalHistory),
+    [data, coachPolicy.can_follow_coach_plan, sponsoredOnlyAccess, canCreateManualWorkouts, goalHistory])
   const hydrationTarget = waterGoal(selectedDate, today, Math.floor(clockToMinute(zonedClock(new Date(), mealTimeZone).time) / 60))
   const waterTargetL = hydrationTarget.targetML / 1_000
   const waterDone = simpleWaterTargetComplete(hydration.totalL, waterTargetL)
@@ -1118,6 +1128,7 @@ export function SimpleHome() {
             ) : blockId === 'nutrition' ? (
               <GlassCard accent={ACCENTS.amber} className="overflow-hidden p-0">
                 <NutritionGlance
+                  eyebrow={nutritionDayLabel(selectedDate, today, language)}
                   target={nutritionPrescription}
                   consumed={consumed}
                   burnedKcal={burnedKcal}
@@ -1268,6 +1279,8 @@ export function SimpleHome() {
               !adhdMode && showBodyIndexShortcut ? <Link to="/avatar" className="block">
                 <GlassCard accent={emerald} className="p-4">
                   <div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl text-white" style={{ background: emerald.gradient }}><AvatarIcon className="h-5 w-5" /></div><div className="min-w-0 flex-1"><p className="font-display text-base font-bold text-ink">Your body index</p><p className="text-[11px] font-medium text-ink-soft">{(current && previous ? t(`${momentum >= 0 ? '+' : ''}${momentum.toFixed(1)} over 14 days · tap for the full story`) : t('Building your baseline'))}</p></div><span className="font-mono text-2xl font-bold text-emerald">{current?.overall.toFixed(0) ?? 'N/A'}</span></div>
+                  {/* Under the heading, across the card, so a figure keeps to the line of its unit. */}
+                  {closestMedal && <div data-no-translate className="mt-3 flex items-start gap-[7px]"><MedalDisc level={closestMedal.level} size={18} /><p className="min-w-0 flex-1 text-[13px] font-semibold text-ink">{nextMedalStep(closestMedal, t)}</p></div>}
                 </GlassCard>
               </Link> : null
             ) : null}
@@ -1408,7 +1421,7 @@ export function SimpleHome() {
               aria-label={quickPanel === 'training' ? trainingPanelTitle : t(quickPanel === 'water' ? 'Water quick add' : quickPanel === 'supplements' ? 'Quick supplements' : quickPanel === 'targets' ? 'Daily calorie target' : quickPanel === 'macro' ? 'Daily food contributors' : quickPanel === 'weight' ? 'Weight trend' : 'Quick meals')}
             >
               <div className="flex items-start justify-between gap-3">
-                <div><p className="font-display text-base font-black text-ink">{quickPanel === 'training' ? trainingPanelTitle : t(quickPanel === 'water' ? 'Water quick add' : quickPanel === 'supplements' ? 'Quick supplements' : quickPanel === 'targets' ? 'Daily calorie target' : quickPanel === 'macro' ? 'Daily food contributors' : quickPanel === 'weight' ? 'Weight trend' : 'Quick meals')}</p><p className="mt-0.5 text-[10px] font-semibold text-ink-faint">{quickPanel === 'water' ? `${hydration.totalL.toFixed(2)} / ${waterTargetL.toFixed(2)} L · ${hydration.drinkL.toFixed(2)} L ${t('drinks')}${hydration.foodL > 0 ? ` + ${hydration.foodL.toFixed(2)} L ${t('from food')}` : ''}` : quickPanel === 'supplements' ? t('Tap any supplement to check or reopen it.') : quickPanel === 'training' ? trainingPanelSubtitle : quickPanel === 'targets' ? nutritionPrescription ? `${nutritionPrescription.kcal} kcal · ${t(activeNutritionGoalPreset.label)} · ${t(activeDayLabel)}` : t('Target unavailable') : quickPanel === 'macro' ? t('Ranked by contribution from today’s logged foods.') : quickPanel === 'weight' ? t('Your saved morning weigh-ins across weeks and months.') : t('Tap a meal to add, edit or remove it.')}</p></div>
+                <div><p className="font-display text-base font-black text-ink">{quickPanel === 'training' ? trainingPanelTitle : t(quickPanel === 'water' ? 'Water quick add' : quickPanel === 'supplements' ? 'Quick supplements' : quickPanel === 'targets' ? 'Daily calorie target' : quickPanel === 'macro' ? 'Daily food contributors' : quickPanel === 'weight' ? 'Weight trend' : 'Quick meals')}</p><p className="mt-0.5 text-[10px] font-semibold text-ink-faint">{quickPanel === 'water' ? `${hydration.totalL.toFixed(2)} / ${waterTargetL.toFixed(2)} L · ${hydration.drinkL.toFixed(2)} L ${t('drinks')}${hydration.foodL > 0 ? ` + ${hydration.foodL.toFixed(2)} L ${t('from food')}` : ''}` : quickPanel === 'supplements' ? t('Tap any supplement to check or reopen it.') : quickPanel === 'training' ? trainingPanelSubtitle : quickPanel === 'targets' ? nutritionPrescription ? namesTodaysGoal ? `${nutritionPrescription.kcal} kcal · ${t(activeNutritionGoalPreset.label)} · ${t(activeDayLabel)}` : `${nutritionPrescription.kcal} kcal` : t('Target unavailable') : quickPanel === 'macro' ? t('Ranked by contribution from today’s logged foods.') : quickPanel === 'weight' ? t('Your saved morning weigh-ins across weeks and months.') : t('Tap a meal to add, edit or remove it.')}</p></div>
                 <button type="button" onClick={() => setQuickPanel(null)} aria-label={t('Close')} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink/5 text-lg font-black text-ink-soft">×</button>
               </div>
 

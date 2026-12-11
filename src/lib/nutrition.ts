@@ -709,3 +709,76 @@ export function buildTargetMealPlan(meals: Meal[], targets: Targets, dayLabel = 
     portionNote: portionNote(meal, scales, dayLabel),
   }))
 }
+
+/* The goals and targets earlier days were judged against, as the iPhone keeps them with the settings
+   (ScoreGoalHistory: `score_goal_history`, and `planned_training_minutes` for each day's planned training).
+   The website reads them and never writes them: the iPhone grades days by these keys. */
+export interface GoalsADayHad {
+  /** The custom daily water goal, or null while the goal was automatic. */
+  customWaterML: number | null
+  weightKG: number
+  targets: Pick<Targets, 'bmrMifflin' | 'bmrKatch' | 'tdee' | 'kcal' | 'protein_g' | 'fat_g' | 'carbs_g' | 'water_l'>
+}
+
+export interface ScoreGoalHistory {
+  /** Each change keeps the goals that applied until `until`, the first day they no longer did. */
+  past: Array<{ until: string; goals: GoalsADayHad }>
+  plannedMinutes: Record<string, number>
+}
+
+const FB_TARGET_KEYS = ['bmrMifflin', 'tdee', 'kcal', 'protein_g', 'fat_g', 'carbs_g', 'water_l'] as const
+
+function storedGoals(value: unknown): GoalsADayHad | null {
+  if (!value || typeof value !== 'object') return null
+  const { customWaterML, weightKG, targets } = value as Record<string, unknown>
+  const fields = targets && typeof targets === 'object' ? targets as Record<string, unknown> : null
+  if (typeof weightKG !== 'number' || !fields || !FB_TARGET_KEYS.every((key) => Number.isFinite(fields[key]))
+    || (fields.bmrKatch != null && !Number.isFinite(fields.bmrKatch))
+    || (customWaterML != null && !Number.isInteger(customWaterML))) return null
+  return { customWaterML: customWaterML == null ? null : customWaterML as number, weightKG,
+    targets: { ...fields, bmrKatch: fields.bmrKatch ?? null } as GoalsADayHad['targets'] }
+}
+
+/** The history kept with this account's own settings. */
+export function scoreGoalHistory(data: { profile: { user_id: string } | null; settings: { user_id: string; addons: object } | null }): ScoreGoalHistory {
+  const addons = data.profile && data.settings?.user_id === data.profile.user_id
+    ? data.settings.addons as { score_goal_history?: unknown; planned_training_minutes?: unknown } : null
+  const stored = addons?.score_goal_history as { current?: unknown; past?: unknown } | null | undefined
+  const changes = Array.isArray(stored?.past) ? stored.past : []
+  const past = changes.map((change) => {
+    const { until, goals } = (change ?? {}) as { until?: unknown; goals?: unknown }
+    const parsed = storedGoals(goals)
+    return typeof until === 'string' && parsed ? { until, goals: parsed } : null
+  })
+  // As on the iPhone, a history that does not decode whole is no history.
+  const whole = Array.isArray(stored?.past) && (stored.current == null || storedGoals(stored.current) != null)
+    && past.every((change) => change != null)
+  const minutes = addons?.planned_training_minutes
+  return {
+    past: whole ? past as ScoreGoalHistory['past'] : [],
+    plannedMinutes: minutes && typeof minutes === 'object' && !Array.isArray(minutes)
+      ? Object.fromEntries(Object.entries(minutes).filter(([, value]) => Number.isInteger(value))) : {},
+  }
+}
+
+/** The goals a day had when they have changed since, or null when today's applied to it. */
+export function earlierGoals(history: ScoreGoalHistory, day: string): GoalsADayHad | null {
+  return history.past.find((change) => day < change.until)?.goals ?? null
+}
+
+/** The calories and macros a day is judged against when they have changed since; null when today's apply. */
+export function earlierTargets(history: ScoreGoalHistory, day: string): GoalsADayHad['targets'] | null {
+  const targets = earlierGoals(history, day)?.targets
+  return targets && targets.tdee > 0 && targets.kcal > 0 && targets.protein_g > 0 && targets.fat_g > 0
+    && targets.carbs_g >= 0 && targets.protein_g * 4 + targets.fat_g * 9 + targets.carbs_g * 4 <= targets.kcal
+    ? targets : null
+}
+
+/** Today's targets with the calories and macros the day had in their place when they have changed since. */
+export function targetsOnDay<T extends Pick<Targets, 'kcal' | 'protein_g' | 'fat_g' | 'carbs_g'>>(
+  today: T, history: ScoreGoalHistory, day: string,
+): T {
+  const had = earlierTargets(history, day)
+  return had ? { ...today, kcal: Math.round(had.kcal), protein_g: Math.round(had.protein_g),
+    fat_g: Math.round(had.fat_g), carbs_g: Math.round(had.carbs_g) } : today
+}

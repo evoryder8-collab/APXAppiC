@@ -14,7 +14,8 @@ import {
   SectionHeader,
   Toggle,
 } from '../components/ui'
-import { activityLevelLabel, computeTargets, buildTargetMealPlan, ACTIVITY_MULTIPLIERS, goalPresetForPlan, goalPresetsForPlan, nutritionPlanContext, type TargetMeal } from '../lib/nutrition'
+import { activityLevelLabel, computeTargets, buildTargetMealPlan, ACTIVITY_MULTIPLIERS, earlierTargets, goalPresetForPlan, goalPresetsForPlan, nutritionPlanContext, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
+import { nutritionDayLabel } from '../lib/nutritionBalance'
 import { dailyLogId } from '../lib/ids'
 import type { ActivityLevel, DailyLog } from '../lib/types'
 import { ensurePermission } from '../lib/notify'
@@ -285,13 +286,17 @@ export function Nutrition() {
     && activityEstimate?.hasMeaningfulActivity === true
     && !usesWholeDayProtocol
   const coachPolicy = clientPolicyForAccount(appAccess, coachContext)
+  // A past day keeps the targets it had: the goal history the iPhone keeps with the settings.
+  const goalHistory = useMemo(() => scoreGoalHistory(data), [data])
+  const namesTodaysGoal = earlierTargets(goalHistory, selectedLogDate) == null
   const waterGoal = useMemo(() => waterTargetResolver(data, coachPolicy.can_follow_coach_plan,
-    coachPolicy.can_create_custom_workouts), [data, coachPolicy.can_follow_coach_plan, coachPolicy.can_create_custom_workouts])
+    coachPolicy.can_create_custom_workouts, goalHistory), [data, coachPolicy.can_follow_coach_plan, coachPolicy.can_create_custom_workouts, goalHistory])
   const hydrationTarget = profile ? waterGoal(selectedLogDate, today, Math.floor(clockToMinute(zonedClock(new Date(), mealTimeZone).time) / 60)) : null
   const targets = useMemo(() => {
     const resolved = resolveActivityAdjustedTargets(quickTargets, activityEstimate, usesWholeDayProtocol)
-    return resolved && hydrationTarget ? { ...resolved, water_l: hydrationTarget.targetML / 1_000 } : resolved
-  }, [activityEstimate, hydrationTarget, quickTargets, usesWholeDayProtocol])
+    const day = resolved && targetsOnDay(resolved, goalHistory, selectedLogDate)
+    return day && hydrationTarget ? { ...day, water_l: hydrationTarget.targetML / 1_000 } : day
+  }, [activityEstimate, goalHistory, hydrationTarget, quickTargets, selectedLogDate, usesWholeDayProtocol])
   const nutritionPrescription = targets ? publishableNutritionPrescription(targets) : null
   const [showBmrInfo, setShowBmrInfo] = useState(false)
   const [waterDraft, setWaterDraft] = useState('0')
@@ -992,7 +997,7 @@ export function Nutrition() {
           key={selectedLogDate}
           date={selectedLogDate}
           planning={selectedIsFuture}
-          dateLabel={selectedLogDate === today ? 'Today' : null}
+          dateLabel={nutritionDayLabel(selectedLogDate, today, language)}
           target={nutritionPrescription}
           consumed={consumed}
           burnedKcal={burnedKcal}
@@ -1013,7 +1018,7 @@ export function Nutrition() {
 
         <details className="glass group rounded-3xl p-3 sm:p-4">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-1 text-left">
-            <div><p className="font-display text-sm font-bold text-ink">Activity & nutrition targets</p><p className="mt-0.5 text-[10px] font-medium text-ink-soft">{nutritionPrescription ? `${nutritionPrescription.kcal} kcal · ${activeDayLabel} · ${activeNutritionGoalPreset.label}` : tx('Target unavailable')}</p></div>
+            <div><p className="font-display text-sm font-bold text-ink">Activity & nutrition targets</p><p className="mt-0.5 text-[10px] font-medium text-ink-soft">{nutritionPrescription ? namesTodaysGoal ? `${nutritionPrescription.kcal} kcal · ${activeDayLabel} · ${activeNutritionGoalPreset.label}` : `${nutritionPrescription.kcal} kcal` : tx('Target unavailable')}</p></div>
             <span className="grid h-8 w-8 place-items-center rounded-full bg-white/65 text-lg text-ink-soft transition group-open:rotate-45">+</span>
           </summary>
           <div className="mt-4 space-y-4 border-t border-ink/7 pt-4">
@@ -1035,9 +1040,9 @@ export function Nutrition() {
         <GlassCard accent={amber} className="p-5 sm:p-6">
           <div className="flex items-start justify-between">
             <h2 className="font-display text-lg font-bold text-ink">Daily targets</h2>
-            <AccentChip accent={amber}>
+            {namesTodaysGoal && <AccentChip accent={amber}>
               {preciseMode && !usesWholeDayProtocol ? `PRECISE · ${activeNutritionGoalPreset.label.toUpperCase()}` : activeNutritionGoalPreset.label.toUpperCase()}
-            </AccentChip>
+            </AccentChip>}
           </div>
 
           {nutritionPrescription && (

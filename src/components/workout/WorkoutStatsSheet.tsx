@@ -19,6 +19,9 @@ import type { SetEntry } from '../../lib/workoutSession'
 import { ExerciseFactFields } from './ExerciseFactFields'
 import { WorkoutReceiptTiming } from './WorkoutReceiptTiming'
 import { progressForWorkoutLog, type ExerciseProgress } from '../../lib/progression'
+import { clientPolicyForAccount } from '../../lib/coachAccess'
+import { medalsRaisedBy } from '../../lib/skillMedals'
+import { NewMedalsCard } from '../avatar/SkillMedals'
 
 const COPY = {
   en: { eyebrow: 'WORKOUT RECEIPT', title: 'Stats at a glance', subtitle: 'Every strength set is editable. Secondary sessions keep their own completion details.', volume: 'Loaded volume', sets: 'Working sets', movements: 'Movements', signal: 'FITR MAX strength signal', first: 'First clean baseline recorded. This becomes the comparison point for your next session.', saved: 'Corrections save automatically', close: 'Done', weight: 'Weight', reps: 'Reps', rir: 'RIR', secondary: 'Secondary session', full: 'Full version', modifier: 'Used modifier', incomplete: 'Not completed' },
@@ -83,8 +86,10 @@ function insightText(insight: SessionStrengthInsight, language: IntroLanguage): 
   return `${insight.name} held steady across ${insight.daysCompared} days. The next increase is earned through clean reps and controlled RIR.`
 }
 
-export function WorkoutStatsSheet({ open, onClose, sessionId, accent }: { open: boolean; onClose: () => void; sessionId: string | null; accent: Accent }) {
-  const { data, upsert } = useStore()
+/** `justFinished` is set only by the screen that shows the receipt as the workout ends: only then does it name the
+    medals the workout earned. */
+export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinished = false }: { open: boolean; onClose: () => void; sessionId: string | null; accent: Accent; justFinished?: boolean }) {
+  const { appAccess, coachContext, data, upsert } = useStore()
   const { language } = useLanguage()
   const copy = COPY[language]
   const t = (value: string): string => translateInterfaceText(value, language)
@@ -109,6 +114,9 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent }: { open: 
   }, [ownedLogs])
   const insights = receipt ? sessionStrengthInsights(data, receipt.id) : []
   const insightLines = distinctInsightTexts(insights.map((insight) => insightText(insight, language)))
+  // Medals this workout raised. A medal held before it is never new here, and a replayed receipt raises none.
+  const newMedals = useMemo(() => justFinished && receipt && clientPolicyForAccount(appAccess, coachContext).can_use_avatar
+    ? medalsRaisedBy(receipt.id, receipt.user_id, data) : [], [appAccess, coachContext, data, justFinished, receipt])
   const summary = receipt ? workoutReceiptSummary(receipt, ownedLogs, data.exercises, bodyweightOnDay(data, receipt.user_id, receipt.date)) : null
 
   const persistPatch = (id: string, patch: Partial<WorkoutLog>) => {
@@ -128,6 +136,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent }: { open: 
   return (
     <Sheet open={open} onClose={onClose} wide>
       <div className="flex items-start justify-between gap-3"><div><p className="font-mono text-[9px] font-black tracking-[0.18em] uppercase" style={{ color: accent.deep }}>{copy.eyebrow}</p><h2 className="mt-1 font-display text-2xl font-black text-ink">{copy.title}</h2><p className="mt-1 max-w-xl text-xs leading-relaxed font-medium text-ink-soft">{copy.subtitle}</p></div><button type="button" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink/6 text-lg font-black text-ink-soft" aria-label={copy.close}>×</button></div>
+      {newMedals.length > 0 && <NewMedalsCard medals={newMedals} />}
 
       {warmup ? <div className="mt-4"><Metric label={t(warmup.title)} value={`${Math.floor(warmup.seconds / 60)}:${String(warmup.seconds % 60).padStart(2, '0')}`} /></div>
         : summary && <><div className="mt-4 grid grid-cols-3 gap-2"><Metric label={copy.volume} value={summary.volumeUnknown ? '\u2014' : `${Math.round(summary.volumeKg).toLocaleString()} kg${summary.partialVolume ? '*' : ''}`} /><Metric label={copy.sets} value={String(summary.sets)} /><Metric label={copy.movements} value={String(summary.movements)} /></div>

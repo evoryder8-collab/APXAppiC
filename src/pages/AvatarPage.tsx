@@ -29,6 +29,8 @@ import { BaselineCalibrationDialog } from '../components/avatar/BaselineCalibrat
 import { RecoveryPlannerDialog } from '../components/avatar/RecoveryPlannerDialog'
 import type { RecoveryPlanTarget } from '../lib/recoveryPlanner'
 import { clientPolicyForAccount } from '../lib/coachAccess'
+import { medalStandings } from '../lib/skillMedals'
+import { SkillMedalsCard } from '../components/avatar/SkillMedals'
 
 const emerald = ACCENTS.emerald
 
@@ -98,6 +100,8 @@ export function AvatarPage() {
   const before = snapshots[Math.max(0, snapshots.length - 15)] ?? now
   const advice = useMemo(() => whatYourBodyNeeds(data, snapshots), [data, snapshots])
   const assessment = useMemo(() => assessBodyState(data, snapshots, avatarHydrationDays), [data, snapshots, avatarHydrationDays])
+  // The goal closest to done sits high on the page: an almost-earned medal is what brings people back.
+  const medals = useMemo(() => data.profile ? medalStandings(data.profile.user_id, data) : null, [data])
 
   if (!now) return (
     <div className="mx-auto w-full max-w-3xl space-y-4">
@@ -106,6 +110,7 @@ export function AvatarPage() {
       {data.profile && <AvatarPortraitHero profile={data.profile} />}
       <AvatarStartingPoints key={`starting-${data.profile?.user_id}`} />
       {coachPolicy.can_view_visual_progress && <button type="button" className="font-semibold" onClick={() => navigate('/progress', { state: { from: '/avatar' } })}>{t('Private Visual Progress')}</button>}
+      {medals && <SkillMedalsCard standings={medals} />}
       <GlassCard accent={emerald} className="p-5">
         <h2 className="font-display text-xl font-bold">{t('Building your baseline')}</h2>
         <dl className="mt-3 space-y-2">
@@ -190,6 +195,8 @@ export function AvatarPage() {
               </div>
             </div>
           </div>
+
+          {medals && <div className="sm:order-last sm:col-span-2"><SkillMedalsCard standings={medals} /></div>}
 
           <GlassCard accent={emerald} className="p-1.5">
             <Radar snapshot={now} />
