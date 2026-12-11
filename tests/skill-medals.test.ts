@@ -6,6 +6,7 @@ import { countedRepsForSet } from '../src/lib/playerTimeline.ts'
 import {
   MEDAL_DRILLS,
   MEDAL_LEVEL_NAMES,
+  MEDAL_NAMES,
   MEDAL_TOTAL,
   medalStandings,
   medalsEarned,
@@ -267,4 +268,20 @@ test('the Simple page names the closest medal on its body index card, only to so
 
   assert.match(simple, /const closestMedal = useMemo\(\(\) => coachPolicy\.can_use_avatar && profile\s*\? nextMedal\(medalStandings\(profile\.user_id, data\)\) : null/)
   assert.match(simple, /Your body index[\s\S]*?\{closestMedal && <div [^>]*><MedalDisc level=\{closestMedal\.level\} size=\{18\} \/><p className="[^"]*">\{nextMedalStep\(closestMedal, t\)\}<\/p><\/div>\}/)
+})
+
+test('every medal word reads in English, Romanian and Thai; drill names stay as the catalogue has them', () => {
+  const sources = ['../src/lib/skillMedals.ts', '../src/components/avatar/SkillMedals.tsx']
+    .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n')
+  const words = new Set([
+    ...[...sources.matchAll(/\b(?:t|translate)\('([^']+)'\)/g)].map((match) => match[1]),
+    ...[...sources.matchAll(/'((?:Your first|Every medal|Any new)[^']+)'/g)].map((match) => match[1]),
+    ...Object.values(MEDAL_LEVEL_NAMES), ...Object.values(MEDAL_NAMES),
+  ])
+  assert.ok(words.size >= 19, [...words].join(' | '))
+  for (const word of words) {
+    const row = UI_TRANSLATIONS[word]
+    assert.ok(row?.ro && row.ro !== word && row?.th && row.th !== word, `${word} needs Romanian and Thai`)
+  }
+  for (const row of MEDAL_DRILLS) assert.equal(row.name, MOVEMENTS.find((movement) => movement.id === row.movementId)?.name)
 })
