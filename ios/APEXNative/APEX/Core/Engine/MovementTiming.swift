@@ -150,7 +150,9 @@ enum MovementTiming {
 
     /// Attribution uses a saved catalogue ID and observed work. Names, body
     /// shape and stabilizer muscles never invent upper/lower training evidence.
-    static func performedWorkoutTypes(for log: FBWorkoutLog) -> [FBDayType] {
+    /// `current` applies the rules from the rules day on: trunk work feeds Core, and a skill or
+    /// balance drill ticked done feeds the bar of its muscles. Earlier days keep the rules they were scored by.
+    static func performedWorkoutTypes(for log: FBWorkoutLog, current: Bool = false) -> [FBDayType] {
         guard !log.skipped, let movementID = log.movementID,
               let movement = byID[movementID] else { return [] }
         let hasDistance = (log.distanceMeters?.isFinite ?? false) && (log.distanceMeters ?? 0) > 0
@@ -165,6 +167,11 @@ enum MovementTiming {
             return [.mobility]
         case "conditioning_complex":
             return (log.rounds ?? 0) > 0 && (log.workSeconds ?? 0) > 0 ? [.cardio] : []
+        // Drills log like mobility work, time or a done tick, so done is enough.
+        case "balance_drill" where current:
+            return [.balance]
+        case "skill_drill" where current:
+            break
         case "resistance_dynamic":
             guard (log.reps ?? 0) > 0 else { return [] }
         case "resistance_isometric":
@@ -173,14 +180,25 @@ enum MovementTiming {
             guard (log.contacts ?? 0) > 0 || (log.reps ?? 0) > 0 else { return [] }
         default: return []
         }
-        let muscles = Set(movement.primaryMuscles ?? [])
+        var muscles = Set(movement.primaryMuscles ?? [])
+        if current { muscles.formUnion(correctedMuscles[movement.id] ?? []) }
         let lower: Set<String> = ["hamstrings", "glutes", "quadriceps", "glute_medius", "calves", "soleus", "adductors", "hip_flexors", "tibialis"]
-        let upper: Set<String> = ["chest", "front_delts", "triceps", "lats", "upper_back", "biceps", "forearms", "lower_traps", "traps", "side_delts", "rear_delts", "rotator_cuff", "mid_traps"]
+        var upper: Set<String> = ["chest", "front_delts", "triceps", "lats", "upper_back", "biceps", "forearms", "lower_traps", "traps", "side_delts", "rear_delts", "rotator_cuff", "mid_traps"]
+        // From the rules day: the neck is upper-body work, the trunk feeds Core and the foot's arch feeds Joint.
+        if current { upper.insert("neck") }
         var types: [FBDayType] = []
         if !muscles.isDisjoint(with: upper) { types.append(.upper) }
         if !muscles.isDisjoint(with: lower) { types.append(.legsA) }
+        if current && !muscles.isDisjoint(with: ["core", "obliques", "erectors", "spinal_erectors", "full_body"]) {
+            types.append(.core)
+        }
+        if current && muscles.contains("foot_intrinsics") { types.append(.balance) }
         return types
     }
+
+    // shortcut: the catalogue lists German Hang under "hips" only; it loads the shoulders, chest and biceps in
+    // extension. Correct its muscles in tools/exercise_enrichment.py when the movement library is next regenerated.
+    private static let correctedMuscles = ["german_hang": ["front_delts", "chest", "biceps"]]
 
     /// How long switching sides genuinely takes.
     ///

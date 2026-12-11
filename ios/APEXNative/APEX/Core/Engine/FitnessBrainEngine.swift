@@ -18,6 +18,8 @@ public struct StatBlock: Sendable {
     public var endurance: Double
     public var strengthUpper: Double
     public var strengthLower: Double
+    /// From the rules day its own bar; before it, the engine holds it at the mean of Upper and Lower.
+    public var strengthCore: Double = 0
 }
 
 public enum FitnessBrainEngine {
@@ -30,10 +32,11 @@ public enum FitnessBrainEngine {
     static let baselineMatthew = StatBlock(
         health: 72, joint: 65, flexibility: 60, endurance: 82, strengthUpper: 72, strengthLower: 68)
 
+    // Core's floor is the mean of the two strength floors, so an unfed Core falls as the old mean did.
     static let floors = StatBlock(
-        health: 40, joint: 35, flexibility: 28, endurance: 30, strengthUpper: 45, strengthLower: 32)
+        health: 40, joint: 35, flexibility: 28, endurance: 30, strengthUpper: 45, strengthLower: 32, strengthCore: 38.5)
     static let halfLife = StatBlock(
-        health: 10, joint: 40, flexibility: 8.5, endurance: 12, strengthUpper: 31, strengthLower: 31)
+        health: 10, joint: 40, flexibility: 8.5, endurance: 12, strengthUpper: 31, strengthLower: 31, strengthCore: 31)
 
     static let weightStrength = 0.25
     static let weightEndurance = 0.2
@@ -54,9 +57,13 @@ public enum FitnessBrainEngine {
         }
     }
 
-    public static func overall(of s: StatBlock) -> Double {
-        let strength = (s.strengthUpper + s.strengthLower) / 2
-        return weightStrength * strength + weightEndurance * s.endurance
+    /// Strength is the mean of Upper, Core and Lower from the rules day, and of Upper and Lower before it.
+    static func strength(of s: StatBlock, threeBars: Bool) -> Double {
+        threeBars ? (s.strengthUpper + s.strengthCore + s.strengthLower) / 3 : (s.strengthUpper + s.strengthLower) / 2
+    }
+
+    public static func overall(of s: StatBlock, threeBars: Bool = false) -> Double {
+        weightStrength * strength(of: s, threeBars: threeBars) + weightEndurance * s.endurance
             + weightFlexibility * s.flexibility + weightJoint * s.joint + weightHealth * s.health
     }
 
@@ -182,12 +189,12 @@ public enum FitnessBrainEngine {
     static let lowerTypes: Set<FBDayType> = [.legsA, .legsB]
     static let flexTypes: Set<FBDayType> = [.mobility, .fix]
 
-    private static func recordedQuality(_ session: FBWorkoutSession, logs: [FBWorkoutLog]) -> Double {
+    private static func recordedQuality(_ session: FBWorkoutSession, logs: [FBWorkoutLog], current: Bool) -> Double {
         guard session.completed else { return 0 }
         let notes = WorkoutReceipt.notesWithoutTimingMetadata(session.notes ?? "")
         let external = notes == "Completed externally from the APEX guided player"
             || notes == "Completed externally from the FITR MAX guided player"
-        if !logs.isEmpty && !external && !logs.contains(where: \.hasRecordedWork) { return 0 }
+        if !logs.isEmpty && !external && !logs.contains(where: { $0.hasRecordedWork(current: current) }) { return 0 }
         guard session.qualityScore.isFinite, session.qualityScore >= 0 else { return 0 }
         // Old receipts may have no set detail; absence is not proof of no work.
         if session.qualityScore == 0 && (logs.isEmpty || external) { return 1 }
@@ -260,13 +267,16 @@ public enum FitnessBrainEngine {
             return a
         }
 
+        func rulesApply(_ date: String) -> Bool { input.rulesFrom.map { date >= $0 } ?? false }
         var sessionByID: [String: FBWorkoutSession] = [:]
         for s in input.workoutSessions { sessionByID[s.id] = s }
         let logsBySession = Dictionary(grouping: input.workoutLogs, by: \.sessionID)
         var qualityBySession: [String: Double] = [:]
         for session in input.workoutSessions {
-            qualityBySession[session.id] = recordedQuality(session, logs: logsBySession[session.id] ?? [])
+            qualityBySession[session.id] = recordedQuality(
+                session, logs: logsBySession[session.id] ?? [], current: rulesApply(session.date))
         }
+        let domains: [FBDayType] = [.upper, .legsA, .mobility, .cardio, .core, .balance]
 
         var missedDomains: [String: Set<FBDayType>] = [:]
         var uncertainWorkoutDates = Set<String>()
@@ -280,7 +290,7 @@ public enum FitnessBrainEngine {
                     missedDomains[s.date, default: []].insert(domain)
                     _ = day(s.date)
                 } else if quality > 0 && (s.isDeload || s.isEventRecovery
-                            || (domain == nil && !logs.contains(where: { !($0.performedTypes ?? []).isEmpty }))) {
+                            || (domain == nil && !logs.contains(where: { !$0.types(current: rulesApply(s.date)).isEmpty }))) {
                     uncertainWorkoutDates.insert(s.date)
                 }
             }
@@ -296,10 +306,10 @@ public enum FitnessBrainEngine {
             // identifies nothing. A cardio label always stands: conditioning is often built from
             // strength movements.
             let logs = logsBySession[s.id] ?? []
-            let proved = Set(logs.flatMap { $0.performedTypes ?? [] })
+            let proved = Set(logs.flatMap { $0.types(current: rulesApply(s.date)) })
             let labelled = type.activityDomain == .cardio || proved.isEmpty
                 || logs.contains { ($0.movementID ?? "").isEmpty && $0.hasPerformedWork }
-            for domain in [FBDayType.upper, .legsA, .mobility, .cardio] {
+            for domain in domains {
                 let own = domain == type.activityDomain
                 guard proved.contains(domain) || (own && labelled) else { continue }
                 activity.types.append(TypeEntry(
@@ -321,11 +331,11 @@ public enum FitnessBrainEngine {
         // and day. Existing planned-session credit takes precedence.
         var customByDate: [String: [FBDayType: Double]] = [:]
         for log in input.workoutLogs {
-            guard log.hasRecordedWork,
-                  let session = sessionByID[log.sessionID], session.completed,
+            guard let session = sessionByID[log.sessionID], session.completed,
+                  log.hasRecordedWork(current: rulesApply(session.date)),
                   !session.isEventRecovery, dayTypeByID[session.programDayID] == .custom,
                   let quality = qualityBySession[session.id], quality > 0 else { continue }
-            for type in log.performedTypes ?? [] {
+            for type in log.types(current: rulesApply(session.date)) {
                 guard let domain = type.activityDomain else { continue }
                 customByDate[session.date, default: [:]][domain] = max(
                     customByDate[session.date]?[domain] ?? 0, quality)
@@ -333,7 +343,7 @@ public enum FitnessBrainEngine {
         }
         for date in customByDate.keys.sorted() {
             let activity = day(date)
-            for type in [FBDayType.upper, .legsA, .mobility, .cardio] {
+            for type in domains {
                 guard let quality = customByDate[date]?[type],
                       !activity.types.contains(where: { !$0.recovery && $0.type.activityDomain == type }) else { continue }
                 activity.types.append(TypeEntry(type: type, quality: quality, deload: false, recovery: false))
@@ -348,14 +358,17 @@ public enum FitnessBrainEngine {
         /* Progressive overload: top weight rises vs the previous session */
         var byExercise: [String: [(date: String, w: Double)]] = [:]
         var exerciseOrder: [String] = []
+        // Each rule set reads the domains of every load of a lift; a load step is credited by the rules of its day.
         var exerciseDomains: [String: Set<FBDayType>] = [:]
+        var currentDomains: [String: Set<FBDayType>] = [:]
         for log in input.workoutLogs {
             guard let exID = log.exerciseID, log.hasPerformedWork, let w = log.weightKG, w.isFinite,
                   let s = sessionByID[log.sessionID], s.completed,
                   (qualityBySession[s.id] ?? 0) > 0 else { continue }
             if byExercise[exID] == nil { exerciseOrder.append(exID) }
             byExercise[exID, default: []].append((s.date, w))
-            exerciseDomains[exID, default: []].formUnion(log.performedTypes ?? [])
+            exerciseDomains[exID, default: []].formUnion(log.types(current: false))
+            currentDomains[exID, default: []].formUnion(log.types(current: true))
         }
         var exerciseDayByID: [String: String] = [:]
         for e in input.exercises { exerciseDayByID[e.id] = e.programDayID }
@@ -372,7 +385,7 @@ public enum FitnessBrainEngine {
                     let a = day(dates[i])
                     // The movement decides which half of the body progressed. The day's label
                     // speaks only for a lift the catalogue cannot identify.
-                    let domains = exerciseDomains[exID] ?? []
+                    let domains = (rulesApply(dates[i]) ? currentDomains : exerciseDomains)[exID] ?? []
                     let lower = domains.isEmpty ? type.map(lowerTypes.contains) == true : domains.contains(.legsA)
                     let upper = domains.isEmpty ? type.map(upperTypes.contains) == true : domains.contains(.upper)
                     if lower { a.overloadLower += 1 } else if upper { a.overloadUpper += 1 }
@@ -496,22 +509,25 @@ public enum FitnessBrainEngine {
         s = StatBlock(
             health: clamp(s.health), joint: clamp(s.joint), flexibility: clamp(s.flexibility),
             endurance: clamp(s.endurance), strengthUpper: clamp(s.strengthUpper),
-            strengthLower: clamp(s.strengthLower))
+            strengthLower: clamp(s.strengthLower),
+            strengthCore: (clamp(s.strengthUpper) + clamp(s.strengthLower)) / 2)
 
         for i in 0...total {
             let date = FBDate.addDays(start, i)
             let a = activity[date]
             let streakMult = 1 + Double(min(a?.streak ?? 0, 30)) * 0.005
+            let current = rulesApply(date)
 
             if authored && i > 0 {
                 s.endurance -= ageDragPerDay
                 s.flexibility -= ageDragPerDay
                 s.strengthUpper -= ageDragPerDay
                 s.strengthLower -= ageDragPerDay
+                if current { s.strengthCore -= ageDragPerDay }
             }
 
             var fedEndurance = false, fedFlexibility = false, fedUpper = false
-            var fedLower = false, fedJoint = false, fedHealth = false
+            var fedLower = false, fedJoint = false, fedHealth = false, fedCore = false
 
             if let calibration = calibrationTimeline.byDate[date] {
                 let calibrated = applyCapacityCalibration(
@@ -550,7 +566,7 @@ public enum FitnessBrainEngine {
                 let totalML = hydration.map { Double($0.totalML) } ?? (a.waterL ?? 0) * 1_000
                 let hydrated = totalML >= Double(hydration?.targetML ?? HydrationTargetPolicy.resolve(sex: profile.sex, weightKG: profile.weightKG).targetML)
                 let hasStrengthSession = a.types.contains {
-                    !$0.recovery && (upperTypes.contains($0.type) || lowerTypes.contains($0.type))
+                    !$0.recovery && (upperTypes.contains($0.type) || lowerTypes.contains($0.type) || $0.type == .core)
                 }
                 var strengthMult = 1.0
                 if hasStrengthSession && proteinHit {
@@ -612,6 +628,13 @@ public enum FitnessBrainEngine {
                     } else if upperTypes.contains(t.type) {
                         s.strengthUpper += 2.0 * strengthMult * q * headroom(s.strengthUpper)
                         fedUpper = true
+                    } else if t.type == .core {
+                        s.strengthCore += 2.0 * strengthMult * q * headroom(s.strengthCore)
+                        fedCore = true
+                    } else if t.type == .balance {
+                        // The joint half of a mobility credit.
+                        s.joint += 1.4 * q * headroom(s.joint)
+                        fedJoint = true
                     }
                 }
 
@@ -702,7 +725,7 @@ public enum FitnessBrainEngine {
 
             for (key, observed) in [("health", fedHealth), ("joint", fedJoint),
                                     ("flexibility", fedFlexibility), ("endurance", fedEndurance),
-                                    ("upper", fedUpper), ("lower", fedLower)] where observed {
+                                    ("upper", fedUpper), ("lower", fedLower), ("core", fedCore)] where observed {
                 observe(key, date)
             }
             if authored && i > 0 {
@@ -712,6 +735,9 @@ public enum FitnessBrainEngine {
                 if !fedLower { s.strengthLower = decay(s.strengthLower, floor: floors.strengthLower, halfLife: halfLife.strengthLower) }
                 if !fedJoint { s.joint = decay(s.joint, floor: floors.joint, halfLife: halfLife.joint) }
                 if !fedHealth { s.health = decay(s.health, floor: floors.health, halfLife: halfLife.health) }
+                if current && !fedCore {
+                    s.strengthCore = decay(s.strengthCore, floor: floors.strengthCore, halfLife: halfLife.strengthCore)
+                }
             }
 
             if authored, let calibration = input.avatarCalibration, calibration.source == "manual",
@@ -729,18 +755,21 @@ public enum FitnessBrainEngine {
             s = StatBlock(
                 health: clamp(s.health), joint: clamp(s.joint), flexibility: clamp(s.flexibility),
                 endurance: clamp(s.endurance), strengthUpper: clamp(s.strengthUpper),
-                strengthLower: clamp(s.strengthLower))
+                strengthLower: clamp(s.strengthLower), strengthCore: clamp(s.strengthCore))
+            // Before the rules day Core has no state of its own.
+            if !current { s.strengthCore = (s.strengthUpper + s.strengthLower) / 2 }
 
             snapshots.append(FBSnapshot(
                 date: date,
-                overall: round1(overall(of: s)),
+                overall: round1(overall(of: s, threeBars: current)),
                 health: round1(s.health),
                 joint: round1(s.joint),
                 flexibility: round1(s.flexibility),
                 endurance: round1(s.endurance),
-                strength: round1((s.strengthUpper + s.strengthLower) / 2),
+                strength: round1(strength(of: s, threeBars: current)),
                 strengthUpper: round1(s.strengthUpper),
-                strengthLower: round1(s.strengthLower)))
+                strengthLower: round1(s.strengthLower),
+                strengthCore: round1(s.strengthCore)))
         }
         return FBEngineResult(snapshots: snapshots, synergies: synergies, firstObserved: firstObserved)
     }

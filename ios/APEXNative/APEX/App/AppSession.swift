@@ -344,6 +344,8 @@ final class AppSession {
     private(set) var avatarDomainScores: [String: Double] = [:]
     @ObservationIgnored private var lastAvatarPublication: AvatarScorePublication?
     @ObservationIgnored private var avatarPublicationTask: Task<Void, Never>?
+    /// Owner and day pairs this launch already sent; the column write is never retried in a loop.
+    @ObservationIgnored private var recordedAvatarRulesDays = Set<String>()
     @ObservationIgnored private var brainRecomputing = false
     var isBusy = false
     var isRefreshing = false
@@ -2396,7 +2398,10 @@ final class AppSession {
             brainSynergies = []
             return
         }
-        let result = FitnessBrainEngine.compute(scored.input, throughDate: now.apexDateKey)
+        var input = scored.input
+        let rulesFrom = avatarRulesDay(for: userID, baselineDate: input.profile.baselineDate, today: now.apexDateKey)
+        input.rulesFrom = rulesFrom
+        let result = FitnessBrainEngine.compute(input, throughDate: now.apexDateKey)
         avatarDomainScores = result.domainScores
 
         let published = result.publishableSnapshots
@@ -2408,6 +2413,7 @@ final class AppSession {
 
         guard !isDeveloperSandbox, verifiedPersistenceOwnerID(userID) == userID else { return }
         storeScoreGoalHistory(scored.history, changed: scored.historyChanged, userID: userID)
+        recordAvatarRulesDay(rulesFrom, userID: userID)
         if let raw = result.snapshots.last, let row = rows.last ?? FitnessBrainService.appSnapshots([raw], userID: userID).first {
             let publication = AvatarScorePublication(row: row, verified: published.last)
             guard lastAvatarPublication != publication else { scheduleFitnessBrainShadowObservation(); return }
@@ -2438,6 +2444,41 @@ final class AppSession {
             }
         }
         scheduleFitnessBrainShadowObservation()
+    }
+
+    private static func avatarRulesDayKey(_ userID: UUID) -> String {
+        "apex.avatar-rules-from.v1.\(userID.uuidString.lowercased())"
+    }
+
+    /// The day this account's current Avatar rules start: tomorrow for an account with history, so an
+    /// update moves nothing, or the start date of a new account. Kept on the device until the server has it.
+    private func avatarRulesDay(for userID: UUID, baselineDate: String, today: String) -> String {
+        let key = Self.avatarRulesDayKey(userID)
+        let stored = UserDefaults.standard.string(forKey: key)
+        let day = AvatarRulesDay.earliest(stored) ?? AvatarRulesDay.first(baselineDate: baselineDate, today: today)
+        if stored != day { UserDefaults.standard.set(day, forKey: key) }
+        return day
+    }
+
+    /// One direct write of the column per launch, never through the sync queue: a server without the
+    /// column refuses only this write. The server keeps the earliest day any client wrote, and this
+    /// device adopts it.
+    private func recordAvatarRulesDay(_ day: String, userID: UUID) {
+        #if DEBUG
+        if APEXRuntimeEnvironment.usesLocalUITestFixture() { return }
+        #endif
+        guard recordedAvatarRulesDays.insert("\(userID.uuidString):\(day)").inserted else { return }
+        let accountToken = accountGeneration.token
+        let service = service
+        Task { [weak self] in
+            let saved = await AvatarRulesDay.reconcile(local: day) {
+                try await service.recordAvatarRulesDay($0, ownerID: userID)
+            }
+            guard let self, saved != day, self.accountGeneration.accepts(accountToken),
+                  self.verifiedPersistenceOwnerID(userID) == userID else { return }
+            UserDefaults.standard.set(saved, forKey: Self.avatarRulesDayKey(userID))
+            self.recomputeBrain()
+        }
     }
 
     /// Keeps the goals earlier days were graded against with the settings, so a goal changed

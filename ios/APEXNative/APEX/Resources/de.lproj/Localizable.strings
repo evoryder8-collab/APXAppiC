@@ -1165,7 +1165,6 @@
 "Performance system online" = "Leistungssystem aktiv";
 "Select all that apply, or continue with none selected." = "Alles Zutreffende wählen oder ohne Auswahl fortfahren.";
 "Select any two checkpoints to compare them." = "Zwei beliebige Aufnahmen zum Vergleich wählen.";
-"Six visible signals. No hidden mystery score." = "Sechs sichtbare Signale. Kein versteckter Geheimwert.";
 "Shoes, clothing, route, transport and start details checked." = "Schuhe, Kleidung, Route, Anreise und Startdetails geprüft.";
 "Stay inside the purpose of the run and finish with control." = "Beim Zweck des Laufs bleiben und kontrolliert beenden.";
 "CAMERA ONLY · MICROPHONE OFF" = "NUR KAMERA · MIKROFON AUS";
@@ -1831,7 +1830,6 @@
 "%d weeks" = "%d Wochen";
 "%d working sets" = "%d Arbeitssätze";
 "%d-week plan" = "%d-Wochen-Plan";
-"(upper   / lower  )" = "(Oberkörper   / Unterkörper  )";
 ", RIR  " = ", RIR  ";
 "-   ( ),   to  " = "-   ( ),   bis  ";
 "-  :   finished   minutes later; " = "-  :   beendet,   Minuten später; ";
@@ -6140,3 +6138,8 @@
 "Your first skill or balance drill earns a Bronze medal." = "Deine erste Skill- oder Gleichgewichts­übung bringt dir eine Bronzemedaille.";
 "Every medal earned." = "Alle Medaillen gewonnen.";
 "Any new skill or balance drill earns Bronze." = "Jede neue Skill- oder Gleichgewichts­übung bringt Bronze.";
+"Core Strength" = "Kraft Rumpf";
+"CORE" = "RUMPF";
+"Add two short trunk exposures this week, such as planks, carries or hanging holds, and keep the spine neutral under load." = "Plane diese Woche zwei kurze Rumpfeinheiten ein, etwa Unterarmstütz, Tragen mit Gewicht oder Halten im Hang, und halte die Wirbelsäule unter Last neutral.";
+"(upper   / core   / lower  )" = "(Oberkörper   / Rumpf   / Unterkörper  )";
+"Seven visible signals. No hidden mystery score." = "Sieben sichtbare Signale. Kein versteckter Geheimwert.";

@@ -621,6 +621,29 @@ final class APEXSmokeUITests: XCTestCase {
         capture("avatar-baseline-calibration")
     }
 
+    func testAvatarShowsCoreStrengthBetweenUpperAndLower() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-avatar-history")
+        app.launch()
+
+        let avatar = app.buttons["portal.avatar"]
+        XCTAssertTrue(avatar.waitForExistence(timeout: 4))
+        avatar.tap()
+        XCTAssertTrue(app.staticTexts["Avatar"].waitForExistence(timeout: 3))
+
+        XCTAssertTrue(scrollUntilVisible(app.staticTexts["CORE"], in: app), "the radar has a Core spoke")
+        capture("avatar-core-radar")
+
+        let lower = app.staticTexts["Lower Body Strength"].firstMatch
+        XCTAssertTrue(scrollUntilVisible(lower, in: app))
+        let upper = app.staticTexts["Upper Body Strength"].firstMatch
+        let core = app.staticTexts["Core Strength"].firstMatch
+        XCTAssertTrue(core.exists)
+        XCTAssertLessThan(upper.frame.minY, core.frame.minY)
+        XCTAssertLessThan(core.frame.minY, lower.frame.minY)
+        capture("avatar-core-stats")
+    }
+
     func testAvatarLeadsWithVisualProgressAndPlanItOpensARealRecoveryPlan() {
         let app = configuredApp()
         app.launch()

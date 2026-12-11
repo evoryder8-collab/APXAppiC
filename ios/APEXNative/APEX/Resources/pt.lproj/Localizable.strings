@@ -1165,7 +1165,6 @@
 "Performance system online" = "Sistema de desempenho ativo";
 "Select all that apply, or continue with none selected." = "Seleciona tudo o que se aplica, ou continua sem selecionar.";
 "Select any two checkpoints to compare them." = "Escolhe dois registos quaisquer para os comparar.";
-"Six visible signals. No hidden mystery score." = "Seis sinais visíveis. Sem pontuação misteriosa.";
 "Shoes, clothing, route, transport and start details checked." = "Sapatilhas, roupa, percurso, transporte e detalhes de partida verificados.";
 "Stay inside the purpose of the run and finish with control." = "Mantém-te no propósito da corrida e termina com controlo.";
 "CAMERA ONLY · MICROPHONE OFF" = "APENAS CÂMARA · MICROFONE DESLIGADO";
@@ -1831,7 +1830,6 @@
 "%d weeks" = "%d semanas";
 "%d working sets" = "%d séries de trabalho";
 "%d-week plan" = "Plano de %d semanas";
-"(upper   / lower  )" = "(superiores   / inferiores  )";
 ", RIR  " = ", RIR  ";
 "-   ( ),   to  " = "-   ( ),   a  ";
 "-  :   finished   minutes later; " = "-  :   terminou   minutos depois; ";
@@ -6140,3 +6138,8 @@
 "Your first skill or balance drill earns a Bronze medal." = "O teu primeiro exercício de técnica ou de equilíbrio vale uma medalha de bronze.";
 "Every medal earned." = "Todas as medalhas conquistadas.";
 "Any new skill or balance drill earns Bronze." = "Qualquer exercício novo de técnica ou de equilíbrio vale o bronze.";
+"Core Strength" = "Força do tronco";
+"CORE" = "TRONCO";
+"Add two short trunk exposures this week, such as planks, carries or hanging holds, and keep the spine neutral under load." = "Acrescenta duas sessões curtas de tronco esta semana, como pranchas, transportes de carga ou suspensões, e mantém a coluna neutra sob carga.";
+"(upper   / core   / lower  )" = "(superiores   / tronco   / inferiores  )";
+"Seven visible signals. No hidden mystery score." = "Sete sinais visíveis. Sem pontuação misteriosa.";

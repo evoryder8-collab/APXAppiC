@@ -23,6 +23,8 @@ public enum FBDayType: String, Codable, Sendable {
     case push, pull, upper, mobility, fix, t25, custom, cardio
     /// A dated strength session with no body-area category of its own: its performed movements earn the credit.
     case strength
+    /// Trunk work and balance drills, credited from the account's rules day. No programme day carries them.
+    case core, balance
 
     /// A domain used to bound custom-workout credit; not a measured capacity.
     var activityDomain: FBDayType? {
@@ -31,6 +33,8 @@ public enum FBDayType: String, Codable, Sendable {
         case .legsA, .legsB: return .legsA
         case .mobility, .fix: return .mobility
         case .t25, .cardio: return .cardio
+        case .core: return .core
+        case .balance: return .balance
         case .custom, .strength: return nil
         }
     }
@@ -192,6 +196,8 @@ public struct FBWorkoutLog: Codable, Sendable {
     public var rounds: Int?
     public var workSeconds: Int?
     public var performedTypes: [FBDayType]?
+    /// What the log trains by the rules from the rules day on: trunk work feeds Core, drills feed their bars.
+    public var rulesDayTypes: [FBDayType]?
 
     enum CodingKeys: String, CodingKey {
         case id, skipped
@@ -206,6 +212,7 @@ public struct FBWorkoutLog: Codable, Sendable {
         case distanceMeters = "distance_meters"
         case workSeconds = "work_seconds"
         case performedTypes = "performed_types"
+        case rulesDayTypes = "rules_day_types"
     }
 
     public init(
@@ -238,8 +245,17 @@ public struct FBWorkoutLog: Codable, Sendable {
             || (contacts ?? 0) > 0 || ((rounds ?? 0) > 0 && (workSeconds ?? 0) > 0))
     }
 
-    var hasRecordedWork: Bool {
-        hasPerformedWork || (!skipped && !(performedTypes ?? []).isEmpty)
+    /// The body areas this log trained by the rules of its day.
+    func types(current: Bool) -> [FBDayType] { (current ? rulesDayTypes : performedTypes) ?? [] }
+
+    func hasRecordedWork(current: Bool) -> Bool {
+        hasPerformedWork || (!skipped && !types(current: current).isEmpty)
+    }
+
+    /// Reads both rule sets from the movement catalogue; the engine picks one by the session's day.
+    mutating func attributeMovements() {
+        performedTypes = MovementTiming.performedWorkoutTypes(for: self)
+        rulesDayTypes = MovementTiming.performedWorkoutTypes(for: self, current: true)
     }
 }
 
@@ -424,6 +440,8 @@ public struct FBAvatarCalibration: Codable, Hashable, Sendable {
 
 public struct FBEngineInput: Sendable {
     public var avatarCalibration: FBAvatarCalibration?
+    /// The account's rules day. Days before it replay unchanged; nil, every day does.
+    public var rulesFrom: String?
     public var profile: FBProfile
     public var trainingGoal: String?
     public var planWeeks: Int?
@@ -485,16 +503,20 @@ public struct FBSnapshot: Codable, Sendable, Equatable {
     public var strength: Double
     public var strengthUpper: Double
     public var strengthLower: Double
+    /// From the rules day its own bar; before it, the mean of Upper and Lower.
+    public var strengthCore: Double
 
     enum CodingKeys: String, CodingKey {
         case date, overall, health, joint, flexibility, endurance, strength
         case strengthUpper = "strength_upper"
         case strengthLower = "strength_lower"
+        case strengthCore = "strength_core"
     }
 
     public init(
         date: String, overall: Double, health: Double, joint: Double, flexibility: Double,
-        endurance: Double, strength: Double, strengthUpper: Double, strengthLower: Double
+        endurance: Double, strength: Double, strengthUpper: Double, strengthLower: Double,
+        strengthCore: Double? = nil
     ) {
         self.date = date
         self.overall = overall
@@ -505,6 +527,34 @@ public struct FBSnapshot: Codable, Sendable, Equatable {
         self.strength = strength
         self.strengthUpper = strengthUpper
         self.strengthLower = strengthLower
+        self.strengthCore = strengthCore ?? (strengthUpper + strengthLower) / 2
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            date: try c.decode(String.self, forKey: .date), overall: try c.decode(Double.self, forKey: .overall),
+            health: try c.decode(Double.self, forKey: .health), joint: try c.decode(Double.self, forKey: .joint),
+            flexibility: try c.decode(Double.self, forKey: .flexibility),
+            endurance: try c.decode(Double.self, forKey: .endurance),
+            strength: try c.decode(Double.self, forKey: .strength),
+            strengthUpper: try c.decode(Double.self, forKey: .strengthUpper),
+            strengthLower: try c.decode(Double.self, forKey: .strengthLower),
+            strengthCore: try c.decodeIfPresent(Double.self, forKey: .strengthCore))
+    }
+
+    /// The stored row and its verified copy keep the nine legacy values; Core stays on the device.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(date, forKey: .date)
+        try c.encode(overall, forKey: .overall)
+        try c.encode(health, forKey: .health)
+        try c.encode(joint, forKey: .joint)
+        try c.encode(flexibility, forKey: .flexibility)
+        try c.encode(endurance, forKey: .endurance)
+        try c.encode(strength, forKey: .strength)
+        try c.encode(strengthUpper, forKey: .strengthUpper)
+        try c.encode(strengthLower, forKey: .strengthLower)
     }
 }
 
@@ -542,15 +592,19 @@ public struct FBEngineResult: Sendable {
     /// Stored legacy snapshots require every value. Publish only days on which all six
     /// component domains have evidence; individual estimates can be shown sooner.
     public var publishableSnapshots: [FBSnapshot] {
-        guard firstObserved.count == 6, let firstOverall = firstObserved.values.max() else { return [] }
+        let legacy = firstObserved.filter { $0.key != "core" }
+        guard legacy.count == 6, let firstOverall = legacy.values.max() else { return [] }
         return snapshots.filter { $0.date >= firstOverall }
     }
 
+    /// Core reads as the mean of Upper and Lower until trunk work feeds it.
     public var domainScores: [String: Double] {
         guard let s = snapshots.last else { return [:] }
         let values = ["health": s.health, "joint": s.joint, "flexibility": s.flexibility,
-                      "endurance": s.endurance, "upper": s.strengthUpper, "lower": s.strengthLower]
-        return values.filter { firstObserved[$0.key] != nil }
+                      "endurance": s.endurance, "upper": s.strengthUpper, "lower": s.strengthLower,
+                      "core": s.strengthCore]
+        let known = firstObserved["core"] != nil || (firstObserved["upper"] != nil && firstObserved["lower"] != nil)
+        return values.filter { firstObserved[$0.key] != nil || ($0.key == "core" && known) }
     }
 
     public init(snapshots: [FBSnapshot], synergies: [FBSynergyEvent], firstObserved: [String: String] = [:]) {

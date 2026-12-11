@@ -3105,7 +3105,6 @@
 "Save weekly check-in" = "บันทึกเช็กอินประจำสัปดาห์";
 "Set timezone" = "ตั้งเขตเวลา";
 "Sets completed in this unfinished session have not been saved." = "เซตที่ทำในเซสชันที่ยังไม่จบนี้ยังไม่ได้บันทึก";
-"Six visible signals. No hidden mystery score." = "แสดงสัญญาณ 6 ด้านชัดเจน ไม่มีคะแนนลึกลับซ่อนอยู่";
 "Skip set" = "ข้ามเซต";
 "The day closed with no configured meal recorded. This can still be corrected from the calendar." = "วันนั้นจบลงโดยไม่ได้บันทึกมื้อที่ตั้งไว้เลย คุณยังแก้ไขย้อนหลังได้จากปฏิทิน";
 "These are separate signals so progress and imbalances remain immediately understandable." = "แยกสัญญาณแต่ละด้านเพื่อให้เห็นความก้าวหน้าและความไม่สมดุลได้ทันที";
@@ -4270,7 +4269,6 @@
 "%d movements" = "%d ท่า";
 "%d training days per week" = "ฝึก %d วันต่อสัปดาห์";
 "%d working sets" = "%d เซตหลัก";
-"(upper   / lower  )" = "(ช่วงบน   / ช่วงล่าง  )";
 ", RIR  " = ", RIR  ";
 "-   ( ),   to  " = "-   ( ),   ถึง  ";
 "-  :   finished   minutes later; " = "-  :   กินเสร็จ   นาทีหลังจากนั้น; ";
@@ -6122,3 +6120,8 @@
 "Your first skill or balance drill earns a Bronze medal." = "ฝึกท่าสกิลหรือท่าทรงตัวครั้งแรก รับเหรียญทองแดง";
 "Every medal earned." = "ได้ครบทุกเหรียญแล้ว";
 "Any new skill or balance drill earns Bronze." = "ฝึกท่าสกิลหรือท่าทรงตัวท่าใหม่ รับเหรียญทองแดง";
+"Core Strength" = "ความแข็งแรงแกนกลางลำตัว";
+"CORE" = "แกนกลาง";
+"Add two short trunk exposures this week, such as planks, carries or hanging holds, and keep the spine neutral under load." = "เพิ่มการฝึกแกนกลางลำตัวสั้น ๆ สองครั้งในสัปดาห์นี้ เช่น แพลงก์ ถือของเดิน หรือห้อยตัวค้างไว้ และรักษากระดูกสันหลังให้อยู่ในแนวกลางขณะรับน้ำหนัก";
+"(upper   / core   / lower  )" = "(ช่วงบน   / แกนกลาง   / ช่วงล่าง  )";
+"Seven visible signals. No hidden mystery score." = "แสดงสัญญาณ 7 ด้านชัดเจน ไม่มีคะแนนลึกลับซ่อนอยู่";

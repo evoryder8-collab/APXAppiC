@@ -174,11 +174,11 @@ enum APEXDebugFixture {
         )
         let snapshot = RPGSnapshot(
             id: UUID(), userID: userID, date: today, overall: 68, health: 75, joint: 61,
-            flexibility: 58, endurance: 66, strength: 72, strengthUpper: 76, strengthLower: 68
+            flexibility: 58, endurance: 66, strength: 72, strengthUpper: 76, strengthLower: 68, strengthCore: 72
         )
         let priorSnapshot = RPGSnapshot(
             id: UUID(), userID: userID, date: priorDate, overall: 62, health: 69, joint: 58,
-            flexibility: 53, endurance: 60, strength: 66, strengthUpper: 70, strengthLower: 61
+            flexibility: 53, endurance: 60, strength: 66, strengthUpper: 70, strengthLower: 61, strengthCore: 66
         )
         var snapshots = [priorSnapshot, snapshot]
         if ProcessInfo.processInfo.arguments.contains("-apex-ui-test"),
@@ -191,7 +191,7 @@ enum APEXDebugFixture {
                     health: snapshot.health, joint: snapshot.joint,
                     flexibility: snapshot.flexibility, endurance: snapshot.endurance,
                     strength: snapshot.strength, strengthUpper: snapshot.strengthUpper,
-                    strengthLower: snapshot.strengthLower
+                    strengthLower: snapshot.strengthLower, strengthCore: snapshot.strengthCore
                 )
             }
         }

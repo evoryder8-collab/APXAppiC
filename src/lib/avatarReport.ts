@@ -161,7 +161,7 @@ export function reportBodyweight(data: AppData, today: string): number | null {
 const scoreLabels: Record<Score, string> = {
   overall: 'Overall Fitness Level', health: 'Health', joint: 'Joint Health Balance',
   flexibility: 'Body Flexibility', endurance: 'Endurance', strength: 'Strength',
-  strength_lower: 'Lower Body Strength', strength_upper: 'Upper Body Strength',
+  strength_lower: 'Lower Body Strength', strength_core: 'Core Strength', strength_upper: 'Upper Body Strength',
 }
 
 function escape(value: string) {
@@ -199,7 +199,10 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
       <div class="ends"><span>${pointLabel(0)}</span>${series.length > 1 ? `<span>${pointLabel(series.length - 1)}</span>` : ''}</div>`
   }
   const tiles = Object.entries(scoreLabels).flatMap(([key, label]) => {
-    const points = snapshots.flatMap(s => Number.isFinite(s[key as Score]) ? [{ date: s.date, value: s[key as Score] }] : [])
+    const points = snapshots.flatMap(s => {
+      const value = s[key as Score]
+      return value != null && Number.isFinite(value) ? [{ date: s.date, value }] : []
+    })
     const value = points.at(-1)?.value ?? observed[key as keyof StatBlock]
     if (value == null || !Number.isFinite(value)) return []
     return [`<article><h3>${t(label)}</h3><b class="score">${fmt.format(value)}<small> / 100</small></b>${chart(points,'',t(label))}</article>`]

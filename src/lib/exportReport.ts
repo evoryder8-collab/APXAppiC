@@ -196,7 +196,7 @@ export function buildReport(
     lines.push(`- Flexibility: ${snap.flexibility}`)
     lines.push(`- Endurance & VO2max: ${snap.endurance}`)
     lines.push(
-      `- Strength: ${snap.strength} (upper ${snap.strength_upper} / lower ${snap.strength_lower})`,
+      `- Strength: ${snap.strength} (upper ${snap.strength_upper} / core ${snap.strength_core ?? Math.round((snap.strength_upper + snap.strength_lower) * 5) / 10} / lower ${snap.strength_lower})`,
     )
   }
   return lines.join('\n')

@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { mock } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { equalStartingPoints, saveRemoteStartingPoints } from '../src/lib/avatarStartingPoints.ts'
-import { computeEngine, observedDomainScores, publishableSnapshots } from '../src/lib/rpg.ts'
+import { avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, observedDomainScores, publishableSnapshots, saveRemoteRulesDay } from '../src/lib/rpg.ts'
+import { performedWorkoutTypes } from '../src/lib/performedWorkoutAttribution.ts'
+import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { buildParityFixture, buildParityFixtureScenarios, PARITY_FIXTURE_PATH } from '../ios/APEXNative/Tools/generate-parity-fixtures.mts'
 import { EMPTY_DATA, type AppData, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
 
 const owner = '77777777-aaaa-4bbb-8ccc-777777777777'
@@ -272,9 +277,10 @@ const allocatedProfile = { ...baseline.profile!, avatar_starting_points: allocat
 test('self-selected starting scores publish exactly once, stay stable without receipts, and reject invalid allocations', () => {
   const noHistory = { ...baseline, profile: allocatedProfile }
   const engine = computeEngine(noHistory, date)
-  assert.deepEqual(observedDomainScores(engine), allocation)
+  const withCore = { ...allocation, strength_core: 70 }
+  assert.deepEqual(observedDomainScores(engine), withCore)
   const priorWatchReading = { id: 'prior', user_id: owner, date: '2026-10-30', vo2max: 55, weight_kg: null, resting_hr: null }
-  assert.deepEqual(observedDomainScores(computeEngine({ ...noHistory, health_metrics: [priorWatchReading] }, date)), allocation)
+  assert.deepEqual(observedDomainScores(computeEngine({ ...noHistory, health_metrics: [priorWatchReading] }, date)), withCore)
   assert.equal(publishableSnapshots(engine)[0].date, allocatedProfile.baseline_date)
   for (const invalid of [{ ...allocation, health: 1 }, { ...allocation, health: 1.5, joint: 43.5 },
     { ...allocation, unexpected: 0 }, { ...allocation, health: -1, joint: 46 }, null]) {
@@ -292,7 +298,7 @@ test('backdated Quick Log activity replays from the allocation and editing or de
   const edited = latest({ ...data, workout_logs: [log({ movement_id: 'cat_cow' })] })
   assert.equal(edited.strength_lower, allocation.strength_lower)
   assert.ok(edited.flexibility > allocation.flexibility)
-  assert.deepEqual(observedDomainScores(computeEngine({ ...data, workout_sessions: [] }, date)), allocation)
+  assert.deepEqual(observedDomainScores(computeEngine({ ...data, workout_sessions: [] }, date)), { ...allocation, strength_core: 70 })
 })
 
 test('only recorded all-skipped training lowers the selected domain, and a matching backfill erases that deduction', () => {
@@ -332,4 +338,159 @@ test('one-time save reads the winning device allocation and sends only an owner-
   })
   assert.deepEqual(await saveRemoteStartingPoints(client, owner, allocation), saved)
   assert.deepEqual([writes, reads], [1, 1])
+})
+
+/* ---- The rules day: Core Strength, drills and trunk work (web twins of FitnessBrainParityTests) ---- */
+const rulesDay = '2026-11-01'
+function underRules(data: AppData, rulesFrom: string | null = rulesDay, throughDate = date) {
+  return computeEngine(data, throughDate, { rulesFrom }).snapshots.at(-1)!
+}
+const done = (movement_id: string, changes: Partial<WorkoutLog> = {}) =>
+  log({ movement_id, exercise_name: movement_id, reps: null, weight_kg: null, ...changes })
+const bars = ['health', 'joint', 'flexibility', 'endurance', 'strength_upper', 'strength_lower', 'strength_core'] as const
+
+test('a plank feeds Core only', () => {
+  const before = underRules(baseline)
+  const plank = underRules(custom([done('plank', { duration_seconds: 60 })]))
+  assert.equal(plank.strength_core, 51.1)
+  assert.equal(plank.strength, 50.4, 'Strength is the mean of three bars from the rules day')
+  for (const bar of bars) if (bar !== 'strength_core') assert.equal(plank[bar], before[bar], bar)
+  assert.deepEqual(underRules(custom([done('plank', { duration_seconds: 60 })]), null), underRules(baseline, null),
+    'before the rules day a plank feeds nothing, as it always did')
+})
+
+test('Core starts at the mean, so Strength and Overall hold on the rules day', () => {
+  const chosen = { ...baseline, profile: allocatedProfile }
+  const old = computeEngine(chosen, date).snapshots.at(-1)!
+  const onRulesDay = underRules(chosen, date)
+  assert.equal(onRulesDay.strength_core, (allocation.strength_upper + allocation.strength_lower) / 2)
+  assert.equal(observedDomainScores(computeEngine(chosen, date, { rulesFrom: date })).strength_core, 70,
+    'Core is known wherever Upper and Lower are')
+  assert.equal(onRulesDay.strength, old.strength)
+  assert.equal(onRulesDay.overall, old.overall)
+  // A decaying account: an unfed Core falls exactly as the old mean of Upper and Lower did.
+  const bespoke = buildParityFixtureScenarios().find(row => row.name === 'bespoke_partly_logged_day')!
+  const before = computeEngine(bespoke.data, bespoke.throughDate).snapshots
+  const after = computeEngine(bespoke.data, bespoke.throughDate, { rulesFrom: '2026-06-10' }).snapshots
+  for (const [index, row] of after.entries()) {
+    assert.equal(row.strength, before[index].strength, `strength on ${row.date}`)
+    assert.equal(row.overall, before[index].overall, `overall on ${row.date}`)
+  }
+})
+
+test('every day before the rules day matches the old engine', () => {
+  const rules = '2026-11-05'
+  const days = ['2026-11-02', '2026-11-03', '2026-11-06', '2026-11-07']
+  const pull = { ...custom().program_days[0], id: 'pull-day', day_type: 'pull' as const }
+  const data: AppData = {
+    ...custom([], days.map(day => session({ id: `s-${day}`, date: day, program_day_id: 'pull-day' }))),
+    exercises: [{ id: 'crunch', user_id: owner, program_day_id: 'pull-day' } as AppData['exercises'][number]],
+  }
+  data.program_days = [pull]
+  data.workout_logs = days.flatMap((day, index) => [
+    done('cable_crunch', { id: `crunch-${day}`, session_id: `s-${day}`, exercise_id: 'crunch', reps: 12, weight_kg: 20 + index * 5 }),
+    done('muscle_up_practice', { id: `skill-${day}`, session_id: `s-${day}` }),
+    done('single_leg_stand', { id: `balance-${day}`, session_id: `s-${day}` }),
+    done('neck_isometric', { id: `neck-${day}`, session_id: `s-${day}`, duration_seconds: 30 }),
+  ])
+  const old = computeEngine(data, '2026-11-08')
+  const next = computeEngine(data, '2026-11-08', { rulesFrom: rules })
+  const before = (rows: typeof old.snapshots) => rows.filter(row => row.date < rules)
+  assert.deepEqual(before(next.snapshots), before(old.snapshots))
+  assert.deepEqual(next.synergies.filter(row => row.date < rules), old.synergies.filter(row => row.date < rules))
+  assert.notDeepEqual(next.snapshots.at(-1), old.snapshots.at(-1), 'the rules day changes what follows it')
+})
+
+test('a skill drill feeds the bar of its muscles', () => {
+  const before = underRules(baseline)
+  const cases: Array<[string, Array<(typeof bars)[number]>]> = [
+    ['muscle_up_practice', ['strength_upper']],
+    ['l_sit', ['strength_lower', 'strength_core']],
+    ['front_lever_tuck_hold', ['strength_core']],
+    ['german_hang', ['strength_upper']],
+    ['short_foot', ['joint']],
+  ]
+  for (const [movement, fed] of cases) {
+    const after = underRules(custom([done(movement)]))
+    for (const bar of bars) {
+      if (fed.includes(bar)) assert.ok(after[bar] > before[bar], `${movement} feeds ${bar}`)
+      else assert.equal(after[bar], before[bar], `${movement} leaves ${bar}`)
+    }
+  }
+})
+
+test('a balance drill ticked done feeds Joint', () => {
+  const before = underRules(baseline)
+  const after = underRules(custom([done('single_leg_stand')]))
+  assert.equal(after.joint, 50.8)
+  for (const bar of bars) if (bar !== 'joint') assert.equal(after[bar], before[bar], bar)
+})
+
+test('every catalogued strength, skill and balance movement feeds a bar', () => {
+  const everyFact = { skipped: false, reps: 10, duration_seconds: 60, distance_meters: 1000, contacts: 10, rounds: 3, work_seconds: 30 }
+  const silent = [...MOVEMENTS, ...CARDIO_MODALITIES].map(movement => movement.id)
+    .filter(id => performedWorkoutTypes({ ...log(), ...everyFact, movement_id: id }, true).length === 0)
+  assert.equal(MOVEMENTS.length + CARDIO_MODALITIES.length, 549)
+  assert.deepEqual(silent, [])
+})
+
+test('the rules day is tomorrow and the earliest wins', () => {
+  assert.equal(firstRulesDay('2026-11-01', '2026-12-11'), '2026-12-12', 'an account with history starts tomorrow')
+  assert.equal(firstRulesDay('2026-12-11', '2026-12-11'), '2026-12-11', 'a new account starts on its start date')
+  assert.equal(earliestRulesDay('2026-12-12', '2026-12-05', null, undefined, 'tomorrow'), '2026-12-05')
+  assert.equal(earliestRulesDay(null, undefined), null)
+})
+
+test('the stored Avatar row keeps nine values', () => {
+  const raw = computeEngine(custom([done('plank', { duration_seconds: 60 })]), date, { rulesFrom: rulesDay }).snapshots.at(-1)!
+  assert.ok(raw.strength_core > 0)
+  const payload = avatarPublicationPayload(raw, raw)
+  const nine = ['date', 'overall', 'health', 'joint', 'flexibility', 'endurance', 'strength', 'strength_upper', 'strength_lower']
+  assert.deepEqual(Object.keys(payload.verified_avatar!).sort(), [...nine].sort())
+  assert.deepEqual(Object.keys(payload).sort(), [...nine, 'id', 'user_id', 'verified_avatar'].sort())
+  assert.equal(avatarPublicationPayload(raw, undefined).verified_avatar, null)
+})
+
+test('a refused write of the rules day resolves without throwing, so nothing waits on it', async () => {
+  let writes = 0
+  const client = createClient('https://example.invalid', 'test', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: async (url, init) => {
+      const request = new Request(url, init)
+      const path = new URL(request.url)
+      assert.equal(path.pathname, '/rest/v1/settings')
+      assert.equal(request.method, 'PATCH')
+      assert.equal(path.searchParams.get('user_id'), 'eq.' + owner)
+      assert.deepEqual(await request.json(), { avatar_rules_from: '2026-12-12' })
+      writes++
+      return writes === 1
+        ? Response.json({ code: 'PGRST204', message: "Could not find the 'avatar_rules_from' column of 'settings'" }, { status: 400 })
+        : Response.json([{ avatar_rules_from: '2026-12-05' }])
+    } },
+  })
+  assert.equal(await saveRemoteRulesDay(client, owner, '2026-12-12'), null)
+  assert.equal(await saveRemoteRulesDay(client, owner, '2026-12-12'), '2026-12-05', 'the server keeps the earliest day')
+})
+
+/* ---- The iPhone parity fixture ---- */
+const parityFixture = JSON.parse(readFileSync(PARITY_FIXTURE_PATH, 'utf8'))
+
+test('the iPhone parity fixture is what the website engine produces today', () => {
+  // The fixture records its day; targets and seed dates read the clock, so rebuild on that day.
+  mock.timers.enable({ apis: ['Date'], now: Date.parse(`${parityFixture.generated_on}T12:00:00.000Z`) })
+  try {
+    assert.deepEqual(JSON.parse(JSON.stringify(buildParityFixture())), parityFixture,
+      'stale: run node --experimental-strip-types ios/APEXNative/Tools/generate-parity-fixtures.mts')
+  } finally {
+    mock.timers.reset()
+  }
+})
+
+test('the twelve parity scenarios from before Core keep their Avatar values', () => {
+  const avatarOnly = (value: unknown) => JSON.parse(JSON.stringify(value,
+    (key, entry) => key === 'strength_core' || key === 'targets' ? undefined : entry))
+  const earlier = parityFixture.scenarios.slice(0, 12).map((row: { name: string; expected: unknown }) => ({ name: row.name, expected: row.expected }))
+  // sha256 of the same twelve scenarios in the fixture at 3bd4df2f, the last commit before Core existed.
+  assert.equal(createHash('sha256').update(JSON.stringify(avatarOnly(earlier))).digest('hex'),
+    '00e6e60be4ac3bb13b84293f08daedb53b52ebb523f928126aa1064e2ac70837')
 })

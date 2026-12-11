@@ -38,7 +38,7 @@ final class ExerciseLoggingTests: XCTestCase {
             movementID: draft.movementID, reps: draft.reps, durationSeconds: draft.durationSeconds)
         saved.performedTypes = MovementTiming.performedWorkoutTypes(for: saved)
         XCTAssertEqual(saved.performedTypes, [.mobility])
-        XCTAssertTrue(saved.hasRecordedWork, "a session with no recorded work earns nothing")
+        XCTAssertTrue(saved.hasRecordedWork(current: false), "a session with no recorded work earns nothing")
         XCTAssertEqual(
             SessionBriefing.knowledgeContext(
                 dayType: "mobility", exerciseNames: [row.name], date: nil,
