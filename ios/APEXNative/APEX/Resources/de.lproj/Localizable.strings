@@ -2213,7 +2213,13 @@
 
 /* Translation coverage closure 421-455 · 2026-08-27 */
 "Hydration settings, presets and history" = "Trinkeinstellungen, Presets und Verlauf";
-"Hydration, calories near target, protein and sleep evidence feed this signal. Log the day consistently before changing the plan." = "Flüssigkeit, Kalorien nahe am Ziel, Protein und Schlaf speisen dieses Signal. Erfasse deine Tage konsequent, bevor du den Plan änderst.";
+"Hydration, calories near target, protein and sleep feed this signal. So does your week. Aim for three active days, 150 active minutes and two strength days in the last seven days. Health grows faster when sleep and meals back up the training." = "Flüssigkeit, Kalorien nahe am Ziel, Protein und Schlaf speisen dieses Signal. Deine Woche auch. Ziel sind drei aktive Tage, 150 aktive Minuten und zwei Krafttage in den letzten sieben Tagen. Es wächst schneller, wenn Schlaf und Mahlzeiten das Training stützen.";
+"One more active day this week would lift Health the most." = "Ein weiterer aktiver Tag diese Woche würde diesen Wert am meisten steigern.";
+"%d more active days this week would lift Health the most." = "%d weitere aktive Tage diese Woche würden diesen Wert am meisten steigern.";
+"%d more active minutes this week would lift Health the most." = "%d weitere aktive Minuten diese Woche würden diesen Wert am meisten steigern.";
+"One more strength day this week would lift Health the most." = "Ein weiterer Krafttag diese Woche würde diesen Wert am meisten steigern.";
+"%d more strength days this week would lift Health the most." = "%d weitere Krafttage diese Woche würden diesen Wert am meisten steigern.";
+"Your week is complete, so Health grows every day, rest days too." = "Deine Woche ist komplett. Dieser Wert wächst jetzt jeden Tag, auch an Ruhetagen.";
 "I accept the Terms of Use" = "Ich akzeptiere die Nutzungsbedingungen";
 "I don't accept" = "Ich akzeptiere nicht";
 "I explicitly consent to the processing of my health and fitness data described in the Privacy Policy" = "Ich stimme ausdrücklich der Verarbeitung meiner in der Datenschutzerklärung beschriebenen Gesundheits- und Fitnessdaten zu";

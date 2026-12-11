@@ -25,6 +25,7 @@ import type {
   RecoveryDataSource,
   RpgSnapshot,
   WorkoutLog,
+  WorkoutSession,
 } from './types'
 import { rpgSnapshotId } from './ids.ts'
 import { equalStartingPoints, validStartingPoints } from './avatarStartingPoints.ts'
@@ -36,6 +37,7 @@ import { computeTargets, nutritionPlanContext } from './nutrition.ts'
 import { isConditioningFocusT25 } from './focusT25.ts'
 import { normalizeMealRhythmHistory, type MealRhythmVerdict } from './mealRhythm.ts'
 import { signalBearingImportedActivitiesForOwner } from './importedActivityVisibility.ts'
+import { normalizeWatchActivityHistory } from './personalProtocol.ts'
 import { hasPerformedWorkoutFacts, performedWorkoutTypes, recordedWorkoutQuality, workoutActivityDomain, type PerformedWorkoutType } from './performedWorkoutAttribution.ts'
 
 export interface StatBlock {
@@ -166,6 +168,35 @@ function decay(value: number, floor: number, halfLife: number): number {
 /* Diminishing returns: gains shrink as a stat approaches the ceiling */
 function headroom(stat: number): number {
   return Math.max(0.1, 1 - stat / 110)
+}
+
+/** A session's minutes: its span up to six hours, else its timed sets. */
+function sessionMinutes(session: WorkoutSession, logs: readonly WorkoutLog[]): number {
+  const span = Date.parse(session.completed_at ?? '') - Date.parse(session.started_at ?? '')
+  // A draft reopened the next day keeps its first start; that span is not training time.
+  if (span > 0 && span <= 6 * 3_600_000) return Math.max(1, Math.round(span / 60_000))
+  const seconds = logs.reduce((total, log) => total + Math.max(0, log.duration_seconds ?? 0), 0)
+  return seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : 0
+}
+
+interface HabitDay { minutes: number; active: boolean; strength: boolean; fuelled: boolean; rested: boolean | null }
+
+/** Health's weekly habit W and how far sleep and food back the training up, R, over the last seven days. */
+function weeklyHabit(days: readonly HabitDay[]): { w: number; r: number } {
+  const active = days.filter(day => day.active).length
+  const minutes = days.reduce((total, day) => total + Math.min(60, day.minutes), 0)
+  const uncapped = days.reduce((total, day) => total + day.minutes, 0)
+  const strength = days.filter(day => day.strength).length
+  const w = 0.35 * Math.min(1, active / 3)
+    + 0.45 * (0.85 * Math.min(1, minutes / 150) + 0.15 * Math.min(1, Math.max(0, minutes - 150) / 150))
+    + 0.2 * Math.min(1, strength / 2)
+  const checkins = days.filter(day => day.rested != null)
+  const low = checkins.filter(day => !day.rested).length
+  let r = 1
+  if (active > 0 && days.filter(day => day.active && day.fuelled).length * 2 >= active) r += 0.1
+  if (checkins.length >= 2 && (checkins.length - low) * 2 >= checkins.length) r += 0.1
+  if (uncapped >= 300 && low >= 2) r -= 0.4
+  return { w, r }
 }
 
 /* Map a measured VO2max (mL/kg/min) onto the 0-100 game scale */
@@ -543,6 +574,31 @@ export function computeEngine(data: AppData, throughDate: string,
     else if (imp.kind === 'endurance') a.importEnduranceMin += imp.duration_min
     else a.importMobilityMin += imp.duration_min
   }
+  // Each day's longest single record, vigorous minutes doubled, so a workout the Watch also recorded counts once.
+  const dayMinutes = new Map<string, number>()
+  const record = (day: string, minutes: number, vigorous: boolean) => {
+    if (minutes > 0) dayMinutes.set(day, Math.max(dayMinutes.get(day) ?? 0, minutes * (vigorous ? 2 : 1)))
+  }
+  for (const s of workoutSessions) {
+    if (!s.completed || !(qualityBySession.get(s.id) ?? 0)) continue
+    const logs = logsBySession.get(s.id) ?? []
+    record(s.date, sessionMinutes(s, logs), !s.is_event_recovery
+      && (workoutActivityDomain(dayTypeById.get(s.program_day_id) ?? '') === 'cardio'
+        || logs.some(log => performedWorkoutTypes(log, true).includes('cardio')
+          || (hasPerformedWorkoutFacts(log) && isConditioningFocusT25(log.exercise_name)))))
+  }
+  // A recording at about six METs or more is vigorous.
+  for (const imp of importedActivities) {
+    record(imp.date, imp.duration_min, imp.active_energy_kcal != null && profile.weight_kg > 0
+      && imp.active_energy_kcal / profile.weight_kg / imp.duration_min >= 0.083)
+  }
+  const watchSteps = new Map<string, number>()
+  if (data.settings?.user_id === ownerID) {
+    for (const day of normalizeWatchActivityHistory(data.settings.addons?.watch_activity_history)) {
+      watchSteps.set(day.date, Math.max(watchSteps.get(day.date) ?? 0, day.steps))
+      record(day.date, day.exercise_minutes, false)
+    }
+  }
   for (const m of healthMetrics) {
     if (m.vo2max != null) getDay(m.date).vo2 = m.vo2max
   }
@@ -592,6 +648,7 @@ export function computeEngine(data: AppData, throughDate: string,
   function observe(key: keyof StatBlock, day: string) { firstObserved[key] ??= day }
   if (authored || allocated) for (const key of Object.keys(s) as (keyof StatBlock)[]) observe(key, start)
   let lastLegsOffset = -99 // day index of the last completed leg session
+  const habitDays: HabitDay[] = []
   // Answers given while joining are already in the chosen starting points. Their UTC stamp is
   // at most one day past the baseline in every time zone, so this rule gives the same answer
   // wherever the history is replayed.
@@ -676,6 +733,8 @@ export function computeEngine(data: AppData, throughDate: string,
       fed.upper = calibrated.has('upper_strength')
       fed.lower = calibrated.has('lower_strength')
 
+      let fuelled = false
+      let strengthDay = false
       if (a) {
         const missed = skippedDomains.get(date)
         if (missed && !uncertainWorkoutDates.has(date)) {
@@ -711,6 +770,8 @@ export function computeEngine(data: AppData, throughDate: string,
         const hasStrengthSession = a.types.some(
           (t) => !t.recovery && (UPPER_TYPES.includes(t.type) || LOWER_TYPES.includes(t.type) || t.type === 'core'),
         )
+        fuelled = proteinHit || hydrated
+        strengthDay = hasStrengthSession
         let strengthMult = 1
         if (hasStrengthSession && proteinHit) {
           strengthMult *= 1.15
@@ -860,6 +921,25 @@ export function computeEngine(data: AppData, throughDate: string,
         }
       }
 
+      /* Health follows the week from the rules day: every day, rest days too, by the habit of the last seven */
+      let weekShare = 0
+      if (current) {
+        const minutes = dayMinutes.get(date) ?? 0
+        habitDays.push({
+          minutes,
+          active: !!a?.types.length || minutes >= 10 || (watchSteps.get(date) ?? 0) >= 7_500,
+          strength: strengthDay || (a?.importStrengthMin ?? 0) >= 10,
+          fuelled,
+          rested: a?.recoveryScore != null && a.recoverySource != null
+            ? a.recoveryScore >= (a.recoverySource === 'apple' ? 61 : 34) : null,
+        })
+        const { w, r } = weeklyHabit(habitDays.slice(-7))
+        weekShare = w
+        if (w > 0) {
+          s.health += w * r * headroom(s.health)
+          observe('health', date)
+        }
+      }
       if (fed.health) observe('health', date)
       if (fed.joint) observe('joint', date)
       if (fed.endurance) observe('endurance', date)
@@ -873,7 +953,11 @@ export function computeEngine(data: AppData, throughDate: string,
         if (!fed.upper) s.strength_upper = decay(s.strength_upper, FLOORS.strength_upper, HALF_LIFE.strength_upper)
         if (!fed.lower) s.strength_lower = decay(s.strength_lower, FLOORS.strength_lower, HALF_LIFE.strength_lower)
         if (!fed.joint) s.joint = decay(s.joint, FLOORS.joint, HALF_LIFE.joint)
-        if (!fed.health) s.health = decay(s.health, FLOORS.health, HALF_LIFE.health)
+        if (!fed.health) {
+          // The week keeps its share of what decay would take, so a full week holds Health.
+          const decayed = decay(s.health, FLOORS.health, HALF_LIFE.health)
+          s.health = decayed + (s.health - decayed) * Math.min(1, weekShare)
+        }
         if (current && !fed.core) s.strength_core = decay(s.strength_core, FLOORS.strength_core, HALF_LIFE.strength_core)
       }
 
@@ -940,13 +1024,23 @@ export function avatarPublicationPayload(raw: RpgSnapshot, latest: RpgSnapshot |
   return { ...nine(raw), id: rpgSnapshotId(raw.date, raw.user_id), verified_avatar: latest ? verified : null }
 }
 
+/** The day the current rules shipped. No account is scored by them before it. */
+const RULES_FLOOR = '2026-12-11'
+
 /** A new account starts the current rules on its start date; an account with history starts tomorrow, so an update moves nothing. */
 export function firstRulesDay(baselineDate: string, today: string): string {
-  return baselineDate >= today ? baselineDate : addDaysIso(today, 1)
+  const day = baselineDate >= today ? baselineDate : addDaysIso(today, 1)
+  return day < RULES_FLOOR ? RULES_FLOOR : day
 }
 
 export function earliestRulesDay(...days: Array<string | null | undefined>): string | null {
-  return days.filter((day): day is string => day != null && isIsoDate(day)).sort()[0] ?? null
+  const day = days.filter((day): day is string => day != null && isIsoDate(day)).sort()[0]
+  return day == null ? null : day < RULES_FLOOR ? RULES_FLOOR : day
+}
+
+/** The server's answer to this device's write wins, later or earlier, so every device scores the account alike. */
+export function reconcileRulesDay(local: string, saved: string | null): string {
+  return earliestRulesDay(saved) ?? local
 }
 
 /** Records the rules day on the account and returns the day the server keeps, or null while it cannot. Never throws. */
@@ -1130,7 +1224,7 @@ export function whatYourBodyNeeds(data: AppData, snapshots: RpgSnapshot[]): Stat
       stat: 'Health',
       statKey: 'health',
       headline: `Health slipping, ${Math.abs(healthTrend).toFixed(1)} points in 2 weeks`,
-      detail: 'Meeting your water goal and recording enough calories and protein feed this stat.',
+      detail: 'Meeting your water goal and recording enough calories and protein feed this stat. So does your week. Aim for three active days, 150 active minutes and two strength days in the last seven days. Health grows faster when sleep and meals back up the training.',
       prescription: 'Tonight: log the day and drink up. 20 seconds.',
       dayType: null,
       severity: Math.abs(healthTrend),

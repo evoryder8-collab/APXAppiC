@@ -42,7 +42,7 @@ import { inferredHydrationTargetMode } from '../lib/hydration'
 import { EMPTY_DATA } from '../lib/types'
 import {
   avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, publishableSnapshots, observedDomainScores,
-  saveRemoteRulesDay, type StatBlock, type SynergyEvent,
+  reconcileRulesDay, saveRemoteRulesDay, type StatBlock, type SynergyEvent,
 } from '../lib/rpg'
 import { eventContextFor } from '../lib/plan'
 import { activityLogId, dailyLogId } from '../lib/ids'
@@ -1550,8 +1550,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const key = `apex.avatar-rules-from.v1.${rulesOwner}`
     let stored: string | null = null
     try { stored = localStorage.getItem(key) } catch { /* storage unavailable: the server copy still holds it */ }
-    const day = earliestRulesDay(stored, serverRulesDay, adoptedRulesDay?.owner === rulesOwner ? adoptedRulesDay.day : null)
-      ?? firstRulesDay(rulesBaseline, scoreClock.date)
+    const day = earliestRulesDay(adoptedRulesDay?.owner === rulesOwner ? adoptedRulesDay.day : null)
+      ?? earliestRulesDay(stored, serverRulesDay) ?? firstRulesDay(rulesBaseline, scoreClock.date)
     try { if (stored !== day) localStorage.setItem(key, day) } catch { /* kept for this session only */ }
     return day
   }, [rulesOwner, rulesBaseline, serverRulesDay, adoptedRulesDay, scoreClock.date])
@@ -1565,7 +1565,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     recordedRulesDay.current = attempt
     // One direct write per launch, never through the queue: a server without the column refuses only this.
     void saveRemoteRulesDay(client, owner, rulesFrom).then((saved) => {
-      if (saved && saved < rulesFrom && scopeRef.current === owner) setAdoptedRulesDay({ owner, day: saved })
+      const day = reconcileRulesDay(rulesFrom, saved)
+      if (day !== rulesFrom && scopeRef.current === owner) setAdoptedRulesDay({ owner, day })
     })
   }, [rulesFrom, rulesOwner, serverRulesDay, session])
   const engine = useMemo(

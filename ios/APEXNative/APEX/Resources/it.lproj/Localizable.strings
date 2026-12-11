@@ -2213,7 +2213,13 @@
 
 /* Translation coverage closure 421-455 · 2026-08-27 */
 "Hydration settings, presets and history" = "Impostazioni di idratazione, preset e cronologia";
-"Hydration, calories near target, protein and sleep evidence feed this signal. Log the day consistently before changing the plan." = "Idratazione, calorie vicine all'obiettivo, proteine e dati sul sonno alimentano questo segnale. Registra la giornata con costanza prima di cambiare il piano.";
+"Hydration, calories near target, protein and sleep feed this signal. So does your week. Aim for three active days, 150 active minutes and two strength days in the last seven days. Health grows faster when sleep and meals back up the training." = "Idratazione, calorie vicine all'obiettivo, proteine e sonno alimentano questo segnale. Anche la tua settimana. Punta a tre giorni attivi, 150 minuti attivi e due giorni di forza negli ultimi sette giorni. Cresce più in fretta quando sonno e pasti sostengono l'allenamento.";
+"One more active day this week would lift Health the most." = "Un giorno attivo in più questa settimana farebbe salire di più la tua Salute.";
+"%d more active days this week would lift Health the most." = "%d giorni attivi in più questa settimana farebbero salire di più la tua Salute.";
+"%d more active minutes this week would lift Health the most." = "%d minuti attivi in più questa settimana farebbero salire di più la tua Salute.";
+"One more strength day this week would lift Health the most." = "Un giorno di forza in più questa settimana farebbe salire di più la tua Salute.";
+"%d more strength days this week would lift Health the most." = "%d giorni di forza in più questa settimana farebbero salire di più la tua Salute.";
+"Your week is complete, so Health grows every day, rest days too." = "La tua settimana è completa, quindi la tua Salute cresce ogni giorno, anche nei giorni di riposo.";
 "I accept the Terms of Use" = "Accetto i Termini di utilizzo";
 "I don't accept" = "Non accetto";
 "I explicitly consent to the processing of my health and fitness data described in the Privacy Policy" = "Acconsento esplicitamente al trattamento dei miei dati sanitari e di fitness come descritto nell'Informativa sulla privacy";

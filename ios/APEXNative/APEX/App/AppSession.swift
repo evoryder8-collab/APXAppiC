@@ -342,6 +342,8 @@ final class AppSession {
     /* Receipts from the interconnection engine, for the Avatar feed */
     var brainSynergies: [FBSynergyEvent] = []
     private(set) var avatarDomainScores: [String: Double] = [:]
+    /// The last seven days as Health reads them, for the Avatar's needs card.
+    private(set) var healthWeek: FBWeekHabit?
     @ObservationIgnored private var lastAvatarPublication: AvatarScorePublication?
     @ObservationIgnored private var avatarPublicationTask: Task<Void, Never>?
     /// Owner and day pairs this launch already sent; the column write is never retried in a loop.
@@ -513,6 +515,7 @@ final class AppSession {
         data = .empty
         brainSynergies = []
         avatarDomainScores = [:]
+        healthWeek = nil
         lastAvatarPublication = nil
         avatarPublicationTask?.cancel()
         avatarPublicationTask = nil
@@ -856,6 +859,11 @@ final class AppSession {
                 browsingDate = APEXDateMath.date(from: "2026-11-08")!
             } else {
                 data = APEXDebugFixture.dashboard()
+            }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-health-week") {
+                // Health starts lowest, so the needs card explains it and names this week's habit.
+                data.profile?.avatarStartingPoints = ["health": 20, "joint": 60, "flexibility": 55, "endurance": 55,
+                                                      "strength_upper": 60, "strength_lower": 50]
             }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-finished-without-sets") {
                 // A workout saved as done from outside the player: finished, with no set rows.
@@ -2395,6 +2403,7 @@ final class AppSession {
         guard let userID = data.profile?.userID,
               let scored = FitnessBrainService.scoredInput(from: data, waterTargets: goals, now: now) else {
             avatarDomainScores = [:]
+            healthWeek = nil
             brainSynergies = []
             return
         }
@@ -2403,6 +2412,7 @@ final class AppSession {
         input.rulesFrom = rulesFrom
         let result = FitnessBrainEngine.compute(input, throughDate: now.apexDateKey)
         avatarDomainScores = result.domainScores
+        healthWeek = result.week
 
         let published = result.publishableSnapshots
         let rows = FitnessBrainService.appSnapshots(published, userID: userID)

@@ -101,7 +101,8 @@ enum FitnessBrainService {
                 isDeload: session.isDeload || scheduledDeload,
                 isEventRecovery: session.isEventRecovery,
                 completed: session.completed,
-                qualityScore: session.qualityScore, notes: session.notes)
+                qualityScore: session.qualityScore, notes: session.notes,
+                startedAt: session.startedAt, completedAt: session.completedAt)
         }
         let logs = data.workoutLogs
             .filter { $0.userID == ownerID && ownedSessionIDs.contains($0.sessionID) }
@@ -163,7 +164,8 @@ enum FitnessBrainService {
                   let kind = HealthWorkoutCatalog.kind(of: activity).flatMap(FBImportKind.init(rawValue:))
             else { return nil }
             return FBImportedActivity(
-                date: activity.date, kind: kind, durationMin: Double(activity.durationMinutes))
+                date: activity.date, kind: kind, durationMin: Double(activity.durationMinutes),
+                activeKcal: activity.activeEnergyKcal)
         }
 
         let nutritionPlanContext = NutritionGoalPolicy.context(from: data.settings)
@@ -183,7 +185,14 @@ enum FitnessBrainService {
             trainingGoal: nutritionPlanContext?.trainingGoal,
             planWeeks: nutritionPlanContext?.planWeeks
         )
-        if data.settings?.userID == ownerID { input.avatarCalibration = data.settings?.avatarCalibration }
+        if data.settings?.userID == ownerID {
+            input.avatarCalibration = data.settings?.avatarCalibration
+            for day in WearableActivityRecord.history(from: data.settings?.addons["watch_activity_history"]) {
+                let known = input.watchActivityByDay[day.date]
+                input.watchActivityByDay[day.date] = (max(known?.steps ?? 0, day.steps),
+                                                      max(known?.exerciseMinutes ?? 0, day.exerciseMinutes))
+            }
+        }
         return input
     }
 
@@ -377,21 +386,25 @@ enum FitnessBrainService {
 /// The additional JSON column is independent of legacy scores older apps still update.
 /// The day an account's current Avatar rules start: Core Strength, and drills and trunk work feeding bars.
 enum AvatarRulesDay {
+    /// The day the current rules shipped. No account is scored by them before it.
+    static let floor = "2026-12-11"
+
     /// A new account starts the current rules on its start date; an account with history starts
     /// tomorrow, so an update moves nothing.
     static func first(baselineDate: String, today: String) -> String {
-        baselineDate >= today ? baselineDate : FBDate.addDays(today, 1)
+        max(floor, baselineDate >= today ? baselineDate : FBDate.addDays(today, 1))
     }
 
     static func earliest(_ days: String?...) -> String? {
-        days.compactMap { $0 }.filter { FBDate.validDate($0) != nil }.min()
+        days.compactMap { $0 }.filter { FBDate.validDate($0) != nil }.min().map { max(floor, $0) }
     }
 
     /// Records the day on the account in its own one-column write and returns the day to score by:
-    /// the server keeps the earliest. A refused or failed write keeps the local day and is not retried here.
+    /// the server's, later or earlier, so every device scores the account alike. A refused or failed
+    /// write keeps the local day and is not retried here.
     static func reconcile(local: String, write: @Sendable (String) async throws -> String?) async -> String {
         guard let saved = try? await write(local) else { return local }
-        return earliest(local, saved) ?? local
+        return earliest(saved) ?? local
     }
 }
 

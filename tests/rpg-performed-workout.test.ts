@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import test, { mock } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { equalStartingPoints, saveRemoteStartingPoints } from '../src/lib/avatarStartingPoints.ts'
-import { avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, observedDomainScores, publishableSnapshots, saveRemoteRulesDay } from '../src/lib/rpg.ts'
+import { avatarPublicationPayload, computeEngine, earliestRulesDay, firstRulesDay, observedDomainScores, publishableSnapshots, reconcileRulesDay, saveRemoteRulesDay } from '../src/lib/rpg.ts'
 import { performedWorkoutTypes } from '../src/lib/performedWorkoutAttribution.ts'
 import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { buildParityFixture, buildParityFixtureScenarios, PARITY_FIXTURE_PATH } from '../ios/APEXNative/Tools/generate-parity-fixtures.mts'
-import { EMPTY_DATA, type AppData, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
+import { EMPTY_DATA, type AppData, type ImportedActivity, type Settings, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
 
 const owner = '77777777-aaaa-4bbb-8ccc-777777777777'
 const date = '2026-11-02'
@@ -347,7 +347,8 @@ function underRules(data: AppData, rulesFrom: string | null = rulesDay, throughD
 }
 const done = (movement_id: string, changes: Partial<WorkoutLog> = {}) =>
   log({ movement_id, exercise_name: movement_id, reps: null, weight_kg: null, ...changes })
-const bars = ['health', 'joint', 'flexibility', 'endurance', 'strength_upper', 'strength_lower', 'strength_core'] as const
+// Health follows the week from the rules day, so any workout moves it. These read the bars a movement feeds.
+const bars = ['joint', 'flexibility', 'endurance', 'strength_upper', 'strength_lower', 'strength_core'] as const
 
 test('a plank feeds Core only', () => {
   const before = underRules(baseline)
@@ -437,8 +438,21 @@ test('every catalogued strength, skill and balance movement feeds a bar', () => 
 test('the rules day is tomorrow and the earliest wins', () => {
   assert.equal(firstRulesDay('2026-11-01', '2026-12-11'), '2026-12-12', 'an account with history starts tomorrow')
   assert.equal(firstRulesDay('2026-12-11', '2026-12-11'), '2026-12-11', 'a new account starts on its start date')
-  assert.equal(earliestRulesDay('2026-12-12', '2026-12-05', null, undefined, 'tomorrow'), '2026-12-05')
+  assert.equal(earliestRulesDay('2026-12-14', '2026-12-12', null, undefined, 'tomorrow'), '2026-12-12')
   assert.equal(earliestRulesDay(null, undefined), null)
+})
+
+test('no account is scored by the current rules before they shipped', () => {
+  assert.equal(firstRulesDay('2026-11-01', '2026-12-01'), '2026-12-11', 'a device clock set early')
+  assert.equal(firstRulesDay('2026-12-05', '2026-12-05'), '2026-12-11')
+  assert.equal(earliestRulesDay('2026-12-12', '2026-12-05'), '2026-12-11', 'a day kept from before the floor')
+})
+
+test('the device adopts the server\'s rules day even when later, but never before the floor', () => {
+  assert.equal(reconcileRulesDay('2026-12-12', '2026-12-14'), '2026-12-14', 'every device scores the account from the day the server keeps')
+  assert.equal(reconcileRulesDay('2026-12-12', '2026-12-05'), '2026-12-11', 'never before the day the rules shipped')
+  assert.equal(reconcileRulesDay('2026-12-12', null), '2026-12-12', 'a refused write keeps the local day')
+  assert.equal(reconcileRulesDay('2026-12-12', 'tomorrow'), '2026-12-12')
 })
 
 test('the stored Avatar row keeps nine values', () => {
@@ -470,6 +484,98 @@ test('a refused write of the rules day resolves without throwing, so nothing wai
   })
   assert.equal(await saveRemoteRulesDay(client, owner, '2026-12-12'), null)
   assert.equal(await saveRemoteRulesDay(client, owner, '2026-12-12'), '2026-12-05', 'the server keeps the earliest day')
+})
+
+/* ---- Health follows the weekly habit (web twins of FitnessBrainParityTests) ---- */
+const week = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08']
+function lift(day: string, minutes = 50, program_day_id = 'pull-day'): WorkoutSession {
+  return session({ id: `lift-${day}`, date: day, program_day_id, started_at: `${day}T10:00:00.000Z`,
+    completed_at: new Date(Date.parse(`${day}T10:00:00.000Z`) + minutes * 60_000).toISOString() })
+}
+function walk(day: string, minutes: number, changes: Partial<ImportedActivity> = {}): ImportedActivity {
+  return { id: `walk-${day}`, user_id: owner, date: day, kind: 'endurance', activity: 'Walking',
+    duration_min: minutes, source: 'Apple Watch', active_energy_kcal: minutes * 3, ...changes }
+}
+function habit(sessions: WorkoutSession[], imported: ImportedActivity[] = [], addons: Partial<Settings['addons']> = {}): AppData {
+  return {
+    ...custom([], sessions),
+    program_days: (['pull', 't25'] as const).map(type => ({ ...custom().program_days[0], id: `${type}-day`, day_type: type })),
+    imported_activities: imported,
+    settings: { user_id: owner, addons } as AppData['settings'],
+  }
+}
+const health = (data: AppData, rulesFrom: string | null = rulesDay, throughDate = week[6]) =>
+  computeEngine(data, throughDate, { rulesFrom }).snapshots.map(row => row.health)
+const sleep = (day: string, score: number) =>
+  ({ date: day, source: 'apple' as const, sleep_score: score, sleep_pct: null, recovery_pct: null, updated_at: `${day}T07:00:00Z` })
+const steadyWeek = (): [WorkoutSession[], ImportedActivity[]] =>
+  [[lift(week[0]), lift(week[2]), lift(week[4])], [walk(week[1], 30), walk(week[3], 30)]]
+
+test('a steady week pays Health more than one huge day', () => {
+  const idle = health(habit([])).at(-1)!
+  const steady = health(habit(...steadyWeek())).at(-1)!
+  const hike = health(habit([], [walk(week[0], 240)])).at(-1)!
+  assert.ok(hike > idle, 'one long hike still pays a little')
+  assert.ok(steady > hike, `steady ${steady} beats the hike ${hike}`)
+})
+
+test('overreaching with poor recovery pays less', () => {
+  const nights = { recovery_history: [sleep(week[0], 40), sleep(week[1], 40), sleep(week[2], 70), sleep(week[3], 40), sleep(week[4], 40)] }
+  const [lifts, walks] = steadyWeek()
+  const steady = health(habit(lifts, walks, nights)).at(-1)!
+  const overreach = health(habit([
+    lift(week[0], 75), lift(week[2], 75), lift(week[4], 75),
+    ...[week[1], week[3], week[5]].map(day => lift(day, 60, 't25-day')),
+  ], [], nights)).at(-1)!
+  assert.ok(overreach < steady, `overreach ${overreach} pays less than steady ${steady}`)
+})
+
+test('a rest day inside a full week earns the same gain', () => {
+  const five = week.slice(0, 5).map(day => lift(day, 60))
+  const rested = health(habit(five))
+  const trainedThrough = health(habit([...five, lift(week[5], 60)]))
+  assert.ok(rested[5] > rested[4], 'the rest day still gains')
+  assert.equal(rested[5], trainedThrough[5], 'resting inside a full week pays what training that day pays')
+})
+
+test('a workout the Watch also recorded counts once', () => {
+  // Monday's plan day, done on Tuesday with the Watch started ten minutes early and linked to the receipt.
+  const monday = session({ id: 'monday', date: week[0], program_day_id: 'pull-day',
+    started_at: `${week[1]}T12:00:00.000Z`, completed_at: `${week[1]}T12:45:00.000Z` })
+  const recording = walk(week[1], 55, { kind: 'strength', apex_workout_session_id: 'monday' })
+  const once = health(habit([monday]))
+  assert.ok(once.at(-1)! > health(habit([])).at(-1)!, 'the workout moves Health')
+  assert.deepEqual(health(habit([monday], [recording])), once)
+})
+
+test('few steps never lower Health', () => {
+  const steps = (count: number) => ({ watch_activity_history: week.map(day => ({
+    date: day, steps: count, active_calories: 0, exercise_minutes: 0,
+    suggested_level: 'sedentary' as const, selected_level: 'sedentary' as const, updated_at: `${day}T21:00:00Z` })) })
+  assert.deepEqual(health(habit([], [], steps(2_000))), health(habit([])))
+  assert.ok(health(habit([], [], steps(9_000))).at(-1)! > health(habit([])).at(-1)!, 'a walking week lifts Health')
+})
+
+test('activity before the rules day is not counted', () => {
+  const data = habit(week.slice(0, 5).map(day => lift(day, 60)))
+  assert.deepEqual(health(data, '2026-11-09', '2026-11-12'), health(data, null, '2026-11-12'))
+  assert.ok(health(data, week[0], '2026-11-12').at(-1)! > health(data, null, '2026-11-12').at(-1)!)
+})
+
+test('a protected account decays less as its week fills, and an ordinary account never decays', () => {
+  const guarded = '9a0fffbc-bb02-40ac-834a-d4e339b32574'
+  const asGuarded = (data: AppData): AppData => {
+    const mine = <Row extends { user_id: string }>(rows: Row[]) => rows.map(row => ({ ...row, user_id: guarded }))
+    return { ...data, profile: { ...data.profile!, user_id: guarded, profile_kind: 'bespoke', bespoke_protocol_id: 'constantine-v8.5' },
+      program_days: mine(data.program_days), workout_sessions: mine(data.workout_sessions),
+      imported_activities: mine(data.imported_activities), settings: null }
+  }
+  const idle = health(asGuarded(habit([]))).at(-1)!
+  const oneWalk = health(asGuarded(habit([], [walk(week[0], 40)]))).at(-1)!
+  const fullWeek = health(asGuarded(habit(week.slice(0, 5).map(day => lift(day, 60))))).at(-1)!
+  assert.ok(idle < oneWalk && oneWalk < fullWeek, `idle ${idle} < one walk ${oneWalk} < full week ${fullWeek}`)
+  const ordinary = health(habit(week.slice(0, 5).map(day => lift(day, 60))), rulesDay, '2026-11-28')
+  for (const [index, value] of ordinary.entries()) if (index) assert.ok(value >= ordinary[index - 1], `day ${index}`)
 })
 
 /* ---- The iPhone parity fixture ---- */

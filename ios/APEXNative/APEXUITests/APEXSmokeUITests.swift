@@ -644,6 +644,24 @@ final class APEXSmokeUITests: XCTestCase {
         capture("avatar-core-stats")
     }
 
+    func testAvatarHealthNeedNamesTheHabitThatWouldLiftItMost() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-health-week")
+        app.launch()
+
+        let avatar = app.buttons["portal.avatar"]
+        XCTAssertTrue(avatar.waitForExistence(timeout: 4))
+        avatar.tap()
+        XCTAssertTrue(app.staticTexts["Avatar"].waitForExistence(timeout: 3))
+
+        let habit = app.staticTexts["avatar.health-week"]
+        XCTAssertTrue(scrollUntilVisible(habit, in: app), "the needs card names this week's habit")
+        XCTAssertTrue(habit.label.hasSuffix("would lift Health the most."), habit.label)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@",
+            "Hydration, calories near target, protein and sleep feed this signal. So does your week.")).firstMatch.exists)
+        capture("avatar-health-week")
+    }
+
     func testAvatarLeadsWithVisualProgressAndPlanItOpensARealRecoveryPlan() {
         let app = configuredApp()
         app.launch()

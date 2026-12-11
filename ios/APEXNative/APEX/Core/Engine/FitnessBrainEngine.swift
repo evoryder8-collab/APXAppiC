@@ -209,6 +209,41 @@ public enum FitnessBrainEngine {
         return !lower.contains("stretch")
     }
 
+    /// A session's minutes: its span up to six hours, else its timed sets.
+    static func sessionMinutes(_ session: FBWorkoutSession, logs: [FBWorkoutLog]) -> Double {
+        if let minutes = WorkoutInsights.validDurationMinutes(startedAt: session.startedAt, completedAt: session.completedAt) {
+            return Double(minutes)
+        }
+        let seconds = logs.reduce(0) { $0 + max(0, $1.durationSeconds ?? 0) }
+        return seconds > 0 ? Double(max(1, Int((Double(seconds) / 60).rounded()))) : 0
+    }
+
+    struct HabitDay {
+        let minutes: Double
+        let active: Bool
+        let strength: Bool
+        let fuelled: Bool
+        let rested: Bool?
+    }
+
+    /// Health's weekly habit W and how far sleep and food back the training up, R, over the last seven days.
+    static func weeklyHabit(_ days: ArraySlice<HabitDay>) -> (w: Double, r: Double, week: FBWeekHabit) {
+        let active = days.filter(\.active).count
+        let minutes = days.reduce(0.0) { $0 + min(60, $1.minutes) }
+        let uncapped = days.reduce(0.0) { $0 + $1.minutes }
+        let strength = days.filter(\.strength).count
+        let frequency: Double = 0.35 * min(1, Double(active) / 3)
+        let volume: Double = 0.45 * (0.85 * min(1, minutes / 150) + 0.15 * min(1, max(0, minutes - 150) / 150))
+        let w = frequency + volume + 0.2 * min(1, Double(strength) / 2)
+        let checkins = days.compactMap(\.rested)
+        let low = checkins.filter { !$0 }.count
+        var r = 1.0
+        if active > 0 && days.filter({ $0.active && $0.fuelled }).count * 2 >= active { r += 0.1 }
+        if checkins.count >= 2 && (checkins.count - low) * 2 >= checkins.count { r += 0.1 }
+        if uncapped >= 300 && low >= 2 { r -= 0.4 }
+        return (w, r, FBWeekHabit(activeDays: active, minutes: minutes, strengthDays: strength))
+    }
+
     /* Mirrors mealRhythm.normalizeMealRhythmHistory for the fields the
        engine consumes. */
     struct RhythmDay {
@@ -408,6 +443,26 @@ public enum FitnessBrainEngine {
             case .mobility: a.importMobilityMin += imp.durationMin
             }
         }
+        // Each day's longest single record, vigorous minutes doubled, so a workout the Watch also recorded counts once.
+        var dayMinutes: [String: Double] = [:]
+        func record(_ date: String, _ minutes: Double, vigorous: Bool) {
+            guard minutes > 0 else { return }
+            dayMinutes[date] = max(dayMinutes[date] ?? 0, minutes * (vigorous ? 2 : 1))
+        }
+        for s in input.workoutSessions where s.completed && (qualityBySession[s.id] ?? 0) > 0 {
+            let logs = logsBySession[s.id] ?? []
+            record(s.date, sessionMinutes(s, logs: logs), vigorous: !s.isEventRecovery
+                && (dayTypeByID[s.programDayID]?.activityDomain == .cardio
+                    || logs.contains { $0.types(current: true).contains(.cardio)
+                        || ($0.hasPerformedWork && isConditioningFocusT25($0.exerciseName)) }))
+        }
+        // A recording at about six METs or more is vigorous.
+        for imp in input.importedActivities {
+            record(imp.date, imp.durationMin, vigorous: imp.activeKcal.map {
+                profile.weightKG > 0 && $0 / profile.weightKG / imp.durationMin >= 0.083
+            } ?? false)
+        }
+        for (date, watch) in input.watchActivityByDay { record(date, Double(watch.exerciseMinutes), vigorous: false) }
         for m in input.healthMetrics {
             if let vo2 = m.vo2max { day(m.date).vo2 = vo2 }
         }
@@ -459,6 +514,8 @@ public enum FitnessBrainEngine {
             if firstObserved[key] == nil { firstObserved[key] = date }
         }
         var lastLegsOffset = -99
+        var habitDays: [HabitDay] = []
+        var week: FBWeekHabit?
 
         let calibrationTimeline = capacityCalibrationTimeline(
             input.capacityCalibrationEvidence,
@@ -538,6 +595,7 @@ public enum FitnessBrainEngine {
                 fedLower = calibrated.contains(.lowerStrength)
             }
 
+            var fuelled = false, strengthDay = false
             if let a {
                 if let missed = missedDomains[date], !uncertainWorkoutDates.contains(date) {
                     let performed = Set(a.types.compactMap { $0.type.activityDomain })
@@ -568,6 +626,8 @@ public enum FitnessBrainEngine {
                 let hasStrengthSession = a.types.contains {
                     !$0.recovery && (upperTypes.contains($0.type) || lowerTypes.contains($0.type) || $0.type == .core)
                 }
+                fuelled = proteinHit || hydrated
+                strengthDay = hasStrengthSession
                 var strengthMult = 1.0
                 if hasStrengthSession && proteinHit {
                     strengthMult *= 1.15
@@ -723,6 +783,27 @@ public enum FitnessBrainEngine {
                 }
             }
 
+            /* Health follows the week from the rules day: every day, rest days too, by the habit of the last seven */
+            var weekShare = 0.0
+            if current {
+                let minutes = dayMinutes[date] ?? 0
+                let rested: Bool? = if let score = a?.recoveryScore, let source = a?.recoverySource {
+                    score >= (source == .apple ? 61 : 34)
+                } else { nil }
+                habitDays.append(HabitDay(
+                    minutes: minutes,
+                    active: a?.types.isEmpty == false || minutes >= 10 || (input.watchActivityByDay[date]?.steps ?? 0) >= 7_500,
+                    strength: strengthDay || (a?.importStrengthMin ?? 0) >= 10,
+                    fuelled: fuelled,
+                    rested: rested))
+                let habit = weeklyHabit(habitDays.suffix(7))
+                weekShare = habit.w
+                week = habit.week
+                if habit.w > 0 {
+                    s.health += habit.w * habit.r * headroom(s.health)
+                    observe("health", date)
+                }
+            }
             for (key, observed) in [("health", fedHealth), ("joint", fedJoint),
                                     ("flexibility", fedFlexibility), ("endurance", fedEndurance),
                                     ("upper", fedUpper), ("lower", fedLower), ("core", fedCore)] where observed {
@@ -734,7 +815,11 @@ public enum FitnessBrainEngine {
                 if !fedUpper { s.strengthUpper = decay(s.strengthUpper, floor: floors.strengthUpper, halfLife: halfLife.strengthUpper) }
                 if !fedLower { s.strengthLower = decay(s.strengthLower, floor: floors.strengthLower, halfLife: halfLife.strengthLower) }
                 if !fedJoint { s.joint = decay(s.joint, floor: floors.joint, halfLife: halfLife.joint) }
-                if !fedHealth { s.health = decay(s.health, floor: floors.health, halfLife: halfLife.health) }
+                if !fedHealth {
+                    // The week keeps its share of what decay would take, so a full week holds Health.
+                    let decayed = decay(s.health, floor: floors.health, halfLife: halfLife.health)
+                    s.health = decayed + (s.health - decayed) * min(1, weekShare)
+                }
                 if current && !fedCore {
                     s.strengthCore = decay(s.strengthCore, floor: floors.strengthCore, halfLife: halfLife.strengthCore)
                 }
@@ -771,6 +856,6 @@ public enum FitnessBrainEngine {
                 strengthLower: round1(s.strengthLower),
                 strengthCore: round1(s.strengthCore)))
         }
-        return FBEngineResult(snapshots: snapshots, synergies: synergies, firstObserved: firstObserved)
+        return FBEngineResult(snapshots: snapshots, synergies: synergies, firstObserved: firstObserved, week: week)
     }
 }

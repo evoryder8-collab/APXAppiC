@@ -156,6 +156,8 @@ public struct FBWorkoutSession: Codable, Sendable {
     public var completed: Bool
     public var qualityScore: Double
     public var notes: String?
+    public var startedAt: String?
+    public var completedAt: String?
 
     enum CodingKeys: String, CodingKey {
         case id, date, completed, notes
@@ -163,11 +165,14 @@ public struct FBWorkoutSession: Codable, Sendable {
         case isDeload = "is_deload"
         case isEventRecovery = "is_event_recovery"
         case qualityScore = "quality_score"
+        case startedAt = "started_at"
+        case completedAt = "completed_at"
     }
 
     public init(
         id: String, date: String, programDayID: String, isDeload: Bool,
-        isEventRecovery: Bool, completed: Bool, qualityScore: Double, notes: String? = nil
+        isEventRecovery: Bool, completed: Bool, qualityScore: Double, notes: String? = nil,
+        startedAt: String? = nil, completedAt: String? = nil
     ) {
         self.id = id
         self.date = date
@@ -177,6 +182,8 @@ public struct FBWorkoutSession: Codable, Sendable {
         self.completed = completed
         self.qualityScore = qualityScore
         self.notes = notes
+        self.startedAt = startedAt
+        self.completedAt = completedAt
     }
 }
 
@@ -304,16 +311,19 @@ public struct FBImportedActivity: Codable, Sendable {
     public var date: String
     public var kind: FBImportKind
     public var durationMin: Double
+    public var activeKcal: Double?
 
     enum CodingKeys: String, CodingKey {
         case date, kind
         case durationMin = "duration_min"
+        case activeKcal = "active_energy_kcal"
     }
 
-    public init(date: String, kind: FBImportKind, durationMin: Double) {
+    public init(date: String, kind: FBImportKind, durationMin: Double, activeKcal: Double? = nil) {
         self.date = date
         self.kind = kind
         self.durationMin = durationMin
+        self.activeKcal = activeKcal
     }
 }
 
@@ -458,6 +468,8 @@ public struct FBEngineInput: Sendable {
     /// Nutrition targets that applied before each later change, oldest first. A day before
     /// `until` is graded against that entry; a day after every entry against today's targets.
     public var pastTargets: [(until: String, targets: FBTargets)] = []
+    /// The Watch's whole-day steps and Apple exercise minutes, by day.
+    public var watchActivityByDay: [String: (steps: Int, exerciseMinutes: Int)] = [:]
     public var recoveryHistory: [FBRecoveryCheckin]
     /* keys are yyyy-MM-dd dates; order preserved from storage where relevant */
     public var mealRhythmHistory: [String: FBMealRhythmDayRaw]
@@ -588,6 +600,8 @@ public struct FBEngineResult: Sendable {
     public var snapshots: [FBSnapshot]
     public var synergies: [FBSynergyEvent]
     public var firstObserved: [String: String]
+    /// The last seven days as Health reads them, once the rules day has come.
+    public var week: FBWeekHabit?
 
     /// Stored legacy snapshots require every value. Publish only days on which all six
     /// component domains have evidence; individual estimates can be shown sooner.
@@ -607,10 +621,35 @@ public struct FBEngineResult: Sendable {
         return values.filter { firstObserved[$0.key] != nil || ($0.key == "core" && known) }
     }
 
-    public init(snapshots: [FBSnapshot], synergies: [FBSynergyEvent], firstObserved: [String: String] = [:]) {
+    public init(snapshots: [FBSnapshot], synergies: [FBSynergyEvent], firstObserved: [String: String] = [:],
+                week: FBWeekHabit? = nil) {
         self.firstObserved = firstObserved
         self.snapshots = snapshots
         self.synergies = synergies
+        self.week = week
+    }
+}
+
+/// The last seven days from the rules day: active days, active minutes (60 a day at most) and strength days.
+public struct FBWeekHabit: Sendable, Equatable {
+    public var activeDays: Int
+    public var minutes: Double
+    public var strengthDays: Int
+
+    public enum Step: Equatable {
+        case activeDays(Int), minutes(Int), strengthDays(Int)
+    }
+
+    /// The one habit that would lift Health most this week, with what is missing. Nil once three active
+    /// days, 150 minutes and two strength days are in.
+    public var nextStep: Step? {
+        let gaps: [(lift: Double, step: Step)] = [
+            (0.35 * (1 - min(1, Double(activeDays) / 3)), .activeDays(3 - activeDays)),
+            (0.45 * 0.85 * (1 - min(1, minutes / 150)), .minutes(Int(((150 - minutes) / 5).rounded(.up)) * 5)),
+            (0.2 * (1 - min(1, Double(strengthDays) / 2)), .strengthDays(2 - strengthDays)),
+        ]
+        guard let best = gaps.max(by: { $0.lift < $1.lift }), best.lift > 0 else { return nil }
+        return best.step
     }
 }
 
