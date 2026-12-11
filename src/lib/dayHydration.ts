@@ -8,6 +8,7 @@ import { dailyLogId, scopedUuid } from './ids.ts'
 import { mergeHydrationEvents, resolveHydrationDay, type HydrationEvent } from './hydrationLedger.ts'
 import { timeZoneFromSettings, zonedClock, zonedDateTimeToIso } from './mealTiming.ts'
 import type { OwnerBoundMutationWrite } from './ownerBoundMutation.ts'
+import { earlierGoals, type ScoreGoalHistory } from './nutrition.ts'
 
 export type DrinkEdit = { addML: number } | { totalML: number }
 
@@ -67,8 +68,9 @@ export function editWebDrinks(data: AppData, ownerID: string, date: string, edit
   } }
 }
 
-/** Build indexes once per dashboard snapshot, including a replay over many historical days. */
-export function waterTargetResolver(data: AppData, preferCoach = false, includeCustom = true) {
+/** Build indexes once per dashboard snapshot, including a replay over many historical days. With `history`, a past
+    day keeps the water goal, weight and planned training it had, as the iPhone's screens read it. */
+export function waterTargetResolver(data: AppData, preferCoach = false, includeCustom = true, history?: ScoreGoalHistory) {
   const profile = data.profile
   const owner = profile?.user_id
   const preferences = data.hydration_preferences?.user_id === owner ? data.hydration_preferences : null
@@ -101,13 +103,16 @@ export function waterTargetResolver(data: AppData, preferCoach = false, includeC
       : induction && days.has('transition') && isInsideInductionWindow(induction, 'transition', date) ? 'transition'
         : induction && days.has('main') && isInsideInductionWindow(induction, 'main', date) ? 'main' : fallback
     const primary = isInsideInductionWindow(induction, slug, date) ? days.get(slug) ?? [] : []
-    const plannedMinutes = [...primary, ...(includeCustom ? days.get('custom') ?? [] : [])]
+    const had = history && date < today ? history : null
+    const goals = had && earlierGoals(had, date)
+    const plannedMinutes = had?.plannedMinutes[date] ?? [...primary, ...(includeCustom ? days.get('custom') ?? [] : [])]
       .reduce((sum, row) => sum + (recoveryDayMatchesDate(row, date) ? Math.max(0, row.est_minutes) : 0), 0)
     const logs = dailyActivity.get(date) ?? []
     const record = wearable.get(date)
     return resolveHydrationTarget({
-      sex: profile?.sex ?? 'male', weightKg: profile?.weight_kg ?? 87,
-      mode: preferences?.target_mode, customTargetML: preferences?.target_ml,
+      sex: profile?.sex ?? 'male', weightKg: goals ? goals.weightKG : profile?.weight_kg ?? 87,
+      mode: goals ? goals.customWaterML == null ? 'automatic' : 'custom' : preferences?.target_mode,
+      customTargetML: goals ? goals.customWaterML : preferences?.target_ml,
       plannedExerciseMinutes: plannedMinutes, recordedExerciseMinutes: Math.max(record?.exercise_minutes ?? 0,
         logs.reduce((sum, row) => sum + Math.max(0, row.duration_min ?? 0), 0)),
       activeCalories: resolveDailyBurnedEnergy(record?.active_calories, logs), steps: record?.steps,

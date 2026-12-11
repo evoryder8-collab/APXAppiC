@@ -21,7 +21,7 @@ import { AnimatePresence, motion, Reorder, useDragControls } from 'framer-motion
 import { useStore } from '../store/AppStore'
 import { useFoodStore } from '../store/FoodStore'
 import { ACCENTS } from '../lib/theme'
-import { ACTIVITY_MULTIPLIERS, activityLevelLabel, buildTargetMealPlan, computeTargets, goalPresetsForPlan, nutritionPlanContext, type TargetMeal } from '../lib/nutrition'
+import { ACTIVITY_MULTIPLIERS, activityLevelLabel, buildTargetMealPlan, computeTargets, earlierTargets, goalPresetsForPlan, nutritionPlanContext, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
 import { guidedProgramForDate, planForDate, simpleWorkoutPlans, workoutPlanSlug, workoutPlanRoute } from '../lib/plan'
 import { dailyGuidedSessions, guidedPlayerDraftKey, guidedPlayerDraftMatches, guidedPlayerDraftSaved } from '../lib/dailyGuidedSessions'
 import { dailyLogId } from '../lib/ids'
@@ -203,7 +203,11 @@ export function SimpleHome() {
     [planNutritionContext],
   )
   const activeNutritionGoalPreset = nutritionGoalPresets.find((preset) => preset.goal === profile?.goal) ?? nutritionGoalPresets[1]
-  const targets = useMemo(() => profile ? computeTargets(profile, planNutritionContext) : null, [planNutritionContext, profile])
+  // A past day keeps the targets it had: the goal history the iPhone keeps with the settings.
+  const goalHistory = useMemo(() => scoreGoalHistory(data), [data])
+  const namesTodaysGoal = earlierTargets(goalHistory, selectedDate) == null
+  const targets = useMemo(() => profile ? targetsOnDay(computeTargets(profile, planNutritionContext), goalHistory, selectedDate) : null,
+    [goalHistory, planNutritionContext, profile, selectedDate])
   const nutritionPrescription = targets ? publishableNutritionPrescription(targets) : null
   const activeDayLabel = profile
     ? activityLevelLabel(profile.activity_level, targets?.isPublishable ? 'Adaptive' : 'Target unavailable')
@@ -377,8 +381,8 @@ export function SimpleHome() {
     }, 0)
   }, [dateFoodMeals, foodStore.entries])
   const hydration = hydrationBreakdown(ledger.drinkML / 1_000, Math.max(ledger.foodML, foodWaterMl))
-  const waterGoal = useMemo(() => waterTargetResolver(data, coachPolicy.can_follow_coach_plan || sponsoredOnlyAccess, canCreateManualWorkouts),
-    [data, coachPolicy.can_follow_coach_plan, sponsoredOnlyAccess, canCreateManualWorkouts])
+  const waterGoal = useMemo(() => waterTargetResolver(data, coachPolicy.can_follow_coach_plan || sponsoredOnlyAccess, canCreateManualWorkouts, goalHistory),
+    [data, coachPolicy.can_follow_coach_plan, sponsoredOnlyAccess, canCreateManualWorkouts, goalHistory])
   const hydrationTarget = waterGoal(selectedDate, today, Math.floor(clockToMinute(zonedClock(new Date(), mealTimeZone).time) / 60))
   const waterTargetL = hydrationTarget.targetML / 1_000
   const waterDone = simpleWaterTargetComplete(hydration.totalL, waterTargetL)
@@ -1408,7 +1412,7 @@ export function SimpleHome() {
               aria-label={quickPanel === 'training' ? trainingPanelTitle : t(quickPanel === 'water' ? 'Water quick add' : quickPanel === 'supplements' ? 'Quick supplements' : quickPanel === 'targets' ? 'Daily calorie target' : quickPanel === 'macro' ? 'Daily food contributors' : quickPanel === 'weight' ? 'Weight trend' : 'Quick meals')}
             >
               <div className="flex items-start justify-between gap-3">
-                <div><p className="font-display text-base font-black text-ink">{quickPanel === 'training' ? trainingPanelTitle : t(quickPanel === 'water' ? 'Water quick add' : quickPanel === 'supplements' ? 'Quick supplements' : quickPanel === 'targets' ? 'Daily calorie target' : quickPanel === 'macro' ? 'Daily food contributors' : quickPanel === 'weight' ? 'Weight trend' : 'Quick meals')}</p><p className="mt-0.5 text-[10px] font-semibold text-ink-faint">{quickPanel === 'water' ? `${hydration.totalL.toFixed(2)} / ${waterTargetL.toFixed(2)} L · ${hydration.drinkL.toFixed(2)} L ${t('drinks')}${hydration.foodL > 0 ? ` + ${hydration.foodL.toFixed(2)} L ${t('from food')}` : ''}` : quickPanel === 'supplements' ? t('Tap any supplement to check or reopen it.') : quickPanel === 'training' ? trainingPanelSubtitle : quickPanel === 'targets' ? nutritionPrescription ? `${nutritionPrescription.kcal} kcal · ${t(activeNutritionGoalPreset.label)} · ${t(activeDayLabel)}` : t('Target unavailable') : quickPanel === 'macro' ? t('Ranked by contribution from today’s logged foods.') : quickPanel === 'weight' ? t('Your saved morning weigh-ins across weeks and months.') : t('Tap a meal to add, edit or remove it.')}</p></div>
+                <div><p className="font-display text-base font-black text-ink">{quickPanel === 'training' ? trainingPanelTitle : t(quickPanel === 'water' ? 'Water quick add' : quickPanel === 'supplements' ? 'Quick supplements' : quickPanel === 'targets' ? 'Daily calorie target' : quickPanel === 'macro' ? 'Daily food contributors' : quickPanel === 'weight' ? 'Weight trend' : 'Quick meals')}</p><p className="mt-0.5 text-[10px] font-semibold text-ink-faint">{quickPanel === 'water' ? `${hydration.totalL.toFixed(2)} / ${waterTargetL.toFixed(2)} L · ${hydration.drinkL.toFixed(2)} L ${t('drinks')}${hydration.foodL > 0 ? ` + ${hydration.foodL.toFixed(2)} L ${t('from food')}` : ''}` : quickPanel === 'supplements' ? t('Tap any supplement to check or reopen it.') : quickPanel === 'training' ? trainingPanelSubtitle : quickPanel === 'targets' ? nutritionPrescription ? namesTodaysGoal ? `${nutritionPrescription.kcal} kcal · ${t(activeNutritionGoalPreset.label)} · ${t(activeDayLabel)}` : `${nutritionPrescription.kcal} kcal` : t('Target unavailable') : quickPanel === 'macro' ? t('Ranked by contribution from today’s logged foods.') : quickPanel === 'weight' ? t('Your saved morning weigh-ins across weeks and months.') : t('Tap a meal to add, edit or remove it.')}</p></div>
                 <button type="button" onClick={() => setQuickPanel(null)} aria-label={t('Close')} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink/5 text-lg font-black text-ink-soft">×</button>
               </div>
 

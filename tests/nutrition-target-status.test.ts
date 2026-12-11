@@ -2,6 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { UI_TRANSLATIONS } from '../src/lib/translations.ts'
+import { computeTargets, earlierTargets, scoreGoalHistory, targetsOnDay, type Targets } from '../src/lib/nutrition.ts'
+import { resolveNutritionCalorieBalance } from '../src/lib/nutritionBalance.ts'
+import { simpleDailyProgress } from '../src/lib/simpleMode.ts'
+import { waterTargetResolver } from '../src/lib/dayHydration.ts'
+import { EMPTY_DATA, type AppData, type Profile } from '../src/lib/types.ts'
 
 const sourceRoot = new URL('../src/', import.meta.url)
 const source = (path: string): string => readFileSync(new URL(path, sourceRoot), 'utf8')
@@ -79,4 +84,114 @@ test('unpublishable targets fail closed at every web goal selector', () => {
   assert.match(picker, /disabled\?: boolean/)
   assert.match(picker, /disabled=\{disabled\}/)
   assert.match(picker, /if \(!disabled\) onSelect\(preset\.goal\)/)
+})
+
+/* A past day is judged against the targets it had. The iPhone keeps them in the settings add-ons
+   (score_goal_history, planned_training_minutes); the website reads them and never writes them. */
+const owner = '00000000-0000-0000-0000-0000000000aa'
+const asOf = new Date('2026-12-11T12:00:00Z')
+const today = '2026-12-11'
+const past = '2026-11-27'
+
+function person(goal: Profile['goal']): Profile {
+  return {
+    id: 'profile', user_id: owner, persona: 'iulian', display_name: 'Test', sex: 'male',
+    weight_kg: 80, body_fat_pct: null, height_cm: 180, birthdate: '1990-01-01',
+    activity_level: 'moderate', goal, target_kcal: null, target_protein_g: null,
+    target_fat_g: null, target_carbs_g: null, training_time: '18:00', baseline_date: '2026-01-01',
+    profile_note: '', seed_version: 1, calibration_k: 1, calibration_history: [], updated_at: '2026-01-01T00:00:00Z',
+  }
+}
+
+/** The account as the iPhone leaves it after `addons` were kept with the settings. */
+function account(goal: Profile['goal'], addons: Record<string, unknown> = {}): AppData {
+  return {
+    ...EMPTY_DATA,
+    profile: person(goal),
+    settings: { user_id: owner, voice_on: true, ticks_on: true, notifications_on: false, guardian_factor: 1.5,
+      addons: { endurance1: false, endurance2: false, endurance3: false, ...addons } } as AppData['settings'],
+  }
+}
+
+/** The goals a day had, in the shape the iPhone stores them: FBTargets keys, unrounded figures. */
+function stored(targets: Targets, weightKG = 80, customWaterML?: number) {
+  const { bmrMifflin, bmrKatch, tdee, kcal, protein_g, fat_g, carbs_g, water_l } = targets
+  return { ...(customWaterML == null ? {} : { customWaterML }), weightKG,
+    targets: { bmrMifflin, bmrKatch, tdee, kcal: kcal + 0.4, protein_g: protein_g - 0.4, fat_g, carbs_g, water_l } }
+}
+
+test('a past day that met its targets still reads as met after the targets change', () => {
+  const had = computeTargets(person('maintain'), undefined, { asOf })
+  // Today the person switches goal and the target rises; the iPhone noted the goals the day before had.
+  const data = account('bulk', { score_goal_history: {
+    current: stored(computeTargets(person('bulk'), undefined, { asOf })),
+    past: [{ until: today, goals: stored(had) }],
+  } })
+  const now = computeTargets(data.profile!, undefined, { asOf })
+  assert.ok(now.kcal > had.kcal)
+  const history = scoreGoalHistory(data)
+
+  const shown = targetsOnDay(now, history, past)
+  assert.deepEqual([shown.kcal, shown.protein_g, shown.carbs_g, shown.fat_g], [had.kcal, had.protein_g, had.carbs_g, had.fat_g],
+    'The day keeps the targets it had')
+  const balance = resolveNutritionCalorieBalance(shown.kcal, had.kcal)
+  assert.equal(balance.amount, 0, "Not 'Remaining' the difference to today's target")
+  assert.equal(balance.isOverTarget, false)
+  const ring = (target: Targets) => simpleDailyProgress({ completedMeals: 0, totalMeals: 0, consumed: had, target,
+    waterLitres: 0, waterTargetLitres: 0, workoutScheduled: false, workoutCompleted: false, activityProgress: 1,
+    supplements: [], goal: 'maintain' })
+  assert.equal(ring(shown), 100, 'The Simple ring closes as it did on the day')
+
+  assert.deepEqual(targetsOnDay(now, history, today), now, "Today reads against today's targets")
+  assert.ok(ring(now) < 100)
+  assert.equal(earlierTargets(history, today), null)
+  assert.notEqual(earlierTargets(history, past), null)
+})
+
+test("a day before any goal history, or another account's history, reads against today's targets", () => {
+  const now = computeTargets(person('bulk'), undefined, { asOf })
+  assert.deepEqual(targetsOnDay(now, scoreGoalHistory(account('bulk')), past), now, 'An account whose history was never written')
+  const foreign = account('bulk', { score_goal_history: { past: [{ until: today, goals: stored(computeTargets(person('maintain'), undefined, { asOf })) }] } })
+  foreign.settings = { ...foreign.settings!, user_id: 'someone-else' }
+  assert.deepEqual(targetsOnDay(now, scoreGoalHistory(foreign), past), now, 'Settings of another account are not this one')
+  const broken = account('bulk', { score_goal_history: { past: [{ until: today, goals: { weightKG: 80 } }] } })
+  assert.deepEqual(scoreGoalHistory(broken).past, [], 'A history that does not decode whole is no history, as on the iPhone')
+})
+
+test('a past day keeps the water goal its plan and goals gave it after they change', () => {
+  // No plan today; on the past day the plan set 60 minutes, the goal was a custom 3 L on another day, at 70 kg.
+  const data = account('maintain', {
+    planned_training_minutes: { [past]: 60, '2026-11-20': 45 },
+    score_goal_history: { past: [
+      { until: '2026-11-21', goals: { ...stored(computeTargets(person('maintain'), undefined, { asOf }), 70), customWaterML: 3_000 } },
+      { until: today, goals: stored(computeTargets(person('maintain'), undefined, { asOf }), 70) },
+    ] },
+  })
+  const history = scoreGoalHistory(data)
+  const withHistory = waterTargetResolver(data, false, true, history)
+  const withoutHistory = waterTargetResolver(data, false, true)
+
+  const day = withHistory(past, today, 12)
+  assert.equal(day.exerciseAdjustmentML, 400, 'The planned workout raised that day’s goal')
+  assert.equal(day.baselineML, 2_500, 'at the weight the day had')
+  assert.equal(withoutHistory(past, today, 12).exerciseAdjustmentML, 0, 'Read without the history, as the score engine still does')
+  assert.equal(withHistory('2026-11-20', today, 12).targetML, 3_000, 'The custom goal that day had')
+  assert.equal(withHistory(today, today, 12).exerciseAdjustmentML, 0, "Today follows today's plan")
+  assert.equal(withHistory(today, today, 12).baselineML, withoutHistory(today, today, 12).baselineML)
+})
+
+test('every website screen that shows a day’s targets reads the targets that day had', () => {
+  const nutrition = source('pages/Nutrition.tsx')
+  const simple = source('pages/SimpleHome.tsx')
+  const composer = source('components/food/MealComposer.tsx')
+
+  assert.match(nutrition, /targetsOnDay\(resolved, goalHistory, selectedLogDate\)/)
+  assert.match(nutrition, /waterTargetResolver\(data, coachPolicy\.can_follow_coach_plan,\s*coachPolicy\.can_create_custom_workouts, goalHistory\)/)
+  assert.match(simple, /targetsOnDay\(computeTargets\(profile, planNutritionContext\), goalHistory, selectedDate\)/)
+  assert.match(simple, /waterTargetResolver\(data, [^)]*, goalHistory\)/)
+  assert.match(composer, /targetsOnDay\(computeTargets\([\s\S]*?scoreGoalHistory\(data\), mealDate\)/)
+  // A day that kept earlier targets does not print today's goal name and activity level beside them.
+  assert.match(nutrition, /namesTodaysGoal \? `\$\{nutritionPrescription\.kcal\} kcal · \$\{activeDayLabel\} · \$\{activeNutritionGoalPreset\.label\}` : `\$\{nutritionPrescription\.kcal\} kcal`/)
+  assert.match(nutrition, /\{namesTodaysGoal && <AccentChip accent=\{amber\}>/)
+  assert.match(simple, /namesTodaysGoal \? `\$\{nutritionPrescription\.kcal\} kcal · \$\{t\(activeNutritionGoalPreset\.label\)\}/)
 })
