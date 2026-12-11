@@ -10,6 +10,7 @@ private struct ProgressComparisonPair: Identifiable {
 
 struct VisualProgressView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @State private var selectedItem: PhotosPickerItem?
     @State private var selectedImage: UIImage?
@@ -109,9 +110,9 @@ struct VisualProgressView: View {
                     GlassCard(radius: 29, padding: 19) {
                         VStack(alignment: .leading, spacing: 14) {
                             Picker("Pose", selection: $pose) {
-                                Text(language.text("Front")).tag("front")
-                                Text(language.text("Side")).tag("side")
-                                Text(language.text("Back")).tag("back")
+                                ForEach(["front", "side", "back"], id: \.self) { pose in
+                                    Text(ProgressPhotoEngine.poseName(pose, language: language)).tag(pose)
+                                }
                             }
                             .pickerStyle(.segmented)
                             TextField(language.text("Optional note"), text: $note, axis: .vertical)
@@ -210,11 +211,16 @@ struct VisualProgressView: View {
                                 )
                             }
                         }
+                        .layoutFrame("pairCards")
+                        /* On the photos, unless the text is so large the totals would be taller than them. */
                         .overlay(alignment: .bottom) {
-                            if includeStats {
+                            if includeStats, !textSize.isAccessibilitySize {
                                 ProgressJourneyStrip(figures: between(pair), compact: true)
                                     .padding(8)
                             }
+                        }
+                        if includeStats, textSize.isAccessibilitySize {
+                            ProgressJourneyStrip(figures: between(pair), compact: true)
                         }
                     }
                 }
@@ -440,10 +446,11 @@ struct VisualProgressView: View {
     }
 
     private func between(_ pair: ProgressComparisonPair) -> [ProgressPhotoEngine.Journey.Figure] {
-        guard let ownerID = session.accountOperationLease()?.ownerID else { return [] }
-        let journey = { ProgressPhotoEngine.journey(ownerID: ownerID, through: $0, data: session.data) }
-        return (journey(pair.after.localDate) - journey(pair.before.localDate))
-            .figures(session.progressUnits, language: language, days: ProgressPhotoEngine.daysBetween(pair.before, pair.after))
+        guard let ownerID = session.accountOperationLease()?.ownerID,
+              let journey = ProgressPhotoEngine.between(ownerID: ownerID, pair.before, pair.after, data: session.data)
+        else { return [] }
+        return journey.figures(session.progressUnits, language: language,
+                               days: ProgressPhotoEngine.daysBetween(pair.before, pair.after))
     }
 
     private func toggleComparison(_ id: UUID) {
@@ -572,25 +579,42 @@ extension AppSession {
 struct ProgressJourneyStrip: View {
     let figures: [ProgressPhotoEngine.Journey.Figure]
     var compact = false
+    @ScaledMetric(relativeTo: .body) private var dot: CGFloat = 3
+    @ScaledMetric(relativeTo: .body) private var spacing: CGFloat = 15
+    /// How far above the line's baseline a dot's middle sits: the middle of the small letters.
+    @ScaledMetric(relativeTo: .body) private var raise: CGFloat = 3.5
 
     var body: some View {
         if let lead = figures.first(where: { $0.kind != .days }) ?? figures.first {
             let rest = figures.filter { $0 != lead }
+            let quiet = (lead.detail.map { [quietText($0)] } ?? []) + rest.flatMap { figure in
+                [quietText(figure.caption, value: figure.value)] + (figure.detail.map { [quietText($0)] } ?? [])
+            }
             VStack(alignment: .leading, spacing: compact ? 3 : 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text(lead.value)
-                        .font(APEXFont.display(compact ? 24 : 32, weight: .heavy))
-                        .foregroundStyle(LinearGradient(colors: [.white, Color(red: 0.82, green: 0.78, blue: 1)],
-                                                        startPoint: .top, endPoint: .bottom))
-                        .shadow(color: APEXColor.violet.opacity(0.8), radius: 12)
+                // The caption moves under the number when both do not fit; a number too wide for the line is set
+                // a step smaller rather than broken or cut.
+                DottedFlow(spacing: 7, dot: 0, raise: 0, lineSpacing: 0) {
+                    ViewThatFits(in: .horizontal) {
+                        ForEach(compact ? [24, 18, 14] : [32, 24, 18], id: \.self) { size in
+                            leadValue(lead.value, size: CGFloat(size))
+                        }
+                    }
+                    .layoutFrame("lead")
+                    Color.clear
                     Text(lead.caption)
                         .font(APEXFont.body(compact ? 11 : 13, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.7))
-                        .fixedSize(horizontal: false, vertical: true)
                 }
-                if lead.detail != nil || !rest.isEmpty {
-                    Text(quiet(rest, after: lead.detail))
-                        .fixedSize(horizontal: false, vertical: true)
+                if !quiet.isEmpty {
+                    DottedFlow(spacing: spacing, dot: dot, raise: compact ? raise * 0.85 : raise,
+                               lineSpacing: compact ? 2 : 3) {
+                        ForEach(quiet.indices, id: \.self) { index in
+                            if index > 0 {
+                                Circle().fill(.white.opacity(0.35)).layoutFrame("dot \(index)")
+                            }
+                            Text(quiet[index]).layoutFrame("quiet \(index)")
+                        }
+                    }
                 }
             }
             .padding(.horizontal, compact ? 12 : 16)
@@ -605,34 +629,85 @@ struct ProgressJourneyStrip: View {
         }
     }
 
-    /// The other figures as one line that wraps between figures, a figure's number never parted from its unit.
-    private func quiet(_ figures: [ProgressPhotoEngine.Journey.Figure], after detail: String?) -> AttributedString {
-        var line = AttributedString()
-        func separate() {
-            guard !line.characters.isEmpty else { return }
-            var dot = AttributedString("\u{00A0}\u{00A0}·  ")
-            dot.foregroundColor = .white.opacity(0.35)
-            line += dot
+    private func leadValue(_ value: String, size: CGFloat) -> some View {
+        Text(value)
+            .font(APEXFont.display(size, weight: .heavy))
+            .foregroundStyle(LinearGradient(colors: [.white, Color(red: 0.82, green: 0.78, blue: 1)],
+                                            startPoint: .top, endPoint: .bottom))
+            .shadow(color: APEXColor.violet.opacity(0.8), radius: 12)
+    }
+
+    /// One quiet figure, its number held to its caption, or a detail on its own.
+    private func quietText(_ words: String, value: String? = nil) -> AttributedString {
+        var caption = AttributedString(words)
+        caption.font = APEXFont.body(compact ? 10 : 12, weight: .medium)
+        caption.foregroundColor = .white.opacity(0.62)
+        guard let value else { return caption }
+        var number = AttributedString(value + "\u{00A0}")
+        number.font = APEXFont.display(compact ? 13 : 15, weight: .bold)
+        number.foregroundColor = .white
+        return number + caption
+    }
+}
+
+/// Lays figures out like words: a figure moves to the next line whole, a dot sits only between two figures on one
+/// line, and a figure wider than the line has a line of its own. Its subviews alternate figure, dot, figure.
+private struct DottedFlow: Layout {
+    let spacing: CGFloat
+    let dot: CGFloat
+    let raise: CGFloat
+    let lineSpacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? .infinity, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let frames = arrange(width: bounds.width, subviews).frames
+        for index in subviews.indices {
+            let frame = frames[index] ?? .zero
+            subviews[index].place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                                  proposal: ProposedViewSize(frame.size))
         }
-        func quietText(_ text: String) -> AttributedString {
-            var part = AttributedString(text)
-            part.font = APEXFont.body(compact ? 10 : 12, weight: .medium)
-            part.foregroundColor = .white.opacity(0.62)
-            return part
-        }
-        if let detail { line += quietText(detail) }
-        for figure in figures {
-            separate()
-            var value = AttributedString(figure.value)
-            value.font = APEXFont.display(compact ? 13 : 15, weight: .bold)
-            value.foregroundColor = .white
-            line += value + quietText(" " + figure.caption)
-            if let detail = figure.detail {
-                separate()
-                line += quietText(detail)
+    }
+
+    /// Each shown subview's frame; a dot with no frame ends a line and is not drawn.
+    private func arrange(width: CGFloat, _ subviews: Subviews) -> (frames: [Int: CGRect], size: CGSize) {
+        var frames: [Int: CGRect] = [:]
+        var line: [(index: Int, x: CGFloat, size: CGSize, baseline: CGFloat)] = []
+        var top: CGFloat = 0
+        var widest: CGFloat = 0
+        func endLine() {
+            guard !line.isEmpty else { return }
+            let ascent = line.map(\.baseline).max() ?? 0
+            let descent = line.map { $0.size.height - $0.baseline }.max() ?? 0
+            for (position, item) in line.enumerated() {
+                frames[item.index] = CGRect(origin: CGPoint(x: item.x, y: top + ascent - item.baseline), size: item.size)
+                if position > 0 {
+                    frames[item.index - 1] = CGRect(x: item.x - spacing / 2 - dot / 2, y: top + ascent - raise - dot / 2,
+                                                    width: dot, height: dot)
+                }
             }
+            widest = max(widest, line.last.map { $0.x + $0.size.width } ?? 0)
+            top += ascent + descent + lineSpacing
+            line = []
         }
-        return line
+        for index in stride(from: 0, to: subviews.count, by: 2) {
+            let ideal = subviews[index].sizeThatFits(.unspecified)
+            let fits = ideal.width <= width
+            let proposal = fits ? ProposedViewSize(ideal) : ProposedViewSize(width: width, height: nil)
+            let size = fits ? ideal : subviews[index].sizeThatFits(proposal)
+            let baseline = subviews[index].dimensions(in: proposal)[.firstTextBaseline]
+            var x = line.last.map { $0.x + $0.size.width + spacing } ?? 0
+            if !line.isEmpty, x + size.width > width {
+                endLine()
+                x = 0
+            }
+            line.append((index, x, size, baseline))
+            if !fits { endLine() }
+        }
+        endLine()
+        return (frames, CGSize(width: widest, height: max(0, top - lineSpacing)))
     }
 }
 
@@ -701,7 +776,7 @@ private struct ProgressTimelineRow: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(language.dateKey(photo.localDate))
                                 .font(APEXFont.display(17))
-                            Text("\(language.text(photo.pose.capitalized)) · \(photo.note.isEmpty ? language.text("Private checkpoint") : photo.note)")
+                            Text("\(ProgressPhotoEngine.poseName(photo.pose, language: language)) · \(photo.note.isEmpty ? language.text("Private checkpoint") : photo.note)")
                                 .font(APEXFont.body(12, weight: .medium))
                                 .foregroundStyle(APEXColor.secondaryInk)
                                 .lineLimit(2)
@@ -758,7 +833,7 @@ private struct ProgressTimelineRow: View {
 }
 
 /// One checkpoint opened large: its date and pose, what it took to get there, and the choice to compare it.
-private struct ProgressPhotoViewer: View {
+struct ProgressPhotoViewer: View {
     @State private var language = LanguageState.shared
     let photo: ProgressPhoto
     let figures: [ProgressPhotoEngine.Journey.Figure]
@@ -780,7 +855,7 @@ private struct ProgressPhotoViewer: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("progress-photo-close")
                 }
-                RemoteProgressImageCard(photo: photo, title: photo.pose.capitalized, figures: figures, compact: false,
+                RemoteProgressImageCard(photo: photo, title: photo.pose.uppercased(), figures: figures, compact: false,
                                         fitsPhoto: true)
                 if !photo.note.isEmpty {
                     Text(photo.note)
@@ -825,6 +900,7 @@ private struct RemoteProgressImageCard: View {
     var body: some View {
         sized
             .clipShape(RoundedRectangle(cornerRadius: compact ? 24 : 34, style: .continuous))
+            .layoutFrame("photoCard")
             .task(id: photo.storagePath) {
                 guard let operation = session.accountOperationLease() else {
                     imageURL = nil

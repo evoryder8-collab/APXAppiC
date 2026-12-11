@@ -159,10 +159,7 @@ struct AvatarReport: Transferable {
             }
             return profile.weightKG
         }
-        let joined = data.accountCreation.flatMap { creation -> String? in
-            let day = creation.date.apexDateKey
-            return creation.userID == ownerID && day <= dates.upperBound ? day : nil
-        }
+        let joined = data.joinDay(of: ownerID).flatMap { $0 <= dates.upperBound ? $0 : nil }
         let profile = TrainingProfile90.summarize(ownerID: ownerID, data: data,
             from: period == .allTime ? nil : dates.lowerBound, through: dates.upperBound)
         return Self(ownerID: ownerID, displayName: data.profile?.userID == ownerID ? data.profile?.displayName ?? "" : "",

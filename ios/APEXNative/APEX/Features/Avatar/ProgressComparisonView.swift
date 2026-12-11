@@ -10,6 +10,8 @@ import UIKit
  */
 struct ProgressComparisonView: View {
     @Environment(AppSession.self) private var session
+    /// At the accessibility text sizes the labels leave the small panels and the header and export card stack.
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     /// Not private, so a layout check can open the screen already zoomed
     /// and panned.
@@ -44,20 +46,11 @@ struct ProgressComparisonView: View {
     /// One answer for the screen and the exported card.
     private var fit: (before: Double, after: Double) { ProgressPhotoEngine.comparisonFit(before, after) }
 
-    private var workoutsBetween: Int {
-        let from = min(before.localDate, after.localDate)
-        let to = max(before.localDate, after.localDate)
-        return StrengthProgress.finishedWorkouts(of: before.userID, in: session.data.workoutSessions)
-            .filter { $0.date >= from && $0.date <= to }.count
-    }
-
-    /// What happened between the two photos: each total at the later one minus the earlier one's.
-    private func between(days: Int?) -> [ProgressPhotoEngine.Journey.Figure] {
-        guard let ownerID = session.accountOperationLease()?.ownerID,
-              before.userID == ownerID, after.userID == ownerID else { return [] }
-        let journey = { ProgressPhotoEngine.journey(ownerID: ownerID, through: $0, data: session.data) }
-        return (journey(max(before.localDate, after.localDate)) - journey(min(before.localDate, after.localDate)))
-            .figures(session.progressUnits, language: language, days: days)
+    /// What happened between the two photos: one span for the header's count, the totals and the exported card.
+    private var between: ProgressPhotoEngine.Journey {
+        session.accountOperationLease().flatMap {
+            ProgressPhotoEngine.between(ownerID: $0.ownerID, before, after, data: session.data)
+        } ?? .init()
     }
 
     private var exportMode: ProgressComparison.ExportMode {
@@ -67,10 +60,19 @@ struct ProgressComparisonView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header
+                let journey = between
+                header(workouts: journey.workouts)
                 pair
+                if textSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 8) {
+                        photoLabel(language.text("BEFORE"), before, alignment: .leading)
+                        photoLabel(language.text("AFTER"), after, alignment: .leading)
+                    }
+                }
                 /* Under the panels rather than on them: they are small here, and dragged to inspect the body. */
-                if includeStats { ProgressJourneyStrip(figures: between(days: nil), compact: true) }
+                if includeStats {
+                    ProgressJourneyStrip(figures: journey.figures(session.progressUnits, language: language), compact: true)
+                }
                 controls
                 exportCard
             }
@@ -136,17 +138,19 @@ struct ProgressComparisonView: View {
         return image
     }
 
-    private var header: some View {
-        HStack(alignment: .top) {
+    private func header(workouts: Int) -> some View {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top))
+        return layout {
             VStack(alignment: .leading, spacing: 3) {
                 Text(language.text("PRIVATE COMPARISON").uppercased())
                     .font(APEXFont.mono(9))
                     .tracking(1.6)
                     .foregroundStyle(Color(red: 0.77, green: 0.71, blue: 0.99))
-                Text(language.format("%d days apart", daysApart))
+                Text(holdingFigures(language.format("%d days apart", daysApart)))
                     .font(APEXFont.display(24))
                     .foregroundStyle(.white)
-                Text(language.format("%d completed workouts between", workoutsBetween))
+                Text(holdingFigures(language.format("%d completed workouts between", workouts)))
                     .font(APEXFont.body(11))
                     .foregroundStyle(.white.opacity(0.55))
             }
@@ -155,7 +159,7 @@ struct ProgressComparisonView: View {
                 .font(APEXFont.body(14, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 18)
-                .frame(height: 42)
+                .frame(minHeight: 42)
                 .background(.white.opacity(0.12), in: Capsule())
                 .buttonStyle(.plain)
                 .layoutFrame("close")
@@ -218,22 +222,14 @@ struct ProgressComparisonView: View {
             } else {
                 ProgressView().tint(.white.opacity(0.6))
             }
-            HStack {
-                if side == .right { Spacer() }
-                VStack(alignment: side == .left ? .leading : .trailing, spacing: 2) {
-                    Text(label)
-                        .font(APEXFont.mono(10, weight: .bold))
-                        .tracking(1.2)
-                    Text(momentText(photo))
-                        .font(APEXFont.mono(8))
-                        .opacity(0.75)
+            if !textSize.isAccessibilitySize {
+                HStack {
+                    if side == .right { Spacer() }
+                    photoLabel(label, photo, alignment: side == .left ? .leading : .trailing)
+                    if side == .left { Spacer() }
                 }
-                .foregroundStyle(.white)
-                .shadow(radius: 6)
-                .layoutFrame(side == .left ? "beforeLabel" : "afterLabel")
-                if side == .left { Spacer() }
+                .padding(10)
             }
-            .padding(10)
         }
         .frame(width: pane.width)
         .layoutFrame(side == .left ? "beforePanel" : "afterPanel")
@@ -253,24 +249,49 @@ struct ProgressComparisonView: View {
         .clipped()
     }
 
+    private func photoLabel(_ label: String, _ photo: ProgressPhoto, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            Text(label)
+                .font(APEXFont.mono(10, weight: .bold))
+                .tracking(1.2)
+            Text(momentText(photo))
+                .font(APEXFont.mono(8))
+                .opacity(0.75)
+        }
+        .foregroundStyle(.white)
+        .shadow(radius: 6)
+        .layoutFrame(photo.id == before.id ? "beforeLabel" : "afterLabel")
+    }
+
+    /// A count stays on one line with the word after it however large the text: never "74" above "days apart".
+    private func holdingFigures(_ text: String) -> String {
+        text.replacingOccurrences(of: #"(\d) "#, with: "$1\u{00A0}", options: .regularExpression)
+    }
+
     private func momentText(_ photo: ProgressPhoto) -> String {
-        let pose = language.text(photo.pose.capitalized)
+        let pose = ProgressPhotoEngine.poseName(photo.pose, language: language)
         return "\(ProgressPhotoEngine.moment(photo, language: language.language)) · \(pose)"
     }
 
     private var controls: some View {
         VStack(spacing: 10) {
             // "SYNCED" is 14 letters in German and Spanish: when the toggle
-            // cannot sit beside the zoom buttons it takes its own row.
+            // cannot sit beside the zoom buttons it takes its own row, and at
+            // the largest text its two choices take a row each.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     zoomButtons
                     Spacer()
-                    syncToggle
+                    syncToggle()
                 }
                 VStack(spacing: 10) {
                     zoomButtons
-                    syncToggle
+                    syncToggle()
+                }
+                .frame(maxWidth: .infinity)
+                VStack(spacing: 10) {
+                    zoomButtons
+                    syncToggle(stacked: true)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -292,7 +313,8 @@ struct ProgressComparisonView: View {
             Text("\(Int((active == .left ? views.left : views.right).scale * 100))%")
                 .font(APEXFont.mono(13, weight: .bold))
                 .foregroundStyle(.white)
-                .frame(width: 62)
+                .fixedSize()
+                .frame(minWidth: 62)
             Button { zoom(0.25) } label: { zoomGlyph("plus") }
         }
     }
@@ -305,18 +327,20 @@ struct ProgressComparisonView: View {
             .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    private var syncToggle: some View {
-        HStack(spacing: 3) {
+    private func syncToggle(stacked: Bool = false) -> some View {
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 3))
+        return layout {
             ForEach([true, false], id: \.self) { value in
                 Button { synced = value } label: {
                     Text(language.text(value ? "SYNCED" : "UNLOCKED"))
                         .font(APEXFont.mono(9, weight: .bold))
                         .foregroundStyle(synced == value ? .white : .white.opacity(0.55))
                         // A one-word label never breaks mid-word; the capsule takes the width the word needs.
-                        .lineLimit(1)
-                        .fixedSize()
+                        // Stacked, at the largest text on a narrow phone, the word may wrap rather than be cut off.
+                        .lineLimit(stacked ? nil : 1)
+                        .fixedSize(horizontal: !stacked, vertical: true)
                         .padding(.horizontal, 10)
-                        .frame(height: 34)
+                        .frame(maxWidth: stacked ? .infinity : nil, minHeight: 34)
                         .background(
                             synced == value ? AnyShapeStyle(APEXColor.violet.gradient) : AnyShapeStyle(.clear),
                             in: Capsule()
@@ -329,7 +353,9 @@ struct ProgressComparisonView: View {
     }
 
     private var exportCard: some View {
-        HStack(alignment: .center, spacing: 14) {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+        return layout {
             VStack(alignment: .leading, spacing: 3) {
                 Text(language.text("SHAREABLE PROGRESS CARD").uppercased())
                     .font(APEXFont.mono(9, weight: .bold))
@@ -346,7 +372,7 @@ struct ProgressComparisonView: View {
                     .font(APEXFont.body(13, weight: .bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 20)
-                    .frame(height: 48)
+                    .frame(minHeight: 48)
                     .background(
                         LinearGradient(
                             colors: [APEXColor.violet, APEXColor.cyan],
@@ -389,8 +415,9 @@ struct ProgressComparisonView: View {
             after: afterImage,
             beforeMoment: ProgressPhotoEngine.moment(before, language: language.language),
             afterMoment: ProgressPhotoEngine.moment(after, language: language.language),
-            beforePose: language.text(before.pose.capitalized).uppercased(),
-            afterPose: language.text(after.pose.capitalized).uppercased(),
+            beforePose: ProgressPhotoEngine.poseName(before.pose, language: language).uppercased(with: language.language.locale),
+            afterPose: ProgressPhotoEngine.poseName(after.pose, language: language).uppercased(with: language.language.locale),
+            words: .init(language),
             views: views,
             fit: fit,
             content: ProgressComparison.posterContent(exportMode, includeStats: includeStats),
@@ -400,7 +427,7 @@ struct ProgressComparisonView: View {
             athleteName: session.profile.flatMap {
                 $0.userID == operation.ownerID ? $0.displayName : nil
             } ?? "",
-            figures: between(days: daysApart),
+            figures: between.figures(session.progressUnits, language: language, days: daysApart),
             beforeWeightKG: before.weightKG,
             afterWeightKG: after.weightKG
         )

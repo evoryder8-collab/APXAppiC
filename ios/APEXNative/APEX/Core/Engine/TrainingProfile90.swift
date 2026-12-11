@@ -98,7 +98,7 @@ struct TrainingProfile90: Sendable {
         var evidence: [String] = data.workoutSessions.filter { $0.userID == ownerID && $0.completed }.map(\.date)
         evidence += data.importedActivities.filter { $0.userID == ownerID && $0.hiddenAt == nil }.map(\.date)
         evidence += data.orbitRuns.filter { $0.userID == ownerID && $0.status == "completed" }.map(\.localDate)
-        if let creation = data.accountCreation, creation.userID == ownerID { evidence.append(creation.date.apexDateKey) }
+        if let joined = data.joinDay(of: ownerID) { evidence.append(joined) }
         let firstEvidence = evidence.filter { FBDate.validDate($0) != nil && $0 <= to }.min()
         let from = start ?? max(APEXDateMath.adding(days: -89, to: to), firstEvidence ?? to)
         let days = APEXDateMath.calendarDaysBetween(from: from, to: to) + 1

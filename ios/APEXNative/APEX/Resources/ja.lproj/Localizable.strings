@@ -373,11 +373,9 @@
 "%.2f / %.2f L" = "%.2f / %.2f L";
 "%.2f km" = "%.2f km";
 "%.2f km · %@" = "%.2f km · %@";
-"%@  %d" = "%@  %d";
 "%@ · %@" = "%@ · %@";
 "%@ · %d kcal" = "%@ · %d kcal";
 "%@ %@" = "%@ %@";
-"%@ %d" = "%@ %d";
 "%@%d m" = "%@%d m";
 "%d" = "%d";
 "%d %@" = "%d %@";
@@ -639,7 +637,6 @@
 "Install" = "インストール";
 "Install the plan" = "プランを導入";
 "Import GPX" = "GPXを読み込む";
-"Include stats" = "データを含める";
 "Include recorded heart rate" = "記録した心拍数を含める";
 "Jump to today" = "今日へ移動";
 "Keep" = "保持";
@@ -942,7 +939,6 @@
 "Portions adapt to your activity and goal selection." = "分量は活動量と目標に合わせて変わります。";
 "Precise mode · computed from your day" = "精密モード・その日の実績から計算";
 "Predefined meal lists you can hand to clients" = "クライアントに渡せる食事リスト";
-"Overlay compact performance bars on comparison photos" = "比較写真に成績バーを重ねる";
 "Totals on photos" = "写真に合計を表示";
 "Weight lifted, distance, sets, reps, water and strength gained up to each photo" = "各写真までに挙げた重量、距離、セット数、レップ数、水分、伸びた筋力";
 "Tap a photo to open it. Tick two to compare." = "写真をタップすると開きます。2枚にチェックを入れると比較できます。";
@@ -1177,7 +1173,6 @@
 "High-performance phase. Protect consistency and durability" = "高パフォーマンス期。継続性と耐久性を守る";
 "Performance system online" = "パフォーマンス システム稼働中";
 "Select all that apply, or continue with none selected." = "当てはまるものをすべて選ぶか、何も選ばずに進みます。";
-"Select any two checkpoints to compare them." = "任意の2つの記録を選んで比較します。";
 "Six visible signals. No hidden mystery score." = "見える6つの指標だけ。隠れたスコアはありません。";
 "Shoes, clothing, route, transport and start details checked." = "シューズ、服装、ルート、移動、スタートの詳細を確認済み。";
 "Stay inside the purpose of the run and finish with control." = "そのランの目的から外れず、最後まで抑えて終えます。";
@@ -1533,7 +1528,7 @@
 "FITR MAX PERFORMANCE DEBRIEF" = "FITR MAX パフォーマンス レポート";
 "FITR MAX WORKOUT STUDIO" = "FITR MAX ワークアウト スタジオ";
 "FITR MAX ORBIT · RUN INTELLIGENCE" = "FITR MAX ORBIT・ランの分析";
-"FITR MAX • PRIVATE PROGRESS" = "FITR MAX・非公開の記録";
+"PRIVATE PROGRESS" = "非公開の記録";
 "NATIVE MAPKIT" = "ネイティブ MapKit";
 "NUTRITION PER 100 %@" = "100 %@ あたりの栄養";
 "FITR MAX users maintaining strength" = "筋力を維持しているFITR MAXユーザー";
@@ -1904,7 +1899,6 @@
 "<trkpt lat=\\\" \\\" lon=\\\" \\\"> </trkpt>" = "<trkpt lat=\\\" \\\" lon=\\\" \\\"> </trkpt>";
 
 /* Translation coverage closure 141-175 · 2026-08-27 */
-"A P E X" = "A P E X";
 "A bodyweight plan will be built. Nothing is being assumed." = "自重トレーニングのプランを作成します。勝手な前提は置きません。";
 "A controlled surplus to support training progression." = "トレーニングの伸びを支える、管理されたカロリー余剰。";
 "A credible recent base may enter marathon-specific training. A newer or returning runner receives Foundation first. A timeline that is too close is explained instead of compressed." = "最近の走行の土台が十分なら、マラソン特化トレーニングに入れます。始めたばかりの人や復帰する人は、まず基礎期から。期間が短すぎる場合は、詰め込まずに理由を説明します。";
@@ -1975,7 +1969,7 @@
 "Average workout-to-meal-finish gap: " = "ワークアウト終了から食事終了までの平均間隔: ";
 "Avocado, raw" = "アボカド、生";
 "Avoid on high-volume weeks if pace, mood, or recovery deteriorates." = "ペース、気分、回復が悪化したら、走行量の多い週は避けてください。";
-"BODY WEIGHT    →   KG  (   KG)" = "体重    →   KG  (   KG)";
+"BODY WEIGHT" = "体重";
 
 /* Translation coverage closure 211-245 · 2026-08-27 */
 "BRouter and OpenStreetMap" = "BRouter と OpenStreetMap";

@@ -2098,6 +2098,12 @@ struct DashboardData: Codable, Sendable {
         let date: Date
     }
     var accountCreation: AccountCreation?
+
+    /// The local day this person's account was made, the app's one answer to when they joined.
+    /// Nil when the account is someone else's or the data predates the field.
+    func joinDay(of ownerID: UUID) -> String? {
+        accountCreation.flatMap { $0.userID == ownerID ? $0.date.apexDateKey : nil }
+    }
     var profile: Profile?
     var settings: UserSettings?
     var meals: [Meal] = []

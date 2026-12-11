@@ -3,9 +3,11 @@
  * rather than assumed. A poster is a visual artefact; asserting numbers about
  * it proves very little on its own.
  */
+import Vision
 import XCTest
 @testable import APEX
 
+@MainActor
 final class ProgressPosterRenderTests: XCTestCase {
     private func swatch(_ colours: [UIColor], size: CGSize = .init(width: 900, height: 1600)) -> UIImage {
         UIGraphicsImageRenderer(size: size).image { context in
@@ -47,6 +49,7 @@ final class ProgressPosterRenderTests: XCTestCase {
             afterMoment: "19 Aug 2026 at 06:37",
             beforePose: "FRONT",
             afterPose: "FRONT",
+            words: .init(LanguageState.shared),
             views: .init(left: .init(scale: 1, x: 0, y: 0), right: .init(scale: 1, x: 0, y: 0)),
             fit: (1, 1),
             content: ProgressComparison.posterContent(detailed ? .detailed : .minimal),
@@ -114,6 +117,61 @@ final class ProgressPosterRenderTests: XCTestCase {
         let out = URL(fileURLWithPath: "/tmp/apex-poster-journey.png")
         try? FileManager.default.removeItem(at: out)
         try FileManager.default.copyItem(at: url, to: out)
+    }
+
+    /// The words a person reads on the card, read back from its pixels.
+    private func words(on card: UIImage) throws -> String {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["de-DE", "en-US"]
+        try VNImageRequestHandler(cgImage: try XCTUnwrap(card.cgImage)).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+    }
+
+    /// The card names the app once, by the name it has today, with or without the figures.
+    func testTheCardNamesTheAppOnceByItsName() throws {
+        let name = AppBrand.name.replacingOccurrences(of: " ", with: "")
+        for detailed in [true, false] {
+            let text = try words(on: ProgressPosterRenderer.render(input(detailed: detailed)))
+            let read = text.uppercased().replacingOccurrences(of: " ", with: "")
+            XCTAssertEqual(read.components(separatedBy: name).count - 1, 1, "\(detailed ? "detailed" : "minimal") card:\n\(text)")
+            XCTAssertFalse(read.contains("APEX"), "the old codename is on the card:\n\(text)")
+        }
+    }
+
+    /// A German card is German from its top line to its footer, the dates included. The German and Japanese cards are
+    /// kept as pictures, to look at their longer and wider words beside the photo dates.
+    func testACardForSomeoneWhoReadsGermanIsInGerman() throws {
+        let language = LanguageState.shared
+        let previous = language.language
+        defer { language.language = previous }
+        let photo = ProgressPhoto(
+            id: UUID(), userID: UUID(), localDate: "2026-05-04", capturedAt: "2026-05-04T11:12:00Z", pose: "back",
+            storagePath: "a", thumbnailPath: "b", width: 3, height: 4, aspectRatio: 0.75, cropX: 0.5, cropY: 0.5,
+            cropScale: 1, referencePhotoID: nil, weightKG: nil, note: "", clientIdempotencyKey: "german-card")
+        var journey = ProgressPhotoEngine.Journey(movedKG: 212_400, distanceKM: 86.2, sets: 1_240, reps: 9_870, waterML: 310_000)
+        journey.gains = ["split": .init(name: "Bulgarian split squat", kg: 12.5), "bench": .init(name: "Bench press", kg: 7.5)]
+        for reader in [AppLanguage.german, .japanese] {
+            language.language = reader
+            var card = input(detailed: true)
+            card.beforeMoment = ProgressPhotoEngine.moment(photo, language: reader)
+            card.afterMoment = card.beforeMoment
+            card.beforePose = ProgressPhotoEngine.poseName(photo.pose, language: language).uppercased(with: reader.locale)
+            card.afterPose = card.beforePose
+            card.figures = journey.figures(.init(), language: language, days: 74)
+            let image = ProgressPosterRenderer.render(card)
+            try image.pngData()?.write(to: URL(fileURLWithPath: "/tmp/apex-poster-\(reader.rawValue).png"))
+            guard reader == .german else { continue }
+            let text = try words(on: image)
+            let read = text.uppercased()
+            for german in ["VORHER", "NACHHER", "FORTSCHRITT", "RÜCKEN", "KÖRPERGEWICHT", "GERÄT", "MAI"] {
+                XCTAssertTrue(read.contains(german), "\(german) is not on the German card:\n\(text)")
+            }
+            for english in ["BEFORE", "AFTER", "PROGRESS", "BACK", "BODY WEIGHT", "CREATED", "MAY", " AT "] {
+                XCTAssertFalse(read.contains(english), "\(english) is on the German card:\n\(text)")
+            }
+        }
     }
 
     /// Minimal must not leak the stats it exists to withhold.

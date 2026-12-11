@@ -373,11 +373,9 @@
 "%.2f / %.2f L" = "%.2f / %.2f L";
 "%.2f km" = "%.2f km";
 "%.2f km · %@" = "%.2f km · %@";
-"%@  %d" = "%@  %d";
 "%@ · %@" = "%@ · %@";
 "%@ · %d kcal" = "%@ · %d kcal";
 "%@ %@" = "%@ %@";
-"%@ %d" = "%@ %d";
 "%@%d m" = "%@%d m";
 "%d" = "%d";
 "%d %@" = "%d %@";
@@ -639,7 +637,6 @@
 "Install" = "Installieren";
 "Install the plan" = "Plan übernehmen";
 "Import GPX" = "GPX importieren";
-"Include stats" = "Werte einblenden";
 "Include recorded heart rate" = "Aufgezeichnete Herzfrequenz einblenden";
 "Jump to today" = "Zu heute springen";
 "Keep" = "Behalten";
@@ -942,7 +939,6 @@
 "Portions adapt to your activity and goal selection." = "Die Portionen richten sich nach Aktivität und Ziel.";
 "Precise mode · computed from your day" = "Präziser Modus · aus deinem Tag berechnet";
 "Predefined meal lists you can hand to clients" = "Vorgefertigte Mahlzeitenlisten für Klienten";
-"Overlay compact performance bars on comparison photos" = "Kompakte Leistungsbalken über Vergleichsfotos legen";
 "Totals on photos" = "Summen auf den Fotos";
 "Weight lifted, distance, sets, reps, water and strength gained up to each photo" = "Gehobenes Gewicht, Strecke, Sätze, Wiederholungen, Wasser und Kraftzuwachs bis zu jedem Foto";
 "Tap a photo to open it. Tick two to compare." = "Tippe auf ein Foto, um es zu öffnen. Hake zwei an, um sie zu vergleichen.";
@@ -1177,7 +1173,6 @@
 "High-performance phase. Protect consistency and durability" = "Hochleistungsphase. Beständigkeit und Belastbarkeit schützen";
 "Performance system online" = "Leistungssystem aktiv";
 "Select all that apply, or continue with none selected." = "Alles Zutreffende wählen oder ohne Auswahl fortfahren.";
-"Select any two checkpoints to compare them." = "Zwei beliebige Aufnahmen zum Vergleich wählen.";
 "Six visible signals. No hidden mystery score." = "Sechs sichtbare Signale. Kein versteckter Geheimwert.";
 "Shoes, clothing, route, transport and start details checked." = "Schuhe, Kleidung, Route, Anreise und Startdetails geprüft.";
 "Stay inside the purpose of the run and finish with control." = "Beim Zweck des Laufs bleiben und kontrolliert beenden.";
@@ -1533,7 +1528,7 @@
 "FITR MAX PERFORMANCE DEBRIEF" = "FITR MAX LEISTUNGSBERICHT";
 "FITR MAX WORKOUT STUDIO" = "FITR MAX WORKOUT STUDIO";
 "FITR MAX ORBIT · RUN INTELLIGENCE" = "FITR MAX ORBIT · LAUFINTELLIGENZ";
-"FITR MAX • PRIVATE PROGRESS" = "FITR MAX • PRIVATER FORTSCHRITT";
+"PRIVATE PROGRESS" = "PRIVATER FORTSCHRITT";
 "NATIVE MAPKIT" = "NATIVES MAPKIT";
 "NUTRITION PER 100 %@" = "NÄHRWERTE PRO 100 %@";
 "FITR MAX users maintaining strength" = "FITR MAX-Nutzende, die ihre Kraft halten";
@@ -1904,7 +1899,6 @@
 "<trkpt lat=\\\" \\\" lon=\\\" \\\"> </trkpt>" = "<trkpt lat=\\\" \\\" lon=\\\" \\\"> </trkpt>";
 
 /* Translation coverage closure 141-175 · 2026-08-27 */
-"A P E X" = "A P E X";
 "A bodyweight plan will be built. Nothing is being assumed." = "Ein Plan mit Körpergewicht wird erstellt. Es wird nichts vorausgesetzt.";
 "A controlled surplus to support training progression." = "Ein kontrollierter Überschuss zur Unterstützung des Trainingsfortschritts.";
 "A credible recent base may enter marathon-specific training. A newer or returning runner receives Foundation first. A timeline that is too close is explained instead of compressed." = "Wer eine belastbare aktuelle Basis hat, kann ins marathonspezifische Training einsteigen. Neue oder wiedereinsteigende Läufer starten zuerst mit der Basisphase. Ist der Zeitrahmen zu knapp, erklären wir das, statt den Plan zu stauchen.";
@@ -1975,7 +1969,7 @@
 "Average workout-to-meal-finish gap: " = "Durchschnittlicher Abstand vom Training bis zum Ende der Mahlzeit: ";
 "Avocado, raw" = "Avocado, roh";
 "Avoid on high-volume weeks if pace, mood, or recovery deteriorates." = "In umfangreichen Wochen meiden, wenn Tempo, Stimmung oder Erholung nachlassen.";
-"BODY WEIGHT    →   KG  (   KG)" = "KÖRPERGEWICHT    →   KG  (   KG)";
+"BODY WEIGHT" = "KÖRPERGEWICHT";
 
 /* Translation coverage closure 211-245 · 2026-08-27 */
 "BRouter and OpenStreetMap" = "BRouter und OpenStreetMap";
