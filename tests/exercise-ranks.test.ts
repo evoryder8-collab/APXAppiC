@@ -104,3 +104,31 @@ test('practice suggestions use 28 calendar days, count each area once a day and 
       '../ios/APEXNative/APEX/Resources/GuidedArtwork/' + row.id + suffix + '.webp', import.meta.url))))
   }
 })
+
+test('the owner’s profile selects every cutoff for both the rank ladder and promotions', () => {
+  const men = [[10, 20, 30, 40, 50, 70, 90], [3, 6, 10, 15, 20, 25, 30]]
+  const women = [[1, 5, 10, 20, 30, 40, 50], [1, 3, 5, 8, 12, 16, 20]]
+  for (const sex of ['male', 'female'] as const) {
+    const targets = sex === 'male' ? men : women
+    for (const [index, id] of ['push_up', 'pull_up'].entries()) {
+      for (const [i, goal] of targets[index].entries()) {
+        const logs = [set('a', id, goal - 1), set('b', id, goal)]
+        const data = { ...history(logs, [session('a'), session('b','2026-12-02')]), profile: { user_id:user, sex } }
+        const row = exerciseRanks(user, data)[index]
+        assert.deepEqual(row.track.goals, targets[index])
+        assert.equal(row.tier, i + 1)
+        assert.equal(row.earnedOn[i], '2026-12-02')
+        assert.deepEqual(ranksRaisedBy('b', user, data), [row])
+        logs[1].reps = goal - 1
+        assert.equal(exerciseRanks(user, data)[index].tier, i)
+        assert.deepEqual(ranksRaisedBy('b', user, data), [])
+      }
+    }
+    const profile = { user_id:user, sex }
+    const band = exerciseRanks(user, {...history([set('a','band_pull_apart',50)]), profile})[2]
+    assert.deepEqual(band.track.goals,[1,3,7,14,30,60,100])
+    assert.equal(band.value,1)
+  }
+  const mismatch = { ...history([set('a','push_up',50)]), profile: {user_id:'other', sex:'male' as const} }
+  assert.deepEqual(exerciseRanks(user,mismatch)[0].track.goals, women[0])
+})

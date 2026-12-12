@@ -791,7 +791,7 @@ final class AppSession {
         let today = Date.now
         if let cached = rankCache, cached.owner == ownerID, cached.revision == dashboardMutationRevision,
            cached.day == today.apexDateKey { return cached.summary }
-        let summary = ExerciseRanks.summary(ownerID: ownerID, sessions: snapshot.workoutSessions, logs: snapshot.workoutLogs, today: today)
+        let summary = ExerciseRanks.summary(ownerID: ownerID, data: snapshot, today: today)
         rankCache = (ownerID, dashboardMutationRevision, today.apexDateKey, summary)
         return summary
     }

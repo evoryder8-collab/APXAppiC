@@ -3,11 +3,13 @@
   "tracks": [
     {
       "id": "push_up", "name": "Push-Ups", "days": false, "goals": [1, 5, 10, 20, 30, 40, 50],
+      "maleGoals": [10, 20, 30, 40, 50, 70, 90],
       "movements": ["push_up", "weighted_push_up", "diamond_push_up", "close_grip_push_up", "feet_elevated_push_up", "decline_push_up_high_feet", "wide_grip_push_up"],
       "aliases": ["Strict Push-Up", "Strict Bodyweight Push-Up", "Backpack Push-Up", "Weighted Backpack Push-Up", "Weighted or Feet-Elevated Push-Up", "Weighted/Feet-Elevated Push-Up", "Diamond or Close-Grip Push-Up", "Close-Grip or Feet-Elevated Push-Up", "Decline Push-Up", "Strict Push-Up Max Test", "Weighted Push-Up Back-Off", "Weighted Pushups (handles, backpack)"]
     },
     {
       "id": "pull_up", "name": "Pull-Ups", "days": false, "goals": [1, 3, 5, 8, 12, 16, 20],
+      "maleGoals": [3, 6, 10, 15, 20, 25, 30],
       "movements": ["pull_up", "mixed_grip_pull_up", "weighted_pull_up", "chest_to_bar_pull_up_strict"],
       "aliases": ["Strict Pull-Up", "Pull-Ups (different grip than Wed)", "Bodyweight Pull-Up"]
     },

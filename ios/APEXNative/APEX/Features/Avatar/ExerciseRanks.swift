@@ -6,7 +6,8 @@ enum ExerciseRanks {
     struct Track: Decodable {
         let id, name: String
         let days: Bool
-        let goals: [Int]
+        var goals: [Int]
+        let maleGoals: [Int]?
         let movements, aliases: [String]
     }
 
@@ -45,7 +46,10 @@ enum ExerciseRanks {
         guard let url = Bundle.main.url(forResource: "exercise-ranks", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let rules = try? JSONDecoder().decode(Rules.self, from: data),
-              rules.tracks.allSatisfy({ $0.goals.count == rules.rankNames.count }) else {
+              rules.tracks.allSatisfy({ track in
+                  track.goals.count == rules.rankNames.count &&
+                      (track.maleGoals ?? track.goals).count == rules.rankNames.count
+              }) else {
             assertionFailure()
             return Rules(rankNames: [], tracks: [], qualities: [])
         }
@@ -85,26 +89,26 @@ enum ExerciseRanks {
         return result
     }()
 
-    static func summary(ownerID: UUID, sessions: [WorkoutSession], logs: [WorkoutLog], today: Date = .now) -> Summary {
-        let finished = StrengthProgress.finishedWorkouts(of: ownerID, in: sessions)
+    static func summary(ownerID: UUID, data: DashboardData, today: Date = .now) -> Summary {
+        let finished = StrengthProgress.finishedWorkouts(of: ownerID, in: data.workoutSessions)
         let first = Calendar.current.date(byAdding: .day, value: -27, to: today) ?? today
-        return evaluate(ownerID, finished, logs, window: first.apexDateKey...today.apexDateKey)
+        return evaluate(ownerID, finished, data, window: first.apexDateKey...today.apexDateKey)
     }
 
-    static func raised(by id: UUID, ownerID: UUID, sessions: [WorkoutSession], logs: [WorkoutLog]) -> [Standing] {
-        let finished = StrengthProgress.finishedWorkouts(of: ownerID, in: sessions)
+    static func raised(by id: UUID, ownerID: UUID, data: DashboardData) -> [Standing] {
+        let finished = StrengthProgress.finishedWorkouts(of: ownerID, in: data.workoutSessions)
         guard finished.contains(where: { $0.id == id }) else { return [] }
-        let before = evaluate(ownerID, finished.filter { $0.id != id }, logs).ranks
-        let after = evaluate(ownerID, finished, logs).ranks
+        let before = evaluate(ownerID, finished.filter { $0.id != id }, data).ranks
+        let after = evaluate(ownerID, finished, data).ranks
         return zip(before, after).compactMap { $1.tier > $0.tier ? $1 : nil }
     }
 
-    private static func evaluate(_ owner: UUID, _ finished: [WorkoutSession], _ logs: [WorkoutLog],
+    private static func evaluate(_ owner: UUID, _ finished: [WorkoutSession], _ data: DashboardData,
                                  window: ClosedRange<String>? = nil) -> Summary {
         let dates = Dictionary(finished.map { ($0.id, $0.date) }, uniquingKeysWith: { first, _ in first })
         var best = rules.tracks.map { _ in [String: Int]() }
         var days = rules.qualities.map { _ in Set<String>() }
-        for log in logs where log.userID == owner && !log.skipped {
+        for log in data.workoutLogs where log.userID == owner && !log.skipped {
             guard let date = dates[log.sessionID], !date.isEmpty else { continue }
             let saved = log.movementID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let id = saved.isEmpty ? names[key(log.exerciseName)] ?? "" : saved
@@ -120,7 +124,10 @@ enum ExerciseRanks {
                   }) else { continue }
             best[index][date] = max(best[index][date] ?? 0, reps)
         }
-        let ranks = rules.tracks.enumerated().map { index, track in
+        let useMaleGoals = data.profile?.userID == owner && data.profile?.sex == "male"
+        let ranks = rules.tracks.enumerated().map { index, rule in
+            var track = rule
+            if useMaleGoals, let goals = rule.maleGoals { track.goals = goals }
             var row = Standing(track: track)
             for date in best[index].keys.sorted() {
                 row.value = track.days ? row.value + 1 : max(row.value, best[index][date] ?? 0)

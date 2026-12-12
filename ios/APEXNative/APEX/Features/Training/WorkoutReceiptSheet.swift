@@ -68,8 +68,7 @@ struct WorkoutReceiptSheet: View {
 
     private var newRanks: [ExerciseRanks.Standing] {
         guard justFinished, session.portalDestinationIsAllowed(.avatar), let receipt = ownedReceipt else { return [] }
-        return ExerciseRanks.raised(by: receipt.id, ownerID: receipt.userID, sessions: session.data.workoutSessions,
-                                    logs: session.data.workoutLogs)
+        return ExerciseRanks.raised(by: receipt.id, ownerID: receipt.userID, data: session.data)
     }
 
     private var insights: [StrengthProgress.SessionInsight] {

@@ -1,9 +1,11 @@
 import rules from '../../ios/APEXNative/APEX/Resources/exercise-ranks.json' with { type: 'json' }
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog.ts'
 import { finishedWorkouts } from './strengthProgress.ts'
-import type { AppData, WorkoutLog, WorkoutSession } from './types'
+import type { AppData, Profile, WorkoutLog, WorkoutSession } from './types'
 
-type Receipts = Pick<AppData, 'workout_sessions' | 'workout_logs'>
+type Receipts = Pick<AppData, 'workout_sessions' | 'workout_logs'> & {
+  profile?: Pick<Profile, 'user_id' | 'sex'> | null
+}
 type Owner = string | null | undefined
 export const rankNames = rules.rankNames
 export interface ExerciseRank {
@@ -35,10 +37,10 @@ function movement(log: WorkoutLog) {
   return log.movement_id?.trim() || names.get(key(log.exercise_name)) || ''
 }
 
-function standings(owner: Owner, finished: WorkoutSession[], logs: WorkoutLog[]): ExerciseRank[] {
+function standings(owner: Owner, finished: WorkoutSession[], data: Receipts): ExerciseRank[] {
   const dates = new Map(finished.map(s => [s.id, s.date]))
   const best = rules.tracks.map(() => new Map<string, number>())
-  for (const log of logs) {
+  for (const log of data.workout_logs) {
     if (log.user_id !== owner || log.skipped || !log.reps || log.reps < 1 || (log.weight_kg ?? 0) < 0) continue
     const day = dates.get(log.session_id)
     if (!day) continue
@@ -46,7 +48,9 @@ function standings(owner: Owner, finished: WorkoutSession[], logs: WorkoutLog[])
     if (index == null || /\b(assisted|assistance|negative|incline|knees?|scapular|eccentric)\b/i.test(log.exercise_name)) continue
     best[index].set(day, Math.max(log.reps, best[index].get(day) ?? 0))
   }
-  return rules.tracks.map((track, index) => {
+  const useMaleGoals = data.profile?.user_id === owner && data.profile?.sex === 'male'
+  return rules.tracks.map((rule, index) => {
+    const track = useMaleGoals && rule.maleGoals ? { ...rule, goals: rule.maleGoals } : rule
     let value = 0
     const earnedOn: string[] = []
     for (const day of [...best[index].keys()].sort()) {
@@ -58,14 +62,14 @@ function standings(owner: Owner, finished: WorkoutSession[], logs: WorkoutLog[])
 }
 
 export function exerciseRanks(owner: Owner, data: Receipts) {
-  return standings(owner, owner ? finishedWorkouts(owner, data.workout_sessions) : [], data.workout_logs)
+  return standings(owner, owner ? finishedWorkouts(owner, data.workout_sessions) : [], data)
 }
 
 export function ranksRaisedBy(id: string, owner: Owner, data: Receipts) {
   const finished = finishedWorkouts(owner, data.workout_sessions)
   if (!owner || !finished.some(s => s.id === id)) return []
-  const before = standings(owner, finished.filter(s => s.id !== id), data.workout_logs)
-  return standings(owner, finished, data.workout_logs).filter((row, i) => row.tier > before[i].tier)
+  const before = standings(owner, finished.filter(s => s.id !== id), data)
+  return standings(owner, finished, data).filter((row, i) => row.tier > before[i].tier)
 }
 
 // One primary area per exercise. Specific skills take precedence over the

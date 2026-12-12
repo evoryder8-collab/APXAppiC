@@ -1820,17 +1820,20 @@ final class SkillMedalTests: XCTestCase {
                     drill("diamond_push_up", in: second, reps: 19), drill("feet_elevated_push_up", in: third, reps: 20),
                     drill("band_pull_apart", in: first, reps: 10)] + sessions.map { drill("band_pull_apart", in: $0, reps: 10) }
         let today = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-28T12:00:00Z"))
-        let report = ExerciseRanks.summary(ownerID: owner, sessions: sessions, logs: logs, today: today)
+        var data = DashboardData.empty
+        data.workoutSessions = sessions
+        data.workoutLogs = logs
+        let report = ExerciseRanks.summary(ownerID: owner, data: data, today: today)
         XCTAssertEqual(report.ranks.map(\.value), [20, 5, 3])
         XCTAssertEqual(report.ranks.map(\.tier), [4, 3, 2])
         XCTAssertEqual(report.ranks.first?.earnedOn, [first.date, first.date, first.date, third.date])
         XCTAssertEqual(report.mix.count, 10)
         XCTAssertEqual(report.mix.first?.id, "cat_cow")
         XCTAssertEqual(report.mix.first { $0.area.name == "Strength" }?.days, 3)
-        XCTAssertEqual(ExerciseRanks.raised(by: third.id, ownerID: owner, sessions: sessions, logs: logs).map(\.id),
+        XCTAssertEqual(ExerciseRanks.raised(by: third.id, ownerID: owner, data: data).map(\.id),
                        ["push_up", "band_pull_apart"])
-        XCTAssertTrue(ExerciseRanks.raised(by: replay.id, ownerID: owner, sessions: sessions, logs: logs).isEmpty)
-        XCTAssertEqual(ExerciseRanks.summary(ownerID: UUID(), sessions: sessions, logs: logs).ranks.map(\.tier), [0,0,0])
+        XCTAssertTrue(ExerciseRanks.raised(by: replay.id, ownerID: owner, data: data).isEmpty)
+        XCTAssertEqual(ExerciseRanks.summary(ownerID: UUID(), data: data).ranks.map(\.tier), [0,0,0])
         for id in report.mix.map(\.id) + report.ranks.map(\.id) + ["feet_elevated_push_up","diamond_push_up"] {
             XCTAssertNotNil(GuidedArtwork.challengePose(id), id)
         }
@@ -1839,6 +1842,34 @@ final class SkillMedalTests: XCTestCase {
             XCTAssertEqual(row.track.goals.count, 7)
             XCTAssertEqual(GuidedArtwork.reference(row.id).motionFrames()?.count, 8)
         }
+    }
+
+    func testRankThresholdsUseOnlyTheWorkoutOwnersProfile() throws {
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        let first = workout("2026-12-01"), next = workout("2026-12-02")
+        data.workoutSessions = [first, next]
+        let men = [[10, 20, 30, 40, 50, 70, 90], [3, 6, 10, 15, 20, 25, 30]]
+        let women = [[1, 5, 10, 20, 30, 40, 50], [1, 3, 5, 8, 12, 16, 20]]
+        for (sex, targets) in [("male", men), ("female", women)] {
+            data.profile?.sex = sex
+            for (index, id) in ["push_up", "pull_up"].enumerated() {
+                for (tier, goal) in targets[index].enumerated() {
+                    data.workoutLogs = [drill(id, in: first, reps: goal - 1), drill(id, in: next, reps: goal)]
+                    let rows = ExerciseRanks.summary(ownerID: owner, data: data).ranks
+                    let row = try XCTUnwrap(rows.first { $0.id == id })
+                    XCTAssertEqual(row.track.goals, targets[index])
+                    XCTAssertEqual(row.tier, tier + 1)
+                    XCTAssertEqual(row.earnedOn.last, next.date)
+                    XCTAssertEqual(rows.last?.track.goals, [1, 3, 7, 14, 30, 60, 100])
+                    let newRanks = ExerciseRanks.raised(by: next.id, ownerID: owner, data: data)
+                    XCTAssertEqual(newRanks.map(\.tier), [tier + 1])
+                    data.workoutLogs[1].reps = goal - 1
+                    XCTAssertTrue(ExerciseRanks.raised(by: next.id, ownerID: owner, data: data).isEmpty)
+                }
+            }
+        }
+        data.profile = APEXDebugFixture.dashboard(userID: UUID()).profile
+        XCTAssertEqual(ExerciseRanks.summary(ownerID: owner, data: data).ranks.first?.track.goals, women[0])
     }
 
     private func table(_ movementID: String) throws -> SkillMedals.Drill {

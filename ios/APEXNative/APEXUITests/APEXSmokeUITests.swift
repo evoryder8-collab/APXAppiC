@@ -2027,6 +2027,7 @@ final class APEXSmokeUITests: XCTestCase {
         tapClearOfDock(open)
         let feet = app.buttons["ranks.feet_elevated_push_up"]
         XCTAssertTrue(feet.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Next rank · Apprentice"].exists)
         feet.tap()
         let play = app.buttons["medals.demo.toggle"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
@@ -2213,10 +2214,8 @@ final class APEXSmokeUITests: XCTestCase {
         let done = app.buttons["workout-receipt-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 8))
         let rank = app.descendants(matching: .any)["workout-rank.push_up"]
-        XCTAssertTrue(rank.waitForExistence(timeout: 5))
-        XCTAssertTrue(rank.label.contains("Apprentice"))
-        XCTAssertTrue(rank.label.contains("8 reps"))
-        capture("rank-receipt")
+        // Eight push-ups fall below the men's ten-rep Rookie threshold.
+        XCTAssertFalse(rank.exists)
         capture("completed-draft-repaired-and-saved")
         done.tap()
     }
