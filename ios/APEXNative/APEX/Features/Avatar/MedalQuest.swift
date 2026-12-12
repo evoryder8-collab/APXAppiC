@@ -70,7 +70,7 @@ enum MedalQuest {
         struct Entry: Sendable {
             enum Prize: Sendable {
                 case medals(String, [SkillMedals.Level])
-                case ranks([String])
+                case ranks([String], reps: Int, practiceDays: Int?)
                 case trophy
             }
             let date: String
@@ -98,10 +98,12 @@ enum MedalQuest {
                 }
             }
             for rank in ranks {
-                for day in Set(rank.earnedOn) where dates.contains(day) {
+                for (index, day) in rank.practiceDates.enumerated() where dates.contains(day) && rank.earnedOn.contains(day) {
+                    guard let reps = rank.bestRepsByDay[day] else { continue }
                     let tiers = rank.earnedOn.indices.filter { rank.earnedOn[$0] == day }.map { ExerciseRanks.rankNames[$0] }
                     promotions += tiers.count
-                    rows.append(Entry(date: day, names: [rank.track.name], prize: .ranks(tiers)))
+                    rows.append(Entry(date: day, names: [rank.track.name],
+                                      prize: .ranks(tiers, reps: reps, practiceDays: rank.track.days ? index + 1 : nil)))
                 }
             }
             for trophy in MedalQuest.history(skills, ranks, today: end).trophies where dates.contains(trophy.id) {

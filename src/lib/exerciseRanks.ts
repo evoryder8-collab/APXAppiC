@@ -14,6 +14,7 @@ export interface ExerciseRank {
   value: number
   earnedOn: string[]
   practiceDates: string[]
+  bestRepsByDay: ReadonlyMap<string, number>
   previousTier?: number
 }
 export interface PracticeArea { id: string; name: string; days: number }
@@ -60,7 +61,7 @@ function standings(owner: Owner, finished: WorkoutSession[], data: Receipts): Ex
       value = track.days ? value + 1 : Math.max(value, best[index].get(day)!)
       while (earnedOn.length < track.goals.length && value >= track.goals[earnedOn.length]) earnedOn.push(day)
     }
-    return { track, value, practiceDates, earnedOn, tier: earnedOn.length }
+    return { track, value, practiceDates, bestRepsByDay: best[index], earnedOn, tier: earnedOn.length }
   })
 }
 

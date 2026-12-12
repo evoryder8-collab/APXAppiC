@@ -3628,3 +3628,11 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Account and period checks.** An all-time export previously missed nutrition before the earliest workout or score. NutritionReport and AvatarReport now include food, drinks, creatine and recorded recovery in the start-date check. Score pages count days the Avatar engine actually recorded a rule. FitnessBrainService and computeEngine ignore settings belonging to another profile. The web assessment had counted a replayed receipt as two completed workouts. It now uses the same replay check as the report.
 
 **Verification.** Synthetic iOS exports with the same history yielded eight A4 pages with awards and seven without. Checked the rendered medal, rank and trophy icons, weight and rep charts, and score page. The simulator passed 1,476 XCTest cases, 10 Swift Testing cases and the export flow through Save to Files. All 1,267 web tests and the production build passed. Test sessions intended to represent different dates now have distinct start times. The same-start replay test keeps that duplicate intentionally.
+
+## 2026-12-12 — FITR MAX 1.0.1 (454) · Rank results and cover photo
+
+**Reproduce.** Export with awards after a multi-rank set or after reaching a band practice milestone. Earlier reports showed only the rank names. On the cover an inset square photograph sat inside a rounded glass tile.
+
+**Repair.** ExerciseRanks retains the best eligible set on each practice day. MedalQuest and both report renderers display that set on each promotion date, including the cumulative day count for band awards. Later records and multiple sets cannot rewrite the result. The cover draws each square object photograph to a single rounded edge.
+
+**Verified.** Checked the rendered A4 cover and the awards page. Tested multiple ranks, two sets in a day, future results, a band milestone across a date range and awards off. The 133 square artworks passed decoding checks. All 1,476 XCTest cases, 10 Swift Testing cases, Save to Files UI test, 1,267 web tests and web production build passed.

@@ -20,7 +20,7 @@ export function reportAwards(data: AppData, range: AvatarReportRange) {
   const skills = medalStandings(owner, data)
   const ranks = exerciseRanks(owner, data)
   const inRange = (day: string) => day >= range.from && day <= range.to
-  const rows: {day: string; title: string; detail: string[]; kind: 'rank' | 'medal' | 'trophy'}[] = []
+  const rows: {day: string; title: string; detail: string[]; kind: 'rank' | 'medal' | 'trophy'; reps?: number; practiceDays?: number}[] = []
   let medals = 0, promotions = 0
   // Keep pre-period unlocks in the ladder. Only their first-earned dates select rows.
   for (const item of [...skills, ...ranks]) {
@@ -28,7 +28,8 @@ export function reportAwards(data: AppData, range: AvatarReportRange) {
       const tiers = item.earnedOn.flatMap((date, index) => date === day ? [index] : [])
       if ('track' in item) {
         promotions += tiers.length
-        rows.push({day, title:item.track.name, detail:tiers.map(i => rankNames[i]), kind:'rank'})
+        rows.push({day, title:item.track.name, detail:tiers.map(i => rankNames[i]), kind:'rank',
+          reps:item.bestRepsByDay.get(day), practiceDays:item.track.days ? item.practiceDates.indexOf(day) + 1 : undefined})
       } else {
         medals += tiers.length
         rows.push({day, title:item.drill.name, detail:tiers.map(i => MEDAL_LEVEL_NAMES[(i + 1) as MedalLevel]), kind:'medal'})
@@ -479,8 +480,9 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
   const awardPanel = awards?.rows.length ? `<section class="honours"><h2>${t('Awards & quests')}</h2>
     <div class="honour-totals">${[['Medals',awards.medals], ['New ranks',awards.promotions], ['Weekly trophies',awards.trophies]]
       .map(([label,count]) => `<div><strong>${fmt.format(Number(count))}</strong>${t(String(label))}</div>`).join('')}</div>
-    ${awards.rows.map(row => `<article class="${row.kind}"><time>${stamp(row.day)}</time><b>${t(row.title)}</b>
-      <div>${row.detail.map(t).join(row.kind === 'rank' ? ' → ' : ' · ')}</div></article>`).join('')}</section>` : ''
+    ${awards.rows.map(row => `<article class="${row.kind}"><div class="award-result">${row.reps ? `<strong>${repCount(row.reps)}</strong>` : ''}<time>${stamp(row.day)}</time></div>
+      <div><b>${t(row.title)}</b><div>${row.detail.map(t).join(row.kind === 'rank' ? ' → ' : ' · ')}${row.practiceDays
+        ? ' · ' + (row.practiceDays === 1 ? t('1 day') : formatCopy(t('%d days'), row.practiceDays)) : ''}</div></div></article>`).join('')}</section>` : ''
   const profileStart = training.from
   const profileDetails = training.workouts ? [
     t('Classified workouts') + ' ' + fmt.format(training.workouts),
@@ -492,7 +494,7 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
 *{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#271942;font:16px/1.5 system-ui,sans-serif}main{max-width:920px;margin:auto;padding:clamp(16px,4vw,52px)}h1{font-size:clamp(32px,7vw,64px);line-height:1.05;margin:.25em 0}h2{margin:1.6em 0 .45em}h3,p{margin:.25em 0}p,.ends,small{color:#584d69}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}article,table{background:white;border:1px solid #ded8e9;border-radius:16px}article{padding:18px;break-inside:avoid}h1,h2,h3,th,p{overflow-wrap:anywhere}.work .family{background:#f8f5fd;font-weight:650}.work .variant th{padding-inline-start:26px;font-weight:400}.work .variant{color:#584d69;font-size:.88em}.work td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.work td:nth-child(4){white-space:normal;overflow-wrap:anywhere}.work th:not(:first-child){text-align:right}.work-note{margin-top:.65em;font-size:.85em}@media screen and (max-width:600px){.work,.work tbody{display:block}.work thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.work tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:9px 12px;gap:6px}.work tr>th{grid-column:1/-1}.work th,.work td,.work .variant th{padding:0;border:0;text-align:left}.work td:before{display:block;content:attr(data-label);color:#62576b;font-size:.74em;font-weight:400;white-space:normal}.work .variant{padding-inline-start:24px;border-top:1px solid #eee9f3}.work .family{border-top:1px solid #ded8e9}}.score{font-size:1.7em}.score small{font-size:.5em}svg{display:block;width:100%;margin-top:14px}.ends{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:.78em;font-variant-numeric:tabular-nums}.lifts article{border-left:5px solid #ab82dc;margin-bottom:10px}.lifts svg{max-height:130px}table{border-spacing:0;width:100%;margin-top:.75em}td,th{padding:8px 14px;border-bottom:1px solid #eee9f3;text-align:left}td:last-child,th:last-child{text-align:right}thead{background:#f7efca}tr{break-inside:avoid}@page{margin:14mm}@media print{body{background:white;font-size:11pt}main{padding:0}.grid{display:block;columns:2}.grid article{margin-bottom:10px}.lifts>p,h2,h3{break-after:avoid}*{print-color-adjust:exact}}
 .totals{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}.totals article{padding:12px 16px}.totals h3{margin:0;font-size:1em}.totals .score{font-size:1.5em}
 .volume-panel{background:#eef6f1;border-color:#d1e4da;color:#145442;margin-bottom:12px}.volume-panel h3{margin:0}.volume-panel>.score{display:block;font-size:clamp(2.25em,6vw,3em);line-height:1.1;overflow-wrap:anywhere}
-.comparison{display:flex;align-items:flex-start;gap:clamp(12px,3vw,26px);margin-top:10px}.comparison h4{margin:0;font-size:1.2em;overflow-wrap:anywhere}.comparison a{color:inherit;text-decoration:none}.comparison .fact{font-size:.9em}.comparison .hero{font-weight:650;color:#3e3566;margin-top:.55em}.award-art{width:clamp(88px,28%,150px);height:auto;flex:none}.profile-details{font-size:.86em;margin:16px 0}.totals-section{break-inside:avoid}
+.comparison{display:flex;align-items:flex-start;gap:clamp(12px,3vw,26px);margin-top:10px}.comparison h4{margin:0;font-size:1.2em;overflow-wrap:anywhere}.comparison a{color:inherit;text-decoration:none}.comparison .fact{font-size:.9em}.comparison .hero{font-weight:650;color:#3e3566;margin-top:.55em}.award-art{width:clamp(88px,28%,150px);aspect-ratio:1;object-fit:cover;border-radius:15.52%;flex:none}.profile-details{font-size:.86em;margin:16px 0}.totals-section{break-inside:avoid}
 .profile{background:linear-gradient(115deg,#f1eafa,#e2d7f7);border-left:6px solid #7442be;border-radius:0 18px 18px 0;padding:clamp(18px,4vw,32px);break-inside:avoid}
 .profile h1{color:#41246b;font-size:clamp(32px,6.8vw,58px);margin:.16em 0 .25em}
 .report-range{margin:0 0 8px;font-weight:600}.profile .period{font-size:.82em;font-weight:700;color:#563280}
@@ -508,7 +510,7 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
 .personal-record h4{margin:0;font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.1;letter-spacing:.025em;text-transform:uppercase}.personal-record p,.personal-record dt{color:#35584e}
 .personal-record dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));border-color:#c7dfd4;margin:12px 0 0;padding:10px 0 0;gap:10px}
 .personal-record dl div{display:block}.personal-record dt{font-size:.9em}.personal-record dd{color:#145442;font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.15}.single-record{margin-top:12px}
-.honour-totals{display:grid;grid-template-columns:repeat(3,1fr);border-radius:20px;background:linear-gradient(110deg,#05211c,#075c53,#18284d);color:white;padding:20px;text-align:center;gap:8px;break-inside:avoid;print-color-adjust:exact}.honour-totals strong{display:block;font-size:2.2em}.honours article{margin-top:10px;break-inside:avoid;background:white;border-left:5px solid #09816c}.honours .trophy{background:#fff4da;border-color:#c78000}.honours .rank{background:#f1eeff;border-color:#7154cb}.honours time{float:right;font-size:.9em}
+.honour-totals{display:grid;grid-template-columns:repeat(3,1fr);border-radius:20px;background:linear-gradient(110deg,#05211c,#075c53,#18284d);color:white;padding:20px;text-align:center;gap:8px;break-inside:avoid;print-color-adjust:exact}.honour-totals strong{display:block;font-size:2.2em}.honours article{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;break-inside:avoid;background:white;border-left:5px solid #09816c}.honours .trophy{background:#fff4da;border-color:#c78000}.honours .rank{background:#f1eeff;border-color:#7154cb}.award-result{order:1;text-align:right;white-space:nowrap}.award-result strong{display:block;font-size:1.5em;color:#5140b8}.honours time{font-size:.9em}
 @media print{.award-art{width:27mm}.leg-stage img{height:24mm}}
 @media screen and (max-width:600px){svg text{font-size:17px}.profile p:not(.period){font-size:.9em}.lifts article{padding:14px}.ends{gap:2px 10px}}
 @media print{.profile{padding:14px 20px}.profile h1{font-size:29pt}.totals{display:flex;columns:auto;align-items:flex-start}.totals article{flex:1;min-width:0}}

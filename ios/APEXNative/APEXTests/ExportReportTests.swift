@@ -308,7 +308,7 @@ final class ExportReportTests: XCTestCase {
                 let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil), object.artwork)
                 let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil), object.artwork)
                 XCTAssertGreaterThan(image.width, 1, object.artwork)
-                XCTAssertGreaterThan(image.height, 1, object.artwork)
+                XCTAssertEqual(image.height, image.width, "Cover artwork fills a square tile: \(object.artwork)")
             }
         }
     }
@@ -1002,7 +1002,8 @@ final class ExportReportTests: XCTestCase {
         fixture.workoutLogs = [
             hold(first, 15), hold(second, 35), hold(third, 63), hold(future, 90),
             set(first, "Push-Up", 0, 10, movement: "push_up"),
-            set(third, "Push-Up", 0, 30, movement: "push_up"),
+            set(third, "Push-Up", 0, 31, movement: "push_up"),
+            set(third, "Push-Up", 0, 34, movement: "push_up"),
             set(third, "Pull-Up", 0, 6, movement: "pull_up"),
             set(future, "Push-Up", 0, 90, movement: "push_up"),
             set(first, "Bench Press", 40, 8), set(third, "Bench Press", 40, 11),
@@ -1039,6 +1040,11 @@ final class ExportReportTests: XCTestCase {
         XCTAssertTrue(text.contains("Awards & quests"))
         XCTAssertTrue(text.contains("Weekly quest complete"))
         XCTAssertTrue(text.contains("Skilled"))
+        let awardsPage = try XCTUnwrap(PDFDocument(data: pdf)?.page(at: 1)?.string)
+        XCTAssertTrue(awardsPage.contains("34 reps"))
+        XCTAssertTrue(awardsPage.contains("6 reps"))
+        XCTAssertFalse(awardsPage.contains("31 reps"))
+        XCTAssertFalse(awardsPage.contains("90 reps"))
         XCTAssertFalse(text.contains("Mythical"))
         XCTAssertTrue(text.contains("+3 reps"))
         XCTAssertTrue(text.contains("Reps at 40 kg"))
@@ -1060,6 +1066,16 @@ final class ExportReportTests: XCTestCase {
         sample.name = "FITR MAX achievement report"
         sample.lifetime = .keepAlways
         add(sample)
+
+        fixture.workoutLogs = [
+            set(first, "Band Pull-Apart", nil, 40, movement: "band_pull_apart"),
+            set(second, "Band Pull-Apart", nil, 25, movement: "band_pull_apart"),
+            set(third, "Band Pull-Apart", nil, 17, movement: "band_pull_apart")
+        ]
+        let band = try XCTUnwrap(PDFDocument(data: report(range, true).pdfData())?.page(at: 1)?.string)
+        XCTAssertTrue(band.contains("3 days"))
+        XCTAssertTrue(band.contains("17 reps"))
+        XCTAssertFalse(band.contains("40 reps"))
     }
 
     @MainActor

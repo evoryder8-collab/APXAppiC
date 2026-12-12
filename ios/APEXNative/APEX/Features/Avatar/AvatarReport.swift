@@ -409,6 +409,7 @@ struct AvatarReport: Transferable {
                 let names = row.names.map { language.text($0) }.joined(separator: "  ·  ")
                 let title: String, detail: String, tint: UIColor, accent: UIColor
                 let art: UIImage?
+                var result: String?
                 switch row.prize {
                 case let .medals(id, levels):
                     title = names
@@ -416,9 +417,12 @@ struct AvatarReport: Transferable {
                     tint = .white
                     accent = green
                     art = levels.last.flatMap { MedalDisc(level: $0, size: 68, movementID: id).reportImage() }
-                case let .ranks(ranks):
+                case let .ranks(ranks, reps, practiceDays):
                     title = names
-                    detail = ranks.map { language.text($0) }.joined(separator: "  →  ")
+                    let tiers = ranks.map { language.text($0) }.joined(separator: "  →  ")
+                    let days = practiceDays.map { $0 == 1 ? language.text("1 day") : language.format("%d days", $0) }
+                    detail = [tiers, days].compactMap { $0 }.joined(separator: "  ·  ")
+                    result = reps == 1 ? language.text("1 rep") : language.format("%d reps", reps)
                     tint = Self.rgb(0xF1EEFF)
                     accent = Self.rgb(0x5140B8)
                     art = nil
@@ -431,9 +435,12 @@ struct AvatarReport: Transferable {
                 }
                 let textWidth = width - 104
                 let day = language.dateKey(row.date)
-                let dateWidth = measure(day, size: 11, weight: .medium) + 12
-                let titles = wrapped(title, width: textWidth - dateWidth, size: 16, weight: .bold)
-                let lines = wrapped(detail, width: textWidth, size: 12.5, weight: .semibold)
+                let dateWidth = measure(day, size: 11, weight: .medium)
+                let resultWidth = result.map { measure($0, size: 20, weight: .heavy, rounded: true) } ?? 0
+                let trailing = max(dateWidth, resultWidth) + 12
+                let titles = wrapped(title, width: textWidth - trailing, size: 16, weight: .bold)
+                let detailWidth = result == nil ? textWidth : textWidth - trailing
+                let lines = wrapped(detail, width: detailWidth, size: 12.5, weight: .semibold)
                 let content = CGFloat(titles.count) * 21 + CGFloat(lines.count) * 17 + 4
                 let height = dense ? max(68, content + 22) : max(76, content + 28)
                 let remaining = awards.rows.count - index
@@ -459,14 +466,19 @@ struct AvatarReport: Transferable {
                     }
                 }
                 var lineY = frame.midY - content / 2
-                label(day, right - dateWidth - 20, lineY + 3, dateWidth, size: 11, weight: .medium, color: soft, alignment: .right)
+                if let result {
+                    label(result, right - trailing - 20, frame.midY - 22, trailing, size: 20, weight: .heavy,
+                          color: accent, alignment: .right, rounded: true)
+                }
+                label(day, right - trailing - 20, result == nil ? lineY + 3 : frame.midY + 6, trailing,
+                      size: 11, weight: .medium, color: soft, alignment: .right)
                 for part in titles {
-                    label(part, left + 84, lineY, textWidth - dateWidth, size: 16, weight: .bold)
+                    label(part, left + 84, lineY, textWidth - trailing, size: 16, weight: .bold)
                     lineY += 21
                 }
                 lineY += 4
                 for part in lines {
-                    label(part, left + 84, lineY, textWidth, size: 12.5, weight: .semibold, color: accent)
+                    label(part, left + 84, lineY, detailWidth, size: 12.5, weight: .semibold, color: accent)
                     lineY += 17
                 }
                 y = frame.maxY + gap
@@ -700,13 +712,11 @@ struct AvatarReport: Transferable {
             let artTop = cursor
             if let image, let object {
                 let frame = CGRect(x: inner, y: artTop, width: tile, height: tile)
-                glass(frame, radius: 18, opacity: 0.9)
-                let inset = frame.insetBy(dx: 8, dy: 8)
-                let scale = min(inset.width / image.size.width, inset.height / image.size.height)
-                let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+                let radius: CGFloat = 18
+                shadow(frame, radius: radius)
                 context.cgContext.saveGState()
-                UIBezierPath(roundedRect: frame, cornerRadius: 18).addClip()
-                image.draw(in: CGRect(x: inset.midX - size.width / 2, y: inset.midY - size.height / 2, width: size.width, height: size.height))
+                UIBezierPath(roundedRect: frame, cornerRadius: radius).addClip()
+                image.draw(in: frame)
                 context.cgContext.restoreGState()
                 link(object.source, frame)
             }
@@ -2504,13 +2514,16 @@ struct AvatarReport: Transferable {
             image.draw(in: CGRect(origin: .zero, size: size))
         }
 
-        /// Frosted glass: a translucent pane with a bright rim, a top sheen and a faint lift off the page.
-        private func glass(_ rect: CGRect, radius: CGFloat = 20, tint: UIColor = .white, opacity: CGFloat = 0.58, dark: Bool = false) {
+        private func shadow(_ rect: CGRect, radius: CGFloat, dark: Bool = false) {
             for step in 1...3 {
                 let spread = CGFloat(step) * 1.6
                 fill(rect.insetBy(dx: -spread, dy: -spread).offsetBy(dx: 0, dy: spread * 0.9),
                      ink.withAlphaComponent(dark ? 0.06 : 0.022), radius: radius + spread)
             }
+        }
+
+        private func glass(_ rect: CGRect, radius: CGFloat = 20, tint: UIColor = .white, opacity: CGFloat = 0.58, dark: Bool = false) {
+            shadow(rect, radius: radius, dark: dark)
             fill(rect, tint.withAlphaComponent(opacity), radius: radius)
             stroke(rect, UIColor.white.withAlphaComponent(dark ? 0.22 : 0.92), radius: radius, lineWidth: 1)
             fill(CGRect(x: rect.minX + radius, y: rect.minY + 1.2, width: max(0, rect.width - radius * 2), height: 0.9),

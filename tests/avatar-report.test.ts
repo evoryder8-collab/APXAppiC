@@ -519,7 +519,7 @@ test('award exports honor the unlock date even across a partial week and disappe
   data.workout_sessions = ['05','07','09'].map(d => ({id:d, date:'2026-01-'+d, user_id:'user', completed:true}))
   data.workout_logs = [
     ['05','single_leg_stand', 0, 15], ['05','heel_toe_walk', 1], ['07','single_leg_stand',0,60],
-    ['07','push_up',30], ['09','push_up',90],
+    ['07','push_up',31], ['07','push_up',44], ['09','push_up',90],
   ].map(([session_id,movement_id,reps,duration_seconds],i)=>({id:String(i), user_id:'user', session_id,
     exercise_name:movement_id, movement_id, reps, duration_seconds, skipped:false, weight_kg:0, set_no:1}))
   const awards = reportAwards(data,range)
@@ -530,6 +530,16 @@ test('award exports honor the unlock date even across a partial week and disappe
   assert.match(html,/Awards &amp; quests/)
   assert.match(html,/Weekly quest complete/)
   assert.match(html,/Silver · Gold/)
+  assert.match(html,/44 reps/)
+  assert.doesNotMatch(html,/31 reps|90 reps|75 reps/)
+  const bandData = {...data, workout_logs:data.workout_sessions.map((s,i)=>({
+    ...data.workout_logs[0], id:String(i), session_id:s.id, movement_id:'band_pull_apart',
+    exercise_name:'Band Pull-Apart', duration_seconds:null, reps:[40,25,17][i]
+  }))}
+  const bandRange = {...range,from:'2026-01-09',to:'2026-01-09'}
+  const band = avatarReportHTML({...input,range:bandRange,awards:reportAwards(bandData,bandRange)})
+  assert.match(band,/Band Pull-Aparts[\s\S]*?3 days/)
+  assert.match(band,/17 reps/)
   assert.doesNotMatch(html,/Bronze|Mythical/)
   assert.doesNotMatch(avatarReportHTML({...input, range}), /Weekly quest complete|Awards &amp; quests/)
   assert.equal(reportAwards(data,{...range,from:'2026-01-08',to:'2026-01-08'}).rows.length,0)

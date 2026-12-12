@@ -16,6 +16,7 @@ enum ExerciseRanks {
         var value = 0
         var earnedOn: [String] = []
         var practiceDates: [String] = []
+        var bestRepsByDay: [String: Int] = [:]
         var previousTier = 0
         var promotions: [Int] { earnedOn.indices.dropFirst(previousTier).map { $0 + 1 } }
         var id: String { track.id }
@@ -152,7 +153,8 @@ enum ExerciseRanks {
             var track = rule
             if useMaleGoals, let goals = rule.maleGoals { track.goals = goals }
             var row = Standing(track: track)
-            row.practiceDates = best[index].keys.sorted()
+            row.bestRepsByDay = best[index]
+            row.practiceDates = row.bestRepsByDay.keys.sorted()
             for date in row.practiceDates {
                 row.value = track.days ? row.value + 1 : max(row.value, best[index][date] ?? 0)
                 while row.tier < track.goals.count && row.value >= track.goals[row.tier] { row.earnedOn.append(date) }
