@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import test from 'node:test'
 import { MOVEMENTS } from '../src/data/movements.ts'
+import { guidedFrame } from '../src/lib/guidedMotion.ts'
 import { countedRepsForSet } from '../src/lib/playerTimeline.ts'
 import {
+  CHAPTER_TWO,
   MEDAL_DRILLS,
   MEDAL_LEVEL_NAMES,
   MEDAL_NAMES,
@@ -136,6 +138,60 @@ test('a one-sided hold is decided by the weaker side', () => {
   assert.equal(nextMedal([standing])?.missing, 5)
 })
 
+test('the next 87 unlock only after all 87, with a new baseline and no double credit for the final workout', () => {
+  const days = Array.from({ length: 30 }, (_, n) => workout('2026-11-' + String(n + 1).padStart(2, '0')))
+  const last = days.at(-1)!
+  const logs = MEDAL_DRILLS.flatMap(row => row.measure === 'holdSeconds'
+    ? [drill(row.movementId, last, { seconds: 100 })]
+    : days.slice(0, row.gold).map(day => drill(row.movementId, day)))
+  logs.push(drill('plank', last, { seconds: 130 }))
+  assert.equal(standings(days.slice(0, -1), logs).length, 29)
+  const unlocked = standings(days, logs)
+  assert.equal(unlocked.length, 58)
+  assert.equal(medalsEarned(unlocked), 87)
+  const again = workout(last.date, last.date + 'T15:00:00Z')
+  again.completed_at = last.date + 'T16:00:00Z'
+  const gold = workout('2026-12-05')
+  const sessions = [...days, again, gold]
+  logs.push(drill('l_sit', again, { seconds: 34 }), drill('dead_hang', again, { seconds: 10 }),
+    drill('plank', again, { seconds: 30 }), drill('bird_dog', again, { reps: 6 }),
+    drill('bird_dog', again, { reps: 8 }), drill('l_sit', gold, { seconds: 60 }))
+  const latest = standings(sessions.slice(0, -1), logs).slice(29)
+  assert.equal(latest.find(item => item.drill.movementId === 'l_sit')!.level, null)
+  assert.equal(latest.find(item => item.drill.movementId === 'bird_dog')!.practiceDays, 1)
+  assert.equal(latest.find(item => item.drill.movementId === 'plank')!.level, 1)
+  assert.equal(nextMedal(latest)?.missing, 1)
+  const raised = medalsRaisedBy(gold.id, owner, { workout_sessions: sessions, workout_logs: logs, exercises: [] })
+  assert.deepEqual(raised.map(item => item.gained), [[1, 2, 3]])
+  const extra = Array.from({ length: 20 }, (_, n) => workout('2026-12-' + String(n + 6).padStart(2, '0')))
+  const earned = CHAPTER_TWO.flatMap(row => row.measure === 'holdSeconds'
+    ? [drill(row.movementId, extra[0], { seconds: row.gold })]
+    : extra.slice(0, row.gold).map(day => drill(row.movementId, day, { reps: 5 })))
+  const receipts = sessions.concat(extra)
+  const all = logs.concat(earned, [drill('bird_dog', extra[5], { reps: 5 })])
+  const complete = standings(receipts, all)
+  assert.equal(medalsEarned(complete), 174)
+  assert.equal(nextMedal(complete), null)
+  assert.deepEqual(standings(receipts.reverse(), all.reverse()), complete)
+  assert.deepEqual(complete.slice(29).find(row => row.drill.movementId === 'bird_dog')?.earnedOn,
+    [extra[1].date, extra[8].date, extra[18].date])
+  const withoutLastGold = logs.filter(log => log.movement_id !== 'german_hang')
+  assert.equal(standings(sessions, withoutLastGold).length, 29)
+})
+
+test('each medal keeps the first qualifying date, including jumps and deduplicated practice days', () => {
+  const days = Array.from({ length: 8 }, (_, index) => workout(`2026-11-0${index + 1}`))
+  const logs = [drill('l_sit', days[0]), drill('l_sit', days[1], { seconds: 10 }),
+    drill('l_sit', days[2], { seconds: 20 }), drill('l_sit', days[3], { seconds: 30 }),
+    drill('l_sit', days[4], { seconds: 41 }), drill('crow_pose', days[5], { seconds: 45 }),
+    ...days.flatMap(day => [drill('turkish_get_up', day), drill('turkish_get_up', day)])]
+  const rows = standings([...days].reverse(), [...logs].reverse())
+  assert.deepEqual(rows.find(s => s.drill.movementId === 'l_sit')?.earnedOn, days.slice(0, 2).map(d => d.date).concat(days[3].date))
+  assert.deepEqual(rows.find(s => s.drill.movementId === 'crow_pose')?.earnedOn, Array(3).fill(days[5].date))
+  assert.deepEqual(rows.find(s => s.drill.movementId === 'turkish_get_up')?.earnedOn, [days[0].date, days[7].date])
+  assert.equal(rows.flatMap(s => s.earnedOn).length, medalsEarned(rows))
+})
+
 test('the closest next medal is the nearest one and names what is missing in its own unit', () => {
   const lSit = table('l_sit'), getUp = table('turkish_get_up'), stand = table('single_leg_stand')
   const sessions = Array.from({ length: getUp.silver }, (_, index) => workout(`2026-06-${String(index + 1).padStart(2, '0')}`))
@@ -184,6 +240,17 @@ test('a workout that crosses a level reports it as new and the next workout does
   assert.deepEqual(raised(replay, [first, second, third, replay]), [], 'A replayed receipt announces nothing')
 })
 
+test('a jump to Gold celebrates exactly the levels crossed, including two on the same date', () => {
+  const earlier = workout('2026-12-06', '2026-12-06T08:00:00Z')
+  const now = workout('2026-12-06', '2026-12-06T17:00:00Z')
+  const logs = [drill('l_sit', earlier, { seconds: 4 }), drill('l_sit', now, { seconds: 32 })]
+  const gained = (sessions: WorkoutSession[]) => medalsRaisedBy(now.id, owner, {
+    workout_sessions: sessions, workout_logs: logs, exercises: [],
+  })[0].gained
+  assert.deepEqual(gained([now]), [1, 2, 3])
+  assert.deepEqual(gained([earlier, now]), [2, 3])
+})
+
 test("another account's workouts earn this account nothing", () => {
   const session = { ...workout('2026-09-01'), user_id: 'someone-else' }
   const log = { ...drill('l_sit', session, { seconds: 40 }), user_id: 'someone-else' }
@@ -201,6 +268,32 @@ test('the next step reads in Romanian and Thai with the words in their own order
   assert.equal(nextMedalStep({ drill: lSit, level: 2, missing: null }, thai), 'จับเวลา L-Sit ครั้งถัดไป เหรียญเงินเริ่มที่ 10\u00A0วินาที')
 })
 
+test('every medal has matching thresholds and guided artwork on both platforms', () => {
+  const swift = readFileSync(new URL('../ios/APEXNative/APEX/Core/Engine/ExerciseLogging.swift', import.meta.url), 'utf8')
+  const native = Array.from(swift.matchAll(/Drill\(movementID: "([^"]+)", measure: \.(\w+), silver: (\d+), gold: (\d+)\)/g),
+    ([, id, measure, silver, gold]) => [id, measure, Number(silver), Number(gold)])
+  assert.deepEqual(native, MEDAL_DRILLS.map(row => [row.movementId, row.measure, row.silver, row.gold]))
+  assert.equal(CHAPTER_TWO.length, 29)
+  assert.equal(new Set(CHAPTER_TWO.map(row => row.movementId)).size, 29)
+  for (const row of CHAPTER_TWO) {
+    assert.ok(row.bronze && row.bronze < row.silver && row.silver < row.gold)
+    const prior = MEDAL_DRILLS.find(first => first.movementId === row.movementId)
+    if (prior) assert.ok(row.bronze > prior.gold, row.movementId)
+  }
+  for (const { movementId, measure, name } of [...MEDAL_DRILLS, ...CHAPTER_TWO]) {
+    const assets = new URL('../ios/APEXNative/APEX/Resources/GuidedArtwork/', import.meta.url)
+    assert.equal(name, MOVEMENTS.find(move => move.id === movementId)?.name)
+    assert.ok(statSync(new URL(`../public/exercise-assets/${movementId}.png`, import.meta.url)).size > 0)
+    assert.ok(existsSync(new URL(movementId + '.webp', assets)) || existsSync(new URL(movementId + '-1.webp', assets)), movementId)
+    if (measure === 'practiceDays') {
+      assert.ok(statSync(new URL(movementId + '-motion.webp', assets)).size > 0, movementId)
+      const frames = Array.from({ length: 300 }, (_, n) => guidedFrame(movementId, null, n / 15))
+      assert.ok(frames.every(n => n != null && n >= 0 && n < 8), movementId)
+      assert.equal(new Set(frames).size, 8, movementId)
+    }
+  }
+})
+
 test('the Avatar shows the Medals card under the body index, with or without a body index yet', () => {
   const page = readFileSync(new URL('../src/pages/AvatarPage.tsx', import.meta.url), 'utf8')
   const card = readFileSync(new URL('../src/components/avatar/SkillMedals.tsx', import.meta.url), 'utf8')
@@ -213,14 +306,15 @@ test('the Avatar shows the Medals card under the body index, with or without a b
   assert.doesNotMatch(page, /can_use_avatar/)
   assert.match(readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'), /<AccountFeature capability="can_use_avatar">/)
 
-  // How many of 87, the closest next medal in plain words, and every earned drill on one line per metal.
-  assert.match(card, /const earned = medalsEarned\(standings\)[\s\S]*formatCopy\(t\('%d of %d'\), earned, MEDAL_TOTAL\)\.replaceAll\(' ', '\\u00A0'\)/)
+  // Lifetime total across unlocked chapters, the closest next medal in plain words, and all unlocked levels including earlier tiers.
+  assert.match(card, /const earned = medalsEarned\(standings\)[\s\S]*formatCopy\(t\('%d of %d'\), medalsEarned\(history\), history\.length \* tiers\.length\)\.replaceAll\(' ', '\\u00A0'\)/)
   assert.match(card, /nextMedalStep\(next, t\)/)
   for (const line of ['Your first skill or balance drill earns a Bronze medal.', 'Every medal earned.', 'Any new skill or balance drill earns Bronze.']) {
     assert.ok(card.includes(`'${line}'`), line)
   }
-  assert.match(card, /\(\[3, 2, 1\] as const\)\.map/)
-  assert.match(card, /replaceAll\('-', '\\u2011'\)\)\.join\('\\u00A0·  '\)/)
+  assert.match(card, /standings\.filter\(row => row\.earnedOn\[tier - 1\]\)\.length/)
+  assert.match(card, /<MedalDetail /)
+  assert.match(card, /<MedalCollection /)
   // Dark frosted glass lit by the metal, never a drawn outline.
   assert.match(card, /backdrop-blur/)
   assert.doesNotMatch(card, /\bborder\b|\bring-/)

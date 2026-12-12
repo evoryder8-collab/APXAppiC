@@ -34,7 +34,8 @@ import { mealBlockIdempotencyKey, normalizeMealBlockSettings, type MealBlockIden
 import { useStore } from '../../store/AppStore'
 import { rankMealHistoryRecommendations } from '../../lib/mealExperience'
 import { timeZoneFromSettings, zonedClock, zonedDateTimeToIso } from '../../lib/mealTiming'
-import { computeTargets, nutritionPlanContext, scoreGoalHistory, targetsOnDay } from '../../lib/nutrition'
+import { scoreGoalHistory, targetsOnDay } from '../../lib/nutrition'
+import { todaysNutrition } from '../../lib/todaysNutrition'
 import { ATHLETE_SUPPORT_PROTOCOLS } from '../../lib/personalProtocol'
 import { bespokePersonaFor } from '../../lib/profilePolicy'
 import type { IntroLanguage } from '../../lib/introLanguage'
@@ -403,13 +404,10 @@ export function MealComposer({
     () => items.filter((item) => selectedItemIds.includes(item.id)),
     [items, selectedItemIds],
   )
-  const dailyTargets = useMemo(
-    () => data.profile
-      ? targetsOnDay(computeTargets(data.profile, nutritionPlanContext(data.settings?.addons.training_induction ?? data.settings?.addons.training_induction_baseline)),
-        scoreGoalHistory(data), mealDate, currentClock.date)
-      : null,
-    [currentClock.date, data, mealDate],
-  )
+  const dailyTargets = useMemo(() => {
+    const nutrition = todaysNutrition(data, currentClock.date)
+    return nutrition ? targetsOnDay(nutrition.targets, scoreGoalHistory(data), mealDate, currentClock.date) : null
+  }, [currentClock.date, data, mealDate])
   const postWorkoutDinnerActive = mealBlockId === 'post_workout'
     && (data.settings?.addons.adaptive_post_workout_dinner ?? true)
     && finishedTime >= '19:00'

@@ -114,6 +114,11 @@ enum MovementTiming {
 
     static var cataloguedMovements: [Movement] { payload.movements }
 
+    // Some canonical names differ only inside parentheses, e.g. Hip Thrust (Bodyweight).
+    private static let byExactName = Dictionary(
+        payload.movements.map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first }
+    )
+
     /// Programme rows carry their own authored names -- "Pull-Ups (different
     /// grip than Wed)", "Bulgarian Split Squat (backpack)" -- so resolving one
     /// has to survive the parenthetical.
@@ -145,6 +150,7 @@ enum MovementTiming {
 
     static func movement(named name: String, movementID: String? = nil) -> Movement? {
         if let movementID, let hit = byID[movementID] { return hit }
+        if let exact = byExactName[name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()] { return exact }
         if let aliased = payload.aliases[name], let hit = byID[aliased] { return hit }
         let key = normalise(name)
         return byNormalisedAlias[key] ?? byNormalisedName[key]

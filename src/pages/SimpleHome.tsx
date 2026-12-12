@@ -21,7 +21,8 @@ import { AnimatePresence, motion, Reorder, useDragControls } from 'framer-motion
 import { useStore } from '../store/AppStore'
 import { useFoodStore } from '../store/FoodStore'
 import { ACCENTS } from '../lib/theme'
-import { ACTIVITY_MULTIPLIERS, activityLevelLabel, buildTargetMealPlan, computeTargets, goalPresetsForPlan, nutritionPlanContext, pastTargets, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
+import { ACTIVITY_MULTIPLIERS, activityLevelLabel, buildTargetMealPlan, goalPresetsForPlan, pastTargets, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
+import { todaysNutrition } from '../lib/todaysNutrition'
 import { nutritionDayLabel } from '../lib/nutritionBalance'
 import { medalStandings, nextMedal, nextMedalStep } from '../lib/skillMedals'
 import { MedalDisc } from '../components/avatar/SkillMedals'
@@ -197,10 +198,8 @@ export function SimpleHome() {
     activeCalories: burnedKcal,
     exerciseMinutes: resolvedExerciseMinutes,
   }).level
-  const planNutritionContext = useMemo(
-    () => nutritionPlanContext(settings?.addons.training_induction ?? settings?.addons.training_induction_baseline),
-    [settings?.addons.training_induction, settings?.addons.training_induction_baseline],
-  )
+  const nutrition = useMemo(() => todaysNutrition(data, today), [data, today])
+  const planNutritionContext = nutrition?.plan
   const nutritionGoalPresets = useMemo(
     () => goalPresetsForPlan(planNutritionContext),
     [planNutritionContext],
@@ -212,8 +211,8 @@ export function SimpleHome() {
   // The medal closest to done, for someone who may open the Avatar; null when there is nothing to say.
   const closestMedal = useMemo(() => coachPolicy.can_use_avatar && profile
     ? nextMedal(medalStandings(profile.user_id, data)) : null, [coachPolicy.can_use_avatar, data, profile])
-  const targets = useMemo(() => profile ? targetsOnDay(computeTargets(profile, planNutritionContext), goalHistory, selectedDate, today) : null,
-    [goalHistory, planNutritionContext, profile, selectedDate, today])
+  const targets = useMemo(() => nutrition ? targetsOnDay(nutrition.targets, goalHistory, selectedDate, today) : null,
+    [goalHistory, nutrition, selectedDate, today])
   const nutritionPrescription = targets ? publishableNutritionPrescription(targets) : null
   const activeDayLabel = profile
     ? activityLevelLabel(profile.activity_level, targets?.isPublishable ? 'Adaptive' : 'Target unavailable')

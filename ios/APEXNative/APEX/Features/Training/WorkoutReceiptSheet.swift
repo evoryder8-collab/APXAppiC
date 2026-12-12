@@ -60,7 +60,7 @@ struct WorkoutReceiptSheet: View {
     }
 
     /// Medals this workout raised. A medal held before it, earned before this build included, is never new here.
-    private var newMedals: [SkillMedals.Standing] {
+    private var newMedals: [SkillMedals.Award] {
         guard justFinished, session.portalDestinationIsAllowed(.avatar), let receipt = ownedReceipt else { return [] }
         return SkillMedals.raised(by: receipt.id, ownerID: receipt.userID, sessions: session.data.workoutSessions,
                                   logs: session.data.workoutLogs, exercises: session.data.exercises)
@@ -360,9 +360,9 @@ struct WorkoutReceiptSheet: View {
                                     .font(APEXFont.mono(9, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
                                 Spacer()
-                                Toggle(language.text("Not completed"), isOn: skipped(log))
-                                    .font(APEXFont.body(10, weight: .semibold))
-                                    .tint(APEXColor.danger)
+                                Toggle(language.text("Completed"), isOn: completed(log))
+                                    .font(APEXFont.body(13, weight: .semibold))
+                                    .tint(APEXColor.teal)
                                     .fixedSize()
                             }
                             if !(currentLog(log.id)?.skipped ?? log.skipped) {
@@ -523,10 +523,11 @@ struct WorkoutReceiptSheet: View {
         session.data.workoutLogs.first { $0.id == id }
     }
 
-    private func skipped(_ log: WorkoutLog) -> Binding<Bool> {
+    private func completed(_ log: WorkoutLog) -> Binding<Bool> {
         Binding(
-            get: { currentLog(log.id)?.skipped ?? log.skipped },
-            set: { next in
+            get: { !(currentLog(log.id)?.skipped ?? log.skipped) },
+            set: { completed in
+                let next = !completed
                 guard let current = currentLog(log.id) else { return }
                 if next, !current.skipped { beforeSkip[current.id] = WorkoutReceipt.editInput(current) }
                 let draft = WorkoutReceipt.skipInput(for: current, skipped: next, remembered: beforeSkip[current.id])
@@ -1430,9 +1431,9 @@ private struct NewMedalsCard: View {
     @State private var language = LanguageState.shared
     @State private var landed = false
     @State private var gleam: CGFloat = -1
-    let medals: [SkillMedals.Standing]
+    let medals: [SkillMedals.Award]
 
-    private var top: SkillMedals.Level { medals.compactMap(\.level).max() ?? .bronze }
+    private var top: SkillMedals.Level { medals.compactMap { $0.gained.last }.max() ?? .bronze }
 
     var body: some View {
         // A medal's name never breaks inside a word: when it does not fit beside its disc, every disc sits above,
@@ -1447,6 +1448,7 @@ private struct NewMedalsCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(MedalGlass(glow: top.metal.mid, cornerRadius: 28))
         .accessibilityIdentifier("workout-receipt-new-medals")
+        .sensoryFeedback(.success, trigger: landed)
         .onAppear {
             guard !reduceMotion else {
                 landed = true
@@ -1459,27 +1461,46 @@ private struct NewMedalsCard: View {
 
     private func rows(_ row: AnyLayout, name: KeyPath<SkillMedals.Level, String>) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            ForEach(medals, id: \.drill.movementID) { medal in
-                if let level = medal.level {
+            ForEach(medals, id: \.standing.drill.movementID) { award in
+                let medal = award.standing
+                if let level = award.gained.last {
                     row {
-                        MedalDisc(level: level, size: 62)
-                            .overlay {
-                                LinearGradient(colors: [.clear, .white.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
-                                    .frame(width: 22)
-                                    .rotationEffect(.degrees(18))
-                                    .offset(x: gleam * 62)
-                                    .frame(width: 62, height: 62)
-                                    .mask(Circle())
-                                    .blendMode(.plusLighter)
+                        VStack(spacing: -5) {
+                            MedalDisc(level: level, size: 76, movementID: medal.drill.movementID)
+                                .overlay {
+                                    LinearGradient(colors: [.clear, .white.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
+                                        .frame(width: 22)
+                                        .rotationEffect(.degrees(18))
+                                        .offset(x: gleam * 76)
+                                        .frame(width: 76, height: 76)
+                                        .mask(Circle())
+                                        .blendMode(.plusLighter)
+                                }
+                                .scaleEffect(landed ? 1 : 0.5)
+                                .opacity(landed ? 1 : 0)
+                            if award.gained.count > 1 {
+                                HStack(spacing: -3) {
+                                    ForEach(award.gained.dropLast(), id: \.self) { tier in
+                                        MedalDisc(level: tier, size: 30)
+                                    }
+                                }
                             }
-                            .scaleEffect(landed ? 1 : 0.5)
-                            .opacity(landed ? 1 : 0)
+                        }
                         VStack(alignment: .leading, spacing: 3) {
                             Text(language.text(level[keyPath: name]))
                                 .font(APEXFont.display(22))
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityLabel(language.text(level.medalName))
-                            Text(language.text(medal.drill.name))
+                            if award.gained.count > 1 {
+                                Text("+ " + award.gained.dropLast().map { language.text($0.name) }.joined(separator: " · "))
+                                    .font(APEXFont.body(14, weight: .bold))
+                                    .foregroundStyle(level.metal.light)
+                            }
+                            Text((medal.drill.bronze == nil ? "" : language.text("Chapter 2") + " · ") + language.text(medal.drill.name))
+                                .font(APEXFont.body(16, weight: .bold))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                            Text(medal.current(language))
                                 .font(APEXFont.body(14, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.74))
                                 .fixedSize(horizontal: false, vertical: true)

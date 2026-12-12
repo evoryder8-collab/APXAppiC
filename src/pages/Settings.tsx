@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccentChip, GlassCard, GradientButton, SectionHeader, Stepper, Toggle } from '../components/ui'
 import { ACCENTS } from '../lib/theme'
 import { useStore } from '../store/AppStore'
 import { isLocalMode } from '../lib/supabase'
-import { ageFrom, computeTargets, nutritionPlanContext, validateMeasuredRestingEnergySubmission } from '../lib/nutrition'
+import { ageFrom, validateMeasuredRestingEnergySubmission } from '../lib/nutrition'
+import { todaysNutrition } from '../lib/todaysNutrition'
 import { ensurePermission } from '../lib/notify'
 import { buildImportRows, parseHealthFile, type ImportResult } from '../lib/healthImport'
 import { clearEntryGrant, clearSelectedPersona } from '../lib/persona'
@@ -84,8 +85,10 @@ export function Settings() {
     setCustomBmrValidationMessage(null)
   }, [profile?.custom_bmr, profile?.custom_bmr_source, profile?.user_id])
   useEffect(() => setTimeZoneDraft(resolvedTimeZone), [resolvedTimeZone])
-  if (!profile || !settings) return null
-  const targets = computeTargets(profile, nutritionPlanContext(settings.addons.training_induction ?? settings.addons.training_induction_baseline))
+  const today = zonedClock(new Date(), resolvedTimeZone).date
+  const nutrition = useMemo(() => todaysNutrition(data, today), [data, today])
+  if (!profile || !settings || !nutrition) return null
+  const { targets } = nutrition
   const mealBlockSettings = normalizeMealBlockSettings(settings.addons.meal_blocks)
   const timeZoneOptions = searchTimeZoneOptions(
     timeZoneDraft === resolvedTimeZone ? '' : timeZoneDraft,

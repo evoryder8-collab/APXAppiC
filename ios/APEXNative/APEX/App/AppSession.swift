@@ -783,11 +783,24 @@ final class AppSession {
         )
     }
 
+    @ObservationIgnored private var medalCache: (owner: UUID, revision: UInt64, standings: [SkillMedals.Standing])?
+
+    /// A dashboard revision includes backdated edits, imports and plan-unit changes.
+    func medalStandings(for ownerID: UUID) -> [SkillMedals.Standing] {
+        let snapshot = data  // Keep the view subscribed even when this read hits the cache.
+        if let cached = medalCache, cached.owner == ownerID, cached.revision == dashboardMutationRevision {
+            return cached.standings
+        }
+        let result = SkillMedals.standings(ownerID: ownerID, sessions: snapshot.workoutSessions,
+                                           logs: snapshot.workoutLogs, exercises: snapshot.exercises)
+        medalCache = (ownerID, dashboardMutationRevision, result)
+        return result
+    }
+
     /// The medal closest to done, for someone who may open the Avatar; nil when there is nothing to say.
     var closestMedal: SkillMedals.Next? {
         guard portalDestinationIsAllowed(.avatar), let ownerID = accountOperationLease()?.ownerID else { return nil }
-        return SkillMedals.next(in: SkillMedals.standings(
-            ownerID: ownerID, sessions: data.workoutSessions, logs: data.workoutLogs, exercises: data.exercises))
+        return SkillMedals.next(in: medalStandings(for: ownerID))
     }
 
     @discardableResult

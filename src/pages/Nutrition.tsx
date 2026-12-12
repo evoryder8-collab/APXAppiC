@@ -14,7 +14,8 @@ import {
   SectionHeader,
   Toggle,
 } from '../components/ui'
-import { activityLevelLabel, computeTargets, buildTargetMealPlan, ACTIVITY_MULTIPLIERS, goalPresetForPlan, goalPresetsForPlan, nutritionPlanContext, pastTargets, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
+import { activityLevelLabel, buildTargetMealPlan, ACTIVITY_MULTIPLIERS, goalPresetForPlan, goalPresetsForPlan, pastTargets, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
+import { todaysNutrition } from '../lib/todaysNutrition'
 import { nutritionDayLabel } from '../lib/nutritionBalance'
 import { dailyLogId } from '../lib/ids'
 import type { ActivityLevel, DailyLog } from '../lib/types'
@@ -261,25 +262,24 @@ export function Nutrition() {
     () => selectedActivityLogs.map((log) => blockFromActivityLog(log, catalog)),
     [catalog, selectedActivityLogs],
   )
-  const planNutritionContext = useMemo(
-    () => nutritionPlanContext(data.settings?.addons.training_induction ?? data.settings?.addons.training_induction_baseline),
-    [data.settings?.addons.training_induction, data.settings?.addons.training_induction_baseline],
-  )
+  const nutrition = useMemo(() => todaysNutrition(data, today), [data, today])
+  const planNutritionContext = nutrition?.plan
   const nutritionGoalPresets = useMemo(
     () => goalPresetsForPlan(planNutritionContext),
     [planNutritionContext],
   )
   const activeNutritionGoalPreset = nutritionGoalPresets.find((preset) => preset.goal === profile?.goal) ?? nutritionGoalPresets[1]
-  const quickTargets = useMemo(() => (profile ? computeTargets(profile, planNutritionContext) : null), [planNutritionContext, profile])
+  const quickTargets = nutrition?.targets ?? null
+  const measured = nutrition?.profile
   const activityEstimate = useMemo(
-    () => (profile ? estimateActivityDay(
-      profile,
+    () => (measured ? estimateActivityDay(
+      measured,
       activityBlocks,
       catalog,
-      goalPresetForPlan(profile.goal, planNutritionContext).factor,
+      goalPresetForPlan(measured.goal, planNutritionContext).factor,
       selectedWearableActivity?.active_calories,
     ) : null),
-    [profile, activityBlocks, catalog, planNutritionContext, selectedWearableActivity?.active_calories],
+    [measured, activityBlocks, catalog, planNutritionContext, selectedWearableActivity?.active_calories],
   )
   const usesWholeDayProtocol = Boolean(profile && personalTargetFor(profile))
   const preciseMode = quickTargets?.isPublishable === true
@@ -748,7 +748,7 @@ export function Nutrition() {
     }
   }
 
-  if (!profile || !targets || !quickTargets || !activityEstimate) return null
+  if (!profile || !measured || !targets || !quickTargets || !activityEstimate) return null
 
   const beginCalendarCopy = (sourceDate: string): void => {
     setCopiedDay(sourceDate)
@@ -863,11 +863,11 @@ export function Nutrition() {
     }
     for (const block of nextBlocks) {
       const existing = selectedActivityLogs.find((log) => log.id === block.id)
-      upsert('activity_logs', activityLogFromBlock(block, profile, selectedLogDate, catalog, existing))
+      upsert('activity_logs', activityLogFromBlock(block, measured, selectedLogDate, catalog, existing))
     }
 
     const nextEstimate = estimateActivityDay(
-      profile,
+      measured,
       nextBlocks,
       catalog,
       undefined,

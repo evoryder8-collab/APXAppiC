@@ -1,3 +1,4 @@
+import chapterTwo from '../../ios/APEXNative/APEX/Resources/medal-chapter-two.json' with { type: 'json' }
 import { MOVEMENT_BY_ID } from '../data/movements.ts'
 import { descriptorForExercise } from './exerciseLogging.ts'
 import { finishedWorkouts } from './strengthProgress.ts'
@@ -16,6 +17,7 @@ export interface MedalDrill {
   movementId: string
   /** What Silver and Gold ask for: the longest single timed hold, or the days the drill was done. */
   measure: 'holdSeconds' | 'practiceDays'
+  bronze?: number
   silver: number
   gold: number
   /** The catalogue's name. */
@@ -59,6 +61,15 @@ export const MEDAL_DRILLS: readonly MedalDrill[] = [
   drill('step_down_control', 'practiceDays', 8, 24),
 ]
 
+export const CHAPTER_TWO: readonly MedalDrill[] = chapterTwo.map(row => ({
+  ...drill(row.movementID, row.measure === 'holdSeconds' ? 'holdSeconds' : 'practiceDays', row.silver, row.gold),
+  bronze: row.bronze,
+}))
+
+export function medalGoal(row: MedalDrill, tier: MedalLevel) {
+  return tier === 1 ? row.bronze ?? 1 : tier === 2 ? row.silver : row.gold
+}
+
 export const MEDAL_TOTAL = MEDAL_DRILLS.length * 3
 
 /** Where one person stands on one drill. */
@@ -68,6 +79,8 @@ export interface MedalStanding {
   /** The longest single timed hold; null until a hold is timed. */
   bestHoldSeconds: number | null
   practiceDays: number
+  /** First date for each unlocked tier in Bronze, Silver, Gold order. */
+  earnedOn: string[]
 }
 
 /** The unlock nearest to done. */
@@ -80,35 +93,55 @@ export interface NextMedal {
 
 type MedalData = Pick<AppData, 'workout_sessions' | 'workout_logs' | 'exercises'>
 
-const drillById = new Map(MEDAL_DRILLS.map((row) => [row.movementId, row]))
+type Receipt = Pick<AppData['workout_sessions'][number], 'id' | 'date' | 'completed_at' | 'started_at'>
+type Effort = { day: string; time: number; seconds: number }
+const originalIDs = new Set(MEDAL_DRILLS.map(row => row.movementId))
+const challengeIDs = new Set([...originalIDs, ...CHAPTER_TWO.map(row => row.movementId)])
+const byTime = (a: Effort, b: Effort) => a.day.localeCompare(b.day) || a.time - b.time
 
-function standingsFrom(ownerId: string, finished: readonly { id: string; date: string }[], data: MedalData): MedalStanding[] {
-  const dates = new Map<string, string>()
-  for (const session of finished) if (!dates.has(session.id)) dates.set(session.id, session.date)
+function standingsFrom(ownerId: string, finished: readonly Receipt[], data: MedalData): MedalStanding[] {
+  const sessions = new Map(finished.map(row => [row.id, row]))
   const plannedUnit = new Map<string, string>()
   for (const exercise of data.exercises) {
     if (exercise.user_id === ownerId && !plannedUnit.has(exercise.id)) plannedUnit.set(exercise.id, exercise.rep_unit)
   }
-  const days = new Map<string, Set<string>>()
-  const holds = new Map<string, number>()
+  const history = new Map<string, Effort[]>()
   for (const log of data.workout_logs) {
     if (log.user_id !== ownerId || log.skipped) continue
-    const date = dates.get(log.session_id)
-    const id = date && descriptorForExercise({ name: log.exercise_name, movement_id: log.movement_id }).movementId
-    if (!date || !id || !drillById.has(id)) continue
-    days.set(id, (days.get(id) ?? new Set()).add(date))
-    // Early players saved a hold planned in seconds as its reps.
+    const session = sessions.get(log.session_id)
+    if (!session?.date) continue
+    const id = descriptorForExercise({ name: log.exercise_name, movement_id: log.movement_id }).movementId
+    if (!id || !challengeIDs.has(id)) continue
+    if (!originalIDs.has(id) && MOVEMENT_BY_ID.get(id)?.entityType === 'resistance_dynamic' && !(Number(log.reps) > 0)) continue
     const legacy = log.exercise_id && plannedUnit.get(log.exercise_id) === 'seconds' ? log.reps : null
-    const seconds = log.duration_seconds ?? legacy
-    if (seconds != null && seconds > 0) holds.set(id, Math.max(holds.get(id) ?? 0, seconds))
+    const time = Date.parse(session.completed_at ?? session.started_at ?? '')
+    const rows = history.get(id) ?? []
+    rows.push({ day: session.date, time: Number.isFinite(time) ? time : Infinity, seconds: log.duration_seconds ?? legacy ?? 0 })
+    history.set(id, rows)
   }
-  return MEDAL_DRILLS.map((row) => {
-    const practiceDays = days.get(row.movementId)?.size ?? 0
-    const bestHoldSeconds = holds.get(row.movementId) ?? null
-    const measured = row.measure === 'holdSeconds' ? bestHoldSeconds ?? 0 : practiceDays
-    const level: MedalLevel | null = practiceDays === 0 ? null : measured >= row.gold ? 3 : measured >= row.silver ? 2 : 1
-    return { drill: row, level, bestHoldSeconds, practiceDays }
-  })
+
+  let unlock: Effort | undefined
+  function standing(row: MedalDrill, after?: Effort): MedalStanding {
+    const raw = history.get(row.movementId) ?? []
+    const events = (after ? raw.filter(e => e.day > after.day ||
+      (e.day === after.day && Number.isFinite(e.time) && e.time > after.time)) : raw).sort(byTime)
+    const practice = events.filter((e, index) => events[index - 1]?.day !== e.day)
+    const earnedOn: string[] = []
+    for (const level of [1, 2, 3] as const) {
+      const goal = medalGoal(row, level)
+      const hit = level === 1 && !row.bronze ? events[0] : row.measure === 'holdSeconds'
+        ? events.find(e => e.seconds >= goal) : practice[goal - 1]
+      if (!hit) break
+      earnedOn.push(hit.day)
+      if (!after && level === 3 && (!unlock || byTime(hit, unlock) > 0)) unlock = hit
+    }
+    const bestHoldSeconds = events.reduce((best, e) => Math.max(best, e.seconds), 0) || null
+    return { drill: row, level: (earnedOn.length || null) as MedalLevel | null, bestHoldSeconds, practiceDays: practice.length, earnedOn }
+  }
+  const first = MEDAL_DRILLS.map(row => standing(row))
+  // Keep the original collection. Later receipts alone can earn the second set of medals.
+  if (!unlock || !first.every(row => row.level === 3)) return first
+  return first.concat(CHAPTER_TWO.map(row => standing(row, unlock)))
 }
 
 /** One standing per drill, in the table's order. */
@@ -125,9 +158,9 @@ export function medalsEarned(standings: readonly MedalStanding[]): number {
 export function nextMedal(standings: readonly MedalStanding[]): NextMedal | null {
   let best: { next: NextMedal; ratio: number; days: number } | null = null
   for (const standing of standings) {
-    if (standing.level == null || standing.level === 3) continue
-    const level = (standing.level + 1) as MedalLevel
-    const needed = level === 2 ? standing.drill.silver : standing.drill.gold
+    if (!standing.practiceDays || standing.level === 3) continue
+    const level = ((standing.level ?? 0) + 1) as MedalLevel
+    const needed = medalGoal(standing.drill, level)
     const have = standing.drill.measure === 'holdSeconds' ? standing.bestHoldSeconds : standing.practiceDays
     const ratio = (have ?? 0) / needed
     if (!best || ratio > best.ratio || (ratio === best.ratio && standing.practiceDays > best.days)) {
@@ -137,14 +170,20 @@ export function nextMedal(standings: readonly MedalStanding[]): NextMedal | null
   return best?.next ?? null
 }
 
+export type MedalAward = MedalStanding & { gained: MedalLevel[] }
+
 /** The drills a finished workout raised, each at the level it reached. A workout that only repeats what other
     workouts already earned raises nothing, and a replayed receipt raises nothing. */
-export function medalsRaisedBy(sessionId: string, ownerId: string | null | undefined, data: MedalData): MedalStanding[] {
+export function medalsRaisedBy(sessionId: string, ownerId: string | null | undefined, data: MedalData): MedalAward[] {
   if (!ownerId) return []
   const finished = finishedWorkouts(ownerId, data.workout_sessions)
   if (!finished.some((session) => session.id === sessionId)) return []
   const before = standingsFrom(ownerId, finished.filter((session) => session.id !== sessionId), data)
-  return standingsFrom(ownerId, finished, data).filter((standing, index) => (standing.level ?? 0) > (before[index].level ?? 0))
+  return standingsFrom(ownerId, finished, data).flatMap((standing, index) => {
+    if (!before[index]) return []
+    const gained = ([1, 2, 3] as const).filter(level => standing.earnedOn[level - 1] && !before[index].earnedOn[level - 1])
+    return gained.length ? [{ ...standing, gained }] : []
+  })
 }
 
 /** Fills `%@` and `%d` in order, or `%1$@` by position, as a translated sentence may reorder them. */
@@ -160,7 +199,7 @@ export function nextMedalStep(next: NextMedal, translate: (text: string) => stri
   // The amount is one piece so a line never breaks between a figure and its unit.
   const amount = (text: string) => text.replaceAll(' ', '\u00A0')
   if (next.drill.measure === 'holdSeconds' && next.missing == null) {
-    const needed = next.level === 2 ? next.drill.silver : next.drill.gold
+    const needed = medalGoal(next.drill, next.level)
     return formatCopy(translate('Time your next %@. %@ starts at %@.'), name, level, amount(formatCopy(translate('%d seconds'), needed)))
   }
   const count = next.missing ?? 0

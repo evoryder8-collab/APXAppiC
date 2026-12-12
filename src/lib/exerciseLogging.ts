@@ -54,6 +54,9 @@ export interface ExerciseLoggingFacts {
 const MOVEMENT_BY_ID = new Map(MOVEMENTS.map((movement) => [movement.id, movement]))
 const CARDIO_BY_ID = new Map(CARDIO_MODALITIES.map((modality) => [modality.id, modality]))
 
+// Keep the qualifier in names like Hip Thrust (Bodyweight) before trying looser aliases.
+const EXACT_ID = new Map([...MOVEMENTS, ...CARDIO_MODALITIES].map(row => [row.name.toLowerCase(), row.id]))
+
 function normalized(value: string): string {
   return value
     .replace(/\([^)]*\)/g, '')
@@ -117,15 +120,13 @@ export function descriptorForExercise(exercise: {
   name: string
   movement_id?: string | null
 }): ExerciseLoggingDescriptor {
-  const movement = exercise.movement_id ? MOVEMENT_BY_ID.get(exercise.movement_id) ?? null : null
-  const cardio = exercise.movement_id ? CARDIO_BY_ID.get(exercise.movement_id) ?? null : null
-  const resolvedMovement = movement
-    ?? MOVEMENT_ALIAS_BY_NAME.get(normalized(exercise.name))
+  const saved = exercise.movement_id
+  const id = saved && (MOVEMENT_BY_ID.has(saved) || CARDIO_BY_ID.has(saved))
+    ? saved : EXACT_ID.get(exercise.name.trim().toLowerCase())
+  const key = id ? '' : normalized(exercise.name)
+  const resolvedMovement = id ? MOVEMENT_BY_ID.get(id) ?? null : MOVEMENT_ALIAS_BY_NAME.get(key)
     ?? resolveMovement(exercise.name, MOVEMENTS, MOVEMENT_ALIASES)
-  const resolvedCardio = cardio
-    ?? CARDIO_BY_NAME.get(normalized(exercise.name))
-    ?? CARDIO_ALIAS_BY_NAME.get(normalized(exercise.name))
-    ?? null
+  const resolvedCardio = id ? CARDIO_BY_ID.get(id) : CARDIO_BY_NAME.get(key) ?? CARDIO_ALIAS_BY_NAME.get(key)
 
   if (resolvedCardio) {
     return { kind: 'cardio', fields: fieldsFor('cardio', null), supported: true, movementId: resolvedCardio.id, loadIsPerDumbbell: false }

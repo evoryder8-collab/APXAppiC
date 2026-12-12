@@ -338,18 +338,27 @@ enum SkillMedals {
     }
 
     /// What Silver and Gold ask for: the longest single timed hold, or the days the drill was done.
-    enum Measure: Sendable { case holdSeconds, practiceDays }
+    enum Measure: String, Decodable, Sendable { case holdSeconds, practiceDays }
 
-    struct Drill: Equatable, Sendable {
+    struct Drill: Equatable, Decodable, Sendable {
         let movementID: String
         let measure: Measure
         let silver: Int
         let gold: Int
+        var bronze: Int? = nil
+
+        func goal(_ level: Level) -> Int {
+            switch level {
+            case .bronze: bronze ?? 1
+            case .silver: silver
+            case .gold: gold
+            }
+        }
 
         var name: String { MovementTiming.movement(named: movementID, movementID: movementID)?.name ?? movementID }
     }
 
-    /// The one table to adjust. Bronze is the first time a drill is done, and a done tick without a time counts.
+    /// In Chapter 1, Bronze is the first time a drill is done, and a done tick without a time counts.
     /// Holds are in seconds of one hold; a one-sided hold is recorded as its weaker side. Other drills count days.
     static let drills: [Drill] = [
         Drill(movementID: "l_sit", measure: .holdSeconds, silver: 10, gold: 30),
@@ -383,6 +392,12 @@ enum SkillMedals {
         Drill(movementID: "step_down_control", measure: .practiceDays, silver: 8, gold: 24),
     ]
 
+    static let chapterTwo: [Drill] = {
+        guard let url = Bundle.main.url(forResource: "medal-chapter-two", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let rows = try? JSONDecoder().decode([Drill].self, from: data), rows.count == drills.count else { return [] }
+        return rows
+    }()
     static let total = drills.count * Level.allCases.count
 
     /// Where one person stands on one drill.
@@ -392,6 +407,12 @@ enum SkillMedals {
         /// The longest single timed hold; nil until a hold is timed.
         let bestHoldSeconds: Int?
         let practiceDays: Int
+        /// First qualifying calendar day for Bronze, then Silver and Gold. One hold can earn all three.
+        let earnedOn: [String]
+
+        func earned(_ level: Level) -> String? {
+            earnedOn.count >= level.rawValue ? earnedOn[level.rawValue - 1] : nil
+        }
     }
 
     /// The unlock nearest to done.
@@ -408,34 +429,69 @@ enum SkillMedals {
                   logs: logs, exercises: exercises)
     }
 
-    private static let drillByID = Dictionary(uniqueKeysWithValues: drills.map { ($0.movementID, $0) })
+    private static let originalIDs = Set(drills.map(\.movementID))
+    private static let challengeIDs = originalIDs.union(chapterTwo.map(\.movementID))
+
+    private struct Effort {
+        let day: String
+        let time: Int64
+        let seconds: Int
+
+        func earlier(than other: Effort) -> Bool {
+            (day, time) < (other.day, other.time)
+        }
+    }
 
     private static func standings(ownerID: UUID, finished: [WorkoutSession], logs: [WorkoutLog],
                                   exercises: [Exercise]) -> [Standing] {
-        let dates = Dictionary(finished.map { ($0.id, $0.date) }, uniquingKeysWith: { first, _ in first })
+        let sessions = Dictionary(finished.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let plannedUnit = Dictionary(exercises.filter { $0.userID == ownerID }.map { ($0.id, $0.repUnit) },
                                      uniquingKeysWith: { first, _ in first })
-        var days: [String: Set<String>] = [:]
-        var holds: [String: Int] = [:]
+        var history: [String: [Effort]] = [:]
         for log in logs where log.userID == ownerID && !log.skipped {
-            guard let date = dates[log.sessionID],
-                  let id = MovementTiming.movement(named: log.exerciseName, movementID: log.movementID)?.id,
-                  drillByID[id] != nil else { continue }
-            days[id, default: []].insert(date)
+            guard let session = sessions[log.sessionID], !session.date.isEmpty,
+                  let movement = MovementTiming.movement(named: log.exerciseName, movementID: log.movementID),
+                  challengeIDs.contains(movement.id) else { continue }
+            if !originalIDs.contains(movement.id), movement.entityType == "resistance_dynamic", (log.reps ?? 0) <= 0 { continue }
             // Early players saved a hold planned in seconds as its reps.
             let legacy = log.exerciseID.flatMap { plannedUnit[$0] } == "seconds" ? log.reps : nil
-            if let seconds = log.durationSeconds ?? legacy, seconds > 0 {
-                holds[id] = max(holds[id] ?? 0, seconds)
+            let time = ExternalWorkoutImport.parseTimestamp(session.completedAt ?? session.startedAt)
+            history[movement.id, default: []].append(Effort(day: session.date,
+                time: time.map { Int64(($0.timeIntervalSince1970 * 1_000).rounded()) } ?? .max,
+                seconds: log.durationSeconds ?? legacy ?? 0))
+        }
+
+        var unlock: Effort?
+        func standing(_ drill: Drill, after: Effort? = nil) -> Standing {
+            let events = (history[drill.movementID] ?? []).filter { e in
+                guard let after else { return true }
+                return e.day > after.day || (e.day == after.day && e.time != .max && e.time > after.time)
+            }.sorted { $0.earlier(than: $1) }
+            var seen = Set<String>()
+            let practice = events.filter { seen.insert($0.day).inserted }
+            var earnedOn: [String] = []
+            for tier in Level.allCases {
+                let goal = drill.goal(tier)
+                let hit: Effort?
+                if tier == .bronze && drill.bronze == nil {
+                    hit = events.first
+                } else if drill.measure == .holdSeconds {
+                    hit = events.first { $0.seconds >= goal }
+                } else {
+                    hit = practice.count >= goal ? practice[goal - 1] : nil
+                }
+                guard let hit else { break }
+                earnedOn.append(hit.day)
+                if after == nil, tier == .gold, unlock?.earlier(than: hit) ?? true { unlock = hit }
             }
+            let best = events.map(\.seconds).max() ?? 0
+            return Standing(drill: drill, level: Level(rawValue: earnedOn.count),
+                            bestHoldSeconds: best > 0 ? best : nil, practiceDays: practice.count, earnedOn: earnedOn)
         }
-        return drills.map { drill in
-            let practiced = days[drill.movementID]?.count ?? 0
-            let best = holds[drill.movementID]
-            let measured = drill.measure == .holdSeconds ? best ?? 0 : practiced
-            let level: Level? = practiced == 0 ? nil
-                : measured >= drill.gold ? .gold : measured >= drill.silver ? .silver : .bronze
-            return Standing(drill: drill, level: level, bestHoldSeconds: best, practiceDays: practiced)
-        }
+        let first = drills.map { standing($0) }
+        // A later workout on the same day qualifies only when its timestamp proves the order.
+        guard let unlock, first.allSatisfy({ $0.level == .gold }) else { return first }
+        return first + chapterTwo.map { standing($0, after: unlock) }
     }
 
     static func earned(_ standings: [Standing]) -> Int {
@@ -446,9 +502,9 @@ enum SkillMedals {
     /// because its seconds are unknown.
     static func next(in standings: [Standing]) -> Next? {
         let candidates = standings.enumerated().compactMap { order, standing -> (Next, Double, Int, Int)? in
-            guard let level = standing.level, let target = Level(rawValue: level.rawValue + 1) else { return nil }
+            guard standing.practiceDays > 0, let target = Level(rawValue: (standing.level?.rawValue ?? 0) + 1) else { return nil }
             let drill = standing.drill
-            let needed = target == .silver ? drill.silver : drill.gold
+            let needed = drill.goal(target)
             let have = drill.measure == .holdSeconds ? standing.bestHoldSeconds : standing.practiceDays
             let next = Next(drill: drill, level: target, missing: have.map { needed - $0 })
             return (next, Double(have ?? 0) / Double(needed), standing.practiceDays, order)
@@ -458,17 +514,23 @@ enum SkillMedals {
         }?.0
     }
 
+    struct Award: Sendable {
+        let standing: Standing
+        let gained: [Level]
+    }
+
     /// The drills a finished workout raised, each at the level it reached. A workout that only repeats what
     /// other workouts already earned raises nothing.
     static func raised(by sessionID: UUID, ownerID: UUID, sessions: [WorkoutSession], logs: [WorkoutLog],
-                       exercises: [Exercise]) -> [Standing] {
+                       exercises: [Exercise]) -> [Award] {
         let finished = StrengthProgress.finishedWorkouts(of: ownerID, in: sessions)
         guard finished.contains(where: { $0.id == sessionID }) else { return [] }
         let before = standings(ownerID: ownerID, finished: finished.filter { $0.id != sessionID },
                                logs: logs, exercises: exercises)
         let after = standings(ownerID: ownerID, finished: finished, logs: logs, exercises: exercises)
         return zip(before, after).compactMap { old, new in
-            (new.level?.rawValue ?? 0) > (old.level?.rawValue ?? 0) ? new : nil
+            let gained = Level.allCases.filter { new.earned($0) != nil && old.earned($0) == nil }
+            return gained.isEmpty ? nil : Award(standing: new, gained: gained)
         }
     }
 }
@@ -483,7 +545,7 @@ extension SkillMedals {
         func amount(_ text: String) -> String { text.replacingOccurrences(of: " ", with: "\u{00A0}") }
         switch (next.drill.measure, next.missing) {
         case (.holdSeconds, nil):
-            let needed = next.level == .silver ? next.drill.silver : next.drill.gold
+            let needed = next.drill.goal(next.level)
             return language.format("Time your next %@. %@ starts at %@.", name, level,
                                    amount(language.format("%d seconds", needed)))
         case let (.holdSeconds, seconds?):

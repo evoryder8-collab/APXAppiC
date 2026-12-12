@@ -8,6 +8,7 @@ import { simpleDailyProgress } from '../src/lib/simpleMode.ts'
 import { waterTargetResolver } from '../src/lib/dayHydration.ts'
 import { EMPTY_DATA, type AppData, type DailyLog, type Profile } from '../src/lib/types.ts'
 import type { HydrationPreferences } from '../src/lib/hydrationLedger.ts'
+import { todaysNutrition } from '../src/lib/todaysNutrition.ts'
 import { computeEngine } from '../src/lib/rpg.ts'
 
 const sourceRoot = new URL('../src/', import.meta.url)
@@ -251,6 +252,22 @@ test('the Avatar grades a past day against the water goal the screens show for i
   assert.equal(computeEngine({ ...between, daily_logs: [logged(past, null, null, shown / 1_000)] }, today).hydrationDays[past], true)
 })
 
+test('daily targets follow the latest usable weigh-in while stored goals and profile stay intact', () => {
+  const old = computeTargets(person('maintain'), undefined, { asOf })
+  const data = account('bulk', { score_goal_history: { past: [{ until: today, goals: stored(old) }] } })
+  data.daily_logs = [
+    { ...logged('2026-12-12', null, null), weight_kg: 85 },
+    { ...logged('2026-12-11', null, null), weight_kg: 95, user_id: 'someone-else' },
+    { ...logged('2026-12-10', null, null), weight_kg: 74 },
+  ]
+  const result = todaysNutrition(data, today)!
+  assert.equal(result.profile.weight_kg, 74)
+  assert.deepEqual(result.targets, computeTargets({ ...person('bulk'), weight_kg: 74 }, undefined, { asOf }))
+  assert.equal(targetsOnDay(result.targets, scoreGoalHistory(data), past, today).kcal, old.kcal)
+  assert.equal(data.profile!.weight_kg, 80)
+  assert.equal(todaysNutrition(EMPTY_DATA, today), null)
+})
+
 test('every website screen that shows a day’s targets reads the targets that day had', () => {
   const nutrition = source('pages/Nutrition.tsx')
   const simple = source('pages/SimpleHome.tsx')
@@ -258,9 +275,13 @@ test('every website screen that shows a day’s targets reads the targets that d
 
   assert.match(nutrition, /targetsOnDay\(resolved, goalHistory, selectedLogDate, today\)/)
   assert.match(nutrition, /waterTargetResolver\(data, coachPolicy\.can_follow_coach_plan,\s*coachPolicy\.can_create_custom_workouts, goalHistory\)/)
-  assert.match(simple, /targetsOnDay\(computeTargets\(profile, planNutritionContext\), goalHistory, selectedDate, today\)/)
+  for (const page of [nutrition, simple, composer, source('pages/Settings.tsx')]) {
+    assert.match(page, /todaysNutrition\(data,/)
+    assert.doesNotMatch(page, /computeTargets\(/)
+  }
+  assert.match(simple, /targetsOnDay\(nutrition.targets, goalHistory, selectedDate, today\)/)
   assert.match(simple, /waterTargetResolver\(data, [^)]*, goalHistory\)/)
-  assert.match(composer, /targetsOnDay\(computeTargets\([\s\S]*?scoreGoalHistory\(data\), mealDate, currentClock\.date\)/)
+  assert.match(composer, /targetsOnDay\(nutrition.targets, scoreGoalHistory\(data\), mealDate, currentClock\.date\)/)
   // A day that kept earlier targets does not print today's goal name and activity level beside them.
   assert.match(nutrition, /namesTodaysGoal \? `\$\{nutritionPrescription\.kcal\} kcal · \$\{activeDayLabel\} · \$\{activeNutritionGoalPreset\.label\}` : `\$\{nutritionPrescription\.kcal\} kcal`/)
   assert.match(nutrition, /\{namesTodaysGoal && <AccentChip accent=\{amber\}>/)

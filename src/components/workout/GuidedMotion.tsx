@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useState, useRef, type ReactElement } from 'react'
+import { useReducedMotion } from 'framer-motion'
 import { previewPhotoID } from '../../lib/guidedPreviewPhoto'
 import { guidedFrame, showsExamplePace } from '../../lib/guidedMotion'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
@@ -9,6 +10,15 @@ const sheets = import.meta.glob<string>(
   '../../../ios/APEXNative/APEX/Resources/GuidedArtwork/*-motion.webp',
   { eager: true, import: 'default', query: '?url&no-inline' },
 )
+
+const challengePhotos = import.meta.glob<string>(
+  '../../../ios/APEXNative/APEX/Resources/GuidedArtwork/*-challenge.webp',
+  { eager: true, import: 'default', query: '?url&no-inline' },
+)
+export function challengePose(id: string): string {
+  return challengePhotos[`../../../ios/APEXNative/APEX/Resources/GuidedArtwork/${id}-challenge.webp`]
+    ?? import.meta.env.BASE_URL + 'exercise-assets/' + id + '.png'
+}
 
 const motionPreference = typeof window === 'undefined' ? null : window.matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -47,5 +57,47 @@ function Pose({ src, frame, still, caption }: { src: string; frame: number; stil
       </div>
       {caption && aspect && <figcaption className="text-center text-xs text-ink-soft">{caption}</figcaption>}
     </figure>
+  )
+}
+
+// Keep the preview clock local. Pausing, changing speed or closing the sheet never touches a workout.
+export function ChallengeDemo({ id, name }: { id: string; name: string }) {
+  const { language } = useLanguage()
+  const t = (text: string) => translateInterfaceText(text, language)
+  const reduced = useReducedMotion()
+  const [play, setPlay] = useState<boolean>()
+  const [slow, setSlow] = useState(false)
+  const elapsed = useRef(0)
+  const [frame, setFrame] = useState(() => guidedFrame(id, null, 0))
+  const src = sheets[`../../../ios/APEXNative/APEX/Resources/GuidedArtwork/${id}-motion.webp`]
+  const running = play ?? !reduced
+  const animated = !!src && frame != null
+
+  useEffect(() => {
+    if (!animated || !running) return
+    const started = performance.now()
+    const offset = elapsed.current
+    const timer = window.setInterval(() => {
+      elapsed.current = offset + (performance.now() - started) / (slow ? 2000 : 1000)
+      setFrame(guidedFrame(id, null, elapsed.current))
+    }, 50)
+    return () => clearInterval(timer)
+  }, [id, animated, running, slow])
+
+  const still = <img className="mx-auto mt-3 h-[clamp(155px,26svh,240px)] w-full object-contain" alt={name}
+    src={challengePose(id)} />
+  return (
+    <div className="overflow-hidden rounded-[26px] bg-gradient-to-br from-[#f5f7ff] to-[#cfc9f2]">
+      <div className="px-3 pb-3 drop-shadow-lg" role="img" aria-label={name}>
+        {animated ? <Pose src={src} frame={frame} still={still} caption={null} /> : still}
+      </div>
+      {animated && <div className="flex items-center gap-2 bg-[#251d3d] p-1.5 font-bold">
+        <button type="button" aria-label={running ? t('Pause') : t('Play demo')} onClick={() => setPlay(!running)}
+          className="size-11 shrink-0 rounded-full text-lg">{running ? 'Ⅱ' : '▶'}</button>
+        <span className="text-sm">{t('Example pace')}</span>
+        <button type="button" aria-label={t('Playback speed')} aria-pressed={slow} onClick={() => setSlow(!slow)}
+          className="ml-auto h-11 min-w-16 rounded-full bg-white/15 font-mono">{slow ? '0.5×' : '1×'}</button>
+      </div>}
+    </div>
   )
 }

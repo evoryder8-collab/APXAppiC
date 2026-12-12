@@ -9,7 +9,16 @@ import {
   searchExerciseCatalog,
 } from '../src/data/exerciseCatalog.ts'
 import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
+import { descriptorForExercise } from '../src/lib/exerciseLogging.ts'
 import { UI_TRANSLATIONS } from '../src/lib/translations.ts'
+
+test('name-only logs keep each canonical exercise distinct before looser alias matching', () => {
+  const missed = [...MOVEMENTS, ...CARDIO_MODALITIES].filter(row =>
+    descriptorForExercise({ name: ' ' + row.name.toUpperCase() + ' ' }).movementId !== row.id)
+  assert.deepEqual(missed.map(row => row.name), [])
+  const explicit = descriptorForExercise({ name: CARDIO_MODALITIES[0].name, movement_id: 'l_sit' })
+  assert.equal(explicit.movementId, 'l_sit')
+})
 
 test('the workout studio exposes every canonical movement exactly once', () => {
   const expected = new Set([

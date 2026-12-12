@@ -1990,6 +1990,75 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
+    func testFirstMedalAndCompleteCollection() {
+        for amount in ["none", "all"] {
+            let app = configuredApp()
+            app.launchArguments += ["-fitr-ui-test-medals", amount, "-apex.ui-test-language", "de"]
+            app.launch()
+            let open = app.buttons["medals.collection"]
+            XCTAssertTrue(scrollUntilVisible(open, in: app, attempts: 12))
+            let featured = app.buttons["medals.featured"]
+            XCTAssertTrue(featured.exists)
+            capture("medal-summary-" + amount)
+            if amount == "none" {
+                XCTAssertFalse(app.buttons["medals.chapter.2"].exists)
+                tapClearOfDock(featured)
+                XCTAssertTrue(app.descendants(matching: .any)["medals.tier.1"].waitForExistence(timeout: 5))
+                capture("medal-first-detail")
+            } else {
+                XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '174'")).firstMatch.exists)
+                let first = app.buttons["medals.chapter.1"]
+                let second = app.buttons["medals.chapter.2"]
+                XCTAssertTrue(second.isSelected)
+                first.tap()
+                XCTAssertTrue(first.isSelected)
+                second.tap()
+                XCTAssertTrue(second.isSelected)
+                tapClearOfDock(open)
+                XCTAssertTrue(app.buttons["medals.drill.plank"].waitForExistence(timeout: 5))
+                capture("medal-chapter-two")
+                app.buttons["medals.drill.l_sit"].tap()
+                let tiers = app.descendants(matching: .any)
+                XCTAssertTrue(tiers["medals.tier.1"].waitForExistence(timeout: 5))
+                for (index, value) in ["35", "45", "60"].enumerated() {
+                    XCTAssertTrue(tiers["medals.tier.\(index + 1)"].label.contains(value))
+                }
+                capture("medal-chapter-two-l-sit")
+            }
+            app.terminate()
+        }
+    }
+
+    func testMedalCollectionExplainsEachMilestone() {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-medals", "few"]
+        app.launch()
+        let open = app.buttons["medals.collection"]
+        XCTAssertTrue(scrollUntilVisible(open, in: app))
+        capture("medal-summary")
+        tapClearOfDock(open)
+        let drill = app.buttons["medals.drill.l_sit"]
+        XCTAssertTrue(drill.waitForExistence(timeout: 5))
+        capture("medal-collection")
+        drill.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["medals.tier.3"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["medals.tier.3"].label.contains("30"))
+        XCTAssertTrue(app.descendants(matching: .any)["medals.tier.2"].label.contains("10"))
+        capture("medal-detail")
+        app.navigationBars.buttons.firstMatch.tap()
+        let dynamic = app.buttons["medals.drill.turkish_get_up"]
+        XCTAssertTrue(dynamic.waitForExistence(timeout: 5))
+        dynamic.tap()
+        let toggle = app.buttons["medals.demo.toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        let initial = toggle.label
+        toggle.tap()
+        XCTAssertNotEqual(initial, toggle.label)
+        capture("medal-demonstration")
+        toggle.tap()
+        XCTAssertEqual(initial, toggle.label)
+    }
+
     func testTheAvatarShowsMedalsAlreadyEarnedInHistoryAndTheClosestNextOne() {
         let app = configuredApp()
         app.launchArguments += ["-fitr-ui-test-medals", "few"]
@@ -1999,8 +2068,10 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(scrollUntilVisible(count, in: app), "Medals earned before the update show on the Avatar.")
         let next = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "on your L-Sit for Gold")).firstMatch
         XCTAssertTrue(scrollUntilVisible(next, in: app))
-        XCTAssertTrue(next.label.hasPrefix("8\u{00A0}more\u{00A0}seconds"), next.label)
-        XCTAssertTrue(app.descendants(matching: .any)["Silver: L-Sit, Single-Leg Stand"].exists)
+        XCTAssertTrue(next.label.contains("8\u{00A0}more\u{00A0}seconds"), next.label)
+        for label in ["Bronze, 4", "Silver, 2", "Gold, 0"] {
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch.exists)
+        }
         capture("avatar-medals-few")
     }
 
@@ -2030,6 +2101,9 @@ final class APEXSmokeUITests: XCTestCase {
         let medal = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Gold medal")).firstMatch
         XCTAssertTrue(medal.waitForExistence(timeout: 3), "The receipt of a workout that earned a medal says so.")
         XCTAssertTrue(medal.label.contains("L-Sit"))
+        XCTAssertTrue(medal.label.contains("32 seconds"))
+        XCTAssertTrue(medal.label.contains("Bronze") && medal.label.contains("Silver"))
+        XCTAssertEqual(app.switches["Completed"].firstMatch.value as? String, "1")
         sleep(2)
         capture("receipt-new-gold-medal")
     }

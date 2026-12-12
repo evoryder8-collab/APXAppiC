@@ -20,7 +20,8 @@ export function showsExamplePace(id: string, block: SetBlock): boolean {
 
 // Sheets start in the exercise's starting position. The player owns the clock,
 // including the reset after the return phase and the final set transition.
-export function guidedFrame(id: string, block: SetBlock, elapsed: number): number | null {
+export function guidedFrame(id: string, block: SetBlock | null, elapsed: number): number | null {
+  // A challenge preview has no prescribed set, so it plays the full demonstration at example pace.
   if (!Number.isFinite(elapsed)) return null
   // Full-cycle illustrations repeat on the active clock independently of the workout target.
   const seconds = loops.get(id)
@@ -28,15 +29,14 @@ export function guidedFrame(id: string, block: SetBlock, elapsed: number): numbe
     return Math.min(7, Math.floor((Math.max(0, elapsed) % seconds) / seconds * 8))
   }
   const timing = movements.get(id)
-  const { tempo_down_s: down, tempo_up_s: up, tempo_pause_s: pause } = block.exercise
   if (!timing) return null
-  const example = showsExamplePace(id, block)
+  const example = !block || showsExamplePace(id, block)
   const duration = example ? illustrativeRepSeconds(id) : block.repDuration
   const firstSide = 'firstSide' in timing ? timing.firstSide : null
   const last = firstSide ? 3 : 7
   const repIndex = Math.floor(Math.max(0, elapsed) / duration)
   const visibleRep = !example && block.targetReps != null ? Math.min(repIndex, Math.max(0, block.targetReps - 1)) : repIndex
-  const otherSide = block.side ? block.side !== firstSide : visibleRep % 2 === 1
+  const otherSide = block?.side ? block.side !== firstSide : visibleRep % 2 === 1
   const row = firstSide && otherSide ? 4 : 0
   if (example) {
     const phase = (Math.max(0, elapsed) % duration) / duration
@@ -44,6 +44,7 @@ export function guidedFrame(id: string, block: SetBlock, elapsed: number): numbe
       ? Math.min(7, Math.floor(8 * phase))
       : row + Math.round(last * (1 - Math.abs(1 - 2 * phase)))
   }
+  const { tempo_down_s: down, tempo_up_s: up, tempo_pause_s: pause } = block.exercise
   if (!(pause >= 0) || !Number.isFinite(block.repDuration) || block.repDuration <= 0) return null
   if (block.targetReps != null && elapsed >= block.targetReps * block.repDuration) return row
   let time = Math.max(0, elapsed) % block.repDuration

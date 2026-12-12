@@ -138,8 +138,16 @@ enum GuidedArtwork {
     }
 
     func demonstrationFrame(for exercise: Exercise, elapsed: Double, reduceMotion: Bool, side: PlayerTimeline.Side? = nil) -> Int? {
-        guard let seconds = demonstrationSeconds(for: exercise), seconds.isFinite, seconds > 0,
-              elapsed.isFinite else { return nil }
+        guard let seconds = demonstrationSeconds(for: exercise) else { return nil }
+        return demonstrationFrame(seconds: seconds, elapsed: elapsed, reduceMotion: reduceMotion, side: side)
+    }
+
+    var previewSeconds: Double? {
+        loopSeconds ?? (poseCadence == nil ? nil : Self.repDemoDurations[stem] ?? 4)
+    }
+
+    func demonstrationFrame(seconds: Double, elapsed: Double, reduceMotion: Bool = false, side: PlayerTimeline.Side? = nil) -> Int? {
+        guard seconds.isFinite, seconds > 0, elapsed.isFinite else { return nil }
         let row = poseCadence?.rowOffset(side: side, elapsed: reduceMotion ? 0 : elapsed, duration: seconds) ?? 0
         if reduceMotion { return row }
         let time = max(0, elapsed).truncatingRemainder(dividingBy: seconds)

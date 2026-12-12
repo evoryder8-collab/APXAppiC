@@ -1837,6 +1837,83 @@ final class SkillMedalTests: XCTestCase {
         }
     }
 
+    func testNextChapterRequiresAll87ThenUsesOnlySubsequentWorkouts() throws {
+        let full = APEXDebugFixture.skillMedalHistory(userID: owner, planDay: planDay, amount: "all")
+        let day = try XCTUnwrap(full.sessions.last)
+        let logs = full.logs + [drill("plank", in: day, seconds: 130)]
+        XCTAssertEqual(standings(full.sessions, logs.filter { $0.movementID != "german_hang" }).count, 29)
+        let unlocked = standings(full.sessions, logs)
+        XCTAssertEqual(unlocked.count, 58)
+        XCTAssertEqual(SkillMedals.earned(unlocked), 87)
+        let later = workout(day.date)
+        let laterLogs = logs + [drill("l_sit", in: later, seconds: 34), drill("plank", in: later, seconds: 30),
+                                drill("bird_dog", in: later, reps: 8), drill("bird_dog", in: later, reps: 5)]
+        let chapter = Array(standings(full.sessions + [later], laterLogs).dropFirst(29))
+        XCTAssertEqual(chapter.first { $0.drill.movementID == "bird_dog" }?.practiceDays, 1)
+        XCTAssertEqual(chapter.first { $0.drill.movementID == "plank" }?.level, .bronze)
+        XCTAssertEqual(SkillMedals.next(in: chapter)?.missing, 1)
+        let newGold = workout(Date().apexDateKey)
+        let awards = SkillMedals.raised(by: newGold.id, ownerID: owner, sessions: full.sessions + [later, newGold],
+                                       logs: laterLogs + [drill("l_sit", in: newGold, seconds: 60)], exercises: [])
+        XCTAssertEqual(awards.map { $0.gained }, [[.bronze, .silver, .gold]])
+    }
+
+    func testBothChaptersHaveDemonstrationsAndReach174Medals() throws {
+        let full = APEXDebugFixture.skillMedalHistory(userID: owner, planDay: planDay, amount: "all")
+        let days = (1...20).map { workout(String(format: "2099-01-%02d", $0)) }
+        var logs = full.logs
+        for challenge in SkillMedals.drills + SkillMedals.chapterTwo {
+            let id = challenge.movementID
+            let art = GuidedArtwork.reference(id)
+            XCTAssertNotNil(GuidedArtwork.challengePose(id), id)
+            if ["plank", "rkc_plank"].contains(id) { XCTAssertNotNil(GuidedArtwork.image(id + "-challenge")) }
+            if challenge.measure == .practiceDays {
+                let duration = try XCTUnwrap(art.previewSeconds, id)
+                XCTAssertEqual(art.motionFrames()?.count, 8, id)
+                let frames = (0..<160).compactMap { art.demonstrationFrame(seconds: duration, elapsed: duration * Double($0) / 80) }
+                XCTAssertEqual(Set(frames), Set(0..<8), id)
+            }
+            guard let bronze = challenge.bronze else { continue }
+            XCTAssertLessThan(bronze, challenge.silver)
+            XCTAssertLessThan(challenge.silver, challenge.gold)
+            if let previous = SkillMedals.drills.first(where: { $0.movementID == id }) {
+                XCTAssertGreaterThan(bronze, previous.gold)
+            }
+            if challenge.measure == .practiceDays {
+                logs += days.prefix(challenge.gold).map { drill(id, in: $0, reps: 8) }
+            } else {
+                logs.append(drill(id, in: days[0], seconds: challenge.gold))
+            }
+        }
+        let all = standings(full.sessions + days, logs.reversed())
+        XCTAssertEqual(SkillMedals.earned(all), 174)
+        XCTAssertNil(SkillMedals.next(in: all))
+        XCTAssertEqual(all.first { $0.drill.movementID == "bird_dog" }?.earnedOn, [days[2].date, days[9].date, days[19].date])
+    }
+
+    func testNameOnlyReceiptsKeepCanonicalExerciseVariantsDistinct() {
+        for row in MovementTiming.cataloguedMovements {
+            let name = " " + row.name.uppercased() + " "
+            XCTAssertEqual(MovementTiming.movement(named: name)?.id, row.id, row.name)
+        }
+        XCTAssertEqual(MovementTiming.movement(named: "Turkish Get-Up", movementID: "l_sit")?.id, "l_sit")
+    }
+
+    func testDatesTrackTheFirstHoldOrDistinctPracticeDayThatEarnedEachMedal() throws {
+        let days = (1...8).map { workout("2026-11-0" + String($0)) }
+        var logs = [drill("l_sit", in: days[0]), drill("l_sit", in: days[1], seconds: 10),
+                    drill("l_sit", in: days[2], seconds: 20), drill("l_sit", in: days[3], seconds: 30),
+                    drill("l_sit", in: days[4], seconds: 41), drill("crow_pose", in: days[5], seconds: 45)]
+        for day in days {
+            logs += [drill("turkish_get_up", in: day), drill("turkish_get_up", in: day)]
+        }
+        let rows = standings(days.reversed(), logs.reversed())
+        XCTAssertEqual(rows.first { $0.drill.movementID == "l_sit" }?.earnedOn, [days[0].date, days[1].date, days[3].date])
+        XCTAssertEqual(rows.first { $0.drill.movementID == "crow_pose" }?.earnedOn, Array(repeating: days[5].date, count: 3))
+        XCTAssertEqual(rows.first { $0.drill.movementID == "turkish_get_up" }?.earnedOn, [days[0].date, days[7].date])
+        XCTAssertEqual(rows.flatMap(\.earnedOn).count, SkillMedals.earned(rows))
+    }
+
     func testAFirstDoneTickWithoutATimeEarnsBronze() {
         let first = workout("2026-03-02")
         let logs = [drill("l_sit", in: first), drill("heel_toe_walk", in: first)]
@@ -1940,6 +2017,17 @@ final class SkillMedalTests: XCTestCase {
         XCTAssertEqual(SkillMedals.nextStep(next, language: english()), "Time your next L-Sit. Silver starts at \(lSit.silver)\u{00A0}seconds.")
     }
 
+    func testGoldCelebratesOnlyLevelsEarnedInThisWorkoutEvenWhenTwoWereOnTheSameDate() {
+        let earlier = workout("2026-12-06", startedAt: "2026-12-06T06:00:00Z")
+        let now = workout("2026-12-06")
+        let logs = [drill("l_sit", in: earlier, seconds: 4), drill("l_sit", in: now, seconds: 32)]
+        func gained(_ sessions: [WorkoutSession]) -> [SkillMedals.Level] {
+            SkillMedals.raised(by: now.id, ownerID: owner, sessions: sessions, logs: logs, exercises: []).first?.gained ?? []
+        }
+        XCTAssertEqual(gained([now]), [.bronze, .silver, .gold])
+        XCTAssertEqual(gained([earlier, now]), [.silver, .gold])
+    }
+
     func testAWorkoutThatCrossesALevelReportsItAsNewAndTheNextWorkoutDoesNot() throws {
         let silver = try table("l_sit").silver
         let first = workout("2026-08-01"), second = workout("2026-08-03"), third = workout("2026-08-05")
@@ -1952,7 +2040,7 @@ final class SkillMedalTests: XCTestCase {
         let sessions = [first, second, third]
         func raised(_ session: WorkoutSession, among sessions: [WorkoutSession]) -> [String] {
             SkillMedals.raised(by: session.id, ownerID: owner, sessions: sessions, logs: logs, exercises: [])
-                .map { "\($0.drill.movementID) \($0.level?.name ?? "none")" }
+                .map { "\($0.standing.drill.movementID) \($0.gained.last?.name ?? "none")" }
         }
 
         XCTAssertEqual(raised(first, among: [first]), ["l_sit Bronze"])
@@ -1975,6 +2063,14 @@ final class SkillMedalTests: XCTestCase {
         app.data.workoutSessions += few.sessions
         app.data.workoutLogs += few.logs
         XCTAssertEqual(app.closestMedal, SkillMedals.Next(drill: try table("l_sit"), level: .gold, missing: 8))
+
+        XCTAssertEqual(SkillMedals.earned(app.medalStandings(for: ownerID)), 6)
+        XCTAssertEqual(SkillMedals.earned(app.medalStandings(for: UUID())), 0)
+        let index = try XCTUnwrap(app.data.workoutLogs.firstIndex { $0.movementID == "l_sit" })
+        app.data.workoutLogs[index].durationSeconds = 30
+        XCTAssertEqual(SkillMedals.earned(app.medalStandings(for: ownerID)), 7)
+        app.data.workoutLogs[index].skipped = true
+        XCTAssertEqual(SkillMedals.earned(app.medalStandings(for: ownerID)), 4)
 
         let all = APEXDebugFixture.skillMedalHistory(userID: ownerID, planDay: planDay, amount: "all")
         app.data.workoutSessions = all.sessions
