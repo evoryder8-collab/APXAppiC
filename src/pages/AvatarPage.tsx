@@ -1,3 +1,6 @@
+import { ExerciseRanksCard } from '../components/avatar/ExerciseRanks'
+import { exerciseRanks, trainingMix } from '../lib/exerciseRanks'
+import { todayIso } from '../lib/plan'
 import { AvatarStartingPoints } from '../components/avatar/AvatarStartingPoints'
 import { avatarStatKeys, avatarStatLabels, validStartingPoints } from '../lib/avatarStartingPoints'
 import { bespokeProtocolFor } from '../lib/profilePolicy'
@@ -101,6 +104,11 @@ export function AvatarPage() {
   const advice = useMemo(() => whatYourBodyNeeds(data, snapshots), [data, snapshots])
   const assessment = useMemo(() => assessBodyState(data, snapshots, avatarHydrationDays), [data, snapshots, avatarHydrationDays])
   // The goal closest to done sits high on the page: an almost-earned medal is what brings people back.
+  const today = todayIso()
+  const owner = data.profile?.user_id
+  const ranks = useMemo(() => owner ? exerciseRanks(owner, data) : [], [owner, data])
+  const mix = useMemo(() => owner ? trainingMix(owner, data, today) : [], [owner, data, today])
+  const rankCard = owner && <ExerciseRanksCard key={owner} ranks={ranks} mix={mix} />
   const medals = useMemo(() => data.profile ? medalStandings(data.profile.user_id, data) : null, [data])
 
   if (!now) return (
@@ -111,6 +119,7 @@ export function AvatarPage() {
       {!avatarRunsPending && <AvatarStartingPoints key={`starting-${data.profile?.user_id}`} />}
       {coachPolicy.can_view_visual_progress && <button type="button" className="font-semibold" onClick={() => navigate('/progress', { state: { from: '/avatar' } })}>{t('Private Visual Progress')}</button>}
       {medals && <SkillMedalsCard standings={medals} />}
+      {rankCard}
       {avatarRunsPending ? <div className="glass skeleton h-56 rounded-3xl" aria-busy="true" aria-label={t('SYNCING')} /> :
       <GlassCard accent={emerald} className="p-5">
         <h2 className="font-display text-xl font-bold">{t('Building your baseline')}</h2>
@@ -198,6 +207,7 @@ export function AvatarPage() {
           </div>
 
           {medals && <div className="sm:order-last sm:col-span-2"><SkillMedalsCard standings={medals} /></div>}
+          {rankCard && <div className="sm:order-last sm:col-span-2">{rankCard}</div>}
 
           <GlassCard accent={emerald} className="p-1.5">
             <Radar snapshot={now} />

@@ -112,7 +112,8 @@ struct MedalMeter: View {
 
 /// The challenge uses the same model and cadence as the player. A hold stays still for inspection.
 struct ChallengeDemo: View {
-    let item: SkillMedals.Standing
+    let id, name: String
+    var level: SkillMedals.Level? = nil
     @State private var language = LanguageState.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var playing: Bool?
@@ -122,7 +123,6 @@ struct ChallengeDemo: View {
     private var running: Bool { playing ?? !reduceMotion }
 
     var body: some View {
-        let id = item.drill.movementID
         let artwork = GuidedArtwork.reference(id)
         VStack(spacing: 0) {
             if let seconds = artwork.previewSeconds, let frames = artwork.motionFrames() {
@@ -172,10 +172,10 @@ struct ChallengeDemo: View {
             .shadow(color: .black.opacity(0.16), radius: 7, y: 6)
             .padding(14)
             .frame(maxWidth: .infinity).frame(height: 222)
-            .accessibilityLabel(language.text(item.drill.name))
+            .accessibilityLabel(language.text(name))
             .overlay(alignment: .topTrailing) {
-                if let level = item.level {
-                    MedalDisc(level: level, size: 46, movementID: item.drill.movementID).padding(12)
+                if let level {
+                    MedalDisc(level: level, size: 46, movementID: id).padding(12)
                 }
             }
     }

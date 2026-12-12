@@ -784,6 +784,18 @@ final class AppSession {
     }
 
     @ObservationIgnored private var medalCache: (owner: UUID, revision: UInt64, standings: [SkillMedals.Standing])?
+    @ObservationIgnored private var rankCache: (owner: UUID, revision: UInt64, day: String, summary: ExerciseRanks.Summary)?
+
+    func exerciseRanks(for ownerID: UUID) -> ExerciseRanks.Summary {
+        let snapshot = data
+        let today = Date.now
+        if let cached = rankCache, cached.owner == ownerID, cached.revision == dashboardMutationRevision,
+           cached.day == today.apexDateKey { return cached.summary }
+        let summary = ExerciseRanks.summary(ownerID: ownerID, sessions: snapshot.workoutSessions, logs: snapshot.workoutLogs, today: today)
+        rankCache = (ownerID, dashboardMutationRevision, today.apexDateKey, summary)
+        return summary
+    }
+
 
     /// A dashboard revision includes backdated edits, imports and plan-unit changes.
     func medalStandings(for ownerID: UUID) -> [SkillMedals.Standing] {
@@ -925,6 +937,15 @@ final class AppSession {
                 data.workoutSessions += history.sessions
                 data.workoutLogs += history.logs
                 navigationPath = [.avatar]
+            }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-elevated"),
+               var exercise = data.exercises.first {
+                exercise.name = "Weighted or Feet-Elevated Push-Up"
+                exercise.movementID = "weighted_push_up"
+                exercise.sets = 1
+                data.exercises.removeAll { $0.programDayID == exercise.programDayID }
+                data.exercises.append(exercise)
+                data.settings?.voiceOn = false
             }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-medal-receipt"),
                var exercise = data.exercises.first {

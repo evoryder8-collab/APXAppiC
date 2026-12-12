@@ -1802,6 +1802,45 @@ final class SkillMedalTests: XCTestCase {
         )
     }
 
+    func testExerciseRankHistorySeparatesSetsPracticeDaysAndReplays() throws {
+        let first = workout("2026-12-01"), second = workout("2026-12-02"), third = workout("2026-12-03")
+        var replay = workout(first.date)
+        replay.completedAt = first.date + "T09:41:00Z"
+        var assisted = drill("pull_up", in: first, reps: 30)
+        assisted.weightKG = -10
+        var zero = drill("weighted_push_up", in: first, reps: 10)
+        zero.weightKG = 0
+        var legacy = drill("pull_up", in: first, reps: 5)
+        legacy.movementID = nil
+        legacy.exerciseName = "Pull-Ups (different grip than Wed)"
+        let sessions = [third, second, replay, first]
+        let logs = [assisted, zero, legacy, drill("push_up", in: first, reps: 10),
+                    drill("pull_up", in: replay, reps: 90), drill("pull_up", in: first, skipped: true, reps: 30),
+                    drill("scapular_pull_up", in: first, reps: 40), drill("knee_push_up", in: first, reps: 50),
+                    drill("diamond_push_up", in: second, reps: 19), drill("feet_elevated_push_up", in: third, reps: 20),
+                    drill("band_pull_apart", in: first, reps: 10)] + sessions.map { drill("band_pull_apart", in: $0, reps: 10) }
+        let today = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-28T12:00:00Z"))
+        let report = ExerciseRanks.summary(ownerID: owner, sessions: sessions, logs: logs, today: today)
+        XCTAssertEqual(report.ranks.map(\.value), [20, 5, 3])
+        XCTAssertEqual(report.ranks.map(\.tier), [4, 3, 2])
+        XCTAssertEqual(report.ranks.first?.earnedOn, [first.date, first.date, first.date, third.date])
+        XCTAssertEqual(report.mix.count, 10)
+        XCTAssertEqual(report.mix.first?.id, "cat_cow")
+        XCTAssertEqual(report.mix.first { $0.area.name == "Strength" }?.days, 3)
+        XCTAssertEqual(ExerciseRanks.raised(by: third.id, ownerID: owner, sessions: sessions, logs: logs).map(\.id),
+                       ["push_up", "band_pull_apart"])
+        XCTAssertTrue(ExerciseRanks.raised(by: replay.id, ownerID: owner, sessions: sessions, logs: logs).isEmpty)
+        XCTAssertEqual(ExerciseRanks.summary(ownerID: UUID(), sessions: sessions, logs: logs).ranks.map(\.tier), [0,0,0])
+        for id in report.mix.map(\.id) + report.ranks.map(\.id) + ["feet_elevated_push_up","diamond_push_up"] {
+            XCTAssertNotNil(GuidedArtwork.challengePose(id), id)
+        }
+        XCTAssertEqual(ExerciseRanks.rankNames.count, 7)
+        for row in report.ranks {
+            XCTAssertEqual(row.track.goals.count, 7)
+            XCTAssertEqual(GuidedArtwork.reference(row.id).motionFrames()?.count, 8)
+        }
+    }
+
     private func table(_ movementID: String) throws -> SkillMedals.Drill {
         try XCTUnwrap(SkillMedals.drills.first { $0.movementID == movementID })
     }

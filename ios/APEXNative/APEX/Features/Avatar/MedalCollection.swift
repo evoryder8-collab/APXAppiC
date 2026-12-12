@@ -269,7 +269,7 @@ private struct MedalDetail: View {
         let level = item.level ?? .bronze
         ScrollView {
             VStack(spacing: 16) {
-                ChallengeDemo(item: item)
+                ChallengeDemo(id: item.drill.movementID, name: item.drill.name, level: item.level)
                     .padding(.top, 8)
                 VStack(spacing: 7) {
                     Text(language.text(item.drill.name)).font(APEXFont.display(29))

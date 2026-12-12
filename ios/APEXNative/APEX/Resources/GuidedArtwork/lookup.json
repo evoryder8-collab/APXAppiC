@@ -25,7 +25,6 @@
     "Band-Assisted Chin-Up",
     "Gimbal Front Hold",
     "Posture and Wrist Circuit",
-    "Weighted or Feet-Elevated Push-Up",
     "Diamond or Close-Grip Push-Up",
     "Suitcase Hold or March",
     "Any 10-min HIIT video",
@@ -42,5 +41,14 @@
     "Walking Lunges (backpack)",
     "Weighted Pushups (handles, backpack)",
     "Sliding Leg Curl (towel)"
+  ],
+  "pushUpEndings": ["push up", "push ups", "pushup", "pushups"],
+  "elevatedPushUps": [
+    "Feet Elevated",
+    "Feet Raised",
+    "Weighted or Feet Elevated",
+    "Weighted Feet Elevated",
+    "Close Grip or Feet Elevated",
+    "Decline"
   ]
 }

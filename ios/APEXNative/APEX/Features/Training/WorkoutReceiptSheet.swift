@@ -66,6 +66,12 @@ struct WorkoutReceiptSheet: View {
                                   logs: session.data.workoutLogs, exercises: session.data.exercises)
     }
 
+    private var newRanks: [ExerciseRanks.Standing] {
+        guard justFinished, session.portalDestinationIsAllowed(.avatar), let receipt = ownedReceipt else { return [] }
+        return ExerciseRanks.raised(by: receipt.id, ownerID: receipt.userID, sessions: session.data.workoutSessions,
+                                    logs: session.data.workoutLogs)
+    }
+
     private var insights: [StrengthProgress.SessionInsight] {
         StrengthProgress.sessionInsights(
             sessions: session.data.workoutSessions,
@@ -81,6 +87,9 @@ struct WorkoutReceiptSheet: View {
                 let medals = newMedals
                 if !medals.isEmpty {
                     NewMedalsCard(medals: medals)
+                }
+                ForEach(newRanks) { rank in
+                    RankPromotion(row: rank)
                 }
                 if let receipt = ownedReceipt {
                     Button {

@@ -1990,6 +1990,60 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
+    func testElevatedPushUpInGuidedWorkout() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-elevated")
+        app.launch()
+        XCTAssertTrue(expandFitnessPlan(in: app))
+        app.buttons["portal.transition"].tap()
+        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")).firstMatch
+        XCTAssertTrue(scrollUntilVisible(day, in: app))
+        day.tap()
+        let start = app.buttons["workout-start-session"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilVisible(start, in: app))
+        app.swipeUp()
+        capture("elevated-preview")
+        tapClearOfDock(start)
+        XCTAssertTrue(app.buttons["workout-skip-warmup"].waitForExistence(timeout: 8))
+        app.buttons["workout-skip-warmup"].tap()
+        let image = app.descendants(matching: .any)["workout-movement-artwork"]
+        XCTAssertTrue(image.waitForExistence(timeout: 5))
+        XCTAssertTrue(image.label.contains("Feet-Elevated"))
+        capture("elevated-player")
+        sleep(1)
+        capture("elevated-player-motion")
+    }
+
+    func testExerciseRanks() {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-medals", "ranks"]
+        app.launch()
+        let open = app.buttons["ranks.push_up"]
+        XCTAssertTrue(scrollUntilVisible(open, in: app, attempts: 14))
+        let mix = app.buttons["ranks.mix"]
+        XCTAssertTrue(scrollUntilVisible(mix, in: app, attempts: 5))
+        capture("rank-summary")
+        tapClearOfDock(open)
+        let feet = app.buttons["ranks.feet_elevated_push_up"]
+        XCTAssertTrue(feet.waitForExistence(timeout: 5))
+        feet.tap()
+        let play = app.buttons["medals.demo.toggle"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        play.tap()
+        capture("rank-elevated")
+        app.swipeUp()
+        capture("rank-ladder")
+        app.buttons["ranks.close"].firstMatch.tap()
+        XCTAssertTrue(mix.waitForExistence(timeout: 5))
+        tapClearOfDock(mix)
+        let core = app.buttons["mix.dead_bug"]
+        XCTAssertTrue(scrollUntilVisible(core, in: app, attempts: 5))
+        core.tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        capture("rank-practice")
+    }
+
     func testFirstMedalAndCompleteCollection() {
         for amount in ["none", "all"] {
             let app = configuredApp()
@@ -2158,6 +2212,11 @@ final class APEXSmokeUITests: XCTestCase {
         tapClearOfDock(save)
         let done = app.buttons["workout-receipt-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 8))
+        let rank = app.descendants(matching: .any)["workout-rank.push_up"]
+        XCTAssertTrue(rank.waitForExistence(timeout: 5))
+        XCTAssertTrue(rank.label.contains("Apprentice"))
+        XCTAssertTrue(rank.label.contains("8 reps"))
+        capture("rank-receipt")
         capture("completed-draft-repaired-and-saved")
         done.tap()
     }

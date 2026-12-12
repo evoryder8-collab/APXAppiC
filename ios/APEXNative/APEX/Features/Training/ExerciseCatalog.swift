@@ -133,13 +133,14 @@ enum ExerciseCatalog {
     private struct ArtworkRules: Decodable {
         let aliases: [String: String]
         let excluded: [String]
+        let elevatedPushUps, pushUpEndings: [String]
     }
 
     private static let artworkRules: ArtworkRules = {
         guard let url = Bundle.main.url(forResource: "lookup", withExtension: "json", subdirectory: GuidedArtwork.directory),
               let data = try? Data(contentsOf: url),
               let rules = try? JSONDecoder().decode(ArtworkRules.self, from: data) else {
-            return ArtworkRules(aliases: [:], excluded: [])
+            return ArtworkRules(aliases: [:], excluded: [], elevatedPushUps: [], pushUpEndings: [])
         }
         return rules
     }()
@@ -165,8 +166,19 @@ enum ExerciseCatalog {
     // The single photo on that ID would prescribe a different variant or apparatus.
     private static let unillustratedPrescriptions = Set(artworkRules.excluded.map(lookupKey))
 
+    private static let elevatedNames = Set(artworkRules.elevatedPushUps.flatMap { prefix in
+        artworkRules.pushUpEndings.map { lookupKey(prefix + " " + $0) }
+    })
+
     static func artworkMovementID(for exercise: Exercise) -> String? {
-        if let id = exercise.movementID {
+        // A choice of two variations may use the first option's logging ID.
+        // Resolve the example here without rewriting the workout or the receipt.
+        if elevatedNames.contains(lookupKey(exercise.name)),
+           ["", "push_up", "weighted_push_up", "close_grip_push_up"].contains(exercise.movementID ?? "")
+            || elevatedNames.contains(lookupKey(exercise.movementID ?? "")) {
+            return "feet_elevated_push_up"
+        }
+        if let id = exercise.movementID, !id.isEmpty {
             guard artworkIDs.contains(id), !FocusT25.isFocusName(exercise.name),
                   !unillustratedPrescriptions.contains(lookupKey(exercise.name)) else { return nil }
             return id

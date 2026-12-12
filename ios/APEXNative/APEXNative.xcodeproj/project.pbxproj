@@ -201,6 +201,7 @@
 		8537BBA0F6908CE240FF06E0 /* NudgeCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE24B87D5C42CE0C27370C9C /* NudgeCenter.swift */; };
 		85B073879670F688F87A0EFC /* ExerciseGuidance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72CADC4FA2048B67040C2FE7 /* ExerciseGuidance.swift */; };
 		86E6D17FA20AC0B2746E49B6 /* movement-timing.json in Resources */ = {isa = PBXBuildFile; fileRef = DF3229376BCA95C5375794DC /* movement-timing.json */; };
+		5C803AFF05F2438188CD0989 /* exercise-ranks.json in Resources */ = {isa = PBXBuildFile; fileRef = D1ECB9AAD7CE4F80BC46C37B /* exercise-ranks.json */; };
 		49C0455C3E62541EAAD7369F /* medal-chapter-two.json in Resources */ = {isa = PBXBuildFile; fileRef = D9BAE4494D54DC10BC0489CF /* medal-chapter-two.json */; };
 		884CC5EAFFF83F218272CE79 /* WatchSupplements.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 099D94337B0DA86B7416910A /* WatchSupplements.xcstrings */; };
 		886A675690E6502EB8A62CF9 /* EnergyEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8FA24DAE259E669A2244F79 /* EnergyEngineTests.swift */; };
@@ -322,6 +323,8 @@
 		ECAE31EE99259A0B5213F4C4 /* WorkoutReceipt.swift in Sources */ = {isa = PBXBuildFile; fileRef = F157DA36D6E0607A3DCC9A61 /* WorkoutReceipt.swift */; };
 		C301EDCBA3E46B36B3641448 /* AvatarReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E2A52117B44D139BED9982 /* AvatarReport.swift */; };
 		ECD3432C01771AC92976B664 /* AvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7822CACCCE4EE7AA91EB3DC /* AvatarView.swift */; };
+		094BBBD019564D3AA4DF827B /* ExerciseRanks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D9CB07F28B4A2384691953 /* ExerciseRanks.swift */; };
+		40FD63752210466EA6B2E442 /* ExerciseRanksCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A25E9280F5445D87E70443 /* ExerciseRanksCard.swift */; };
 		5BCD69B0154899BF003C606A /* MedalArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = D47B92765FDF1053038D74C5 /* MedalArtwork.swift */; };
 		F311CFD14DDF992AF74B0C78 /* MedalCollection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F23CB2546D09CB8BC702B49 /* MedalCollection.swift */; };
 		ECF677C2717A29BAC1997232 /* CustomWorkoutBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49C75403495643D96C069C21 /* CustomWorkoutBuilder.swift */; };
@@ -690,6 +693,8 @@
 		C77F288CA899F60184984193 /* MealSlotDefaultTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealSlotDefaultTests.swift; sourceTree = "<group>"; };
 		A7E2A52117B44D139BED9982 /* AvatarReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarReport.swift; sourceTree = "<group>"; };
 		C7822CACCCE4EE7AA91EB3DC /* AvatarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarView.swift; sourceTree = "<group>"; };
+		57D9CB07F28B4A2384691953 /* ExerciseRanks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseRanks.swift; sourceTree = "<group>"; };
+		F2A25E9280F5445D87E70443 /* ExerciseRanksCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseRanksCard.swift; sourceTree = "<group>"; };
 		D47B92765FDF1053038D74C5 /* MedalArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalArtwork.swift; sourceTree = "<group>"; };
 		9F23CB2546D09CB8BC702B49 /* MedalCollection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalCollection.swift; sourceTree = "<group>"; };
 		C8E4463683E46A0209E86AAB /* ManualWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualWorkout.swift; sourceTree = "<group>"; };
@@ -719,6 +724,7 @@
 		DBB7EE3ABDE73808B220DEA4 /* OrbitPrivacyArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitPrivacyArchive.swift; sourceTree = "<group>"; };
 		DD00052F78F047AEB50F6204 /* supabase-payload-contract.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "supabase-payload-contract.json"; sourceTree = "<group>"; };
 		DF3229376BCA95C5375794DC /* movement-timing.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "movement-timing.json"; sourceTree = "<group>"; };
+		D1ECB9AAD7CE4F80BC46C37B /* exercise-ranks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "exercise-ranks.json"; sourceTree = "<group>"; };
 		D9BAE4494D54DC10BC0489CF /* medal-chapter-two.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "medal-chapter-two.json"; sourceTree = "<group>"; };
 		DFFB3F556C6A68B1C18D8141 /* EntitlementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntitlementTests.swift; sourceTree = "<group>"; };
 		E14DF7937DA3A0F992E3D9F7 /* SessionBriefingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionBriefingSheet.swift; sourceTree = "<group>"; };
@@ -789,6 +795,8 @@
 			children = (
 				A7E2A52117B44D139BED9982 /* AvatarReport.swift */,
 				C7822CACCCE4EE7AA91EB3DC /* AvatarView.swift */,
+				57D9CB07F28B4A2384691953 /* ExerciseRanks.swift */,
+				F2A25E9280F5445D87E70443 /* ExerciseRanksCard.swift */,
 				D47B92765FDF1053038D74C5 /* MedalArtwork.swift */,
 				9F23CB2546D09CB8BC702B49 /* MedalCollection.swift */,
 				FF0D79C568111493DA4AB174 /* BaselineCalibrationSheet.swift */,
@@ -1142,6 +1150,7 @@
 				FD49362405FAA18E4A7D242C /* Localizable.strings */,
 				859EB7961437751182D5344E /* matthew.png */,
 				DF3229376BCA95C5375794DC /* movement-timing.json */,
+				D1ECB9AAD7CE4F80BC46C37B /* exercise-ranks.json */,
 				D9BAE4494D54DC10BC0489CF /* medal-chapter-two.json */,
 				D5BAEDE044B5F5523C8EB48A /* supplement-catalogue.json */,
 				824BF923D9B1FDA73E7A7B31 /* Hydration */,
@@ -1584,6 +1593,7 @@
 				0327CDA9CA16B4BC55580464 /* legs_dif.jpg in Resources */,
 				8D6FC92C25B4152CC1030D1C /* matthew.png in Resources */,
 				86E6D17FA20AC0B2746E49B6 /* movement-timing.json in Resources */,
+				5C803AFF05F2438188CD0989 /* exercise-ranks.json in Resources */,
 				49C0455C3E62541EAAD7369F /* medal-chapter-two.json in Resources */,
 				1FAE544A531915497096AEE3 /* musclemap.html in Resources */,
 				6727C9E0B7AD8F49A2F62C49 /* supplement-catalogue.json in Resources */,
@@ -1665,6 +1675,8 @@
 				8D333D944FA594ACEF54CCEC /* AvatarImage.swift in Sources */,
 				C301EDCBA3E46B36B3641448 /* AvatarReport.swift in Sources */,
 				ECD3432C01771AC92976B664 /* AvatarView.swift in Sources */,
+				094BBBD019564D3AA4DF827B /* ExerciseRanks.swift in Sources */,
+				40FD63752210466EA6B2E442 /* ExerciseRanksCard.swift in Sources */,
 				5BCD69B0154899BF003C606A /* MedalArtwork.swift in Sources */,
 				F311CFD14DDF992AF74B0C78 /* MedalCollection.swift in Sources */,
 				37B855D4508C3A104F80E28C /* BarcodeScannerView.swift in Sources */,
@@ -2157,7 +2169,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 449;
+				CURRENT_PROJECT_VERSION = 450;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = UG979XDY72;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -2221,7 +2233,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 449;
+				CURRENT_PROJECT_VERSION = 450;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = UG979XDY72;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

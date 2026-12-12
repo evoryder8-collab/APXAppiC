@@ -1,0 +1,32 @@
+{
+  "rankNames": ["Rookie", "Apprentice", "Skilled", "Expert", "Master", "Elite", "Mythical"],
+  "tracks": [
+    {
+      "id": "push_up", "name": "Push-Ups", "days": false, "goals": [1, 5, 10, 20, 30, 40, 50],
+      "movements": ["push_up", "weighted_push_up", "diamond_push_up", "close_grip_push_up", "feet_elevated_push_up", "decline_push_up_high_feet", "wide_grip_push_up"],
+      "aliases": ["Strict Push-Up", "Strict Bodyweight Push-Up", "Backpack Push-Up", "Weighted Backpack Push-Up", "Weighted or Feet-Elevated Push-Up", "Weighted/Feet-Elevated Push-Up", "Diamond or Close-Grip Push-Up", "Close-Grip or Feet-Elevated Push-Up", "Decline Push-Up", "Strict Push-Up Max Test", "Weighted Push-Up Back-Off", "Weighted Pushups (handles, backpack)"]
+    },
+    {
+      "id": "pull_up", "name": "Pull-Ups", "days": false, "goals": [1, 3, 5, 8, 12, 16, 20],
+      "movements": ["pull_up", "mixed_grip_pull_up", "weighted_pull_up", "chest_to_bar_pull_up_strict"],
+      "aliases": ["Strict Pull-Up", "Pull-Ups (different grip than Wed)", "Bodyweight Pull-Up"]
+    },
+    {
+      "id": "band_pull_apart", "name": "Band Pull-Aparts", "days": true, "goals": [1, 3, 7, 14, 30, 60, 100],
+      "movements": ["band_pull_apart"],
+      "aliases": ["Band Pull-Aparts (posture closer)", "Band Pull-Aparts (finisher if fresh)", "Resistance Band Pull-Apart"]
+    }
+  ],
+  "qualities": [
+    {"name":"Balance", "id":"single_leg_stand", "related":["tree_pose","warrior_three","heel_toe_walk","crow_pose","tandem_stance","single_leg_reach","single_leg_romanian_deadlift"]},
+    {"name":"Mobility", "id":"cat_cow", "related":["90_90_shin_box_switch","standing_hip_cars","ankle_cars","shoulder_cars","garland_pose"]},
+    {"name":"Strength", "id":"bodyweight_squat", "related":["push_up","pull_up","weighted_push_up","weighted_pull_up","feet_elevated_push_up","diamond_push_up","close_grip_push_up","mixed_grip_pull_up","wide_grip_push_up","decline_push_up_high_feet","chest_to_bar_pull_up_strict"]},
+    {"name":"Core stability", "id":"dead_bug", "related":["bird_dog","plank","rkc_plank","hollow_body_hold","side_plank","plank_with_shoulder_tap","l_sit","boat_pose","copenhagen_plank"]},
+    {"name":"Shoulder control", "id":"wall_slide", "related":["band_pull_apart","scapular_pull_up","band_face_pull","cable_external_rotation","planche_lean","wall_handstand_hold"]},
+    {"name":"Cardio", "id":"marching_in_place", "related":["jumping_jack","high_knees","burpee","battle_ropes"]},
+    {"name":"Grip", "id":"suitcase_hold", "related":["dead_hang","suitcase_carry","farmers_carry","towel_pull_up","rope_climb_feet_clamp","rope_climb_legless","suitcase_carry_single_dumbbell"]},
+    {"name":"Rotation", "id":"step_back_lunge_with_twist", "related":["landmine_rotation","medicine_ball_rotational_throw","cable_chop","pallof_press","kettlebell_woodchopper","kettlebell_russian_twist","kettlebell_lunge_with_rotation"]},
+    {"name":"Agility & braking", "id":"step_down_control", "related":["lateral_bound","lateral_hop","depth_jump","lateral_lunge","lateral_step_up"]},
+    {"name":"Power", "id":"squat_jump", "related":["broad_jump","box_jump","tuck_jump","split_jump","jumping_lunge","split_squat_jump","clap_push_up","bounding","broad_jump_repeat","push_press"]}
+  ]
+}

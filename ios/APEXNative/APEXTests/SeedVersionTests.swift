@@ -88,7 +88,7 @@ final class BespokeProgrammeUpgradeTests: XCTestCase {
         }
     }
 
-    func testBespokeGuidedArtworkUsesExactVariantsAndRejectsLoggingSubstitutes() throws {
+    @MainActor func testBespokeGuidedArtworkUsesExactVariantsAndRejectsLoggingSubstitutes() throws {
         let result = try XCTUnwrap(BespokeProgrammeUpgrade.prepare(in: legacy(), authenticatedOwnerID: owner))
         var row = try XCTUnwrap(result.dashboard.exercises.first { $0.name == "Weighted backpack push-up" })
         for (name, expected) in [
@@ -103,10 +103,23 @@ final class BespokeProgrammeUpgradeTests: XCTestCase {
             XCTAssertEqual(ExerciseCatalog.artworkMovementID(for: row), expected)
             XCTAssertNotNil(GuidedArtwork.movement(row))
         }
+        for name in ["Feet Elevated Pushups", "Feet Elevated Push-ups", "Weighted or Feet-Elevated Push-Up",
+                     "Weighted/Feet-Elevated Push-Ups", "Close-grip or feet-elevated push-ups", "Decline Push-Ups"] {
+            row.name = name
+            for id: String? in [nil, "", "push_up", "weighted_push_up", "feet_elevated_pushups", "feet_elevated_push_up"] {
+                row.movementID = id
+                let art = try XCTUnwrap(GuidedArtwork.movement(row))
+                XCTAssertEqual(art.stem, "feet_elevated_push_up")
+                XCTAssertEqual(art.motionFrames()?.count, 8)
+                let seconds = try XCTUnwrap(art.previewSeconds)
+                XCTAssertNotEqual(art.demonstrationFrame(seconds: seconds, elapsed: 0),
+                                  art.demonstrationFrame(seconds: seconds, elapsed: seconds / 2))
+            }
+        }
         for (name, substitute) in [
             ("Band Abduction", "hip_abduction"), ("Gimbal Front Hold", "plank"),
             ("Band-Assisted Chin-Up", "chin_up"), ("Posture and Wrist Circuit", "bird_dog"),
-            ("Weighted or Feet-Elevated Push-Up", "weighted_push_up"), ("Focus T25 · Core", "burpee"),
+            ("Focus T25 · Core", "burpee"),
         ] {
             row.name = name
             row.movementID = substitute

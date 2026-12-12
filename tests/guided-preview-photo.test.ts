@@ -20,3 +20,14 @@ test('all catalog movements map to shipped artwork; legacy names, substitutions 
   assert.equal(previewPhotoID({ name: 'Any 10-min HIIT video', movement_id: 'burpee' }), null)
   assert.equal(previewPhotoID({ name: 'My custom exercise' }), null)
 })
+
+test('feet elevated demonstrations survive legacy spellings and combined programme rows', () => {
+  for (const name of ['Feet Elevated Push-ups', 'Feet Elevated Pushups', 'Weighted or Feet-Elevated Push-Up',
+    'Weighted/Feet-Elevated Push-Ups', 'Close-grip or feet-elevated push-ups', 'Decline Push-Ups']) {
+    for (const movement_id of [null, '', 'push_up', 'feet_elevated_push_up', 'feet_elevated_pushups', 'weighted_push_up']) {
+      assert.equal(previewPhotoID({name, movement_id}), 'feet_elevated_push_up', name)
+    }
+  }
+  assert.equal(previewPhotoID({name:'Feet Elevated Push-ups', movement_id:'barbell_bench_press'}), 'barbell_bench_press')
+  assert.equal(previewPhotoID({name:'Weighted Pushups'}), 'weighted_push_up')
+})

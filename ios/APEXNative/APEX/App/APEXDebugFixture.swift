@@ -280,6 +280,7 @@ enum APEXDebugFixture {
         let few: [(String, Int?, Int)] = [("l_sit", 22, 1), ("crow_pose", 10, 1), ("single_leg_stand", 35, 1), ("turkish_get_up", nil, 3)]
         let plan: [(String, Int?, Int)] = switch amount {
         case "few": few
+        case "ranks": [("feet_elevated_push_up", nil, 1), ("pull_up", nil, 1), ("band_pull_apart", nil, 2)]
         case "all": SkillMedals.drills.map { ($0.movementID, $0.measure == .holdSeconds ? $0.gold : nil, $0.measure == .holdSeconds ? 1 : $0.gold) }
         default: []
         }
@@ -301,6 +302,7 @@ enum APEXDebugFixture {
                     setNumber: 1, weightKG: nil, reps: nil, rir: nil, movementID: movementID, durationSeconds: seconds,
                     skipped: false, overrideFlag: false, createdAt: date + "T07:20:00Z"
                 ))
+                if amount == "ranks" { logs[logs.count - 1].reps = movementID == "pull_up" ? 8 : 18 }
             }
         }
         return (sessions, logs)
