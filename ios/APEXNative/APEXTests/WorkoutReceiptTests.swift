@@ -1844,6 +1844,32 @@ final class SkillMedalTests: XCTestCase {
         }
     }
 
+    func testRankChallengePersistsEachVariationAndCrossedTier() throws {
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        data.profile?.sex = "female"
+        let first = workout("2026-12-01")
+        data.workoutSessions = [first]
+        for id in ["push_up","feet_elevated_push_up","diamond_push_up","pull_up","band_pull_apart"] {
+            let setID = UUID()
+            let draft = try XCTUnwrap(ExerciseRanks.testDraft(movementID: id, reps: 12, setID: setID))
+            data.workoutLogs = ManualWorkout.logs(userID: owner, sessionID: first.id, exercises: [draft], base: .now)
+            let log = try XCTUnwrap(data.workoutLogs.first, id)
+            XCTAssertEqual(data.workoutLogs.count, 1)
+            XCTAssertEqual(log.id, setID)
+            XCTAssertEqual(log.movementID, id)
+            XCTAssertEqual(log.reps, 12)
+            if id != "band_pull_apart" { XCTAssertEqual(log.weightKG, 0, id) }
+            let raised = ExerciseRanks.raised(by: first.id, ownerID: owner, data: data)
+            let expected = id == "band_pull_apart" ? [1] : id == "pull_up" ? [1,2,3,4,5] : [1,2,3]
+            XCTAssertEqual(raised.first?.promotions, expected, id)
+        }
+        for raw in ["", "0", "2.5", "-1", "1e3", "4 1", "10000"] {
+            XCTAssertNil(ExerciseRanks.testReps(raw))
+        }
+        XCTAssertEqual(ExerciseRanks.testReps("90"), 90)
+        XCTAssertNil(ExerciseRanks.testDraft(movementID: "assisted_pull_up", reps: 20, setID: UUID()))
+    }
+
     func testRankThresholdsUseOnlyTheWorkoutOwnersProfile() throws {
         var data = APEXDebugFixture.dashboard(userID: owner)
         let first = workout("2026-12-01"), next = workout("2026-12-02")

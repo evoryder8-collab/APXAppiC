@@ -13,6 +13,7 @@ export interface ExerciseRank {
   tier: number
   value: number
   earnedOn: string[]
+  previousTier?: number
 }
 export interface PracticeArea { id: string; name: string; days: number }
 
@@ -69,7 +70,8 @@ export function ranksRaisedBy(id: string, owner: Owner, data: Receipts) {
   const finished = finishedWorkouts(owner, data.workout_sessions)
   if (!owner || !finished.some(s => s.id === id)) return []
   const before = standings(owner, finished.filter(s => s.id !== id), data)
-  return standings(owner, finished, data).filter((row, i) => row.tier > before[i].tier)
+  return standings(owner, finished, data).flatMap((row, i) =>
+    row.tier > before[i].tier ? [{ ...row, previousTier: before[i].tier }] : [])
 }
 
 // One primary area per exercise. Specific skills take precedence over the

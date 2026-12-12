@@ -118,7 +118,7 @@ test('the owner’s profile selects every cutoff for both the rank ladder and pr
         assert.deepEqual(row.track.goals, targets[index])
         assert.equal(row.tier, i + 1)
         assert.equal(row.earnedOn[i], '2026-12-02')
-        assert.deepEqual(ranksRaisedBy('b', user, data), [row])
+        assert.deepEqual(ranksRaisedBy('b', user, data), [{...row, previousTier:i}])
         logs[1].reps = goal - 1
         assert.equal(exerciseRanks(user, data)[index].tier, i)
         assert.deepEqual(ranksRaisedBy('b', user, data), [])
@@ -131,4 +131,45 @@ test('the owner’s profile selects every cutoff for both the rank ladder and pr
   }
   const mismatch = { ...history([set('a','push_up',50)]), profile: {user_id:'other', sex:'male' as const} }
   assert.deepEqual(exerciseRanks(user,mismatch)[0].track.goals, women[0])
+})
+
+import { EMPTY_DATA, type AppData } from '../src/lib/types.ts'
+import { stageRankTest, testReps } from '../src/lib/rankTest.ts'
+
+test('unscheduled tests save just the chosen movement, preserve plans and celebrate each new rank once', () => {
+  const base = {...EMPTY_DATA, profile:{user_id:user,sex:'female'}} as AppData
+  const run = (data: AppData, sessionID:string, id:string, reps:number, day = '01') =>
+    stageRankTest(data, {ownerID:user, sessionID, id, reps, title:'Test', now:new Date('2026-12-'+day+'T12:00:00Z')})
+  const first = run(base,'1','feet_elevated_push_up',12)
+  assert.deepEqual(first.result.promotions,[1,2,3])
+  assert.equal(first.result.record,true)
+  assert.equal(first.data.program_days.some(d=>d.is_active),false)
+  assert.equal(first.data.workout_logs.length,1)
+  assert.equal(first.data.workout_logs[0].movement_id,'feet_elevated_push_up')
+  assert.equal(first.data.workout_logs[0].weight_kg,0)
+  const retry = run(first.data,'1','feet_elevated_push_up',12)
+  assert.equal(retry.data.workout_logs.length,1)
+  assert.equal(retry.data.workout_sessions.length,1)
+  const equal = run(retry.data,'2','push_up',12)
+  assert.deepEqual(equal.result.promotions,[])
+  assert.equal(equal.result.record,false)
+  const higher = run(equal.data,'3','diamond_push_up',18)
+  assert.equal(higher.result.record,true)
+  assert.deepEqual(higher.result.promotions,[])
+  const low = run(higher.data,'4','push_up',9)
+  assert.equal(low.result.row.value,18)
+  assert.equal(low.result.record,false)
+  const pull = run(low.data,'5','pull_up',5)
+  assert.deepEqual(pull.result.promotions,[1,2,3])
+  const band = run(pull.data,'6','band_pull_apart',18)
+  assert.deepEqual(band.result.promotions,[1])
+  const again = run(band.data,'7','band_pull_apart',20)
+  assert.equal(again.result.row.value,1)
+  assert.deepEqual(again.result.promotions,[])
+  assert.equal(run(again.data,'8','band_pull_apart',10,'02').result.row.value,2)
+  for (const text of ['','0','-1','2.5','1e3','4000000000','2 1']) assert.equal(testReps(text),null)
+  assert.equal(testReps('90'),90)
+  assert.throws(()=>run(base,'9','assisted_pull_up',10))
+  assert.throws(()=>run(base,'9','push_up',0))
+  assert.throws(()=>run({...base,profile:null},'9','push_up',10))
 })

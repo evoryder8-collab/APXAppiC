@@ -1,4 +1,5 @@
 import { ExerciseRanksCard } from '../components/avatar/ExerciseRanks'
+import { stageRankTest } from '../lib/rankTest'
 import { exerciseRanks, trainingMix } from '../lib/exerciseRanks'
 import { todayIso } from '../lib/plan'
 import { AvatarStartingPoints } from '../components/avatar/AvatarStartingPoints'
@@ -87,7 +88,7 @@ function baselineNotes(profile: Profile) {
 }
 
 export function AvatarPage() {
-  const { appAccess, coachContext, data, snapshots, avatarDomainScores, avatarHydrationDays, avatarRunsPending, synergies, toast } = useStore()
+  const { commitOwnerBoundMutation, appAccess, coachContext, data, snapshots, avatarDomainScores, avatarHydrationDays, avatarRunsPending, synergies, toast } = useStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const navigate = useNavigate()
@@ -108,7 +109,9 @@ export function AvatarPage() {
   const owner = data.profile?.user_id
   const ranks = useMemo(() => owner ? exerciseRanks(owner, data) : [], [owner, data])
   const mix = useMemo(() => owner ? trainingMix(owner, data, today) : [], [owner, data, today])
-  const rankCard = owner && <ExerciseRanksCard key={owner} ranks={ranks} mix={mix} />
+  const rankCard = owner && <ExerciseRanksCard key={owner} ranks={ranks} mix={mix}
+    saveTest={coachPolicy.can_create_custom_workouts ? input => commitOwnerBoundMutation(owner, current =>
+      stageRankTest(current, {...input, ownerID:owner, now:new Date()})) : undefined} />
   const medals = useMemo(() => data.profile ? medalStandings(data.profile.user_id, data) : null, [data])
 
   if (!now) return (

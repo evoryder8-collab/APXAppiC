@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { testReps, type RankResult } from '../../lib/rankTest'
 import { EXERCISE_CATALOG } from '../../data/exerciseCatalog'
 import { rankNames, type ExerciseRank, type PracticeArea } from '../../lib/exerciseRanks'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
@@ -35,12 +36,15 @@ function Badge({tier, size = 56}: {tier: number; size?: number}) {
   </div>
 }
 
-export function ExerciseRanksCard({ranks, mix}: {ranks: ExerciseRank[]; mix: PracticeArea[]}) {
+type SaveTest = (input:{sessionID:string; id:string; reps:number; title:string}) => Promise<RankResult>
+
+export function ExerciseRanksCard({ranks, mix, saveTest}: {ranks: ExerciseRank[]; mix: PracticeArea[]; saveTest?:SaveTest}) {
   const {language} = useLanguage()
   const t = (key:string) => translateInterfaceText(key, language)
   const dialog = useRef<HTMLDialogElement>(null)
   const [selected, select] = useState<string>()
   const [areaID, setAreaID] = useState<string>()
+  const [saving, setSaving] = useState(false)
   const selectedRank = ranks.find(row => row.track.id === selected)
   const focus = mix.find(area => area.id === areaID) ?? mix[0]
   const open = (id:string) => {
@@ -73,13 +77,13 @@ export function ExerciseRanksCard({ranks, mix}: {ranks: ExerciseRank[]; mix: Pra
         <span className="font-semibold">{t(moveName(mix[0].id))}</span>
       </span><span aria-hidden className="text-xl text-teal-200">↗</span>
     </button>}
-    <dialog ref={dialog} onClose={() => select(undefined)} aria-label={t(selectedRank?.track.name ?? 'Training mix')}
+    <dialog ref={dialog} onCancel={e => { if (saving) e.preventDefault() }} onClose={() => select(undefined)} aria-label={t(selectedRank?.track.name ?? 'Training mix')}
       className="fixed m-auto max-h-[90dvh] w-[min(95vw,30rem)] overscroll-contain rounded-[28px] bg-[#0e0c1d] text-white backdrop:bg-black/55 backdrop:backdrop-blur-sm">
       <div className="sticky top-0 z-10 flex items-center gap-2 bg-[#0e0c1d]/95 p-3 backdrop-blur">
         <h2 className="flex-1 pl-2 font-display text-xl font-bold">{t(selectedRank?.track.name ?? 'Training mix')}</h2>
-        <button type="button" aria-label={t('Close')} className="size-11 rounded-full bg-white/10 text-xl" onClick={() => dialog.current?.close()}>×</button>
+        <button type="button" aria-label={t('Close')} className="size-11 rounded-full bg-white/10 text-xl" disabled={saving} onClick={() => dialog.current?.close()}>×</button>
       </div>
-      {selectedRank && <RankDetail row={selectedRank} />}
+      {selectedRank && <RankDetail key={selectedRank.track.id} row={selectedRank} saveTest={saveTest} saving={saving} setSaving={setSaving} top={() => dialog.current?.scrollTo(0,0)} />}
       {selected === 'mix' && focus && <div className="grid gap-3 px-5 pb-6">
         <h3 className="text-center font-display text-2xl font-bold">{t(moveName(focus.id))}</h3>
         <ChallengeDemo key={focus.id} id={focus.id} name={t(moveName(focus.id))} />
@@ -98,10 +102,61 @@ export function ExerciseRanksCard({ranks, mix}: {ranks: ExerciseRank[]; mix: Pra
   </section>
 }
 
-function RankDetail({row}: {row: ExerciseRank}) {
+function RankDetail({row, saveTest, saving, setSaving, top}: {
+  row: ExerciseRank; saveTest?:SaveTest; saving:boolean; setSaving:(value:boolean)=>void; top:()=>void
+}) {
+  const [test, setTest] = useState<{sessionID:string}>()
+  const [reps, setReps] = useState('')
+  const [result, setResult] = useState<RankResult>()
+  const [failed, setFailed] = useState(false)
+  const busy = useRef(false)
   const {language} = useLanguage()
   const t = (key:string) => translateInterfaceText(key, language)
   const [id, setID] = useState(row.track.id)
+  const count = testReps(reps)
+  const actionStyle = 'min-h-14 rounded-full bg-teal-200 px-5 py-3 text-lg font-bold text-slate-950 disabled:opacity-40'
+  const submit = async () => {
+    if (!test || !saveTest || busy.current || result || !count) return
+    busy.current = true
+    setSaving(true)
+    setFailed(false)
+    try {
+      const saved = await saveTest({...test, id, reps:count, title:t('Challenge test')+' · '+t(moveName(id))})
+      setResult(saved)
+      top()
+    } catch {
+      setFailed(true)
+    } finally {
+      busy.current = false
+      setSaving(false)
+    }
+  }
+  if (test) return <div className="grid gap-4 px-5 pb-6 text-center">
+    <h3 className="font-display text-2xl font-bold">{t(moveName(id))}</h3>
+    {result ? <div role="status" className="grid gap-3">
+      <strong className="text-xl text-teal-200">{t(result.record ? 'New personal record' : 'Set saved')}</strong>
+      <strong className="text-4xl">{amount(false,Number(reps),t)}</strong>
+      {result.promotions.length
+        ? <RankPromotion row={result.row} promotions={result.promotions}/>
+        : <div className="grid justify-items-center gap-2"><Badge tier={result.row.tier} size={84}/><strong>{t(rankNames[result.row.tier-1] ?? 'Unranked')}</strong></div>}
+      {!row.track.days && Number(reps)<result.row.value && <strong>{t('Personal record')} · {amount(false,result.row.value,t)}</strong>}
+      {result.row.tier < rankNames.length && <strong className="text-teal-200">{t('Next rank')} · {t(rankNames[result.row.tier])}</strong>}
+      <strong>{progress(result.row,t)}</strong>
+    </div> : <form className="grid gap-4" onSubmit={e=>{e.preventDefault(); void submit()}}>
+      <ChallengeDemo id={id} name={t(moveName(id))}/>
+      <p>{t(row.track.days ? 'Each practice day counts once, even with several sets.' : 'One unassisted set. Enter your reps when you finish.')}</p>
+      {row.value > 0 && <strong className="text-teal-200">{t(row.track.days ? row.track.name : 'Personal record')} · {amount(row.track.days,row.value,t)}</strong>}
+      <label className="grid gap-2 font-bold">{t('Reps completed')}
+        <input inputMode="numeric" type="text" autoComplete="off" placeholder="0" value={reps} disabled={saving}
+          onChange={e=>setReps(e.target.value)} className="min-w-0 w-full rounded-2xl bg-white/10 p-3 text-center text-4xl text-white tabular-nums" />
+      </label>
+      {reps && !count && <p role="alert">{t('Enter 1 to 9,999 reps.')}</p>}
+      {failed && <p role="alert">{t('Couldn’t save the set. Try again.')}</p>}
+      <button type="submit" disabled={saving || !count || !saveTest} className={actionStyle}>{t('Save result')}</button>
+    </form>}
+    <button type="button" className={result ? actionStyle : 'min-h-12 font-bold'} disabled={saving}
+      onClick={()=>{setTest(undefined); setResult(undefined); setReps(''); setFailed(false); top()}}>{t(result ? 'Done' : 'Cancel')}</button>
+  </div>
   const date = new Intl.DateTimeFormat(language, { dateStyle:'medium', timeZone:'UTC', calendar:'gregory' })
   return <div className="grid gap-4 px-5 pb-6">
     <div className="flex items-center gap-4">
@@ -118,6 +173,10 @@ function RankDetail({row}: {row: ExerciseRank}) {
           aria-pressed={variant === id} onClick={() => setID(variant)}>{t(name)}</button>)}
     </div>}
     <ChallengeDemo key={id} id={id} name={t(moveName(id))} />
+    {saveTest && <button className={actionStyle} type="button" onClick={()=>{
+      setTest({sessionID:crypto.randomUUID()})
+      top()
+    }}><span aria-hidden>▶  </span>{t('Start Challenge Test')}</button>}
     <p className="text-center">{t(row.track.days ? 'Each practice day counts once, even with several sets.' :
       'Your best unassisted set counts. Added weight is optional.')}</p>
     {rankNames.map((name,i) => <div key={name} className={'flex items-center gap-3 rounded-2xl p-3 ' + (i===row.tier?'bg-teal-300/15':'bg-white/5')}>
@@ -133,18 +192,26 @@ function RankDetail({row}: {row: ExerciseRank}) {
   </div>
 }
 
-export function RankPromotion({row}: {row: ExerciseRank}) {
+export function RankPromotion({row, promotions}:
+  {row: ExerciseRank; promotions?:number[]}) {
   const {language} = useLanguage()
   const t = (key:string) => translateInterfaceText(key, language)
   const reduced = useReducedMotion()
-  return <div className={glass + ' mt-4 flex items-center gap-4'} role="status">
-    <motion.div initial={reduced ? false : {scale:0.5}} animate={{scale:1}} transition={{type:'spring',bounce:0.35}}>
-      <Badge tier={row.tier} size={72} />
-    </motion.div>
-    <div className="grid gap-1 font-semibold">
-      <span className="text-teal-200">{t('Rank up')}</span>
-      <strong className="font-display text-2xl">{t(rankNames[row.tier-1])}</strong>
-      <span>{t(row.track.name)} · {amount(row.track.days,row.value,t)}</span>
-    </div>
+  const tiers = promotions ?? row.earnedOn.map((_,i) => i+1).slice(row.previousTier ?? 0)
+  return <div className={glass + ' grid gap-3 text-left' + (promotions ? '' : ' mt-4')} role="status">
+    <strong className="text-teal-200">✦ {t('Rank up')}</strong>
+    {!promotions && <span>{t(row.track.name)} · {amount(row.track.days,row.value,t)}</span>}
+    {tiers.map((tier,index)=><motion.div key={tier} className="flex items-center gap-4"
+      style={{color:tints[tier]}} initial={reduced ? false : {opacity:0,scale:0.72,y:8}}
+      animate={{opacity:1,scale:1,y:0}} transition={{type:'spring',bounce:0.35,delay:reduced ? 0 : 0.27*index}}>
+      <span className="relative grid w-16 place-items-center text-white">
+        {!reduced && <motion.span aria-hidden className="absolute aspect-square w-[90%] rounded-full border-2"
+          style={{borderColor:tints[tier]}} initial={{opacity:1,scale:0.45}}
+          animate={{opacity:0,scale:1.5}} transition={{delay:0.27*index,duration:0.65,ease:'easeOut'}}/>}
+        <Badge tier={tier} size={tier===row.tier?64:39}/>
+      </span>
+      <strong className={tier===row.tier?'font-display text-2xl':'text-lg'}>{t(rankNames[tier-1])}</strong>
+      <span aria-hidden className="ml-auto">✓</span>
+    </motion.div>)}
   </div>
 }

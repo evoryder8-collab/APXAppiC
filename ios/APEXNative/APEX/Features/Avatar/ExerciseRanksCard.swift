@@ -1,6 +1,6 @@
 import SwiftUI
 
-private extension ExerciseRanks.Standing {
+extension ExerciseRanks.Standing {
     @MainActor func amount(_ n: Int, _ language: LanguageState) -> String {
         if track.days { return n == 1 ? language.text("1 day") : language.format("%d days", n) }
         return n == 1 ? language.text("1 rep") : language.format("%d reps", n)
@@ -12,8 +12,8 @@ private extension ExerciseRanks.Standing {
     }
 }
 
-private let mintInk = Color(red: 0.43, green: 0.97, blue: 0.84)
-private let rankBase = Color(red: 0.055, green: 0.045, blue: 0.115)
+let rankMint = Color(red: 0.43, green: 0.97, blue: 0.84)
+let rankBase = Color(red: 0.055, green: 0.045, blue: 0.115)
 
 private struct Crest: Shape {
     func path(in rect: CGRect) -> Path {
@@ -28,11 +28,11 @@ private struct Crest: Shape {
     }
 }
 
-private struct RankBadge: View {
+struct RankBadge: View {
     let tier: Int
     var size: CGFloat = 56
     static func tint(_ tier: Int) -> Color {
-        [Color.gray, .cyan, mintInk, Color(red: 0.54, green: 0.75, blue: 1),
+        [Color.gray, .cyan, rankMint, Color(red: 0.54, green: 0.75, blue: 1),
          Color(red: 0.78, green: 0.64, blue: 1), .pink, .orange, .yellow][tier]
     }
 
@@ -93,16 +93,16 @@ struct ExerciseRanksCard: View {
                         if let image = GuidedArtwork.challengePose(focus.id) {
                             Image(uiImage: image).resizable().scaledToFit().padding(3)
                                 .frame(width: 60, height: 78)
-                                .background(mintInk.opacity(0.88), in: .rect(cornerRadius: 16))
+                                .background(rankMint.opacity(0.88), in: .rect(cornerRadius: 16))
                                 .accessibilityHidden(true)
                         }
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(language.text("Training mix")).font(APEXFont.body(14, weight: .bold)).foregroundStyle(mintInk)
+                            Text(language.text("Training mix")).font(APEXFont.body(14, weight: .bold)).foregroundStyle(rankMint)
                             Text(language.text(focus.area.name)).font(APEXFont.display(20))
-                            Text(movementName(focus.id, language)).font(APEXFont.body(15, weight: .semibold))
+                            Text(rankMovementName(focus.id, language)).font(APEXFont.body(15, weight: .semibold))
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "arrow.up.right").foregroundStyle(mintInk)
+                        Image(systemName: "arrow.up.right").foregroundStyle(rankMint)
                     }
                     .contentShape(.rect)
                 }
@@ -112,7 +112,7 @@ struct ExerciseRanksCard: View {
         .padding(22)
         .buttonStyle(.plain)
         .foregroundStyle(.white)
-        .background(MedalGlass(glow: mintInk, cornerRadius: 34))
+        .background(MedalGlass(glow: rankMint, cornerRadius: 34))
         .sheet(isPresented: $showMix) {
             RankSheet(title: language.text("Training mix")) { MixDetail(mix: summary.mix) }
         }
@@ -133,7 +133,7 @@ struct ExerciseRanksCard: View {
     }
 }
 
-@MainActor private func movementName(_ id: String, _ language: LanguageState) -> String {
+@MainActor func rankMovementName(_ id: String, _ language: LanguageState) -> String {
     language.text(ExerciseCatalog.all.first { $0.movementID == id }?.name ?? id)
 }
 
@@ -166,6 +166,8 @@ private struct RankDetail: View {
     let row: ExerciseRanks.Standing
     @State private var language = LanguageState.shared
     @State private var variant = "push_up"
+    @Environment(AppSession.self) private var session
+    @State private var test: RankTestAttempt?
 
     var body: some View {
         let id = row.id == "push_up" ? variant : row.id
@@ -176,7 +178,7 @@ private struct RankDetail: View {
                 Text(row.progress(language)).font(APEXFont.body(17, weight: .bold))
                 if row.tier < ExerciseRanks.rankNames.count {
                     Text(language.text("Next rank") + " · " + language.text(ExerciseRanks.rankNames[row.tier]))
-                        .font(APEXFont.body(15, weight: .bold)).foregroundStyle(mintInk)
+                        .font(APEXFont.body(15, weight: .bold)).foregroundStyle(rankMint)
                 }
             }
             Spacer(minLength: 0)
@@ -189,7 +191,23 @@ private struct RankDetail: View {
             }
             .background(.white.opacity(0.1), in: .rect(cornerRadius: 15))
         }
-        ChallengeDemo(id: id, name: movementName(id, language)).id(id)
+        ChallengeDemo(id: id, name: rankMovementName(id, language)).id(id)
+        if session.coachClientPolicy.canCreateCustomWorkouts {
+            Button {
+                if let operation = session.accountOperationLease() {
+                    test = RankTestAttempt(movementID: id, operation: operation)
+                }
+            } label: {
+                Label(language.text("Start Challenge Test"), systemImage: "play.fill")
+                    .font(.headline).frame(maxWidth: .infinity, minHeight: 54)
+                    .foregroundStyle(rankBase).background(rankMint, in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ranks.start")
+            .fullScreenCover(item: $test) { attempt in
+                RankTestView(attempt: attempt, row: row)
+            }
+        }
         Text(language.text(row.track.days ? "Each practice day counts once, even with several sets."
                           : "Your best unassisted set counts. Added weight is optional."))
             .font(APEXFont.body(16, weight: .medium)).multilineTextAlignment(.center)
@@ -201,15 +219,15 @@ private struct RankDetail: View {
                     if i < row.tier {
                         Text(language.dateKey(row.earnedOn[i])).font(APEXFont.body(14)).foregroundStyle(.white.opacity(0.78))
                     } else if i == row.tier {
-                        Text(language.text("Next rank")).font(APEXFont.body(14, weight: .bold)).foregroundStyle(mintInk)
+                        Text(language.text("Next rank")).font(APEXFont.body(14, weight: .bold)).foregroundStyle(rankMint)
                     }
                 }
                 Spacer(minLength: 2)
                 Text(row.amount(row.track.goals[i], language)).font(APEXFont.body(16, weight: .bold))
-                if i < row.tier { Image(systemName: "checkmark.circle.fill").foregroundStyle(mintInk) }
+                if i < row.tier { Image(systemName: "checkmark.circle.fill").foregroundStyle(rankMint) }
             }
             .padding(14)
-            .background(i == row.tier ? mintInk.opacity(0.13) : .white.opacity(0.06), in: .rect(cornerRadius: 18))
+            .background(i == row.tier ? rankMint.opacity(0.13) : .white.opacity(0.06), in: .rect(cornerRadius: 18))
             .accessibilityElement(children: .combine)
         }
     }
@@ -219,7 +237,7 @@ private struct RankDetail: View {
             Text(language.text(label)).font(APEXFont.body(14, weight: .bold))
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 46).padding(.horizontal, 2)
                 .foregroundStyle(variant == id ? rankBase : .white)
-                .background(variant == id ? mintInk : .clear, in: .rect(cornerRadius: 15))
+                .background(variant == id ? rankMint : .clear, in: .rect(cornerRadius: 15))
         }
         .buttonStyle(.plain).accessibilityIdentifier("ranks." + id)
         .accessibilityAddTraits(variant == id ? .isSelected : [])
@@ -235,8 +253,8 @@ private struct MixDetail: View {
         ScrollViewReader { reader in
             VStack(spacing: 12) {
                 if let focus = mix.first(where: { $0.id == selected }) ?? mix.first {
-                    Text(movementName(focus.id, language)).font(APEXFont.display(25)).multilineTextAlignment(.center).id("demo")
-                    ChallengeDemo(id: focus.id, name: movementName(focus.id, language)).id(focus.id)
+                    Text(rankMovementName(focus.id, language)).font(APEXFont.display(25)).multilineTextAlignment(.center).id("demo")
+                    ChallengeDemo(id: focus.id, name: rankMovementName(focus.id, language)).id(focus.id)
                 }
                 Text(language.text("Practice days · Last 28 days")).font(APEXFont.display(19))
                 Text(language.text(mix.last?.days == 0 ? "Log a workout to personalize your suggestions."
@@ -251,15 +269,15 @@ private struct MixDetail: View {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(language.text(row.area.name)).font(APEXFont.display(17))
-                                Text(movementName(row.id, language)).font(APEXFont.body(14)).foregroundStyle(.white.opacity(0.8))
+                                Text(rankMovementName(row.id, language)).font(APEXFont.body(14)).foregroundStyle(.white.opacity(0.8))
                             }
                             Spacer(minLength: 4)
                             Text(row.days == 1 ? language.text("1 day") : language.format("%d days", row.days))
-                                .font(APEXFont.body(16, weight: .bold)).foregroundStyle(mintInk)
+                                .font(APEXFont.body(16, weight: .bold)).foregroundStyle(rankMint)
                             Image(systemName: active ? "play.circle.fill" : "play.circle")
                         }
                         .padding(13)
-                        .background(active ? mintInk.opacity(0.16) : .white.opacity(0.065), in: .rect(cornerRadius: 16))
+                        .background(active ? rankMint.opacity(0.16) : .white.opacity(0.065), in: .rect(cornerRadius: 16))
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("mix." + row.id)
                     .accessibilityAddTraits(active ? .isSelected : [])
@@ -271,27 +289,74 @@ private struct MixDetail: View {
 
 struct RankPromotion: View {
     let row: ExerciseRanks.Standing
+    var showTrack = true
     @State private var language = LanguageState.shared
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var appeared = false
-
     var body: some View {
-        HStack(spacing: 16) {
-            RankBadge(tier: row.tier, size: 72)
-                .scaleEffect(appeared || reduced ? 1 : 0.5)
-                .animation(reduced ? nil : .spring(duration: 0.55, bounce: 0.35), value: appeared)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(language.text("Rank up")).font(APEXFont.body(16, weight: .bold)).foregroundStyle(mintInk)
-                Text(language.text(row.title)).font(APEXFont.display(25))
-                Text(language.text(row.track.name) + " · " + row.amount(row.value, language)).font(APEXFont.body(16, weight: .semibold))
+        VStack(alignment: .leading, spacing: 12) {
+            Label(language.text("Rank up"), systemImage: "sparkles")
+                .font(.headline).foregroundStyle(rankMint)
+            if showTrack {
+                Text(language.text(row.track.name) + " · " + row.amount(row.value, language))
+                    .font(.body.weight(.semibold))
             }
-            Spacer(minLength: 0)
+            ForEach(row.promotions, id: \.self) { tier in
+                RankReveal(tier: tier, index: tier - row.previousTier - 1, highest: tier == row.tier)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20).foregroundStyle(.white)
         .background(MedalGlass(glow: RankBadge.tint(row.tier), cornerRadius: 28))
-        .onAppear { appeared = true }
-        .sensoryFeedback(.success, trigger: appeared)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("workout-rank." + row.id)
+    }
+}
+
+private struct RankReveal: View {
+    let tier: Int
+    let index: Int
+    let highest: Bool
+    @State private var language = LanguageState.shared
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var shown = false
+
+    var body: some View {
+        let tint = RankBadge.tint(tier)
+        HStack(spacing: 16) {
+            ZStack {
+                if !reduced {
+                    ForEach(0..<10, id: \.self) { ray in
+                        Capsule().fill(ray.isMultiple(of: 2) ? tint : .white)
+                            .frame(width: 2.5, height: highest ? 10 : 6)
+                            .offset(y: shown ? (highest ? -46 : -30) : -13)
+                            .rotationEffect(.degrees(Double(ray) * 36))
+                            .opacity(shown ? 0 : 1)
+                            .animation(.easeOut(duration: 0.64), value: shown)
+                    }
+                    Circle().stroke(tint, lineWidth: 2)
+                        .scaleEffect(shown ? 1.48 : 0.38)
+                        .opacity(shown ? 0 : 1)
+                        .animation(.easeOut(duration: 0.65), value: shown)
+                }
+                RankBadge(tier: tier, size: highest ? 64 : 39)
+                    .scaleEffect(reduced || shown ? 1 : 0.35)
+                    .rotationEffect(.degrees(reduced || shown ? 0 : -15))
+                    .animation(reduced ? nil : .spring(duration: 0.55, bounce: 0.38), value: shown)
+            }
+            .frame(width: 64, height: highest ? 70 : 44)
+            Text(language.text(ExerciseRanks.rankNames[tier - 1]))
+                .font(highest ? .title.bold() : .headline)
+                .foregroundStyle(tint)
+                .accessibilityIdentifier("ranks.promoted.\(tier)")
+            Spacer(minLength: 0)
+            Image(systemName: "checkmark").foregroundStyle(tint)
+        }
+        .opacity(shown ? 1 : 0)
+        .animation(.easeOut(duration: 0.22), value: shown)
+        .sensoryFeedback(.success, trigger: shown) { _, value in value && highest }
+        .task {
+            if !reduced { try? await Task.sleep(for: .milliseconds(270 * index)) }
+            guard !Task.isCancelled else { return }
+            shown = true
+        }
     }
 }

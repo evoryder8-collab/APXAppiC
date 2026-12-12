@@ -15,6 +15,8 @@ enum ExerciseRanks {
         let track: Track
         var value = 0
         var earnedOn: [String] = []
+        var previousTier = 0
+        var promotions: [Int] { earnedOn.indices.dropFirst(previousTier).map { $0 + 1 } }
         var id: String { track.id }
         var tier: Int { earnedOn.count }
         var title: String { tier == 0 ? "Unranked" : rankNames[tier - 1] }
@@ -100,7 +102,27 @@ enum ExerciseRanks {
         guard finished.contains(where: { $0.id == id }) else { return [] }
         let before = evaluate(ownerID, finished.filter { $0.id != id }, data).ranks
         let after = evaluate(ownerID, finished, data).ranks
-        return zip(before, after).compactMap { $1.tier > $0.tier ? $1 : nil }
+        return zip(before, after).compactMap { previous, current in
+            guard current.tier > previous.tier else { return nil }
+            var raised = current
+            raised.previousTier = previous.tier
+            return raised
+        }
+    }
+
+    static func testReps(_ raw: String) -> Int? {
+        guard (1...4).contains(raw.count), raw.allSatisfy({ $0.isASCII && $0.isNumber }),
+              let reps = Int(raw), reps > 0 else { return nil }
+        return reps
+    }
+
+    /// One editable, unscheduled set. Keep both IDs stable if a local save needs a retry.
+    static func testDraft(movementID: String, reps: Int, setID: UUID) -> ManualWorkout.ExerciseDraft? {
+        guard (1...9999).contains(reps),
+              let track = rules.tracks.first(where: { $0.movements.contains(movementID) }),
+              let item = ExerciseCatalog.all.first(where: { $0.movementID == movementID }) else { return nil }
+        let set = ManualWorkout.SetDraft(id: setID, reps: reps, weightKG: track.days ? nil : 0)
+        return ManualWorkout.ExerciseDraft(catalogID: item.id, name: item.name, movementID: movementID, sets: [set])
     }
 
     private static func evaluate(_ owner: UUID, _ finished: [WorkoutSession], _ data: DashboardData,

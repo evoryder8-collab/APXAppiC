@@ -2015,6 +2015,50 @@ final class APEXSmokeUITests: XCTestCase {
         capture("elevated-player-motion")
     }
 
+    func testStandaloneRankChallenge() {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-medals", "ranks"]
+        app.launch()
+        let open = app.buttons["ranks.push_up"]
+        XCTAssertTrue(scrollUntilVisible(open, in: app, attempts: 14))
+        tapClearOfDock(open)
+        let feet = app.buttons["ranks.feet_elevated_push_up"]
+        XCTAssertTrue(feet.waitForExistence(timeout: 5))
+        feet.tap()
+        let start = app.buttons["ranks.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        let field = app.textFields["ranks.reps"]
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        let save = app.buttons["ranks.submit"]
+        XCTAssertFalse(save.isEnabled)
+        capture("rank-challenge")
+        app.buttons["ranks.cancel"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 4))
+        for (attempt, count) in ["32", "33", "33"].enumerated() {
+            start.tap()
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.tap()
+            field.typeText(count)
+            XCTAssertTrue(save.isEnabled)
+            save.tap()
+            let result = app.staticTexts["ranks.result"]
+            XCTAssertTrue(result.waitForExistence(timeout: 8))
+            XCTAssertEqual(result.label, attempt < 2 ? "New personal record" : "Set saved")
+            if count == "32" {
+                XCTAssertTrue(app.staticTexts["ranks.promoted.2"].waitForExistence(timeout: 3))
+                XCTAssertTrue(app.staticTexts["ranks.promoted.3"].waitForExistence(timeout: 3))
+                XCTAssertFalse(app.staticTexts["ranks.promoted.1"].exists)
+                capture("rank-celebration")
+            } else {
+                XCTAssertFalse(app.staticTexts["ranks.promoted.3"].exists)
+            }
+            app.buttons["ranks.done"].tap()
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Next rank · Expert"].waitForExistence(timeout: 4))
+        }
+    }
+
     func testExerciseRanks() {
         let app = configuredApp()
         app.launchArguments += ["-fitr-ui-test-medals", "ranks"]

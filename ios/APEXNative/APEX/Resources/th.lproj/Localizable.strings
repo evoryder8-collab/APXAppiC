@@ -6184,3 +6184,11 @@
 "Practice days · Last 28 days" = "วันที่ฝึก · ใน 28 วันที่ผ่านมา";
 "Log a workout to personalize your suggestions." = "บันทึกการฝึกเพื่อรับคำแนะนำที่เหมาะกับคุณ";
 "Your least practiced areas come first. Tap one to try a movement." = "ด้านที่ฝึกน้อยที่สุดจะแสดงก่อน แตะเพื่อดูท่าฝึก";
+"Start Challenge Test" = "เริ่มทดสอบ";
+"Challenge test" = "ทดสอบระดับ";
+"Reps completed" = "จำนวนครั้งที่ทำได้";
+"One unassisted set. Enter your reps when you finish." = "ทำหนึ่งเซตโดยไม่ใช้ตัวช่วย แล้วกรอกจำนวนครั้งเมื่อเสร็จ";
+"Enter 1 to 9,999 reps." = "กรอกจำนวนครั้งตั้งแต่ 1 ถึง 9,999";
+"Couldn’t save the set. Try again." = "บันทึกเซตไม่ได้ ลองอีกครั้ง";
+"New personal record" = "สถิติส่วนตัวใหม่";
+"Set saved" = "บันทึกเซตแล้ว";
