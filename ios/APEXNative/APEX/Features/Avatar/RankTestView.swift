@@ -17,12 +17,14 @@ struct RankTestView: View {
     @FocusState private var entering: Bool
     @State private var saving = false
     @State private var failed = false
-    @State private var result: Score?
+    // The rank summary refreshes during a save and can rebuild the cover.
+    @Binding var result: Score?
 
     struct Score {
         let row: ExerciseRanks.Standing
         let reps: Int
         let record: Bool
+        let weekCount: Int
     }
 
     private var movement: String { rankMovementName(attempt.movementID, language) }
@@ -34,8 +36,7 @@ struct RankTestView: View {
                     Text(movement).font(.title.bold()).multilineTextAlignment(.center)
                     if let result {
                         RankTestScore(row: result.row, reps: result.reps, record: result.record)
-                        let owner = attempt.operation.ownerID
-                        QuestTrail(count: session.questHistory(for: owner).current.count)
+                        QuestTrail(count: result.weekCount)
                     } else {
                         if !entering {
                             ChallengeDemo(id: attempt.movementID, name: movement)
@@ -125,7 +126,8 @@ struct RankTestView: View {
                 else { failed = true; return }
                 after.previousTier = before.tier
                 let record = !after.track.days && count == after.value && after.value > before.value
-                result = Score(row: after, reps: count, record: record)
+                result = Score(row: after, reps: count, record: record,
+                               weekCount: session.questHistory(for: operation.ownerID).current.count)
             } catch { failed = true }
         }
     }

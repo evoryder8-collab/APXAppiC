@@ -168,6 +168,7 @@ private struct RankDetail: View {
     @State private var variant = "push_up"
     @Environment(AppSession.self) private var session
     @State private var test: ChallengeAttempt?
+    @State private var score: RankTestView.Score?
 
     var body: some View {
         let id = row.id == "push_up" ? variant : row.id
@@ -195,6 +196,7 @@ private struct RankDetail: View {
         if session.coachClientPolicy.canCreateCustomWorkouts {
             Button {
                 if let operation = session.accountOperationLease() {
+                    score = nil
                     test = ChallengeAttempt(movementID: id, operation: operation)
                 }
             } label: {
@@ -205,7 +207,7 @@ private struct RankDetail: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("ranks.start")
             .fullScreenCover(item: $test) { attempt in
-                RankTestView(attempt: attempt, row: row)
+                RankTestView(attempt: attempt, row: row, result: $score)
             }
         }
         Text(language.text(row.track.days ? "Each practice day counts once, even with several sets."

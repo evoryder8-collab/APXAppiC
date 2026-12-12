@@ -2043,7 +2043,9 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertTrue(save.isEnabled)
             save.tap()
             let result = app.staticTexts["ranks.result"]
-            XCTAssertTrue(result.waitForExistence(timeout: 8))
+            let saved = result.waitForExistence(timeout: 8)
+            if !saved { capture("rank-save-error") }
+            XCTAssertTrue(saved)
             XCTAssertEqual(result.label, attempt < 2 ? "New personal record" : "Set saved")
             if count == "32" {
                 XCTAssertTrue(app.staticTexts["ranks.promoted.2"].waitForExistence(timeout: 3))
