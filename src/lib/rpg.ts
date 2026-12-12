@@ -15,6 +15,7 @@
  * Every rule that fires is logged as a SynergyEvent so the Avatar page can
  * show its reasoning in plain language.
  */
+import { finishedWorkouts, withoutReplays } from './strengthProgress.ts'
 import { differenceInCalendarDays } from 'date-fns'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
@@ -384,9 +385,10 @@ export function computeEngine(data: AppData, throughDate: string,
   const profile = data.profile
   if (!profile) return { snapshots: [], synergies: [], firstObserved: {}, hydrationDays: {} }
   const ownerID = profile.user_id
+  if (data.settings && data.settings.user_id !== ownerID) data = { ...data, settings: null }
   const programDays = data.program_days.filter((row) => row.user_id === ownerID)
   const exercises = data.exercises.filter((row) => row.user_id === ownerID)
-  const workoutSessions = data.workout_sessions.filter((row) => row.user_id === ownerID)
+  const workoutSessions = withoutReplays(data.workout_sessions.filter((row) => row.user_id === ownerID))
   const ownedSessionIDs = new Set(workoutSessions.map((row) => row.id))
   const workoutLogs = data.workout_logs.filter(
     (row) => row.user_id === ownerID && ownedSessionIDs.has(row.session_id),
@@ -1132,7 +1134,7 @@ export function whatYourBodyNeeds(data: AppData, snapshots: RpgSnapshot[]): Stat
   const persona = bespokePersonaFor(data.profile)
   const twoWeeksAgo = ownedSnapshots[Math.max(0, ownedSnapshots.length - 15)]
   const programDays = data.program_days.filter((row) => row.user_id === ownerID)
-  const workoutSessions = data.workout_sessions.filter((row) => row.user_id === ownerID)
+  const workoutSessions = withoutReplays(data.workout_sessions.filter((row) => row.user_id === ownerID))
   const healthMetrics = data.health_metrics.filter((row) => row.user_id === ownerID)
 
   const dayTypeById = new Map(programDays.map((d) => [d.id, d.day_type]))
@@ -1338,10 +1340,8 @@ export function assessBodyState(data: AppData, snapshots: RpgSnapshot[], hydrati
   const recentLogs = data.daily_logs.filter(
     (log) => log.user_id === profile.user_id && log.date >= recentStart && log.date <= now.date,
   )
-  const recentSessions = data.workout_sessions.filter(
-    (session) => session.user_id === profile.user_id
-      && session.completed
-      && session.date >= recentStart
+  const recentSessions = finishedWorkouts(profile.user_id, data.workout_sessions).filter(
+    (session) => session.date >= recentStart
       && session.date <= now.date,
   )
   const evidenceDays = new Set<string>()

@@ -49,6 +49,9 @@ struct AvatarReport: Transferable {
     var identityStages: [IdentityStage] = []
     var laterBodyweightBySession: [UUID: LaterBodyweight] = [:]
     var nutrition: NutritionReport? = nil
+    var awards = MedalQuest.Awards()
+    var recoveryDays = 0
+    var scoreEvents: [FBSynergyKind: Int] = [:]
     /// The last score before the report's range: where a score's change is measured from, as on the screen.
     var scoreBaseline: RPGSnapshot? = nil
 
@@ -117,6 +120,13 @@ struct AvatarReport: Transferable {
         return stages
     }
 
+    private static func recoveryDates(in data: DashboardData, owner: UUID) -> Set<String> {
+        guard let settings = data.settings, settings.userID == owner else { return [] }
+        return Set(FitnessBrainService.recoveryHistory(from: settings.addons).compactMap {
+            $0.recordedScore != nil && FBDate.validDate($0.date) != nil ? $0.date : nil
+        })
+    }
+
     static func earliestDate(in data: DashboardData, owner: UUID, today: String) -> String {
         let sessions = data.workoutSessions.filter { $0.userID == owner && $0.completed }
         let byID = Dictionary(sessions.map { ($0.id, $0.date) }, uniquingKeysWith: { first, _ in first })
@@ -128,13 +138,25 @@ struct AvatarReport: Transferable {
         }
         let runs = data.orbitRuns.filter { $0.userID == owner && $0.status == "completed" }.map(\.localDate)
         let scores = data.snapshots.filter { $0.userID == owner }.map(\.date)
-        return (sessions.map(\.date) + imports + runs + scores).filter { day in
+        var evidence = sessions.map(\.date) + imports + runs + scores
+        if let start = NutritionReport.firstLog(ownerID: owner, data: data) { evidence.append(start) }
+        evidence.append(contentsOf: recoveryDates(in: data, owner: owner))
+        return evidence.filter { day in
             day <= today && APEXDateMath.date(from: day).map { APEXDateMath.key(from: $0) } == day
         }.min() ?? today
     }
 
     static func scoped(ownerID: UUID, data: DashboardData, partialScores: [String: Double],
-                       period: AvatarReportPeriod, dates: ClosedRange<String>, today: String) -> Self {
+                       period: AvatarReportPeriod, dates: ClosedRange<String>, today: String,
+                       includeAwards: Bool = false, events: [FBSynergyEvent] = []) -> Self {
+        // These are the dates the Avatar engine actually applied each rule, not
+        // extrapolations from a monthly average. Two sessions can share a date.
+        var eventDays = [FBSynergyKind: Set<String>]()
+        if data.profile?.userID == ownerID {
+            for event in events where dates.contains(event.date) {
+                eventDays[event.kind, default: []].insert(event.date)
+            }
+        }
         let owned = StrengthProgress.finishedWorkouts(of: ownerID, in: data.workoutSessions)
         let sessions = owned.filter { dates.contains($0.date) }
         let ids = Set(sessions.map(\.id))
@@ -173,6 +195,9 @@ struct AvatarReport: Transferable {
                     identityStages: identityStages(ownerID: ownerID, data: data, dates: dates),
                     laterBodyweightBySession: laterWeights,
                     nutrition: NutritionReport.summarize(ownerID: ownerID, data: data, dates: dates, today: today),
+                    awards: includeAwards ? MedalQuest.Awards(owner: ownerID, data: data, dates: dates) : .init(),
+                    recoveryDays: recoveryDates(in: data, owner: ownerID).filter { dates.contains($0) }.count,
+                    scoreEvents: eventDays.mapValues(\.count),
                     scoreBaseline: AvatarIndex.baseline(
                         in: data.snapshots.filter { $0.userID == ownerID }.sorted { $0.date < $1.date },
                         onOrBefore: APEXDateMath.adding(days: -1, to: dates.lowerBound)))
@@ -258,6 +283,7 @@ struct AvatarReport: Transferable {
             let pages = Pages(context: context, report: self)
             let profile = trainingProfile.flatMap { $0.classifiedWorkouts > 0 ? $0 : nil }
             if profile != nil || !families.isEmpty { pages.drawCover(families, profile: profile) }
+            if !awards.rows.isEmpty { pages.drawAwards(awards) }
             if let nutrition { pages.drawNutrition(nutrition) }
             if !families.isEmpty {
                 pages.drawCharts(families)
@@ -355,6 +381,96 @@ struct AvatarReport: Transferable {
                 y += 16
             }
             y += 14
+        }
+
+        // MARK: Awards
+
+        func drawAwards(_ awards: MedalQuest.Awards) {
+            begin("Awards & quests", subtitle: "")
+            let header = CGRect(x: left, y: y, width: width, height: 108)
+            gradient(header, [night, Self.rgb(0x075C53), Self.rgb(0x18284D)], vertical: false, radius: 24)
+            let counts = [("Medals", awards.medals), ("New ranks", awards.promotions), ("Weekly trophies", awards.trophies)]
+            let column = width / 3
+            for (index, value) in counts.enumerated() {
+                let x = left + column * CGFloat(index)
+                if index > 0 { fill(CGRect(x: x, y: y + 24, width: 1, height: 60), UIColor.white.withAlphaComponent(0.18)) }
+                label(number(Double(value.1)), x, y + 13, column, size: 38, weight: .heavy,
+                      color: [.white, mint, Self.rgb(0xFFDB88)][index], alignment: .center, rounded: true)
+                let title = language.text(value.0)
+                let size = fittingSize(title, width: column - 16, sizes: [13, 11, 10], weight: .semibold)
+                label(title, x + 8, y + 66, column - 16, size: size, weight: .semibold, color: .white, alignment: .center)
+            }
+            y = header.maxY + 18
+            // Seven standard entries fit below the totals. A second page can hold nine.
+            // With a single overflow, move a few entries together so the final card has company.
+            let dense = awards.rows.count >= 7
+            let gap: CGFloat = dense ? 8 : 10
+            for (index, row) in awards.rows.enumerated() {
+                let names = row.names.map { language.text($0) }.joined(separator: "  ·  ")
+                let title: String, detail: String, tint: UIColor, accent: UIColor
+                let art: UIImage?
+                switch row.prize {
+                case let .medals(id, levels):
+                    title = names
+                    detail = levels.map { language.text($0.name) }.joined(separator: "  ·  ")
+                    tint = .white
+                    accent = green
+                    art = levels.last.flatMap { MedalDisc(level: $0, size: 68, movementID: id).reportImage() }
+                case let .ranks(ranks):
+                    title = names
+                    detail = ranks.map { language.text($0) }.joined(separator: "  →  ")
+                    tint = Self.rgb(0xF1EEFF)
+                    accent = Self.rgb(0x5140B8)
+                    art = nil
+                case .trophy:
+                    title = language.text("Weekly quest complete")
+                    detail = names
+                    tint = amberWash
+                    accent = amberInk
+                    art = nil
+                }
+                let textWidth = width - 104
+                let day = language.dateKey(row.date)
+                let dateWidth = measure(day, size: 11, weight: .medium) + 12
+                let titles = wrapped(title, width: textWidth - dateWidth, size: 16, weight: .bold)
+                let lines = wrapped(detail, width: textWidth, size: 12.5, weight: .semibold)
+                let content = CGFloat(titles.count) * 21 + CGFloat(lines.count) * 17 + 4
+                let height = dense ? max(68, content + 22) : max(76, content + 28)
+                let remaining = awards.rows.count - index
+                if y + height > bottom || (remaining == 3 && y + 3 * height + 2 * gap > bottom) { continuePage() }
+                let frame = CGRect(x: left, y: y, width: width, height: height)
+                glass(frame, radius: 20, tint: tint, opacity: 0.78)
+                if let art {
+                    art.draw(in: CGRect(x: left + 6, y: frame.midY - 34, width: 68, height: 68))
+                } else {
+                    let trophy: Bool
+                    if case .trophy = row.prize { trophy = true } else { trophy = false }
+                    let color = trophy ? amber : violet
+                    let disc = CGRect(x: left + 14, y: frame.midY - 26, width: 52, height: 52)
+                    gradient(disc, [color, accent], radius: 26)
+                    if let symbol = UIImage(systemName: trophy ? "trophy.fill" : "chevron.up.2",
+                                            withConfiguration: UIImage.SymbolConfiguration(pointSize: 23, weight: .bold)) {
+                        let size = symbol.size
+                        // Embed the symbol's alpha channel for PDF viewers that flatten vector template masks.
+                        let glyph = raster(size) { _ in
+                            symbol.withTintColor(.white, renderingMode: .alwaysOriginal).draw(at: .zero)
+                        }
+                        glyph.draw(at: CGPoint(x: disc.midX - size.width / 2, y: disc.midY - size.height / 2))
+                    }
+                }
+                var lineY = frame.midY - content / 2
+                label(day, right - dateWidth - 20, lineY + 3, dateWidth, size: 11, weight: .medium, color: soft, alignment: .right)
+                for part in titles {
+                    label(part, left + 84, lineY, textWidth - dateWidth, size: 16, weight: .bold)
+                    lineY += 21
+                }
+                lineY += 4
+                for part in lines {
+                    label(part, left + 84, lineY, textWidth, size: 12.5, weight: .semibold, color: accent)
+                    lineY += 17
+                }
+                y = frame.maxY + gap
+            }
         }
 
         // MARK: Cover
@@ -817,16 +933,16 @@ struct AvatarReport: Transferable {
                 let hands = handLoadSections(variant)
                 if !points.isEmpty {
                     beginPage("Strength progress")
-                    drawExerciseHeader(variant, change: (points[0].value, points[points.count - 1].value))
+                    drawExerciseHeader(variant, points: points)
                     let reserved = (panel.map { $0.height + 14 } ?? 0) + handLoadHeight(hands) + (single == nil ? 0 : 20) + 84
                     let height = min(280, max(150, bottom - y - reserved))
-                    drawChartCard(points, height: height, single: single)
+                    drawChartCard(points, height: height, single: single, lastPerformed: variant.lastPerformed)
                     if let panel { drawLegPanel(panel) }
                     drawHandLoadSections(hands)
                     if panel == nil && hands.isEmpty { drawSessionLog(points) }
                 } else if panel != nil || single != nil || (!hands.isEmpty && repEndpoints(variant) == nil) {
                     beginPage("Strength progress")
-                    drawExerciseHeader(variant, change: nil)
+                    drawExerciseHeader(variant, points: [])
                     if let single {
                         label(single, left, y, width, size: 11, weight: .semibold, color: green)
                         y += 20
@@ -873,18 +989,29 @@ struct AvatarReport: Transferable {
             return (reps.map { $0 + " × " } ?? "") + weight(point.value)
         }
 
-        private func drawExerciseHeader(_ variant: StrengthProgress.ExerciseHistory, change ends: (from: Double, to: Double)?) {
+        private func drawExerciseHeader(_ variant: StrengthProgress.ExerciseHistory, points: [ChartPoint]) {
             let headerTop = y
             regionChip(variant.familyRegion)
             var badgeBottom = headerTop
-            if let ends {
-                let change = units(ends.to) - units(ends.from)
-                let delta = (change > 0 ? "+" : "") + printed(change)
-                let badgeWidth = max(96, measure(delta, size: 21, weight: .heavy, rounded: true) + 34)
+            if let first = points.first, let last = points.last {
+                let change = units(last.value) - units(first.value)
+                var delta = (change > 0 ? "+" : "") + printed(change)
+                var caption = language.text("Load change")
+                var improved = change > 0
+                // Only compare reps at exactly the same logged load, before display rounding.
+                if first.value == last.value, let start = first.reps, let end = last.reps, end != start {
+                    let reps = end - start
+                    improved = reps > 0
+                    delta = (improved ? "+" : "−") + number(Double(abs(reps))) + " " + language.text(abs(reps) == 1 ? "rep" : "reps")
+                    caption = language.text("Same weight")
+                }
+                let fontSize: CGFloat = measure(delta, size: 21, weight: .heavy, rounded: true) <= 124 ? 21 : 16
+                let badgeWidth = min(144, max(108, measure(delta, size: fontSize, weight: .heavy, rounded: true) + 20,
+                                              measure(caption, size: 10.5, weight: .semibold) + 16))
                 let badge = CGRect(x: right - badgeWidth, y: headerTop, width: badgeWidth, height: 56)
-                glass(badge, radius: 18, tint: change > 0 ? mint : .white, opacity: change > 0 ? 0.55 : 0.6)
-                label(language.text("Change"), badge.minX, badge.minY + 8, badgeWidth, size: 9.5, weight: .semibold, color: muted, alignment: .center)
-                label(delta, badge.minX, badge.minY + 22, badgeWidth, size: 21, weight: .heavy, color: change > 0 ? green : soft,
+                glass(badge, radius: 18, tint: improved ? mint : .white, opacity: improved ? 0.55 : 0.6)
+                label(caption, badge.minX, badge.minY + 8, badgeWidth, size: 10.5, weight: .semibold, color: soft, alignment: .center)
+                label(delta, badge.minX, badge.minY + 22, badgeWidth, size: fontSize, weight: .heavy, color: improved ? green : soft,
                       alignment: .center, rounded: true)
                 badgeBottom = badge.maxY
             }
@@ -902,7 +1029,7 @@ struct AvatarReport: Transferable {
             y = max(y, badgeBottom) + 14
         }
 
-        private func drawChartCard(_ points: [ChartPoint], height: CGFloat, single: String?) {
+        private func drawChartCard(_ points: [ChartPoint], height: CGFloat, single: String?, lastPerformed: String) {
             guard let first = points.first, let last = points.last, let bestAt = bestIndex(points) else { return }
             let best = points[bestAt]
             // The axis runs to the report's last day, so an exercise not done lately shows the gap instead of looking cut off.
@@ -910,7 +1037,7 @@ struct AvatarReport: Transferable {
             let calendar = WorkoutChartCalendar(first: first.date, last: end)
             let field = CGRect(x: left, y: y, width: width, height: height)
             glass(field, radius: 24, opacity: 0.55)
-            drawPlot(points, calendar: calendar, in: field, best: bestAt)
+            drawPlot(points, calendar: calendar, in: field, best: bestAt, missingLatest: lastPerformed > last.day)
             y = field.maxY + 12
             func endpoint(_ title: String, _ index: Int) -> String {
                 language.text(title) + " · #" + String(index + 1) + " · " + calendar.label(points[index].date, locale: locale)
@@ -951,7 +1078,7 @@ struct AvatarReport: Transferable {
             let usedRows = (shown.count + columns - 1) / columns
             let card = CGRect(x: left, y: y + 6, width: width, height: 50 + CGFloat(usedRows) * rowHeight)
             glass(card, radius: 22, opacity: 0.5)
-            label(language.text("Sessions"), left + 20, card.minY + 14, 200, size: 12, weight: .bold)
+            label(language.text("Recorded loads"), left + 20, card.minY + 14, 200, size: 12, weight: .bold)
             label(language.text("First") + "  →  " + language.text("Latest") + "   ·   " + language.format("%d sessions", points.count),
                   right - 300, card.minY + 15, 280, size: 10, weight: .medium, color: muted, alignment: .right)
             let columnWidth = (width - 40) / CGFloat(columns)
@@ -998,15 +1125,24 @@ struct AvatarReport: Transferable {
             return (step, top)
         }
 
-        private func drawPlot(_ points: [ChartPoint], calendar: WorkoutChartCalendar, in field: CGRect, best: Int) {
-            let plot = CGRect(x: field.minX + 58, y: field.minY + 34, width: field.width - 58 - 30, height: field.height - 34 - 36)
-            let values = points.map { report.unit.value(fromKilograms: $0.value) }
-            let (step, ceiling) = niceScale(values.max() ?? 0)
+        private func drawPlot(_ points: [ChartPoint], calendar: WorkoutChartCalendar, in field: CGRect, best: Int, missingLatest: Bool) {
+            let reps = points.compactMap(\.reps)
+            let repAxis = reps.count == points.count && Set(reps).count > 1 && points.allSatisfy { $0.value == points[0].value }
+            let top: CGFloat = repAxis ? 52 : 34
+            let plot = CGRect(x: field.minX + 58, y: field.minY + top, width: field.width - 58 - 30, height: field.height - top - 36)
+            let values = repAxis ? reps.map { Double($0) } : points.map { report.unit.value(fromKilograms: $0.value) }
+            let scale = niceScale(values.max() ?? 0)
+            let step = repAxis ? ceil(scale.step) : scale.step
+            let ceiling = repAxis ? ceil(scale.top / step) * step : scale.top
+            if repAxis {
+                label(language.format("Reps at %@", weight(points[0].value)), field.minX + 18, field.minY + 12,
+                      field.width - 36, size: 13, weight: .bold, color: green)
+            }
             var tick = 0.0
             while tick <= ceiling + step / 2 {
                 let tickY = plot.maxY - CGFloat(tick / ceiling) * plot.height
                 fill(CGRect(x: plot.minX, y: tickY - 0.35, width: plot.width, height: tick == 0 ? 1 : 0.7), ink.withAlphaComponent(tick == 0 ? 0.14 : 0.06))
-                label(number(tick) + " " + report.unit.suffix, field.minX + 8, tickY - 6.5, 42, size: 8.5, color: muted,
+                label(repAxis ? number(tick) : number(tick) + " " + report.unit.suffix, field.minX + 8, tickY - 6.5, 42, size: 8.5, color: muted,
                       alignment: .right, rounded: true)
                 tick += step
             }
@@ -1031,7 +1167,7 @@ struct AvatarReport: Transferable {
                 dash.stroke()
                 // Beside the dashed line when it fits after the latest point; otherwise in the card's top corner,
                 // so it never covers the curve or the latest point.
-                let note = language.format("No sessions since %@", language.dateKey(day))
+                let note = language.format(missingLatest ? "Last recorded load · %@" : "No sessions since %@", language.dateKey(day))
                 if plot.maxX - last.x - 16 >= measure(note, size: 8.5, weight: .semibold) {
                     let noteY = last.y + 22 > plot.maxY ? last.y - 17 : last.y + 6
                     label(note, plot.maxX - 220, noteY, 220, size: 8.5, weight: .semibold, color: muted, alignment: .right)
@@ -1064,10 +1200,14 @@ struct AvatarReport: Transferable {
                 centered(text, in: frame, size: 9, weight: .bold, color: .white, rounded: true)
                 return frame
             }
-            let recordText = "★ " + (points[best].value > 0 ? weight(points[best].value) : language.text("Bodyweight"))
+            func plottedLabel(_ index: Int) -> String {
+                if repAxis { return language.format("%d reps", reps[index]) }
+                return points[index].value > 0 ? weight(points[index].value) : language.text("Bodyweight")
+            }
+            let recordText = "★ " + plottedLabel(best)
             let record = pill(recordText, at: coordinates[best], fill: amber, below: false)
             if best != latest {
-                let text = points[latest].value > 0 ? weight(points[latest].value) : language.text("Bodyweight")
+                let text = plottedLabel(latest)
                 let probe = CGRect(x: coordinates[latest].x - 40, y: coordinates[latest].y - 31, width: 80, height: 18)
                 _ = pill(text, at: coordinates[latest], fill: ink, below: probe.insetBy(dx: -4, dy: -2).intersects(record))
             }
@@ -2160,10 +2300,35 @@ struct AvatarReport: Transferable {
                 guard let value = rows.last?[keyPath: path] ?? report.partialScores[key], value.isFinite else { return nil }
                 return (title, path, value)
             }
-            guard !recorded.isEmpty else { return }
+            let habits: [(String, Int)] = [
+                ("Protein goal on strength days", report.scoreEvents[.proteinStrength] ?? 0),
+                ("Mobility after leg training", report.scoreEvents[.mobilityAfterLegs] ?? 0),
+                ("Hydration goal on T25 days", report.scoreEvents[.hydrationEndurance] ?? 0),
+                ("Recovery check-ins", report.recoveryDays)
+            ].filter { $0.1 > 0 }
+            guard !recorded.isEmpty || !habits.isEmpty else { return }
             let dates = [datedRows.first?.row.date, datedRows.last?.row.date].compactMap { $0 }.map(language.dateKey)
             let subtitle = dates.first == dates.last ? (dates.first ?? "") : dates.joined(separator: " – ")
-            begin("Avatar scores", subtitle: subtitle)
+            begin(recorded.isEmpty ? "Training habits" : "Avatar scores", subtitle: subtitle)
+            if !habits.isEmpty {
+                let gap: CGFloat = 8
+                let w = (width + gap) / CGFloat(habits.count) - gap
+                var height: CGFloat = 0
+                for (i, habit) in habits.enumerated() {
+                    let x = left + CGFloat(i) * (w + gap)
+                    let lines = wrapped(language.text(habit.0), width: w - 22, size: 11, weight: .semibold)
+                    let h = 40 + CGFloat(lines.count) * 14
+                    height = max(height, h)
+                    let count = habit.1 == 1 ? language.text("1 day") : language.format("%d days", habit.1)
+                    fill(CGRect(x: x, y: y, width: w, height: 3), [series, violet, amber, green][i], radius: 1.5)
+                    label(count, x + 10, y + 9, w - 20, size: 17, weight: .bold, color: green, rounded: true)
+                    for (index, line) in lines.enumerated() {
+                        label(line, x + 10, y + 32 + CGFloat(index) * 14, w - 20, size: 11, weight: .semibold, color: soft)
+                    }
+                }
+                y += height + 12
+            }
+            guard !recorded.isEmpty else { return }
             let gap: CGFloat = 12
             let cardWidth = (width - gap) / 2
             let rowsNeeded = CGFloat((recorded.count + 1) / 2)
@@ -2193,7 +2358,7 @@ struct AvatarReport: Transferable {
                     centered(text, in: frame, size: 9.5, weight: .bold, color: change > 0 ? green : soft, rounded: true)
                 }
                 if series.count >= 2 {
-                    let bounds = CGRect(x: x + 16, y: cardTop + 80, width: cardWidth - 32, height: max(16, cardHeight - 96))
+                    let bounds = CGRect(x: x + 16, y: cardTop + 80, width: cardWidth - 32, height: max(8, cardHeight - 91))
                     let low = series.map(\.1).min() ?? 0, high = series.map(\.1).max() ?? 100
                     let padding = max(2, (high - low) * 0.15)
                     let floor = max(0, low - padding), ceiling = min(100, high + padding)

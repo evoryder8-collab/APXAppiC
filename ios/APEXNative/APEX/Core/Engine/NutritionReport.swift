@@ -213,7 +213,7 @@ struct NutritionReport: Sendable, Equatable {
         guard loggedDays > 0 || partialDays > 0 || drinkML > 0 || creatine != nil else { return nil }
         // The period starts when the person started logging, not at an earlier training import.
         // Someone already logging before the range gets no head start: days before their first entry in it are gaps.
-        let started = loggedBefore(dates.lowerBound, ownerID: ownerID, data: data) ? dates.lowerBound
+        let started = (firstLog(ownerID: ownerID, data: data) ?? dates.lowerBound) < dates.lowerBound ? dates.lowerBound
             : [firstEvidence, creatine?.firstDay].compactMap { $0 }.min() ?? dates.lowerBound
         let periodDays = days.filter { $0 >= started }.count
 
@@ -333,15 +333,17 @@ struct NutritionReport: Sendable, Equatable {
         return Array(result.prefix(2))
     }
 
-    /// Whether the person logged food, a drink or creatine on any day before the range.
-    private static func loggedBefore(_ start: String, ownerID: UUID, data: DashboardData) -> Bool {
-        if data.loggedMeals.contains(where: { $0.userID == ownerID && $0.localDate < start && $0.totalKcal > 0 })
-            || data.dailyLogs.contains(where: { $0.userID == ownerID && $0.date < start && (($0.kcal ?? 0) > 0 || $0.waterL > 0) })
-            || (data.hydrationEvents ?? []).contains(where: {
-                $0.userID == ownerID && $0.localDate < start && $0.kind != .food && $0.amountML > 0
-            }) { return true }
+    /// The first food, drink or creatine entry also anchors all-time exports without workouts.
+    static func firstLog(ownerID: UUID, data: DashboardData) -> String? {
         let creatine = SupplementCatalogue.dailyCreatine(ownerID: ownerID, in: data.supplements).ids
-        return data.supplementLogs.contains { $0.userID == ownerID && $0.date < start && creatine.contains($0.supplementID) }
+        var days = Set<String>()
+        for meal in data.loggedMeals where meal.userID == ownerID && meal.totalKcal > 0 { days.insert(meal.localDate) }
+        for log in data.dailyLogs where log.userID == ownerID && ((log.kcal ?? 0) > 0 || log.waterL > 0) { days.insert(log.date) }
+        for event in data.hydrationEvents ?? [] where event.userID == ownerID && event.kind != .food && event.amountML > 0 {
+            days.insert(event.localDate)
+        }
+        for log in data.supplementLogs where log.userID == ownerID && creatine.contains(log.supplementID) { days.insert(log.date) }
+        return days.sorted().first { FBDate.validDate($0) != nil }
     }
 
     /// Same fallback as the Nutrition screen: logged meals win, the daily log fills in otherwise.

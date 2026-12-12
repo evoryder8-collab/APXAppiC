@@ -5,11 +5,11 @@ import { useStore } from '../../store/AppStore'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { todayIso } from '../../lib/plan'
 import { buildExerciseFamilies } from '../../lib/strengthProgress'
-import { downloadableAvatarReport, reportBodyweight, reportExerciseRecords, reportSessionBodyweights } from '../../lib/avatarReport'
-import { avatarReportRange, earliestReportDate, reportPeriods, type ReportPeriod } from '../../lib/avatarReportRange'
+import { downloadableAvatarReport, reportAwards, reportBodyweight, reportExerciseRecords, reportSessionBodyweights } from '../../lib/avatarReport'
+import { avatarReportRange, earliestReportDate, reportHabits, reportPeriods, type ReportPeriod } from '../../lib/avatarReportRange'
 
 export function AvatarReportButton() {
-  const { data, snapshots, avatarDomainScores, avatarRunsPending, accountCreatedAt } = useStore()
+  const { data, snapshots, synergies, avatarDomainScores, avatarRunsPending, accountCreatedAt } = useStore()
   const { language } = useLanguage()
   const { state: { runs } } = useOrbitStore()
   const today = todayIso()
@@ -17,6 +17,7 @@ export function AvatarReportButton() {
   const [period, setPeriod] = useState<ReportPeriod>('all')
   const [customFrom, setCustomFrom] = useState(earliest)
   const [customTo, setCustomTo] = useState(today)
+  const [includeAwards, setIncludeAwards] = useState(true)
   const [exporting, setExporting] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const titleID = useId()
@@ -34,6 +35,8 @@ export function AvatarReportButton() {
         joined: joined && joined <= range.to ? joined : undefined, exerciseRecords: reportExerciseRecords(data, range),
         sessionBodyweights: reportSessionBodyweights(data, range.to), families: buildExerciseFamilies(data, range),
         training: trainingProfile(data, runs, range.to, range.allTime ? undefined : range.from, accountCreatedAt),
+        awards: includeAwards ? reportAwards(data, range) : undefined,
+        habits: reportHabits(data, synergies, range),
         snapshots: snapshots.filter(s => s.user_id === profile.user_id && s.date >= range.from && s.date <= range.to),
         observed: range.allTime ? avatarDomainScores : {}, translate: t,
       }, import.meta.env.BASE_URL)
@@ -71,6 +74,11 @@ export function AvatarReportButton() {
           <label className="text-sm font-semibold">{t('To')}<input type="date" required min={customFrom} max={today} value={customTo}
             onChange={event => setCustomTo(event.target.value)} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-ink/25 px-2" /></label>
         </div> : range && <p className="text-sm text-ink-soft">{range.from} – {range.to}</p>}
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-violet-50 px-3 text-sm font-semibold">
+          <input type="checkbox" className="size-5 accent-violet-800" checked={includeAwards}
+            onChange={event => setIncludeAwards(event.target.checked)} />
+          {t('Include awards and quests')}
+        </label>
         <div className="flex justify-end gap-2">
           <button type="button" className="min-h-11 rounded-full px-4 font-bold" onClick={() => dialog.current?.close()}>{t('Cancel')}</button>
           <button type="submit" disabled={!range || exporting || avatarRunsPending} aria-busy={exporting || avatarRunsPending} className="min-h-11 rounded-full bg-violet-800 px-4 text-sm font-bold text-white disabled:opacity-50">{avatarRunsPending ? t('SYNCING') : t('Export Avatar report')}</button>

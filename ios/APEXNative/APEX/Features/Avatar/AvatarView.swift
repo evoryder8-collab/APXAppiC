@@ -1399,6 +1399,7 @@ private struct AvatarReportExportControl: View {
     @State private var language = LanguageState.shared
     @State private var showingPeriods = false
     @State private var period: AvatarReportPeriod = .allTime
+    @State private var includeAwards = true
     @State private var customFrom = Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now
     @State private var customTo = Date.now
 
@@ -1431,11 +1432,16 @@ private struct AvatarReportExportControl: View {
                         if let dates = period.resolve(today: today, earliest: earliest, customFrom: customFrom.apexDateKey,
                                                       customTo: customTo.apexDateKey) {
                             Text(language.dateKey(dates.lowerBound) + " – " + language.dateKey(dates.upperBound))
+                            Toggle(language.text("Include awards and quests"), isOn: $includeAwards)
+                                .tint(APEXColor.green)
+                                .accessibilityIdentifier("avatar.report-awards")
                             let report = AvatarReport.scoped(ownerID: account.ownerID, data: session.data,
-                                partialScores: session.avatarDomainScores, period: period, dates: dates, today: today)
+                                partialScores: session.avatarDomainScores, period: period, dates: dates, today: today,
+                                includeAwards: includeAwards, events: session.brainSynergies)
                             ShareLink(item: report, preview: SharePreview(report.fileName)) {
                                 Label(language.text("Share Avatar report"), systemImage: "square.and.arrow.up")
                             }
+                            .id(includeAwards)
                             .accessibilityIdentifier("avatar.share-selected-report")
                         }
                     }

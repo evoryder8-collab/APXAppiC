@@ -85,6 +85,16 @@ struct MedalDisc: View {
     }
 }
 
+extension MedalDisc {
+    @MainActor func reportImage() -> UIImage? {
+        let renderer = ImageRenderer(content: self.padding(size * 0.12).mask {
+            RadialGradient(colors: [.white, .clear], center: .center, startRadius: size * 0.51, endRadius: size * 0.62)
+        })
+        renderer.scale = 3
+        return renderer.uiImage
+    }
+}
+
 struct MedalMeter: View {
     let next: SkillMedals.Next
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

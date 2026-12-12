@@ -64,6 +64,54 @@ enum MedalQuest {
         return result
     }
 
+    /// A period contains unlocks earned in it. Earlier receipts still determine which tier
+    /// was next, when chapter two opened and which day finished a three-exercise week.
+    struct Awards: Sendable {
+        struct Entry: Sendable {
+            enum Prize: Sendable {
+                case medals(String, [SkillMedals.Level])
+                case ranks([String])
+                case trophy
+            }
+            let date: String
+            let names: [String]
+            let prize: Prize
+        }
+
+        var medals = 0
+        var promotions = 0
+        var trophies = 0
+        var rows = [Entry]()
+
+        init() {}
+
+        init(owner: UUID, data: DashboardData, dates: ClosedRange<String>) {
+            guard let end = ISO8601DateFormatter.apexDateOnly.date(from: dates.upperBound) else { return }
+            let skills = SkillMedals.standings(ownerID: owner, sessions: data.workoutSessions,
+                                               logs: data.workoutLogs, exercises: data.exercises)
+            let ranks = ExerciseRanks.summary(ownerID: owner, data: data, today: end).ranks
+            for row in skills {
+                for day in Set(row.earnedOn) where dates.contains(day) {
+                    let tiers = SkillMedals.Level.allCases.filter { row.earned($0) == day }
+                    medals += tiers.count
+                    rows.append(Entry(date: day, names: [row.drill.name], prize: .medals(row.drill.movementID, tiers)))
+                }
+            }
+            for rank in ranks {
+                for day in Set(rank.earnedOn) where dates.contains(day) {
+                    let tiers = rank.earnedOn.indices.filter { rank.earnedOn[$0] == day }.map { ExerciseRanks.rankNames[$0] }
+                    promotions += tiers.count
+                    rows.append(Entry(date: day, names: [rank.track.name], prize: .ranks(tiers)))
+                }
+            }
+            for trophy in MedalQuest.history(skills, ranks, today: end).trophies where dates.contains(trophy.id) {
+                trophies += 1
+                rows.append(Entry(date: trophy.id, names: trophy.names, prize: .trophy))
+            }
+            rows.sort { $0.date > $1.date }
+        }
+    }
+
     static func choices(_ rows: [SkillMedals.Standing], week: Set<String>) -> [SkillMedals.Standing] {
         let open = rows.filter { $0.level != .gold }
         let fresh = open.filter { !week.contains($0.drill.movementID) }

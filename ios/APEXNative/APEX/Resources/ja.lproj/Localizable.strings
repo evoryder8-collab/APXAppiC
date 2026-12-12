@@ -6230,3 +6230,16 @@
 "Enter a whole number from 1 to 9,999." = "1〜9999の整数を入力してください。";
 "Weekly trophies" = "週間トロフィー";
 "Try both sides. Save the shorter hold." = "左右両方で試し、短いほうの時間を保存してください。";
+"Include awards and quests" = "アワードとクエストを含める";
+"Awards & quests" = "アワードとクエスト";
+"New ranks" = "新しいランク";
+"Recovery check-ins" = "回復の記録";
+"Load change" = "負荷の変化";
+"Same weight" = "同じ重量";
+"Reps at %@" = "%@ での回数";
+"Last recorded load · %@" = "最終負荷記録 · %@";
+"Recorded loads" = "記録した負荷";
+"Protein goal on strength days" = "筋トレ日のたんぱく質目標達成";
+"Mobility after leg training" = "脚トレ後のモビリティ";
+"Hydration goal on T25 days" = "T25の日の水分目標達成";
+"Training habits" = "トレーニング習慣";

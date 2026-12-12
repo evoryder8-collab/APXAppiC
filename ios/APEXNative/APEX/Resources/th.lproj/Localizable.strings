@@ -6212,3 +6212,16 @@
 "Enter a whole number from 1 to 9,999." = "กรอกจำนวนเต็มตั้งแต่ 1 ถึง 9,999";
 "Weekly trophies" = "ถ้วยรางวัลรายสัปดาห์";
 "Try both sides. Save the shorter hold." = "ลองทั้งสองข้างแล้วบันทึกเวลาที่สั้นกว่า";
+"Include awards and quests" = "รวมรางวัลและภารกิจ";
+"Awards & quests" = "รางวัลและภารกิจ";
+"New ranks" = "อันดับใหม่";
+"Recovery check-ins" = "บันทึกการฟื้นตัว";
+"Load change" = "น้ำหนักที่เปลี่ยนไป";
+"Same weight" = "น้ำหนักเท่าเดิม";
+"Reps at %@" = "จำนวนครั้งที่น้ำหนัก %@";
+"Last recorded load · %@" = "บันทึกน้ำหนักล่าสุด · %@";
+"Recorded loads" = "น้ำหนักที่บันทึก";
+"Protein goal on strength days" = "ถึงเป้าโปรตีนในวันฝึกแรงต้าน";
+"Mobility after leg training" = "ฝึกการเคลื่อนไหวหลังฝึกขา";
+"Hydration goal on T25 days" = "ดื่มน้ำถึงเป้าในวัน T25";
+"Training habits" = "นิสัยการฝึก";

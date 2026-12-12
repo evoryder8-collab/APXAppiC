@@ -1,4 +1,5 @@
 import type { AppData, RpgSnapshot } from './types'
+import type { SynergyEvent, SynergyKind } from './rpg.ts'
 import type { OrbitRun } from '../orbit/domain/types'
 import { isIsoDate } from './activeDate.ts'
 import { visibleImportedActivitiesForOwner } from './importedActivityVisibility.ts'
@@ -23,10 +24,29 @@ export function avatarReportRange(period: ReportPeriod, today: string, earliest:
   return { from: first.toISOString().slice(0, 10), to: today, allTime: false }
 }
 
+export function reportRecoveryDates(data: AppData) {
+  if (!data.profile || data.settings?.user_id !== data.profile.user_id) return new Set<string>()
+  return new Set((data.settings.addons?.recovery_history ?? []).filter(row =>
+    isIsoDate(row.date) && Number.isFinite(row.source === 'apple' ? row.sleep_score : row.recovery_pct)
+  ).map(row => row.date))
+}
+
+export function reportHabits(data: AppData, events: SynergyEvent[], range: AvatarReportRange) {
+  if (!data.profile) return []
+  const inRange = (day: string) => range.from <= day && day <= range.to
+  const days = (kind: SynergyKind) => new Set(events.filter(e => e.kind === kind && inRange(e.date)).map(e => e.date)).size
+  return [
+    { label: 'Protein goal on strength days', count: days('protein_strength') },
+    { label: 'Mobility after leg training', count: days('mobility_after_legs') },
+    { label: 'Hydration goal on T25 days', count: days('hydration_endurance') },
+    { label: 'Recovery check-ins', count: [...reportRecoveryDates(data)].filter(inRange).length },
+  ].filter(item => item.count > 0)
+}
+
 export function earliestReportDate(data: AppData, runs: OrbitRun[], snapshots: RpgSnapshot[], today: string): string {
   const owner = data.profile?.user_id
   const sessions = new Map(finishedWorkouts(owner, data.workout_sessions).map(s => [s.id, s.date]))
-  const dates = [...sessions.values(),
+  const dates = [...sessions.values(), ...reportRecoveryDates(data),
     ...visibleImportedActivitiesForOwner(data).flatMap(a => {
       const date = a.apex_workout_session_id ? sessions.get(a.apex_workout_session_id) : a.date
       return date && a.duration_min > 0 ? [date] : []

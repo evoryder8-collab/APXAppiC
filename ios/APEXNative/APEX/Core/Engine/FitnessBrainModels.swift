@@ -384,6 +384,12 @@ public struct FBRecoveryCheckin: Codable, Sendable {
     public var sleepScore: Double?
     public var recoveryPct: Double?
 
+    /// Apple supplies a sleep score. Other devices supply a recovery percentage.
+    var recordedScore: Double? {
+        guard let value = source == .apple ? sleepScore : recoveryPct, value.isFinite else { return nil }
+        return max(0, min(100, value))
+    }
+
     enum CodingKeys: String, CodingKey {
         case date, source
         case sleepScore = "sleep_score"

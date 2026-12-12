@@ -208,3 +208,17 @@ test('hidden imported workouts do not raise RPG assessment confidence while visi
   assert.equal(assessBodyState(appData(hidden), snapshots)?.confidence, 'Building signal')
   assert.equal(assessBodyState(appData(visible), snapshots)?.confidence, 'Moderate signal')
 })
+
+test('a replayed receipt can neither duplicate a score nor inflate the completed-workout summary', () => {
+  const session = {...apexSession(),program_day_id:'day'}
+  const base = {...appData([]), program_days:[{id:'day',user_id:userId,day_type:'legs_a'}],workout_sessions:[session]}
+  const replay = {...base,workout_sessions:[{...session,id:'replay',completed_at:'2026-08-30T10:00:00Z'},session]}
+  assert.deepEqual(assessBodyState(replay,[snapshot()]),assessBodyState(base,[snapshot()]))
+  assert.deepEqual(computeEngine(replay,'2026-08-29'),computeEngine(base,'2026-08-29'))
+})
+
+test('recovery and meal settings from another account leave the score history unchanged', () => {
+  const base = appData([])
+  const settings = {user_id:'foreign',addons:{recovery_history:[{date:'2026-08-28',source:'apple',sleep_score:90}]}}
+  assert.deepEqual(computeEngine({...base,settings},'2026-08-29'),computeEngine(base,'2026-08-29'))
+})

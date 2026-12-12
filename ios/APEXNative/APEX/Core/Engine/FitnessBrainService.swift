@@ -50,7 +50,8 @@ enum FitnessBrainService {
 
     static func engineInput(from data: DashboardData, timeZone: TimeZone = .current) -> FBEngineInput? {
         guard let storedProfile = data.weighedProfile() else { return nil }
-        let profile = RestingEnergyPolicy.applied(to: storedProfile, settings: data.settings)
+        let settings = data.settings?.userID == storedProfile.userID ? data.settings : nil
+        let profile = RestingEnergyPolicy.applied(to: storedProfile, settings: settings)
         var fbProfile = FBProfile(
             userID: profile.userID.uuidString.lowercased(),
             persona: FBPersona(rawValue: profile.persona.rawValue) ?? .constantine,
@@ -168,7 +169,7 @@ enum FitnessBrainService {
                 activeKcal: activity.activeEnergyKcal)
         }
 
-        let nutritionPlanContext = NutritionGoalPolicy.context(from: data.settings)
+        let nutritionPlanContext = NutritionGoalPolicy.context(from: settings)
         var input = FBEngineInput(
             profile: fbProfile,
             programDays: programDays,
@@ -180,14 +181,14 @@ enum FitnessBrainService {
             importedActivities: imports,
             capacityCalibrationEvidence: capacityCalibrationEvidence(
                 from: data.fitnessEvidence ?? [], profile: fbProfile, timeZone: timeZone),
-            recoveryHistory: recoveryHistory(from: data.settings?.addons),
-            mealRhythmHistory: mealRhythmHistory(from: data.settings?.addons),
+            recoveryHistory: recoveryHistory(from: settings?.addons),
+            mealRhythmHistory: mealRhythmHistory(from: settings?.addons),
             trainingGoal: nutritionPlanContext?.trainingGoal,
             planWeeks: nutritionPlanContext?.planWeeks
         )
-        if data.settings?.userID == ownerID {
-            input.avatarCalibration = data.settings?.avatarCalibration
-            for day in WearableActivityRecord.history(from: data.settings?.addons["watch_activity_history"]) {
+        if let settings {
+            input.avatarCalibration = settings.avatarCalibration
+            for day in WearableActivityRecord.history(from: settings.addons["watch_activity_history"]) {
                 let known = input.watchActivityByDay[day.date]
                 input.watchActivityByDay[day.date] = (max(known?.steps ?? 0, day.steps),
                                                       max(known?.exerciseMinutes ?? 0, day.exerciseMinutes))

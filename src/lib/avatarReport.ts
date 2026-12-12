@@ -11,6 +11,35 @@ import { isIsoDate } from './activeDate.ts'
 import type { AppData, RpgSnapshot } from './types'
 import type { AvatarReportRange } from './avatarReportRange'
 import type { StatBlock } from './rpg'
+import { rankNames, exerciseRanks } from './exerciseRanks.ts'
+import { formatCopy, MEDAL_LEVEL_NAMES, medalStandings, type MedalLevel } from './skillMedals.ts'
+import { weeklyQuest } from './quests.ts'
+
+export function reportAwards(data: AppData, range: AvatarReportRange) {
+  const owner = data.profile?.user_id
+  const skills = medalStandings(owner, data)
+  const ranks = exerciseRanks(owner, data)
+  const inRange = (day: string) => day >= range.from && day <= range.to
+  const rows: {day: string; title: string; detail: string[]; kind: 'rank' | 'medal' | 'trophy'}[] = []
+  let medals = 0, promotions = 0
+  // Keep pre-period unlocks in the ladder. Only their first-earned dates select rows.
+  for (const item of [...skills, ...ranks]) {
+    for (const day of new Set(item.earnedOn.filter(inRange))) {
+      const tiers = item.earnedOn.flatMap((date, index) => date === day ? [index] : [])
+      if ('track' in item) {
+        promotions += tiers.length
+        rows.push({day, title:item.track.name, detail:tiers.map(i => rankNames[i]), kind:'rank'})
+      } else {
+        medals += tiers.length
+        rows.push({day, title:item.drill.name, detail:tiers.map(i => MEDAL_LEVEL_NAMES[(i + 1) as MedalLevel]), kind:'medal'})
+      }
+    }
+  }
+  const trophies = weeklyQuest(skills, ranks, range.to).trophies.filter(row => inRange(row.date))
+  for (const item of trophies) rows.push({day:item.date, title:'Weekly quest complete', detail:item.names, kind:'trophy'})
+  rows.sort((a,b) => b.day.localeCompare(a.day))
+  return {medals, promotions, trophies:trophies.length, rows}
+}
 
 type ReportPoint = { date: string; value: number; reps?: number | null }
 type ReportWorkRow = Pick<ExerciseFrequencyFamily, 'name' | 'sessionCount' | 'work'>
@@ -25,6 +54,8 @@ type WorkingSet = { sessionId: string; date: string; weight: number | null; reps
 /** before: the first session with a recorded working load, the same session the chart starts with. */
 type ExerciseRecord = { before?: WorkingSet; sets: WorkingSet[]; bestSingle?: WorkingSet }
 type ReportInput = {
+  awards?: ReturnType<typeof reportAwards>
+  habits?: {label: string; count: number}[]
   name: string; locale: string; today: string; snapshots: RpgSnapshot[]; currentBodyweight?: number | null; range?: AvatarReportRange
   sessionBodyweights?: ReadonlyMap<string, number>; exerciseRecords?: ReadonlyMap<string, ExerciseRecord>; joined?: string
   observed: Partial<StatBlock>; training: TrainingProfile; families: ReportFamily[]; translate: (text: string) => string
@@ -177,7 +208,11 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
   const metric = (p: ReportPoint, unit: string) => (p.reps != null && p.reps > 0 ? repCount(p.reps) + ' × ' : '') + fmt.format(p.value) + unit
   const chart = (series: ReportPoint[], unit: string, label: string, perSession = false, zeroIsBodyweight = false) => {
     if (series.length < 2) return ''
-    const max = unit ? series.reduce((peak, p) => Math.max(peak, p.value), 0) : 100
+    const repAxis = perSession && series.every(p => p.value === series[0].value && p.reps != null)
+      && series.some(p => p.reps !== series[0].reps)
+    const ordinate = (p: ReportPoint) => repAxis ? p.reps! : p.value
+    const max = unit ? series.reduce((peak, p) => Math.max(peak, ordinate(p)), 0) : 100
+    const caption = repAxis ? formatCopy(t('Reps at %@'), fmt.format(series[0].value) + unit) : ''
     const axis = datedChartAxis(series.map(point => point.date), locale)
     const positions = perSession ? distinctSessionPositions(axis.positions) : axis.positions
     const pointLabel = (index: number) => (perSession ? '#' + fmt.format(index + 1) + ' · ' : '')
@@ -186,10 +221,10 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
     const plotX = (fraction: number) => 48 + 406 * fraction
     const xy = series.map((p, i) => [
       plotX(positions[i]),
-      max ? 55 - 45 * p.value / max : 55,
+      max ? 55 - 45 * ordinate(p) / max : 55,
     ].map(v => v.toFixed(1)))
 
-    return `<svg role="img" aria-label="${label}" viewBox="0 0 490 82">
+    return `${caption ? `<b>${caption}</b>` : ''}<svg role="img" aria-label="${caption || label}" viewBox="0 0 490 82">
       <path d="M48 10H468 M48 32H468 M48 55H468" fill="none" stroke="#ddd9ec" stroke-dasharray="3 5"/>
       <g font-size="11" fill="#584d69"><text x="0" y="13">${fmt.format(max)}</text><text x="0" y="58">0</text></g>
       <polyline points="${xy.map(pair => pair.join(',')).join(' ')}" fill="none" stroke="#733fc1" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
@@ -393,9 +428,15 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
       volume && `<div><dt>${t('Lifted volume')}</dt><dd>${volume}</dd></div>`,
     ].join('')
     const change = points.length >= 2 ? points[points.length - 1].value - points[0].value : null
+    const first = points[0], last = points.at(-1)
+    const repDelta = change === 0 && first.reps && last?.reps ? last.reps - first.reps : 0
+    const gain = repDelta ? (repDelta > 0 ? '+' : '−') + repCount(Math.abs(repDelta))
+      : change == null ? '' : (change > 0 ? '+' : '') + fmt.format(change) + ' kg'
+    const later = last && variant.sessions?.some(s => s.date > last.date)
     return [{ change, name: variant.name, html: `<article>${bodyRegion}<h3>${heading}</h3>
       ${chart(points, ' kg', t(variant.name), true, pushUps.length > 0)}
-      ${change == null ? '' : `<p class="load-change">${t('Change')} · <strong>${change > 0 ? '+' : ''}${fmt.format(change)} kg</strong></p>`}
+      ${gain ? `<p class="load-change">${t(repDelta ? 'Same weight' : 'Load change')} · <strong>${gain}</strong></p>` : ''}
+      ${gain && later && last ? `<p>${formatCopy(t('Last recorded load · %@'), stamp(last.date))}</p>` : ''}
       ${chartBest ? `<p>${t(options.range && !options.range.allTime ? 'Best in range' : 'Personal best')} · <strong>${metric(chartBest, ' kg')}</strong></p>` : ''}
       ${hands}${stats ? `<dl>${stats}</dl>` : ''}${card}</article>` }]
   })).sort((a,b) => {
@@ -434,6 +475,12 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
   })
   const range = options.range
   const bounds = (from: string, to: string) => stamp(from) + ' – ' + stamp(to)
+  const awards = options.awards
+  const awardPanel = awards?.rows.length ? `<section class="honours"><h2>${t('Awards & quests')}</h2>
+    <div class="honour-totals">${[['Medals',awards.medals], ['New ranks',awards.promotions], ['Weekly trophies',awards.trophies]]
+      .map(([label,count]) => `<div><strong>${fmt.format(Number(count))}</strong>${t(String(label))}</div>`).join('')}</div>
+    ${awards.rows.map(row => `<article class="${row.kind}"><time>${stamp(row.day)}</time><b>${t(row.title)}</b>
+      <div>${row.detail.map(t).join(row.kind === 'rank' ? ' → ' : ' · ')}</div></article>`).join('')}</section>` : ''
   const profileStart = training.from
   const profileDetails = training.workouts ? [
     t('Classified workouts') + ' ' + fmt.format(training.workouts),
@@ -461,6 +508,7 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
 .personal-record h4{margin:0;font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.1;letter-spacing:.025em;text-transform:uppercase}.personal-record p,.personal-record dt{color:#35584e}
 .personal-record dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));border-color:#c7dfd4;margin:12px 0 0;padding:10px 0 0;gap:10px}
 .personal-record dl div{display:block}.personal-record dt{font-size:.9em}.personal-record dd{color:#145442;font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.15}.single-record{margin-top:12px}
+.honour-totals{display:grid;grid-template-columns:repeat(3,1fr);border-radius:20px;background:linear-gradient(110deg,#05211c,#075c53,#18284d);color:white;padding:20px;text-align:center;gap:8px;break-inside:avoid;print-color-adjust:exact}.honour-totals strong{display:block;font-size:2.2em}.honours article{margin-top:10px;break-inside:avoid;background:white;border-left:5px solid #09816c}.honours .trophy{background:#fff4da;border-color:#c78000}.honours .rank{background:#f1eeff;border-color:#7154cb}.honours time{float:right;font-size:.9em}
 @media print{.award-art{width:27mm}.leg-stage img{height:24mm}}
 @media screen and (max-width:600px){svg text{font-size:17px}.profile p:not(.period){font-size:.9em}.lifts article{padding:14px}.ends{gap:2px 10px}}
 @media print{.profile{padding:14px 20px}.profile h1{font-size:29pt}.totals{display:flex;columns:auto;align-items:flex-start}.totals article{flex:1;min-width:0}}
@@ -469,9 +517,13 @@ ${range && (range.allTime || profileStart !== range.from) ? `<p class="report-ra
 <header class="profile"><p class="period">${t(training.period ? 'Training profile' : '90-day training profile')}${range ? ' · ' + bounds(profileStart, range.to) : ''}</p><h1>${t(athleteTitle(training))}</h1></header>
 ${volumePanel || totalTiles.length ? `<section class="totals-section"><h2>${t(range && !range.allTime ? 'Training totals' : 'All-time training totals')}</h2>${volumePanel}${totalTiles.length ? `<div class="grid totals">${totalTiles.join('')}</div>` : ''}</section>` : ''}
 ${profileDetails ? `<p class="profile-details">${profileDetails}</p>` : ''}
+
+${awardPanel}
 ${total.missingReps || total.missingVolume ? `<p class="work-note">* ${t('Incomplete records')}</p>` : ''}
 ${lifts.length ? `<section class="lifts"><h2>${t('Recorded load')}</h2><p>${t('Heaviest recorded set per session, in kilograms.')}</p>${lifts.map(lift => lift.html).join('')}</section>` : ''}
 ${repRows.length ? `<section class="rep-progress"><h2>${t('Reps per session')}</h2><table><thead><tr><th>${t('Exercise')}</th><th>${t('First')}</th><th>${t('Latest')}</th></tr></thead><tbody>${repRows.join('')}</tbody></table></section>` : ''}
+${options.habits?.length ? `<section><h2>${t('Training habits')}</h2><div class="grid totals">${options.habits.map(({label,count}) =>
+  `<article><h3>${t(label)}</h3><b class="score">${count === 1 ? t('1 day') : formatCopy(t('%d days'), count)}</b></article>`).join('')}</div></section>` : ''}
 ${tiles.length ? `<section><h2>${t('Stats')}</h2><p>${t('Legacy game scores. Not medical measurements.')}</p><div class="grid">${tiles.join('')}</div></section>` : ''}
 ${rankings.length ? `<section><h2>${t('Most trained exercises')}</h2><p>${t('Each completed workout counts once per exercise family.')}</p>${total.repsBeyondTyped || total.volumeBeyondTyped ? `<p class="work-note">${t('Each dumbbell and each side counts.')}</p>` : ''}<table class="work"><thead><tr><th>${t('Exercise')}</th>${headers.map(label => `<th>${label}</th>`).join('')}</tr></thead>${rankings.join('')}</table></section>` : ''}</main></html>`
 }

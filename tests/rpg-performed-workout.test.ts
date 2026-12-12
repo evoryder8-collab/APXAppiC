@@ -28,10 +28,12 @@ const baseline: AppData = {
 }
 
 function session(changes: Partial<WorkoutSession> = {}): WorkoutSession {
+  // Distinct workout days need distinct starts. An identical start means a replay, even across midnight.
+  const day = changes.date ?? date
   return {
     id: 'session', user_id: owner, date, program_day_id: 'custom-day', is_lite: false,
     is_deload: false, is_event_recovery: false, completed: true, quality_score: 1,
-    started_at: `${date}T10:00:00Z`, completed_at: `${date}T10:45:00Z`, notes: '', ...changes,
+    started_at: `${day}T10:00:00Z`, completed_at: `${day}T10:45:00Z`, notes: '', ...changes,
   }
 }
 

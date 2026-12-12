@@ -558,6 +558,11 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(period.waitForExistence(timeout: 5))
         period.tap()
         app.buttons["1 month"].tap()
+        let awards = app.switches["avatar.report-awards"]
+        XCTAssertTrue(awards.waitForExistence(timeout: 3))
+        XCTAssertEqual(awards.value as? String, "1")
+        awards.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(awards.value as? String, "0")
         app.buttons["avatar.share-selected-report"].tap()
         let save = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@ OR identifier == %@", "Save to Files", "com.apple.DocumentManagerUICore.SaveToFiles")).firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 6), app.debugDescription)

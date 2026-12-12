@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { avatarReportHTML, downloadableAvatarReport, reportBodyweight, reportExerciseRecords, reportSessionBodyweights } from '../src/lib/avatarReport.ts'
-import { avatarReportRange } from '../src/lib/avatarReportRange.ts'
+import { reportAwards, avatarReportHTML, downloadableAvatarReport, reportBodyweight, reportExerciseRecords, reportSessionBodyweights } from '../src/lib/avatarReport.ts'
+import { avatarReportRange, reportHabits } from '../src/lib/avatarReportRange.ts'
 import { buildExerciseFamilies, exerciseChartTitle } from '../src/lib/strengthProgress.ts'
 import { EMPTY_DATA } from '../src/lib/types.ts'
 import { seedProfile } from '../src/data/seed.ts'
@@ -511,4 +511,55 @@ test('the push-up personal record is the heaviest added load, not the heaviest b
   assert.match(panel, /≈ 45 kg[\s\S]*?≈ 47 kg/)
   assert.match(panel, /First · Personal record/, 'the 10 kg day is the record, as it is on the chart')
   assert.doesNotMatch(panel, /Latest · Personal record/)
+})
+
+test('award exports honor the unlock date even across a partial week and disappear when omitted', () => {
+  const data = recordedHistory()
+  const range = { from: '2026-01-07', to: '2026-01-07', allTime: false }
+  data.workout_sessions = ['05','07','09'].map(d => ({id:d, date:'2026-01-'+d, user_id:'user', completed:true}))
+  data.workout_logs = [
+    ['05','single_leg_stand', 0, 15], ['05','heel_toe_walk', 1], ['07','single_leg_stand',0,60],
+    ['07','push_up',30], ['09','push_up',90],
+  ].map(([session_id,movement_id,reps,duration_seconds],i)=>({id:String(i), user_id:'user', session_id,
+    exercise_name:movement_id, movement_id, reps, duration_seconds, skipped:false, weight_kg:0, set_no:1}))
+  const awards = reportAwards(data,range)
+  assert.equal(awards.medals,2)
+  assert.equal(awards.trophies,1)
+  assert.ok(awards.promotions > 0)
+  const html = avatarReportHTML({...input, range, awards})
+  assert.match(html,/Awards &amp; quests/)
+  assert.match(html,/Weekly quest complete/)
+  assert.match(html,/Silver · Gold/)
+  assert.doesNotMatch(html,/Bronze|Mythical/)
+  assert.doesNotMatch(avatarReportHTML({...input, range}), /Weekly quest complete|Awards &amp; quests/)
+  assert.equal(reportAwards(data,{...range,from:'2026-01-08',to:'2026-01-08'}).rows.length,0)
+  assert.equal(reportAwards({...data,profile:{...data.profile,user_id:'elsewhere'}},range).rows.length,0)
+})
+
+test('the change card celebrates extra reps only at exactly equal working weights', () => {
+  const compare = (kg:number, reps:number|null) => avatarReportHTML({...input, families:[{name:'Press', work:noWork,sessionCount:2,
+    variants:[{name:'Press',work:noWork,sessionCount:2,points:[],sessions:loads(['2026-01-05',40,8],['2026-01-12',kg,reps])}]}]})
+  assert.match(compare(40,11),/Reps at 40 kg/)
+  assert.doesNotMatch(compare(40,8),/Reps at 40 kg/)
+  assert.match(compare(40,11),/Same weight · <strong>\+3 reps/)
+  assert.match(compare(40,7),/Same weight · <strong>−1 rep/)
+  assert.doesNotMatch(compare(40,null),/Same weight/)
+  assert.doesNotMatch(compare(40.01,11),/Same weight/)
+  assert.match(compare(45,6),/\+5 kg/)
+})
+
+test('recovery and training habits count real in-range dates, once per day and source rule', () => {
+  const data = recordedHistory()
+  const range = {from:'2026-01-01',to:'2026-01-31',allTime:false}
+  const hit = {date:range.from,kind:'protein_strength',label:''}
+  const events = [hit,hit,{...hit,date:range.to},{...hit,date:'2026-02-01',kind:'mobility_after_legs'}]
+  const settings = {user_id:'user',addons:{recovery_history:[
+    {date:range.from,source:'apple',sleep_score:0},
+    {date:range.from,source:'other',recovery_pct:49},
+    {date:range.to,source:'apple',recovery_pct:72},
+  ]}}
+  const habits = reportHabits({...data,settings},events,range)
+  assert.deepEqual(habits,[{label:'Protein goal on strength days',count:2},{label:'Recovery check-ins',count:1}])
+  assert.deepEqual(reportHabits({...data,settings:{...settings,user_id:'other'}},[],range),[])
+  assert.match(avatarReportHTML({...input,habits}), /Protein goal on strength days<\/h3><b class="score">2 days/)
 })

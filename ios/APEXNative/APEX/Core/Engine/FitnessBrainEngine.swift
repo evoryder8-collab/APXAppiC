@@ -476,10 +476,9 @@ public enum FitnessBrainEngine {
             if let vo2 = m.vo2max { day(m.date).vo2 = vo2 }
         }
         for checkin in input.recoveryHistory {
-            let score = checkin.source == .apple ? checkin.sleepScore : checkin.recoveryPct
-            guard let score, score.isFinite else { continue }
+            guard let score = checkin.recordedScore else { continue }
             let d = day(checkin.date)
-            d.recoveryScore = max(0, min(100, score))
+            d.recoveryScore = score
             d.recoverySource = checkin.source
         }
         for rhythm in normalizeRhythm(input.mealRhythmHistory) {

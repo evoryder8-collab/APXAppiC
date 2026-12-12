@@ -988,6 +988,110 @@ final class ExportReportTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(document.string).contains(LanguageState.shared.text("Building your baseline")))
     }
 
+    @MainActor
+    func testReportEarnedDatesUsePriorPracticeButNeverReawardOldTiers() throws {
+        var fixture = nutritionFixture(days: 14)
+        let first = session("2026-03-02"), second = session("2026-03-04"), third = session("2026-03-06")
+        let latest = session("2026-03-10"), future = session("2026-03-16")
+        fixture.workoutSessions = [first, second, third, latest, future]
+        func hold(_ s: WorkoutSession, _ seconds: Int) -> WorkoutLog {
+            var row = set(s, "Single-Leg Stand", nil, 0, movement: "single_leg_stand")
+            row.durationSeconds = seconds
+            return row
+        }
+        fixture.workoutLogs = [
+            hold(first, 15), hold(second, 35), hold(third, 63), hold(future, 90),
+            set(first, "Push-Up", 0, 10, movement: "push_up"),
+            set(third, "Push-Up", 0, 30, movement: "push_up"),
+            set(third, "Pull-Up", 0, 6, movement: "pull_up"),
+            set(future, "Push-Up", 0, 90, movement: "push_up"),
+            set(first, "Bench Press", 40, 8), set(third, "Bench Press", 40, 11),
+            set(latest, "Bench Press", nil, 12),
+            set(first, "Squat", 50, 8), set(second, "Squat", 60, 8), set(third, "Squat", 65, 8)
+        ]
+        let days = "2026-03-01"..."2026-03-14"
+        let events = [FBSynergyEvent(date: first.date, kind: .proteinStrength, label: ""),
+                      FBSynergyEvent(date: second.date, kind: .mobilityAfterLegs, label: ""),
+                      FBSynergyEvent(date: second.date, kind: .mobilityAfterLegs, label: ""),
+                      FBSynergyEvent(date: future.date, kind: .hydrationEndurance, label: "")]
+        fixture.snapshots = [first, second, third, latest].enumerated().map { index, row in
+            let score = Double(55 + index * 2)
+            return RPGSnapshot(id: UUID(), userID: user, date: row.date, overall: score,
+                               health: 65, joint: score + 5, flexibility: score, endurance: 51,
+                               strength: score + 10, strengthUpper: score + 6, strengthLower: score + 14)
+        }
+        XCTAssertEqual(AvatarReport.earliestDate(in: fixture, owner: user, today: days.upperBound), days.lowerBound)
+        let range = "2026-03-04"..."2026-03-06"
+        func report(_ dates: ClosedRange<String>, _ enabled: Bool) -> AvatarReport {
+            AvatarReport.scoped(ownerID: user, data: fixture, partialScores: [:], period: .custom,
+                                dates: dates, today: days.upperBound, includeAwards: enabled, events: events)
+        }
+        XCTAssertEqual(report(range, true).scoreEvents, [.mobilityAfterLegs: 1])
+        let scoped = report(range, true).awards
+        XCTAssertEqual(scoped.medals, 2)
+        XCTAssertEqual(scoped.promotions, 4)
+        XCTAssertEqual(scoped.trophies, 1)
+        XCTAssertTrue(report(range, false).awards.rows.isEmpty)
+        XCTAssertTrue(report("2026-03-07"..."2026-03-14", true).awards.rows.isEmpty)
+        let on = report(days, true)
+        let pdf = on.pdfData()
+        let text = try XCTUnwrap(PDFDocument(data: pdf)?.string)
+        XCTAssertTrue(text.contains("Awards & quests"))
+        XCTAssertTrue(text.contains("Weekly quest complete"))
+        XCTAssertTrue(text.contains("Skilled"))
+        XCTAssertFalse(text.contains("Mythical"))
+        XCTAssertTrue(text.contains("+3 reps"))
+        XCTAssertTrue(text.contains("Reps at 40 kg"))
+        XCTAssertTrue(text.contains("Last recorded load"))
+        let plainPDF = report(days, false).pdfData()
+        let document = try XCTUnwrap(PDFDocument(data: plainPDF))
+        let plain = try XCTUnwrap(document.string)
+        XCTAssertEqual(PDFDocument(data: pdf)?.pageCount, document.pageCount + 1)
+        let without = XCTAttachment(data: plainPDF, uniformTypeIdentifier: "com.adobe.pdf")
+        without.name = "FITR MAX training report"
+        without.lifetime = .keepAlways
+        add(without)
+        XCTAssertFalse(plain.contains("Awards & quests"))
+        XCTAssertFalse(plain.contains("Skilled"))
+        XCTAssertTrue(plain.contains("+3 reps"))
+        XCTAssertTrue(plain.contains("Protein goal on strength days"))
+        XCTAssertFalse(plain.contains("Hydration goal on T25 days"))
+        let sample = XCTAttachment(data: pdf, uniformTypeIdentifier: "com.adobe.pdf")
+        sample.name = "FITR MAX achievement report"
+        sample.lifetime = .keepAlways
+        add(sample)
+    }
+
+    @MainActor
+    func testReportAndBrainUseOnlyOwnedRecoveryInputs() throws {
+        var fixture = nutritionFixture(days: 3)
+        let checkins: [JSONValue] = [
+            .object(["date": .string("2026-02-02"), "source": .string("apple"), "recovery_pct": .number(75)]),
+            .object(["date": .string("2026-02-28"), "source": .string("apple"), "sleep_score": .number(89)]),
+            .object(["date": .string("2026-03-02"), "source": .string("apple"), "sleep_score": .number(73)]),
+            .object(["date": .string("2026-03-02"), "source": .string("other"), "recovery_pct": .number(50)]),
+            .object(["date": .string("2026-03-05"), "source": .string("other"), "recovery_pct": .number(89)])
+        ]
+        func settings(_ owner: UUID) -> UserSettings {
+            UserSettings(userID: owner, voiceOn: false, ticksOn: false, notificationsOn: false,
+                         guardianFactor: 1, addons: ["recovery_history": .array(checkins)])
+        }
+        let dates = "2026-03-01"..."2026-03-03"
+        func export() -> AvatarReport {
+            AvatarReport.scoped(ownerID: user, data: fixture, partialScores: [:], period: .custom,
+                                dates: dates, today: dates.upperBound, includeAwards: true)
+        }
+        fixture.settings = settings(user)
+        XCTAssertEqual(AvatarReport.earliestDate(in: fixture, owner: user, today: dates.upperBound), "2026-02-28")
+        XCTAssertEqual(export().recoveryDays, 1)
+        XCTAssertEqual(try XCTUnwrap(FitnessBrainService.engineInput(from: fixture)).recoveryHistory.count, 5)
+        fixture.settings = settings(UUID())
+        XCTAssertTrue(try XCTUnwrap(FitnessBrainService.engineInput(from: fixture)).recoveryHistory.isEmpty)
+        XCTAssertEqual(AvatarReport.earliestDate(in: fixture, owner: user, today: dates.upperBound), "2026-03-01")
+        XCTAssertEqual(export().recoveryDays, 0)
+        XCTAssertTrue(export().awards.rows.isEmpty)
+    }
+
     // MARK: Shared receipt, Insights and report figures
 
     private func session(_ date: String, start: String? = nil, end: String? = nil, day: UUID? = nil) -> WorkoutSession {
