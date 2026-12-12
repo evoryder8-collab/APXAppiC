@@ -1,4 +1,6 @@
 import { ExerciseRanksCard } from '../components/avatar/ExerciseRanks'
+import { stageQuest, weeklyQuest, type QuestAttempt } from '../lib/quests'
+import { timeZoneFromSettings, zonedClock } from '../lib/mealTiming'
 import { stageRankTest } from '../lib/rankTest'
 import { exerciseRanks, trainingMix } from '../lib/exerciseRanks'
 import { todayIso } from '../lib/plan'
@@ -109,10 +111,16 @@ export function AvatarPage() {
   const owner = data.profile?.user_id
   const ranks = useMemo(() => owner ? exerciseRanks(owner, data) : [], [owner, data])
   const mix = useMemo(() => owner ? trainingMix(owner, data, today) : [], [owner, data, today])
-  const rankCard = owner && <ExerciseRanksCard key={owner} ranks={ranks} mix={mix}
+  const medals = useMemo(() => data.profile ? medalStandings(data.profile.user_id, data) : null, [data])
+  const localDay = zonedClock(new Date(), timeZoneFromSettings(data.settings)).date
+  const week = useMemo(() => weeklyQuest(medals ?? [], ranks, localDay), [medals, ranks, localDay])
+  const saveQuest = owner && coachPolicy.can_create_custom_workouts
+    ? (input: QuestAttempt) => commitOwnerBoundMutation(owner, current =>
+        stageQuest(current, {...input, ownerID:owner, now:new Date()}))
+    : undefined
+  const rankCard = owner && <ExerciseRanksCard key={'ranks-' + owner} ranks={ranks} mix={mix} weekCount={week.current.size}
     saveTest={coachPolicy.can_create_custom_workouts ? input => commitOwnerBoundMutation(owner, current =>
       stageRankTest(current, {...input, ownerID:owner, now:new Date()})) : undefined} />
-  const medals = useMemo(() => data.profile ? medalStandings(data.profile.user_id, data) : null, [data])
 
   if (!now) return (
     <div className="mx-auto w-full max-w-3xl space-y-4">
@@ -121,7 +129,7 @@ export function AvatarPage() {
       {data.profile && <AvatarPortraitHero profile={data.profile} />}
       {!avatarRunsPending && <AvatarStartingPoints key={`starting-${data.profile?.user_id}`} />}
       {coachPolicy.can_view_visual_progress && <button type="button" className="font-semibold" onClick={() => navigate('/progress', { state: { from: '/avatar' } })}>{t('Private Visual Progress')}</button>}
-      {medals && <SkillMedalsCard standings={medals} />}
+      {medals && <SkillMedalsCard standings={medals} key={owner} week={week} saveQuest={saveQuest} />}
       {rankCard}
       {avatarRunsPending ? <div className="glass skeleton h-56 rounded-3xl" aria-busy="true" aria-label={t('SYNCING')} /> :
       <GlassCard accent={emerald} className="p-5">
@@ -209,7 +217,7 @@ export function AvatarPage() {
             </div>
           </div>
 
-          {medals && <div className="sm:order-last sm:col-span-2"><SkillMedalsCard standings={medals} /></div>}
+          {medals && <div className="sm:order-last sm:col-span-2"><SkillMedalsCard standings={medals} key={owner} week={week} saveQuest={saveQuest} /></div>}
           {rankCard && <div className="sm:order-last sm:col-span-2">{rankCard}</div>}
 
           <GlassCard accent={emerald} className="p-1.5">

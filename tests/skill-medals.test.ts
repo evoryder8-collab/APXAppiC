@@ -299,8 +299,8 @@ test('the Avatar shows the Medals card under the body index, with or without a b
   const card = readFileSync(new URL('../src/components/avatar/SkillMedals.tsx', import.meta.url), 'utf8')
 
   // Body index, then medals, then the radar; on a wide screen the medals take the row under both.
-  assert.match(page, /FITR MAX Body Index[\s\S]*?<SkillMedalsCard standings=\{medals\} \/>[\s\S]*?<Radar snapshot=\{now\} \/>/)
-  assert.match(page, /Private Visual Progress[\s\S]*?<SkillMedalsCard standings=\{medals\} \/>[\s\S]*?Building your baseline/)
+  assert.match(page, /FITR MAX Body Index[\s\S]*?<SkillMedalsCard standings=\{medals\} key=\{owner\} week=\{week\} saveQuest=\{saveQuest\} \/>[\s\S]*?<Radar snapshot=\{now\} \/>/)
+  assert.match(page, /Private Visual Progress[\s\S]*?<SkillMedalsCard standings=\{medals\} key=\{owner\} week=\{week\} saveQuest=\{saveQuest\} \/>[\s\S]*?Building your baseline/)
   assert.match(page, /medalStandings\(data\.profile\.user_id, data\)/)
   // The page's own access check is the only one: no gate added for the medals.
   assert.doesNotMatch(page, /can_use_avatar/)
@@ -309,7 +309,7 @@ test('the Avatar shows the Medals card under the body index, with or without a b
   // Lifetime total across unlocked chapters, the closest next medal in plain words, and all unlocked levels including earlier tiers.
   assert.match(card, /const earned = medalsEarned\(standings\)[\s\S]*formatCopy\(t\('%d of %d'\), medalsEarned\(history\), history\.length \* tiers\.length\)\.replaceAll\(' ', '\\u00A0'\)/)
   assert.match(card, /nextMedalStep\(next, t\)/)
-  for (const line of ['Your first skill or balance drill earns a Bronze medal.', 'Every medal earned.', 'Any new skill or balance drill earns Bronze.']) {
+  for (const line of ['Quest board', 'Every medal earned.', 'Next quest', 'Start quest', 'Swap', 'View quest']) {
     assert.ok(card.includes(`'${line}'`), line)
   }
   assert.match(card, /standings\.filter\(row => row\.earnedOn\[tier - 1\]\)\.length/)

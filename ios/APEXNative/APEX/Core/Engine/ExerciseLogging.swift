@@ -409,6 +409,7 @@ enum SkillMedals {
         let practiceDays: Int
         /// First qualifying calendar day for Bronze, then Silver and Gold. One hold can earn all three.
         let earnedOn: [String]
+        var practiceDates: [String] = []
 
         func earned(_ level: Level) -> String? {
             earnedOn.count >= level.rawValue ? earnedOn[level.rawValue - 1] : nil
@@ -486,7 +487,7 @@ enum SkillMedals {
             }
             let best = events.map(\.seconds).max() ?? 0
             return Standing(drill: drill, level: Level(rawValue: earnedOn.count),
-                            bestHoldSeconds: best > 0 ? best : nil, practiceDays: practice.count, earnedOn: earnedOn)
+                            bestHoldSeconds: best > 0 ? best : nil, practiceDays: practice.count, earnedOn: earnedOn, practiceDates: practice.map(\.day))
         }
         let first = drills.map { standing($0) }
         // A later workout on the same day qualifies only when its timestamp proves the order.

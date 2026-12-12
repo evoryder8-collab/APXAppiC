@@ -2081,12 +2081,76 @@ final class APEXSmokeUITests: XCTestCase {
         capture("rank-ladder")
         app.buttons["ranks.close"].firstMatch.tap()
         XCTAssertTrue(mix.waitForExistence(timeout: 5))
+        for id in ["pull_up", "band_pull_apart"] {
+            let row = app.buttons["ranks." + id]
+            XCTAssertTrue(row.isHittable)
+            tapClearOfDock(row)
+            XCTAssertTrue(app.buttons["ranks.start"].waitForExistence(timeout: 5))
+            app.buttons["ranks.close"].firstMatch.tap()
+            XCTAssertTrue(row.waitForExistence(timeout: 4))
+        }
         tapClearOfDock(mix)
         let core = app.buttons["mix.dead_bug"]
         XCTAssertTrue(scrollUntilVisible(core, in: app, attempts: 5))
         core.tap()
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         capture("rank-practice")
+    }
+
+    func testStandaloneMedalQuest() {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-medals", "none"]
+        app.launch()
+        let hero = app.buttons["medals.featured"]
+        XCTAssertTrue(scrollUntilVisible(hero, in: app, attempts: 12))
+        XCTAssertTrue(scrollUntilVisible(app.buttons["medals.collection"], in: app, attempts: 5))
+        capture("quest-board")
+        tapClearOfDock(hero)
+        let start = app.buttons["quest.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        let value = app.textFields["quest.value"]
+        XCTAssertTrue(value.waitForExistence(timeout: 5))
+        let save = app.buttons["quest.submit"]
+        XCTAssertFalse(save.isEnabled)
+        capture("quest-ready")
+        let timer = app.buttons["quest.timer"]
+        timer.tap()
+        XCTAssertTrue(timer.waitForExistence(timeout: 5))
+        XCTAssertTrue(value.waitForNonExistence(timeout: 3))
+        let held = app.staticTexts.matching(NSPredicate(format: "label == '2 seconds' OR label == '3 seconds'")).firstMatch
+        XCTAssertTrue(held.waitForExistence(timeout: 8))
+        timer.tap()
+        XCTAssertTrue(value.waitForExistence(timeout: 4))
+        XCTAssertTrue(save.isEnabled)
+        app.buttons["quest.cancel"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(value.waitForExistence(timeout: 5))
+        value.tap()
+        value.typeText("32")
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(app.buttons["quest.done"].waitForExistence(timeout: 8))
+        let all = app.descendants(matching: .any)
+        XCTAssertTrue(all["quest.medal.1"].waitForExistence(timeout: 3))
+        XCTAssertTrue(all["quest.medal.2"].waitForExistence(timeout: 3))
+        XCTAssertFalse(all["quest.medal.3"].exists)
+        XCTAssertTrue(all["quest.week"].firstMatch.label.contains("1 / 3"))
+        capture("quest-victory")
+        app.buttons["quest.done"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+    }
+
+    func testWeeklyTrophyFromQuestBoard() {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-medals", "few"]
+        app.launch()
+        let shelf = app.buttons["quest.trophies"]
+        XCTAssertTrue(scrollUntilVisible(shelf, in: app, attempts: 12))
+        tapClearOfDock(shelf)
+        XCTAssertTrue(app.navigationBars["Weekly trophies"].waitForExistence(timeout: 4))
+        capture("quest-trophies")
     }
 
     func testFirstMedalAndCompleteCollection() {

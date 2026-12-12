@@ -67,9 +67,10 @@ struct AvatarView: View {
                 }
                 // The goal closest to done sits high on the page: an almost-earned medal is what brings people back.
                 if let ownerID = session.accountOperationLease()?.ownerID {
-                    SkillMedalsCard(standings: session.medalStandings(for: ownerID))
+                    SkillMedalsCard(standings: session.medalStandings(for: ownerID), history: session.questHistory(for: ownerID))
+                        .id("quests-\(ownerID)")
                     ExerciseRanksCard(summary: session.exerciseRanks(for: ownerID))
-                        .id(ownerID)
+                        .id("ranks-\(ownerID)")
                 }
                 if snapshot != nil {
                     radarCard

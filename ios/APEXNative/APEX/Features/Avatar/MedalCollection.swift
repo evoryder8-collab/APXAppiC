@@ -33,6 +33,9 @@ extension SkillMedals.Standing {
 
 struct SkillMedalsCard: View {
     let standings: [SkillMedals.Standing]
+    let history: MedalQuest.History
+    @State private var swap = 0
+    @State private var openChapter = 1
     @State private var language = LanguageState.shared
     @State private var selectedChapter = 2
     @State private var presented = false
@@ -41,14 +44,13 @@ struct SkillMedalsCard: View {
 
     var body: some View {
         let unlocked = standings.count > SkillMedals.drills.count
-        let chapter = unlocked ? selectedChapter : 1
+        let chapter = presented ? openChapter : (unlocked ? selectedChapter : 1)
         let rows = chapter == 1 ? Array(standings.prefix(SkillMedals.drills.count)) : Array(standings.dropFirst(SkillMedals.drills.count))
-        let count = SkillMedals.earned(rows)
         let lifetime = SkillMedals.earned(standings)
-        let next = SkillMedals.next(in: rows)
-        let untried = rows.filter { $0.practiceDays == 0 }
-        let featured = next?.drill ?? untried.first(where: { $0.drill.movementID == (chapter == 2 ? "plank" : "single_leg_stand") })?.drill ?? untried.first?.drill
-        let metal = next?.level ?? (featured == nil ? .gold : .bronze)
+        let week = history.current
+        let options = MedalQuest.choices(rows, week: week)
+        let featured = options.isEmpty ? nil : options[swap % options.count]
+        let metal: SkillMedals.Level = featured?.next?.level ?? (featured == nil ? .gold : .bronze)
         VStack(alignment: .leading, spacing: 20) {
             ViewThatFits(in: .horizontal) {
                 HStack { title; Spacer(minLength: 8); total(lifetime) }
@@ -62,43 +64,15 @@ struct SkillMedalsCard: View {
                 }
                 .padding(4).background(.white.opacity(0.09), in: .rect(cornerRadius: 18))
             }
-            Button {
-                path = featured.map { [$0.movementID] } ?? []
+            QuestTrail(count: week.count)
+            if !history.trophies.isEmpty { TrophyShelf(trophies: history.trophies) }
+            QuestSpotlight(item: featured, canSwap: options.count > 1, swap: {
+                swap = (swap + 1) % max(1, options.count)
+            }, open: {
+                openChapter = chapter
+                path = featured.map { [$0.drill.movementID] } ?? []
                 presented = true
-            } label: {
-                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 14)) : AnyLayout(HStackLayout(spacing: 16))
-                layout {
-                    MedalDisc(level: metal, size: 96, movementID: featured?.movementID)
-                    VStack(alignment: .leading, spacing: 9) {
-                        if featured != nil {
-                            Text(language.text(chapter == 2 && count == 0 ? "Chapter 2 unlocked" : "Next medal"))
-                                .font(APEXFont.body(14, weight: .bold))
-                                .foregroundStyle(metal.metal.light)
-                        }
-                        if let next {
-                            Text(SkillMedals.nextStep(next, language: language))
-                                .font(APEXFont.display(19))
-                            MedalMeter(next: next)
-                        } else {
-                            if let featured { Text(language.text(featured.name)).font(APEXFont.display(19)) }
-                            if let first = untried.first(where: { $0.drill == featured }), chapter == 2 {
-                                Text(language.text("Bronze") + " · " + first.requirement(.bronze, language))
-                                    .font(APEXFont.body(17, weight: .semibold))
-                            } else {
-                                Text(language.text(count == 0 ? "Your first skill or balance drill earns a Bronze medal."
-                                    : count == SkillMedals.total ? "Every medal earned." : "Any new skill or balance drill earns Bronze."))
-                                    .font(featured == nil ? APEXFont.display(21) : APEXFont.body(15, weight: .semibold))
-                            }
-                        }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .multilineTextAlignment(.leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("medals.featured")
+            })
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 6))
             layout {
                 ForEach(SkillMedals.Level.allCases, id: \.self) { tier in
@@ -118,6 +92,7 @@ struct SkillMedalsCard: View {
                 }
             }
             Button {
+                openChapter = chapter
                 path = []
                 presented = true
             } label: {
@@ -171,6 +146,7 @@ struct SkillMedalsCard: View {
     private func chapterButton(_ number: Int) -> some View {
         let active = number == selectedChapter
         return Button {
+            swap = 0
             selectedChapter = number
         } label: {
             HStack(spacing: 6) {
@@ -192,7 +168,7 @@ struct SkillMedalsCard: View {
         .accessibilityIdentifier("medals.chapter.\(number)")
     }
 
-    private var title: some View { Text(language.text("Medals")).font(APEXFont.display(27)) }
+    private var title: some View { Text(language.text("Quest board")).font(APEXFont.display(27)) }
 
     private func total(_ count: Int) -> some View {
         Text(language.format("%d of %d", count, standings.count * SkillMedals.Level.allCases.count).replacingOccurrences(of: " ", with: "\u{00A0}"))
@@ -262,6 +238,8 @@ private struct MedalCollection: View {
 
 private struct MedalDetail: View {
     let item: SkillMedals.Standing
+    @Environment(AppSession.self) private var session
+    @State private var attempt: ChallengeAttempt?
     @State private var language = LanguageState.shared
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -287,6 +265,22 @@ private struct MedalDetail: View {
                         .foregroundStyle(.white.opacity(0.8)).padding(.top, 4)
                 }
                 .multilineTextAlignment(.center)
+                if session.coachClientPolicy.canCreateCustomWorkouts {
+                    Button {
+                        if let lease = session.accountOperationLease() {
+                            attempt = ChallengeAttempt(movementID: item.drill.movementID, operation: lease)
+                        }
+                    } label: {
+                        Label(language.text(item.level == .gold ? "Practice again" : "Start quest"), systemImage: "play.fill")
+                            .font(.headline).frame(maxWidth: .infinity, minHeight: 54)
+                            .foregroundStyle(rankBase).background(rankMint, in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("quest.start")
+                    .fullScreenCover(item: $attempt) { attempt in
+                        QuestAttemptView(attempt: attempt, drill: item.drill)
+                    }
+                }
                 ForEach(SkillMedals.Level.allCases, id: \.self) { tier in
                     milestone(tier)
                 }

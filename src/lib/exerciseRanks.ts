@@ -13,6 +13,7 @@ export interface ExerciseRank {
   tier: number
   value: number
   earnedOn: string[]
+  practiceDates: string[]
   previousTier?: number
 }
 export interface PracticeArea { id: string; name: string; days: number }
@@ -54,11 +55,12 @@ function standings(owner: Owner, finished: WorkoutSession[], data: Receipts): Ex
     const track = useMaleGoals && rule.maleGoals ? { ...rule, goals: rule.maleGoals } : rule
     let value = 0
     const earnedOn: string[] = []
-    for (const day of [...best[index].keys()].sort()) {
+    const practiceDates = [...best[index].keys()].sort()
+    for (const day of practiceDates) {
       value = track.days ? value + 1 : Math.max(value, best[index].get(day)!)
       while (earnedOn.length < track.goals.length && value >= track.goals[earnedOn.length]) earnedOn.push(day)
     }
-    return { track, value, earnedOn, tier: earnedOn.length }
+    return { track, value, practiceDates, earnedOn, tier: earnedOn.length }
   })
 }
 

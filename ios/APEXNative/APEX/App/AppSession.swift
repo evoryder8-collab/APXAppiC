@@ -786,6 +786,18 @@ final class AppSession {
     @ObservationIgnored private var medalCache: (owner: UUID, revision: UInt64, standings: [SkillMedals.Standing])?
     @ObservationIgnored private var rankCache: (owner: UUID, revision: UInt64, day: String, summary: ExerciseRanks.Summary)?
 
+    @ObservationIgnored private var questCache: (owner: UUID, revision: UInt64, day: String, history: MedalQuest.History)?
+
+    func questHistory(for ownerID: UUID) -> MedalQuest.History {
+        let today = Date.now
+        _ = data
+        if let cached = questCache, cached.owner == ownerID, cached.revision == dashboardMutationRevision,
+           cached.day == today.apexDateKey { return cached.history }
+        let history = MedalQuest.history(medalStandings(for: ownerID), exerciseRanks(for: ownerID).ranks, today: today)
+        questCache = (ownerID, dashboardMutationRevision, today.apexDateKey, history)
+        return history
+    }
+
     func exerciseRanks(for ownerID: UUID) -> ExerciseRanks.Summary {
         let snapshot = data
         let today = Date.now

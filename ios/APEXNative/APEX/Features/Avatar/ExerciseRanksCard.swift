@@ -167,7 +167,7 @@ private struct RankDetail: View {
     @State private var language = LanguageState.shared
     @State private var variant = "push_up"
     @Environment(AppSession.self) private var session
-    @State private var test: RankTestAttempt?
+    @State private var test: ChallengeAttempt?
 
     var body: some View {
         let id = row.id == "push_up" ? variant : row.id
@@ -195,7 +195,7 @@ private struct RankDetail: View {
         if session.coachClientPolicy.canCreateCustomWorkouts {
             Button {
                 if let operation = session.accountOperationLease() {
-                    test = RankTestAttempt(movementID: id, operation: operation)
+                    test = ChallengeAttempt(movementID: id, operation: operation)
                 }
             } label: {
                 Label(language.text("Start Challenge Test"), systemImage: "play.fill")

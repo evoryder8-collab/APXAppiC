@@ -326,6 +326,9 @@
 		094BBBD019564D3AA4DF827B /* ExerciseRanks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D9CB07F28B4A2384691953 /* ExerciseRanks.swift */; };
 		40FD63752210466EA6B2E442 /* ExerciseRanksCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A25E9280F5445D87E70443 /* ExerciseRanksCard.swift */; };
 		473A73002FC34E2EAD3487C5 /* RankTestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F864100A00554C3F93DABD9B /* RankTestView.swift */; };
+		F25AC8BDE2594D7797B1A7A8 /* QuestAttemptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CC64266C56B40DAA019BCC8 /* QuestAttemptView.swift */; };
+		36EC0538C6D842A7A417AAB2 /* QuestBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6536AE7444F547699AA157F4 /* QuestBoard.swift */; };
+		47E246D7559E4AAF826E5988 /* MedalQuest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1379829ABC0F401EB9473CA1 /* MedalQuest.swift */; };
 		5BCD69B0154899BF003C606A /* MedalArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = D47B92765FDF1053038D74C5 /* MedalArtwork.swift */; };
 		F311CFD14DDF992AF74B0C78 /* MedalCollection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F23CB2546D09CB8BC702B49 /* MedalCollection.swift */; };
 		ECF677C2717A29BAC1997232 /* CustomWorkoutBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49C75403495643D96C069C21 /* CustomWorkoutBuilder.swift */; };
@@ -697,6 +700,9 @@
 		57D9CB07F28B4A2384691953 /* ExerciseRanks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseRanks.swift; sourceTree = "<group>"; };
 		F2A25E9280F5445D87E70443 /* ExerciseRanksCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseRanksCard.swift; sourceTree = "<group>"; };
 		F864100A00554C3F93DABD9B /* RankTestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RankTestView.swift; sourceTree = "<group>"; };
+		0CC64266C56B40DAA019BCC8 /* QuestAttemptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestAttemptView.swift; sourceTree = "<group>"; };
+		6536AE7444F547699AA157F4 /* QuestBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestBoard.swift; sourceTree = "<group>"; };
+		1379829ABC0F401EB9473CA1 /* MedalQuest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalQuest.swift; sourceTree = "<group>"; };
 		D47B92765FDF1053038D74C5 /* MedalArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalArtwork.swift; sourceTree = "<group>"; };
 		9F23CB2546D09CB8BC702B49 /* MedalCollection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedalCollection.swift; sourceTree = "<group>"; };
 		C8E4463683E46A0209E86AAB /* ManualWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualWorkout.swift; sourceTree = "<group>"; };
@@ -800,6 +806,9 @@
 				57D9CB07F28B4A2384691953 /* ExerciseRanks.swift */,
 				F2A25E9280F5445D87E70443 /* ExerciseRanksCard.swift */,
 				F864100A00554C3F93DABD9B /* RankTestView.swift */,
+				0CC64266C56B40DAA019BCC8 /* QuestAttemptView.swift */,
+				6536AE7444F547699AA157F4 /* QuestBoard.swift */,
+				1379829ABC0F401EB9473CA1 /* MedalQuest.swift */,
 				D47B92765FDF1053038D74C5 /* MedalArtwork.swift */,
 				9F23CB2546D09CB8BC702B49 /* MedalCollection.swift */,
 				FF0D79C568111493DA4AB174 /* BaselineCalibrationSheet.swift */,
@@ -1681,6 +1690,9 @@
 				094BBBD019564D3AA4DF827B /* ExerciseRanks.swift in Sources */,
 				40FD63752210466EA6B2E442 /* ExerciseRanksCard.swift in Sources */,
 				473A73002FC34E2EAD3487C5 /* RankTestView.swift in Sources */,
+				F25AC8BDE2594D7797B1A7A8 /* QuestAttemptView.swift in Sources */,
+				36EC0538C6D842A7A417AAB2 /* QuestBoard.swift in Sources */,
+				47E246D7559E4AAF826E5988 /* MedalQuest.swift in Sources */,
 				5BCD69B0154899BF003C606A /* MedalArtwork.swift in Sources */,
 				F311CFD14DDF992AF74B0C78 /* MedalCollection.swift in Sources */,
 				37B855D4508C3A104F80E28C /* BarcodeScannerView.swift in Sources */,
@@ -2173,7 +2185,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 452;
+				CURRENT_PROJECT_VERSION = 453;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = UG979XDY72;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -2237,7 +2249,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 452;
+				CURRENT_PROJECT_VERSION = 453;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = UG979XDY72;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct RankTestAttempt: Identifiable {
+struct ChallengeAttempt: Identifiable {
     let id = UUID()
     let setID = UUID()
     let movementID: String
@@ -8,7 +8,7 @@ struct RankTestAttempt: Identifiable {
 }
 
 struct RankTestView: View {
-    let attempt: RankTestAttempt
+    let attempt: ChallengeAttempt
     let row: ExerciseRanks.Standing
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -34,6 +34,8 @@ struct RankTestView: View {
                     Text(movement).font(.title.bold()).multilineTextAlignment(.center)
                     if let result {
                         RankTestScore(row: result.row, reps: result.reps, record: result.record)
+                        let owner = attempt.operation.ownerID
+                        QuestTrail(count: session.questHistory(for: owner).current.count)
                     } else {
                         if !entering {
                             ChallengeDemo(id: attempt.movementID, name: movement)

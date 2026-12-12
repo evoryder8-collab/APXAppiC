@@ -1844,6 +1844,46 @@ final class SkillMedalTests: XCTestCase {
         }
     }
 
+    func testMedalQuestsSaveOnlyTheFactRequested() throws {
+        let session = workout("2026-12-12")
+        for drill in SkillMedals.drills + SkillMedals.chapterTwo {
+            let kind = MedalQuest.input(drill)
+            let setID = UUID()
+            let draft = try XCTUnwrap(MedalQuest.draft(drill, value: kind == .practice ? nil : 32, setID: setID), drill.movementID)
+            let logs = ManualWorkout.logs(userID: owner, sessionID: session.id, exercises: [draft], base: .now)
+            let log = try XCTUnwrap(logs.first, drill.movementID)
+            XCTAssertEqual(log.id, setID)
+            XCTAssertEqual(log.movementID, drill.movementID)
+            XCTAssertEqual(log.durationSeconds, kind == .seconds ? 32 : nil, drill.movementID)
+            XCTAssertEqual(log.reps ?? 0, kind == .reps ? 32 : 0, drill.movementID)
+            XCTAssertNil(MedalQuest.draft(drill, value: 0, setID: setID))
+        }
+    }
+
+    func testWeeklyQuestFiltersOwnerAndCountsDistinctExercisesFromMonday() {
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        let monday = workout("2026-12-07"), saturday = workout("2026-12-12")
+        data.workoutSessions = [monday, saturday]
+        data.workoutLogs = [drill("heel_toe_walk", in: monday), drill("single_leg_stand", in: saturday, seconds: 32),
+                            drill("push_up", in: saturday, reps: 12), drill("diamond_push_up", in: saturday, reps: 8)]
+        let rows = SkillMedals.standings(ownerID: owner, sessions: data.workoutSessions, logs: data.workoutLogs, exercises: [])
+        let ranks = ExerciseRanks.summary(ownerID: owner, data: data).ranks
+        func week(_ day: Int) -> Set<String> {
+            let today = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: day))!
+            return MedalQuest.history(rows, ranks, today: today).current
+        }
+        XCTAssertEqual(week(11), ["heel_toe_walk"])
+        XCTAssertEqual(week(13), ["single_leg_stand", "push_up", "heel_toe_walk"])
+        XCTAssertTrue(week(14).isEmpty)
+        let nextMonday = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 14))!
+        let wins = MedalQuest.history(rows, ranks, today: nextMonday).trophies
+        XCTAssertEqual(wins.map(\.id), ["2026-12-12"])
+        XCTAssertEqual(wins.first?.names.count, 3)
+        let other = SkillMedals.standings(ownerID: UUID(), sessions: data.workoutSessions, logs: data.workoutLogs, exercises: [])
+        XCTAssertTrue(MedalQuest.history(other, [], today: .now).current.isEmpty)
+        XCTAssertEqual(MedalQuest.choices(other, week: ["single_leg_stand","heel_toe_walk"]).first?.drill.movementID, "tandem_stance")
+    }
+
     func testRankChallengePersistsEachVariationAndCrossedTier() throws {
         var data = APEXDebugFixture.dashboard(userID: owner)
         data.profile?.sex = "female"

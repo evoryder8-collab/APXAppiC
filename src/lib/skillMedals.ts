@@ -81,6 +81,7 @@ export interface MedalStanding {
   practiceDays: number
   /** First date for each unlocked tier in Bronze, Silver, Gold order. */
   earnedOn: string[]
+  practiceDates: string[]
 }
 
 /** The unlock nearest to done. */
@@ -136,7 +137,7 @@ function standingsFrom(ownerId: string, finished: readonly Receipt[], data: Meda
       if (!after && level === 3 && (!unlock || byTime(hit, unlock) > 0)) unlock = hit
     }
     const bestHoldSeconds = events.reduce((best, e) => Math.max(best, e.seconds), 0) || null
-    return { drill: row, level: (earnedOn.length || null) as MedalLevel | null, bestHoldSeconds, practiceDays: practice.length, earnedOn }
+    return { drill: row, level: (earnedOn.length || null) as MedalLevel | null, bestHoldSeconds, practiceDays: practice.length, practiceDates: practice.map(e => e.day), earnedOn }
   }
   const first = MEDAL_DRILLS.map(row => standing(row))
   // Keep the original collection. Later receipts alone can earn the second set of medals.

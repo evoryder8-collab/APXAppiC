@@ -1,4 +1,8 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { questInput, questChoices, type weeklyQuest, type QuestAttempt, type QuestResult } from '../../lib/quests'
+import { MOVEMENT_BY_ID } from '../../data/movements'
+import { testReps } from '../../lib/rankTest'
+import { QuestTrail } from './QuestTrail'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ChallengeDemo, challengePose } from '../workout/GuidedMotion'
 import { motion, useReducedMotion } from 'framer-motion'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
@@ -69,7 +73,7 @@ export function MedalGlass({ level, className = '', children }: { level: MedalLe
   const glow = METALS[level].mid
   return (
     <div
-      className={`relative overflow-hidden rounded-3xl text-white backdrop-blur-xl ${className}`}
+      className={`relative overflow-clip rounded-3xl text-white backdrop-blur-xl ${className}`}
       style={{
         background: 'linear-gradient(135deg, rgba(9,8,22,0.92), rgba(22,11,41,0.88))',
         boxShadow: `0 26px 70px -32px ${rgb(glow, 0.7)}`,
@@ -100,24 +104,32 @@ function MedalMeter({ next }: { next: NextMedal }) {
   )
 }
 
-export function SkillMedalsCard({ standings: history }: { standings: MedalStanding[] }) {
+type SaveQuest = (input: QuestAttempt) => Promise<QuestResult>
+
+export function SkillMedalsCard({ standings: history, week, saveQuest }: {
+  standings: MedalStanding[]; week: ReturnType<typeof weeklyQuest>; saveQuest?: SaveQuest
+}) {
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const [selectedChapter, setChapter] = useState(2)
   const unlocked = history.length > MEDAL_DRILLS.length
-  const chapter = unlocked ? selectedChapter : 1
+  const [openChapter, setOpenChapter] = useState<number>()
+  const [saving, setSaving] = useState(false)
+  const [swap, setSwap] = useState(0)
+  const chapter = openChapter ?? (unlocked ? selectedChapter : 1)
   const standings = chapter === 1 ? history.slice(0, MEDAL_DRILLS.length) : history.slice(MEDAL_DRILLS.length)
   const earned = medalsEarned(standings)
-  const next = nextMedal(standings)
-  const untried = standings.filter(item => !item.practiceDays)
-  const first = untried.find(item => item.drill.movementId === (chapter === 2 ? 'plank' : 'single_leg_stand')) ?? untried[0]
-  const featured = next?.drill ?? first?.drill
+  const options = questChoices(standings, week.current)
+  const featured = options[swap % (options.length || 1)]
+  const next = featured && nextMedal([featured])
   const metal = next?.level ?? (featured ? 1 : 3)
+  const reduced = useReducedMotion()
   const dialog = useRef<HTMLDialogElement>(null)
   const [selected, setSelected] = useState<string>()
   const item = standings.find(row => row.drill.movementId === selected)
   const heading = useRef<HTMLHeadingElement>(null)
   function open(id?: string) {
+    setOpenChapter(chapter)
     setSelected(id)
     if (!dialog.current?.open) dialog.current?.showModal()
     requestAnimationFrame(() => {
@@ -130,31 +142,49 @@ export function SkillMedalsCard({ standings: history }: { standings: MedalStandi
     <MedalGlass level={metal} className="p-5 sm:p-6">
       <div data-no-translate className="flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[27px] font-bold">{t('Medals')}</h2>
+          <h2 className="font-display text-[27px] font-bold">{t('Quest board')}</h2>
           <p className="rounded-full bg-white/10 px-3 py-1.5 font-mono text-sm font-bold">{formatCopy(t('%d of %d'), medalsEarned(history), history.length * tiers.length).replaceAll(' ', '\u00A0')}</p>
         </div>
         {unlocked && <div className="flex gap-1 rounded-[18px] bg-white/10 p-1">
           {[1, 2].map(number => <button key={number} type="button" aria-pressed={chapter === number}
             className="min-h-11 flex-1 rounded-[14px] text-[15px] font-bold aria-pressed:bg-violet-200 aria-pressed:text-slate-950"
-            onClick={() => setChapter(number)}>
+            onClick={() => {setSwap(0); setChapter(number)}}>
             {number === 1 ? <><span aria-hidden>✓ </span>{t('Chapter 1')}</> : t('Chapter 2')}
             <span className="block font-mono text-[13px]">{medalsEarned(number === 1 ? history.slice(0, MEDAL_DRILLS.length) : history.slice(MEDAL_DRILLS.length))} / {MEDAL_TOTAL}</span>
           </button>)}
         </div>}
-        <button type="button" onClick={() => open(featured?.movementId)} className="flex w-full flex-wrap items-center gap-4 text-left">
-          <MedalDisc level={metal} size={96} movementId={featured?.movementId} />
-          <span className="min-w-[9rem] flex-1 space-y-2">
-            {featured && <span className="block text-sm font-bold" style={{ color: rgb(METALS[metal].light) }}>{chapter === 2 && !earned ? t('Chapter 2 unlocked') : t('Next medal')}</span>}
-            {next ? <>
-              <span className="block font-display text-xl leading-tight font-bold">{nextMedalStep(next, t)}</span>
-              <MedalMeter next={next} />
-            </> : <>
-              {featured && <span className="block font-display text-xl leading-tight font-bold">{featured.name}</span>}
-              <span className="block text-[15px] font-semibold">{chapter === 2 && first ? t('Bronze') + ' · ' + requirement(first, 1, t) : t(earned === 0 ? 'Your first skill or balance drill earns a Bronze medal.'
-                : earned === MEDAL_TOTAL ? 'Every medal earned.' : 'Any new skill or balance drill earns Bronze.')}</span>
-            </>}
-          </span>
-        </button>
+        <QuestTrail count={week.current.size} />
+        {week.trophies.length > 0 && <details className="rounded-2xl bg-amber-300/10 px-4">
+          <summary className="cursor-pointer py-3 font-bold text-amber-200">{t('Weekly trophies')} · {week.trophies.length}</summary>
+          <ul className="grid max-h-72 gap-3 overflow-auto pb-4">
+            {week.trophies.map(win => <li key={win.date} className="grid gap-1">
+              <strong className="text-amber-200">✦ {new Intl.DateTimeFormat(language, {dateStyle:'medium',timeZone:'UTC'}).format(new Date(win.date))}</strong>
+              <span>{win.names.map(t).join(' · ')}</span>
+            </li>)}
+          </ul>
+        </details>}
+        <div className="rounded-[24px] bg-gradient-to-tr from-indigo-500/35 to-white/5 px-4 pb-5 pt-1">
+          <div className="mb-2 flex min-h-11 items-center justify-between gap-2 font-bold">
+            <span>{t(earned === MEDAL_TOTAL ? 'Every medal earned.' : 'Next quest')}</span>
+            {options.length > 1 && <button type="button" className="min-h-11 text-teal-200" onClick={() => setSwap((swap+1) % options.length)}>
+              <span aria-hidden>⇄ </span>{t('Swap')}
+            </button>}
+          </div>
+          {featured ? <motion.button type="button" key={featured.drill.movementId} onClick={() => open(featured.drill.movementId)}
+            initial={reduced ? false : {opacity:0,scale:0.95}} animate={{opacity:1,scale:1}}
+            className="flex w-full flex-wrap items-center justify-center gap-4 text-left">
+            <span className="relative grid size-24 place-items-center rounded-full bg-[radial-gradient(circle,#fff,#73f3d7_58%,#786cff)]">
+              <img className="absolute h-28 w-24 object-contain" alt="" src={challengePose(featured.drill.movementId)} />
+              <span className="absolute -right-1 -bottom-2"><MedalDisc level={metal} size={36}/></span>
+            </span>
+            <span className="grid min-w-28 flex-1 gap-2">
+              <span className="font-display text-xl font-bold leading-tight">{t(featured.drill.name)}</span>
+              <span className="font-bold" style={{color:rgb(METALS[metal].light)}}>{t(MEDAL_LEVEL_NAMES[metal])} · {requirement(featured,metal,t)}</span>
+              {next && <MedalMeter next={next}/>}
+              <span className="w-fit rounded-full bg-teal-200 px-3 py-2 text-[15px] font-bold text-slate-950">▶ {t('View quest')}</span>
+            </span>
+          </motion.button> : <div className="grid justify-center"><MedalDisc level={3} size={96}/></div>}
+        </div>
         <div className="grid grid-cols-3 gap-2">
           {tiers.map(tier => (
             <div key={tier} className="grid justify-items-center gap-0.5 rounded-2xl py-2.5" style={{ background: rgb(METALS[tier].mid, 0.11) }}>
@@ -173,13 +203,13 @@ export function SkillMedalsCard({ standings: history }: { standings: MedalStandi
             <rect x="4" y="8" width="12" height="10" rx="2" /><path d="M6 8V6a4 4 0 1 1 8 0v2" />
           </svg>{t('Earn all 87 medals to unlock Chapter 2.')}
         </p>}
-        <dialog onClose={() => setSelected(undefined)} ref={dialog} aria-label={t('Medals')} className="fixed m-auto max-h-[90dvh] w-[min(95vw,30rem)] overscroll-contain rounded-[28px] bg-[#0e0c1d] text-white backdrop:bg-black/55 backdrop:backdrop-blur-sm">
+        <dialog onCancel={event => { if (saving) event.preventDefault() }} onClose={() => { setSelected(undefined); setOpenChapter(undefined) }} ref={dialog} aria-label={t('Medals')} className="fixed m-auto max-h-[90dvh] w-[min(95vw,30rem)] overscroll-contain rounded-[28px] bg-[#0e0c1d] text-white backdrop:bg-black/55 backdrop:backdrop-blur-sm">
           <div className="sticky top-0 z-10 flex items-center gap-2 bg-[#0e0c1d]/95 p-3 backdrop-blur">
-            {item && <button type="button" aria-label={t('Back')} className="size-11 rounded-full bg-white/10 text-xl" onClick={() => open()}>←</button>}
+            {item && <button type="button" disabled={saving} aria-label={t('Back')} className="size-11 rounded-full bg-white/10 text-xl" onClick={() => open()}>←</button>}
             <h2 ref={heading} tabIndex={-1} className="flex-1 pl-2 font-display text-xl font-bold outline-none">{chapter === 1 ? t('Chapter 1') : t('Chapter 2')}</h2>
-            <button type="button" aria-label={t('Close')} className="size-11 rounded-full bg-white/10 text-xl" onClick={() => dialog.current?.close()}>×</button>
+            <button type="button" disabled={saving} aria-label={t('Close')} className="size-11 rounded-full bg-white/10 text-xl" onClick={() => dialog.current?.close()}>×</button>
           </div>
-          {item ? <MedalDetail key={selected} item={item} /> : <MedalCollection standings={standings} open={open} />}
+          {item ? <MedalDetail key={selected} item={item} saveQuest={saveQuest} saving={saving} setSaving={setSaving} top={() => dialog.current?.scrollTo(0,0)} /> : <MedalCollection standings={standings} open={open} />}
         </dialog>
       </div>
     </MedalGlass>
@@ -244,12 +274,23 @@ function MedalCollection({ standings, open }: { standings: MedalStanding[]; open
   )
 }
 
-function MedalDetail({ item }: { item: MedalStanding }) {
+interface DetailProps {
+  item: MedalStanding
+  saveQuest?: SaveQuest
+  saving: boolean
+  setSaving: (value: boolean) => void
+  top: () => void
+}
+
+function MedalDetail(props: DetailProps) {
+  const { item, saveQuest, top } = props
+  const [attempt, start] = useState<string>()
   const { language } = useLanguage()
   const t = (text: string) => translateInterfaceText(text, language)
   const level = item.level ?? 1
   const next = nextMedal([item])
   const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC', calendar: 'gregory' })
+  if (attempt && saveQuest) return <PlayQuest {...props} sessionID={attempt} saveQuest={saveQuest} done={() => { start(undefined); top() }}/>
   return (
     <div className="grid justify-items-center gap-3 p-5 text-center" style={{ background: 'radial-gradient(circle at 50% 14%,' + rgb(METALS[level].mid, 0.24) + ',transparent 250px)' }}>
       <div className="relative w-full">
@@ -263,6 +304,9 @@ function MedalDetail({ item }: { item: MedalStanding }) {
       {item.drill.movementId === 'rkc_plank' && <p className="font-semibold">{t('Keep your fists closed and your whole body tense.')}</p>}
       <p className="mb-1 text-[15px] font-medium text-white/80">{item.drill.measure === 'holdSeconds'
         ? t('Use one continuous hold. Separate holds don’t add up.') : t('Each practice day counts once, even with several sets.')}</p>
+      {saveQuest && <button type="button" className={questAction} onClick={() => {start(crypto.randomUUID()); top()}}>
+        {t(item.level === 3 ? 'Practice again' : 'Start quest')}
+      </button>}
       {tiers.map(tier => {
         const day = item.earnedOn[tier - 1]
         const isNext = tier === (next?.level ?? (item.level ? null : 1))
@@ -334,4 +378,110 @@ export function NewMedalsCard({ medals }: { medals: MedalAward[] }) {
       </ul>
     </MedalGlass>
   )
+}
+
+const questAction = 'w-full min-h-14 rounded-full bg-teal-200 px-5 py-3 text-lg font-bold text-slate-950 disabled:opacity-40'
+
+function PlayQuest({item, sessionID, saveQuest, saving, setSaving, top, done}: DetailProps & {
+  sessionID: string; saveQuest: SaveQuest; done: () => void
+}) {
+  const { language } = useLanguage()
+  const t = (text: string) => translateInterfaceText(text, language)
+  const [result, setResult] = useState<QuestResult>()
+  const [failed, setFailed] = useState(false)
+  const [raw, setRaw] = useState('')
+  const [start, setStart] = useState<number>()
+  const [elapsed, setElapsed] = useState(0)
+  const busy = useRef(false)
+  const reduced = useReducedMotion()
+  const input = questInput(item.drill)
+  const value = testReps(raw)
+  const valid = start == null && (input === 'practice' || value != null)
+  const next = nextMedal([result?.row ?? item])
+
+  function stop(at: number) {
+    const seconds = Math.floor((performance.now() - at) / 1000)
+    if (seconds > 0) setRaw(String(Math.min(9999, seconds)))
+    setStart(undefined)
+  }
+
+  useEffect(() => {
+    if (start == null) return
+    const id = window.setInterval(() => {
+      const n = Math.floor((performance.now() - start) / 1000)
+      if (n >= 9999) stop(start)
+      else setElapsed(n)
+    }, 100)
+    const pause = () => { if (document.hidden) stop(start) }
+    document.addEventListener('visibilitychange', pause)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', pause)
+    }
+  }, [start])
+
+  async function submit() {
+    if (busy.current || result || !valid) return
+    busy.current = true
+    setSaving(true)
+    setFailed(false)
+    try {
+      const saved = await saveQuest({sessionID, id:item.drill.movementId, chapter:item.drill.bronze ? 2 : 1, value,
+        title:t('Challenge test') + ' · ' + t(item.drill.name)})
+      setResult(saved)
+      top()
+    } catch {
+      setFailed(true)
+    } finally {
+      busy.current = false
+      setSaving(false)
+    }
+  }
+
+  const target = next?.level ?? (item.level === 3 ? 3 : 1)
+  return <div className="grid gap-4 px-5 pb-6 text-center">
+    <h3 className="font-display text-2xl font-bold">{t(item.drill.name)}</h3>
+    {result ? <div role="status" className="grid gap-4">
+      <div className="flex justify-evenly gap-1">
+        {!result.gained.length && <span aria-hidden className="text-5xl text-teal-200">✓</span>}
+        {result.gained.map((tier,i) => <motion.div key={tier} className="grid justify-items-center gap-2 font-bold"
+          initial={reduced ? false : {scale:0.2, rotate:-18}} animate={{scale:1, rotate:0}}
+          transition={reduced ? {duration:0} : {type:'spring', delay:i*0.18}} style={{color:rgb(METALS[tier].light)}}>
+          <MedalDisc level={tier} size={result.gained.length === 3 ? 68 : 94} movementId={item.drill.movementId}/>
+          {t(MEDAL_LEVEL_NAMES[tier])}
+        </motion.div>)}
+      </div>
+      <strong className="font-display text-2xl">{t(result.gained.length ? 'Quest complete' :
+        result.record ? 'New personal record' : result.repeatedDay ? 'Today already counts' : 'Set saved')}</strong>
+      {value && input === 'seconds' && value !== result.row.bestHoldSeconds && <strong>{formatCopy(t('%d seconds'),value)}</strong>}
+      {value && input === 'reps' && <strong>{value === 1 ? t('1 rep') : formatCopy(t('%d reps'),value)}</strong>}
+      <strong className="text-xl text-teal-200">{current(result.row,t)}</strong>
+      {result.unlocked && <strong className="text-yellow-200">{t('Chapter 2 unlocked')}</strong>}
+      {next && <><MedalMeter next={next}/><strong>{nextMedalStep(next,t)}</strong></>}
+      <QuestTrail count={result.week.size}/>
+    </div> : <form className="grid gap-4" onSubmit={event=>{event.preventDefault(); void submit()}}>
+      <ChallengeDemo id={item.drill.movementId} name={t(item.drill.name)}/>
+      <strong style={{color:rgb(METALS[target].light)}}>{t(MEDAL_LEVEL_NAMES[target])} · {requirement(item,target,t)}</strong>
+      {input === 'seconds' ? <>
+        {start == null ? <p>{t(MOVEMENT_BY_ID.get(item.drill.movementId)?.unilateral
+          ? 'Try both sides. Save the shorter hold.' : 'Time one hold or enter your seconds below.')}</p> :
+          <div className="text-4xl font-bold text-teal-200 tabular-nums">{elapsed < 0 ? -elapsed : formatCopy(t('%d seconds'),elapsed)}</div>}
+        <button type="button" disabled={saving} className="min-h-12 rounded-full bg-white/10 font-bold"
+          onClick={() => { if (start != null) stop(start); else {setElapsed(-3); setStart(performance.now()+3000)} }}>
+          {t(start == null ? 'Start timer' : 'Stop')}
+        </button>
+      </> : <p>{t('Each practice day counts once, even with several sets.')}</p>}
+      {input !== 'practice' && start == null && <label className="grid gap-1 font-bold">
+        {t(input === 'seconds' ? 'Seconds held' : 'Reps completed')}
+        <input autoComplete="off" inputMode="numeric" value={raw} onChange={e=>setRaw(e.target.value)} placeholder="0"
+          className="w-full rounded-2xl bg-white/10 p-3 text-center text-3xl font-bold text-white" disabled={saving}/>
+        {raw && !valid && <span className="text-orange-200">{t('Enter a whole number from 1 to 9,999.')}</span>}
+      </label>}
+      {failed && <p role="alert" className="text-orange-200">{t('Couldn’t save the set. Try again.')}</p>}
+      {start == null && <button type="submit" disabled={saving || !valid} className={questAction}>
+        {t(input === 'practice' ? 'Complete practice' : 'Save result')}
+      </button>}
+    </form>}
+    <button type="button" className={result ? questAction : 'min-h-12 font-bold'} disabled={saving} onClick={done}>{t(result ? 'Done' : 'Cancel')}</button>
+  </div>
 }

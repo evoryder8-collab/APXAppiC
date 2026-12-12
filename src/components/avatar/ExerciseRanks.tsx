@@ -1,3 +1,4 @@
+import { QuestTrail } from './QuestTrail'
 import { useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { testReps, type RankResult } from '../../lib/rankTest'
@@ -38,7 +39,7 @@ function Badge({tier, size = 56}: {tier: number; size?: number}) {
 
 type SaveTest = (input:{sessionID:string; id:string; reps:number; title:string}) => Promise<RankResult>
 
-export function ExerciseRanksCard({ranks, mix, saveTest}: {ranks: ExerciseRank[]; mix: PracticeArea[]; saveTest?:SaveTest}) {
+export function ExerciseRanksCard({ranks, mix, saveTest, weekCount}: {weekCount?: number; ranks: ExerciseRank[]; mix: PracticeArea[]; saveTest?:SaveTest}) {
   const {language} = useLanguage()
   const t = (key:string) => translateInterfaceText(key, language)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -83,7 +84,7 @@ export function ExerciseRanksCard({ranks, mix, saveTest}: {ranks: ExerciseRank[]
         <h2 className="flex-1 pl-2 font-display text-xl font-bold">{t(selectedRank?.track.name ?? 'Training mix')}</h2>
         <button type="button" aria-label={t('Close')} className="size-11 rounded-full bg-white/10 text-xl" disabled={saving} onClick={() => dialog.current?.close()}>×</button>
       </div>
-      {selectedRank && <RankDetail key={selectedRank.track.id} row={selectedRank} saveTest={saveTest} saving={saving} setSaving={setSaving} top={() => dialog.current?.scrollTo(0,0)} />}
+      {selectedRank && <RankDetail weekCount={weekCount} key={selectedRank.track.id} row={selectedRank} saveTest={saveTest} saving={saving} setSaving={setSaving} top={() => dialog.current?.scrollTo(0,0)} />}
       {selected === 'mix' && focus && <div className="grid gap-3 px-5 pb-6">
         <h3 className="text-center font-display text-2xl font-bold">{t(moveName(focus.id))}</h3>
         <ChallengeDemo key={focus.id} id={focus.id} name={t(moveName(focus.id))} />
@@ -102,7 +103,8 @@ export function ExerciseRanksCard({ranks, mix, saveTest}: {ranks: ExerciseRank[]
   </section>
 }
 
-function RankDetail({row, saveTest, saving, setSaving, top}: {
+function RankDetail({row, saveTest, saving, setSaving, top, weekCount}: {
+  weekCount?: number;
   row: ExerciseRank; saveTest?:SaveTest; saving:boolean; setSaving:(value:boolean)=>void; top:()=>void
 }) {
   const [test, setTest] = useState<{sessionID:string}>()
@@ -142,6 +144,7 @@ function RankDetail({row, saveTest, saving, setSaving, top}: {
       {!row.track.days && Number(reps)<result.row.value && <strong>{t('Personal record')} · {amount(false,result.row.value,t)}</strong>}
       {result.row.tier < rankNames.length && <strong className="text-teal-200">{t('Next rank')} · {t(rankNames[result.row.tier])}</strong>}
       <strong>{progress(result.row,t)}</strong>
+      {weekCount != null && <QuestTrail count={weekCount}/>}
     </div> : <form className="grid gap-4" onSubmit={e=>{e.preventDefault(); void submit()}}>
       <ChallengeDemo id={id} name={t(moveName(id))}/>
       <p>{t(row.track.days ? 'Each practice day counts once, even with several sets.' : 'One unassisted set. Enter your reps when you finish.')}</p>
