@@ -108,7 +108,7 @@ enum ManualWorkout {
 
     /// A movement picked from the library, with one set starting from the library's suggestion.
     static func draft(picking item: ExerciseCatalogItem) -> ExerciseDraft {
-        let descriptor = ExerciseLogging.descriptor(movementNamed: item.name)
+        let descriptor = ExerciseLogging.descriptor(movementNamed: item.name, movementID: item.movementID)
         let duration: Int? = descriptor.fields.contains(.duration)
             ? (item.unit == "minutes" ? item.reps * 60 : item.unit == "seconds" ? item.reps : nil)
             : nil

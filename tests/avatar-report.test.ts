@@ -472,6 +472,27 @@ test('the working-leg record is the heaviest working load, not the heaviest body
   assert.doesNotMatch(html, /200 kg|150 kg/)
 })
 
+test('one dumbbell on both legs counts one weight and keeps its own chart and leg panel', () => {
+  const data = recordedHistory()
+  const range = {from:'2026-01-01',to:'2026-01-31',allTime:true}
+  data.workout_sessions = ['05','07','09'].map(d => ({id:d,date:'2026-01-'+d,user_id:'user',completed:true}))
+  data.workout_logs = data.workout_sessions.map(({id}, i) => ({
+    id,session_id:id,user_id:'user',set_no:1,skipped:false,weight_kg:10,reps:10,
+    movement_id:'single_leg_romanian_deadlift',
+    exercise_name:'Single-Leg Romanian Deadlift' + (i < 2 ? ' · One Dumbbell' : ' · Two Dumbbells')
+  }))
+  const families = buildExerciseFamilies(data,range)
+  assert.equal(families[0].variants.length,2)
+  assert.equal(families[0].work.liftedKg,800)
+  const html = avatarReportHTML({...input,range,families,exerciseRecords:reportExerciseRecords(data,range),
+    sessionBodyweights:new Map([['05',41],['07',42],['09',43]])})
+  assert.match(html,/Body \+ load<\/dt><dd>51 kg/)
+  assert.match(html,/Body \+ load<\/dt><dd>52 kg/)
+  assert.match(html,/Body \+ load<\/dt><dd>63 kg/)
+  assert.match(html,/Single-Leg Romanian Deadlift · One Dumbbell/)
+  assert.doesNotMatch(html,/Romanian Deadlift · Single-Leg Romanian Deadlift/)
+})
+
 test('the report counts both dumbbells and the export keeps the typed set', async () => {
   // iPhone testThePDFCountsBothDumbbellsAndTheExportKeepsTheTypedSet
   const { buildReport } = await import('../src/lib/exportReport.ts')

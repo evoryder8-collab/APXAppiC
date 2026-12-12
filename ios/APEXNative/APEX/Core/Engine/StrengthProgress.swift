@@ -119,11 +119,18 @@ enum StrengthProgress {
         func reps(_ typed: Int) -> Int { typed * sides }
     }
 
+    /// Preserve an explicitly logged implement count separately from the number of working limbs.
+    static func oneDumbbellBase(_ name: String) -> String? {
+        guard let option = ExerciseCatalog.hingeOption(named: name), option.id != option.movementID else { return nil }
+        return "Single-Leg Romanian Deadlift"
+    }
+
     /// The one rule every total reads. A movement the catalogue does not know moves what was typed; a name that
     /// brings other kit (a barbell, a backpack) carries the whole load, so its dumbbell count does not apply.
     static func moved(loggedName: String, movement: MovementTiming.Movement?, perSide: Bool) -> Moved {
         let dumbbells = movement.flatMap { movement in
-            equipment(in: loggedName).isSubset(of: ["dumbbell"]) ? ExerciseCatalog.dumbbellsPerRep(movementID: movement.id) : nil
+            oneDumbbellBase(loggedName) == nil && equipment(in: loggedName).isSubset(of: ["dumbbell"])
+                ? ExerciseCatalog.dumbbellsPerRep(movementID: movement.id) : nil
         }
         return Moved(dumbbells: dumbbells ?? 1, sides: perSide || movement?.unilateral == true ? 2 : 1)
     }
@@ -581,13 +588,15 @@ enum StrengthProgress {
             guard !name.isEmpty else { continue }
             let normalized = name.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
             let equivalentID = FamilyDefinition.index.equivalentMovement[normalized]
-            let movement = MovementTiming.movement(named: name, movementID: log.movementID ?? equivalentID)
-                ?? ExerciseCatalog.movementID(matchingName: name).flatMap { MovementTiming.movement(named: name, movementID: $0) }
+            let single = oneDumbbellBase(name)
+            let base = single ?? ExerciseCatalog.pairedHingeName(name)
+            let movement = MovementTiming.movement(named: base, movementID: log.movementID ?? equivalentID)
+                ?? ExerciseCatalog.movementID(matchingName: base).flatMap { MovementTiming.movement(named: base, movementID: $0) }
             let displayName = movement.flatMap { $0.id == equivalentID ? $0.name : nil } ?? name
             let descriptor = ExerciseLogging.descriptor(for: movement)
             let isComposite = normalized.contains("+") || normalized.contains("/")
                 || normalized.split(whereSeparator: { !$0.isLetter }).contains("or")
-            let loggedEquipment = equipment(in: name)
+            let loggedEquipment = equipment(in: ExerciseCatalog.pairedHingeName(name))
             let canonicalEquipment = movement.map { equipment(in: $0.name + " " + $0.id) } ?? []
             let aliasFamily = FamilyDefinition.index.alias[FamilyDefinition.normalized(name)]
             let movementFamily = movement.flatMap { FamilyDefinition.index.movement[$0.id] }
@@ -628,7 +637,7 @@ enum StrengthProgress {
                 : ExerciseLogging.isValid(facts, descriptor: descriptor)
             guard performed || (hasLoad && log.reps == nil) else { continue }
             // Historical aliases sometimes point different implements at the same movement ID.
-            let key = movement.flatMap { !isComposite && !substitute && loggedEquipment.isSubset(of: canonicalEquipment) ? "movement:" + $0.id : nil }
+            let key = movement.flatMap { single == nil && !isComposite && !substitute && loggedEquipment.isSubset(of: canonicalEquipment) ? "movement:" + $0.id : nil }
                 ?? "name:" + normalized
             if groups[key] == nil {
                 let region = BodyRegion(primaryMuscle: movement?.primaryMuscles?.first)

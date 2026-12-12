@@ -2,7 +2,7 @@ import type { AppData, Exercise, JointCheckin, Profile, RepUnit, WorkoutLog, Wor
 import pushUpGuide from '../../shared/push-up-load-guide.json' with { type: 'json' }
 import frequencyFamilies from '../../shared/exercise-frequency-families.json' with { type: 'json' }
 import { MOVEMENTS } from '../data/movements.ts'
-import { catalogExerciseByName, dumbbellsPerRep } from '../data/exerciseCatalog.ts'
+import { catalogExerciseByName, dumbbellsPerRep, oneDumbbellBase, pairedHingeName } from '../data/exerciseCatalog.ts'
 import { descriptorForExercise, isValidExerciseFacts } from './exerciseLogging.ts'
 import { parseTreadmillLog } from './manualWorkout.ts'
 import { isFocusT25Name } from './focusT25.ts'
@@ -155,6 +155,7 @@ export interface ExerciseFrequencyFamily {
 
 export function exerciseChartTitle(family: { key?: string; name: string }, name: string, translate: (text: string) => string) {
   const variant = translate(name)
+  if (oneDumbbellBase(name) || pairedHingeName(name) !== name) return { title: variant, subtitle: '' }
   const title = family.key?.startsWith('family:') ? translate(family.name) : variant
   const equipmentLabels: Record<string, string> = { dumbbell: 'With Dumbbells', barbell: 'With a Barbell', kettlebell: 'With a Kettlebell' }
   const equipment = name.trim().match(/^(?:weighted )?(dumbbell|barbell|kettlebell) (.+)$/i)
@@ -228,6 +229,7 @@ function pushUpSetup(name: string, movementID: string | null | undefined): PushU
 }
 
 function historyMovement(name: string, movementId: string | null) {
+  const single = oneDumbbellBase(name)
   const equivalentId = equivalentMovementByLabel.get(name.trim().toLowerCase().replace(/\s+/g, ' '))
   let descriptor = descriptorForExercise({ name, movement_id: movementId ?? equivalentId })
   if (!descriptor.movementId) {
@@ -237,7 +239,7 @@ function historyMovement(name: string, movementId: string | null) {
   const movement = movementsById.get(descriptor.movementId ?? '')
   const bandEquipment = movement?.equipment.includes('bands') === true
   const bandLabel = /\b(?:bands?|banded)\b/i.test(name)
-  const equipmentWords = name.toLowerCase().replace(/\bdbs?\b/g, 'dumbbell')
+  const equipmentWords = pairedHingeName(name).toLowerCase().replace(/\bdbs?\b/g, 'dumbbell')
     .replace(/\bbbs?\b/g, 'barbell').replace(/\bkbs?\b/g, 'kettlebell')
     .match(/\b(?:barbell|dumbbell|kettlebell|cable|machine|backpack|smith)s?\b/g) ?? []
   const canonicalEquipment = movement && `${movement.name} ${movement.id}`.toLowerCase()
@@ -247,7 +249,7 @@ function historyMovement(name: string, movementId: string | null) {
   const movementFamily = familyByMovement.get(descriptor.movementId ?? '')
   const substitute = explicitFamily && movementFamily && explicitFamily !== movementFamily
   const composite = /[+\/]|\bor\b/i.test(name)
-  const key = descriptor.movementId && !substitute && !composite && !differentEquipment && (!bandLabel || bandEquipment)
+  const key = descriptor.movementId && !single && !substitute && !composite && !differentEquipment && (!bandLabel || bandEquipment)
     ? `movement:${descriptor.movementId.toLowerCase()}`
     : `name:${name.toLowerCase().replace(/\s+/g, ' ')}`
   // Composite programme slots can refer to just their first movement in the catalogue.
@@ -261,7 +263,7 @@ function historyMovement(name: string, movementId: string | null) {
   const bodyweight = descriptor.kind === 'bodyweight' || (family?.id === 'push_up' && !descriptor.movementId)
   const measuresExternalWeight = sameExternalLoad && !substitute && !assisted && !bandLabel && !bandEquipment
   // The load typed is one dumbbell's. A name that brings other kit (a barbell, a backpack) carries the whole load.
-  const dumbbells = movement && !bandLabel && equipmentWords.every((word) => word.startsWith('dumbbell'))
+  const dumbbells = movement && !single && !bandLabel && equipmentWords.every((word) => word.startsWith('dumbbell'))
     ? dumbbellsPerRep(movement.id) ?? 1 : 1
   return {
     dumbbells, unilateral: movement?.unilateral === true,

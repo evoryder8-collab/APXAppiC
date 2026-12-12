@@ -10,6 +10,7 @@ import {
   type Movement,
 } from './movements.ts'
 import { HYROX_STATIONS } from '../lib/eventCampaign.ts'
+import { interfaceLocales, productInterfaceCopy } from '../../shared/productInterfaceCopy.ts'
 
 export type ExerciseCategory =
   | 'hyrox' | 'crossfit' | 'olympic_weightlifting' | 'powerlifting'
@@ -318,6 +319,8 @@ for (const item of LEGACY_EXERCISE_CATALOG) {
 
 const authoredAliasesByCanonicalID = new Map<string, string[]>()
 for (const [alias, canonicalID] of Object.entries(MOVEMENT_ALIASES)) {
+  // Equipment choices resolve for timing, but should never be search synonyms for each other.
+  if (canonicalID === 'single_leg_romanian_deadlift' && alias.includes(' · ')) continue
   const aliases = authoredAliasesByCanonicalID.get(canonicalID) ?? []
   aliases.push(alias)
   authoredAliasesByCanonicalID.set(canonicalID, aliases)
@@ -514,6 +517,27 @@ export const EXERCISE_CATALOG: ExerciseCatalogItem[] = [
   ...CARDIO_MODALITIES.map(exerciseFromCardio),
 ]
 
+// Two independently selectable prescriptions, one canonical movement for sync, timing and muscle attribution.
+const hinge = EXERCISE_CATALOG.find(item => item.id === 'single_leg_romanian_deadlift')!
+export const hingeOptions = ['One Dumbbell', 'Two Dumbbells'].map((label, i): ExerciseCatalogItem => {
+  const name = hinge.name + ' · ' + label
+  const translations = productInterfaceCopy.find(row => row[0] === name)!
+  return { ...hinge, id: i === 0 ? hinge.id + '_one_dumbbell' : hinge.id, name,
+    names: Object.fromEntries(interfaceLocales.map((locale, j) => [locale,translations[j]])) as ExerciseCatalogItem['names'],
+    aliases: {...hinge.aliases, en:[...hinge.aliases.en, 'Single Leg Romanian Deadlift', 'Single Leg RDL', 'SL RDL',
+      i === 0 ? '1 dumbbell single-leg RDL' : '2 dumbbells single-leg RDL']},
+  }
+})
+export const EXERCISE_CHOICES = EXERCISE_CATALOG.flatMap(item => item === hinge ? hingeOptions : [item])
+
+export function oneDumbbellBase(name: string) {
+  return name === hingeOptions[0].name ? hinge.name : undefined
+}
+
+export function pairedHingeName(name: string) {
+  return name === hingeOptions[1].name ? hinge.name : name
+}
+
 export function displayExerciseName(item: ExerciseCatalogItem, language: IntroLanguage): string {
   return item.names[language]
 }
@@ -619,6 +643,8 @@ export function dumbbellsPerRep(movementId: string): 1 | 2 | null {
 }
 
 export function catalogExerciseByName(name: string): ExerciseCatalogItem | null {
+  const option = hingeOptions.find(item => item.name === name || item.id === name || Object.values(item.names).includes(name))
+  if (option) return option
   const normalized = searchable(name.split(' · ')[0])
   return EXERCISE_CATALOG.find((item) =>
     searchable(item.id) === normalized || searchable(item.movementID) === normalized ||
@@ -635,7 +661,7 @@ export function searchExerciseCatalog(
   const terms = searchable(query).split(/\s+/).filter(Boolean)
   const categoryOrder = category === 'all' ? [] : EXERCISE_CATEGORY_ORDERS[category] ?? []
   const categoryRank = new Map(categoryOrder.map((id, index) => [id, index]))
-  return EXERCISE_CATALOG
+  return EXERCISE_CHOICES
     .filter((item) => category === 'all' || item.categories.includes(category))
     .map((item) => {
       const nativeName = searchable(item.names[language])
@@ -662,8 +688,8 @@ export function searchExerciseCatalog(
     })
     .filter((value): value is { item: ExerciseCatalogItem; score: number } => value != null)
     .sort((a, b) => {
-      const order = (categoryRank.get(a.item.id) ?? Number.MAX_SAFE_INTEGER)
-        - (categoryRank.get(b.item.id) ?? Number.MAX_SAFE_INTEGER)
+      const order = (categoryRank.get(a.item.movementID) ?? Number.MAX_SAFE_INTEGER)
+        - (categoryRank.get(b.item.movementID) ?? Number.MAX_SAFE_INTEGER)
       return order || b.score - a.score
         || a.item.names[language].localeCompare(b.item.names[language], language)
     })

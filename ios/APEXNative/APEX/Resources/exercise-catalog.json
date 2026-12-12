@@ -22388,5 +22388,99 @@
     "th": []
    }
   }
+ ],
+ "hingeOptions": [
+  {
+   "id": "single_leg_romanian_deadlift_one_dumbbell",
+   "movementID": "single_leg_romanian_deadlift",
+   "name": "Single-Leg Romanian Deadlift · One Dumbbell",
+   "category": "weights",
+   "categories": [
+    "strength",
+    "weights"
+   ],
+   "equipment": "Dumbbells",
+   "muscles": [
+    "hamstrings",
+    "glutes",
+    "lowerBack",
+    "obliques"
+   ],
+   "dayType": "legs_a",
+   "sets": 4,
+   "reps": 10,
+   "rest": 90,
+   "unit": "reps",
+   "perSide": true,
+   "loadable": true,
+   "incrementKG": 2,
+   "names": {
+    "en": "Single-Leg Romanian Deadlift · One Dumbbell",
+    "de": "Single-Leg Romanian Deadlift · Eine Kurzhantel",
+    "de-CH": "Single-Leg Romanian Deadlift · Ei Churzhantle",
+    "it": "Stacco rumeno a una gamba · Un manubrio",
+    "es": "Peso muerto rumano a una pierna · Una mancuerna",
+    "pt": "Peso morto romeno unilateral · Um haltere",
+    "ja": "シングルレッグ・ルーマニアンデッドリフト · ダンベル1個",
+    "ro": "Îndreptări românești pe un picior · O ganteră",
+    "th": "โรมาเนียนเดดลิฟต์ขาเดียว · ดัมเบล 1 ข้าง"
+   },
+   "aliases": {
+    "en": [
+     "Single Leg Romanian Deadlift",
+     "Single Leg RDL",
+     "SL RDL",
+     "1 dumbbell single-leg RDL"
+    ],
+    "ro": [],
+    "th": []
+   }
+  },
+  {
+   "id": "single_leg_romanian_deadlift",
+   "movementID": "single_leg_romanian_deadlift",
+   "name": "Single-Leg Romanian Deadlift · Two Dumbbells",
+   "category": "weights",
+   "categories": [
+    "strength",
+    "weights"
+   ],
+   "equipment": "Dumbbells",
+   "muscles": [
+    "hamstrings",
+    "glutes",
+    "lowerBack",
+    "obliques"
+   ],
+   "dayType": "legs_a",
+   "sets": 4,
+   "reps": 10,
+   "rest": 90,
+   "unit": "reps",
+   "perSide": true,
+   "loadable": true,
+   "incrementKG": 2,
+   "names": {
+    "en": "Single-Leg Romanian Deadlift · Two Dumbbells",
+    "de": "Single-Leg Romanian Deadlift · Zwei Kurzhanteln",
+    "de-CH": "Single-Leg Romanian Deadlift · Zwei Churzhantle",
+    "it": "Stacco rumeno a una gamba · Due manubri",
+    "es": "Peso muerto rumano a una pierna · Dos mancuernas",
+    "pt": "Peso morto romeno unilateral · Dois halteres",
+    "ja": "シングルレッグ・ルーマニアンデッドリフト · ダンベル2個",
+    "ro": "Îndreptări românești pe un picior · Două gantere",
+    "th": "โรมาเนียนเดดลิฟต์ขาเดียว · ดัมเบล 2 ข้าง"
+   },
+   "aliases": {
+    "en": [
+     "Single Leg Romanian Deadlift",
+     "Single Leg RDL",
+     "SL RDL",
+     "2 dumbbells single-leg RDL"
+    ],
+    "ro": [],
+    "th": []
+   }
+  }
  ]
 }

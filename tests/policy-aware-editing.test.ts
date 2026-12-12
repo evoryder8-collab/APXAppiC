@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { searchExerciseCatalog } from '../src/data/exerciseCatalog.ts'
 
 import {
   stageCustomWorkoutSave,
@@ -76,6 +77,20 @@ function exercise(
     sort_order: sortOrder,
   }
 }
+
+test('either single-leg deadlift setup, or both, survive a custom workout round trip', () => {
+  const savedDay = day('hinges')
+  const choices = searchExerciseCatalog('single-leg romanian', 'weights')
+  assert.deepEqual(choices.map(x => x.name).sort(), ['Single-Leg Romanian Deadlift · One Dumbbell','Single-Leg Romanian Deadlift · Two Dumbbells'])
+  assert.equal(new Set(choices.map(x => x.id)).size, 2)
+  for (const choice of choices) {
+    assert.deepEqual(searchExerciseCatalog(choice.name, 'weights').map(x => x.id), [choice.id])
+  }
+  for (const picked of [choices, ...choices.map(x => [x])]) {
+    const rows = picked.map((x,i) => ({...exercise(String(i),savedDay.id,x.movementID,i),name:x.name}))
+    assert.deepEqual(customWorkoutDraftForDay(savedDay,rows).selected.map(x => x.id),picked.map(x => x.id))
+  }
+})
 
 test('saved custom workouts reopen as an ordered, fully prefilled editable draft', () => {
   const savedDay = day('dddddddd-dddd-4ddd-8ddd-dddddddddddd')

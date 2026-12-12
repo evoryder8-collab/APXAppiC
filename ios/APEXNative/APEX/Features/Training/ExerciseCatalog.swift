@@ -58,6 +58,7 @@ enum ExerciseCatalog {
         let categories: [ExerciseCatalogCategory]
         let categoryOrders: [String: [String]]
         let exercises: [ExerciseCatalogItem]
+        let hingeOptions: [ExerciseCatalogItem]
     }
 
     private static let payload: Payload = {
@@ -67,17 +68,29 @@ enum ExerciseCatalog {
         else {
             /* An empty catalogue still lets the builder open and explain
                itself, rather than taking the screen down with it. */
-            return Payload(categories: [], categoryOrders: [:], exercises: [])
+            return Payload(categories: [], categoryOrders: [:], exercises: [], hingeOptions: [])
         }
         return decoded
     }()
 
     static var all: [ExerciseCatalogItem] { payload.exercises }
     static var categories: [ExerciseCatalogCategory] { payload.categories }
+    static let choices = all.flatMap { item in
+        item.id == "single_leg_romanian_deadlift" ? payload.hingeOptions : [item]
+    }
+
+    static func hingeOption(named name: String) -> ExerciseCatalogItem? {
+        payload.hingeOptions.first { $0.name == name }
+    }
+
+    static func pairedHingeName(_ name: String) -> String {
+        guard let option = hingeOption(named: name), option.id == option.movementID else { return name }
+        return "Single-Leg Romanian Deadlift"
+    }
 
     private static let movementIDsByName: [String: String] = {
         var names: [String: String] = [:]
-        for item in all {
+        for item in all + payload.hingeOptions {
             let labels = [item.id, item.movementID, item.name] + Array(item.names.values) + item.aliases.values.flatMap { $0 }
             for label in labels {
                 let key = lookupKey(label)
@@ -151,7 +164,7 @@ enum ExerciseCatalog {
     // Only exact catalog names and verified names from legacy programmes identify a photo.
     private static let artworkIDsByName: [String: Set<String>] = {
         var names: [String: Set<String>] = [:]
-        for item in all {
+        for item in all + payload.hingeOptions {
             for label in [item.name, item.name + "s"] + Array(item.names.values) {
                 names[lookupKey(label), default: []].insert(item.movementID)
             }
@@ -189,13 +202,13 @@ enum ExerciseCatalog {
     }
 
     static func search(_ query: String, category: String, language: AppLanguage) -> [ExerciseCatalogItem] {
-        let matches = all.filter { item in
+        let matches = choices.filter { item in
             (category == "all" || item.categories.contains(category)) && item.matches(query, language: language)
         }
         guard let order = payload.categoryOrders[category] else { return matches }
         let ranks = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
         return matches.sorted { left, right in
-            (ranks[left.id] ?? Int.max) < (ranks[right.id] ?? Int.max)
+            (ranks[left.movementID] ?? Int.max) < (ranks[right.movementID] ?? Int.max)
         }
     }
 }

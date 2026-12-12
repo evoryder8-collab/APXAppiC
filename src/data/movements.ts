@@ -15708,6 +15708,8 @@ export const MOVEMENT_ALIASES: Record<string, string> = {
   'Single-Arm Cable Row': 'single_arm_cable_row',
   'Single-Leg Calf Raise': 'single_leg_calf_raise',
   'Single-Leg Romanian Deadlift': 'single_leg_romanian_deadlift',
+  'Single-Leg Romanian Deadlift · One Dumbbell': 'single_leg_romanian_deadlift',
+  'Single-Leg Romanian Deadlift · Two Dumbbells': 'single_leg_romanian_deadlift',
   'Sliding Leg Curl': 'sliding_leg_curl',
   'Sliding Leg Curl (towel)': 'sliding_leg_curl',
   'Smith Machine Split Squat': 'smith_split_squat',

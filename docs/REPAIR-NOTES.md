@@ -3636,3 +3636,11 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Repair.** ExerciseRanks retains the best eligible set on each practice day. MedalQuest and both report renderers display that set on each promotion date, including the cumulative day count for band awards. Later records and multiple sets cannot rewrite the result. The cover draws each square object photograph to a single rounded edge.
 
 **Verified.** Checked the rendered A4 cover and the awards page. Tested multiple ranks, two sets in a day, future results, a band milestone across a date range and awards off. The 133 square artworks passed decoding checks. All 1,476 XCTest cases, 10 Swift Testing cases, Save to Files UI test, 1,267 web tests and web production build passed.
+
+## 2026-12-12 — FITR MAX 1.0.1 (455) · Single-leg deadlift equipment choices
+
+**Reproduce.** Search the custom workout picker for a single-leg Romanian deadlift. The sole entry counted a pair of dumbbells even when the athlete held one. A shared movement identifier also let the two setups share a progression history.
+
+**Repair.** Both pickers offer One Dumbbell and Two Dumbbells independently. Each saves its equipment choice in the exercise name and retains the common movement ID for timing, sync and muscles. History and suggestions distinguish the implements. Existing unspecified entries retain the former pair convention. Log kilograms per dumbbell and reps per leg.
+
+**Verified.** Saved and reopened a workout containing both options. At 10 reps per leg with 10 kg per dumbbell, each set contributes 200 kg for one dumbbell and 400 kg for two. Tested receipts, separate histories, A4 leg panels, search, and the generated 550-choice export. Account-specific repairs remain outside the repository.

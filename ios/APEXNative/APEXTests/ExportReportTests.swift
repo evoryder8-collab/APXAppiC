@@ -1228,6 +1228,29 @@ final class ExportReportTests: XCTestCase {
         XCTAssertTrue(deadlift?.totals.missingVolume ?? false)
     }
 
+    @MainActor
+    func testOneDumbbellCountsBothLegsAndOneLoadAcrossTheReport() throws {
+        let first = session("2026-10-26"), second = session("2026-11-02")
+        let movement = "single_leg_romanian_deadlift"
+        let name = "Single-Leg Romanian Deadlift · One Dumbbell"
+        let logs = [first, second].map { set($0, name, 10, 10, movement: movement) }
+        XCTAssertEqual(WorkoutReceipt.summarize(logs).loadedVolumeKG, 400)
+        let legacy = set(first, "Single-Leg Romanian Deadlift", 10, 10, movement: movement)
+        let pair = set(second, "Single-Leg Romanian Deadlift · Two Dumbbells", 10, 10, movement: movement)
+        XCTAssertEqual(WorkoutReceipt.summarize([pair]).loadedVolumeKG, 400)
+        let history = StrengthProgress.exerciseHistory(ownerID: user, sessions: [first, second], logs: logs + [legacy, pair])
+        XCTAssertEqual(history.count, 2)
+        XCTAssertTrue(history.allSatisfy { $0.sessions.count == 2 })
+        let report = AvatarReport(ownerID: user, displayName: "Sample", snapshots: [], partialScores: [:], sessions: [first, second],
+                                  logs: logs, unit: .kilograms, bodyweightBySession: [first.id: 41, second.id: 42])
+        let text = try XCTUnwrap(PDFDocument(data: report.pdfData())?.string)
+        XCTAssertTrue(text.contains(LanguageState.shared.text("Working leg")), text)
+        let heading = LanguageState.shared.text(name).components(separatedBy: " · ")
+        XCTAssertTrue(heading.allSatisfy { text.contains($0) }, text)
+        XCTAssertTrue(text.contains("51 kg") && text.contains("52 kg"), text)
+        XCTAssertFalse(text.contains("2 × 10 kg"), text)
+    }
+
     func testBilateralAndSingleLegDeadliftsStayDistinctVariants() {
         let first = session("2026-09-21"), second = session("2026-10-26")
         let logs = [set(first, "Dumbbell Romanian Deadlift", 16, 10, movement: "dumbbell_romanian_deadlift"),

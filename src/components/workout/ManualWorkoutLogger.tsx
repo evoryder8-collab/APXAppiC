@@ -3,7 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react'
 import { format, parseISO } from 'date-fns'
 import { Reorder, motion, useDragControls } from 'framer-motion'
 import {
-  EXERCISE_CATALOG,
+  EXERCISE_CHOICES,
   catalogExerciseByName,
   displayExerciseName,
   searchExerciseCatalog,
@@ -85,7 +85,7 @@ function clonePreset(exercises: ManualExerciseDraft[], preserveIds = false): Man
 
 function localizedDraftName(exercise: ManualExerciseDraft, language: 'en' | 'ro' | 'th'): string {
   const catalog = exercise.catalogId
-    ? EXERCISE_CATALOG.find((item) => item.id === exercise.catalogId)
+    ? EXERCISE_CHOICES.find((item) => item.id === exercise.catalogId)
     : catalogExerciseByName(exercise.canonicalName)
   return catalog ? displayExerciseName(catalog, language) : exercise.canonicalName
 }

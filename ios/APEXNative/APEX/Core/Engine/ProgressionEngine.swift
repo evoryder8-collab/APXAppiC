@@ -165,6 +165,8 @@ enum ProgressionEngine {
 
     private static func sameLoggedMovement(_ left: WorkoutLog, _ right: WorkoutLog) -> Bool {
         guard left.userID == right.userID else { return false }
+        guard (StrengthProgress.oneDumbbellBase(left.exerciseName) == nil) ==
+              (StrengthProgress.oneDumbbellBase(right.exerciseName) == nil) else { return false }
         let leftMovement = MovementTiming.movement(
             named: left.exerciseName,
             movementID: left.movementID
@@ -194,7 +196,7 @@ enum ProgressionEngine {
     }
 
     private static func movementKey(_ name: String) -> String {
-        name
+        ExerciseCatalog.pairedHingeName(name)
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
             .split(whereSeparator: \.isWhitespace)
             .joined(separator: " ")
@@ -211,6 +213,8 @@ enum ProgressionEngine {
         var byDate: [String: Bucket] = [:]
         let targetMovement = movementKey(exercise.name)
         for log in data.workoutLogs {
+            guard (StrengthProgress.oneDumbbellBase(log.exerciseName) == nil) ==
+                  (StrengthProgress.oneDumbbellBase(exercise.name) == nil) else { continue }
             let isSameMovement = log.exerciseID == exercise.id || (
                 log.userID == exercise.userID &&
                 movementKey(log.exerciseName) == targetMovement

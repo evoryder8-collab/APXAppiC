@@ -1,5 +1,5 @@
 import { prescriptionDays } from './manualWorkout.ts'
-import { EXERCISE_CATALOG, catalogExerciseByName } from '../data/exerciseCatalog.ts'
+import { EXERCISE_CHOICES, catalogExerciseByName } from '../data/exerciseCatalog.ts'
 import type { AppData, Exercise, Program, ProgramDay, SessionMode } from './types.ts'
 import type { OwnerBoundMutationWrite } from './ownerBoundMutation.ts'
 
@@ -206,17 +206,16 @@ export function customWorkoutDraftForDay(
     .filter((exercise) => exercise.user_id === day.user_id && exercise.program_day_id === day.id)
     .slice()
     .sort((left, right) => left.sort_order - right.sort_order || left.id.localeCompare(right.id))
+  function savedItem(row: Exercise) {
+    const named = catalogExerciseByName(row.name)
+    if (named && named.movementID === row.movement_id) return named
+    return EXERCISE_CHOICES.find(item => item.id === row.movement_id) ?? named
+  }
   const resolved = rows.flatMap((exercise, index) => {
-    const item = (exercise.movement_id
-      ? EXERCISE_CATALOG.find((candidate) => candidate.movementID === exercise.movement_id)
-      : null) ?? catalogExerciseByName(exercise.name)
+    const item = savedItem(exercise)
     if (!item) return []
     const next = rows[index + 1]
-    const nextItem = next
-      ? ((next.movement_id
-          ? EXERCISE_CATALOG.find((candidate) => candidate.movementID === next.movement_id)
-          : null) ?? catalogExerciseByName(next.name))
-      : null
+    const nextItem = next && savedItem(next)
     return [{
       id: item.id,
       sets: exercise.sets,

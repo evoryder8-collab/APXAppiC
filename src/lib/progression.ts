@@ -1,6 +1,7 @@
 /* Smart progression: next-load recommendation + Overload Guardian. */
 import type { AppData, Exercise } from './types'
 import type { WorkoutLog } from './types'
+import { oneDumbbellBase, pairedHingeName } from '../data/exerciseCatalog.ts'
 import {
   derivePaceSecondsPerKilometre,
   descriptorForExercise,
@@ -89,6 +90,7 @@ export function compareExerciseProgress(
 
 function sameLoggedMovement(left: WorkoutLog, right: WorkoutLog): boolean {
   if (left.user_id !== right.user_id) return false
+  if (!!oneDumbbellBase(left.exercise_name) !== !!oneDumbbellBase(right.exercise_name)) return false
   const leftMovement = descriptorForExercise({ name: left.exercise_name, movement_id: left.movement_id }).movementId
   const rightMovement = descriptorForExercise({ name: right.exercise_name, movement_id: right.movement_id }).movementId
   if (leftMovement && rightMovement) return leftMovement === rightMovement
@@ -137,7 +139,7 @@ export interface Recommendation {
 }
 
 function movementKey(name: string): string {
-  return name
+  return pairedHingeName(name)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase()
@@ -150,6 +152,7 @@ export function exerciseHistory(data: AppData, exercise: Exercise): ExerciseHist
   const byDate = new Map<string, { weights: number[]; reps: Array<{ reps: number | null; rir: number | null; skipped: boolean }> }>()
   const targetMovement = movementKey(exercise.name)
   for (const log of data.workout_logs) {
+    if (!!oneDumbbellBase(log.exercise_name) !== !!oneDumbbellBase(exercise.name)) continue
     const sameMovement = log.exercise_id === exercise.id || (
       log.user_id === exercise.user_id && movementKey(log.exercise_name) === targetMovement
     )

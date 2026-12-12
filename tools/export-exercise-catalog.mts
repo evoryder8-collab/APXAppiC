@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
-  EXERCISE_CATALOG,
+  EXERCISE_CHOICES,
   type ExerciseCatalogItem,
 } from '../src/data/exerciseCatalog.ts'
 import {
@@ -101,7 +101,7 @@ const hyroxByID = new Map(HYROX_STATIONS.map((station) => [
 ]))
 
 function exportRow(item: ExerciseCatalogItem, index: number): ExerciseCatalogExportCell[] {
-  const movement = MOVEMENT_BY_ID.get(item.id)
+  const movement = MOVEMENT_BY_ID.get(item.movementID)
   const cardio = cardioByID.get(item.id)
   const station = hyroxByID.get(item.id)
   const exactOwnerName = exactOwnerRows.get(item.id) ?? ''
@@ -168,7 +168,9 @@ function exportRow(item: ExerciseCatalogItem, index: number): ExerciseCatalogExp
   ]
 }
 
-export const EXERCISE_CATALOG_EXPORT_ROWS = EXERCISE_CATALOG.map(exportRow)
+// Preserve existing catalogue numbers when adding a second equipment option.
+const items = [...EXERCISE_CHOICES].sort((a,b) => Number(a.id !== a.movementID) - Number(b.id !== b.movementID))
+export const EXERCISE_CATALOG_EXPORT_ROWS = items.map(exportRow)
 
 function csvCell(value: ExerciseCatalogExportCell): string {
   if (value == null) return ''
@@ -187,12 +189,14 @@ export function renderExerciseCatalogCsv(
 
 /** Full owner download, preserving both platforms' authored display labels. */
 export function renderExerciseLibraryCsv(): string {
-  const native: { exercises: Array<{ id: string; names: Record<string, string>; aliases: Record<string, string[]> }> } = JSON.parse(
+  type NativeItem = { id: string; names: Record<string, string>; aliases: Record<string, string[]> }
+  const native: { exercises: NativeItem[]; hingeOptions: NativeItem[] } = JSON.parse(
     readFileSync(new URL('../ios/APEXNative/APEX/Resources/exercise-catalog.json', import.meta.url), 'utf8'),
   )
-  const nativeByID = new Map(native.exercises.map((item) => [item.id, item]))
-  const webIDs = new Set(EXERCISE_CATALOG.map((item) => item.id))
-  if (webIDs.size !== EXERCISE_CATALOG.length || nativeByID.size !== native.exercises.length
+  const nativeItems = [...native.exercises.filter(item => !native.hingeOptions.some(option => option.id === item.id)), ...native.hingeOptions]
+  const nativeByID = new Map(nativeItems.map((item) => [item.id, item]))
+  const webIDs = new Set(items.map((item) => item.id))
+  if (webIDs.size !== items.length || nativeByID.size !== nativeItems.length
     || nativeByID.size !== webIDs.size || [...webIDs].some((id) => !nativeByID.has(id))) {
     throw new Error('Web and iOS exercise libraries differ; reconcile them before exporting.')
   }
@@ -203,7 +207,7 @@ export function renderExerciseLibraryCsv(): string {
     ...languages.map((language) => `ios_name_${language}`),
     ...languages.map((language) => `ios_aliases_${language}`),
   ]
-  const rows = EXERCISE_CATALOG.map((item, index) => {
+  const rows = items.map((item, index) => {
     const ios = nativeByID.get(item.id)!
     return [
       ...EXERCISE_CATALOG_EXPORT_ROWS[index],

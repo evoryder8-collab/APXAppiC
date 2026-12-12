@@ -789,10 +789,26 @@ final class CustomWorkoutBuilderTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testBothSingleLegDeadliftSetupsCanBePickedAndReopenedTogether() throws {
+        let choices = ExerciseCatalog.search("single-leg romanian", category: "weights", language: .english)
+        XCTAssertEqual(choices.map(\.name), ["Single-Leg Romanian Deadlift · One Dumbbell",
+                                            "Single-Leg Romanian Deadlift · Two Dumbbells"])
+        XCTAssertEqual(Set(choices.map(\.id)).count, 2)
+        let day = customDay(id: UUID(), weekday: 4, name: "Hinges", sessionMode: .tracked)
+        let rows = CustomWorkoutBuilder.exerciseRows(userID: day.userID, programDayID: day.id,
+            picks: choices.map { .init(item: $0, sets: 3, reps: 10, rest: 60) })
+        XCTAssertTrue(rows.allSatisfy { $0.perSide && $0.movementID == "single_leg_romanian_deadlift" })
+        let data = DashboardData(programs: [customProgram()], programDays: [day], exercises: rows)
+        let draft = try XCTUnwrap(CustomWorkoutLifecycle.editorDraft(for: day, in: data))
+        XCTAssertEqual(draft.picks.map(\.item.id), choices.map(\.id))
+        XCTAssertTrue(choices.allSatisfy { ManualWorkout.draft(picking: $0).sets.first?.reps == 10 })
+    }
+
     func testCategoryFilterNarrowsTheResults() {
         let all = ExerciseCatalog.search("", category: "all", language: .english)
         let weights = ExerciseCatalog.search("", category: "weights", language: .english)
-        XCTAssertEqual(all.count, ExerciseCatalog.all.count)
+        XCTAssertEqual(all.count, ExerciseCatalog.all.count + 1, "The single-leg hinge has two equipment choices.")
         XCTAssertLessThan(weights.count, all.count)
         XCTAssertTrue(weights.allSatisfy { $0.categories.contains("weights") })
     }

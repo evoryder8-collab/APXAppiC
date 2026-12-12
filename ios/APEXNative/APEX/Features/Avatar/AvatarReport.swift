@@ -1028,7 +1028,12 @@ struct AvatarReport: Transferable {
             y += 28
             let heading = chartHeading(variant)
             let size = fittingSize(heading, width: width - 150, sizes: [26, 23, 20, 18], weight: .heavy)
-            for part in wrapped(heading, width: width - 150, size: size, weight: .heavy) {
+            // Break a long heading at the variation boundary so the equipment stays together.
+            let components = heading.components(separatedBy: " · ")
+            let lines = components.count == 2 && measure(heading, size: size, weight: .heavy) > width - 150
+                && components.allSatisfy({ measure($0, size: size, weight: .heavy) <= width - 150 })
+                ? components : wrapped(heading, width: width - 150, size: size, weight: .heavy)
+            for part in lines {
                 label(part, left, y, width - 150, size: size, weight: .heavy)
                 y += size + 6
             }
@@ -1596,7 +1601,8 @@ struct AvatarReport: Transferable {
         }
 
         private func legPanel(_ variant: StrengthProgress.ExerciseHistory) -> LegPanel? {
-            let id = variant.key.hasPrefix("movement:") ? String(variant.key.dropFirst(9)) : ExerciseCatalog.movementID(matchingName: variant.name)
+            let base = StrengthProgress.oneDumbbellBase(variant.name) ?? variant.name
+            let id = variant.key.hasPrefix("movement:") ? String(variant.key.dropFirst(9)) : ExerciseCatalog.movementID(matchingName: base)
             // Before, after and the record all come from sessions with a recorded working load, like the chart.
             let eligible = variant.sessions.filter { $0.heaviestSet != nil }
             guard let id, var support = Self.legGuide[id], let earliest = report.earlierFirst[variant.key] ?? eligible.first,

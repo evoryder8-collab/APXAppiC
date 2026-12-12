@@ -5,6 +5,7 @@ import { buildExerciseFamilies, dumbbellsMoved, exerciseChartTitle, finishedWork
 import { formattedMass, heroLiftCaption, liftedMassCaption } from './liftedMassComparison.ts'
 import guide from '../../shared/unilateral-load-guide.json' with { type: 'json' }
 import pushUpGuide from '../../shared/push-up-load-guide.json' with { type: 'json' }
+import { oneDumbbellBase } from '../data/exerciseCatalog.ts'
 import { MOVEMENT_ALIASES, MOVEMENTS } from '../data/movements.ts'
 import { bespokeProtocolFor } from './profilePolicy.ts'
 import { isIsoDate } from './activeDate.ts'
@@ -75,7 +76,7 @@ for (const [name, id] of [...MOVEMENTS.map(m => [m.name, m.id]), ...Object.entri
 function loadGuide(variant: ReportFamily['variants'][number]) {
   const key = variant.key
   const name = variant.points.at(-1)?.topSetName ?? variant.name
-  const id = key?.startsWith('movement:') ? key.slice('movement:'.length) : exactMovementNames.get(normalizedName(name))
+  const id = key?.startsWith('movement:') ? key.slice('movement:'.length) : exactMovementNames.get(normalizedName(oneDumbbellBase(name) ?? name))
   const kind = id ? loadGuides.get(id) : undefined
   if (!id || !kind) return null
   const supportQualifier = /[+/]|\b(?:or|support(?:ed)?|assisted|smith|cable|machine|counterweight(?:ed)?)\b/i

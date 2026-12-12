@@ -357,6 +357,8 @@ enum CustomWorkoutLifecycle {
     }
 
     private static func catalogItem(for exercise: Exercise) -> ExerciseCatalogItem {
+        if let option = ExerciseCatalog.hingeOption(named: exercise.name),
+           exercise.movementID == nil || exercise.movementID == option.movementID { return option }
         if let movementID = exercise.movementID,
            let item = ExerciseCatalog.all.first(where: { $0.movementID == movementID || $0.id == movementID }) {
             return item
@@ -710,7 +712,7 @@ struct CustomWorkoutBuilder: View {
                                             Text(item.localizedName(language.language))
                                                 .font(APEXFont.body(14, weight: .bold))
                                                 .foregroundStyle(APEXColor.ink)
-                                                .lineLimit(1)
+                                                .fixedSize(horizontal: false, vertical: true)
                                             Text("\(item.equipment) · \(item.muscles.joined(separator: ", "))")
                                                 .font(APEXFont.mono(8))
                                                 .foregroundStyle(APEXColor.secondaryInk)
@@ -787,7 +789,7 @@ struct CustomWorkoutBuilder: View {
                     }
                     Text(pick.wrappedValue.item.localizedName(language.language))
                         .font(APEXFont.body(14, weight: .bold))
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 6)
                     Button {
                         withAnimation(.snappy(duration: 0.2)) {

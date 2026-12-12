@@ -13,9 +13,11 @@ function column(name: typeof EXERCISE_CATALOG_EXPORT_HEADERS[number]): number {
 }
 
 test('the owner catalogue export contains every selectable app item exactly once', () => {
-  assert.equal(EXERCISE_CATALOG_EXPORT_ROWS.length, 549)
-  assert.equal(new Set(EXERCISE_CATALOG_EXPORT_ROWS.map((row) => row[column('id')])).size, 549)
-  assert.equal(EXERCISE_CATALOG_EXPORT_ROWS.filter((row) => row[column('record_type')] === 'movement').length, 534)
+  assert.equal(EXERCISE_CATALOG_EXPORT_ROWS.length, 550)
+  assert.deepEqual(EXERCISE_CATALOG_EXPORT_ROWS.filter(row => String(row[column('id')]).startsWith('single_leg_romanian_deadlift'))
+    .map(row => row[column('name_en')]).sort(), ['Single-Leg Romanian Deadlift · One Dumbbell', 'Single-Leg Romanian Deadlift · Two Dumbbells'])
+  assert.equal(new Set(EXERCISE_CATALOG_EXPORT_ROWS.map((row) => row[column('id')])).size, 550)
+  assert.equal(EXERCISE_CATALOG_EXPORT_ROWS.filter((row) => row[column('record_type')] === 'movement').length, 535)
   assert.equal(EXERCISE_CATALOG_EXPORT_ROWS.filter((row) => row[column('record_type')] === 'cardio_modality').length, 15)
   assert.equal(EXERCISE_CATALOG_EXPORT_ROWS.filter((row) => row[column('owner_csv_exact_match')] === 'yes').length, 219)
   assert.equal(EXERCISE_CATALOG_EXPORT_ROWS.filter((row) => row[column('owner_csv_disposition')] === 'already_canonical').length, 10)
