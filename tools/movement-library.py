@@ -71,7 +71,7 @@ def mv(id, name, pattern, primary, secondary=(), equipment=(), skill=2,
        etype=None, patterns2=(), stabilizers=(), equip_any=(),
        fail_safe_if=(), complexity=None, ballistic=False, impact="none",
        overhead=False, axial=False, bail_skill=False, prereqs=(),
-       family=None, variant=None, review="internally_reviewed",
+       family=None, variant=None, review="internally_reviewed", manual_only=False,
        min_ceiling_m=None, space="minimal", source_ids=(),
        import_source_name=None, origin="core", peak=None, role=None):
     entity = etype or _default_entity(pattern, rep_unit, loadable)
@@ -105,7 +105,7 @@ def mv(id, name, pattern, primary, secondary=(), equipment=(), skill=2,
         prereqs=list(prereqs),
         family=family or id,
         variant=variant,
-        review=review,
+        review=review, manual_only=manual_only or review == "draft",
         min_ceiling_m=min_ceiling_m,
         space=space,
         evidence_source_ids=list(source_ids),
@@ -1749,6 +1749,12 @@ mv("dumbbell_side_bend", "Dumbbell Side Bend", "core_anti_lateral_flexion",
 for _enriched in build_enriched_movements({x["id"] for x in M}):
     mv(**_enriched)
 
+mv("flying_lunge", "Flying Lunge", "lunge", ["quadriceps", "glutes"],
+   ["hamstrings", "glute_medius"], ["rack"], unilateral=True, setup=10,
+   loadable=False, contra=["knee_deep_flexion"], glute=True,
+   disciplines=("strength", "calisthenics"), stabilizers=["core"], manual_only=True,
+   notes="Hold the rack on the side of your planted leg. Let one optional dumbbell hang from the opposite hand. Bend your standing knee and fold your chest toward your thigh as your free leg reaches back. Keep your shin upright or slightly forward. Rise on the same leg, then switch after the set.")
+
 # --------------------------------------------------------------------------
 # Aliases: the names already used in authored programmes, mapped onto canonical
 # movements. This is where "Pull-Ups (different grip than Wed)" stops being a
@@ -1822,6 +1828,9 @@ ALIASES = {
     "Bulgarian Split Squat (backpack)": "bulgarian_split_squat",
     "Smith Machine Split Squat": "smith_split_squat",
     "Reverse Lunge": "reverse_lunge", "Supported Reverse Lunge": "reverse_lunge",
+    "Flying Lunges": "flying_lunge", "Supported Flying Lunge": "flying_lunge",
+    "Supported Floating Lunge": "flying_lunge",
+    "Dumbbell Flying Lunge": "flying_lunge", "Single-Dumbbell Flying Lunge": "flying_lunge",
     "Front Lunge": "forward_lunge", "Walking Front Lunge": "walking_lunge",
     "Walking Lunges (backpack)": "walking_lunge",
     "Step-Up": "step_up",
@@ -2177,8 +2186,10 @@ def _derive_safety(x):
         x["complexity"] <= 4
         and not (x["bail_skill"] and not (x["fail_safe"] or x["fail_safe_if"]))
     )
-    # Everything remains available when a qualified coach has assigned it.
     x["coached_only"] = not x["adult_auto"]
+    # Manual selection is independent of coaching requirements.
+    if x["manual_only"]:
+        x["youth_auto"] = x["adult_auto"] = False
 
     # Under-18s are never given maximal singles, whatever the movement. This is
     # the rail that actually matters, and it lives on the prescription.
@@ -2549,6 +2560,7 @@ def coverage(kit, youth=False, coached=False):
                 and x["etype"] in ("resistance_dynamic", "resistance_isometric",
                                    "balance_drill")
                 and available(x, owned)
+                and not x["manual_only"]
                 and (coached or (x["youth_auto"] if youth else x["adult_auto"]))]
         out[pillar] = [h["id"] for h in hits]
     return out
@@ -2991,6 +3003,7 @@ def emit_ts():
         "  variant: string | null",
         "  implementations: Implementation[]",
         "  sequenceSteps: string[]",
+        "  manualOnly?: boolean",
         "  /* Derived from the properties above, never hand-set. */",
         "  youthAutoAssignable: boolean",
         "  adultAutoAssignable: boolean",
@@ -3054,6 +3067,8 @@ def emit_ts():
         lines.append(f"    prerequisites: {jsa(m['prereqs'])}, family: {js(m['family'])},")
         lines.append(f"    variant: {js(m['variant']) if m['variant'] else 'null'},")
         lines.append(f"    implementations: {jsimpl(m['implementations'])}, sequenceSteps: {jsa(m['sequence'])},")
+        if m["manual_only"]:
+            lines.append("    manualOnly: true,")
         lines.append(f"    youthAutoAssignable: {jb(m['youth_auto'])}, adultAutoAssignable: {jb(m['adult_auto'])},")
         lines.append(f"    coachedOnly: {jb(m['coached_only'])}, youthRepFloor: {m['youth_rep_floor'] if m['youth_rep_floor'] is not None else 'null'},")
         lines.append(f"    spaceRequirement: {js(m['space'])}, reviewStatus: {js(m['review'])},")

@@ -1453,7 +1453,7 @@ const rows: Array<[string, string, string]> = [
   ['KG', 'KG', 'กก.'],
   ['Remove set', 'Elimină setul', 'ลบเซต'],
   ['Add set', 'Adaugă set', 'เพิ่มเซต'],
-  ['Add next exercise', 'Adaugă următorul exercițiu', 'เพิ่มท่าถัดไป'],
+  ['Add exercise', 'Adaugă exercițiu', 'เพิ่มท่าออกกำลังกาย'],
   ['Save workout', 'Salvează antrenamentul', 'บันทึกการฝึก'],
   ['TRAIN YOUR WAY', 'ANTRENEAZĂ-TE CUM VREI', 'ฝึกในแบบของคุณ'],
   ['Log exercises, sets, reps and weight after training.', 'Înregistrează exercițiile, seturile, repetările și greutatea după antrenament.', 'บันทึกท่า เซต จำนวนครั้ง และน้ำหนักหลังฝึก'],

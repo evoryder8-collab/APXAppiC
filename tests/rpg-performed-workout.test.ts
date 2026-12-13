@@ -436,7 +436,7 @@ test('every catalogued strength, skill and balance movement feeds a bar', () => 
   const everyFact = { skipped: false, reps: 10, duration_seconds: 60, distance_meters: 1000, contacts: 10, rounds: 3, work_seconds: 30 }
   const silent = [...MOVEMENTS, ...CARDIO_MODALITIES].map(movement => movement.id)
     .filter(id => performedWorkoutTypes({ ...log(), ...everyFact, movement_id: id }, true).length === 0)
-  assert.equal(MOVEMENTS.length + CARDIO_MODALITIES.length, 549)
+  assert.equal(MOVEMENTS.length + CARDIO_MODALITIES.length, 550)
   assert.deepEqual(silent, [])
 })
 
@@ -631,7 +631,7 @@ test('every strength movement gets exactly one Core credit, and the iPhone catal
     if (!['resistance_dynamic', 'resistance_isometric', 'plyometric'].includes(movement.entityType)) continue
     counts[coreCredit(movement.id)] = (counts[coreCredit(movement.id)] ?? 0) + 1
   }
-  assert.deepEqual(counts, { direct: 103, indirect: 182, none: 130 })
+  assert.deepEqual(counts, { direct: 103, indirect: 183, none: 130 })
   const bundled = Object.fromEntries(movementTiming.movements.map(row => [row.id, (row as { core_credit?: string }).core_credit]))
   assert.deepEqual(bundled, Object.fromEntries([...MOVEMENTS, ...CARDIO_MODALITIES].map(row => [row.id, coreCredit(row.id)])),
     'stale: run node --experimental-strip-types ios/APEXNative/Tools/generate-movement-timing.mts')

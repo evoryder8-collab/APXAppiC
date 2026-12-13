@@ -368,6 +368,13 @@
       "source": "apex-canonical"
     },
     {
+      "id": "flying_lunge",
+      "english": "Flying Lunge",
+      "display": "Flying Lunge",
+      "classification": "english",
+      "source": "apex-canonical"
+    },
+    {
       "id": "walking_lunge",
       "english": "Walking Lunge",
       "display": "Walking Lunge",

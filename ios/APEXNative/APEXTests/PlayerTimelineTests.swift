@@ -36,7 +36,7 @@ final class PlayerTimelineTests: XCTestCase {
         }
         // A fixed stance, a landmine or one kettlebell racked on one side keeps the leg until the side is done.
         for name in ["Bulgarian Split Squat", "Split Squat", "Step-Up", "Landmine Reverse Lunge", "Landmine Lateral Lunge",
-                     "Kettlebell Reverse Lunge to Press", "Single-Arm Dumbbell Row"] {
+                     "Kettlebell Reverse Lunge to Press", "Flying Lunge", "Single-Arm Dumbbell Row"] {
             XCTAssertFalse(PlayerTimeline.canAlternateSides(exercise(name, perSide: true)), name)
         }
         XCTAssertFalse(
@@ -165,7 +165,7 @@ final class PlayerTimelineTests: XCTestCase {
     @MainActor
     func testEveryLibraryExerciseResolvesToItsOwnDecodablePlayerArtwork() throws {
         let items = ExerciseCatalog.all
-        XCTAssertEqual(items.count, 549, "Update the art inventory when changing the exercise library.")
+        XCTAssertEqual(items.count, 550, "Update the art inventory when changing the exercise library.")
         for item in items {
             try autoreleasepool {
                 var prescribed = exercise(item.name)

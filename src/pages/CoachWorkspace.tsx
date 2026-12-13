@@ -375,7 +375,7 @@ function SessionEditor({ language, session, index, onChange, onRemove, onExercis
         ))}
       </div>
       <div className="relative mt-3">
-        <input value={movementQuery} onChange={(event) => setMovementQuery(event.target.value)} placeholder={t('Find a reviewed movement')} className="w-full rounded-2xl border border-violet-200 bg-white px-4 py-3 text-sm font-bold outline-none focus:ring-2 focus:ring-violet-400" />
+        <input value={movementQuery} onChange={(event) => setMovementQuery(event.target.value)} placeholder={t('Find a reviewed exercise')} className="w-full rounded-2xl border border-violet-200 bg-white px-4 py-3 text-sm font-bold outline-none focus:ring-2 focus:ring-violet-400" />
         {results.length > 0 && <div className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-2xl border border-violet-100 bg-white p-1 shadow-xl">{results.map((item) => <button key={item.id} type="button" onClick={() => { onChange({ exercises: [...session.exercises, exerciseFromCatalog(item)] }); setMovementQuery('') }} className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left hover:bg-violet-50"><span className="text-xs font-black text-ink">{item.names[language]}</span><span className="text-[9px] font-bold text-ink-faint">{item.equipment}</span></button>)}</div>}
       </div>
     </article>

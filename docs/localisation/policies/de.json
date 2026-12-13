@@ -368,6 +368,13 @@
       "source": "freeletics-de"
     },
     {
+      "id": "flying_lunge",
+      "english": "Flying Lunge",
+      "display": "Flying Lunge",
+      "classification": "english",
+      "source": "freeletics-de"
+    },
+    {
       "id": "walking_lunge",
       "english": "Walking Lunge",
       "display": "Walking Lunge",

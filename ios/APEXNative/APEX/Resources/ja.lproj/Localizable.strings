@@ -418,7 +418,7 @@
 "AFTER" = "アフター";
 "Activity" = "活動";
 "Adaptive" = "適応型";
-"Add movement" = "種目を追加";
+"Add exercise" = "種目を追加";
 "Add activity block" = "活動ブロックを追加";
 "Add food or use a saved meal" = "食品を追加するか保存済みの食事を使う";
 "Add reps or cardio time before saving." = "保存する前に回数またはカーディオの時間を入力してください。";
@@ -888,7 +888,7 @@
 "NET ACTIVITY KCAL" = "正味の活動kcal";
 "NUTRITION · FOOD MEMORY" = "栄養・Food Memory";
 "NUTRITION × TRAINING × RECOVERY" = "栄養 × トレーニング × 回復";
-"Nothing logged yet. Add the movements you performed." = "まだ記録がありません。行った種目を追加してください。";
+"Nothing logged yet. Add the exercises you performed." = "まだ記録がありません。行った種目を追加してください。";
 "Nothing matches that search yet." = "この検索に一致するものはありません。";
 "No synced checkpoints yet" = "同期済みの記録はまだありません";
 "Normal meals cover this run" = "このランは通常の食事で足ります";
@@ -3692,7 +3692,7 @@
 "Create private invite" = "非公開の招待を作成";
 "Development access" = "開発アクセス";
 "End coach access" = "コーチ連携を終了";
-"Find a reviewed movement" = "確認済みの種目を検索";
+"Find a reviewed exercise" = "確認済みの種目を検索";
 "Hydration reviewed" = "水分補給を確認済み";
 "Invitation token" = "招待コード";
 "Invite a client" = "クライアントを招待";

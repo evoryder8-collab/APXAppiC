@@ -368,6 +368,13 @@
       "source": "baspo-ch"
     },
     {
+      "id": "flying_lunge",
+      "english": "Flying Lunge",
+      "display": "Flying Lunge",
+      "classification": "english",
+      "source": "baspo-ch"
+    },
+    {
       "id": "walking_lunge",
       "english": "Walking Lunge",
       "display": "Walking Lunge",

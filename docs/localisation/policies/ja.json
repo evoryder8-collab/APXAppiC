@@ -368,6 +368,13 @@
       "source": "nsca-japan"
     },
     {
+      "id": "flying_lunge",
+      "english": "Flying Lunge",
+      "display": "Flying Lunge",
+      "classification": "english",
+      "source": "nsca-japan"
+    },
+    {
       "id": "walking_lunge",
       "english": "Walking Lunge",
       "display": "ウォーキング・ランゲ",

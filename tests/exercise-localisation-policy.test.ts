@@ -16,7 +16,7 @@ const exercises = catalog.exercises as Array<{
 const exerciseIDs = exercises.map((exercise) => exercise.id).sort()
 
 test('every offered language has a sourced exercise-name policy', () => {
-  assert.equal(exercises.length, 549)
+  assert.equal(exercises.length, 550)
 
   for (const locale of locales) {
     const policy = JSON.parse(readFileSync(`${policyRoot}/${locale}.json`, 'utf8'))

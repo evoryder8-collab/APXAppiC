@@ -586,7 +586,7 @@ private struct CoachSessionEditor: View {
             Button {
                 cataloguePresented = true
             } label: {
-                Label(language.text("Add movement"), systemImage: "plus")
+                Label(language.text("Add exercise"), systemImage: "plus")
                     .font(APEXFont.body(12, weight: .bold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
@@ -662,8 +662,8 @@ private struct CoachMovementPicker: View {
                 }
                 .buttonStyle(.plain)
             }
-            .searchable(text: $query, prompt: language.text("Find a reviewed movement"))
-            .navigationTitle(language.text("Add movement"))
+            .searchable(text: $query, prompt: language.text("Find a reviewed exercise"))
+            .navigationTitle(language.text("Add exercise"))
         }
     }
 }

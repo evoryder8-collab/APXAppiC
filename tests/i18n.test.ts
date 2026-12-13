@@ -86,6 +86,7 @@ test('critical app surfaces have complete Romanian and Thai copy', () => {
     'Allow front camera for food scanning',
     'Barcode scanner',
     'Exercise list',
+    'Add exercise',
     'Change legs',
     'Exercise saved. Rest continues.',
     'Predefined list',

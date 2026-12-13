@@ -10694,6 +10694,27 @@
    "prescription": "sets_duration_load"
   },
   {
+   "id": "flying_lunge",
+   "name": "Flying Lunge",
+   "setup_seconds": 10,
+   "fatigue_cost": 3,
+   "unilateral": true,
+   "repositioning": true,
+   "prescription_mode": "tempo_reps",
+   "loadable": false,
+   "entity_type": "resistance_dynamic",
+   "disciplines": [
+    "strength",
+    "calisthenics"
+   ],
+   "primary_muscles": [
+    "quadriceps",
+    "glutes"
+   ],
+   "core_credit": "indirect",
+   "prescription": "sets_reps_load"
+  },
+  {
    "id": "cycle_stationary",
    "name": "Stationary Bike",
    "setup_seconds": 0,
@@ -11006,6 +11027,7 @@
   "Diaphragmatic Breathing": "diaphragmatic_breathing",
   "Dumbbell Floor Press": "dumbbell_floor_press",
   "Dumbbell Fly": "cable_fly",
+  "Dumbbell Flying Lunge": "flying_lunge",
   "Dumbbell Hip Thrust": "hip_thrust_dumbbell",
   "Dumbbell Lateral Raise": "lateral_raise",
   "Dumbbell Overhead Press": "dumbbell_overhead_press",
@@ -11016,6 +11038,7 @@
   "Feet-Elevated Push-Up": "feet_elevated_push_up",
   "Feet-Elevated Push-Ups": "feet_elevated_push_up",
   "Flat Dumbbell Press": "dumbbell_bench_press",
+  "Flying Lunges": "flying_lunge",
   "Frog Pump": "frog_pump",
   "Front Lunge": "forward_lunge",
   "Functional stretch flow (saved YouTube favorite)": "mobility_flow",
@@ -11078,6 +11101,7 @@
   "Shoulder + Hip Mobility": "mobility_flow",
   "Side Plank": "side_plank",
   "Single-Arm Cable Row": "single_arm_cable_row",
+  "Single-Dumbbell Flying Lunge": "flying_lunge",
   "Single-Leg Calf Raise": "single_leg_calf_raise",
   "Single-Leg Romanian Deadlift": "single_leg_romanian_deadlift",
   "Single-Leg Romanian Deadlift · One Dumbbell": "single_leg_romanian_deadlift",
@@ -11094,6 +11118,8 @@
   "Suitcase Carry": "suitcase_carry",
   "Suitcase Hold or March": "suitcase_carry",
   "Supported Calf Raise": "standing_calf_raise",
+  "Supported Floating Lunge": "flying_lunge",
+  "Supported Flying Lunge": "flying_lunge",
   "Supported Reverse Lunge": "reverse_lunge",
   "Supported Sit-to-Stand": "sit_to_stand",
   "Tempo Push-Up": "push_up",

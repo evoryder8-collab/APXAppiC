@@ -718,8 +718,8 @@ final class CustomWorkoutBuilderTests: XCTestCase {
     }
 
     func testCatalogueShipsEntireCanonicalLibraryInsideTheBundle() {
-        XCTAssertEqual(ExerciseCatalog.all.count, 549)
-        XCTAssertEqual(Set(ExerciseCatalog.all.map(\.id)).count, 549)
+        XCTAssertEqual(ExerciseCatalog.all.count, 550)
+        XCTAssertEqual(Set(ExerciseCatalog.all.map(\.id)).count, 550)
         XCTAssertEqual(
             Set(ExerciseCatalog.all.map(\.id)),
             Set(MovementTiming.cataloguedMovements.map(\.id))

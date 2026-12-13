@@ -645,12 +645,12 @@ final class LocalisationCoverageTests: XCTestCase {
     func testEveryOfferedLanguageHasAuthoredCoachPlatformCopy() throws {
         let fullKeys: Set<String> = [
             "Accept and continue", "Accept coach invitation", "Access provided by your coach.", "Acknowledge plan",
-            "Activate plan", "Add movement", "Add session", "Average daily energy",
+            "Activate plan", "Add exercise", "Add session", "Average daily energy",
             "Average daily water", "Avatar scores", "Body measurements", "Check-in notes",
             "Client email", "Coach note", "Coach workspace", "Daily activity",
             "Coach-sponsored accounts follow the coach plan. An individual subscription keeps custom workouts available.",
             "Create private invite", "Current weight", "Development access",
-            "End coach access", "Find a reviewed movement", "Guided", "Hydration reviewed",
+            "End coach access", "Find a reviewed exercise", "Guided", "Hydration reviewed",
             "Invitation token", "Invite a client", "Managed by your coach", "Needs attention", "No clients yet",
             "Nothing has been published yet.", "Nutrition reviewed", "Objective",
             "Only categories this client consented to are visible.", "Open coach workouts",
@@ -672,7 +672,7 @@ final class LocalisationCoverageTests: XCTestCase {
 
         let compactKeys = [
             "Coach workspace", "Your coach plan", "Invite a client", "Create private invite",
-            "Share private invite", "Plan studio", "Add session", "Add movement",
+            "Share private invite", "Plan studio", "Add session", "Add exercise",
             "Save draft", "Publish to client", "Acknowledge plan", "Activate plan",
             "Privacy controls", "Save sharing choices", "End coach access",
             "Accept and continue", "Review invitation", "Open coach workouts",

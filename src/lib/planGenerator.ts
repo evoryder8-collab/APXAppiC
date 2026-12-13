@@ -221,7 +221,7 @@ export function eligibleMovements(intake: GeneratorIntake): {
   const bump = (reason: string) => counts.set(reason, (counts.get(reason) ?? 0) + 1)
 
   const eligible = MOVEMENTS.filter((m) => {
-    if (!SELECTABLE.has(m.entityType)) return false
+    if (!SELECTABLE.has(m.entityType) || m.manualOnly) return false
     if (!available(m, owned)) { bump('equipment you do not have'); return false }
     if (contraindicatedBy(m, intake.painAreas)) { bump('the areas you flagged'); return false }
     if (m.coachedOnly && !intake.coached) { bump('needs a coach before a first attempt'); return false }

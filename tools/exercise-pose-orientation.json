@@ -134,6 +134,7 @@
   "false_grip_pull_up": {"endpoint": "left", "first": "concentric", "pause": "eccentric"},
   "feet_elevated_push_up": {"endpoint": "bottom", "first": "eccentric", "pause": "eccentric"},
   "floor_pullover": {"endpoint": "bottom", "first": "eccentric", "pause": "eccentric"},
+  "flying_lunge": {"endpoint": "right", "first": "eccentric", "pause": "eccentric"},
   "forward_lunge": {"endpoint": "right", "first": "eccentric", "pause": "eccentric"},
   "frog_pump": {"endpoint": "left", "first": "concentric", "pause": "concentric"},
   "front_lever_row": {"first": "concentric", "pause": "eccentric"},

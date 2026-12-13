@@ -20,6 +20,25 @@ test('name-only logs keep each canonical exercise distinct before looser alias m
   assert.equal(explicit.movementId, 'l_sit')
 })
 
+test('Flying Lunge searches and logs as supported single-leg work, distinct from reverse and jumping lunges', () => {
+  for (const name of ['Flying Lunge', 'Flying Lunges', 'Supported Flying Lunge', 'Supported Floating Lunge',
+    'Dumbbell Flying Lunge', 'Single-Dumbbell Flying Lunge']) {
+    assert.equal(searchExerciseCatalog(name, 'all')[0]?.id, 'flying_lunge', name)
+    assert.equal(catalogExerciseByName(name)?.id, 'flying_lunge', name)
+    const descriptor = descriptorForExercise({ name })
+    assert.equal(descriptor.movementId, 'flying_lunge')
+    assert.equal(descriptor.kind, 'bodyweight')
+    assert.equal(descriptor.loadIsPerDumbbell, false)
+    assert.deepEqual(descriptor.fields, ['reps', 'signedLoad', 'rir'])
+  }
+  const item = catalogExerciseByName('Flying Lunge')
+  assert.ok(item?.perSide)
+  assert.equal(item.unit, 'reps')
+  assert.equal(item.loadable, false)
+  assert.equal(catalogExerciseByName('Supported Reverse Lunge')?.id, 'reverse_lunge')
+  assert.equal(catalogExerciseByName('Jumping Lunge')?.id, 'jumping_lunge')
+})
+
 test('the workout studio exposes every canonical movement exactly once', () => {
   const expected = new Set([
     ...MOVEMENTS.map((movement) => movement.id),
@@ -27,8 +46,8 @@ test('the workout studio exposes every canonical movement exactly once', () => {
   ])
   const offered = new Set(EXERCISE_CATALOG.map((exercise) => exercise.id))
 
-  assert.equal(EXERCISE_CATALOG.length, 549)
-  assert.equal(offered.size, 549)
+  assert.equal(EXERCISE_CATALOG.length, 550)
+  assert.equal(offered.size, 550)
   assert.deepEqual(offered, expected)
 })
 

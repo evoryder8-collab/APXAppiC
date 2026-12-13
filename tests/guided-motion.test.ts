@@ -16,6 +16,8 @@ const block = {
 
 test('motion follows both travel directions, the prescribed pause, reset and set finish', () => {
   const frame = (id: string, t: number) => guidedFrame(id, block, t)
+  assert.deepEqual([0, 1.5, 3, 3.9, 4.5, 5, 5.3].map(t => frame('flying_lunge', t)),
+    [0, 4, 7, 7, 4, 0, 0])
   assert.deepEqual([0, 1.5, 3, 3.9, 4.5, 5, 5.3, 6.9, 11].map(t => frame('push_up', t)),
     [0, 4, 7, 7, 4, 0, 0, 4, 0])
   assert.deepEqual([0, 0.5, 1.3, 2, 3.5, 5].map(t => frame('hammer_curl', t)), [0, 4, 4, 7, 4, 0])

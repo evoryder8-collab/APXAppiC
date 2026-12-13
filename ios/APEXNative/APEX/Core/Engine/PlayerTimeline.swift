@@ -86,7 +86,7 @@ enum PlayerTimeline {
         return [movement?.id, exercise.name].contains { $0?.localizedCaseInsensitiveContains("lunge") == true }
     }
 
-    private static let oneSidedLunges: Set = ["landmine_reverse_lunge", "landmine_lateral_lunge", "kettlebell_reverse_lunge_to_press"]
+    private static let oneSidedLunges: Set = ["flying_lunge", "landmine_reverse_lunge", "landmine_lateral_lunge", "kettlebell_reverse_lunge_to_press"]
 
     /// The rep a paced set is on after `elapsed` seconds of movement, or nil
     /// before the first one. With alternating legs every lunge is counted, so

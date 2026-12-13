@@ -565,6 +565,10 @@
     "first": "eccentric",
     "pause": "eccentric"
   },
+  "flying_lunge": {
+    "first": "eccentric",
+    "pause": "eccentric"
+  },
   "forward_lunge": {
     "first": "eccentric",
     "pause": "eccentric"

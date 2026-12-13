@@ -179,7 +179,7 @@ export function timedSeconds(e: PlannedExercise): number | null {
   return null
 }
 
-const ONE_SIDED_LUNGES = new Set(['landmine_reverse_lunge', 'landmine_lateral_lunge', 'kettlebell_reverse_lunge_to_press'])
+const ONE_SIDED_LUNGES = new Set(['flying_lunge', 'landmine_reverse_lunge', 'landmine_lateral_lunge', 'kettlebell_reverse_lunge_to_press'])
 
 /**
  * A lunge steps out and comes back, so the legs can swap every rep: left 1,

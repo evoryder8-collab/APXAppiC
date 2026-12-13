@@ -9,9 +9,9 @@ final class ExerciseLoggingTests: XCTestCase {
             counts[kind, default: 0] += 1
         }
 
-        XCTAssertEqual(MovementTiming.cataloguedMovements.count, 549)
+        XCTAssertEqual(MovementTiming.cataloguedMovements.count, 550)
         XCTAssertEqual(counts[.strength], 242)
-        XCTAssertEqual(counts[.bodyweight], 132)
+        XCTAssertEqual(counts[.bodyweight], 133)
         XCTAssertEqual(counts[.isometric], 17)
         XCTAssertEqual(counts[.carry], 24)
         XCTAssertEqual(counts[.cardio], 15)

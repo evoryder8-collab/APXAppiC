@@ -47,6 +47,7 @@ export interface Movement {
   variant: string | null
   implementations: Implementation[]
   sequenceSteps: string[]
+  manualOnly?: boolean
   /* Derived from the properties above, never hand-set. */
   youthAutoAssignable: boolean
   adultAutoAssignable: boolean
@@ -15574,6 +15575,36 @@ export const MOVEMENTS: Movement[] = [
     evidenceSourceIds: ['steel_mace_rct_2026', 'onnit_steel_mace'],
     importSourceName: null,
   },
+  {
+    id: 'flying_lunge', name: 'Flying Lunge', pattern: 'lunge',
+    disciplines: ['strength', 'calisthenics'], primaryMuscles: ['quadriceps', 'glutes'],
+    secondaryMuscles: ['hamstrings', 'glute_medius'], equipment: ['rack'],
+    skill: 2, stabilityDemand: 2,
+    canFailSafely: true, needsSpotter: false, needsSafeties: false,
+    unilateral: true, setupSeconds: 10, repUnit: 'reps',
+    repLow: 8, repHigh: 12,
+    loadable: false, minIncrementKg: null,
+    fatigueCost: 3, contraindications: ['knee_deep_flexion'],
+    substitutions: [], youthSafe: false,
+    gluteEmphasis: true, notes: 'Hold the rack on the side of your planted leg. Let one optional dumbbell hang from the opposite hand. Bend your standing knee and fold your chest toward your thigh as your free leg reaches back. Keep your shin upright or slightly forward. Rise on the same leg, then switch after the set.',
+    entityType: 'resistance_dynamic', prescription: 'sets_reps_load',
+    secondaryPatterns: [], stabilizerMuscles: ['core'],
+    equipmentAnyOf: [], failSafeConditions: [],
+    technicalComplexity: 2, ballistic: false, impact: 'none',
+    overhead: false, axialLoad: false, requiresBailSkill: false,
+    prerequisites: [], family: 'flying_lunge',
+    variant: null,
+    implementations: [], sequenceSteps: [],
+    manualOnly: true,
+    youthAutoAssignable: false, adultAutoAssignable: false,
+    coachedOnly: false, youthRepFloor: null,
+    spaceRequirement: 'minimal', reviewStatus: 'internally_reviewed',
+    role: 'primary', peakTension: 'lengthened',
+    tempoApplies: true, tempoClass: 'standard_compound',
+    prescriptionMode: 'tempo_reps',
+    evidenceSourceIds: [],
+    importSourceName: null,
+  },
 ]
 
 /* A user's own programme names, mapped onto canonical movements. */
@@ -15634,6 +15665,7 @@ export const MOVEMENT_ALIASES: Record<string, string> = {
   'Diaphragmatic Breathing': 'diaphragmatic_breathing',
   'Dumbbell Floor Press': 'dumbbell_floor_press',
   'Dumbbell Fly': 'cable_fly',
+  'Dumbbell Flying Lunge': 'flying_lunge',
   'Dumbbell Hip Thrust': 'hip_thrust_dumbbell',
   'Dumbbell Lateral Raise': 'lateral_raise',
   'Dumbbell Overhead Press': 'dumbbell_overhead_press',
@@ -15644,6 +15676,7 @@ export const MOVEMENT_ALIASES: Record<string, string> = {
   'Feet-Elevated Push-Up': 'feet_elevated_push_up',
   'Feet-Elevated Push-Ups': 'feet_elevated_push_up',
   'Flat Dumbbell Press': 'dumbbell_bench_press',
+  'Flying Lunges': 'flying_lunge',
   'Frog Pump': 'frog_pump',
   'Front Lunge': 'forward_lunge',
   'Functional stretch flow (saved YouTube favorite)': 'mobility_flow',
@@ -15706,6 +15739,7 @@ export const MOVEMENT_ALIASES: Record<string, string> = {
   'Shoulder + Hip Mobility': 'mobility_flow',
   'Side Plank': 'side_plank',
   'Single-Arm Cable Row': 'single_arm_cable_row',
+  'Single-Dumbbell Flying Lunge': 'flying_lunge',
   'Single-Leg Calf Raise': 'single_leg_calf_raise',
   'Single-Leg Romanian Deadlift': 'single_leg_romanian_deadlift',
   'Single-Leg Romanian Deadlift · One Dumbbell': 'single_leg_romanian_deadlift',
@@ -15722,6 +15756,8 @@ export const MOVEMENT_ALIASES: Record<string, string> = {
   'Suitcase Carry': 'suitcase_carry',
   'Suitcase Hold or March': 'suitcase_carry',
   'Supported Calf Raise': 'standing_calf_raise',
+  'Supported Floating Lunge': 'flying_lunge',
+  'Supported Flying Lunge': 'flying_lunge',
   'Supported Reverse Lunge': 'reverse_lunge',
   'Supported Sit-to-Stand': 'sit_to_stand',
   'Tempo Push-Up': 'push_up',

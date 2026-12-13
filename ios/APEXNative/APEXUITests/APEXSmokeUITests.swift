@@ -44,9 +44,10 @@ final class APEXSmokeUITests: XCTestCase {
         let quickLog = app.buttons["simple-quick-log"]
         XCTAssertTrue(scrollUntilVisible(quickLog, in: app, attempts: 10))
         quickLog.tap()
-        let addMovement = app.buttons["manual-workout-add"]
-        XCTAssertTrue(addMovement.waitForExistence(timeout: 4))
-        addMovement.tap()
+        let addExercise = app.buttons["manual-workout-add"]
+        XCTAssertTrue(addExercise.waitForExistence(timeout: 4))
+        XCTAssertEqual(addExercise.label, "Add exercise")
+        addExercise.tap()
 
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 4))
@@ -2296,7 +2297,7 @@ final class APEXSmokeUITests: XCTestCase {
         capture("avatar-medals-few")
     }
 
-    func testTheReceiptOfAWorkoutThatEarnedAMedalAnnouncesIt() {
+    private func openFinishedLSitReceipt() -> XCUIApplication {
         let app = configuredApp()
         app.launchArguments.append("-fitr-ui-test-medal-receipt")
         app.launch()
@@ -2316,9 +2317,42 @@ final class APEXSmokeUITests: XCTestCase {
         let save = app.buttons["workout-save"]
         XCTAssertTrue(scrollUntilVisible(save, in: app))
         tapClearOfDock(save)
-
-        // A 32-second L-Sit passes the 30-second Gold time on the first try.
         XCTAssertTrue(app.buttons["workout-receipt-done"].waitForExistence(timeout: 8))
+        return app
+    }
+
+    func testGuidedReceiptAddsFlyingLungeAndAnotherSet() {
+        let app = openFinishedLSitReceipt()
+        let addExercise = app.buttons["workout-add-exercise"]
+        XCTAssertTrue(scrollUntilVisible(addExercise, in: app, attempts: 12))
+        XCTAssertEqual(addExercise.label, "Add exercise")
+        addExercise.tap()
+
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.navigationBars["Add exercise"].exists)
+        search.tap()
+        search.typeText("Flying Lunge")
+        let flyingLunge = app.buttons["movement-picker-item-flying_lunge"]
+        XCTAssertTrue(flyingLunge.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["medals.demo.toggle"].waitForExistence(timeout: 4))
+        capture("guided-receipt-flying-lunge-preview")
+        flyingLunge.tap()
+
+        let addSet = app.buttons.matching(NSPredicate(format: "label == %@", "Add set: Flying Lunge")).firstMatch
+        XCTAssertTrue(addSet.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilVisible(addSet, in: app, attempts: 8))
+        let removeSet = app.buttons["workout-remove-set"]
+        XCTAssertEqual(removeSet.label, "Remove set: Flying Lunge, SET 1")
+        addSet.tap()
+        XCTAssertTrue(app.staticTexts["SET 2"].waitForExistence(timeout: 5))
+        XCTAssertEqual(removeSet.label, "Remove set: Flying Lunge, SET 2")
+        capture("guided-receipt-flying-lunge")
+    }
+
+    func testTheReceiptOfAWorkoutThatEarnedAMedalAnnouncesIt() {
+        let app = openFinishedLSitReceipt()
+        // A 32-second L-Sit passes the 30-second Gold time on the first try.
         let medal = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Gold medal")).firstMatch
         XCTAssertTrue(medal.waitForExistence(timeout: 3), "The receipt of a workout that earned a medal says so.")
         XCTAssertTrue(medal.label.contains("L-Sit"))

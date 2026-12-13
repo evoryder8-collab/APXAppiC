@@ -270,7 +270,10 @@ final class WorkoutReceiptTests: XCTestCase {
 
     @MainActor
     func testAMovementBeyondThePlanJoinsAFinishedWorkoutAndCanLeaveItWhole() async throws {
-        let app = AppSession(developerSandboxRole: .invitedClient)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let app = AppSession(developerSandboxRole: .invitedClient, offlineStore: store)
         let owner = try XCTUnwrap(app.profile?.userID)
         var data = APEXDebugFixture.dashboard(userID: owner)
         let exercise = try XCTUnwrap(data.exercises.first)
@@ -282,7 +285,10 @@ final class WorkoutReceiptTests: XCTestCase {
         data.workoutLogs = [planned]
         app.data = data
         let operation = try XCTUnwrap(app.accountOperationLease())
-        let extra = try XCTUnwrap(ExerciseCatalog.all.first { $0.name != exercise.name && $0.unit == "reps" && $0.reps > 0 })
+        let extra = try XCTUnwrap(ExerciseCatalog.search("Flying Lunges", category: "all", language: .english).first)
+        XCTAssertEqual(extra.id, "flying_lunge")
+        XCTAssertTrue(extra.perSide)
+        XCTAssertEqual(extra.name, "Flying Lunge")
 
         let saved = try await app.addWorkoutExercise(extra, sessionID: receipt.id, operation: operation)
 
@@ -294,11 +300,15 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertEqual(first.movementID, extra.movementID)
         XCTAssertEqual(first.setNumber, 1)
         XCTAssertEqual(first.reps, extra.reps, "starts from the library's suggestion, ready to correct")
+        XCTAssertEqual(first.weightKG, 0)
         XCTAssertFalse(first.skipped)
 
         // Picking a movement the workout already holds adds a set to it, so no set number repeats.
         _ = try await app.addWorkoutExercise(extra, sessionID: receipt.id, operation: operation)
         XCTAssertEqual(app.data.workoutLogs.last?.setNumber, 2)
+        let cached = try await store.loadDashboard(for: owner)
+        let savedSets = cached?.workoutLogs.filter { $0.sessionID == receipt.id && $0.movementID == "flying_lunge" }
+        XCTAssertEqual(savedSets?.map(\.setNumber), [1, 2])
         let samePlanned = ExerciseCatalogItem(id: "same", movementID: exercise.movementID ?? "", name: exercise.name,
             category: extra.category, categories: extra.categories, equipment: extra.equipment, muscles: extra.muscles,
             dayType: extra.dayType, sets: 1, reps: 1, rest: extra.rest, unit: "reps", perSide: false, loadable: true,
@@ -976,6 +986,21 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertEqual(summary.workingSets, 3)
         XCTAssertEqual(summary.movements, 2)
         XCTAssertTrue(summary.hasLoad)
+    }
+
+    func testFlyingLungeCountsBothLegsAndOneOptionalDumbbell() throws {
+        let item = try XCTUnwrap(ExerciseCatalog.search("Single-Dumbbell Flying Lunge", category: "all", language: .english).first)
+        XCTAssertEqual(item.movementID, "flying_lunge")
+        XCTAssertEqual(ExerciseCatalog.movementID(matchingName: "Dumbbell Flying Lunge"), item.movementID)
+        var draft = ManualWorkout.draft(picking: item)
+        XCTAssertEqual(draft.sets.first?.weightKG, 0)
+        draft.sets[0].reps = 10
+        draft.sets.append(.init(reps: 8, weightKG: 5))
+        let logs = ManualWorkout.logs(userID: UUID(), sessionID: UUID(), exercises: [draft], base: Date())
+        XCTAssertEqual(logs.map(\.reps), [10, 8])
+        XCTAssertEqual(logs.map(\.weightKG), [0, 5])
+        XCTAssertEqual(WorkoutReceipt.summarize(Array(logs.prefix(1))).loadedVolumeKG, 0)
+        XCTAssertEqual(WorkoutReceipt.summarize(logs).loadedVolumeKG, 80)
     }
 
     func testTheReceiptAndInsightsCountEveryDumbbellAndEverySide() {

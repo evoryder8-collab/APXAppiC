@@ -3345,7 +3345,7 @@
 "Create private invite" = "สร้างคำเชิญส่วนตัว";
 "Development access" = "สิทธิ์สำหรับการพัฒนา";
 "End coach access" = "ยุติสิทธิ์ของโค้ช";
-"Find a reviewed movement" = "ค้นหาท่าที่ผ่านการตรวจสอบ";
+"Find a reviewed exercise" = "ค้นหาท่าที่ผ่านการตรวจสอบ";
 "Hydration reviewed" = "ตรวจสอบการดื่มน้ำแล้ว";
 "Invitation token" = "รหัสคำเชิญ";
 "Invite a client" = "เชิญลูกค้า";
@@ -3707,7 +3707,7 @@
 "+ Item" = "+ รายการ";
 "AFTER" = "หลัง";
 "FITR MAX strength signal" = "สัญญาณความแข็งแรง FITR MAX";
-"Add movement" = "เพิ่มท่าออกกำลัง";
+"Add exercise" = "เพิ่มท่าออกกำลัง";
 "BEFORE" = "ก่อน";
 "BEFORE THE CAMERA OPENS" = "ก่อนเปิดกล้อง";
 "BUILD YOUR OWN PLAN" = "สร้างแผนของคุณเอง";
@@ -3738,7 +3738,7 @@
 "Morning check, %d" = "เช็กอินตอนเช้า %d";
 "Movements" = "ท่าออกกำลัง";
 "Name the workout and add at least one movement." = "ตั้งชื่อการฝึกและเพิ่มท่าอย่างน้อยหนึ่งท่า";
-"Nothing logged yet. Add the movements you performed." = "ยังไม่มีการบันทึก เพิ่มท่าที่คุณทำไป";
+"Nothing logged yet. Add the exercises you performed." = "ยังไม่มีการบันทึก เพิ่มท่าที่คุณทำไป";
 "Nothing matches that search yet." = "ยังไม่พบรายการที่ตรงกับการค้นหานี้";
 "Open today" = "เปิดวันนี้";
 "Over a year" = "มากกว่าหนึ่งปี";

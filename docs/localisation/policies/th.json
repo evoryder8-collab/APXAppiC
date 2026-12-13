@@ -368,6 +368,13 @@
       "source": "thaihealth-th"
     },
     {
+      "id": "flying_lunge",
+      "english": "Flying Lunge",
+      "display": "Flying Lunge",
+      "classification": "english",
+      "source": "thaihealth-th"
+    },
+    {
       "id": "walking_lunge",
       "english": "Walking Lunge",
       "display": "เดินลันจ์ด้วยดัมเบล",

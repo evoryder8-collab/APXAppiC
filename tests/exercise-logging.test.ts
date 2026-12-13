@@ -28,7 +28,7 @@ function log(facts: Partial<WorkoutLog>): WorkoutLog {
   }
 }
 
-test('the supported kinds classify all 549 selectable catalogue rows', () => {
+test('the supported kinds classify all 550 selectable catalogue rows', () => {
   const counts = new Map<ExerciseLoggingKind, number>()
   for (const movement of MOVEMENTS) {
     const kind = descriptorForExercise({ name: movement.name, movement_id: movement.id }).kind
@@ -39,10 +39,10 @@ test('the supported kinds classify all 549 selectable catalogue rows', () => {
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
   assert.deepEqual(Object.fromEntries(counts), {
-    strength: 242, bodyweight: 132, isometric: 17, carry: 24,
+    strength: 242, bodyweight: 133, isometric: 17, carry: 24,
     mobility: 91, interval: 28, cardio: 15,
   })
-  assert.equal([...counts.values()].reduce((sum, count) => sum + count, 0), 549)
+  assert.equal([...counts.values()].reduce((sum, count) => sum + count, 0), 550)
 })
 
 test('one descriptor drives the facts shown by manual, guided and tracked logging', () => {
@@ -130,6 +130,17 @@ function set(exercise_name: string, weight_kg: number | null, reps: number | nul
 const receipt = (logs: WorkoutLog[]) => workoutReceiptSummary(workout, logs)
 const insights = (logs: WorkoutLog[]) => workoutInsights({ ownerID: 'user', from: workout.date, to: workout.date,
   sessions: [workout], logs, importedActivities: [] })
+
+test('Flying Lunge counts both legs and one optional dumbbell', () => {
+  const sets = [
+    set('Flying Lunge', 0, 10, { movement_id: 'flying_lunge' }),
+    set('Flying Lunge', 5, 8, { movement_id: 'flying_lunge', set_no: 2 }),
+  ]
+  assert.equal(receipt(sets.slice(0, 1)).volumeKg, 0)
+  assert.equal(receipt(sets).volumeKg, 80)
+  assert.equal(insights(sets).reps, 36)
+  assert.equal(insights(sets).volumeKg, 80)
+})
 
 test('loaded volume counts added bodyweight load but never assistance', () => {
   const summary = receipt([

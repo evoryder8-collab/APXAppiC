@@ -124,7 +124,7 @@ struct ManualWorkoutLoggerView: View {
                     Button {
                         showSearch = true
                     } label: {
-                        Label(language.text("Add movement"), systemImage: "plus.circle.fill")
+                        Label(language.text("Add exercise"), systemImage: "plus.circle.fill")
                             .font(APEXFont.body(15, weight: .bold))
                             .frame(maxWidth: .infinity, minHeight: 50)
                             .foregroundStyle(.white)
@@ -134,7 +134,7 @@ struct ManualWorkoutLoggerView: View {
                     .accessibilityIdentifier("manual-workout-add")
 
                     if exercises.isEmpty {
-                        Text(language.text("Nothing logged yet. Add the movements you performed."))
+                        Text(language.text("Nothing logged yet. Add the exercises you performed."))
                             .font(APEXFont.body(12, weight: .medium))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
@@ -428,26 +428,38 @@ struct MovementPicker: View {
 
     var body: some View {
         NavigationStack {
-            List(ManualWorkout.rankExercises(
+            let results = ManualWorkout.rankExercises(
                 ExerciseCatalog.search(query, category: "all", language: language.language), recentIDs: recentIDs
-            )) { item in
-                Button {
-                    onPick(item)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.localizedName(language.language))
-                            .font(APEXFont.body(14, weight: .bold))
-                            .foregroundStyle(APEXColor.ink)
-                        Text("\(item.equipment) · \(item.muscles.joined(separator: ", "))")
-                            .font(APEXFont.mono(8))
-                            .foregroundStyle(APEXColor.secondaryInk)
+            )
+            List {
+                ForEach(results) { item in
+                    Button {
+                        onPick(item)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.localizedName(language.language))
+                                .font(APEXFont.body(14, weight: .bold))
+                                .foregroundStyle(APEXColor.ink)
+                            Text("\(item.equipment) · \(item.muscles.joined(separator: ", "))")
+                                .font(APEXFont.mono(8))
+                                .foregroundStyle(APEXColor.secondaryInk)
+                        }
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("movement-picker-item-\(item.id)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("movement-picker-item-\(item.id)")
+                if results.count == 1, let item = results.first,
+                   GuidedArtwork.reference(item.movementID).previewSeconds != nil {
+                    ChallengeDemo(id: item.movementID, name: item.localizedName(language.language))
+                        .id(item.id)
+                        .foregroundStyle(.white)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
             }
-            .searchable(text: $query, prompt: language.text("Search movements"))
-            .navigationTitle(language.text("Add movement"))
+            .scrollDismissesKeyboard(.interactively)
+            .searchable(text: $query, prompt: language.text("Search exercises"))
+            .navigationTitle(language.text("Add exercise"))
             .navigationBarTitleDisplayMode(.inline)
         }
     }

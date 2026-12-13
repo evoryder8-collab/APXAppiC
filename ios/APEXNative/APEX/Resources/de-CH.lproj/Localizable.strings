@@ -418,7 +418,7 @@
 "AFTER" = "NACHHER";
 "Activity" = "Aktivität";
 "Adaptive" = "Adaptiv";
-"Add movement" = "Übig zuegeh";
+"Add exercise" = "Übig zuegeh";
 "Add activity block" = "Aktivitätsblock zuegeh";
 "Add food or use a saved meal" = "Ässe zuegeh oder gspeicherti Mahlzit bruuche";
 "Add reps or cardio time before saving." = "Wiederholige oder Cardiozit vor em Sichere iitrage.";
@@ -888,7 +888,7 @@
 "NET ACTIVITY KCAL" = "NETTO-AKTIVITÄTS-KCAL";
 "NUTRITION · FOOD MEMORY" = "ERNÄHRIG · FOOD MEMORY";
 "NUTRITION × TRAINING × RECOVERY" = "ERNÄHRIG × TRAINING × ERHOLIG";
-"Nothing logged yet. Add the movements you performed." = "No nüt erfasst. Trag d Übige ii, wo du gmacht häsch.";
+"Nothing logged yet. Add the exercises you performed." = "No nüt erfasst. Trag d Übige ii, wo du gmacht häsch.";
 "Nothing matches that search yet." = "Für die Suech gits no nüt.";
 "No synced checkpoints yet" = "No kei synchronisierti Ufnahme";
 "Normal meals cover this run" = "Für dä Lauf länged d normale Mahlzite";
@@ -3692,7 +3692,7 @@
 "Create private invite" = "Privati Iiladig erstelle";
 "Development access" = "Entwickligszuegang";
 "End coach access" = "Coach-Zuegang beände";
-"Find a reviewed movement" = "Geprüefti Üebig sueche";
+"Find a reviewed exercise" = "Geprüefti Üebig sueche";
 "Hydration reviewed" = "Trinke überprüeft";
 "Invitation token" = "Iiladigscode";
 "Invite a client" = "Klient ilade";

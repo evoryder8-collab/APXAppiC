@@ -38,6 +38,8 @@ import { performedWorkoutDay } from '../../lib/workoutTimingMetadata'
 import { useStore } from '../../store/AppStore'
 import { GhostButton, GradientButton, Sheet } from '../ui'
 import { ExerciseFactFields } from './ExerciseFactFields'
+import { ChallengeDemo } from './GuidedMotion'
+import { guidedFrame } from '../../lib/guidedMotion'
 
 function uid(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`
@@ -158,6 +160,7 @@ export function ManualWorkoutLogger({
       .map(({ item }) => item)
     return rankQuickLogExercises(suggestions, recentChoices).slice(0, query.trim() ? 10 : 8)
   }, [language, presets, query, recentChoices])
+  const preview = results.length === 1 && guidedFrame(results[0].movementID, null, 0) != null ? results[0] : null
 
   useEffect(() => {
     if (!open) {
@@ -335,6 +338,11 @@ export function ManualWorkoutLogger({
             ))}
           </div>
         )}
+        {preview && (
+          <div className="mx-auto max-w-sm text-white">
+            <ChallengeDemo key={preview.id} id={preview.movementID} name={displayExerciseName(preview, language)} />
+          </div>
+        )}
       </div>
 
       {exercises.length > 0 && (
@@ -380,7 +388,7 @@ export function ManualWorkoutLogger({
             </div>
             )
           })}
-          <button type="button" onClick={() => { setQuery(''); searchRef.current?.focus(); searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }} className="w-full rounded-2xl border border-dashed border-cyan-300 bg-cyan-50/55 py-3 text-sm font-black text-cyan-900">+ {t('Add next exercise')}</button>
+          <button type="button" onClick={() => { setQuery(''); searchRef.current?.focus(); searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }} className="w-full rounded-2xl border border-dashed border-cyan-300 bg-cyan-50/55 py-3 text-sm font-black text-cyan-900">+ {t('Add exercise')}</button>
         </div>
       )}
 

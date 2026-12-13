@@ -41,6 +41,19 @@ function intake(over: Partial<GeneratorIntake> = {}): GeneratorIntake {
   }
 }
 
+test('Flying Lunge is reviewed for manual selection but excluded from generated plans', () => {
+  const movement = MOVEMENT_BY_ID.get('flying_lunge')
+  assert.equal(movement?.reviewStatus, 'internally_reviewed')
+  assert.equal(movement.coachedOnly, false)
+  assert.equal(movement.youthAutoAssignable, false)
+  assert.equal(movement.adultAutoAssignable, false)
+  for (const age of [16, 30]) {
+    const { eligible } = eligibleMovements(intake({ equipment: KITS.commercial_gym, experience: 'advanced', coached: true, age }))
+    assert.ok(eligible.some(m => m.id === 'reverse_lunge'))
+    assert.ok(!eligible.includes(movement))
+  }
+})
+
 test('every kit, goal and frequency produces a usable week', () => {
   for (const [kit, equipment] of Object.entries(KITS)) {
     for (const goal of GOALS) {

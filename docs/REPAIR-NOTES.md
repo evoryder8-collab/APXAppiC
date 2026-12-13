@@ -3660,3 +3660,11 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Change.** The RIR field stays beside load. Tap 0 through 5+ to answer without typing or clear the answer. Settings → Reps in reserve lets each athlete opt into zero for blank RIR on new, completed strength and bodyweight rep sets. The switch starts off. Quick Log starts each new set with fresh effort, and reopening a receipt preserves its saved answers. Inferred zeros carry a flag so effort comparisons can ignore them. An explicit answer replaces the inference. The shared schema preserves legacy blanks and clears stale flags on older-client corrections.
 
 **Verified.** Checked typing, tapping, clearing, saved and inferred zeros, account changes, skipped and timed work, repeat saves, movement reordering and receipt corrections. Tested the migration twice on a fresh local database and exercised older-client changes. At 320 px the web Profiles button no longer covers Finish session.
+
+## 2026-12-13 — FITR MAX 1.0.1 (458) · Flying Lunge
+
+**Reproduce.** Open a completed guided workout and try to add Flying Lunges. The catalog lacked this supported variation. Selecting a reverse or jumping lunge instead merged different exercises in history.
+
+**Change.** Choose Add exercise and search for Flying Lunge. A single matching exercise with a demo offers playback and half speed below the result. Flying Lunge uses one support hand, an optional dumbbell in the opposite hand and a full set on each leg. The eight poses follow the guided tempo with any prescribed pause at the bottom. Athletes and coaches can add it manually without changing existing plans.
+
+**Verified.** Searched from a completed guided receipt on iPhone, checked the demo controls, added the exercise and a second set, and checked saved set numbers. On both platforms, 10 bodyweight reps per leg and 8 reps per leg with one 5 kg dumbbell total 36 reps and 80 kg of added volume. Checked all five aliases and the guided pause against the artwork.

@@ -107,6 +107,7 @@ test('youth eligibility follows one rule rather than 300 opinions', () => {
   for (const m of MOVEMENTS) {
     const canBeMadeSafe = m.canFailSafely || m.failSafeConditions.length > 0
     const expected =
+      !m.manualOnly &&
       m.technicalComplexity <= 3 &&
       !(m.requiresBailSkill && !canBeMadeSafe) &&
       !(m.ballistic && m.technicalComplexity >= 4) &&

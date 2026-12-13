@@ -447,7 +447,7 @@ struct WorkoutReceiptSheet: View {
             }
             // Work done beyond the plan: pick the movement, then its sets are edited like any other.
             Button { showMovementPicker = true } label: {
-                Label(language.text("Add movement"), systemImage: "plus.circle.fill")
+                Label(language.text("Add exercise"), systemImage: "plus.circle.fill")
                     .font(APEXFont.body(14, weight: .bold))
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(APEXColor.violet)

@@ -468,7 +468,7 @@ final class FitnessBrainParityTests: XCTestCase {
                 distanceMeters: 1000, contacts: 10, rounds: 3, workSeconds: 30)
             return MovementTiming.performedWorkoutTypes(for: log, current: true).isEmpty
         }
-        XCTAssertEqual(MovementTiming.cataloguedMovements.count, 549)
+        XCTAssertEqual(MovementTiming.cataloguedMovements.count, 550)
         XCTAssertEqual(silent, [])
     }
 
@@ -648,7 +648,7 @@ final class FitnessBrainParityTests: XCTestCase {
             ["resistance_dynamic", "resistance_isometric", "plyometric"].contains($0.entityType)
         }
         let counts = Dictionary(grouping: strength) { MovementTiming.coreCredit(of: $0.id) }.mapValues(\.count)
-        XCTAssertEqual(counts, [.direct: 103, .indirect: 182, .none: 130])
+        XCTAssertEqual(counts, [.direct: 103, .indirect: 183, .none: 130])
     }
 
     // MARK: - Health follows the weekly habit (twins of rpg-performed-workout.test.ts)

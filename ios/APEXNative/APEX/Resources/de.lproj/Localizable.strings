@@ -418,7 +418,7 @@
 "AFTER" = "NACHHER";
 "Activity" = "Aktivität";
 "Adaptive" = "Adaptiv";
-"Add movement" = "Übung hinzufügen";
+"Add exercise" = "Übung hinzufügen";
 "Add activity block" = "Aktivitätsblock hinzufügen";
 "Add food or use a saved meal" = "Essen hinzufügen oder gespeicherte Mahlzeit nutzen";
 "Add reps or cardio time before saving." = "Wiederholungen oder Cardiozeit vor dem Sichern eintragen.";
@@ -888,7 +888,7 @@
 "NET ACTIVITY KCAL" = "NETTO-AKTIVITÄTS-KCAL";
 "NUTRITION · FOOD MEMORY" = "ERNÄHRUNG · FOOD MEMORY";
 "NUTRITION × TRAINING × RECOVERY" = "ERNÄHRUNG × TRAINING × ERHOLUNG";
-"Nothing logged yet. Add the movements you performed." = "Noch nichts erfasst. Trage die Übungen ein, die du gemacht hast.";
+"Nothing logged yet. Add the exercises you performed." = "Noch nichts erfasst. Trage die Übungen ein, die du gemacht hast.";
 "Nothing matches that search yet." = "Keine Treffer für diese Suche.";
 "No synced checkpoints yet" = "Noch keine synchronisierten Aufnahmen";
 "Normal meals cover this run" = "Für diesen Lauf reichen die normalen Mahlzeiten";
@@ -3692,7 +3692,7 @@
 "Create private invite" = "Private Einladung erstellen";
 "Development access" = "Entwicklungszugang";
 "End coach access" = "Coach-Zugriff beenden";
-"Find a reviewed movement" = "Geprüfte Übung suchen";
+"Find a reviewed exercise" = "Geprüfte Übung suchen";
 "Hydration reviewed" = "Trinken geprüft";
 "Invitation token" = "Einladungscode";
 "Invite a client" = "Klienten einladen";

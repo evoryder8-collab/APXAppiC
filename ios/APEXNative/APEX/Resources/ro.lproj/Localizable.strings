@@ -3345,7 +3345,7 @@
 "Create private invite" = "Creează invitație privată";
 "Development access" = "Acces de dezvoltare";
 "End coach access" = "Încheie accesul antrenorului";
-"Find a reviewed movement" = "Caută un exercițiu verificat";
+"Find a reviewed exercise" = "Caută un exercițiu verificat";
 "Hydration reviewed" = "Hidratare verificată";
 "Invitation token" = "Cod de invitație";
 "Invite a client" = "Invită un client";
@@ -3707,7 +3707,7 @@
 "+ Item" = "+ Aliment";
 "AFTER" = "DUPĂ";
 "FITR MAX strength signal" = "Semnal de forță FITR MAX";
-"Add movement" = "Adaugă exercițiu";
+"Add exercise" = "Adaugă exercițiu";
 "BEFORE" = "ÎNAINTE";
 "BEFORE THE CAMERA OPENS" = "ÎNAINTE SĂ PORNEASCĂ CAMERA";
 "BUILD YOUR OWN PLAN" = "CONSTRUIEȘTE-ȚI PLANUL";
@@ -3738,7 +3738,7 @@
 "Morning check, %d" = "Verificarea de dimineață, %d";
 "Movements" = "Exerciții";
 "Name the workout and add at least one movement." = "Denumește antrenamentul și adaugă cel puțin un exercițiu.";
-"Nothing logged yet. Add the movements you performed." = "Nimic înregistrat încă. Adaugă exercițiile pe care le-ai făcut.";
+"Nothing logged yet. Add the exercises you performed." = "Nimic înregistrat încă. Adaugă exercițiile pe care le-ai făcut.";
 "Nothing matches that search yet." = "Nimic nu se potrivește cu această căutare.";
 "Open today" = "Deschide ziua de azi";
 "Over a year" = "Peste un an";

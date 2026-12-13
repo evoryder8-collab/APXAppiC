@@ -256,7 +256,7 @@ test('lunges swap legs every rep while split squats keep one leg at a time', asy
     assert.equal(canAlternateSides(lungeNamed(name)), true, name)
   }
   for (const name of ['Bulgarian Split Squat', 'Split Squat', 'Step-Up', 'Landmine Reverse Lunge', 'Landmine Lateral Lunge',
-    'Kettlebell Reverse Lunge to Press', 'Single-Arm Dumbbell Row']) {
+    'Kettlebell Reverse Lunge to Press', 'Flying Lunge', 'Single-Arm Dumbbell Row']) {
     assert.equal(canAlternateSides(lungeNamed(name)), false, name)
   }
   assert.equal(canAlternateSides(lungeNamed('Low Lunge', { rep_min: 30, rep_max: 30, rep_unit: 'seconds' })), false, 'a held lunge has no reps to swap on')
@@ -272,7 +272,7 @@ test('lunges swap legs every rep while split squats keep one leg at a time', asy
   }
   for (const id of ['bulgarian_split_squat', 'split_squat', 'smith_split_squat', 'split_squat_jump', 'step_up', 'chair_step_up',
     'kettlebell_step_up', 'box_step_up_bodyweight', 'lateral_step_up', 'barbell_step_up', 'dumbbell_step_up_with_knee_drive',
-    'landmine_reverse_lunge', 'landmine_lateral_lunge', 'kettlebell_reverse_lunge_to_press', 'low_lunge', 'reverse_lunge_to_knee_drive']) {
+    'landmine_reverse_lunge', 'landmine_lateral_lunge', 'kettlebell_reverse_lunge_to_press', 'flying_lunge', 'low_lunge', 'reverse_lunge_to_knee_drive']) {
     assert.equal(canAlternateSides(byId(id)), false, id)
   }
 

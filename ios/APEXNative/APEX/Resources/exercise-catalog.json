@@ -21755,6 +21755,52 @@
    }
   },
   {
+   "id": "flying_lunge",
+   "movementID": "flying_lunge",
+   "name": "Flying Lunge",
+   "category": "calisthenics",
+   "categories": [
+    "strength",
+    "calisthenics"
+   ],
+   "equipment": "Rack",
+   "muscles": [
+    "quads",
+    "glutes",
+    "hamstrings"
+   ],
+   "dayType": "legs_b",
+   "sets": 4,
+   "reps": 10,
+   "rest": 90,
+   "unit": "reps",
+   "perSide": true,
+   "loadable": false,
+   "incrementKG": 0,
+   "names": {
+    "en": "Flying Lunge",
+    "de": "Flying Lunge",
+    "de-CH": "Flying Lunge",
+    "it": "Flying Lunge",
+    "es": "Flying Lunge",
+    "pt": "Flying Lunge",
+    "ja": "Flying Lunge",
+    "ro": "Flying Lunge",
+    "th": "Flying Lunge"
+   },
+   "aliases": {
+    "en": [
+     "Dumbbell Flying Lunge",
+     "Flying Lunges",
+     "Single-Dumbbell Flying Lunge",
+     "Supported Floating Lunge",
+     "Supported Flying Lunge"
+    ],
+    "ro": [],
+    "th": []
+   }
+  },
+  {
    "id": "cycle_stationary",
    "movementID": "cycle_stationary",
    "name": "Stationary Bike",

@@ -84,10 +84,10 @@ test('the researched mace family is selectable under Street workout and never gi
 })
 
 test('the expanded catalogue count is checkable and every identifier remains unique', () => {
-  assert.equal(MOVEMENTS.length, 534)
-  assert.equal(new Set(MOVEMENTS.map((movement) => movement.id)).size, 534)
-  assert.equal(EXERCISE_CATALOG.length, 549)
-  assert.equal(new Set(EXERCISE_CATALOG.map((item) => item.id)).size, 549)
+  assert.equal(MOVEMENTS.length, 535)
+  assert.equal(new Set(MOVEMENTS.map((movement) => movement.id)).size, 535)
+  assert.equal(EXERCISE_CATALOG.length, 550)
+  assert.equal(new Set(EXERCISE_CATALOG.map((item) => item.id)).size, 550)
 })
 
 test('high consequence additions are coached-only and use the right prescription facts', () => {

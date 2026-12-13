@@ -27,7 +27,7 @@ test('the runtime audit uses the sourced exercise policy as its only exercise al
   const result = spawnSync(process.execPath, [audit, '--json'], { encoding: 'utf8' })
   const report = JSON.parse(result.stdout)
 
-  assert.equal(report.excludedExerciseCount, 549)
+  assert.equal(report.excludedExerciseCount, 550)
   assert.ok(report.corpusCount > report.sourceLiteralCount)
   assert.deepEqual(report.gaps, [])
   assert.equal(result.status, 0)
