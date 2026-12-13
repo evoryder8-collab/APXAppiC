@@ -19,6 +19,7 @@ struct ExerciseFactValues: Equatable {
 struct ExerciseFactFieldsView: View {
     let descriptor: ExerciseLoggingDescriptor
     @Binding var values: ExerciseFactValues
+    var guided = false
     @State private var language = LanguageState.shared
     @FocusState private var rirFocused: Bool
 
@@ -46,12 +47,32 @@ struct ExerciseFactFieldsView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("exercise-fact-carry-dose")
                 }
-                LazyVGrid(columns: columns, spacing: 8) {
-                    ForEach(editableFields, id: \.self) { field in
-                        fieldEditor(field)
+                if guided && descriptor.fields.contains(.rir) {
+                    // Keep the focused field mounted while the keyboard changes the scroll viewport.
+                    HStack(alignment: .bottom, spacing: 8) {
+                        ForEach(editableFields, id: \.self) { field in
+                            fieldEditor(field).frame(maxWidth: .infinity)
+                        }
+                    }
+                    .overlay(alignment: .top) {
+                        if rirFocused {
+                            rirPicker
+                                .padding(6)
+                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+                                .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.7)))
+                                .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+                                .frame(height: 0, alignment: .bottom)
+                                .offset(y: -6)
+                        }
+                    }
+                } else {
+                    LazyVGrid(columns: columns, spacing: 8) {
+                        ForEach(editableFields, id: \.self) { field in
+                            fieldEditor(field)
+                        }
                     }
                 }
-                if descriptor.fields.contains(.rir) {
+                if !guided && descriptor.fields.contains(.rir) {
                     rirPicker
                 }
                 if descriptor.fields.contains(.signedLoad) {

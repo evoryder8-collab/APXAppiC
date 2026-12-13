@@ -61,3 +61,6 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          # Allow the full exercise artwork library to finish syncing.
+          timeout: 1200000

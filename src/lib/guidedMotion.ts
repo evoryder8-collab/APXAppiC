@@ -4,6 +4,22 @@ import loopSeconds from '../../ios/APEXNative/APEX/Resources/GuidedArtwork/loop-
 import demoSeconds from '../../ios/APEXNative/APEX/Resources/GuidedArtwork/demo-seconds.json' with { type: 'json' }
 
 type SetBlock = Extract<Block, { kind: 'set' }>
+
+// The bundled film travels down for 2 seconds, rises for 1 and settles for 0.4.
+export function flyingLungePlayback(block: SetBlock, elapsed: number) {
+  const { tempo_down_s: down, tempo_up_s: up, tempo_pause_s: hold } = block.exercise
+  if (!Number.isFinite(elapsed) || !Number.isFinite(block.repDuration) || block.repDuration <= 0 ||
+      !(down > 0 && up > 0 && hold >= 0) ||
+      (block.targetReps != null && elapsed >= block.targetReps * block.repDuration)) {
+    return { seconds: 0, rate: 0 }
+  }
+  const t = Math.max(0, elapsed) % block.repDuration
+  if (t < down) return { seconds: 2 * t / down, rate: 2 / down }
+  if (t < down + hold) return { seconds: 2, rate: 0 }
+  if (t < down + hold + up) return { seconds: 2 + (t - down - hold) / up, rate: 1 / up }
+  return { seconds: Math.min(3.39, 3 + t - down - hold - up), rate: 1 }
+}
+
 const movements = new Map(Object.entries(cadence))
 const loops = new Map<string, number>(Object.entries(loopSeconds))
 const repDemos = new Map<string, number>(Object.entries(demoSeconds))

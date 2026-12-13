@@ -38,7 +38,9 @@ enum APEXDebugFixture {
             second: 0,
             of: currentDate
         ) ?? currentDate
-        let workoutStartedAt = workoutCompletedDate.addingTimeInterval(-30 * 60).ISO8601Format()
+        let splitWatch = ProcessInfo.processInfo.arguments.contains("-apex-ui-test")
+            && ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-split-watch")
+        let workoutStartedAt = workoutCompletedDate.addingTimeInterval(splitWatch ? -33 * 60 : -30 * 60).ISO8601Format()
         let workoutCompletedAt = workoutCompletedDate.ISO8601Format()
         let priorDate = Calendar.current.date(byAdding: .day, value: -30, to: .now)?.apexDateKey ?? today
         let weekday = apexWeekday(.now)
@@ -250,7 +252,7 @@ enum APEXDebugFixture {
         )
         // Two Watch recordings of the day for the quick log to suggest from: a lift and an outdoor walk.
         if ProcessInfo.processInfo.arguments.contains("-apex-ui-test"),
-           ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-watch-recordings") {
+           (splitWatch || ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-watch-recordings")) {
             func recording(_ name: String, key: String, kind: String, from hour: Int, _ minute: Int, minutes: Int,
                            kcal: Double) -> ImportedActivity {
                 let start = Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: currentDate) ?? currentDate
@@ -260,12 +262,23 @@ enum APEXDebugFixture {
                     startedAt: start.ISO8601Format(), endedAt: start.addingTimeInterval(Double(minutes) * 60).ISO8601Format(),
                     workoutNameKey: key, activeEnergyKcal: kcal, sourceBundleIdentifier: "com.apple.health")
             }
-            dashboard.importedActivities = [
-                recording("Traditional Strength Training", key: "health.workout.traditional_strength_training",
-                          kind: "strength", from: 12, 10, minutes: 45, kcal: 210),
-                recording("Outdoor Walk", key: "health.workout.outdoor_walk", kind: "endurance", from: 16, 5,
-                          minutes: 25, kcal: 95),
-            ]
+            if splitWatch {
+                func segment(_ hour: Int, _ minute: Int, _ duration: Int, _ kcal: Double) -> ImportedActivity {
+                    recording("Traditional Strength Training", key: "health.workout.traditional_strength_training",
+                              kind: "strength", from: hour, minute, minutes: duration, kcal: kcal)
+                        .linkingToAPEXSession(workoutSession.id)
+                }
+                dashboard.importedActivities = [
+                    segment(18, 5, 124, 315.448), segment(16, 39, 58, 152.791), segment(17, 38, 19, 45.714),
+                ]
+            } else {
+                dashboard.importedActivities = [
+                    recording("Traditional Strength Training", key: "health.workout.traditional_strength_training",
+                              kind: "strength", from: 12, 10, minutes: 45, kcal: 210),
+                    recording("Outdoor Walk", key: "health.workout.outdoor_walk", kind: "endurance", from: 16, 5,
+                              minutes: 25, kcal: 95),
+                ]
+            }
         }
         if ProcessInfo.processInfo.arguments.contains("-apex-ui-test"),
            ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-progress-photos") {

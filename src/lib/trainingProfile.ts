@@ -110,10 +110,11 @@ export function trainingProfile(data: AppData, runs: ProfileRun[], today: string
   const end = Date.parse(today + 'T12:00:00Z')
   const daysAgo = (days: number) => new Date(end - days * dayMilliseconds).toISOString().slice(0,10)
   const joinDay = joinedDay(joined)
+  const imports = owner ? withWatchPairs(data.imported_activities, data, owner) : []
   // A newer account's rolling profile starts at its first evidence, so rates are not diluted by days before it existed.
   const firstEvidence = [
     ...data.workout_sessions.filter(s => s.user_id === owner && s.completed).map(s => s.date),
-    ...data.imported_activities.filter(a => a.user_id === owner && !a.hidden_at).map(a => a.date),
+    ...imports.map(a => a.date),
     ...runs.filter(r => r.user_id === owner && r.status === 'completed').map(r => r.local_date),
     ...(joinDay ? [joinDay] : []),
   ].filter(date => isIsoDate(date) && date <= today).sort()[0]
@@ -160,22 +161,16 @@ export function trainingProfile(data: AppData, runs: ProfileRun[], today: string
   }
   const standIns = orbitStandIns(runs, owner ?? '')
   const importedRuns = new Map<string, number[]>()
-  const externalIDs = new Set<string>()
-  const hidden = new Set(data.imported_activities.filter(a => a.user_id === owner && a.hidden_at).map(a => a.healthkit_workout_id || a.id))
   // A recording the shared rule pairs with a workout is that workout, whichever day the workout is filed under.
-  const imports = (owner ? withWatchPairs(data.imported_activities, data, owner) : data.imported_activities)
-    .filter(a => a.user_id === owner && !hidden.has(a.healthkit_workout_id || a.id)
-    && !isAPEXWorkoutSourceBundle(a.source_bundle_id) && Number.isFinite(a.duration_min) && a.duration_min > 0)
-    .sort((a,b) => Number(Boolean(b.apex_workout_session_id)) - Number(Boolean(a.apex_workout_session_id)))
   for (const activity of imports) {
+    if (isAPEXWorkoutSourceBundle(activity.source_bundle_id) || !Number.isFinite(activity.duration_min) || activity.duration_min <= 0) continue
     const recording = importedActivityType(activity)
     if (!recording) continue
     const linked = activity.apex_workout_session_id ? ownedReceipts.get(activity.apex_workout_session_id) : undefined
     if (activity.apex_workout_session_id && !linked) continue
     const date = linked?.date ?? activity.date
     const id = activity.healthkit_workout_id || activity.id
-    if (date < from || date > today || externalIDs.has(id)) continue
-    externalIDs.add(id)
+    if (date < from || date > today) continue
     const standIn = standIns.get(activity.id)
     const receipt = linked ? 'session:' + linked.id : standIn ? 'orbit:' + standIn.id : 'external:' + id
     types[recordingModes[recording.kind]].add(receipt)

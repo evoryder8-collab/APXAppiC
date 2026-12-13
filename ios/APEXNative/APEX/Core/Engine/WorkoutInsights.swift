@@ -53,10 +53,12 @@ enum WorkoutInsights {
         let allOwnedSessions = StrengthProgress.finishedWorkouts(of: ownerID, in: allSessions)
         // An Orbit run reaches this card as its stand-in row; when the Watch recorded the run too, that recording is the workout.
         let standIns = TrainingProfile90.orbitStandIns(of: orbitRuns, ownerID: ownerID)
-        let allExternal = TrainingProfile90.withoutRecordedRuns(allImportedActivities.filter { activity in
-            activity.userID == ownerID
-                && activity.hiddenAt == nil
-                && !ExternalWorkoutImport.isAPEXBundleIdentifier(activity.sourceBundleIdentifier ?? "")
+        // Resolve against every workout before filtering by date, so late recordings follow their workout's day.
+        let visible = WearableWorkoutLinking.visibleActivities(
+            sessions: allSessions, logs: allLogs, activities: allImportedActivities,
+            exercises: exercises, ownerID: ownerID, separations: separations)
+        let allExternal = TrainingProfile90.withoutRecordedRuns(visible.filter { activity in
+            !ExternalWorkoutImport.isAPEXBundleIdentifier(activity.sourceBundleIdentifier ?? "")
         }, standIns: standIns)
         let sessions = allOwnedSessions.filter { $0.date >= from && $0.date <= to }
         let sessionIDs = Set(sessions.map(\.id))
@@ -66,22 +68,17 @@ enum WorkoutInsights {
         }
         let performed = allLogs.filter { $0.userID == ownerID && !$0.skipped }
         let logs = performed.filter { sessionIDs.contains($0.sessionID) }
-        // A recording the shared rule pairs with an app workout is that workout: attribute it instead of counting it twice.
-        // It is matched against every workout, not only those in range, so it follows its workout's day in any range.
-        let paired = WearableWorkoutLinking.pairs(sessions: allSessions, logs: allLogs, activities: allImportedActivities,
-                                                  exercises: exercises, ownerID: ownerID, separations: separations)
-        let external = allExternal.map { activity in
-            paired[activity.id].map { activity.linkingToAPEXSession($0.id) } ?? activity
-        }.filter { attributedDate($0) >= from && attributedDate($0) <= to }
+        let external = allExternal.filter { attributedDate($0) >= from && attributedDate($0) <= to }
         let linkedSessionIDs = Set(external.compactMap { activity -> UUID? in
             guard let sessionID = activity.apexWorkoutSessionID, sessionIDs.contains(sessionID) else { return nil }
             return sessionID
         })
 
-        let parts = WearableWorkoutLinking.unsharedParts(of: external)
-        var durationMinutes = Int(external.reduce(0.0) { total, activity in
-            total + Double(max(0, activity.durationMinutes)) * parts[activity.id, default: 1]
-        }.rounded())
+        let totals = WearableWorkoutLinking.totals(of: external) { activity in
+            // A stand-in is stored without a distance: its run has it.
+            activity.distanceKM ?? standIns[activity.id]?.metrics["distance_m"]?.numberValue.map { $0 / 1_000 }
+        }
+        var durationMinutes = totals.durationMinutes
         for session in sessions where !linkedSessionIDs.contains(session.id) {
             if let warmup = PlayerTimeline.WarmupOnly(notes: session.notes) {
                 durationMinutes += max(1, Int((Double(warmup.seconds) / 60).rounded()))
@@ -95,16 +92,6 @@ enum WorkoutInsights {
             }
         }
 
-        let energyFacts = external.compactMap { activity -> Double? in
-            guard let value = activity.activeEnergyKcal, value.isFinite, value >= 0 else { return nil }
-            return value * parts[activity.id, default: 1]
-        }
-        let externalDistanceFacts = external.compactMap { activity -> Double? in
-            // A stand-in is stored without a distance: its run has it.
-            let run = standIns[activity.id]?.metrics["distance_m"]?.numberValue.map { $0 / 1_000 }
-            guard let value = activity.distanceKM ?? run, value.isFinite, value >= 0 else { return nil }
-            return value * parts[activity.id, default: 1]
-        }
         let loggedDistanceFacts = logs.compactMap { log -> Double? in
             guard !linkedSessionIDs.contains(log.sessionID),
                   let value = log.distanceMeters, value.isFinite, value >= 0 else { return nil }
@@ -125,7 +112,7 @@ enum WorkoutInsights {
             return !sessionIDs.contains(sessionID)
         }
         let oldestEvidenceDate = (allOwnedSessions.map(\.date) + allExternal.map(attributedDate)).min()
-        let distanceFacts = externalDistanceFacts.reduce(0, +) + loggedDistanceFacts.reduce(0, +) / 1_000
+        let distanceFacts = (totals.distanceKM ?? 0) + loggedDistanceFacts.reduce(0, +) / 1_000
 
         return Summary(
             from: from,
@@ -133,12 +120,12 @@ enum WorkoutInsights {
             workouts: sessions.count + standaloneExternal.count,
             activeDays: activeDates.count,
             durationMinutes: durationMinutes,
-            activeEnergyKcal: energyFacts.isEmpty ? nil : energyFacts.reduce(0, +),
+            activeEnergyKcal: totals.activeEnergyKcal,
             sets: recorded.sets,
             reps: recorded.recordedReps ?? 0,
             volumeKG: recorded.liftedVolumeKG,
             partialVolume: recorded.liftedVolumeKG != nil && recorded.missingVolume,
-            distanceKM: externalDistanceFacts.isEmpty && loggedDistanceFacts.isEmpty ? nil : distanceFacts,
+            distanceKM: totals.distanceKM == nil && loggedDistanceFacts.isEmpty ? nil : distanceFacts,
             anniversaryYears: anniversaryYears(oldestEvidenceDate: oldestEvidenceDate, from: from, to: to),
             bodyweightWorkKG: bodyweightWork,
             countsBeyondTyped: recorded.repsBeyondTyped || recorded.volumeBeyondTyped

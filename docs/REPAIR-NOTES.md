@@ -3676,3 +3676,27 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Change.** The final four poses now extend the free leg behind the hip, with the heel below hip height at the bottom. Wider frames keep the shoe visible. Updated the library illustration and guided stills to match.
 
 **Verified.** Compared the lowering sequence with the supplied still and video. Checked the eight decoded poses, the return through the guided playback clock, and the iPhone receipt picker. Loading, leg order and timing are unchanged.
+
+## 2026-12-13 — FITR MAX 1.0.1 (459) · Guided rest controls
+
+**Reproduce.** End a guided set with missing reps. On short screens the floating “Already done?” action could cover part of Continue while the set form was open.
+
+**Change.** The player reserves space below the scrolling content for solo rest controls and stacks them when needed. During text entry the recovery button stays hidden. The set guidance now opens from a circled information button during rest, final review and receipt repair. Validation, skip rules and shared workout controls are unchanged.
+
+**Verified.** On iPhone SE (3rd generation), checked the two buttons' frames at normal and enlarged text sizes. Opened and dismissed the guidance during receipt repair, supplied reps during a rest and continued to the next set.
+
+## 2026-12-13 — FITR MAX 1.0.1 (460) · Interrupted Watch workouts
+
+**Reproduce.** Stop and restart a Watch recording during one workout. Save with several matching recordings, or import the remainder later. Compare Finished Workouts with the receipt opened from the metabolic Dayline. One path saved a single match, history displayed only one recording, and the editable receipt preferred the app timer.
+
+**Change.** Save all matching recordings for the same account and session. Receipts and Insights sum recorded intervals, excluding gaps, hidden records and duplicate Health workout IDs. Overlapping time contributes once, with each available measurement prorated separately for the portion it adds. Display each recording in order. The iOS receipt can attach unclaimed same-day recordings and separate a mistaken match. The editable FITR MAX times stay separate. Joining a recording writes no new energy to Health.
+
+**Verified.** Tested multiple matches, late imports, repeated saves, owner boundaries, missing measurements, overlapping sources, separation and reattachment guards. A 33-minute app interval with three confirmed Watch recordings yields the same 201 recorded minutes and 514 active kcal in both receipt paths. Original timestamps stay intact.
+
+## 2026-12-13 — FITR MAX 1.0.1 (460) · Guided logging and Flying Lunge
+
+**Reproduce.** On a short screen the always-visible RIR row used space throughout the break. The Flying Lunge motion sheet showed jumps between poses.
+
+**Change.** Focus the writable RIR field to reveal optional one-tap values. Picking one closes the choices. Quick Log and the rules for blank RIR are unchanged. Flying Lunge uses a bundled muted full-rep movie in guided playback and the receipt preview, with the pose artwork retained as fallback. The clip follows the programmed descent, pause and ascent and has its own forward return.
+
+**Verified.** Checked typed RIR, a zero preset and the closed field on a compact iPhone. Reviewed the retimed clip and exercised pause and playback in the receipt picker.

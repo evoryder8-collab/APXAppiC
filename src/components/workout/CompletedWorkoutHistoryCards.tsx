@@ -6,6 +6,7 @@ import {
   completedWorkoutDeletionPlan,
   externalWorkoutReceiptPresentation,
   historyCardTime,
+  recordingTimeSpan,
   externalWorkoutHidePlan,
   finishedWorkoutHistoryForDate,
 } from '../../lib/completedWorkoutHistory'
@@ -295,8 +296,29 @@ export function CompletedWorkoutHistoryCards({
                   {linkedWearable && linkedReceipt && (
                     <div className="mt-3 rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 to-cyan-50 p-3" data-linked-wearable-evidence>
                       <p className="font-mono text-[8px] font-black tracking-[.14em] text-sky-800 uppercase">{t(watchTime ? 'Time from your Watch' : 'Linked wearable effort')}</p>
-                      <p className="mt-1 break-words font-display text-sm font-black text-ink">{linkedReceipt.title}</p>
-                      <p className="mt-1 break-words font-mono text-[9px] font-bold leading-relaxed text-ink-faint">{[linkedReceipt.moment, linkedReceipt.duration, linkedWearable.source].filter(Boolean).join(' · ')}</p>
+                      {linkedWearable.recordings.length > 1 ? (
+                        <>
+                          <p className="mt-1 font-display text-sm font-black text-ink">{t('Recorded time')} · {linkedReceipt.duration}</p>
+                          {linkedWearable.recordings.map((recording) => {
+                            const part = externalWorkoutReceiptPresentation(recording, language, timeZone, t)
+                            return (
+                              <div key={recording.id} className="mt-1 flex items-center gap-2 border-t border-sky-200/70 pt-1">
+                                <p className="min-w-0 flex-1 break-words font-mono text-[10px] font-bold leading-relaxed text-ink-soft">
+                                  {[recordingTimeSpan(recording, language, timeZone) ?? part.moment, part.title, recording.source].filter(Boolean).join(' · ')}
+                                </p>
+                                <button type="button" onClick={() => notThisWorkout(recording.id, session.id)}
+                                  className="min-h-11 max-w-[35%] text-[11px] font-black text-violet-700" data-not-this-workout
+                                  aria-label={`${t('Not this workout')} · ${part.moment} · ${recording.source}`}>{t('Not this workout')}</button>
+                              </div>
+                            )
+                          })}
+                        </>
+                      ) : (
+                        <>
+                          <p className="mt-1 break-words font-display text-sm font-black text-ink">{linkedReceipt.title}</p>
+                          <p className="mt-1 break-words font-mono text-[9px] font-bold leading-relaxed text-ink-faint">{[linkedReceipt.moment, linkedReceipt.duration, linkedWearable.source].filter(Boolean).join(' · ')}</p>
+                        </>
+                      )}
                       {(linkedReceipt.energy || linkedReceipt.distance) && (
                         <div className="mt-2 grid grid-cols-2 gap-2">
                           {linkedReceipt.energy && <HistoryMetric label={t('Active energy')} value={linkedReceipt.energy} />}
@@ -304,7 +326,7 @@ export function CompletedWorkoutHistoryCards({
                         </div>
                       )}
                       <p className="mt-2 text-[10px] leading-relaxed font-semibold text-sky-900/70">{t('Device metrics are read-only and are not added to HealthKit energy twice.')}</p>
-                      {watchTime && (
+                      {watchTime && linkedWearable.recordings.length === 1 && (
                         <button type="button" onClick={() => notThisWorkout(linkedWearable.id, session.id)} className="mt-2 min-h-9 text-[11px] font-black text-violet-700" data-not-this-workout>{t('Not this workout')}</button>
                       )}
                     </div>

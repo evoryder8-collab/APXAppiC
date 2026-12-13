@@ -4,14 +4,17 @@ import { workoutGeneratedActivityIDs } from './workoutTimingMetadata.ts'
 import type { IntroLanguage } from './introLanguage.ts'
 import { visibleImportedActivitiesForOwner } from './importedActivityVisibility.ts'
 import { withoutReplays } from './strengthProgress.ts'
-import { ownTime, withWatchPairs } from './wearableWorkoutLinking.ts'
+import { ownTime, recordingTotals, withWatchPairs } from './wearableWorkoutLinking.ts'
 import type { AppData, ImportedActivity, WorkoutSession } from './types.ts'
+
+type WearableReceipt = Pick<ImportedActivity, 'id' | 'activity' | 'workout_name_key' | 'source' | 'date'
+  | 'started_at' | 'ended_at' | 'duration_min' | 'active_energy_kcal' | 'distance_km'>
 
 export interface CompletedWorkoutHistoryItem {
   session: WorkoutSession
   title: string
   isQuickLog: boolean
-  linkedWearable?: ImportedActivity | null
+  linkedWearable?: (WearableReceipt & { recordings: ImportedActivity[] }) | null
 }
 
 export interface CompletedWorkoutDeletionPlan {
@@ -47,6 +50,14 @@ const WORKOUT_RECEIPT_LOCALE: Record<IntroLanguage, string> = {
   th: 'th-TH',
 }
 
+export function recordingTimeSpan(recording: WearableReceipt, language: IntroLanguage, timeZone: string): string | null {
+  const start = Date.parse(recording.started_at ?? '')
+  const end = Date.parse(recording.ended_at ?? '')
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null
+  const clock = new Intl.DateTimeFormat(WORKOUT_RECEIPT_LOCALE[language], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone })
+  return `${clock.format(start)}\u00a0–\u00a0${clock.format(end)}`
+}
+
 /**
  * The collapsed history card's time, in the person's time zone. A workout without its own time shows when
  * its Watch recording says it was done; otherwise it shows when it finished. Mirrors iPhone
@@ -54,17 +65,15 @@ const WORKOUT_RECEIPT_LOCALE: Record<IntroLanguage, string> = {
  */
 export function historyCardTime(
   session: WorkoutSession,
-  linked: ImportedActivity | null | undefined,
+  linked: (WearableReceipt & { recordings?: ImportedActivity[] }) | null | undefined,
   language: IntroLanguage,
   timeZone: string,
 ): string | null {
-  const clock = new Intl.DateTimeFormat(WORKOUT_RECEIPT_LOCALE[language], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone })
-  if (linked && !ownTime(session)) {
-    const start = Date.parse(linked.started_at ?? '')
-    const end = Date.parse(linked.ended_at ?? '')
-    // The span stays on one line.
-    if (Number.isFinite(start) && Number.isFinite(end) && end > start) return `${clock.format(start)}\u00a0–\u00a0${clock.format(end)}`
+  if (linked && (linked.recordings?.length ?? 1) === 1 && !ownTime(session)) {
+    const span = recordingTimeSpan(linked, language, timeZone)
+    if (span) return span
   }
+  const clock = new Intl.DateTimeFormat(WORKOUT_RECEIPT_LOCALE[language], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone })
   const finished = Date.parse(session.completed_at ?? '')
   return Number.isFinite(finished) ? clock.format(finished) : null
 }
@@ -75,7 +84,7 @@ export function historyCardTime(
  * future HealthKit key that has not reached the web translation table yet.
  */
 export function externalWorkoutReceiptPresentation(
-  activity: ImportedActivity,
+  activity: WearableReceipt,
   language: IntroLanguage,
   timeZone: string,
   translate: (value: string) => string,
@@ -218,17 +227,16 @@ export function finishedWorkoutHistoryForDate(
     ))
   // A recording the shared rule pairs with a workout when read is that workout's, as a stored join is.
   const joined = ownerId ? withWatchPairs(visibleExternal, data, ownerId) : visibleExternal
-  const linkedBySession = new Map<string, ImportedActivity>()
-  for (const activity of [...joined].sort((left, right) => (
-    (right.started_at ?? right.ended_at ?? right.date)
-      .localeCompare(left.started_at ?? left.ended_at ?? left.date)
-  ))) {
-    if (activity.apex_workout_session_id && !linkedBySession.has(activity.apex_workout_session_id)) {
-      linkedBySession.set(activity.apex_workout_session_id, activity)
-    }
+  const linkedBySession = new Map<string, ImportedActivity[]>()
+  for (const activity of joined) {
+    const id = activity.apex_workout_session_id
+    if (!id) continue
+    const group = linkedBySession.get(id)
+    if (group) group.push(activity)
+    else linkedBySession.set(id, [activity])
   }
   const apex: FinishedWorkoutHistoryItem[] = completedWorkoutHistoryForDate(data, date).map((item) => {
-    const linkedWearable = linkedBySession.get(item.session.id) ?? null
+    const linkedWearable = linkedWearableReceipt(linkedBySession.get(item.session.id))
     return {
       ...item,
       linkedWearable,
@@ -259,6 +267,25 @@ export function finishedWorkoutHistoryForDate(
     right.sortTime.localeCompare(left.sortTime) || right.id.localeCompare(left.id)
   ))
   return limit == null ? history : history.slice(0, Math.max(0, limit))
+}
+
+/** Keep the original rows for display and separation. Only the receipt carries combined measurements. */
+function linkedWearableReceipt(recordings?: ImportedActivity[]): CompletedWorkoutHistoryItem['linkedWearable'] {
+  if (!recordings?.length) return null
+  const start = (row: ImportedActivity) => Date.parse(row.started_at ?? row.ended_at ?? row.date)
+  const end = (row: ImportedActivity) => Date.parse(row.ended_at ?? '')
+  recordings.sort((a, b) => start(a) - start(b) || a.id.localeCompare(b.id))
+  const last = recordings.reduce((latest, row) => end(row) > end(latest) || !Number.isFinite(end(latest)) ? row : latest)
+  return { ...recordings[0], ended_at: last.ended_at, ...recordingTotals(recordings), recordings }
+}
+
+/** Receipt editors and training previews use the same recorded totals as the finished-workout cards. */
+export function linkedWearablesForDate(data: AppData, date: string) {
+  const bySession = new Map<string, NonNullable<CompletedWorkoutHistoryItem['linkedWearable']>>()
+  for (const item of finishedWorkoutHistoryForDate(data, date)) {
+    if (item.kind === 'apex' && item.linkedWearable) bySession.set(item.session.id, item.linkedWearable)
+  }
+  return bySession
 }
 
 /**

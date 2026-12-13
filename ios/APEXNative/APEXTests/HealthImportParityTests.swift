@@ -136,6 +136,7 @@ final class HealthImportParityTests: XCTestCase {
     private func linkingActivity(
         id: UUID = UUID(),
         ownerID: UUID,
+        healthID: UUID = UUID(),
         startedAt: String = "2026-08-29T09:55:00.000Z",
         endedAt: String = "2026-08-29T10:55:00.000Z",
         sourceBundleIdentifier: String = "com.apple.health",
@@ -145,7 +146,7 @@ final class HealthImportParityTests: XCTestCase {
         ImportedActivity(
             id: id, userID: ownerID, date: "2026-08-29", kind: "strength",
             activity: "Traditional Strength Training", durationMinutes: 60,
-            source: "Constantin’s Apple Watch", healthKitWorkoutID: UUID(),
+            source: "Constantin’s Apple Watch", healthKitWorkoutID: healthID,
             startedAt: startedAt, endedAt: endedAt,
             workoutNameKey: "health.workout.traditional_strength_training",
             sourceBundleIdentifier: sourceBundleIdentifier,
@@ -209,6 +210,27 @@ final class HealthImportParityTests: XCTestCase {
                                      endedAt: "2026-08-29T10:50:00.000Z")
         XCTAssertEqual(automaticLinks([early, late], [across], ownerID: ownerID).map(\.apexWorkoutSessionID), [early.id],
                        "One recording belongs to one workout: the one it shares 25 minutes with, not 20.")
+    }
+
+    func testLateWatchImportsKeepTheExistingLinkAndOnlyWriteTheNewVisibleSegment() {
+        let owner = UUID(), storedID = UUID(), newID = UUID(), hiddenID = UUID()
+        let session = linkingSession(ownerID: owner)
+        let stored = linkingActivity(ownerID: owner, healthID: storedID, endedAt: "2026-08-29T10:25:00Z",
+                                     linkedSessionID: session.id)
+        let late = linkingActivity(ownerID: owner, healthID: newID, startedAt: "2026-08-29T10:35:00Z")
+        let hidden = linkingActivity(ownerID: owner, healthID: hiddenID, hiddenAt: "2026-08-29T12:00:00Z")
+        let foreign = linkingActivity(id: late.id, ownerID: UUID(), healthID: newID, linkedSessionID: session.id)
+        let rows = [stored, late, hidden, linkingActivity(ownerID: owner, healthID: hiddenID),
+                    linkingActivity(ownerID: owner, healthID: storedID), late, foreign]
+
+        for imports in [rows, Array(rows.reversed())] {
+            let links = automaticLinks([session], imports, ownerID: owner)
+            XCTAssertEqual(links, [late.linkingToAPEXSession(session.id)])
+            XCTAssertEqual(WearableWorkoutLinking.candidatesForDay(activities: imports, ownerID: owner, date: session.date), [late])
+            XCTAssertTrue(automaticLinks([session], imports + links, ownerID: owner).isEmpty)
+        }
+        XCTAssertNil(WearableWorkoutLinking.explicitLink(foreign, to: session))
+        XCTAssertNil(WearableWorkoutLinking.explicitLink(hidden.linkingToAPEXSession(session.id), to: session))
     }
 
     func testManualWearableChoicesAreOwnerDayScopedExternalAndNewestFirst() {

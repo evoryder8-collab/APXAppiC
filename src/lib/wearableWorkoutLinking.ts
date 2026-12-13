@@ -34,13 +34,28 @@ function chronologicalTime(activity: ImportedActivity): number {
     ?? 0
 }
 
+/** Local copies can have different row IDs for one Health UUID. A hidden copy hides that recording.
+ * Otherwise a stored join takes precedence over a free copy, regardless of sync order. */
+export function visibleOwnerActivities<T extends ImportedActivity>(activities: readonly T[], ownerId: string): T[] {
+  const recordings = new Map<string, T>()
+  const priority = (row: T) => (row.hidden_at != null ? 4 : row.apex_workout_session_id ? 2 : 0) + Number(Boolean(row.healthkit_workout_id))
+  for (const row of activities) {
+    if (row.user_id !== ownerId) continue
+    const key = separationKey(row)
+    const previous = recordings.get(key)
+    if (!previous || priority(row) > priority(previous)
+      || (priority(row) === priority(previous) && row.id < previous.id)) recordings.set(key, row)
+  }
+  return [...recordings.values()].filter((row) => row.hidden_at == null)
+}
+
 /** Same-day choices for the deliberate recovery flow, newest first. */
 export function wearableCandidatesForDay(
   activities: readonly ImportedActivity[],
   ownerId: string,
   date: string,
 ): ImportedActivity[] {
-  return activities
+  return visibleOwnerActivities(activities, ownerId)
     .filter((activity) => isSelectableExternalActivity(activity, ownerId, date))
     .sort((left, right) => chronologicalTime(right) - chronologicalTime(left) || right.id.localeCompare(left.id))
 }
@@ -49,6 +64,7 @@ export function explicitWearableLink(
   activity: ImportedActivity,
   session: WorkoutSession,
 ): ImportedActivity | null {
+  if (activity.user_id !== session.user_id || activity.hidden_at != null) return null
   if (activity.apex_workout_session_id === session.id) return activity
   if (!isSelectableExternalActivity(activity, session.user_id, session.date)) return null
   return { ...activity, apex_workout_session_id: session.id }
@@ -110,9 +126,10 @@ function sessionsByRecordingDay(sessions: readonly WorkoutSession[]): Map<string
  * day), it stays free. A workout without its own time takes a recording of its day only when that is the single pairing
  * possible: one free recording of a kind its sets name, and no other workout of that kind that day.
  */
-export function watchRecordingPairs(data: PairingData, ownerId: string): Map<string, WorkoutSession> {
+export function watchRecordingPairs(data: PairingData, ownerId: string,
+  recordings = visibleOwnerActivities(data.imported_activities, ownerId)): Map<string, WorkoutSession> {
   const pairs = new Map<string, WorkoutSession>()
-  const free = data.imported_activities.filter((activity) => isSelectableExternalActivity(activity, ownerId, activity.date))
+  const free = recordings.filter((activity) => isSelectableExternalActivity(activity, ownerId, activity.date))
   if (!free.length) return pairs
   const workouts = finishedWorkouts(ownerId, data.workout_sessions)
   const separations = watchSeparations(data.settings, ownerId)
@@ -166,8 +183,9 @@ export function watchRecordingPairs(data: PairingData, ownerId: string): Map<str
 
 /** The joins to store: the pairs whose workout has its own time. A workout without one is paired when read only. */
 export function automaticWearableLinks(data: PairingData, ownerId: string): ImportedActivity[] {
-  const byId = new Map(data.imported_activities.map((activity) => [activity.id, activity]))
-  return [...watchRecordingPairs(data, ownerId)].flatMap(([id, session]) => {
+  const recordings = visibleOwnerActivities(data.imported_activities, ownerId)
+  const byId = new Map(recordings.map((activity) => [activity.id, activity]))
+  return [...watchRecordingPairs(data, ownerId, recordings)].flatMap(([id, session]) => {
     const activity = byId.get(id)
     return activity && ownTime(session) ? [{ ...activity, apex_workout_session_id: session.id }] : []
   }).sort((left, right) => left.id.localeCompare(right.id))
@@ -221,8 +239,9 @@ export function separateWatchRecordings(data: PairingData, recordingIds: readonl
 
 /** Every visible recording of the person's own, with the workout the pairing rule says it is joined to it as if stored. */
 export function withWatchPairs<T extends ImportedActivity>(activities: readonly T[], data: PairingData, ownerId: string): T[] {
-  const pairs = watchRecordingPairs(data, ownerId)
-  return activities.map((activity) => {
+  const recordings = visibleOwnerActivities(activities, ownerId)
+  const pairs = watchRecordingPairs(data, ownerId, recordings)
+  return recordings.map((activity) => {
     const session = activity.apex_workout_session_id ? undefined : pairs.get(activity.id)
     return session ? { ...activity, apex_workout_session_id: session.id } : activity
   })
@@ -258,4 +277,24 @@ export function unsharedRecordingParts(recordings: readonly ImportedActivity[]):
     }
   }
   return parts
+}
+
+/** Use each recording's rate for just the time it adds. A source missing one measurement
+ * can't cover up that measurement from a second source. Round only when presenting totals. */
+export function recordingTotals(recordings: readonly ImportedActivity[]) {
+  const parts = unsharedRecordingParts(recordings)
+  function total(field: 'duration_min' | 'active_energy_kcal' | 'distance_km'): number | null {
+    const measured = recordings.filter((row) => {
+      const value = row[field]
+      return value != null && Number.isFinite(value) && value >= 0
+    })
+    if (!measured.length) return null
+    const shares = measured.length === recordings.length ? parts : unsharedRecordingParts(measured)
+    return measured.reduce((sum, row) => sum + row[field]! * (shares.get(row.id) ?? 1), 0)
+  }
+  return {
+    duration_min: total('duration_min') ?? 0,
+    active_energy_kcal: total('active_energy_kcal'),
+    distance_km: total('distance_km'),
+  }
 }

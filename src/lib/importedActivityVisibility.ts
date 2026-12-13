@@ -1,5 +1,5 @@
 import type { AppData, ImportedActivity } from './types.ts'
-import { watchRecordingPairs, type PairingData } from './wearableWorkoutLinking.ts'
+import { visibleOwnerActivities, watchRecordingPairs, type PairingData } from './wearableWorkoutLinking.ts'
 
 const APEX_BUNDLE_ID = 'ch.apexperformance.APEX'
 const APEX_MIRROR_WINDOW_MS = 5 * 60 * 1000
@@ -44,8 +44,7 @@ export function visibleImportedActivitiesForOwner(
     .filter(Number.isFinite)
     .sort((left, right) => left - right)
 
-  return data.imported_activities.filter((activity) => {
-    if (activity.user_id !== ownerID || activity.hidden_at != null) return false
+  return visibleOwnerActivities(data.imported_activities, ownerID).filter((activity) => {
     if (
       activity.apex_workout_session_id
       && ownedSessionIDs.has(activity.apex_workout_session_id)
@@ -67,8 +66,9 @@ export function signalBearingImportedActivitiesForOwner(
   data: ImportedActivityVisibilityData & PairingData,
 ): ImportedActivity[] {
   const ownerID = data.profile?.user_id ?? data.settings?.user_id ?? null
-  const paired = ownerID ? watchRecordingPairs(data, ownerID) : new Map()
-  return visibleImportedActivitiesForOwner(data).filter(
+  const visible = visibleImportedActivitiesForOwner(data)
+  const paired = ownerID ? watchRecordingPairs(data, ownerID, visible) : new Map()
+  return visible.filter(
     (activity) => activity.apex_workout_session_id == null && !paired.has(activity.id),
   )
 }

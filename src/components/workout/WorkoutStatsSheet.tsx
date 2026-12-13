@@ -19,7 +19,7 @@ import {
 } from '../../lib/exerciseLogging'
 import type { SetEntry } from '../../lib/workoutSession'
 import { ExerciseFactFields } from './ExerciseFactFields'
-import { WorkoutReceiptTiming } from './WorkoutReceiptTiming'
+import { WorkoutReceiptTiming, WorkoutWatchSummary } from './WorkoutReceiptTiming'
 import { progressForWorkoutLog, type ExerciseProgress } from '../../lib/progression'
 import { clientPolicyForAccount } from '../../lib/coachAccess'
 import { medalsRaisedBy } from '../../lib/skillMedals'
@@ -143,6 +143,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinish
       <div className="flex items-start justify-between gap-3"><div><p className="font-mono text-[9px] font-black tracking-[0.18em] uppercase" style={{ color: accent.deep }}>{copy.eyebrow}</p><h2 className="mt-1 font-display text-2xl font-black text-ink">{copy.title}</h2><p className="mt-1 max-w-xl text-xs leading-relaxed font-medium text-ink-soft">{copy.subtitle}</p></div><button type="button" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink/6 text-lg font-black text-ink-soft" aria-label={copy.close}>×</button></div>
       {newMedals.length > 0 && <NewMedalsCard medals={newMedals} />}
       {newRanks.map(row => <RankPromotion key={row.track.id} row={row} />)}
+      {open && receipt && <WorkoutWatchSummary session={receipt} />}
 
       {warmup ? <div className="mt-4"><Metric label={t(warmup.title)} value={`${Math.floor(warmup.seconds / 60)}:${String(warmup.seconds % 60).padStart(2, '0')}`} /></div>
         : summary && <><div className="mt-4 grid grid-cols-3 gap-2"><Metric label={copy.volume} value={summary.volumeUnknown ? '\u2014' : `${Math.round(summary.volumeKg).toLocaleString()} kg${summary.partialVolume ? '*' : ''}`} /><Metric label={copy.sets} value={String(summary.sets)} /><Metric label={copy.movements} value={String(summary.movements)} /></div>

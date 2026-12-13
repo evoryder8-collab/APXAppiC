@@ -145,23 +145,19 @@ enum FitnessBrainService {
                   ) else { return nil }
             return .init(id: session.id, startedAt: startedAt)
         }
-        let paired = WearableWorkoutLinking.pairs(
+        let visible = WearableWorkoutLinking.visibleActivities(
             sessions: data.workoutSessions, logs: data.workoutLogs, activities: data.importedActivities,
             exercises: data.exercises, ownerID: profile.userID, separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: profile.userID))
         // An Orbit run the Watch recorded as well is one workout, as Insights and the 90-day profile read it.
         let imports = TrainingProfile90.withoutRecordedRuns(
-            data.importedActivities.filter { $0.userID == profile.userID },
+            visible,
             standIns: TrainingProfile90.orbitStandIns(of: data.orbitRuns, ownerID: profile.userID)
         ).compactMap { activity -> FBImportedActivity? in
-            guard activity.userID == profile.userID,
-                  activity.isVisibleInAPEX,
-                  activity.apexWorkoutSessionID == nil,
+            guard activity.apexWorkoutSessionID == nil,
                   ExternalWorkoutImport.isAPEXMirror(
                     activity,
                     apexSessions: apexSessionIdentities
                   ) == false,
-                  // A recording the shared rule pairs with an app workout is that workout, not a second one.
-                  paired[activity.id] == nil,
                   let kind = HealthWorkoutCatalog.kind(of: activity).flatMap(FBImportKind.init(rawValue:))
             else { return nil }
             return FBImportedActivity(

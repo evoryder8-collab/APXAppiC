@@ -43,7 +43,7 @@ import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { WorkoutStatsSheet } from '../components/workout/WorkoutStatsSheet'
 import { GuidedMotion } from '../components/workout/GuidedMotion'
 import { externalWorkoutReceiptPresentation } from '../lib/completedWorkoutHistory'
-import { ExerciseFactFields, FactNumberInput, RirChoices } from '../components/workout/ExerciseFactFields'
+import { ExerciseFactFields, GuidedRirInput } from '../components/workout/ExerciseFactFields'
 import { catalogExerciseByName, displayExerciseName } from '../data/exerciseCatalog'
 import { isConditioningFocusT25, isFocusT25Name } from '../lib/focusT25'
 import { exerciseExecutionCue } from '../lib/exerciseGuidance'
@@ -605,12 +605,12 @@ export function Player() {
       }),
     })
 
-    let linkedWearable: ImportedActivity | null = null
+    let linkedWearables: ImportedActivity[] = []
     if (externalCompletionRequest?.kind === 'activity') {
       const selected = data.imported_activities.find((activity) => (
         activity.id === externalCompletionRequest.activityId
       ))
-      linkedWearable = selected ? explicitWearableLink(selected, session) : null
+      const linkedWearable = selected ? explicitWearableLink(selected, session) : null
       if (!linkedWearable) {
         savedRef.current = false
         toast('That wearable activity is no longer available. Choose it again.', 'error')
@@ -620,17 +620,17 @@ export function Player() {
         dispatch({ type: 'jump', idx: Math.max(0, blocks.length - 2) })
         return
       }
+      linkedWearables.push(linkedWearable)
     } else if (externalCompletionRequest == null) {
-      // The rule every screen reads: the recording that shares the most of this workout's time, of a kind its sets name.
-      linkedWearable = automaticWearableLinks({
+      linkedWearables = automaticWearableLinks({
         ...data,
         workout_sessions: [...data.workout_sessions.filter((saved) => saved.id !== session.id), session],
         workout_logs: [...data.workout_logs.filter((saved) => saved.session_id !== session.id), ...logs],
-      }, ownerId).find((activity) => activity.apex_workout_session_id === session.id) ?? null
+      }, ownerId).filter((activity) => activity.apex_workout_session_id === session.id)
     }
     upsert('workout_sessions', session)
     logs.forEach((log) => upsert('workout_logs', log))
-    if (linkedWearable) upsert('imported_activities', linkedWearable)
+    linkedWearables.forEach((activity) => upsert('imported_activities', activity))
 
     const completedFocusT25 = plan.exercises.some((exercise, index) =>
       isConditioningFocusT25(exercise.name) && state.results[index] && !state.results[index].skippedAll,
@@ -1183,7 +1183,7 @@ function BlockView(props: {
             {block.groupLabel ? `${block.groupLabel} · ` : ''}{t(e.name)} · {block.groupLabel ? `${t('Round')} ` : ''}{block.setNo}/{block.totalSets}
             {block.side ? ` · ${t(block.side === 'left' ? 'Left side' : 'Right side')}` : ''}
           </p>
-          <GuidedMotion block={block} elapsed={props.elapsed} />
+          <GuidedMotion block={block} elapsed={props.elapsed} paused={props.paused} />
           {timed != null ? (
             <RestRing accent={accent} remaining={Math.max(0, timed - props.elapsed)} total={timed} label={t('Remaining')} />
           ) : (
@@ -1220,7 +1220,7 @@ function BlockView(props: {
         )}
         <h2 className="mt-1 font-display text-2xl leading-tight font-bold text-ink">{t(e.name)}</h2>
         {e.tempo_note && <p className="mt-1 text-xs font-semibold text-ink-soft">{e.tempo_note}</p>}
-        <GuidedMotion block={block} elapsed={props.elapsed} />
+        <GuidedMotion block={block} elapsed={props.elapsed} paused={props.paused} />
         <div className="my-5">
           <motion.p
             key={rep}
@@ -1571,10 +1571,9 @@ function RestSetCapture({
         {captureReps && <div><div className="mb-1 flex items-center justify-between"><span className="font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{t('Actual reps')}</span><span className="font-mono text-[8px] font-bold text-ink-faint">{t('Target')} {targetReps}</span></div><div className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-1.5"><button type="button" onClick={() => updateReps((Number(repDraft) || 0) - 1)} className="grid h-10 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink">−</button><input inputMode="numeric" type="number" min="0" value={repDraft} onChange={(event) => { setRepDraft(event.target.value); const parsed = Number(event.target.value); if (Number.isFinite(parsed)) onRepsChange(Math.max(0, Math.round(parsed))) }} onBlur={() => updateReps(Number(repDraft))} className="w-full rounded-xl border border-cyan-200/70 bg-white/90 px-2 py-2 text-center font-mono text-xl font-black text-ink outline-none focus:ring-2 focus:ring-cyan-300" /><button type="button" onClick={() => updateReps((Number(repDraft) || 0) + 1)} className="grid h-10 place-items-center rounded-xl font-mono text-lg font-black text-white" style={{ background: accent.gradient }}>+</button></div></div>}
         {(captureWeight || captureRir) && <div className={`grid items-end gap-2 ${captureWeight && captureRir ? 'grid-cols-[minmax(0,1fr)_4rem]' : ''}`}>
           {captureWeight && <div><span className="mb-1 block font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{t('Weight used')}</span><div className="grid grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-1.5"><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) - 2.5)} className="grid h-10 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink">−</button><label className="relative min-w-0"><span className="sr-only">{t('Weight used in kilograms')}</span><input inputMode="decimal" type="text" value={draft} onChange={(event) => { const next = event.target.value.replace(/[^\d.,]/g, ''); setDraft(next); const parsed = Number(next.replace(',', '.')); onWeightChange(next === '' || !Number.isFinite(parsed) ? null : parsed) }} onBlur={() => updateWeight(draft === '' ? null : Number(draft.replace(',', '.')))} placeholder="0" className="w-full min-w-0 rounded-xl border border-violet-200/70 bg-white/90 py-2 pr-7 pl-2 text-center font-mono text-xl font-black text-ink outline-none focus:ring-2 focus:ring-violet-300" /><span className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center font-mono text-[8px] font-black text-ink-faint">KG</span></label><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) + 2.5)} className="grid h-10 place-items-center rounded-xl font-mono text-lg font-black text-white" style={{ background: accent.gradient }}>+</button></div></div>}
-          {captureRir && <FactNumberInput label="RIR" ariaLabel={t('Reps in reserve')} value={rir} integer allowNegative={false} max={5} disabled={false} onChange={onRirChange} />}
+          {captureRir && <GuidedRirInput value={rir} onChange={onRirChange} />}
         </div>}
       </div>
-      {captureRir && <RirChoices value={rir} onChange={onRirChange} />}
     </div>
   )
 }
@@ -1663,6 +1662,7 @@ function LogCard(props: {
           <div key={i} className="rounded-2xl bg-white/55 p-2 text-left">
             <span className="mb-2 block font-mono text-[10px] font-black text-ink-soft">{t('Set')} {i + 1}</span>
             <ExerciseFactFields
+              guided
               descriptor={descriptor}
               value={set}
               onChange={(patch) => setSets((current) => current.map(

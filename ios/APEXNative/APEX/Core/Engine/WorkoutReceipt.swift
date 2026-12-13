@@ -15,18 +15,10 @@ enum WorkoutReceipt {
         let session: WorkoutSession
         let title: String
         let isQuickLog: Bool
-        let linkedWearable: ImportedActivity?
+        var linkedWearables: [ImportedActivity] = []
 
         var id: UUID { session.id }
-
-        func attachingWearable(_ activity: ImportedActivity?) -> HistoryItem {
-            HistoryItem(
-                session: session,
-                title: title,
-                isQuickLog: isQuickLog,
-                linkedWearable: activity
-            )
-        }
+        var linkedWearable: ImportedActivity? { linkedWearables.last }
     }
 
     struct Summary: Hashable, Sendable {
@@ -171,8 +163,7 @@ enum WorkoutReceipt {
                 return HistoryItem(
                     session: item,
                     title: quickTitle ?? PlayerTimeline.WarmupOnly(notes: item.notes)?.title ?? dayNames[item.programDayID] ?? "Completed workout",
-                    isQuickLog: quickTitle != nil,
-                    linkedWearable: nil
+                    isQuickLog: quickTitle != nil
                 )
             }
         guard let limit else { return history }
@@ -577,40 +568,28 @@ extension WorkoutReceipt {
         let apexItems: [FinishedHistoryItem]
         let externalItems: [FinishedHistoryItem]
         if let ownerID {
-            let visibleExternal = importedActivities
-                .filter {
-                    $0.userID == ownerID
-                        && $0.healthKitWorkoutID != nil
-                        && $0.isVisibleInAPEX
-                        && ExternalWorkoutImport.isAPEXMirror(
-                            $0,
-                            apexSessions: apexSessionIdentities
-                        ) == false
-                }
-            // A recording the shared rule pairs with a workout when read is that workout's, as a stored join is.
-            let paired = WearableWorkoutLinking.pairs(sessions: sessions, logs: logs, activities: importedActivities,
-                                                      exercises: exercises, ownerID: ownerID, separations: separations)
-            func linkedID(_ activity: ImportedActivity) -> UUID? { activity.apexWorkoutSessionID ?? paired[activity.id]?.id }
-            var linkedBySession: [UUID: ImportedActivity] = [:]
-            for activity in visibleExternal.sorted(by: {
-                ($0.startedAt ?? $0.endedAt ?? $0.date)
-                    > ($1.startedAt ?? $1.endedAt ?? $1.date)
-            }) {
-                if let sessionID = linkedID(activity),
-                   linkedBySession[sessionID] == nil {
-                    linkedBySession[sessionID] = activity
+            let visibleExternal = WearableWorkoutLinking.visibleActivities(
+                sessions: sessions, logs: logs, activities: importedActivities,
+                exercises: exercises, ownerID: ownerID, separations: separations
+            ).filter {
+                $0.healthKitWorkoutID != nil && !ExternalWorkoutImport.isAPEXMirror($0, apexSessions: apexSessionIdentities)
+            }
+            var linkedBySession: [UUID: [ImportedActivity]] = [:]
+            for activity in visibleExternal {
+                if let sessionID = activity.apexWorkoutSessionID {
+                    linkedBySession[sessionID, default: []].append(activity)
                 }
             }
-            apexItems = baseAPEXItems.map {
-                FinishedHistoryItem.apex(
-                    $0.attachingWearable(linkedBySession[$0.session.id])
-                )
+            apexItems = baseAPEXItems.map { base in
+                var item = base
+                item.linkedWearables = linkedBySession[base.id]?.sorted(by: WearableWorkoutLinking.earlier) ?? []
+                return .apex(item)
             }
             let visibleAPEXSessionIDs = Set(sessions.filter { $0.userID == ownerID && $0.completed }.map(\.id))
             externalItems = visibleExternal
                 .filter {
                     guard date == nil || $0.date == date else { return false }
-                    guard let linkedID = linkedID($0) else { return true }
+                    guard let linkedID = $0.apexWorkoutSessionID else { return true }
                     return visibleAPEXSessionIDs.contains(linkedID) == false
                 }
                 .map(FinishedHistoryItem.external)

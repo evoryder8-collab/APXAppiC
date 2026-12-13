@@ -1,7 +1,7 @@
 import { warmupReceipt } from './workoutTimingMetadata.ts'
 import { buildExerciseFamilies, finishedWorkouts, pushUpBodyweightWork, totalRecordedWork } from './strengthProgress.ts'
 import type { Exercise, ImportedActivity, Settings, WorkoutLog, WorkoutSession } from './types.ts'
-import { isAPEXWorkoutSourceBundle, unsharedRecordingParts, withWatchPairs } from './wearableWorkoutLinking.ts'
+import { isAPEXWorkoutSourceBundle, recordingTotals, withWatchPairs } from './wearableWorkoutLinking.ts'
 import { orbitStandIns, withoutRecordedRuns, type ProfileRun } from './trainingProfile.ts'
 
 export interface WorkoutInsightInput {
@@ -75,12 +75,6 @@ export function anniversaryYearsForWorkoutRange(
   return null
 }
 
-function isVisibleExternal(activity: ImportedActivity, ownerID: string): boolean {
-  return activity.user_id === ownerID
-    && !activity.hidden_at
-    && !isAPEXWorkoutSourceBundle(activity.source_bundle_id)
-}
-
 export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSummary {
   const from = input.from <= input.to ? input.from : input.to
   const to = input.from <= input.to ? input.to : input.from
@@ -91,7 +85,7 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
   // A recording the shared rule pairs with a workout is that workout's, as a stored join is.
   const paired = withWatchPairs(input.importedActivities, { workout_sessions: input.sessions, workout_logs: input.logs,
     exercises: input.exercises ?? [], imported_activities: input.importedActivities, settings: input.settings ?? null }, input.ownerID)
-  const allExternal = withoutRecordedRuns(paired.filter((activity) => isVisibleExternal(activity, input.ownerID)), standIns)
+  const allExternal = withoutRecordedRuns(paired.filter((activity) => !isAPEXWorkoutSourceBundle(activity.source_bundle_id)), standIns)
   const sessions = allOwnedSessions.filter((session) => inRange(session.date, from, to))
   const sessionIDs = new Set(sessions.map((session) => session.id))
   const attributedDate = (activity: ImportedActivity): string =>
@@ -108,11 +102,12 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     && !entry.skipped
   ))
 
-  const parts = unsharedRecordingParts(external)
-  const part = (activity: ImportedActivity): number => parts.get(activity.id) ?? 1
-  let durationMinutes = Math.round(external.reduce((total, activity) => (
-    total + (Number.isFinite(activity.duration_min) && activity.duration_min > 0 ? activity.duration_min * part(activity) : 0)
-  ), 0))
+  const totals = recordingTotals(external.map((activity) => {
+    // A stand-in is stored without a distance: its run has it.
+    const meters = standIns.get(activity.id)?.metrics.distance_m
+    return activity.distance_km == null && meters != null ? { ...activity, distance_km: meters / 1_000 } : activity
+  }))
+  let durationMinutes = Math.round(totals.duration_min)
   for (const session of sessions) {
     if (linkedSessionIDs.has(session.id)) continue
     const warmup = warmupReceipt(session.notes)
@@ -131,18 +126,6 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     if (loggedSeconds > 0) durationMinutes += Math.max(1, Math.round(loggedSeconds / 60))
   }
 
-  const energyFacts = external
-    .flatMap((activity) => {
-      const value = activity.active_energy_kcal
-      return value != null && Number.isFinite(value) && value >= 0 ? [value * part(activity)] : []
-    })
-  const externalDistanceFacts = external
-    .flatMap((activity) => {
-      // A stand-in is stored without a distance: its run has it.
-      const run = standIns.get(activity.id)?.metrics.distance_m
-      const value = activity.distance_km ?? (run == null ? null : run / 1_000)
-      return value != null && Number.isFinite(value) && value >= 0 ? [value * part(activity)] : []
-    })
   const loggedDistanceFacts = logs
     .filter((entry) => !linkedSessionIDs.has(entry.session_id))
     .map((entry) => entry.distance_meters)
@@ -170,15 +153,15 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     workouts: sessions.length + standaloneExternal.length,
     activeDays: activeDates.size,
     durationMinutes,
-    activeEnergyKcal: energyFacts.length > 0 ? energyFacts.reduce((total, value) => total + value, 0) : null,
+    activeEnergyKcal: totals.active_energy_kcal,
     sets: work.sets,
     reps: work.recordedReps ?? 0,
     volumeKg: work.liftedKg,
     partialVolume: work.liftedKg != null && work.missingVolume,
     countsBeyondTyped: work.repsBeyondTyped || work.volumeBeyondTyped,
     bodyweightWorkKg: pushUpBodyweightWork(history, (day) => input.bodyKg?.(day) ?? null).kg,
-    distanceKm: externalDistanceFacts.length + loggedDistanceFacts.length > 0
-      ? externalDistanceFacts.reduce((total, value) => total + value, 0)
+    distanceKm: totals.distance_km != null || loggedDistanceFacts.length > 0
+      ? (totals.distance_km ?? 0)
         + loggedDistanceFacts.reduce((total, value) => total + value, 0) / 1_000
       : null,
     anniversaryYears: anniversaryYearsForWorkoutRange(oldestEvidenceDate, from, to),

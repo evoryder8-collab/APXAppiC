@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 /// Motion sheets follow the starting pose of the movement. Paired photographs
@@ -197,6 +198,78 @@ enum GuidedArtwork {
     }
 }
 
+/// The film has its own ascent. Map the workout clock into the two travels,
+/// holding at full depth only when a pause was prescribed.
+struct FlyingLungePlayback {
+    static let url = Bundle.main.url(forResource: "flying_lunge", withExtension: "mp4", subdirectory: GuidedArtwork.directory)
+    let seconds: Double
+    let rate: Float
+
+    init(elapsed: Double, down: Double = 2, hold: Double = 0, up: Double = 1,
+         duration: Double = 3.4, target: Int? = nil) {
+        guard elapsed.isFinite, duration.isFinite, duration > 0, down > 0, up > 0, hold >= 0,
+              target.map({ elapsed < Double($0) * duration }) ?? true else {
+            seconds = 0
+            rate = 0
+            return
+        }
+        let t = max(0, elapsed).truncatingRemainder(dividingBy: duration)
+        if t < down {
+            seconds = 2 * t / down
+            rate = Float(2 / down)
+        } else if t < down + hold {
+            seconds = 2
+            rate = 0
+        } else if t < down + hold + up {
+            seconds = 2 + (t - down - hold) / up
+            rate = Float(1 / up)
+        } else {
+            seconds = min(3.39, 3 + (t - down - hold - up))
+            rate = 1
+        }
+    }
+}
+
+/// Run smoothly between player ticks. Seek on a pause, rep boundary or clock correction.
+struct FlyingLungeVideo: UIViewRepresentable {
+    let url: URL
+    let playback: FlyingLungePlayback
+    let speed: Float
+
+    final class Surface: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        let player = AVPlayer()
+    }
+
+    func makeUIView(context: Context) -> Surface {
+        let surface = Surface()
+        let player = surface.player
+        player.isMuted = true
+        player.preventsDisplaySleepDuringVideoPlayback = false
+        player.replaceCurrentItem(with: AVPlayerItem(url: url))
+        (surface.layer as? AVPlayerLayer)?.player = player
+        surface.isUserInteractionEnabled = false
+        return surface
+    }
+
+    func updateUIView(_ surface: Surface, context: Context) {
+        let player = surface.player
+        let rate = playback.rate * speed
+        let drift = abs(player.currentTime().seconds - playback.seconds)
+        if rate == 0 { player.pause() }
+        if drift > (rate == 0 ? 0.04 : 0.13) {
+            player.seek(to: CMTime(seconds: playback.seconds, preferredTimescale: 600),
+                        toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        if rate > 0 && player.rate != rate { player.playImmediately(atRate: rate) }
+    }
+
+    static func dismantleUIView(_ surface: Surface, coordinator: ()) {
+        surface.player.pause()
+        surface.player.replaceCurrentItem(with: nil)
+    }
+}
+
 struct GuidedArtworkView: View {
     let artwork: GuidedArtwork
     var exercise: Exercise?
@@ -216,7 +289,23 @@ struct GuidedArtworkView: View {
                                     reduceMotion: reduceMotion && frames == nil, hasMotion: frames != nil, side: side, strides: strides)
         }
         Group {
-            if let frames, let frame = loopFrame ?? cue?.frame {
+            if artwork.stem == "flying_lunge", let url = FlyingLungePlayback.url, let exercise,
+               !reduceMotion, (advancing || elapsed > 0), cue != nil || loopFrame != nil {
+                let playback = cue == nil ? FlyingLungePlayback(elapsed: elapsed)
+                    : FlyingLungePlayback(elapsed: elapsed, down: exercise.tempoDown, hold: exercise.tempoPause,
+                                         up: exercise.tempoUp, duration: PlayerTimeline.repDuration(exercise),
+                                         target: strides ?? PlayerTimeline.repTarget(exercise))
+                VStack(spacing: 0) {
+                    FlyingLungeVideo(url: url, playback: playback, speed: advancing ? 1 : 0)
+                        .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                        .clipShape(.rect(cornerRadius: 18))
+                    if loopFrame != nil {
+                        Text(language.text("Example pace"))
+                            .font(APEXFont.mono(11))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                    }
+                }
+            } else if let frames, let frame = loopFrame ?? cue?.frame {
                 VStack(spacing: 0) {
                     photo(frames[frame])
                     if loopFrame != nil {

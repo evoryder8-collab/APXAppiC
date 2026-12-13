@@ -141,9 +141,37 @@ export function RirChoices({ value, defaulted = false, disabled = false, onChang
   )
 }
 
+export function GuidedRirInput({ value, onChange, disabled = false, defaulted = false }: {
+  value: number | null
+  onChange: (value: number | null) => void
+  disabled?: boolean
+  defaulted?: boolean
+}) {
+  const { language } = useLanguage()
+  return (
+    <div className="group/rir relative min-w-0" onKeyDown={event => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        if (event.target instanceof HTMLElement) event.target.blur()
+      }
+    }}>
+      <FactNumberInput label="RIR" ariaLabel={translateInterfaceText('Reps in reserve', language)}
+        value={value} integer allowNegative={false} max={5} disabled={disabled} onChange={onChange} />
+      <div className="absolute right-0 bottom-full z-20 mb-1 hidden w-[min(17rem,72vw)] rounded-xl bg-white shadow-lg group-focus-within/rir:block"
+        onMouseDown={event => event.preventDefault()}>
+        <RirChoices value={value} defaulted={defaulted} disabled={disabled} onChange={next => {
+          onChange(next)
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+        }} />
+      </div>
+    </div>
+  )
+}
+
 export function ExerciseFactFields({
   descriptor,
   value,
+  guided = false,
   rirDefaulted,
   onChange,
   disabled = false,
@@ -151,6 +179,7 @@ export function ExerciseFactFields({
 }: {
   descriptor: ExerciseLoggingDescriptor
   value: SetEntry
+  guided?: boolean
   rirDefaulted?: boolean
   onChange: (patch: Partial<SetEntry>) => void
   disabled?: boolean
@@ -198,6 +227,10 @@ export function ExerciseFactFields({
       {editable.length > 0 && (
         <div className={`grid gap-2 ${editable.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
           {editable.map((field) => {
+            if (guided && field === 'rir') return (
+              <GuidedRirInput key={field} value={value.rir} defaulted={rirDefaulted} disabled={disabled}
+                onChange={rir => onChange({ rir })} />
+            )
             const fact = FACTS[field]
             return <FactNumberInput
               key={field}
@@ -221,7 +254,7 @@ export function ExerciseFactFields({
             : t('Negative load means supported; zero means bodyweight; positive means added load.')}
         </p>
       )}
-      {descriptor.fields.includes('rir') && (
+      {!guided && descriptor.fields.includes('rir') && (
         <RirChoices value={value.rir} defaulted={rirDefaulted} disabled={disabled} onChange={(rir) => onChange({ rir })} />
       )}
       {descriptor.fields.includes('completion') && (

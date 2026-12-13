@@ -1481,6 +1481,25 @@ final class APEXSmokeUITests: XCTestCase {
         capture("meal-composer-selection")
     }
 
+    func testDaylineReceiptShowsAllWatchSegmentsInsteadOfOnlyTheAppTimer() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-split-watch")
+        app.launch()
+        let nutrition = app.buttons["portal.nutrition"]
+        XCTAssertTrue(nutrition.waitForExistence(timeout: 6))
+        nutrition.tap()
+        let workout = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Workout completed")).firstMatch
+        guard scrollUntilVisible(workout, in: app, attempts: 21) else {
+            return XCTFail("Missing workout on Dayline")
+        }
+        workout.tap()
+        let summary = app.descendants(matching: .any)
+        XCTAssertTrue(summary.matching(NSPredicate(format: "label CONTAINS %@", "201 min")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(summary.matching(NSPredicate(format: "label CONTAINS %@", "514 kcal")).firstMatch.exists)
+        XCTAssertTrue(app.buttons["workout-edit-timing"].exists)
+        capture("split-watch-dayline")
+    }
+
     func testNutritionDaylineShowsTheCompletedWorkoutAndRecoveryContext() {
         let app = configuredApp()
         app.launch()
@@ -1795,9 +1814,43 @@ final class APEXSmokeUITests: XCTestCase {
 
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 2))
         capture("guided-water-break-artwork")
+        let next = app.buttons["workout-skip-rest"]
+        let finished = app.buttons["workout-already-finished"]
+        XCTAssertTrue(next.exists && finished.isHittable)
+        XCTAssertTrue(app.frame.contains(next.frame))
+        XCTAssertFalse(next.frame.intersects(finished.frame))
+        let hint = app.staticTexts["Complete the required facts or mark this set skipped."]
+        XCTAssertFalse(hint.exists)
+        let help = app.buttons["workout-set-help"]
+        XCTAssertTrue(scrollUntilVisible(help, in: app))
+        XCTAssertFalse(next.isEnabled)
+        capture("rest-controls-with-help-icon")
+        help.tap()
+        XCTAssertTrue(hint.waitForExistence(timeout: 3))
+        capture("rest-controls-help-open")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap()
+        XCTAssertTrue(hint.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(next.isEnabled)
+        let rir = app.textFields["exercise-fact-rir"]
+        let zero = app.buttons["exercise-fact-rir-option-0"]
+        XCTAssertFalse(zero.exists)
+        XCTAssertTrue(scrollUntilVisible(rir, in: app))
+        rir.tap()
+        XCTAssertTrue(zero.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+        XCTAssertNotEqual(rir.value as? String, "0")
+        capture("guided-rir-popup")
+        rir.typeText("3")
+        XCTAssertEqual(rir.value as? String, "3")
+        zero.tap()
+        XCTAssertTrue(zero.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(rir.value as? String, "0")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        capture("guided-rir-closed")
         let reps = app.textFields["exercise-fact-reps"]
         XCTAssertTrue(reps.waitForExistence(timeout: 2))
         reps.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
         reps.typeText("8")
         XCTAssertTrue(app.buttons["+30s"].exists)
         capture("workout-rest")
@@ -1808,7 +1861,7 @@ final class APEXSmokeUITests: XCTestCase {
 
     func testUnilateralPlayerRestBeginsAfterBothSides() {
         let app = configuredApp()
-        app.launchArguments.append("-fitr-ui-test-unilateral")
+        app.launchArguments += ["-fitr-ui-test-unilateral", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         app.launch()
 
         XCTAssertTrue(expandFitnessPlan(in: app))
@@ -1846,6 +1899,11 @@ final class APEXSmokeUITests: XCTestCase {
             "Both sides must be followed by the prescribed 120-second rest, allowing a few elapsed seconds."
         )
         capture("unilateral-full-rest-after-both-sides")
+        let next = app.buttons["workout-skip-rest"]
+        let finished = app.buttons["workout-already-finished"]
+        XCTAssertTrue(next.exists && finished.isHittable)
+        XCTAssertTrue(app.frame.contains(next.frame))
+        XCTAssertFalse(next.frame.intersects(finished.frame))
         // Leave the isolated session unfinished; this check must not save a workout.
     }
 
@@ -2336,7 +2394,11 @@ final class APEXSmokeUITests: XCTestCase {
         let flyingLunge = app.buttons["movement-picker-item-flying_lunge"]
         XCTAssertTrue(flyingLunge.waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["medals.demo.toggle"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.descendants(matching: .any)["flying-lunge-video"].waitForExistence(timeout: 4))
         capture("guided-receipt-flying-lunge-preview")
+        app.buttons["medals.demo.toggle"].tap()
+        capture("guided-receipt-flying-lunge-paused")
+        app.buttons["medals.demo.toggle"].tap()
         flyingLunge.tap()
 
         let addSet = app.buttons.matching(NSPredicate(format: "label == %@", "Add set: Flying Lunge")).firstMatch
@@ -2390,7 +2452,16 @@ final class APEXSmokeUITests: XCTestCase {
         tapClearOfDock(save)
         let skip = app.buttons["workout-completion-skip-0"]
         XCTAssertTrue(scrollUntilVisible(skip, in: app))
-        XCTAssertTrue(app.staticTexts["Complete the required facts or mark this set skipped."].exists)
+        let hint = app.staticTexts["Complete the required facts or mark this set skipped."]
+        XCTAssertFalse(hint.exists)
+        let help = app.buttons["workout-set-help"].firstMatch
+        XCTAssertTrue(scrollUntilVisible(help, in: app))
+        help.tap()
+        XCTAssertTrue(hint.waitForExistence(timeout: 3))
+        capture("guided-set-help")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap()
+        XCTAssertTrue(hint.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(scrollUntilVisible(skip, in: app))
         skip.tap()
         XCTAssertTrue(app.staticTexts["1 recorded · 8 total reps"].exists, "Skipping must not invent reps.")
         XCTAssertTrue(scrollUntilVisible(save, in: app))
@@ -2420,7 +2491,7 @@ final class APEXSmokeUITests: XCTestCase {
         done.tap()
     }
 
-    func testAlreadyFinishedPausesAndCompletesWithoutInventingSets() {
+    func testAlreadyFinishedPausesAndLabelsPlannedSetsOnTheReceipt() {
         let app = configuredApp()
         app.launch()
 
@@ -2457,7 +2528,8 @@ final class APEXSmokeUITests: XCTestCase {
 
         let done = app.buttons["workout-receipt-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 10), "external completion should open the normal receipt")
-        XCTAssertTrue(app.staticTexts["Stats at a glance"].exists)
+        XCTAssertTrue(app.staticTexts["WORKOUT RECEIPT"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["workout-planned-sets-added"].waitForExistence(timeout: 3))
         capture("workout-already-finished-receipt")
         done.tap()
     }

@@ -374,11 +374,11 @@ final class WorkoutInsightsTests: XCTestCase {
     }
 
     private func recording(_ owner: UUID, from start: Date, to end: Date, walk: Bool = false, energy: Double? = nil,
-                           hiddenAt: String? = nil, linkedTo sessionID: UUID? = nil) -> ImportedActivity {
+                           hiddenAt: String? = nil, linkedTo sessionID: UUID? = nil, healthID: UUID = UUID()) -> ImportedActivity {
         ImportedActivity(
             id: UUID(), userID: owner, date: start.apexDateKey, kind: walk ? "endurance" : "strength",
             activity: walk ? "Outdoor Walk" : "Traditional Strength Training",
-            durationMinutes: Int(end.timeIntervalSince(start) / 60), source: "Apple Watch", healthKitWorkoutID: UUID(),
+            durationMinutes: Int((end.timeIntervalSince(start) / 60).rounded()), source: "Apple Watch", healthKitWorkoutID: healthID,
             startedAt: start.ISO8601Format(), endedAt: end.ISO8601Format(),
             workoutNameKey: walk ? "health.workout.outdoor_walk" : "health.workout.traditional_strength_training",
             activeEnergyKcal: energy, sourceBundleIdentifier: "com.apple.health",
@@ -918,6 +918,90 @@ final class WorkoutInsightsTests: XCTestCase {
                                                   ownerID: ownerID, separations: [:])
         }
         XCTAssertEqual(paired.count, 300)
+    }
+
+    func testRestartedWatchShowsBothRecordingsAndCountsTheirEnergyButNotTheGap() throws {
+        let start = local(day: 3, hour: 13, minute: 55), end = local(day: 3, hour: 16)
+        let guided = session(date: start.apexDateKey, startedAt: start.ISO8601Format(), completedAt: end.ISO8601Format())
+        let logs = [log(sessionID: guided.id)]
+        let firstID = UUID(), hiddenID = UUID()
+        let first = recording(ownerID, from: start, to: local(day: 3, hour: 14, minute: 55),
+                              energy: 301.5, linkedTo: guided.id, healthID: firstID)
+        let restart = recording(ownerID, from: local(day: 3, hour: 15, minute: 20), to: end, energy: 180.5)
+        let stale = recording(ownerID, from: start, to: end, energy: 999, healthID: firstID)
+        let hidden = recording(ownerID, from: start, to: end, energy: 999, hiddenAt: end.ISO8601Format(), healthID: hiddenID)
+        let imports = [restart, hidden, stale, first, restart,
+                       recording(ownerID, from: start, to: end, energy: 999, healthID: hiddenID),
+                       recording(otherID, from: start, to: end, energy: 999, linkedTo: guided.id)]
+        var data = DashboardData.empty
+        data.workoutSessions = [guided]
+        data.workoutLogs = logs
+        data.importedActivities = [first]
+        let single = WearableWorkoutLinking.recordings(of: guided, in: data)
+        XCTAssertEqual(single, [first])
+        XCTAssertEqual(WearableWorkoutLinking.totals(of: single).activeEnergyKcal, 301.5)
+        data.importedActivities = imports
+        let history = WorkoutReceipt.finishedHistory(sessions: [guided], days: [], importedActivities: imports,
+                                                     logs: logs, date: guided.date, ownerID: ownerID, limit: nil)
+        XCTAssertEqual(history.map(\.id), [guided.id])
+        guard case let .apex(item) = try XCTUnwrap(history.first) else { return XCTFail("Missing guided receipt") }
+        XCTAssertEqual(item.linkedWearables.map(\.id), [first.id, restart.id])
+        XCTAssertEqual(item.linkedWearable?.id, restart.id)
+        XCTAssertEqual(item.linkedWearables, WearableWorkoutLinking.recordings(of: guided, in: data))
+        let totals = WearableWorkoutLinking.totals(of: item.linkedWearables)
+        XCTAssertEqual(totals.durationMinutes, 100)
+        XCTAssertEqual(totals.activeEnergyKcal, 482)
+        XCTAssertNil(totals.distanceKM)
+        let insights = WorkoutInsights.summarize(ownerID: ownerID, from: guided.date, to: guided.date,
+                                                 sessions: [guided], logs: logs, importedActivities: imports)
+        XCTAssertEqual(insights.workouts, 1)
+        XCTAssertEqual(insights.durationMinutes, totals.durationMinutes)
+        XCTAssertEqual(insights.activeEnergyKcal, totals.activeEnergyKcal)
+        let walk = recording(ownerID, from: local(day: 3, hour: 8), to: local(day: 3, hour: 9), walk: true, energy: 90)
+        let separate = WorkoutReceipt.finishedHistory(
+            sessions: [guided], days: [], importedActivities: imports + [walk], logs: logs,
+            separations: [try XCTUnwrap(restart.healthKitWorkoutID): [guided.id]],
+            date: guided.date, ownerID: ownerID, limit: nil)
+        XCTAssertEqual(Set(separate.map(\.id)), [guided.id, restart.id, walk.id])
+        guard case let .apex(kept) = try XCTUnwrap(separate.first(where: { $0.id == guided.id })) else {
+            return XCTFail("Missing guided receipt")
+        }
+        XCTAssertEqual(kept.linkedWearables, [first])
+    }
+
+    func testExplicitEarlierWatchSegmentsCountInFullEvenWhenTheGuidedClockStartedLate() throws {
+        func at(_ hour: Int, _ minute: Int, _ second: Int) -> Date {
+            local(day: 4, hour: hour, minute: minute).addingTimeInterval(Double(second))
+        }
+        let guided = session(date: at(15, 12, 20).apexDateKey, startedAt: at(15, 12, 20).ISO8601Format(),
+                             completedAt: at(15, 45, 39).ISO8601Format())
+        let logs = [log(sessionID: guided.id)]
+        let first = recording(ownerID, from: at(13, 55, 38), to: at(14, 53, 33), energy: 250)
+        let second = recording(ownerID, from: at(14, 53, 43), to: at(15, 12, 27), energy: 90)
+        let last = recording(ownerID, from: at(15, 20, 53), to: at(17, 24, 57), energy: 480)
+        let automatic = WearableWorkoutLinking.automaticLinks(sessions: [guided], logs: logs, activities: [last, second, first],
+                                                              exercises: [], ownerID: ownerID, separations: [:])
+        XCTAssertEqual(automatic.map(\.id), [last.id], "Seven seconds of overlap cannot claim a separate workout.")
+        let linked = try [second, first].map { try XCTUnwrap(WearableWorkoutLinking.explicitLink($0, to: guided)) }
+        let history = WorkoutReceipt.finishedHistory(sessions: [guided], days: [], importedActivities: automatic + linked,
+                                                     logs: logs, date: guided.date, ownerID: ownerID, limit: nil)
+        XCTAssertEqual(history.map(\.id), [guided.id])
+        guard case let .apex(item) = try XCTUnwrap(history.first) else { return XCTFail("Missing guided receipt") }
+        XCTAssertEqual(item.linkedWearables.map(\.id), [first.id, second.id, last.id])
+        let totals = WearableWorkoutLinking.totals(of: item.linkedWearables)
+        XCTAssertEqual(totals.durationMinutes, 58 + 19 + 124)
+        XCTAssertEqual(totals.activeEnergyKcal, 820)
+    }
+
+    func testOverlapWithAnUnmeasuredSegmentDoesNotHideTheAvailableCalories() {
+        let workout = UUID()
+        let empty = recording(ownerID, from: local(day: 3, hour: 14), to: local(day: 3, hour: 15), linkedTo: workout)
+        let measured = recording(ownerID, from: local(day: 3, hour: 14, minute: 10),
+                                 to: local(day: 3, hour: 14, minute: 55), energy: 248, linkedTo: workout)
+        XCTAssertNil(WearableWorkoutLinking.totals(of: [empty]).activeEnergyKcal)
+        let totals = WearableWorkoutLinking.totals(of: [measured, empty])
+        XCTAssertEqual(totals.durationMinutes, 60)
+        XCTAssertEqual(totals.activeEnergyKcal, 248)
     }
 
     func testTwoRecordingsOfOneWorkoutCountTheTimeTheyShareOnce() {

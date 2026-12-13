@@ -33,6 +33,7 @@ import type { WorkoutSession } from '../../lib/types'
 import { useLanguage } from '../../lib/i18n'
 import { ACCENTS } from '../../lib/theme'
 import { GlassCard } from '../ui'
+import { WorkoutWatchSummary } from '../workout/WorkoutReceiptTiming'
 
 export interface MealDaylineSlot {
   id: string
@@ -1016,9 +1017,10 @@ export function MealDayline({
         <AnimatePresence>
           {activeWorkout && (
             <motion.div initial={{ opacity: 0, y: 8, height: 0 }} animate={{ opacity: 1, y: 0, height: 'auto' }} exit={{ opacity: 0, y: 6, height: 0 }} className="relative mt-2 overflow-hidden rounded-2xl border border-emerald-200/15 bg-emerald-100/[.075]">
+              <div className="px-3"><WorkoutWatchSummary session={activeWorkout.session} /></div>
               <div className="flex items-end gap-2 p-3">
                 <label className="min-w-0 flex-1">
-                  <span className="block truncate text-[9px] font-black text-emerald-100">{copy.workoutFinished}</span>
+                  <span className="block text-[9px] font-black text-emerald-100">FITR MAX · {copy.workoutFinished}</span>
                   <input type="time" ref={workoutTimeInputRef} defaultValue={workoutTimeDraft} onInput={(event) => setWorkoutTimeDraft(event.currentTarget.value)} onChange={(event) => setWorkoutTimeDraft(event.currentTarget.value)} className="mt-1.5 w-full rounded-xl border border-white/10 bg-[#07151c]/80 px-3 py-2 font-mono text-sm font-black text-white outline-none focus:border-emerald-300/50" />
                 </label>
                 <button type="button" disabled={saving} onClick={() => void saveWorkoutTime()} className="min-h-10 shrink-0 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 px-3 text-[10px] font-black text-[#051019] disabled:opacity-50">{saving ? copy.saving : copy.save}</button>

@@ -4,7 +4,7 @@ import test from 'node:test'
 import { UI_TRANSLATIONS } from '../src/lib/translations.ts'
 import { EMPTY_DATA, type AppData, type ImportedActivity, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
 import { seedProfile } from '../src/data/seed.ts'
-import { finishedWorkoutHistoryForDate } from '../src/lib/completedWorkoutHistory.ts'
+import { externalWorkoutReceiptPresentation, finishedWorkoutHistoryForDate, linkedWearablesForDate } from '../src/lib/completedWorkoutHistory.ts'
 import { trainingProfile } from '../src/lib/trainingProfile.ts'
 import { workoutInsights } from '../src/lib/workoutInsights.ts'
 import {
@@ -62,6 +62,8 @@ function activity(id: string, overrides: Partial<ImportedActivity> = {}): Import
     kind: overrides.kind ?? 'strength',
     activity: overrides.activity ?? 'Traditional Strength Training',
     duration_min: overrides.duration_min ?? 60,
+    active_energy_kcal: overrides.active_energy_kcal,
+    distance_km: overrides.distance_km,
     source: overrides.source ?? 'Constantin’s Apple Watch',
     healthkit_workout_id: overrides.healthkit_workout_id ?? `hk-${id}`,
     started_at: overrides.started_at ?? '2026-08-29T09:55:00.000Z',
@@ -103,6 +105,128 @@ test('a workout recorded twice keeps both recordings, and a recording goes to th
   const across = activity('across', { started_at: '2026-08-29T10:05:00.000Z', ended_at: '2026-08-29T10:50:00.000Z' })
   // It shares 25 minutes with the first and 20 with the second.
   assert.deepEqual(automaticWearableLinks([early, late], [across], 'owner').map((row) => row.apex_workout_session_id), ['early'])
+})
+
+function splitWorkout(recordings: ImportedActivity[], separated: Record<string, string[]> = {}) {
+  const workout = session({ started_at: '2026-08-29T13:55:00Z', completed_at: '2026-08-29T15:50:00Z' })
+  const data = pairing([workout], recordings, undefined, separated)
+  const history = finishedWorkoutHistoryForDate(data, workout.date)
+  const item = history.find((row) => row.kind === 'apex')
+  assert.ok(item?.linkedWearable)
+  const insights = workoutInsights({ ownerID: 'owner', from: workout.date, to: workout.date, sessions: data.workout_sessions,
+    logs: data.workout_logs, importedActivities: data.imported_activities, settings: data.settings })
+  return { data, history, linked: item.linkedWearable, insights }
+}
+
+const beforeRestart = activity('before', { started_at: '2026-08-29T13:55:00Z', ended_at: '2026-08-29T15:20:00Z',
+  duration_min: 85, active_energy_kcal: 410.4 })
+const afterRestart = activity('after', { started_at: '2026-08-29T15:20:00Z', ended_at: '2026-08-29T15:50:00Z',
+  duration_min: 30, active_energy_kcal: 155.4 })
+
+test('a Watch restart at 15:20 in a 13:55–15:50 guided lift contributes both parts to one receipt and one daily total', () => {
+  for (const rows of [
+    [afterRestart, beforeRestart],
+    [{ ...beforeRestart, apex_workout_session_id: 'session' }, afterRestart],
+    [beforeRestart, afterRestart].map((row) => ({ ...row, apex_workout_session_id: 'session' })),
+  ]) {
+    const { data, history, linked, insights } = splitWorkout(rows)
+    assert.equal(history.length, 1)
+    assert.equal(linked.duration_min, 115)
+    assert.equal(linked.active_energy_kcal, 565.8)
+    assert.equal(linked.distance_km, null)
+    assert.equal(linked.started_at, beforeRestart.started_at)
+    assert.equal(linked.ended_at, afterRestart.ended_at)
+    assert.deepEqual(linked.recordings.map((row) => row.id), ['before', 'after'])
+    assert.equal(externalWorkoutReceiptPresentation(linked, 'en', 'UTC', (value) => value).energy, '566 kcal')
+    assert.equal(insights.workouts, 1)
+    assert.equal(insights.durationMinutes, 115)
+    assert.equal(insights.activeEnergyKcal, linked.active_energy_kcal)
+    assert.equal(trainingProfile(data, [], '2026-08-29').workouts, 1)
+    assert.deepEqual(signalBearingImportedActivitiesForOwner(data), [])
+    assert.equal(beforeRestart.duration_min, 85)
+  }
+})
+
+test('overlap, duplicates and gaps use only recorded time on both the receipt and daily totals', () => {
+  const overlap = activity('overlap', { started_at: '2026-08-29T15:10:00Z', ended_at: '2026-08-29T15:30:00Z',
+    duration_min: 20, active_energy_kcal: 100, distance_km: 1 })
+  const tail = activity('tail', { started_at: '2026-08-29T15:40:00Z', ended_at: '2026-08-29T15:50:00Z',
+    duration_min: 10, active_energy_kcal: null })
+  const { linked, insights } = splitWorkout([tail, overlap, { ...overlap, id: 'copy', healthkit_workout_id: 'copy-hk' }, beforeRestart])
+  assert.equal(linked.duration_min, 105)
+  assert.equal(linked.active_energy_kcal, 460.4)
+  assert.equal(linked.distance_km, 1, 'the earlier segment had no distance measurement')
+  assert.equal(insights.activeEnergyKcal, linked.active_energy_kcal)
+  assert.equal(insights.durationMinutes, linked.duration_min)
+  assert.equal(insights.distanceKm, linked.distance_km)
+})
+
+test('a stored or hidden Health workout never rejoins as a new segment through another local copy', () => {
+  const copy = { ...afterRestart, id: 'local-copy', healthkit_workout_id: 'HK-AFTER' }
+  for (const existing of [
+    { ...afterRestart, apex_workout_session_id: 'another-workout' },
+    { ...afterRestart, hidden_at: '2026-08-29T16:00:00Z' },
+  ]) {
+    const { data, linked, insights } = splitWorkout([copy, beforeRestart, existing])
+    assert.deepEqual(storedJoins(data, 'owner').map((row) => row.id), ['before'])
+    assert.equal(linked.active_energy_kcal, beforeRestart.active_energy_kcal)
+    assert.equal(insights.activeEnergyKcal, existing.hidden_at ? 410.4 : 565.8)
+    assert.deepEqual(signalBearingImportedActivitiesForOwner(data), [])
+  }
+})
+
+test('separating one of several stored Watch segments keeps its siblings linked and leaves daily energy intact', () => {
+  const rows = [beforeRestart, afterRestart].map((row) => ({ ...row, apex_workout_session_id: 'session' }))
+  const { data, linked } = splitWorkout(rows)
+  const separated = separateWatchRecordings(data, [linked.recordings[1].id], 'session', 'owner')
+  assert.ok(separated)
+  assert.deepEqual(separated.unlinked.map((row) => row.id), ['after'])
+  const apart = splitWorkout([rows[0], ...separated.unlinked], separated.addons.separated_watch_recordings as Record<string, string[]>)
+  assert.equal(apart.linked.active_energy_kcal, 410.4)
+  assert.equal(apart.insights.activeEnergyKcal, 565.8)
+  assert.deepEqual(apart.history.map((item) => item.id).sort(), ['after', 'session'])
+})
+
+test('a missing calorie measurement cannot mask valid energy from a second overlapping source', () => {
+  const missing = { ...beforeRestart, id: 'a', healthkit_workout_id: 'hk-a', active_energy_kcal: null }
+  const { linked, insights } = splitWorkout([missing, beforeRestart])
+  assert.equal(linked.active_energy_kcal, 410.4)
+  assert.equal(insights.activeEnergyKcal, 410.4)
+  assert.equal(linked.duration_min, 85)
+  assert.equal(splitWorkout([missing]).linked.active_energy_kcal, null)
+})
+
+test('the dayline and stats sheet show the full Watch receipt while the app timestamps stay editable', () => {
+  const short = session({ started_at: '2026-08-29T15:12:00Z', completed_at: '2026-08-29T15:45:00Z' })
+  const rows = [beforeRestart, afterRestart].map((row) => ({ ...row, apex_workout_session_id: short.id }))
+  const data = pairing([short], rows)
+  const watch = linkedWearablesForDate(data, short.date).get(short.id)
+  assert.ok(watch)
+  const receipt = externalWorkoutReceiptPresentation(watch, 'en', 'UTC', (value) => value)
+  assert.equal(receipt.duration, '115 min')
+  assert.equal(receipt.energy, '566 kcal')
+  assert.equal(data.workout_sessions[0].started_at, '2026-08-29T15:12:00Z')
+  assert.equal(data.workout_sessions[0].completed_at, '2026-08-29T15:45:00Z')
+  assert.equal(linkedWearablesForDate(data, '2026-08-30').size, 0)
+  assert.equal(linkedWearablesForDate(pairing([short], []), short.date).size, 0)
+  for (const path of ['workout/WorkoutStatsSheet', 'food/MealDayline']) {
+    const source = readFileSync(new URL(`../src/components/${path}.tsx`, import.meta.url), 'utf8')
+    assert.match(source, /<WorkoutWatchSummary session=/)
+  }
+})
+
+test('a split receipt excludes separate, foreign, hidden, mirrored and short non-strength recordings', () => {
+  const walk = activity('walk', { ...afterRestart, kind: 'endurance', activity: 'Walking',
+    workout_name_key: 'health.workout.outdoor_walk', healthkit_workout_id: 'hk-walk' })
+  const { data, linked, history, insights } = splitWorkout([beforeRestart, afterRestart, walk,
+    { ...beforeRestart, id: 'foreign', user_id: 'different', hidden_at: '2026-08-29T16:00:00Z' },
+    activity('hidden', { hidden_at: '2026-08-29T16:00:00Z', started_at: beforeRestart.started_at, ended_at: afterRestart.ended_at }),
+    activity('mirror', { source_bundle_id: 'ch.apexperformance.APEX.watchkitapp', started_at: beforeRestart.started_at, ended_at: afterRestart.ended_at }),
+  ], { 'hk-after': ['session'] })
+  assert.deepEqual(storedJoins(data, 'owner').map((row) => row.id), ['before'])
+  assert.equal(linked.active_energy_kcal, beforeRestart.active_energy_kcal)
+  assert.deepEqual(history.filter((row) => row.kind === 'external').map((row) => row.id).sort(), ['after', 'walk'])
+  assert.equal(insights.workouts, 3)
 })
 
 test('a recording joins a workout whose sets name its kind, or the only one it shares its time with, and never one it was separated from', () => {
@@ -245,6 +369,9 @@ test('manual choices are external, owner/day scoped, unlinked, and newest first'
   assert.deepEqual(wearableCandidatesForDay(rows, 'owner', '2026-08-29').map((row) => row.id), ['newer', 'older'])
   assert.equal(explicitWearableLink(rows[1], session())?.apex_workout_session_id, 'session')
   assert.equal(explicitWearableLink(rows[3], session()), null)
+  for (const row of [rows[2], rows[3]]) {
+    assert.equal(explicitWearableLink({ ...row, apex_workout_session_id: 'session' }, session()), null)
+  }
 })
 
 // iPhone testARecordingSharingEqualTimeWithTwoWorkoutsJoinsTheShorterThenTheEarlierThenTheSmallerID

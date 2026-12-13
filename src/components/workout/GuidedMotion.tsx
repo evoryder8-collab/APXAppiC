@@ -1,7 +1,8 @@
 import { useEffect, useState, useRef, type ReactElement } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { previewPhotoID } from '../../lib/guidedPreviewPhoto'
-import { guidedFrame, showsExamplePace } from '../../lib/guidedMotion'
+import { flyingLungePlayback, guidedFrame, showsExamplePace } from '../../lib/guidedMotion'
+import flyingLungeClip from '../../../ios/APEXNative/APEX/Resources/GuidedArtwork/flying_lunge.mp4?url'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import type { Block } from '../../lib/playerTimeline'
 import { ExercisePreviewPhoto } from './ExercisePreviewPhoto'
@@ -22,7 +23,32 @@ export function challengePose(id: string): string {
 
 const motionPreference = typeof window === 'undefined' ? null : window.matchMedia('(prefers-reduced-motion: reduce)')
 
-export function GuidedMotion({ block, elapsed }: { block: Extract<Block, { kind: 'set' }>; elapsed: number }) {
+function FlyingLungeVideo({ running, rate, seconds, fallback, name }: {
+  running: boolean; rate: number; seconds?: number; fallback: ReactElement; name: string
+}) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const video = ref.current
+    if (!video) return
+    const play = running && rate > 0
+    if (!play) video.pause()
+    if (seconds != null && Math.abs(video.currentTime - seconds) > (play ? 0.13 : 0.04)) {
+      video.currentTime = seconds
+    }
+    if (play) {
+      video.playbackRate = Math.min(4, Math.max(0.25, rate))
+      if (video.paused) void video.play().catch(error => {
+        if (error.name !== 'AbortError') setFailed(true)
+      })
+    }
+  }, [running, seconds, rate])
+  if (failed) return fallback
+  return <video ref={ref} muted playsInline loop disablePictureInPicture aria-label={name} src={flyingLungeClip}
+    onError={() => setFailed(true)} className="mx-auto mt-3 aspect-[4/3] h-[clamp(100px,23svh,240px)] max-w-full rounded-2xl object-contain" />
+}
+
+export function GuidedMotion({ block, elapsed, paused }: { block: Extract<Block, { kind: 'set' }>; elapsed: number; paused: boolean }) {
   const [reduced, setReduced] = useState(() => motionPreference?.matches ?? false)
   useEffect(() => {
     const sync = () => setReduced(motionPreference?.matches ?? false)
@@ -36,7 +62,13 @@ export function GuidedMotion({ block, elapsed }: { block: Extract<Block, { kind:
   const frame = id && src ? guidedFrame(id, block, reduced ? 0 : elapsed) : null
   const still = <ExercisePreviewPhoto exercise={block.exercise} className="mx-auto mt-3 h-[clamp(100px,23svh,240px)] max-w-full" />
   const caption = id && showsExamplePace(id, block) ? translateInterfaceText('Example pace', language) : null
-  return frame == null ? still : <Pose key={src} src={src} frame={frame} still={still} caption={caption} />
+  const pose = frame == null ? still : <Pose key={src} src={src} frame={frame} still={still} caption={caption} />
+  if (id !== 'flying_lunge' || reduced || frame == null) return pose
+  const playback = caption ? { rate: 1, seconds: elapsed % 3.4 } : flyingLungePlayback(block, elapsed)
+  return <>
+    <FlyingLungeVideo {...playback} running={!paused} name={block.exercise.name} fallback={pose} />
+    {caption && <p className="text-center text-xs text-ink-soft">{caption}</p>}
+  </>
 }
 
 function Pose({ src, frame, still, caption }: { src: string; frame: number; still: ReactElement; caption: string | null }) {
@@ -89,7 +121,9 @@ export function ChallengeDemo({ id, name }: { id: string; name: string }) {
   return (
     <div className="overflow-hidden rounded-[26px] bg-gradient-to-br from-[#f5f7ff] to-[#cfc9f2]">
       <div className="px-3 pb-3 drop-shadow-lg" role="img" aria-label={name}>
-        {animated ? <Pose src={src} frame={frame} still={still} caption={null} /> : still}
+        {animated && id === 'flying_lunge'
+          ? <FlyingLungeVideo running={running} rate={slow ? 0.5 : 1} name={name} fallback={still} />
+          : animated ? <Pose src={src} frame={frame} still={still} caption={null} /> : still}
       </div>
       {animated && <div className="flex items-center gap-2 bg-[#251d3d] p-1.5 font-bold">
         <button type="button" aria-label={running ? t('Pause') : t('Play demo')} onClick={() => setPlay(!running)}

@@ -1727,6 +1727,34 @@ private enum WorkoutPlayerPhase: String, Codable {
     case complete
 }
 
+private struct WorkoutSetHelp: View {
+    let message: String
+    @State private var showingHelp = false
+
+    var body: some View {
+        Button {
+            showingHelp = true
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.title3)
+                .foregroundStyle(APEXColor.violet)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(message)
+        .accessibilityIdentifier("workout-set-help")
+        .popover(isPresented: $showingHelp) {
+            Text(message)
+                .font(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding()
+                .frame(idealWidth: 270, maxWidth: 300, alignment: .leading)
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
 struct WorkoutPlayerView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -1979,9 +2007,46 @@ struct WorkoutPlayerView: View {
         !session.isDeveloperSandbox && (room.map { $0.state.sound && !roomMuted } ?? (session.data.settings?.ticksOn ?? true))
     }
 
+    private var showsFinishAction: Bool {
+        room == nil && !exercises.isEmpty && phase != .complete && completedSession == nil && !keyboardUp
+    }
+
+    private var finishAction: some View {
+        Button {
+            openAlreadyFinished()
+        } label: {
+            Label(language.shortText("Already finished?"), systemImage: "checkmark.circle")
+                .font(APEXFont.body(11, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 13)
+                .frame(minHeight: 44)
+                .background(accent.gradient, in: Capsule())
+                .shadow(color: accent.opacity(0.24), radius: 10, y: 5)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(language.text("Already finished?"))
+        .accessibilityHint(language.text("Pause this follow-along and finish with an external wearable activity."))
+        .accessibilityIdentifier("workout-already-finished")
+    }
+
+    private var playerActions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                if phase == .rest { restActions }
+                Spacer(minLength: 0)
+                finishAction
+            }
+            VStack(spacing: 8) {
+                if phase == .rest { restActions }
+                finishAction
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 8)
+    }
+
     var body: some View {
-        ZStack {
-            APEXBackground()
+        VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 16) {
                     playerHeader
@@ -1997,32 +2062,12 @@ struct WorkoutPlayerView: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 8)
-                .padding(.bottom, phase == .complete ? 30 : 86)
+                .padding(.bottom, phase == .complete ? 30 : 12)
             }
             .scrollDismissesKeyboard(.interactively)
+            if showsFinishAction { playerActions }
         }
-        .overlay(alignment: .bottomTrailing) {
-            // Hidden while typing: riding up with the keyboard it covered the set's fields.
-            if room == nil && !exercises.isEmpty && phase != .complete && completedSession == nil && !keyboardUp {
-                Button {
-                    openAlreadyFinished()
-                } label: {
-                    Label(language.shortText("Already finished?"), systemImage: "checkmark.circle")
-                        .font(APEXFont.body(11, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 13)
-                        .frame(minHeight: 42)
-                        .background(accent.gradient, in: Capsule())
-                        .shadow(color: accent.opacity(0.24), radius: 10, y: 5)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(language.text("Already finished?"))
-                .accessibilityHint(language.text("Pause this follow-along and finish with an external wearable activity."))
-                .accessibilityIdentifier("workout-already-finished")
-                .padding(.trailing, 18)
-                .padding(.bottom, 18)
-            }
-        }
+        .background { APEXBackground() }
         .interactiveDismissDisabled()
         .onReceive(timer) { _ in tick() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
@@ -2784,6 +2829,41 @@ struct WorkoutPlayerView: View {
         .accessibilityIdentifier("workout-phase-side-switch")
     }
 
+    private var restActions: some View {
+        HStack(spacing: 12) {
+            if room != nil {
+                Button(language.text(paused ? "Resume" : "Pause")) { press(paused ? .resume : .pause) {} }
+                    .buttonStyle(.bordered)
+            }
+            Button(language.text("+30s")) {
+                press(.addTime(30)) {
+                    timerRemaining += 30
+                    timerTotal += 30
+                }
+            }
+            .buttonStyle(.bordered)
+            Button(language.text(room == nil ? "Continue" : "Next set")) { press(.advance) { advanceAfterRest() } }
+                .buttonStyle(.borderedProminent)
+                .tint(accent)
+                .disabled(room == nil && !lastSetResolved)
+                .accessibilityIdentifier("workout-skip-rest")
+        }
+    }
+
+    private var setHelp: some View {
+        WorkoutSetHelp(message: language.text("Complete the required facts or mark this set skipped."))
+    }
+
+    private var skipSetActions: some View {
+        HStack(spacing: 8) {
+            Button(language.text("Mark set skipped")) { resolveLastSetAsSkipped() }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("workout-mark-set-skipped")
+            Spacer(minLength: 0)
+            if !lastSetResolved { setHelp }
+        }
+    }
+
     private var restCard: some View {
         GlassCard(radius: 34, padding: 22) {
             VStack(spacing: 18) {
@@ -2846,18 +2926,9 @@ struct WorkoutPlayerView: View {
                                 movementNamed: last.exerciseName,
                                 movementID: last.movementID
                             ),
-                            values: guidedFactValues($setInputs, last)
+                            values: guidedFactValues($setInputs, last), guided: true
                         )
-                        if !lastSetResolved {
-                            Text(language.text("Complete the required facts or mark this set skipped."))
-                                .font(APEXFont.body(10, weight: .semibold))
-                                .foregroundStyle(.orange)
-                            Button(language.text("Mark set skipped")) {
-                                resolveLastSetAsSkipped()
-                            }
-                            .buttonStyle(.bordered)
-                            .accessibilityIdentifier("workout-mark-set-skipped")
-                        }
+                        if !lastSetResolved { skipSetActions }
                     }
                     .padding(16)
                     .background(.white.opacity(0.54), in: RoundedRectangle(cornerRadius: 23, style: .continuous))
@@ -2873,26 +2944,7 @@ struct WorkoutPlayerView: View {
                         .accessibilityIdentifier("workout-rest-next")
                 }
 
-                if canPress {
-                    HStack(spacing: 12) {
-                        if room != nil {
-                            Button(language.text(paused ? "Resume" : "Pause")) { press(paused ? .resume : .pause) {} }
-                                .buttonStyle(.bordered)
-                        }
-                        Button(language.text("+30s")) {
-                            press(.addTime(30)) {
-                                timerRemaining += 30
-                                timerTotal += 30
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                        Button(language.text(room == nil ? "Continue" : "Next set")) { press(.advance) { advanceAfterRest() } }
-                            .buttonStyle(.borderedProminent)
-                            .tint(accent)
-                            .disabled(room == nil && !lastSetResolved)
-                            .accessibilityIdentifier("workout-skip-rest")
-                    }
-                }
+                if canPress && !showsFinishAction { restActions }
             }
             .frame(maxWidth: .infinity)
         }
@@ -2925,18 +2977,9 @@ struct WorkoutPlayerView: View {
                                 movementNamed: last.exerciseName,
                                 movementID: last.movementID
                             ),
-                            values: guidedFactValues($setInputs, last)
+                            values: guidedFactValues($setInputs, last), guided: true
                         )
-                        if !lastSetResolved {
-                            Text(language.text("Complete the required facts or mark this set skipped."))
-                                .font(APEXFont.body(10, weight: .semibold))
-                                .foregroundStyle(.orange)
-                        }
-                        Button(language.text("Mark set skipped")) {
-                            resolveLastSetAsSkipped()
-                        }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("workout-mark-set-skipped")
+                        skipSetActions
                     }
                     Button(language.text("Finish review")) {
                         guard lastSetResolved else { return }
@@ -3005,14 +3048,15 @@ struct WorkoutPlayerView: View {
                 if !reviewedCompletionRows.contains(index) {
                     let input = completionReviewInputs[index]
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(language.format("%@ · %@ %d", language.text(input.exerciseName), language.text("Set"), input.setNumber))
-                            .font(APEXFont.body(15, weight: .bold))
-                        Text(language.text("Complete the required facts or mark this set skipped."))
-                            .font(APEXFont.body(12))
-                            .foregroundStyle(APEXColor.secondaryInk)
+                        HStack {
+                            Text(language.format("%@ · %@ %d", language.text(input.exerciseName), language.text("Set"), input.setNumber))
+                                .font(APEXFont.body(15, weight: .bold))
+                            Spacer(minLength: 0)
+                            setHelp
+                        }
                         ExerciseFactFieldsView(
                             descriptor: ExerciseLogging.descriptor(movementNamed: input.exerciseName, movementID: input.movementID),
-                            values: guidedFactValues($completionReviewInputs, input)
+                            values: guidedFactValues($completionReviewInputs, input), guided: true
                         )
                         HStack {
                             Button(language.text("Mark set skipped")) { commitCompletionReview(index, skipped: true) }

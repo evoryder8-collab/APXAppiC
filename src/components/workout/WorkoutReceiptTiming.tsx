@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { WorkoutSession } from '../../lib/types'
+import { externalWorkoutReceiptPresentation, linkedWearablesForDate, recordingTimeSpan } from '../../lib/completedWorkoutHistory'
 import { useStore } from '../../store/AppStore'
 import { useLanguage, translateInterfaceText } from '../../lib/i18n'
 import { timeZoneFromSettings } from '../../lib/mealTiming'
@@ -8,6 +9,24 @@ import {
   shiftWorkoutTimingDraftDate, stageWorkoutTimingEdit, workoutLocalDateTime,
   workoutTimingDraft, WorkoutTimingValidationError,
 } from '../../lib/workoutTiming'
+
+export function WorkoutWatchSummary({ session }: { session: WorkoutSession }) {
+  const { data } = useStore()
+  const { language } = useLanguage()
+  const watch = useMemo(() => linkedWearablesForDate(data, session.date).get(session.id), [data, session.date, session.id])
+  if (!watch) return null
+  const t = (text: string): string => translateInterfaceText(text, language)
+  const zone = timeZoneFromSettings(data.settings)
+  const receipt = externalWorkoutReceiptPresentation(watch, language, zone, t)
+  const spans = watch.recordings.map((row) => recordingTimeSpan(row, language, zone)).filter(Boolean)
+  return (
+    <section className="mt-3 rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sky-950" data-watch-summary>
+      <h3 className="text-xs font-bold text-sky-800">{t('Time from your Watch')}</h3>
+      <p className="mt-1 font-display text-lg font-black">{[receipt.duration, receipt.energy, receipt.distance].filter(Boolean).join(' · ')}</p>
+      <p className="mt-1 font-mono text-[11px] leading-relaxed">{spans.join(' · ') || receipt.moment}</p>
+    </section>
+  )
+}
 
 export function WorkoutReceiptTiming({ session }: { session: WorkoutSession }) {
   const { data, commitOwnerBoundMutation, toast } = useStore()
@@ -45,7 +64,7 @@ export function WorkoutReceiptTiming({ session }: { session: WorkoutSession }) {
   return (
     <section className="mt-4 rounded-2xl border border-violet-100 bg-violet-50/60 p-3.5" data-testid="workout-receipt-timing">
       <div className="flex items-start justify-between gap-3">
-        <h3 className="min-w-0 text-sm font-bold leading-snug text-ink">{t('Workout date and time')}</h3>
+        <h3 className="min-w-0 text-sm font-bold leading-snug text-ink">FITR MAX · {t('Workout date and time')}</h3>
         {!editing && <button type="button" onClick={() => { setDraft(workoutTimingDraft(session, timeZone)); setError(null); setEditing(true) }}
           className="min-h-10 shrink-0 rounded-xl bg-white px-3 py-2 text-xs font-bold text-violet-700">{t('Edit')}</button>}
       </div>

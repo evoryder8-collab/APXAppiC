@@ -6508,9 +6508,8 @@ final class AppSession {
                                             repUnit: input.repUnit ?? exercises.first { $0.id == input.exerciseID }?.repUnit,
                                             previous: oldLog)
         }
-        var linkedWearable = data.importedActivities.first {
-            $0.userID == ownerID && $0.apexWorkoutSessionID == workout.id
-        }
+        // Stored joins are already in the snapshot. Queue every newly matched segment together.
+        var linkedWearables: [ImportedActivity] = []
         if case let .activity(activityID) = wearableLinkRequest {
             guard let selected = data.importedActivities.first(where: {
                       $0.id == activityID && $0.userID == ownerID
@@ -6518,7 +6517,7 @@ final class AppSession {
                   let linked = WearableWorkoutLinking.explicitLink(selected, to: workout) else {
                 return nil
             }
-            linkedWearable = linked
+            linkedWearables = [linked]
         }
 
         var candidate = data
@@ -6527,17 +6526,17 @@ final class AppSession {
         candidate.workoutLogs.removeAll { $0.userID == ownerID && $0.sessionID == workout.id }
         candidate.workoutLogs.append(contentsOf: logs)
         if wearableLinkRequest == .automatic {
-            linkedWearable = WearableWorkoutLinking.automaticLinks(
+            linkedWearables = WearableWorkoutLinking.automaticLinks(
                 sessions: candidate.workoutSessions,
                 logs: candidate.workoutLogs,
                 activities: candidate.importedActivities,
                 exercises: candidate.exercises,
                 ownerID: ownerID,
                 separations: WearableWorkoutLinking.separations(in: candidate.settings, ownerID: ownerID)
-            ).first { $0.apexWorkoutSessionID == workout.id } ?? linkedWearable
+            ).filter { $0.apexWorkoutSessionID == workout.id }
         }
-        if let linkedWearable {
-            candidate.importedActivities.removeAll { $0.id == linkedWearable.id }
+        for linkedWearable in linkedWearables {
+            candidate.importedActivities.removeAll { $0.userID == ownerID && $0.id == linkedWearable.id }
             candidate.importedActivities.append(linkedWearable)
         }
 
@@ -6584,8 +6583,8 @@ final class AppSession {
             current.workoutSessions.append(workout)
             current.workoutLogs.removeAll { $0.userID == ownerID && $0.sessionID == workout.id }
             current.workoutLogs.append(contentsOf: logs)
-            if let linkedWearable {
-                current.importedActivities.removeAll { $0.id == linkedWearable.id }
+            for linkedWearable in linkedWearables {
+                current.importedActivities.removeAll { $0.userID == ownerID && $0.id == linkedWearable.id }
                 current.importedActivities.append(linkedWearable)
             }
             if let linkedActivity {
@@ -6662,7 +6661,7 @@ final class AppSession {
                     )
                 )
             }
-            if let linkedWearable {
+            for linkedWearable in linkedWearables {
                 dependents.append(
                     try completionOperation(
                         linkedWearable,
@@ -8520,6 +8519,34 @@ final class AppSession {
             guard accountOperationIsCurrent(operation) else { return }
             alertMessage = error.localizedDescription
         }
+    }
+
+    /// The athlete confirmed a recording outside the guided timer, e.g. after a restart.
+    @discardableResult
+    func attachWatchRecording(_ recordingID: UUID, to sessionID: UUID,
+                              operation: AccountOperationLease) async throws -> Bool {
+        try requireCurrentAccountOperation(operation)
+        let ownerID = operation.ownerID
+        guard let workout = data.workoutSessions.first(where: {
+            $0.id == sessionID && $0.userID == ownerID && $0.completed
+        }), let selected = WearableWorkoutLinking.receiptRecordings(of: workout, in: data)
+            .available.first(where: { $0.id == recordingID }),
+            let linked = WearableWorkoutLinking.explicitLink(selected, to: workout) else { return false }
+
+        let queued = !isDeveloperSandbox && !APEXRuntimeEnvironment.usesLocalUITestFixture()
+        if queued {
+            let write = try OfflineOperation.upsert(linked, table: "imported_activities",
+                                                    onConflict: "user_id,healthkit_workout_id")
+            try await offlineStore.enqueue(parent: write, dependents: [], for: ownerID)
+            try requireCurrentAccountOperation(operation)
+        }
+        guard let index = data.importedActivities.firstIndex(where: {
+            $0.id == selected.id && $0.userID == ownerID && $0.apexWorkoutSessionID == nil && $0.isVisibleInAPEX
+        }) else { return false }
+        data.importedActivities[index] = data.importedActivities[index].linkingToAPEXSession(sessionID)
+        recomputeBrain()
+        if queued { startWorkoutSync(operation) }
+        return true
     }
 
     /// The person said these Watch recordings are not this workout. The pairs are kept in the account's settings,

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { EXERCISE_CATALOG } from '../src/data/exerciseCatalog.ts'
-import { guidedFrame, illustrativeRepSeconds, showsExamplePace } from '../src/lib/guidedMotion.ts'
+import { flyingLungePlayback, guidedFrame, illustrativeRepSeconds, showsExamplePace } from '../src/lib/guidedMotion.ts'
 import { previewPhotoID } from '../src/lib/guidedPreviewPhoto.ts'
 import { timedSeconds, usesAutomaticCadence } from '../src/lib/playerTimeline.ts'
 import loopSeconds from '../ios/APEXNative/APEX/Resources/GuidedArtwork/loop-seconds.json' with { type: 'json' }
@@ -13,6 +13,16 @@ const block = {
   exercise: { rep_unit: 'reps', tempo_down_s: 3, tempo_up_s: 1, tempo_pause_s: 1 },
   repDuration: 5.4, targetReps: 2,
 } as Parameters<typeof guidedFrame>[1]
+
+test('Flying Lunge plays forward through a custom descent, a bottom hold, the real ascent and reset', () => {
+  const play = (t: number) => flyingLungePlayback(block!, t)
+  assert.deepEqual(play(1.5), { seconds: 1, rate: 2 / 3 })
+  assert.deepEqual(play(3.5), { seconds: 2, rate: 0 })
+  assert.deepEqual(play(4.5), { seconds: 2.5, rate: 1 })
+  assert.deepEqual(play(5.25), { seconds: 3.25, rate: 1 })
+  assert.deepEqual(play(5.4), { seconds: 0, rate: 2 / 3 })
+  assert.deepEqual(play(10.8), { seconds: 0, rate: 0 })
+})
 
 test('motion follows both travel directions, the prescribed pause, reset and set finish', () => {
   const frame = (id: string, t: number) => guidedFrame(id, block, t)

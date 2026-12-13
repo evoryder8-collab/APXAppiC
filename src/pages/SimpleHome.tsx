@@ -45,6 +45,7 @@ import { DailyTrainingSessionPreview } from '../components/workout/DailyTraining
 import { WeightTrend } from '../components/WeightTrend'
 import { FloatingActiveDate } from '../components/FloatingActiveDate'
 import { WorkoutStatsSheet } from '../components/workout/WorkoutStatsSheet'
+import { externalWorkoutReceiptPresentation, linkedWearablesForDate } from '../lib/completedWorkoutHistory'
 import { mealBlockIdempotencyKey, mealBlockIdFromIdempotencyKey, mealBlockLabel, mealMomentIdFromIdempotencyKey, mealSlotForBlock, mealSlotForClock, normalizeMealBlockSettings, rescheduleMealBlock, resolveMealBlockStatuses, type MealBlockIdentity, type MealBlockKind } from '../lib/mealBlocks'
 import { manualSessionsForDate } from '../lib/manualWorkout'
 import { clockToMinute, daylineDateTimeToIso, normalizeMealDaylineDensity, normalizeMealTimelineSnap, timeZoneFromSettings, zonedClock, zonedDateTimeToIso } from '../lib/mealTiming'
@@ -335,6 +336,8 @@ export function SimpleHome() {
     .filter((session) => session.user_id === profile?.user_id && session.date === selectedDate && session.completed)
     .sort((left, right) => (right.completed_at ?? right.started_at ?? '').localeCompare(left.completed_at ?? left.started_at ?? '')),
   [data.workout_sessions, profile?.user_id, selectedDate])
+  const trainingWearables = useMemo(() => quickPanel === 'training' ? linkedWearablesForDate(data, selectedDate) : null,
+    [data, quickPanel, selectedDate])
   const dailyTrainingSessions = useMemo(() => {
     const ownerId = profile?.user_id
     const resumableModes = new Map<string, boolean>()
@@ -1435,7 +1438,9 @@ export function SimpleHome() {
                         const workingSets = sessionLogs.filter((log) => !log.skipped && !isFocusT25Name(log.exercise_name)).length
                         const movements = new Set(sessionLogs.map((log) => log.exercise_name)).size
                         const programDay = data.program_days.find((day) => day.id === session.program_day_id)
-                        const durationMinutes = session.started_at && session.completed_at
+                        const linked = trainingWearables?.get(session.id)
+                        const watch = linked && externalWorkoutReceiptPresentation(linked, language, mealTimeZone, t)
+                        const durationMinutes = !watch && session.started_at && session.completed_at
                           ? Math.max(1, Math.round((Date.parse(session.completed_at) - Date.parse(session.started_at)) / 60_000))
                           : null
                         const completedTime = session.completed_at ? zonedClock(session.completed_at, mealTimeZone).time : null
@@ -1447,7 +1452,7 @@ export function SimpleHome() {
                               <div className="min-w-0 flex-1">
                                 <p className="truncate font-display text-sm font-black text-ink">{t(programDay?.name ?? 'Completed workout')}</p>
                                 <p className="mt-0.5 font-mono text-[8px] font-bold text-ink-faint">
-                                  {[completedTime, durationMinutes ? `${durationMinutes} min` : null, `${workingSets} ${t('working sets')}`, `${movements} ${t(movements === 1 ? 'movement' : 'movements')}`].filter(Boolean).join(' · ')}
+                                  {[watch ? `${t('Watch')} · ${watch.duration}` : completedTime, watch?.energy, durationMinutes ? `${durationMinutes} min` : null, `${workingSets} ${t('working sets')}`, `${movements} ${t(movements === 1 ? 'movement' : 'movements')}`].filter(Boolean).join(' · ')}
                                 </p>
                               </div>
                               {completedTime && (

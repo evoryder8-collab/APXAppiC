@@ -46,12 +46,6 @@ struct WorkoutReceiptSheet: View {
 
     private var timeZone: TimeZone { session.settingsTimeZone }
 
-    /// The Watch recording whose start and finish are this workout's, when the workout has no time of its own.
-    private var watchRecording: ImportedActivity? {
-        guard let receipt = ownedReceipt, WearableWorkoutLinking.ownTime(of: receipt) == nil else { return nil }
-        return WearableWorkoutLinking.recording(of: receipt, in: session.data)
-    }
-
     private var logs: [WorkoutLog] {
         WorkoutLogOrder.performedOrder(session.data, sessionID: sessionID)
     }
@@ -93,6 +87,9 @@ struct WorkoutReceiptSheet: View {
                     RankPromotion(row: rank)
                 }
                 if let receipt = ownedReceipt {
+                    let watch = WearableWorkoutLinking.receiptRecordings(of: receipt, in: session.data)
+                    ReceiptWatchSummary(workoutID: receipt.id, recordings: watch.linked,
+                                        available: watch.available, editable: true)
                     Button {
                         timingSaved = false
                         showTimingEditor = true
@@ -104,9 +101,13 @@ struct WorkoutReceiptSheet: View {
                                     .font(APEXFont.body(14, weight: .bold))
                                 Text(WorkoutReceipt.externalDateText(receipt.date, locale: language.language.locale, timeZone: timeZone))
                                     .font(APEXFont.body(12))
-                                if PlayerTimeline.WarmupOnly(notes: receipt.notes) == nil {
+                                if !watch.linked.isEmpty {
+                                    if let span = WearableWorkoutLinking.ownTime(of: receipt) {
+                                        Text(["FITR MAX", language.timeSpan(span, timeZone: timeZone)].joined(separator: " · "))
+                                            .font(APEXFont.body(12, weight: .semibold))
+                                    }
+                                } else if PlayerTimeline.WarmupOnly(notes: receipt.notes) == nil {
                                     let minutes = WorkoutInsights.validDurationMinutes(startedAt: receipt.startedAt, completedAt: receipt.completedAt)
-                                        ?? watchRecording.map(\.durationMinutes)
                                     Text("\(language.text("Duration")): \(minutes.map { language.format("%d min", $0) } ?? language.text("Not recorded"))")
                                         .font(APEXFont.body(12, weight: .semibold))
                                         .accessibilityIdentifier("workout-receipt-duration")
@@ -122,9 +123,6 @@ struct WorkoutReceiptSheet: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("workout-edit-timing")
-                }
-                if let receipt = ownedReceipt, let recording = watchRecording {
-                    watchTime(recording, of: receipt)
                 }
                 if timingSaved {
                     Label(language.text("Workout date and time saved."), systemImage: "checkmark.circle.fill")
@@ -199,44 +197,6 @@ struct WorkoutReceiptSheet: View {
                 }
             }
         }
-    }
-
-    /// Where this workout's time comes from, and one tap to say the recording is another workout.
-    private func watchTime(_ recording: ImportedActivity, of receipt: WorkoutSession) -> some View {
-        GlassCard(radius: 18, padding: 14) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "applewatch")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(APEXColor.cyan.gradient)
-                    .shadow(color: APEXColor.cyan.opacity(0.45), radius: 8)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(language.text("Time from your Watch"))
-                        .font(APEXFont.body(12, weight: .bold))
-                        .foregroundStyle(APEXColor.cyan)
-                    Text(language.workoutName(of: recording))
-                        .font(APEXFont.display(16))
-                        .foregroundStyle(APEXColor.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let span = language.timeSpan(of: recording, timeZone: timeZone) {
-                        Text(span)
-                            .font(APEXFont.mono(10, weight: .semibold))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                            .lineLimit(1)
-                    }
-                    Button(language.text("Not this workout")) {
-                        guard let operation = session.accountOperationLease() else { return }
-                        Task { try? await session.separateWatchRecordings([recording.id], from: receipt.id, operation: operation) }
-                    }
-                    .font(APEXFont.body(12, weight: .bold))
-                    .foregroundStyle(APEXColor.violet)
-                    .padding(.top, 4)
-                    .accessibilityIdentifier("workout-receipt-not-this-workout")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("workout-receipt-watch-time")
     }
 
     private var header: some View {
@@ -825,12 +785,161 @@ extension LanguageState {
     func timeSpan(of recording: ImportedActivity, timeZone: TimeZone) -> String? {
         guard let start = ExternalWorkoutImport.parseTimestamp(recording.startedAt),
               let end = ExternalWorkoutImport.parseTimestamp(recording.endedAt), end > start else { return nil }
+        return timeSpan(DateInterval(start: start, end: end), timeZone: timeZone)
+    }
+
+    func timeSpan(_ interval: DateInterval, timeZone: TimeZone) -> String {
         let formatter = DateIntervalFormatter()
         formatter.locale = language.locale
         formatter.timeZone = timeZone
         formatter.dateStyle = .none
         formatter.timeStyle = .short
-        return formatter.string(from: start, to: end)
+        return formatter.string(from: interval.start, to: interval.end)
+    }
+}
+
+/// Both the Dayline receipt and Finished Workouts read this same Watch summary.
+/// Keep the saved FITR MAX interval in the timing editor, separate from recorded minutes.
+private struct ReceiptWatchSummary: View {
+    @Environment(AppSession.self) private var session
+    @State private var language = LanguageState.shared
+    @State private var saving = false
+    @State private var failed = false
+    let workoutID: UUID
+    let recordings: [ImportedActivity]
+    var available: [ImportedActivity] = []
+    var editable = false
+
+    var body: some View {
+        if !recordings.isEmpty || !available.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                if let first = recordings.first {
+                    summary
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("linked-wearable-evidence-\(first.id.uuidString.lowercased())")
+                }
+                if editable && !available.isEmpty {
+                    Menu {
+                        ForEach(available, id: \.id) { item in
+                            Button([language.workoutName(of: item), details(item), item.source].joined(separator: " · ")) {
+                                change(item, attach: true)
+                            }
+                        }
+                    } label: {
+                        Label(language.text("FROM YOUR WATCH"), systemImage: "plus.circle.fill")
+                            .font(APEXFont.body(13, weight: .bold))
+                            .foregroundStyle(APEXColor.violet)
+                            .frame(minHeight: 40)
+                    }
+                    .accessibilityIdentifier("workout-receipt-add-watch")
+                }
+                if failed {
+                    Text(language.text("Could not save the workout time. Try again."))
+                        .font(APEXFont.body(12, weight: .bold))
+                        .foregroundStyle(APEXColor.amberDeep)
+                }
+            }
+            .disabled(saving)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(APEXColor.cyan.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).stroke(APEXColor.cyan.opacity(0.18)) }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("workout-receipt-watch-time")
+        }
+    }
+
+    private var summary: some View {
+        let totals = WearableWorkoutLinking.totals(of: recordings)
+        return VStack(alignment: .leading, spacing: 8) {
+            Label(language.text("FROM YOUR WATCH"), systemImage: "applewatch")
+                .font(APEXFont.mono(10, weight: .bold))
+                .foregroundStyle(APEXColor.cyan)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { metrics(totals) }
+                VStack(alignment: .leading, spacing: 8) { metrics(totals) }
+            }
+            ForEach(recordings, id: \.id) { item in
+                Divider()
+                HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(language.workoutName(of: item))
+                            .font(APEXFont.body(13, weight: .bold))
+                        Text(details(item))
+                            .font(APEXFont.mono(11, weight: .semibold))
+                        Text(item.source)
+                            .font(APEXFont.body(11))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    if editable {
+                        Spacer(minLength: 0)
+                        Menu {
+                            Button(language.text("Not this workout")) { change(item, attach: false) }
+                                .accessibilityIdentifier("workout-receipt-not-this-workout")
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                                .foregroundStyle(APEXColor.violet)
+                                .frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel(language.text("Not this workout") + " · " + details(item))
+                    }
+                }
+            }
+            Text(language.text("Device metrics are read-only and are not added to HealthKit energy twice."))
+                .font(APEXFont.body(10, weight: .semibold))
+                .foregroundStyle(APEXColor.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(APEXColor.ink)
+    }
+
+    @ViewBuilder
+    private func metrics(_ totals: WearableWorkoutLinking.Totals) -> some View {
+        metric("Duration", language.format("%d min", totals.durationMinutes))
+            .accessibilityIdentifier("workout-receipt-duration")
+        if let energy = totals.activeEnergyKcal {
+            metric("Active energy", language.format("%d kcal", Int(energy.rounded())))
+        }
+        if let distance = totals.distanceKM {
+            metric("Distance", language.format("%.2f km", distance))
+        }
+    }
+
+    private func metric(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(language.text(title)).font(APEXFont.body(11, weight: .semibold))
+                .foregroundStyle(APEXColor.secondaryInk)
+            Text(value).font(APEXFont.display(20))
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+
+    private func details(_ item: ImportedActivity) -> String {
+        [language.timeSpan(of: item, timeZone: session.settingsTimeZone),
+         language.format("%d min", item.durationMinutes),
+         item.activeEnergyKcal.map { language.format("%d kcal", Int($0.rounded())) }]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func change(_ item: ImportedActivity, attach: Bool) {
+        guard !saving, let operation = session.accountOperationLease() else { return }
+        saving = true
+        failed = false
+        Task {
+            defer { saving = false }
+            do {
+                if attach {
+                    let saved = try await session.attachWatchRecording(item.id, to: workoutID, operation: operation)
+                    failed = !saved
+                } else {
+                    try await session.separateWatchRecordings([item.id], from: workoutID, operation: operation)
+                }
+            } catch {
+                failed = session.accountOperationIsCurrent(operation)
+            }
+        }
     }
 }
 
@@ -992,7 +1101,7 @@ struct CompletedWorkoutHistoryCards: View {
         let logs = WorkoutLogOrder.performedOrder(session.data, sessionID: item.id)
         let summary = WorkoutReceipt.summarize(logs, exercises: session.data.exercises)
         // A workout without its own time shows when its Watch recording says it was done.
-        let watchTime = WearableWorkoutLinking.ownTime(of: item.session) == nil
+        let watchTime = item.linkedWearables.count == 1 && WearableWorkoutLinking.ownTime(of: item.session) == nil
             ? item.linkedWearable.flatMap { language.timeSpan(of: $0, timeZone: session.settingsTimeZone) } : nil
         let time = watchTime ?? item.session.completedAt.flatMap { Self.timeText($0, timeZone: session.settingsTimeZone) }
         let currentRevealOffset = revealOffset(for: item.id)
@@ -1112,8 +1221,8 @@ struct CompletedWorkoutHistoryCards: View {
                         .accessibilityIdentifier("completed-workout-moved-note")
                 }
 
-                if let linkedWearable = item.linkedWearable {
-                    linkedWearableEvidence(linkedWearable)
+                if !item.linkedWearables.isEmpty {
+                    ReceiptWatchSummary(workoutID: item.id, recordings: item.linkedWearables)
                         .padding(.horizontal, 15)
                         .padding(.top, 10)
                 }
@@ -1191,56 +1300,6 @@ struct CompletedWorkoutHistoryCards: View {
                     finishReveal(id: item.id, translation: value.translation, expanded: isExpanded)
                 }
         )
-    }
-
-    private func linkedWearableEvidence(_ item: ImportedActivity) -> some View {
-        let title = language.workoutName(of: item)
-        let moment = WorkoutReceipt.externalDateText(
-            item.startedAt ?? item.date,
-            locale: language.language.locale,
-            timeZone: session.settingsTimeZone
-        )
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(language.text("Linked wearable effort"))
-                .font(APEXFont.mono(8, weight: .bold))
-                .tracking(1.0)
-                .foregroundStyle(APEXColor.cyan)
-            Text(title)
-                .font(APEXFont.display(15))
-                .foregroundStyle(APEXColor.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Text([
-                moment,
-                language.format("%d min", item.durationMinutes),
-                item.source,
-            ].filter { $0.isEmpty == false }.joined(separator: " · "))
-                .font(APEXFont.mono(8, weight: .semibold))
-                .foregroundStyle(APEXColor.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-            if item.activeEnergyKcal != nil || item.distanceKM != nil {
-                HStack(spacing: 8) {
-                    if let energy = item.activeEnergyKcal {
-                        historyMetric("Active energy", value: language.format("%d kcal", Int(energy.rounded())))
-                    }
-                    if let distance = item.distanceKM {
-                        historyMetric("Distance", value: language.format("%.2f km", distance))
-                    }
-                }
-            }
-            Text(language.text("Device metrics are read-only and are not added to HealthKit energy twice."))
-                .font(APEXFont.body(10, weight: .semibold))
-                .foregroundStyle(APEXColor.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(APEXColor.cyan.opacity(0.09), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(APEXColor.cyan.opacity(0.18), lineWidth: 1)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("linked-wearable-evidence-\(item.id.uuidString.lowercased())")
     }
 
     private func externalHistoryCard(_ item: ImportedActivity) -> some View {

@@ -9,6 +9,24 @@ import HealthKit
 @testable import APEX
 
 final class WorkoutReceiptTests: XCTestCase {
+    func testFlyingLungeMovieFollowsTheRepClockThroughHoldAndReset() throws {
+        let url = try XCTUnwrap(FlyingLungePlayback.url)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        for t in [0.0, 1.3, 2, 2.5, 3, 3.25] {
+            XCTAssertEqual(FlyingLungePlayback(elapsed: t).seconds, t, accuracy: 0.001)
+        }
+        func custom(_ t: Double) -> FlyingLungePlayback {
+            .init(elapsed: t, down: 4, hold: 1, up: 2, duration: 7.4, target: 2)
+        }
+        XCTAssertEqual(custom(2).rate, 0.5)
+        XCTAssertEqual(custom(4.5).seconds, 2)
+        XCTAssertEqual(custom(4.5).rate, 0)
+        XCTAssertEqual(custom(6).seconds, 2.5)
+        XCTAssertEqual(custom(6).rate, 0.5)
+        XCTAssertEqual(custom(7.4).seconds, 0)
+        XCTAssertEqual(custom(14.9).rate, 0)
+    }
+
     @MainActor
     func testWorkoutCompletionDefaultsOnlyEligibleRowsForTheCurrentOwnerAndKeepsEffortOnRetry() async throws {
         let app = AppSession(developerSandboxRole: .coach)
@@ -595,6 +613,64 @@ final class WorkoutReceiptTests: XCTestCase {
         let cached = try await fixture.store.loadDashboard(for: fixture.owner)
         XCTAssertNil(cached?.workoutLogs.first?.rir)
         XCTAssertEqual(cached?.workoutLogs.first?.reps, 8)
+    }
+
+    @MainActor
+    func testReceiptAttachesEarlierRestartsWithoutChangingSavedTimesOrCreditingAnotherWorkout() async throws {
+        let fixture = try await queuedReceipt()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let app = fixture.app
+        let receipt = workout(id: fixture.receipt.id, userID: fixture.owner,
+                              dayID: fixture.receipt.programDayID, completedAt: "2026-08-26T08:33:19Z")
+        app.data.workoutSessions = [receipt]
+        func part(_ start: String, _ end: String, _ minutes: Int, _ energy: Double, _ link: UUID? = nil) -> ImportedActivity {
+            ImportedActivity(id: UUID(), userID: fixture.owner, date: receipt.date, kind: "strength",
+                             activity: "Traditional Strength Training", durationMinutes: minutes,
+                             source: "Apple Watch", healthKitWorkoutID: UUID(),
+                             startedAt: receipt.date + "T" + start + "Z", endedAt: receipt.date + "T" + end + "Z",
+                             activeEnergyKcal: energy, sourceBundleIdentifier: "com.apple.health",
+                             apexWorkoutSessionID: link)
+        }
+        let first = part("06:43:18", "07:41:13", 58, 152.791)
+        let second = part("07:41:23", "08:00:07", 19, 45.714)
+        let last = part("08:08:33", "10:12:37", 124, 315.448, receipt.id)
+        let another = part("05:00:00", "05:20:00", 20, 90, UUID())
+        app.data.importedActivities = [last, another, second, first]
+
+        func attach(_ activity: ImportedActivity) async throws -> Bool {
+            try await app.attachWatchRecording(activity.id, to: receipt.id, operation: fixture.operation)
+        }
+        XCTAssertEqual(WearableWorkoutLinking.receiptRecordings(of: receipt, in: app.data).available.map(\.id),
+                       [first.id, second.id])
+        for activity in [first, second] {
+            let saved = try await attach(activity)
+            XCTAssertTrue(saved)
+        }
+        for activity in [another, second] {
+            let saved = try await attach(activity)
+            XCTAssertFalse(saved)
+        }
+
+        let opened = WearableWorkoutLinking.recordings(of: receipt, in: app.data)
+        XCTAssertEqual(opened.map(\.id), [first.id, second.id, last.id])
+        let history = WorkoutReceipt.finishedHistory(sessions: [receipt], days: [],
+            importedActivities: app.data.importedActivities, date: nil, ownerID: fixture.owner, limit: nil)
+        let entry = history.compactMap { row -> WorkoutReceipt.HistoryItem? in
+            if case let .apex(item) = row { return item }
+            return nil
+        }.first
+        XCTAssertEqual(entry?.linkedWearables, opened)
+        let total = WearableWorkoutLinking.totals(of: opened)
+        XCTAssertEqual(total.durationMinutes, 201)
+        XCTAssertEqual(total.activeEnergyKcal?.rounded(), 514)
+        XCTAssertEqual(app.data.workoutSessions.first?.startedAt, receipt.startedAt)
+        XCTAssertEqual(app.data.workoutSessions.first?.completedAt, receipt.completedAt)
+        XCTAssertEqual(opened.map(\.startedAt), [first.startedAt, second.startedAt, last.startedAt])
+
+        try await app.separateWatchRecordings([second.id], from: receipt.id, operation: fixture.operation)
+        let after = WearableWorkoutLinking.receiptRecordings(of: receipt, in: app.data)
+        XCTAssertEqual(after.linked.map(\.id), [first.id, last.id])
+        XCTAssertTrue(after.available.isEmpty)
     }
 
     @MainActor

@@ -94,9 +94,12 @@ struct TrainingProfile90: Sendable {
                                                 uniquingKeysWith: { first, _ in first })
 
     static func summarize(ownerID: UUID, data: DashboardData, from start: String? = nil, through to: String) -> Self {
+        let visible = WearableWorkoutLinking.visibleActivities(
+            sessions: data.workoutSessions, logs: data.workoutLogs, activities: data.importedActivities, exercises: data.exercises,
+            ownerID: ownerID, separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: ownerID))
         // A newer account's rolling profile starts at its first evidence, so rates are not diluted by days before it existed.
         var evidence: [String] = data.workoutSessions.filter { $0.userID == ownerID && $0.completed }.map(\.date)
-        evidence += data.importedActivities.filter { $0.userID == ownerID && $0.hiddenAt == nil }.map(\.date)
+        evidence += visible.map(\.date)
         evidence += data.orbitRuns.filter { $0.userID == ownerID && $0.status == "completed" }.map(\.localDate)
         if let joined = data.joinDay(of: ownerID) { evidence.append(joined) }
         let firstEvidence = evidence.filter { FBDate.validDate($0) != nil && $0 <= to }.min()
@@ -136,25 +139,14 @@ struct TrainingProfile90: Sendable {
             }
         }
 
-        let ownedImports = data.importedActivities.filter { $0.userID == ownerID }
-        let hidden = Set(ownedImports.filter { $0.hiddenAt != nil }.map { $0.healthKitWorkoutID ?? $0.id })
-        let visible = ownedImports.filter { !ExternalWorkoutImport.isAPEXBundleIdentifier($0.sourceBundleIdentifier ?? "") }
-            .sorted { $0.apexWorkoutSessionID != nil && $1.apexWorkoutSessionID == nil }
-        var importedIDs = Set<UUID>()
         var importedRuns: [String: [Date]] = [:]
-        // A recording the shared rule pairs with an app workout is that workout, whichever day the workout is filed under.
-        let paired = WearableWorkoutLinking.pairs(
-            sessions: data.workoutSessions, logs: data.workoutLogs, activities: ownedImports, exercises: data.exercises,
-            ownerID: ownerID,
-            separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: ownerID))
         let orbitRuns = data.orbitRuns.filter { $0.userID == ownerID && $0.status == "completed" }
         let standIns = orbitStandIns(of: orbitRuns, ownerID: ownerID)
-        for row in visible {
+        for row in visible where !ExternalWorkoutImport.isAPEXBundleIdentifier(row.sourceBundleIdentifier ?? "") {
             let identity = row.healthKitWorkoutID ?? row.id
-            let linked = row.apexWorkoutSessionID.flatMap { byID[$0] } ?? paired[row.id]
-            guard !hidden.contains(identity), row.durationMinutes > 0, let activity = activityType(row),
-                  row.apexWorkoutSessionID == nil || linked != nil, window.contains(linked?.date ?? row.date),
-                  importedIDs.insert(identity).inserted else { continue }
+            let linked = row.apexWorkoutSessionID.flatMap { byID[$0] }
+            guard row.durationMinutes > 0, let activity = activityType(row),
+                  row.apexWorkoutSessionID == nil || linked != nil, window.contains(linked?.date ?? row.date) else { continue }
             let id = linked.map { Receipt.session($0.id) } ?? standIns[row.id].map { .orbit($0.id) } ?? .external(identity)
             modes[id, default: []].insert(activity.mode)
             if activity.running {
