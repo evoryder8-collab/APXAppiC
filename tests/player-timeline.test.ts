@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { buildTimeline, canAdvanceRest, canJumpToCheckpoint } from '../src/lib/playerTimeline.ts'
+import { buildTimeline, canAdvanceRest, canJumpToCheckpoint, estimatedTimelineMinutes } from '../src/lib/playerTimeline.ts'
+import { estimateSessionSeconds } from '../src/lib/sessionShape.ts'
 import type { PlannedDay, PlannedExercise } from '../src/lib/plan.ts'
 
 function exercise(patch: Partial<PlannedExercise> = {}): PlannedExercise {
@@ -12,6 +13,41 @@ function exercise(patch: Partial<PlannedExercise> = {}): PlannedExercise {
     is_lite: false, optional: false, sort_order: 0, swapped: false, ...patch,
   }
 }
+
+test('a different strength exercise gets three minutes total and can start early after review', () => {
+  const press = exercise({ name: 'Strict Bodyweight Push-Up', sets: 2, planned_sets: 2, rest_sec: 75 })
+  const diamond = exercise({ id: 'diamond', name: 'Diamond Push-Up', sets: 1, planned_sets: 1 })
+  const plan: PlannedDay = {
+    programDay: null, exercises: [press, diamond],
+    warmup: '', warmupDuration: 0, badges: [], isDeload: false, isEventDay: false, isRecoveryMicro: false,
+    taperFactor: 1, legsBlocked: false, layoffDeload: false,
+  }
+  const rests = buildTimeline(plan).filter((block) => block.kind === 'rest')
+  assert.deepEqual(rests.map((block) => block.duration), [75, 180])
+  assert.equal(canAdvanceRest(rests[1], false), false)
+  assert.equal(canAdvanceRest(rests[1], true), true)
+  assert.equal(estimatedTimelineMinutes(plan), Math.round(estimateSessionSeconds(plan.exercises) / 60))
+
+  const transition = (last: PlannedExercise, next: PlannedExercise) => buildTimeline({
+    ...plan,
+    exercises: [{ ...last, sets: 1, planned_sets: 1 }, next],
+  }).find((block) => block.kind === 'rest')?.duration
+  const pressWithID = { ...press, name: 'Custom label', movement_id: 'push_up' }
+  for (const [start, end] of [
+    ['Weighted or Feet-Elevated Push-Up', 'Dumbbell Overhead Press'],
+    ['Band-Assisted Chin-Up', 'One-Arm Supported Dumbbell Row'],
+    ['Weighted backpack push-up', 'Bodyweight Squat'],
+    ['Reverse Lunge', 'B-Stance or Single-Leg Hip Thrust'],
+  ]) {
+    assert.equal(transition({ ...press, name: start }, { ...diamond, name: end }), 180, start)
+  }
+  assert.equal(transition(pressWithID, { ...diamond, name: 'Diamond Pushups', movement_id: 'stale-id' }), 180)
+  assert.equal(transition({ ...pressWithID, rest_sec: 230 }, diamond), 230)
+  assert.equal(transition(pressWithID, { ...diamond, movement_id: 'push_up' }), 75)
+  assert.equal(transition(pressWithID, { ...diamond, name: 'Uncatalogued next move' }), 75)
+  assert.equal(transition(pressWithID, { ...diamond, name: 'Low Lunge', rep_unit: 'seconds' }), 75)
+  assert.equal(transition(pressWithID, { ...diamond, rep_unit: 'check' }), 75)
+})
 
 test('weighted sets request per-set load during rests but not between exercises', () => {
   const plan: PlannedDay = {
@@ -170,6 +206,7 @@ test('linked exercises run as labelled rounds with recovery after the pair', () 
   const transition = timeline[firstPress + 1]
   const recovery = timeline[firstRow + 1]
   assert.ok(transition?.kind === 'rest')
+  assert.equal(transition.duration, 15)
   assert.equal((transition as typeof transition & { workGroupTransition?: boolean }).workGroupTransition, true)
   assert.match(transition.nextLabel, /^A2 · Seated Cable Row, round 1$/)
   assert.ok(recovery?.kind === 'rest')

@@ -82,6 +82,11 @@ enum MovementTiming {
         var isMobilityFlow: Bool {
             entityType == "movement_sequence" && disciplines.contains { $0 == "mobility" || $0 == "yoga" }
         }
+
+        var isStrengthWork: Bool {
+            (entityType == "resistance_dynamic" || entityType == "resistance_isometric")
+                && disciplines.contains { $0 == "strength" || $0 == "calisthenics" }
+        }
     }
 
     /// The noun for an exercise the library does not know, falling back to how
@@ -96,6 +101,7 @@ enum MovementTiming {
     private struct Payload: Decodable {
         let movements: [Movement]
         let aliases: [String: String]
+        let transitionAliases: [String: String]
     }
 
     private static let payload: Payload = {
@@ -103,7 +109,7 @@ enum MovementTiming {
               let data = try? Data(contentsOf: url),
               let decoded = try? JSONDecoder().decode(Payload.self, from: data)
         else {
-            return Payload(movements: [], aliases: [:])
+            return Payload(movements: [], aliases: [:], transitionAliases: [:])
         }
         return decoded
     }()
@@ -230,20 +236,31 @@ enum MovementTiming {
         return min(30, repositioning + breather)
     }
 
+    /// Name-only plans can borrow a similar movement's timing without merging histories.
+    static func transitionMovement(_ exercise: Exercise) -> Movement? {
+        movement(named: exercise.name, movementID: exercise.movementID)
+            ?? payload.transitionAliases[exercise.name].flatMap { byID[$0] }
+    }
+
     /// How long the gap between two exercises should be.
     ///
-    /// Explicit zero never becomes a default recovery. Positive rest retains
-    /// the existing high-fatigue safety floor. The next movement may still
-    /// require setup; setup and recovery overlap, so the longer one wins.
+    /// Positive rest between different strength movements starts at three
+    /// minutes. Other positive rests keep the high-fatigue floor. Setup
+    /// overlaps recovery, so the longer one wins even when recovery is zero.
     static func transitionSeconds(
         finished: Movement?,
         next: Movement?,
-        authoredRest: Int
+        authoredRest: Int,
+        nextIsCheck: Bool = false
     ) -> Int {
         let setup = next?.setupSeconds ?? 30
         var recovery = max(0, authoredRest)
-        if authoredRest > 0, let finished, finished.fatigueCost >= 4 {
-            recovery = max(recovery, 90)
+        if authoredRest > 0, let finished {
+            if !nextIsCheck, let next, finished.id != next.id, finished.isStrengthWork, next.isStrengthWork {
+                recovery = max(recovery, 180)
+            } else if finished.fatigueCost >= 4 {
+                recovery = max(recovery, 90)
+            }
         }
         return max(recovery, setup)
     }

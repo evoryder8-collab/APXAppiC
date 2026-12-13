@@ -642,6 +642,52 @@ final class PlayerTimelineTests: XCTestCase {
         XCTAssertNil(PlayerTimeline.warmupCountdownSeconds(text: "Prime", duration: 0))
     }
 
+    func testStrengthExerciseChangeUsesThreeMinutesInTheTimeline() {
+        let press = exercise("Diamond Pushups", sets: 2, rest: 60)
+        var next = exercise("My heavy press", sets: 1)
+        next.movementID = "barbell_bench_press"
+        let workout = plan([press, next], warmup: "", warmupDuration: 0)
+        let rests = PlayerTimeline.build(workout).compactMap { block -> Int? in
+            if case .rest(_, _, let duration, _, _, _) = block { return duration }
+            return nil
+        }
+
+        XCTAssertEqual(rests, [60, 180])
+        XCTAssertEqual(PlayerTimeline.estimatedMinutes(workout), 6)
+    }
+
+    func testStrengthChangesInLegacyPlansWithoutMovementIDs() {
+        for (start, end) in [
+            ("Weighted or Feet-Elevated Push-Up", "Dumbbell Overhead Press"),
+            ("Strict Bodyweight Push-Up", "Diamond Push-Up"),
+            ("Band-Assisted Chin-Up", "One-Arm Supported Dumbbell Row"),
+            ("Weighted backpack push-up", "Bodyweight Squat"),
+            ("Reverse Lunge", "B-Stance or Single-Leg Hip Thrust"),
+        ] {
+            let pair = [exercise(start, sets: 1, rest: 90), exercise(end, sets: 1)]
+            let sequence = PlayerTimeline.workSequence(pair)
+            XCTAssertEqual(PlayerTimeline.breakPlan(after: sequence[0], before: sequence[1], exercises: pair).duration, 180, start)
+        }
+    }
+
+    func testStrengthExerciseChangesPreserveZeroAndLongerRests() throws {
+        let press = try XCTUnwrap(MovementTiming.movement(named: "Diamond Pushups"))
+        let bench = try XCTUnwrap(MovementTiming.movement(named: "Barbell Bench Press"))
+
+        XCTAssertEqual(MovementTiming.transitionSeconds(finished: press, next: bench, authoredRest: 0), 75)
+        XCTAssertEqual(MovementTiming.transitionSeconds(finished: press, next: bench, authoredRest: 240), 240)
+    }
+
+    func testStoredMovementIDTakesPriorityWhenComparingSeparateRows() {
+        var first = exercise("Diamond Pushups", sets: 1, rest: 95)
+        first.movementID = "barbell_bench_press"
+        let second = exercise("Barbell Bench Press", sets: 1)
+        let exercises = [first, second]
+        let sequence = PlayerTimeline.workSequence(exercises)
+
+        XCTAssertEqual(PlayerTimeline.breakPlan(after: sequence[0], before: sequence[1], exercises: exercises).duration, 95)
+    }
+
     func testZeroRecoveryKeepsOnlyTheNextMovementsRealSetupTime() throws {
         let bridge = try XCTUnwrap(MovementTiming.movement(named: "Glute Bridge"))
 
@@ -666,7 +712,7 @@ final class PlayerTimelineTests: XCTestCase {
         XCTAssertEqual(
             MovementTiming.transitionSeconds(
                 finished: MovementTiming.movement(named: "Barbell Back Squat"),
-                next: bridge,
+                next: try XCTUnwrap(MovementTiming.movement(named: "Low Lunge")),
                 authoredRest: 37
             ),
             90,

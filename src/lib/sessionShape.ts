@@ -13,7 +13,7 @@
  * session paces itself the way a coach standing next to you would.
  */
 
-import { MOVEMENTS, MOVEMENT_ALIASES, type Movement } from '../data/movements.ts'
+import { MOVEMENTS, MOVEMENT_ALIASES, MOVEMENT_BY_ID, type Movement } from '../data/movements.ts'
 import type { SessionMode } from './types.ts'
 import { buildWorkSequence, workGroupRecoverySeconds } from './workGrouping.ts'
 import {
@@ -63,22 +63,39 @@ export function sideSwitchSeconds(movement: Movement | null): number {
   return Math.min(30, repositioning + breather)
 }
 
-/**
- * How long the gap between two exercises should be.
- *
- * Explicit zero never becomes a default recovery. Positive rest retains the
- * existing high-fatigue safety floor. The next movement may still need setup;
- * setup and recovery overlap, so the longer one wins.
- */
+// Old plans have no catalogue ID. Borrow timing only, never a different exercise's history.
+export const transitionAliases: Record<string, string> = {
+  'Strict Bodyweight Push-Up': 'push_up',
+  'Weighted backpack push-up': 'weighted_push_up',
+  'Weighted or Feet-Elevated Push-Up': 'weighted_push_up',
+  'Band-Assisted Chin-Up': 'chin_up',
+}
+
+export function transitionMovement(exercise: { name: string; movement_id?: string | null }) {
+  return movementForExercise(exercise) ?? MOVEMENT_BY_ID.get(transitionAliases[exercise.name]) ?? null
+}
+
+function isStrengthMovement(movement: Movement | null): boolean {
+  return movement != null
+    && (movement.entityType === 'resistance_dynamic' || movement.entityType === 'resistance_isometric')
+    && movement.disciplines.some((discipline) => discipline === 'strength' || discipline === 'calisthenics')
+}
+
+/** Three minutes of recovery between different strength movements includes setup. Explicit zero keeps only setup. */
 export function transitionSeconds(
   finished: Movement | null,
   next: Movement | null,
   authoredRest: number,
+  nextIsCheck = false,
 ): number {
   const setup = next?.setupSeconds ?? 30
   let recovery = Math.max(0, authoredRest)
-  if (authoredRest > 0 && finished && finished.fatigueCost >= 4) {
-    recovery = Math.max(recovery, 90)
+  if (authoredRest > 0) {
+    if (!nextIsCheck && finished?.id !== next?.id && isStrengthMovement(finished) && isStrengthMovement(next)) {
+      recovery = Math.max(recovery, 180)
+    } else if (finished && finished.fatigueCost >= 4) {
+      recovery = Math.max(recovery, 90)
+    }
   }
   return Math.max(recovery, setup)
 }
@@ -223,7 +240,7 @@ export function estimateSessionSeconds(
       } else if (position.exIdx === nextPosition.exIdx) {
         total += e.rest_sec
       } else {
-        total += transitionSeconds(movement, movementForExercise(next), e.rest_sec)
+        total += transitionSeconds(transitionMovement(e), transitionMovement(next), e.rest_sec, next.rep_unit === 'check')
       }
     } else {
       total += 20 // logging the last exercise

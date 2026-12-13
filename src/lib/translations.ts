@@ -72,6 +72,7 @@ const rows: Array<[string, string, string]> = [
   ['Resume', 'Continuă', 'ทำต่อ'],
   ['Pause', 'Pauză', 'พัก'],
   ['Skip', 'Sari', 'ข้าม'],
+  ['Continue', 'Continuă', 'ดำเนินการต่อ'],
   ['Skipped', 'Sărit', 'ข้ามแล้ว'],
   ['Completed', 'Finalizat', 'เสร็จแล้ว'],
   ['Loading body', 'Se încarcă datele corpului', 'กำลังโหลดข้อมูลร่างกาย'],

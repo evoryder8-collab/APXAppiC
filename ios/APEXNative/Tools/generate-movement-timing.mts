@@ -15,6 +15,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { transitionAliases } from '../../../src/lib/sessionShape.ts'
 import {
   CARDIO_MODALITIES,
   CARDIO_ALIASES,
@@ -77,6 +78,7 @@ writeFileSync(out, JSON.stringify({
   generated_note: 'Generated from src/data/movements.ts. Do not edit by hand.',
   movements,
   aliases,
+  transitionAliases,
 }, null, 1))
 
 console.log(`wrote ${movements.length} movements, ${Object.keys(aliases).length} aliases`)

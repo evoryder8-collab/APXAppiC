@@ -1314,7 +1314,7 @@ function BlockView(props: {
           <GhostButton onClick={props.onExtendRest}>+30s</GhostButton>
           {canAdvanceRest(block, existing?.finalized) && (
             <GradientButton accent={accent} onClick={props.onSkipRest}>
-              {t('Skip')}
+              {t(block.reviewExercise ? 'Continue' : 'Skip')}
             </GradientButton>
           )}
         </div>

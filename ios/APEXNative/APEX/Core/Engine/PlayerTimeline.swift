@@ -392,9 +392,10 @@ enum PlayerTimeline {
         let duration = current.exerciseIndex == next.exerciseIndex
             ? exercise.restSeconds
             : MovementTiming.transitionSeconds(
-                finished: MovementTiming.movement(named: exercise.name),
-                next: MovementTiming.movement(named: nextExercise.name),
-                authoredRest: exercise.restSeconds
+                finished: MovementTiming.transitionMovement(exercise),
+                next: MovementTiming.transitionMovement(nextExercise),
+                authoredRest: exercise.restSeconds,
+                nextIsCheck: nextExercise.repUnit == "check"
             )
         return BreakPlan(
             kind: .ordinary,

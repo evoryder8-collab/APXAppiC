@@ -11142,5 +11142,11 @@
   "Treadmill Run": "treadmill",
   "Treadmill Walk": "treadmill",
   "Walk-Run Intervals": "run_outdoor"
+ },
+ "transitionAliases": {
+  "Strict Bodyweight Push-Up": "push_up",
+  "Weighted backpack push-up": "weighted_push_up",
+  "Weighted or Feet-Elevated Push-Up": "weighted_push_up",
+  "Band-Assisted Chin-Up": "chin_up"
  }
 }

@@ -6,6 +6,7 @@ import {
   movementForExercise,
   shouldCaptureLoad,
   sideSwitchSeconds,
+  transitionMovement,
   transitionSeconds,
 } from './sessionShape.ts'
 import {
@@ -280,7 +281,7 @@ export function buildTimeline(plan: PlannedDay, { alternateLunges = false }: { a
             ? workGroupRecovery(plan.exercises, position.groupId!)
             : sameExercise
               ? e.rest_sec
-              : transitionSeconds(movementOf(e), movementOf(next), e.rest_sec)
+              : transitionSeconds(transitionMovement(e), transitionMovement(next), e.rest_sec, next.rep_unit === 'check')
         if (duration > 0 || reviewExercise) {
         blocks.push({
           kind: 'rest',

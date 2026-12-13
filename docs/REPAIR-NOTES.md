@@ -3644,3 +3644,11 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Repair.** Both pickers offer One Dumbbell and Two Dumbbells independently. Each saves its equipment choice in the exercise name and retains the common movement ID for timing, sync and muscles. History and suggestions distinguish the implements. Existing unspecified entries retain the former pair convention. Log kilograms per dumbbell and reps per leg.
 
 **Verified.** Saved and reopened a workout containing both options. At 10 reps per leg with 10 kg per dumbbell, each set contributes 200 kg for one dumbbell and 400 kg for two. Tested receipts, separate histories, A4 leg panels, search, and the generated 550-choice export. Account-specific repairs remain outside the repository.
+
+## 2026-12-13 — FITR MAX 1.0.1 (456) · Time to change exercises
+
+**Reproduce.** Start a guided strength workout and finish the last set before switching to a different lift. Previously the player overlapped setup with the prescribed rest, so a 60-second rest could leave just 60 seconds to log the set, recover and change equipment.
+
+**Change.** The native and web players now allow at least three minutes total between distinct strength movements with positive rest. Continue after recording the set to start early, or use +30s for more time. Longer prescriptions, same-exercise sets, explicit zero recovery, side changes and the timing inside linked rounds keep their existing rules. Four legacy exercise names get a timing lookup without changing their records or movement IDs. Timeline estimates follow the new countdown. Authored plan durations remain as written.
+
+**Verified.** Before the change, the iPhone timeline produced [60, 60] and the web timeline produced [75, 75]. The regression cases now give [60, 180] and [75, 180]. Replayed the five built-in strength days from June’s template with synthetic Full and Lite sessions. All 18 changes got 180 seconds and all 37 same-exercise rests matched the plan. No production accounts were edited.
