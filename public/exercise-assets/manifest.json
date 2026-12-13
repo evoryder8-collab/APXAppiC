@@ -25045,15 +25045,15 @@
       "status": "generated_visual_audit_checked",
       "file": "flying_lunge.png",
       "generation_source": "GuidedArtwork/flying_lunge-motion.webp, upright and bottom key poses",
-      "width": 782,
+      "width": 854,
       "height": 444,
       "mode": "RGBA",
       "alpha_extrema": [
         0,
         255
       ],
-      "review": "Rack support on the working side, one opposite dumbbell and a floating rear foot. The standing leg stays planted through the hinge.",
-      "sha256": "e5b447f7c304c5f52c1d103aea7b09674c03ab29100edaa1b28080cb74d8d4fe"
+      "review": "At the bottom the free leg extends straight behind the hip, with the heel below hip height. The working leg bends, one hand holds the rack and the other holds one dumbbell.",
+      "sha256": "3ed0b6e8df0402ec0c6c5537b637c4382a36886fa7fbd6b699cc77c03c38a1b7"
     }
   ],
   "validation_policy": "PNG with alpha channel, at least one fully transparent pixel and some visible pixels. Alpha maximum 254 is valid. Visual review tracked separately.",
@@ -25412,7 +25412,7 @@
     "handstand_selected_sha256": "9d2be50c7eb4cf7d5b8db2651fe4a54090a6055696c50bb9667fc02d585678b4",
     "breaktime_sha256": "76047be0474cdfe1dc4a770410accc452ecda7457c18c7ae1fc0a98c064cccfd",
     "catalog_entries": 550,
-    "catalog_png_bytes": 786332911,
-    "flying_lunge_sha256": "e5b447f7c304c5f52c1d103aea7b09674c03ab29100edaa1b28080cb74d8d4fe"
+    "catalog_png_bytes": 786343987,
+    "flying_lunge_sha256": "3ed0b6e8df0402ec0c6c5537b637c4382a36886fa7fbd6b699cc77c03c38a1b7"
   }
 }

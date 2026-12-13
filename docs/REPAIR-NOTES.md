@@ -3668,3 +3668,11 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Change.** Choose Add exercise and search for Flying Lunge. A single matching exercise with a demo offers playback and half speed below the result. Flying Lunge uses one support hand, an optional dumbbell in the opposite hand and a full set on each leg. The eight poses follow the guided tempo with any prescribed pause at the bottom. Athletes and coaches can add it manually without changing existing plans.
 
 **Verified.** Searched from a completed guided receipt on iPhone, checked the demo controls, added the exercise and a second set, and checked saved set numbers. On both platforms, 10 bodyweight reps per leg and 8 reps per leg with one 5 kg dumbbell total 36 reps and 80 kg of added volume. Checked all five aliases and the guided pause against the artwork.
+
+## 2026-12-13 — FITR MAX 1.0.1 (459) · Flying Lunge at full depth
+
+**Reproduce.** Pause the Flying Lunge demo at the lowest chest position. The free knee was bent and the heel curled up.
+
+**Change.** The final four poses now extend the free leg behind the hip, with the heel below hip height at the bottom. Wider frames keep the shoe visible. Updated the library illustration and guided stills to match.
+
+**Verified.** Compared the lowering sequence with the supplied still and video. Checked the eight decoded poses, the return through the guided playback clock, and the iPhone receipt picker. Loading, leg order and timing are unchanged.
