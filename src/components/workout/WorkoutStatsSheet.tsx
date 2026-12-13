@@ -127,12 +127,13 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinish
     const current = logs.find((candidate) => candidate.id === id)
     if (!current || !receipt || current.user_id !== ownerID) return
     const candidate = { ...current, ...patch }
+    if ('rir' in patch) candidate.rir_defaulted = false
     setLogs((rows) => rows.map((row) => row.id === id ? candidate : row))
     const descriptor = descriptorForExercise({ name: candidate.exercise_name, movement_id: candidate.movement_id })
     const entry = entryFromLog(candidate)
     if (!candidate.skipped && !isValidExerciseFacts(entry, descriptor)) return
     const facts = normalizeExerciseFacts(entry, descriptor, candidate.skipped)
-    const next = { ...candidate, ...logPatchFromEntry(facts) }
+    const next = { ...candidate, ...logPatchFromEntry(facts), rir_defaulted: facts.rir === 0 && candidate.rir_defaulted === true }
     setLogs((rows) => rows.map((row) => row.id === id ? next : row))
     upsert('workout_logs', next)
   }
@@ -200,6 +201,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinish
                     <ExerciseFactFields
                       descriptor={descriptorForExercise({ name: log.exercise_name, movement_id: log.movement_id })}
                       value={entryFromLog(log)}
+                      rirDefaulted={log.rir_defaulted}
                       disabled={log.skipped}
                       onChange={(patch) => persistPatch(log.id, logPatchFromEntry(patch))}
                     />

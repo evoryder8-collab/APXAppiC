@@ -159,6 +159,61 @@ final class ManualWorkoutTests: XCTestCase {
         XCTAssertEqual(logs.first?.rir, 3)
     }
 
+    @MainActor
+    func testOptInQuickLogDefaultsOnlyNewEligibleSetsAndPreservesReportedEffortOnEdit() async throws {
+        let app = AppSession(developerSandboxRole: .coach)
+        let owner = try XCTUnwrap(app.profile?.userID)
+        app.data = APEXDebugFixture.dashboard(userID: owner)
+        let operation = try XCTUnwrap(app.accountOperationLease())
+        let receiptID = UUID()
+        let date = Date().apexDateKey
+        let old = ManualWorkout.ExerciseDraft(name: "Squat", sets: [.init(reps: 8)])
+        let initial = try await app.saveManualWorkout(date: date, title: "", exercises: [old], draftID: receiptID,
+                                                      operation: operation)
+        XCTAssertTrue(initial)
+        XCTAssertNil(app.data.workoutLogs.first { $0.id == old.sets[0].id }?.rir)
+
+        app.data.settings?.addons["default_rir_zero"] = .bool(true)
+        let oldRows = app.data.workoutLogs.filter { $0.sessionID == receiptID }
+        var edited = ManualWorkout.drafts(from: oldRows)
+        let assumed = ManualWorkout.SetDraft(reps: 10)
+        let zero = ManualWorkout.SetDraft(reps: 9, rir: 0)
+        let five = ManualWorkout.SetDraft(reps: 8, rir: 5)
+        edited[0].sets.insert(contentsOf: [assumed, zero, five], at: 0)
+        edited.append(ManualWorkout.ExerciseDraft(name: "Plank", movementID: "plank",
+                                                  sets: [.init(reps: 0, durationSeconds: 40)]))
+        let saved = try await app.saveManualWorkout(date: date, title: "", exercises: edited, draftID: receiptID,
+                                                    editing: receiptID, operation: operation)
+        XCTAssertTrue(saved)
+        var rows = app.data.workoutLogs.filter { $0.sessionID == receiptID }
+        XCTAssertNil(rows.first { $0.id == old.sets[0].id }?.rir)
+        XCTAssertEqual(rows.first { $0.id == assumed.id }?.rir, 0)
+        XCTAssertEqual(rows.first { $0.id == assumed.id }?.rirDefaulted, true)
+        XCTAssertEqual(rows.first { $0.id == zero.id }?.rir, 0)
+        XCTAssertNotEqual(rows.first { $0.id == zero.id }?.rirDefaulted, true)
+        XCTAssertEqual(rows.first { $0.id == five.id }?.rir, 5)
+        XCTAssertNil(rows.first { $0.durationSeconds == 40 }?.rir)
+
+        app.data.settings?.addons["default_rir_zero"] = .bool(false)
+        edited = ManualWorkout.drafts(from: rows.sorted { $0.setNumber < $1.setNumber })
+        let movement = try XCTUnwrap(edited.firstIndex { $0.name == "Squat" })
+        let assumedIndex = try XCTUnwrap(edited[movement].sets.firstIndex { $0.id == assumed.id })
+        edited[movement].sets[assumedIndex].weightKG = 20
+        let loadEdited = try await app.saveManualWorkout(date: date, title: "", exercises: edited, draftID: receiptID,
+                                                         editing: receiptID, operation: operation)
+        XCTAssertTrue(loadEdited)
+        rows = app.data.workoutLogs.filter { $0.sessionID == receiptID }
+        XCTAssertEqual(rows.first { $0.id == assumed.id }?.rirDefaulted, true)
+
+        edited[movement].sets[assumedIndex].rirDefaulted = false
+        let confirmed = try await app.saveManualWorkout(date: date, title: "", exercises: edited, draftID: receiptID,
+                                                        editing: receiptID, operation: operation)
+        XCTAssertTrue(confirmed)
+        let manual = app.data.workoutLogs.first { $0.id == assumed.id }
+        XCTAssertEqual(manual?.rir, 0)
+        XCTAssertEqual(manual?.rirDefaulted, false)
+    }
+
     func testTrackedAndGuidedDefaultsDoNotInventReportedEffort() {
         let exercise = Exercise(
             id: UUID(), userID: user, programDayID: UUID(), name: "Bench Press",
@@ -181,6 +236,9 @@ final class ManualWorkoutTests: XCTestCase {
 
         XCTAssertEqual(tracked.map(\.rir), [nil, nil])
         XCTAssertEqual(guided.map(\.rir), [nil, nil])
+        XCTAssertEqual(tracked.map(\.repUnit), ["reps", "reps"])
+        XCTAssertEqual(guided.map(\.repUnit), ["reps", "reps"])
+        XCTAssertEqual(TrackedWorkout.applying(.completed, to: tracked[0]).repUnit, "check")
     }
 
     func testAPlannedSessionIsNotMistakenForAManualOne() {

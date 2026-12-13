@@ -38,7 +38,7 @@ jobs:
           test -n "$VITE_SUPABASE_ANON_KEY"
           curl --fail --silent --show-error \
             --header "apikey: $VITE_SUPABASE_ANON_KEY" \
-            "$VITE_SUPABASE_URL/rest/v1/workout_logs?select=movement_id,duration_seconds,distance_meters,contacts,rounds,work_seconds,recovery_seconds&limit=0" \
+            "$VITE_SUPABASE_URL/rest/v1/workout_logs?select=movement_id,duration_seconds,distance_meters,contacts,rounds,work_seconds,recovery_seconds,rir_defaulted&limit=0" \
             >/dev/null
           curl --fail --silent --show-error \
             --header "apikey: $VITE_SUPABASE_ANON_KEY" \

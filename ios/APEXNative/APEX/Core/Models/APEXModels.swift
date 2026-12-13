@@ -320,6 +320,11 @@ struct UserSettings: Codable, Hashable, Sendable {
     var guardianFactor: Double
     var addons: [String: JSONValue]
 
+    var defaultRIRZeroEnabled: Bool {
+        get { addons["default_rir_zero"]?.boolValue == true }
+        set { addons["default_rir_zero"] = .bool(newValue) }
+    }
+
     enum CodingKeys: String, CodingKey {
         case userID = "user_id"
         case avatarCalibration = "avatar_health_calibration"
@@ -704,6 +709,7 @@ struct WorkoutLog: Codable, Identifiable, Hashable, Sendable {
     var weightKG: Double?
     var reps: Int?
     var rir: Int?
+    var rirDefaulted: Bool? = false
     var movementID: String? = nil
     var durationSeconds: Int? = nil
     var distanceMeters: Double? = nil
@@ -723,6 +729,7 @@ struct WorkoutLog: Codable, Identifiable, Hashable, Sendable {
         case exerciseName = "exercise_name"
         case setNumber = "set_no"
         case weightKG = "weight_kg"
+        case rirDefaulted = "rir_defaulted"
         case movementID = "movement_id"
         case durationSeconds = "duration_seconds"
         case distanceMeters = "distance_meters"
@@ -747,6 +754,7 @@ struct WorkoutLog: Codable, Identifiable, Hashable, Sendable {
         try row.encode(weightKG, forKey: .weightKG)
         try row.encode(reps, forKey: .reps)
         try row.encode(rir, forKey: .rir)
+        try row.encode(rirDefaulted ?? false, forKey: .rirDefaulted)
         try row.encode(movementID, forKey: .movementID)
         try row.encode(durationSeconds, forKey: .durationSeconds)
         try row.encode(distanceMeters, forKey: .distanceMeters)
@@ -767,7 +775,9 @@ struct WorkoutSetInput: Codable, Hashable, Sendable {
     var weightKG: Double?
     var reps: Int?
     var rir: Int?
+    var rirDefaulted: Bool? = nil
     var movementID: String? = nil
+    var repUnit: String? = nil
     var durationSeconds: Int? = nil
     var distanceMeters: Double? = nil
     var contacts: Int? = nil

@@ -28,6 +28,8 @@ struct WorkoutReceiptSheet: View {
     @State private var isAddingSet = false
     @State private var pendingSetRemoval: WorkoutLog?
     @State private var beforeSkip: [UUID: WorkoutSetInput] = [:]
+    @State private var pendingSetEdits: [UUID: WorkoutSetInput] = [:]
+    @State private var isSavingSetEdits = false
     @State private var plannedSetsAdded = false
     @State private var showMovementPicker = false
     @State private var movementQuery = ""
@@ -528,7 +530,8 @@ struct WorkoutReceiptSheet: View {
     }
 
     private func currentLog(_ id: UUID) -> WorkoutLog? {
-        session.data.workoutLogs.first { $0.id == id }
+        guard let log = session.data.workoutLogs.first(where: { $0.id == id }) else { return nil }
+        return pendingSetEdits[id].map { WorkoutReceipt.correctedLog(log, with: $0) } ?? log
     }
 
     private func completed(_ log: WorkoutLog) -> Binding<Bool> {
@@ -539,21 +542,7 @@ struct WorkoutReceiptSheet: View {
                 guard let current = currentLog(log.id) else { return }
                 if next, !current.skipped { beforeSkip[current.id] = WorkoutReceipt.editInput(current) }
                 let draft = WorkoutReceipt.skipInput(for: current, skipped: next, remembered: beforeSkip[current.id])
-                guard let operation = session.accountOperationLease() else { return }
-                Task {
-                    do {
-                        _ = try await session.updateWorkoutLog(
-                            id: current.id,
-                            draft: draft,
-                            operation: operation
-                        )
-                    } catch is CancellationError {
-                        return
-                    } catch {
-                        guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
-                    }
-                }
+                saveSetEdit(current.id, draft: draft)
             }
         )
     }
@@ -571,7 +560,8 @@ struct WorkoutReceiptSheet: View {
                     contacts: current.contacts,
                     rounds: current.rounds,
                     workSeconds: current.workSeconds,
-                    recoverySeconds: current.recoverySeconds
+                    recoverySeconds: current.recoverySeconds,
+                    rirDefaulted: current.rirDefaulted
                 )
             },
             set: { values in
@@ -580,29 +570,41 @@ struct WorkoutReceiptSheet: View {
                 draft.reps = values.reps
                 draft.weightKG = values.signedLoadKG
                 draft.rir = values.rir
+                if values.rirWasEdited { draft.rirDefaulted = false }
                 draft.durationSeconds = values.durationSeconds
                 draft.distanceMeters = values.distanceMeters
                 draft.contacts = values.contacts
                 draft.rounds = values.rounds
                 draft.workSeconds = values.workSeconds
                 draft.recoverySeconds = values.recoverySeconds
-                guard let operation = session.accountOperationLease() else { return }
-                Task {
-                    do {
-                        _ = try await session.updateWorkoutLog(
-                            id: current.id,
-                            draft: draft,
-                            operation: operation
-                        )
-                    } catch is CancellationError {
-                        return
-                    } catch {
-                        guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
-                    }
-                }
+                saveSetEdit(current.id, draft: draft)
             }
         )
+    }
+
+    private func saveSetEdit(_ id: UUID, draft: WorkoutSetInput) {
+        guard let operation = session.accountOperationLease() else { return }
+        pendingSetEdits[id] = draft
+        guard !isSavingSetEdits else { return }
+        isSavingSetEdits = true
+        Task {
+            defer {
+                pendingSetEdits.removeAll()
+                isSavingSetEdits = false
+            }
+            do {
+                // Each save writes the whole set. Keep the newest edit visible while older edits finish.
+                while let (id, draft) = pendingSetEdits.first {
+                    _ = try await session.updateWorkoutLog(id: id, draft: draft, operation: operation)
+                    if pendingSetEdits[id] == draft { pendingSetEdits.removeValue(forKey: id) }
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                guard session.accountOperationIsCurrent(operation) else { return }
+                session.alertMessage = error.localizedDescription
+            }
+        }
     }
 
     private func progressLabel(_ progress: ExerciseProgress) -> String {

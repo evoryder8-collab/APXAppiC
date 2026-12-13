@@ -10,6 +10,94 @@ import HealthKit
 
 final class WorkoutReceiptTests: XCTestCase {
     @MainActor
+    func testWorkoutCompletionDefaultsOnlyEligibleRowsForTheCurrentOwnerAndKeepsEffortOnRetry() async throws {
+        let app = AppSession(developerSandboxRole: .coach)
+        let owner = try XCTUnwrap(app.profile?.userID)
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        let day = try XCTUnwrap(data.programDays.first { $0.userID == owner })
+        let strength = Exercise(
+            id: UUID(), userID: owner, programDayID: day.id, name: "Bench Press", sets: 4,
+            repMin: 8, repMax: 10, repUnit: "reps", perSide: false, restSeconds: 90,
+            tempoUp: 1, tempoDown: 2, tempoPause: 0, tempoNote: "", notes: "", incrementKG: 2.5,
+            isLite: false, optional: false, sortOrder: 0
+        )
+        let timed = Exercise(
+            id: UUID(), userID: owner, programDayID: day.id, name: "Timed Exercise", sets: 1,
+            repMin: 8, repMax: 10, repUnit: "seconds", perSide: false, restSeconds: 90,
+            tempoUp: 1, tempoDown: 2, tempoPause: 0, tempoNote: "", notes: "", incrementKG: 0,
+            isLite: false, optional: false, sortOrder: 1
+        )
+        data.exercises.append(contentsOf: [strength, timed])
+        data.settings?.addons["default_rir_zero"] = .bool(true)
+        app.data = data
+        let operation = try XCTUnwrap(app.accountOperationLease())
+        var inputs = TrackedWorkout.setInputs(for: [strength, timed])
+        for index in inputs.indices {
+            inputs[index].reps = 8
+        }
+        inputs[0] = GuidedWorkout.setInput(for: strength, setNumber: 1, measuredWork: 8, signedLoadKG: 20, skipped: false)
+        inputs[1].rir = 0
+        inputs[2].rir = 5
+        inputs[3].skipped = true
+        let start = Date(timeIntervalSince1970: 1710000000)
+        let receiptID = try await app.completeWorkout(day: day, setInputs: inputs, lite: false, startedAt: start,
+                                                      finishedAt: start, completionDate: "2024-03-09", operation: operation)
+        let id = try XCTUnwrap(receiptID)
+        func rows(_ exercise: Exercise) -> [WorkoutLog] {
+            app.data.workoutLogs.filter { $0.sessionID == id && $0.exerciseID == exercise.id }
+                .sorted { $0.setNumber < $1.setNumber }
+        }
+        XCTAssertEqual(rows(strength).map(\.rir), [0, 0, 5, nil])
+        XCTAssertEqual(rows(strength).map { $0.rirDefaulted == true }, [true, false, false, false])
+        XCTAssertEqual(rows(timed).map(\.rir), [nil])
+
+        app.data.settings?.addons["default_rir_zero"] = .bool(false)
+        _ = try await app.completeWorkout(day: day, setInputs: inputs, lite: false, startedAt: start,
+                                          finishedAt: start, completionDate: "2024-03-09", operation: operation)
+        XCTAssertEqual(rows(strength).first?.rirDefaulted, true)
+
+        app.data.settings?.addons["default_rir_zero"] = .bool(true)
+        let first = try XCTUnwrap(rows(strength).first)
+        let added = try await app.addWorkoutSet(after: first.id, operation: operation)
+        XCTAssertTrue(added)
+        XCTAssertEqual(rows(strength).last?.rirDefaulted, true)
+        var draft = WorkoutReceipt.editInput(first)
+        draft.reps = 9
+        _ = try await app.updateWorkoutLog(id: first.id, draft: draft, operation: operation)
+        XCTAssertEqual(rows(strength).first?.rirDefaulted, true)
+        draft.rirDefaulted = false
+        _ = try await app.updateWorkoutLog(id: first.id, draft: draft, operation: operation)
+        XCTAssertEqual(rows(strength).first?.rir, 0)
+        XCTAssertEqual(rows(strength).first?.rirDefaulted, false)
+        draft.rir = nil
+        _ = try await app.updateWorkoutLog(id: first.id, draft: draft, operation: operation)
+        XCTAssertNil(rows(strength).first?.rir)
+    }
+
+    func testDefaultedRIRSurvivesPayloadRoundTripAndCannotImplyProgress() throws {
+        let owner = UUID()
+        let reported = WorkoutLog(id: UUID(), userID: owner, sessionID: UUID(), exerciseID: nil,
+                                  exerciseName: "Bench Press", setNumber: 1, weightKG: 20, reps: 8, rir: 3,
+                                  skipped: false, overrideFlag: false, createdAt: "")
+        var inferred = reported
+        inferred.rir = 0
+        inferred.rirDefaulted = true
+        let data = try JSONEncoder().encode(inferred)
+        let decoded = try JSONDecoder().decode(WorkoutLog.self, from: data)
+        XCTAssertEqual(decoded, inferred)
+        let descriptor = ExerciseLogging.descriptor(movementNamed: reported.exerciseName)
+        XCTAssertEqual(ProgressionEngine.compare(previous: reported, current: decoded, descriptor: descriptor), .incomparable)
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        legacy.removeValue(forKey: "rir_defaulted")
+        let legacyRow = try JSONDecoder().decode(WorkoutLog.self, from: JSONSerialization.data(withJSONObject: legacy))
+        XCTAssertNil(legacyRow.rirDefaulted)
+        XCTAssertEqual(legacyRow.rir, 0)
+        let rewritten = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacyRow)) as? [String: Any])
+        XCTAssertEqual(rewritten["rir_defaulted"] as? Bool, false)
+        XCTAssertEqual(ProgressionEngine.compare(previous: reported, current: legacyRow, descriptor: descriptor), .regressed)
+    }
+
+    @MainActor
     func testWarmupWalkReceiptSurvivesRetryAndKeepsOnlyObservedFacts() async throws {
         let app = AppSession(developerSandboxRole: .coach)
         let owner = try XCTUnwrap(app.profile?.userID)
@@ -1710,12 +1798,19 @@ final class WorkoutReceiptTests: XCTestCase {
         let compactSource = compact(source)
 
         for call in [
-            "updateWorkoutLog(id:current.id,draft:draft,operation:operation)",
+            "updateWorkoutLog(id:id,draft:draft,operation:operation)",
             "deleteCompletedWorkoutSession(id:item.id,operation:operation)",
             "hideExternalWorkoutFromAPEX(id:item.id,operation:operation)",
         ] {
             XCTAssertTrue(compactSource.contains("tryawaitsession.\(call)"), call)
         }
+        let queuedEdit = try XCTUnwrap(compactSource.range(of: "privatefuncsaveSetEdit("))
+        let editSource = compactSource[queuedEdit.upperBound...]
+        let lease = try XCTUnwrap(editSource.range(of: "letoperation=session.accountOperationLease()"))
+        let task = try XCTUnwrap(editSource.range(of: "Task{"))
+        let write = try XCTUnwrap(editSource.range(of: "tryawaitsession.updateWorkoutLog("))
+        XCTAssertLessThan(lease.lowerBound, task.lowerBound)
+        XCTAssertLessThan(task.lowerBound, write.lowerBound)
         XCTAssertFalse(compactSource.contains("Task{awaitsession.updateWorkoutLog("))
         XCTAssertFalse(compactSource.contains("Task{awaitsession.deleteCompletedWorkoutSession("))
         XCTAssertFalse(compactSource.contains("Task{awaitsession.hideExternalWorkoutFromAPEX("))

@@ -176,7 +176,7 @@ function PublicJoinOrShell() {
 function Shell() {
   const { appAccess, coachContext, data, ready, authed, signOut, toasts } = useStore()
   const location = useLocation()
-  const workoutPlayerOpen = location.pathname.startsWith('/player/')
+  const workoutPlayerOpen = location.pathname.startsWith('/player/') || location.pathname.startsWith('/log/')
   const [selectedPersona, setSelectedPersonaState] = useState<PersonaSlug | null>(() =>
     hasEntryGrant() ? getSelectedPersona() : null,
   )

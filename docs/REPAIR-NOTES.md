@@ -3652,3 +3652,11 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Change.** The native and web players now allow at least three minutes total between distinct strength movements with positive rest. Continue after recording the set to start early, or use +30s for more time. Longer prescriptions, same-exercise sets, explicit zero recovery, side changes and the timing inside linked rounds keep their existing rules. Four legacy exercise names get a timing lookup without changing their records or movement IDs. Timeline estimates follow the new countdown. Authored plan durations remain as written.
 
 **Verified.** Before the change, the iPhone timeline produced [60, 60] and the web timeline produced [75, 75]. The regression cases now give [60, 180] and [75, 180]. Replayed the five built-in strength days from June’s template with synthetic Full and Lite sessions. All 18 changes got 180 seconds and all 37 same-exercise rests matched the plan. No production accounts were edited.
+
+## 2026-12-13 — FITR MAX 1.0.1 (457) · Reps in reserve
+
+**Reproduce.** Leave RIR empty on a completed strength set. The old zero placeholder looked like a saved answer. Duplicating a Quick Log set could also carry the last effort into a new set.
+
+**Change.** The RIR field stays beside load. Tap 0 through 5+ to answer without typing or clear the answer. Settings → Reps in reserve lets each athlete opt into zero for blank RIR on new, completed strength and bodyweight rep sets. The switch starts off. Quick Log starts each new set with fresh effort, and reopening a receipt preserves its saved answers. Inferred zeros carry a flag so effort comparisons can ignore them. An explicit answer replaces the inference. The shared schema preserves legacy blanks and clears stale flags on older-client corrections.
+
+**Verified.** Checked typing, tapping, clearing, saved and inferred zeros, account changes, skipped and timed work, repeat saves, movement reordering and receipt corrections. Tested the migration twice on a fresh local database and exercised older-client changes. At 320 px the web Profiles button no longer covers Finish session.

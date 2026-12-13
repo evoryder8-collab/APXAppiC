@@ -29,7 +29,6 @@ import {
   type ManualSetDraft,
 } from '../../lib/manualWorkout'
 import { ACCENTS, type Accent } from '../../lib/theme'
-import type { SetEntry } from '../../lib/workoutSession'
 import { stageManualWorkoutSave } from '../../lib/manualWorkoutSave'
 import { externalWorkoutReceiptPresentation } from '../../lib/completedWorkoutHistory'
 import { keptWatchRecording, separateWatchRecordings, wearableSuggestions } from '../../lib/wearableWorkoutLinking'
@@ -78,7 +77,7 @@ function clonePreset(exercises: ManualExerciseDraft[], preserveIds = false): Man
   return exercises.map((exercise) => ({
     ...exercise,
     id: preserveIds ? exercise.id : uid('exercise'),
-    sets: exercise.sets.map((set) => ({ ...set, id: preserveIds ? set.id : uid('set') })),
+    sets: exercise.sets.map((set) => preserveIds ? { ...set } : { ...set, id: uid('set'), rir: null, rirDefaulted: false }),
     treadmill: exercise.treadmill ? { ...exercise.treadmill } : null,
   }))
 }
@@ -340,7 +339,9 @@ export function ManualWorkoutLogger({
 
       {exercises.length > 0 && (
         <div className="mt-5 space-y-3">
-          {exercises.map((exercise, exerciseIndex) => (
+          {exercises.map((exercise, exerciseIndex) => {
+            const descriptor = descriptorForExercise({ name: exercise.canonicalName, movement_id: exercise.movementId })
+            return (
             <div
               key={exercise.id}
               ref={(node) => {
@@ -352,12 +353,33 @@ export function ManualWorkoutLogger({
               <div className="flex items-center justify-between gap-3"><p className="min-w-0 truncate text-sm font-black text-ink"><span className="mr-2 font-mono text-[9px] text-cyan-700">{String(exerciseIndex + 1).padStart(2, '0')}</span>{localizedDraftName(exercise, language)}</p><button type="button" onClick={() => setExercises((current) => current.filter((item) => item.id !== exercise.id))} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-rose-50 font-black text-rose-600" aria-label={t('Remove exercise')}>×</button></div>
               <div className="mt-2 space-y-1.5">
                   {exercise.sets.map((set, setIndex) => (
-                    <div key={set.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)_2rem] items-center gap-2 rounded-xl bg-white/40 p-1"><span className="text-center font-mono text-[10px] font-black text-cyan-700">{setIndex + 1}</span><ExerciseFactFields descriptor={descriptorForExercise({ name: exercise.canonicalName, movement_id: exercise.movementId })} value={{ weight: set.weightKg, reps: set.reps, rir: set.rir ?? null, durationSeconds: set.durationSeconds, distanceMeters: set.distanceMeters, contacts: set.contacts, rounds: set.rounds, workSeconds: set.workSeconds, recoverySeconds: set.recoverySeconds }} onChange={(patch: Partial<SetEntry>) => updateSet(exercise.id, set.id, { weightKg: patch.weight === undefined ? set.weightKg : patch.weight, reps: patch.reps === undefined ? set.reps : patch.reps, rir: patch.rir === undefined ? set.rir : patch.rir, durationSeconds: patch.durationSeconds === undefined ? set.durationSeconds : patch.durationSeconds, distanceMeters: patch.distanceMeters === undefined ? set.distanceMeters : patch.distanceMeters, contacts: patch.contacts === undefined ? set.contacts : patch.contacts, rounds: patch.rounds === undefined ? set.rounds : patch.rounds, workSeconds: patch.workSeconds === undefined ? set.workSeconds : patch.workSeconds, recoverySeconds: patch.recoverySeconds === undefined ? set.recoverySeconds : patch.recoverySeconds })} /><button type="button" onClick={() => updateExercise(exercise.id, { sets: exercise.sets.filter((item) => item.id !== set.id) })} className="grid h-8 w-8 place-items-center rounded-full text-ink-faint" aria-label={t('Remove set')}>×</button></div>
+                    <div key={set.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)_2rem] items-start gap-2 rounded-xl bg-white/40 p-1">
+                      <span className="pt-6 text-center font-mono text-[10px] font-black text-cyan-700">{setIndex + 1}</span>
+                      <ExerciseFactFields
+                        descriptor={descriptor}
+                        value={{ ...set, weight: set.weightKg, rir: set.rir ?? null }}
+                        rirDefaulted={set.rirDefaulted}
+                        onChange={({ weight, rir, ...facts }) => updateSet(exercise.id, set.id, {
+                          ...facts,
+                          ...(weight !== undefined && { weightKg: weight }),
+                          ...(rir !== undefined && { rir, rirDefaulted: false }),
+                        })}
+                      />
+                      <button type="button" onClick={() => updateExercise(exercise.id, { sets: exercise.sets.filter((item) => item.id !== set.id) })} className="mt-4 grid h-8 w-8 place-items-center rounded-full text-ink-faint" aria-label={t('Remove set')}>×</button>
+                    </div>
                   ))}
-                  <button type="button" onClick={() => updateExercise(exercise.id, { sets: [...exercise.sets, { ...exercise.sets.at(-1), id: uid('set'), reps: exercise.sets.at(-1)?.reps ?? 10, weightKg: exercise.sets.at(-1)?.weightKg ?? (descriptorForExercise({ name: exercise.canonicalName, movement_id: exercise.movementId }).kind === 'bodyweight' ? 0 : null) }] })} className="mt-1 w-full rounded-xl border border-dashed border-cyan-200 py-2 text-[10px] font-black text-cyan-800">+ {t('Add set')}</button>
+                  <button type="button" onClick={() => {
+                    const last = exercise.sets.at(-1)
+                    updateExercise(exercise.id, { sets: [...exercise.sets, {
+                      ...last, id: uid('set'), reps: last?.reps ?? 10,
+                      weightKg: last?.weightKg ?? (descriptor.kind === 'bodyweight' ? 0 : null),
+                      rir: null, rirDefaulted: false,
+                    }] })
+                  }} className="mt-1 w-full rounded-xl border border-dashed border-cyan-200 py-2 text-[10px] font-black text-cyan-800">+ {t('Add set')}</button>
                 </div>
             </div>
-          ))}
+            )
+          })}
           <button type="button" onClick={() => { setQuery(''); searchRef.current?.focus(); searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }} className="w-full rounded-2xl border border-dashed border-cyan-300 bg-cyan-50/55 py-3 text-sm font-black text-cyan-900">+ {t('Add next exercise')}</button>
         </div>
       )}

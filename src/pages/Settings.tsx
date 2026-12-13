@@ -831,6 +831,22 @@ export function Settings() {
         </GlassCard>
 
         <GlassCard accent={violet} className="p-5">
+          <h2 className="font-display text-lg font-bold text-ink">{t('Reps in reserve')}</h2>
+          <div className={`${row} mt-1`}>
+            <div>
+              <p className={label}>{t('I usually train to failure')}</p>
+              <p className={sub}>{t('Use 0 when I leave reps in reserve blank.')}</p>
+            </div>
+            <Toggle
+              accent={violet}
+              label={t('I usually train to failure')}
+              on={settings.addons.default_rir_zero === true}
+              onChange={(value) => setSettings({ addons: { ...settings.addons, default_rir_zero: value } })}
+            />
+          </div>
+        </GlassCard>
+
+        <GlassCard accent={violet} className="p-5">
           <h2 className="font-display text-lg font-bold text-ink">Player</h2>
           <div className="mt-2 divide-y divide-ink/8">
             <div className={row}>

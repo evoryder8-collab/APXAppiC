@@ -391,7 +391,7 @@ test('skipped rows retain correlation but clear every measured fact', () => {
   }, () => 'log')
   assert.deepEqual(records.logs[0], {
     id: 'log', user_id: 'user', session_id: 'session', exercise_id: null,
-    exercise_name: "Farmer's Carry", set_no: 1, weight_kg: null, reps: null, rir: null,
+    exercise_name: "Farmer's Carry", set_no: 1, weight_kg: null, reps: null, rir: null, rir_defaulted: false,
     movement_id: 'farmers_carry', duration_seconds: null, distance_meters: null,
     contacts: null, rounds: null, work_seconds: null, recovery_seconds: null,
     skipped: true, override_flag: false, created_at: '2026-08-23T08:00:00.000Z',
@@ -420,6 +420,38 @@ test('progress remains conservative when effort or load facts are missing', () =
     log({ weight_kg: 80, reps: 8, rir: 2 }),
     strength,
   ), 'incomparable')
+})
+
+test('an inferred zero does not compare as reported effort, but an explicit zero does', () => {
+  const strength = descriptorForExercise({ name: 'Bench Press' })
+  const prior = log({ weight_kg: 80, reps: 8, rir: 2 })
+  const inferred = log({ weight_kg: 80, reps: 8, rir: 0, rir_defaulted: true })
+  assert.equal(compareExerciseProgress(prior, inferred, strength), 'incomparable')
+  assert.equal(compareExerciseProgress(inferred, prior, strength), 'incomparable')
+  assert.equal(compareExerciseProgress(prior, { ...inferred, rir_defaulted: false }, strength), 'regressed')
+})
+
+test('guided and tracked session records default only blank RIR on eligible completed sets', () => {
+  const strengthSet = { weight: 80, reps: 8, rir: null }
+  const draft = {
+    sessionId: 'session', userId: 'user', date: '2026-08-23', programDayId: 'day',
+    isLite: false, isDeload: false, isEventRecovery: false, qualityScore: 1,
+    startedAt: '2026-08-23T08:00:00Z', completedAt: '2026-08-23T09:00:00Z',
+    exercises: [
+      { name: 'Bench Press', skipped: false, sets: [strengthSet, { ...strengthSet, rir: 0 }, { ...strengthSet, rir: 3 }] },
+      { name: 'Pull-Up', skipped: false, sets: [{ weight: null, reps: 4, rir: null }] },
+      { name: 'Bench Press', skipped: true, sets: [strengthSet] },
+      { name: 'Stationary Bike', skipped: false, sets: [{ weight: null, reps: null, rir: null, distanceMeters: 5_000, durationSeconds: 1_500 }] },
+      { name: 'Box Jump', skipped: false, sets: [{ weight: null, reps: null, rir: null, contacts: 8 }] },
+      { name: 'Focus T25 · Stretch', repUnit: 'check', skipped: false, sets: [{ weight: null, reps: 1, rir: null }] },
+      { name: 'Posture and Wrist Circuit', repUnit: 'rounds', skipped: false, sets: [{ weight: null, reps: 1, rir: null }] },
+    ].map(exercise => ({ ...exercise, exerciseId: null, plannedSets: exercise.sets.length, override: false })),
+  }
+  const values = (defaultRirZero: boolean) => buildSessionRecords({ ...draft, defaultRirZero }, () => 'log').logs
+    .map(({ rir, rir_defaulted }) => [rir, rir_defaulted])
+  const excluded = Array.from({ length: 5 }, () => [null, false])
+  assert.deepEqual(values(false), [[null, false], [0, false], [3, false], [null, false], ...excluded])
+  assert.deepEqual(values(true), [[0, true], [0, false], [3, false], [0, true], ...excluded])
 })
 
 test('cardio progress compares distance and derived pace rather than raw duration', () => {

@@ -955,6 +955,7 @@ enum TrackedWorkout {
                     rir: nil,
                     movementID: exercise.movementID
                         ?? MovementTiming.movement(named: exercise.name)?.id,
+                    repUnit: exercise.repUnit,
                     skipped: false
                 )
             }
@@ -1009,6 +1010,7 @@ enum TrackedWorkout {
             reps: decision == .completed ? 1 : nil,
             rir: nil,
             movementID: input.movementID,
+            repUnit: "check",
             skipped: decision == .skipped
         )
     }
@@ -1152,6 +1154,7 @@ enum GuidedWorkout {
             reps: !skipped && counted && descriptor.fields.contains(.reps) ? measuredWork : nil,
             rir: nil,
             movementID: exercise.movementID ?? MovementTiming.movement(named: exercise.name)?.id,
+            repUnit: exercise.repUnit,
             durationSeconds: !skipped && descriptor.fields.contains(.duration)
                 && timed ? measuredWork : nil,
             distanceMeters: !skipped && descriptor.fields.contains(.distance)
@@ -1382,13 +1385,15 @@ struct TrackedWorkoutView: View {
                     contacts: input.wrappedValue.contacts,
                     rounds: input.wrappedValue.rounds,
                     workSeconds: input.wrappedValue.workSeconds,
-                    recoverySeconds: input.wrappedValue.recoverySeconds
+                    recoverySeconds: input.wrappedValue.recoverySeconds,
+                    rirDefaulted: input.wrappedValue.rirDefaulted
                 )
             },
             set: { values in
                 input.wrappedValue.reps = values.reps
                 input.wrappedValue.weightKG = values.signedLoadKG
                 input.wrappedValue.rir = values.rir
+                if values.rirWasEdited { input.wrappedValue.rirDefaulted = false }
                 input.wrappedValue.durationSeconds = values.durationSeconds
                 input.wrappedValue.distanceMeters = values.distanceMeters
                 input.wrappedValue.contacts = values.contacts
@@ -3613,7 +3618,8 @@ struct WorkoutPlayerView: View {
                     contacts: input.contacts,
                     rounds: input.rounds,
                     workSeconds: input.workSeconds,
-                    recoverySeconds: input.recoverySeconds
+                    recoverySeconds: input.recoverySeconds,
+                    rirDefaulted: input.rirDefaulted
                 )
             },
             set: { values in
@@ -3622,6 +3628,7 @@ struct WorkoutPlayerView: View {
                 input.reps = values.reps
                 input.weightKG = values.signedLoadKG
                 input.rir = values.rir
+                if values.rirWasEdited { input.rirDefaulted = false }
                 input.durationSeconds = values.durationSeconds
                 input.distanceMeters = values.distanceMeters
                 input.contacts = values.contacts

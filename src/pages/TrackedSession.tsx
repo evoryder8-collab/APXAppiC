@@ -10,7 +10,7 @@ import { planForDate } from '../lib/plan'
 import { recommendLoad } from '../lib/progression'
 import { buildSessionRecords, sessionQuality, type ExerciseEntry, type SetEntry } from '../lib/workoutSession'
 import { hasLoggedFact } from '../lib/workoutSession'
-import { descriptorForExercise, isValidExerciseFacts } from '../lib/exerciseLogging'
+import { defaultsRirToZero, descriptorForExercise, isValidExerciseFacts } from '../lib/exerciseLogging'
 import { ExerciseFactFields } from '../components/workout/ExerciseFactFields'
 import { movementForExercise } from '../lib/sessionShape'
 import { buildWorkSequence } from '../lib/playerTimeline'
@@ -154,6 +154,7 @@ export function TrackedSession() {
       qualityScore: sessionQuality(list),
       startedAt,
       completedAt: new Date().toISOString(),
+      defaultRirZero: defaultsRirToZero(data.settings, ownerId),
       exercises: list,
     })
     upsert('workout_sessions', session)

@@ -142,6 +142,7 @@ struct ManualWorkoutLoggerView: View {
                 .padding(18)
                 .padding(.bottom, 24)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(APEXBackground())
             .navigationTitle(language.text(editing == nil ? "Add Workout" : "Edit Workout"))
             .navigationBarTitleDisplayMode(.inline)
@@ -305,30 +306,35 @@ struct ManualWorkoutLoggerView: View {
         )
         return VStack(spacing: 8) {
             ForEach(Array(draft.sets.enumerated()), id: \.element.id) { index, set in
-                HStack(alignment: .top, spacing: 8) {
-                    Text(language.format("SET %d", index + 1))
-                        .font(APEXFont.mono(9, weight: .bold))
-                        .foregroundStyle(APEXColor.secondaryInk)
-                        .frame(width: 44, alignment: .leading)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(language.format("SET %d", index + 1))
+                            .font(APEXFont.mono(9, weight: .bold))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                        Spacer()
+                        if draft.wrappedValue.sets.count > 1 {
+                            Button {
+                                draft.wrappedValue.sets.removeAll { $0.id == set.wrappedValue.id }
+                            } label: {
+                                Image(systemName: "minus.circle")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(APEXColor.secondaryInk)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(language.text("Remove set"))
+                        }
+                    }
                     ExerciseFactFieldsView(
                         descriptor: descriptor,
                         values: factValues(set)
                     )
-                    if draft.wrappedValue.sets.count > 1 {
-                        Button {
-                            draft.wrappedValue.sets.removeAll { $0.id == set.wrappedValue.id }
-                        } label: {
-                            Image(systemName: "minus.circle")
-                                .font(.system(size: 14))
-                                .foregroundStyle(APEXColor.secondaryInk)
-                        }
-                        .buttonStyle(.plain)
-                    }
                 }
             }
             Button {
                 var next = draft.wrappedValue.sets.last ?? ManualWorkout.SetDraft()
                 next.id = UUID()
+                next.rir = nil
+                next.rirDefaulted = nil
                 draft.wrappedValue.sets.append(next)
             } label: {
                 Label(language.text("Add set"), systemImage: "plus")
@@ -354,13 +360,15 @@ struct ManualWorkoutLoggerView: View {
                     contacts: set.wrappedValue.contacts,
                     rounds: set.wrappedValue.rounds,
                     workSeconds: set.wrappedValue.workSeconds,
-                    recoverySeconds: set.wrappedValue.recoverySeconds
+                    recoverySeconds: set.wrappedValue.recoverySeconds,
+                    rirDefaulted: set.wrappedValue.rirDefaulted
                 )
             },
             set: { values in
                 set.wrappedValue.reps = values.reps ?? 0
                 set.wrappedValue.weightKG = values.signedLoadKG
                 set.wrappedValue.rir = values.rir
+                if values.rirWasEdited { set.wrappedValue.rirDefaulted = false }
                 set.wrappedValue.durationSeconds = values.durationSeconds
                 set.wrappedValue.distanceMeters = values.distanceMeters
                 set.wrappedValue.contacts = values.contacts
@@ -436,6 +444,7 @@ struct MovementPicker: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("movement-picker-item-\(item.id)")
             }
             .searchable(text: $query, prompt: language.text("Search movements"))
             .navigationTitle(language.text("Add movement"))

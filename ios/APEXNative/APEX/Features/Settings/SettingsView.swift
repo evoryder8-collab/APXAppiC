@@ -50,6 +50,7 @@ struct SettingsView: View {
                 daylineCard
                 recoveryCard
                 bodyProfileCard
+                workoutLoggingCard
                 playerCard
                 if session.coachClientPolicy.canRebuildFitnessPlan {
                     addOnCard
@@ -381,6 +382,29 @@ struct SettingsView: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private var workoutLoggingCard: some View {
+        GlassCard(radius: 31, padding: 20) {
+            VStack(alignment: .leading, spacing: 8) {
+                sectionTitle("Reps in reserve", subtitle: nil)
+                Toggle(isOn: Binding(
+                    get: { session.defaultRIRZeroEnabled },
+                    set: { enabled in mutateSettings { $0.defaultRIRZeroEnabled = enabled } }
+                )) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(language.text("I usually train to failure"))
+                            .font(APEXFont.body(14, weight: .bold))
+                        Text(language.text("Use 0 when I leave reps in reserve blank."))
+                            .font(APEXFont.body(11, weight: .medium))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(APEXColor.teal)
+                .accessibilityIdentifier("settings-default-rir-zero")
             }
         }
     }

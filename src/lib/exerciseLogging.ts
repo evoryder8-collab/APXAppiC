@@ -6,7 +6,7 @@ import {
   type Movement,
 } from '../data/movements.ts'
 import { resolveMovement } from './liftingTempo.ts'
-import type { WorkoutLog } from './types.ts'
+import type { Settings, WorkoutLog } from './types.ts'
 
 export type ExerciseLoggingKind =
   | 'strength'
@@ -181,6 +181,21 @@ export function normalizeExerciseFacts(
     workSeconds: has('work') ? positiveOrNull(facts.workSeconds) : null,
     recoverySeconds: has('recovery') ? positiveOrNull(facts.recoverySeconds) : null,
   }
+}
+
+export function defaultsRirToZero(settings: Settings | null, ownerId: string): boolean {
+  return settings?.user_id === ownerId && settings.addons?.default_rir_zero === true
+}
+
+export function newSetRir(
+  entry: ExerciseLoggingFacts,
+  facts: ExerciseLoggingFacts,
+  descriptor: ExerciseLoggingDescriptor,
+  useDefault: boolean,
+): Pick<WorkoutLog, 'rir' | 'rir_defaulted'> {
+  // Normalized reps are positive for performed rep sets and null for skipped or non-rep work.
+  const defaulted = useDefault && entry.rir == null && facts.reps != null && descriptor.fields.includes('rir')
+  return { rir: defaulted ? 0 : facts.rir, rir_defaulted: defaulted }
 }
 
 /** A completed row is valid only when its kind's measured facts are complete. */

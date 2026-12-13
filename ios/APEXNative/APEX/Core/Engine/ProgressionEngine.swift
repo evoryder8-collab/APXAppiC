@@ -49,7 +49,8 @@ enum ProgressionEngine {
             guard let oldReps = previous.reps, let newReps = current.reps else {
                 return .incomparable
             }
-            guard let oldRIR = previous.rir, let newRIR = current.rir, !oneLoadMissing else {
+            guard previous.rirDefaulted != true, current.rirDefaulted != true,
+                  let oldRIR = previous.rir, let newRIR = current.rir, !oneLoadMissing else {
                 return .incomparable
             }
             if newRIR < oldRIR { return .regressed }

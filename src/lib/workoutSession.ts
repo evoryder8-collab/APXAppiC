@@ -17,6 +17,7 @@ import type { WorkoutLog, WorkoutSession } from './types.ts'
 import {
   descriptorForExercise,
   isValidExerciseFacts,
+  newSetRir,
   normalizeExerciseFacts,
   type ExerciseLoggingDescriptor,
   type ExerciseLoggingFacts,
@@ -80,6 +81,7 @@ export interface SessionDraft {
   qualityScore: number
   startedAt: string
   completedAt: string | null
+  defaultRirZero?: boolean
   notes?: string
   exercises: ExerciseEntry[]
 }
@@ -147,7 +149,8 @@ export function buildSessionRecords(
       set_no: setNo,
       weight_kg: facts.weight,
       reps: facts.reps,
-      rir: facts.rir,
+      ...newSetRir(entry, facts, descriptor, draft.defaultRirZero === true
+        && (!exercise.repUnit || exercise.repUnit === 'reps' || exercise.repUnit === 'max')),
       movement_id: exercise.movementId ?? descriptor.movementId,
       duration_seconds: facts.durationSeconds,
       distance_meters: facts.distanceMeters,

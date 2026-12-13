@@ -31,6 +31,7 @@ export function compareExerciseProgress(
     case 'bodyweight': {
       if (descriptor.fields.length === 1 && descriptor.fields[0] === 'contacts') return 'adherence'
       if (previous.reps == null || current.reps == null) return 'incomparable'
+      if (previous.rir_defaulted || current.rir_defaulted) return 'incomparable'
       if (previous.rir == null || current.rir == null || oneLoadMissing) return 'incomparable'
       if (current.rir < previous.rir) return 'regressed'
       return pareto(
@@ -161,7 +162,7 @@ export function exerciseHistory(data: AppData, exercise: Exercise): ExerciseHist
     if (!session) continue
     const entry = byDate.get(session.date) ?? { weights: [], reps: [] }
     if (log.weight_kg != null) entry.weights.push(log.weight_kg)
-    entry.reps.push({ reps: log.reps, rir: log.rir, skipped: log.skipped })
+    entry.reps.push({ reps: log.reps, rir: log.rir_defaulted ? null : log.rir, skipped: log.skipped })
     byDate.set(session.date, entry)
   }
   return [...byDate.entries()]

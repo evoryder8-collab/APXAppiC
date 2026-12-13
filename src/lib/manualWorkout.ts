@@ -38,6 +38,7 @@ export interface ManualSetDraft {
   reps: number | null
   weightKg: number | null
   rir?: number | null
+  rirDefaulted?: boolean
   durationSeconds?: number | null
   distanceMeters?: number | null
   contacts?: number | null
@@ -204,6 +205,7 @@ function exerciseOccurrencesFromLogs(logs: WorkoutLog[]): ManualExerciseOccurren
             reps: Math.max(0, row.reps ?? 0),
             weightKg: row.weight_kg ?? (descriptor.kind === 'bodyweight' ? 0 : null),
             rir: row.rir,
+            rirDefaulted: row.rir_defaulted,
             durationSeconds: row.duration_seconds
               ?? (treadmill ? Math.round(treadmill.metrics.durationMin * 60) : null),
             distanceMeters: row.distance_meters
@@ -289,35 +291,6 @@ export function resequenceManualWorkoutLogs(
     const setOffset = Math.max(0, log.set_no - 1) * 100
     return { ...log, created_at: new Date(baseTime + index * 60_000 + setOffset).toISOString() }
   })
-}
-
-/**
- * Reuse stable row ids while editing a manual workout and identify only the
- * sets that truly disappeared. The caller can upsert replacements before
- * deleting stale rows, so a network interruption never leaves the server with
- * an empty workout merely because an edit was in progress.
- */
-export function reconcileManualWorkoutLogs(
-  existingLogs: readonly WorkoutLog[],
-  nextLogs: readonly WorkoutLog[],
-): { logs: WorkoutLog[]; staleIds: string[] } {
-  const available = new Map<string, WorkoutLog[]>()
-  for (const log of [...existingLogs].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.set_no - b.set_no || a.id.localeCompare(b.id))) {
-    const key = `${baseExerciseName(log.exercise_name)}\u0000${log.set_no}`
-    available.set(key, [...(available.get(key) ?? []), log])
-  }
-  const reused = new Set<string>()
-  const logs = nextLogs.map((log) => {
-    const key = `${baseExerciseName(log.exercise_name)}\u0000${log.set_no}`
-    const match = available.get(key)?.find((candidate) => !reused.has(candidate.id))
-    if (!match) return log
-    reused.add(match.id)
-    return { ...log, id: match.id }
-  })
-  return {
-    logs,
-    staleIds: existingLogs.filter((log) => !reused.has(log.id)).map((log) => log.id),
-  }
 }
 
 export function manualWorkoutEditorDraft(data: AppData, sessionId: string): ManualWorkoutEditorDraft | null {

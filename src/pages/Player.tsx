@@ -32,7 +32,7 @@ import {
   type Block,
 } from '../lib/playerTimeline'
 import { buildSessionRecords, restoredPlayerCompletedAt, serializeExerciseSets, type SetEntry } from '../lib/workoutSession'
-import { descriptorForExercise, isValidExerciseFacts, normalizeExerciseFacts } from '../lib/exerciseLogging'
+import { defaultsRirToZero, descriptorForExercise, isValidExerciseFacts, normalizeExerciseFacts } from '../lib/exerciseLogging'
 import { guardianCheck, recommendLoad, type Recommendation } from '../lib/progression'
 import { speak, stopSpeech, tick } from '../lib/audio'
 import { currentStreak } from '../lib/streak'
@@ -43,7 +43,7 @@ import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { WorkoutStatsSheet } from '../components/workout/WorkoutStatsSheet'
 import { GuidedMotion } from '../components/workout/GuidedMotion'
 import { externalWorkoutReceiptPresentation } from '../lib/completedWorkoutHistory'
-import { ExerciseFactFields } from '../components/workout/ExerciseFactFields'
+import { ExerciseFactFields, FactNumberInput, RirChoices } from '../components/workout/ExerciseFactFields'
 import { catalogExerciseByName, displayExerciseName } from '../data/exerciseCatalog'
 import { isConditioningFocusT25, isFocusT25Name } from '../lib/focusT25'
 import { exerciseExecutionCue } from '../lib/exerciseGuidance'
@@ -99,6 +99,7 @@ type Action =
   | { type: 'endSet'; key: string; reps: number }
   | { type: 'saveLog'; exIdx: number; result: ExerciseResult }
   | { type: 'recordReps'; exIdx: number; setNo: number; totalSets: number; reps: number }
+  | { type: 'recordRir'; exIdx: number; setNo: number; totalSets: number; rir: number | null }
   | { type: 'recordWeight'; exIdx: number; setNo: number; totalSets: number; weight: number | null }
   | { type: 'restore'; state: PlayerState }
   | { type: 'recordCompletion'; completedAt: string }
@@ -120,7 +121,8 @@ function reducer(state: PlayerState, action: Action): PlayerState {
       return { ...state, countedReps: { ...state.countedReps, [action.key]: action.reps } }
     case 'saveLog':
       return { ...state, results: { ...state.results, [action.exIdx]: action.result } }
-    case 'recordReps': {
+    case 'recordReps':
+    case 'recordRir': {
       const existing = state.results[action.exIdx]
       const sets = [...Array(action.totalSets)].map((_, index) => {
         const current = existing?.sets[index]
@@ -128,7 +130,8 @@ function reducer(state: PlayerState, action: Action): PlayerState {
           ? { ...current }
           : { reps: null, rir: null, skipped: false, weight: null }
       })
-      sets[action.setNo - 1] = { ...sets[action.setNo - 1], reps: action.reps }
+      const patch = action.type === 'recordReps' ? { reps: action.reps } : { rir: action.rir }
+      sets[action.setNo - 1] = { ...sets[action.setNo - 1], ...patch }
       return {
         ...state,
         results: {
@@ -570,6 +573,7 @@ export function Player() {
       qualityScore: quality,
       startedAt: state.startedAt,
       completedAt,
+      defaultRirZero: defaultsRirToZero(data.settings, ownerId),
       notes: walkOnly ? `FITR_WARMUP_V1|walk|${state.warmupSeconds}` : externallyCompleted
         ? 'Completed externally from the FITR MAX guided player'
         : 'Completed in FITR MAX web',
@@ -832,6 +836,7 @@ export function Player() {
                 results={state.results}
                 onSetWeight={(exIdx, setNo, totalSets, weight) => dispatch({ type: 'recordWeight', exIdx, setNo, totalSets, weight })}
                 onSetReps={(exIdx, setNo, totalSets, reps) => dispatch({ type: 'recordReps', exIdx, setNo, totalSets, reps })}
+                onSetRir={(exIdx, setNo, totalSets, rir) => dispatch({ type: 'recordRir', exIdx, setNo, totalSets, rir })}
                 guardian={guardian}
                 setGuardian={setGuardian}
                 guardianFactor={data.settings?.guardian_factor ?? 1.5}
@@ -1093,6 +1098,7 @@ function BlockView(props: {
   results: Record<number, ExerciseResult>
   onSetWeight: (exIdx: number, setNo: number, totalSets: number, weight: number | null) => void
   onSetReps: (exIdx: number, setNo: number, totalSets: number, reps: number) => void
+  onSetRir: (exIdx: number, setNo: number, totalSets: number, rir: number | null) => void
   guardian: { entered: number; safe: number; exIdx: number } | null
   setGuardian: (g: { entered: number; safe: number; exIdx: number } | null) => void
   guardianFactor: number
@@ -1275,13 +1281,15 @@ function BlockView(props: {
       targetReps,
     )
     const captureReps = block.exercise.rep_unit === 'reps'
+    const captureRir = (captureReps || block.exercise.rep_unit === 'max')
+      && descriptorForExercise({ name: block.exercise.name, movement_id: block.exercise.movement_id }).fields.includes('rir')
     return (
       <CenterCard accent={accent}>
         <p className="font-mono text-[11px] font-bold tracking-widest text-ink-faint uppercase">
           {t(block.workGroupTransition ? 'Next in group' : block.groupLabel ? 'Rest after round' : 'Rest')}
         </p>
         <RestRing accent={accent} remaining={remaining} total={block.duration} label={`${t('next')}: ${nextLabel(block.nextLabel)}`} />
-        {!block.reviewExercise && (block.captureLoad || captureReps) && (
+        {!block.reviewExercise && (block.captureLoad || captureReps || captureRir) && (
           <RestSetCapture
             key={`${block.exIdx}:${block.afterSet}`}
             accent={accent}
@@ -1293,8 +1301,11 @@ function BlockView(props: {
             reps={countedReps}
             targetReps={targetReps}
             captureReps={captureReps}
+            captureRir={captureRir}
+            rir={existing?.sets[block.afterSet - 1]?.rir ?? null}
             onWeightChange={(weight) => props.onSetWeight(block.exIdx, block.afterSet, block.exercise.planned_sets, weight)}
             onRepsChange={(reps) => props.onSetReps(block.exIdx, block.afterSet, block.exercise.planned_sets, reps)}
+            onRirChange={(rir) => props.onSetRir(block.exIdx, block.afterSet, block.exercise.planned_sets, rir)}
           />
         )}
         {block.reviewExercise && !existing?.finalized && (
@@ -1517,8 +1528,11 @@ function RestSetCapture({
   reps,
   targetReps,
   captureReps,
+  captureRir,
+  rir,
   onWeightChange,
   onRepsChange,
+  onRirChange,
 }: {
   accent: Accent
   exerciseName: string
@@ -1529,8 +1543,11 @@ function RestSetCapture({
   reps: number
   targetReps: number
   captureReps: boolean
+  captureRir: boolean
+  rir: number | null
   onWeightChange: (weight: number | null) => void
   onRepsChange: (reps: number) => void
+  onRirChange: (rir: number | null) => void
 }) {
   const { language } = useLanguage()
   const t = (text: string): string => translateInterfaceText(text, language)
@@ -1550,10 +1567,14 @@ function RestSetCapture({
   return (
     <div className="mx-auto mt-4 max-w-sm rounded-[1.4rem] border border-white/85 bg-white/68 p-3 text-left shadow-[0_14px_32px_-24px_rgba(76,29,149,.75)]">
       <div className="flex items-start justify-between gap-2"><div><p className="font-mono text-[8px] font-black tracking-[0.15em] text-violet-700 uppercase">{t('Log this set during the break')}</p><p className="mt-0.5 truncate text-xs font-black text-ink">{exerciseName} · {t('Set')} {setNo}</p></div>{recommended != null && <span className="shrink-0 rounded-full px-2 py-1 font-mono text-[8px] font-black" style={{ background: accent.wash, color: accent.deep }}>{t('Suggested')} {recommended}</span>}</div>
-      <div className={`mt-2 grid gap-2 ${captureWeight && captureReps ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+      <div className="mt-2 grid gap-2">
         {captureReps && <div><div className="mb-1 flex items-center justify-between"><span className="font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{t('Actual reps')}</span><span className="font-mono text-[8px] font-bold text-ink-faint">{t('Target')} {targetReps}</span></div><div className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-1.5"><button type="button" onClick={() => updateReps((Number(repDraft) || 0) - 1)} className="grid h-10 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink">−</button><input inputMode="numeric" type="number" min="0" value={repDraft} onChange={(event) => { setRepDraft(event.target.value); const parsed = Number(event.target.value); if (Number.isFinite(parsed)) onRepsChange(Math.max(0, Math.round(parsed))) }} onBlur={() => updateReps(Number(repDraft))} className="w-full rounded-xl border border-cyan-200/70 bg-white/90 px-2 py-2 text-center font-mono text-xl font-black text-ink outline-none focus:ring-2 focus:ring-cyan-300" /><button type="button" onClick={() => updateReps((Number(repDraft) || 0) + 1)} className="grid h-10 place-items-center rounded-xl font-mono text-lg font-black text-white" style={{ background: accent.gradient }}>+</button></div></div>}
-        {captureWeight && <div><span className="mb-1 block font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{t('Weight used')}</span><div className="grid grid-cols-[2.25rem_minmax(5.5rem,1fr)_2.25rem] items-center gap-1.5"><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) - 2.5)} className="grid h-10 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink">−</button><label className="relative min-w-0"><span className="sr-only">{t('Weight used in kilograms')}</span><input inputMode="decimal" type="text" value={draft} onChange={(event) => { const next = event.target.value.replace(/[^\d.,]/g, ''); setDraft(next); const parsed = Number(next.replace(',', '.')); onWeightChange(next === '' || !Number.isFinite(parsed) ? null : parsed) }} onBlur={() => updateWeight(draft === '' ? null : Number(draft.replace(',', '.')))} placeholder="0" className="w-full min-w-0 rounded-xl border border-violet-200/70 bg-white/90 py-2 pr-7 pl-2 text-center font-mono text-xl font-black text-ink outline-none focus:ring-2 focus:ring-violet-300" /><span className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center font-mono text-[8px] font-black text-ink-faint">KG</span></label><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) + 2.5)} className="grid h-10 place-items-center rounded-xl font-mono text-lg font-black text-white" style={{ background: accent.gradient }}>+</button></div></div>}
+        {(captureWeight || captureRir) && <div className={`grid items-end gap-2 ${captureWeight && captureRir ? 'grid-cols-[minmax(0,1fr)_4rem]' : ''}`}>
+          {captureWeight && <div><span className="mb-1 block font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{t('Weight used')}</span><div className="grid grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-1.5"><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) - 2.5)} className="grid h-10 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink">−</button><label className="relative min-w-0"><span className="sr-only">{t('Weight used in kilograms')}</span><input inputMode="decimal" type="text" value={draft} onChange={(event) => { const next = event.target.value.replace(/[^\d.,]/g, ''); setDraft(next); const parsed = Number(next.replace(',', '.')); onWeightChange(next === '' || !Number.isFinite(parsed) ? null : parsed) }} onBlur={() => updateWeight(draft === '' ? null : Number(draft.replace(',', '.')))} placeholder="0" className="w-full min-w-0 rounded-xl border border-violet-200/70 bg-white/90 py-2 pr-7 pl-2 text-center font-mono text-xl font-black text-ink outline-none focus:ring-2 focus:ring-violet-300" /><span className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center font-mono text-[8px] font-black text-ink-faint">KG</span></label><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) + 2.5)} className="grid h-10 place-items-center rounded-xl font-mono text-lg font-black text-white" style={{ background: accent.gradient }}>+</button></div></div>}
+          {captureRir && <FactNumberInput label="RIR" ariaLabel={t('Reps in reserve')} value={rir} integer allowNegative={false} max={5} disabled={false} onChange={onRirChange} />}
+        </div>}
       </div>
+      {captureRir && <RirChoices value={rir} onChange={onRirChange} />}
     </div>
   )
 }

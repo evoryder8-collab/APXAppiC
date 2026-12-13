@@ -263,6 +263,7 @@ export interface WorkoutLog {
   weight_kg: number | null
   reps: number | null
   rir: number | null
+  rir_defaulted?: boolean
   movement_id?: string | null
   duration_seconds?: number | null
   distance_meters?: number | null
@@ -443,6 +444,7 @@ export interface Settings {
     endurance1: boolean
     endurance2: boolean
     endurance3: boolean
+    default_rir_zero?: boolean
     uiMode?: 'simple' | 'advanced'
     fitness_plan_intro_seen?: boolean
     /* Stored inside the existing JSON settings record so resting-energy

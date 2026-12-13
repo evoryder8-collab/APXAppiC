@@ -187,6 +187,7 @@ enum WorkoutReceipt {
             weightKG: log.weightKG,
             reps: log.reps,
             rir: log.rir,
+            rirDefaulted: log.rirDefaulted,
             movementID: log.movementID,
             durationSeconds: log.durationSeconds,
             distanceMeters: log.distanceMeters,
@@ -206,6 +207,11 @@ enum WorkoutReceipt {
         updated.weightKG = value.weightKG
         updated.reps = value.reps
         updated.rir = value.rir
+        if let provenance = value.rirDefaulted {
+            updated.rirDefaulted = provenance
+        } else if value.rir != log.rir {
+            updated.rirDefaulted = false
+        }
         updated.movementID = value.movementID
         updated.durationSeconds = value.durationSeconds
         updated.distanceMeters = value.distanceMeters

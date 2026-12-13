@@ -13,7 +13,6 @@ import {
   rankManualWorkoutPresets,
   rememberQuickLogExercise,
   rankQuickLogExercises,
-  reconcileManualWorkoutLogs,
   resequenceManualWorkoutLogs,
 } from '../src/lib/manualWorkout.ts'
 
@@ -111,28 +110,6 @@ test('repeated same-name exercises remain separate occurrences after reload', ()
   assert.equal(timeline.length, 2)
   assert.deepEqual(timeline.map((entry) => entry.logIds), [['curl-a-1', 'curl-a-2'], ['curl-b-1', 'curl-b-2']])
   assert.notEqual(timeline[0].key, timeline[1].key)
-})
-
-test('editing a workout preserves matching set ids and deletes only removed sets', () => {
-  const existing = [
-    log('editable', 'Seated Cable Row', 1),
-    log('editable', 'Seated Cable Row', 2),
-    log('editable', 'Hammer Curl', 1),
-  ]
-  const proposed = [
-    { ...log('editable', 'Seated Cable Row', 1), id: 'temporary-1', reps: 12 },
-    { ...log('editable', 'Seated Cable Row', 2), id: 'temporary-2', weight_kg: 90 },
-    { ...log('editable', 'Seated Cable Row', 3), id: 'temporary-3' },
-  ]
-
-  const result = reconcileManualWorkoutLogs(existing, proposed)
-  assert.deepEqual(result.logs.map((row) => row.id), [
-    existing[0].id,
-    existing[1].id,
-    'temporary-3',
-  ])
-  assert.deepEqual(result.staleIds, [existing[2].id])
-  assert.equal(result.logs[0].reps, 12)
 })
 
 test('manual workout exercises read from first performed at the top to last performed at the bottom', () => {
@@ -335,4 +312,33 @@ test('a Quick Log uses its selected day, creates no daily prescription and stage
   assert.equal(performedWorkoutDay('2026-11-01', '2026-11-02'), '2026-11-01')
   assert.deepEqual(warmupReceipt('FITR_WARMUP_V1|walk|120\nFITR_WORKOUT_TIMING_V1|2026-11-01'), { title: 'Walking', seconds: 120 })
   assert.equal(warmupReceipt('FITR_WARMUP_V1|walk|0'), null)
+})
+
+test('Quick Log defaults only new sets and preserves the RIR source through corrections and retries', async () => {
+  const { buildSeedData } = await import('../src/data/seed.ts')
+  const { stageManualWorkoutSave } = await import('../src/lib/manualWorkoutSave.ts')
+  const ownerID = '10000000-0000-4000-8000-000000000085'
+  const data = buildSeedData(ownerID, 'constantine')
+  const sessionID = crypto.randomUUID()
+  const input = { ownerID, sessionID, editing: false, date: '2026-11-01', title: '', now: new Date('2026-11-01T17:30:00Z') }
+  const bench = { id: 'bench', catalogId: null, canonicalName: 'Bench Press', treadmill: null }
+  const initial = stageManualWorkoutSave(data, { ...input, exercises: [{ ...bench, sets: [{ id: 'first', reps: 8, weightKg: 60 }] }] }).data
+  const settings = { ...initial.settings!, addons: { ...initial.settings!.addons, default_rir_zero: true } }
+  const loaded = manualWorkoutEditorDraft(initial, sessionID)!.exercises[0]
+  const oldSet = loaded.sets[0]
+  const newSet = { id: 'added', reps: 7, weightKg: 60 }
+  const correction = { ...input, editing: true, exercises: [{ ...loaded, sets: [oldSet, newSet] }] }
+  const saved = stageManualWorkoutSave({ ...initial, settings }, correction).data
+  const rows = (state: AppData) => state.workout_logs.filter(row => row.session_id === sessionID)
+  assert.deepEqual(rows(saved).map(row => [row.rir, row.rir_defaulted]), [[null, false], [0, true]])
+  assert.deepEqual(rows(stageManualWorkoutSave(saved, correction).data), rows(saved))
+
+  const reopened = manualWorkoutEditorDraft(saved, sessionID)!.exercises[0]
+  const [blank, inferred] = reopened.sets
+  const checkEdit = (sets: typeof reopened.sets) => rows(stageManualWorkoutSave(saved, {
+    ...input, editing: true, exercises: [{ ...reopened, sets }],
+  }).data)
+  assert.deepEqual(checkEdit([blank, { ...inferred, weightKg: 65 }]).map(row => [row.rir, row.rir_defaulted]), [[null, false], [0, true]])
+  assert.deepEqual(checkEdit([{ ...inferred, rir: 0, rirDefaulted: false }]).map(row => [row.id, row.rir, row.rir_defaulted]), [[inferred.id, 0, false]])
+  assert.deepEqual(checkEdit([{ ...inferred, rir: null, rirDefaulted: false }]).map(row => [row.rir, row.rir_defaulted]), [[null, false]])
 })

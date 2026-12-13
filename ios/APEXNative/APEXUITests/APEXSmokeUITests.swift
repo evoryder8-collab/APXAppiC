@@ -37,6 +37,57 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["Cancel"].tap()
     }
 
+    func testQuickLogRIRAllowsTypingTappingAndClearing() {
+        let app = configuredApp()
+        app.launch()
+        app.buttons["SIMPLE"].tap()
+        let quickLog = app.buttons["simple-quick-log"]
+        XCTAssertTrue(scrollUntilVisible(quickLog, in: app, attempts: 10))
+        quickLog.tap()
+        let addMovement = app.buttons["manual-workout-add"]
+        XCTAssertTrue(addMovement.waitForExistence(timeout: 4))
+        addMovement.tap()
+
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        search.tap()
+        search.typeText("Push-Up")
+        let pushUp = app.buttons["movement-picker-item-push_up"]
+        XCTAssertTrue(pushUp.waitForExistence(timeout: 4))
+        pushUp.tap()
+
+        let rir = app.textFields["exercise-fact-rir"]
+        let load = app.textFields["exercise-fact-signed-load"]
+        XCTAssertTrue(rir.waitForExistence(timeout: 4))
+        XCTAssertEqual(rir.placeholderValue, "—")
+        XCTAssertGreaterThan(rir.frame.midX, load.frame.midX)
+        XCTAssertNotEqual(rir.value as? String, "0")
+
+        let five = app.buttons["exercise-fact-rir-option-5"]
+        XCTAssertTrue(scrollUntilVisible(five, in: app, attempts: 5))
+        XCTAssertEqual(five.label, "5+")
+        five.tap()
+        XCTAssertEqual(rir.value as? String, "5")
+
+        let clear = app.buttons["exercise-fact-rir-clear"]
+        clear.tap()
+        XCTAssertFalse(clear.isEnabled)
+        rir.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2))
+        rir.typeText("3")
+        XCTAssertEqual(rir.value as? String, "3")
+
+        let zero = app.buttons["exercise-fact-rir-option-0"]
+        XCTAssertTrue(scrollUntilVisible(zero, in: app, attempts: 5))
+        zero.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 2))
+        XCTAssertEqual(rir.value as? String, "0")
+        capture("quick-log-rir-zero")
+        clear.tap()
+        XCTAssertFalse(clear.isEnabled)
+        XCTAssertNotEqual(rir.value as? String, "0")
+    }
+
     func testDecliningConsentCanSignOutWithoutSupplyingHealthData() {
         let app = XCUIApplication()
         app.launchArguments = [

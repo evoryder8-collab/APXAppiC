@@ -6246,3 +6246,8 @@
 " · One Dumbbell" = " · Um haltere";
 "Single-Leg Romanian Deadlift · One Dumbbell" = "Peso morto romeno unilateral · Um haltere";
 "Single-Leg Romanian Deadlift · Two Dumbbells" = "Peso morto romeno unilateral · Dois halteres";
+"How many more clean reps? 0 = none." = "Quantas repetições mais conseguirias fazer com boa técnica? 0 = nenhuma.";
+"Clear RIR" = "Limpar RIR";
+"RIR set by your training preference." = "RIR definido pela tua preferência de treino.";
+"I usually train to failure" = "Costumo treinar até à falha muscular";
+"Use 0 when I leave reps in reserve blank." = "Usar 0 quando deixar o campo RIR em branco.";

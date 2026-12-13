@@ -147,7 +147,9 @@ enum ExerciseLogging {
             weightKG: load,
             reps: !clear && has(.reps) ? positive(input.reps) : nil,
             rir: effort,
+            rirDefaulted: effort == 0 || input.rirDefaulted == false ? input.rirDefaulted : nil,
             movementID: input.movementID,
+            repUnit: input.repUnit,
             durationSeconds: !clear && has(.duration) ? positive(input.durationSeconds) : nil,
             distanceMeters: !clear && has(.distance) ? positive(input.distanceMeters) : nil,
             contacts: !clear && has(.contacts) ? positive(input.contacts) : nil,
@@ -156,6 +158,30 @@ enum ExerciseLogging {
             recoverySeconds: !clear && has(.recovery) ? positive(input.recoverySeconds) : nil,
             skipped: input.skipped
         )
+    }
+
+    static func savedRIR(
+        _ log: WorkoutLog, defaultToZero: Bool, repUnit: String? = nil, previous: WorkoutLog? = nil
+    ) -> WorkoutLog {
+        var result = log
+        if let previous {
+            // A retry can still hold the blank draft that produced the persisted value.
+            if !log.skipped, log.rir == nil, log.rirDefaulted == nil {
+                result.rir = previous.rir
+                result.rirDefaulted = previous.rirDefaulted
+            }
+        } else if defaultToZero, log.rir == nil, !log.skipped, (log.reps ?? 0) > 0,
+                  repUnit == nil || repUnit == "reps" || repUnit == "max",
+                  !FocusT25.isFocusName(log.exerciseName) {
+            let descriptor = descriptor(movementNamed: log.exerciseName, movementID: log.movementID)
+            if (descriptor.kind == .strength || descriptor.kind == .bodyweight),
+               descriptor.fields.contains(.reps), descriptor.fields.contains(.rir) {
+                result.rir = 0
+                result.rirDefaulted = true
+            }
+        }
+        result.rirDefaulted = result.rir == 0 && result.rirDefaulted == true
+        return result
     }
 
     /// A completed row is valid only when its kind's measured facts are complete.

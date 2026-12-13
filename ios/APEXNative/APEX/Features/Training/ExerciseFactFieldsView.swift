@@ -10,6 +10,8 @@ struct ExerciseFactValues: Equatable {
     var rounds: Int?
     var workSeconds: Int?
     var recoverySeconds: Int?
+    var rirDefaulted: Bool? = nil
+    var rirWasEdited = false
 }
 
 /// One fact editor used by manual, guided and tracked sessions. The descriptor
@@ -18,6 +20,7 @@ struct ExerciseFactFieldsView: View {
     let descriptor: ExerciseLoggingDescriptor
     @Binding var values: ExerciseFactValues
     @State private var language = LanguageState.shared
+    @FocusState private var rirFocused: Bool
 
     private let columns = [
         GridItem(.flexible(), spacing: 8),
@@ -47,6 +50,9 @@ struct ExerciseFactFieldsView: View {
                     ForEach(editableFields, id: \.self) { field in
                         fieldEditor(field)
                     }
+                }
+                if descriptor.fields.contains(.rir) {
+                    rirPicker
                 }
                 if descriptor.fields.contains(.signedLoad) {
                     Text(language.text(
@@ -82,7 +88,21 @@ struct ExerciseFactFieldsView: View {
                 allowsNegative: true
             )
         case .rir:
-            integerField("RIR", identifier: "exercise-fact-rir", value: $values.rir, maximum: 5)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(language.text("RIR"))
+                    .font(APEXFont.mono(8, weight: .bold))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                TextField("—", text: rirText)
+                    .accessibilityLabel(language.text("Reps in reserve"))
+                    .accessibilityIdentifier("exercise-fact-rir")
+                    .keyboardType(.numberPad)
+                    .focused($rirFocused)
+                    .font(APEXFont.mono(13, weight: .bold))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 7)
+                    .frame(minHeight: 36)
+                    .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 10))
+            }
         case .duration:
             integerField("TIME SEC", identifier: "exercise-fact-duration", value: $values.durationSeconds)
         case .distance:
@@ -102,6 +122,96 @@ struct ExerciseFactFieldsView: View {
         case .completion:
             EmptyView()
         }
+    }
+
+    private var rirText: Binding<String> {
+        Binding(
+            get: { values.rir.map(String.init) ?? "" },
+            set: { text in
+                switch NumericFactDraft.resolve(text, integer: true, allowsNegative: false) {
+                case .clear: setRIR(nil)
+                case .value(let number): setRIR(min(5, Int(number)))
+                case .incomplete: break
+                }
+            }
+        )
+    }
+
+    private func setRIR(_ rir: Int?) {
+        var updated = values
+        updated.rir = rir
+        updated.rirWasEdited = true
+        values = updated
+    }
+
+    private var rirPicker: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(language.text("How many more clean reps? 0 = none."))
+                    if values.rirDefaulted == true {
+                        Text(language.text("RIR set by your training preference."))
+                    }
+                }
+                .font(APEXFont.body(11, weight: .semibold))
+                .foregroundStyle(APEXColor.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button {
+                    rirFocused = false
+                    setRIR(nil)
+                } label: {
+                    Image(systemName: "xmark.circle")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(values.rir == nil)
+                .opacity(values.rir == nil ? 0.4 : 1)
+                .accessibilityLabel(language.text("Clear RIR"))
+                .accessibilityIdentifier("exercise-fact-rir-clear")
+            }
+            ViewThatFits(in: .horizontal) {
+                rirOptions(0...5)
+                VStack(spacing: 4) {
+                    rirOptions(0...2)
+                    rirOptions(3...5)
+                }
+            }
+        }
+    }
+
+    private func rirOptions(_ range: ClosedRange<Int>) -> some View {
+        HStack(spacing: 0) {
+            ForEach(range, id: \.self) { option in
+                let selected = values.rir == option
+                Button {
+                    rirFocused = false
+                    setRIR(option)
+                } label: {
+                    Text(option == 5 ? "5+" : String(option))
+                        .font(APEXFont.mono(13, weight: .bold))
+                        .fixedSize()
+                        .foregroundStyle(selected ? Color.white : APEXColor.ink)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background {
+                            if selected {
+                                Capsule().fill(APEXColor.violet.gradient)
+                                    .shadow(color: APEXColor.violet.opacity(0.22), radius: 3, y: 2)
+                            }
+                        }
+                        .padding(.horizontal, 3)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("exercise-fact-rir-option-\(option)")
+            }
+        }
+        .background(APEXColor.ink.opacity(0.06), in: Capsule())
     }
 
     private enum CarryDose: String, Hashable {
@@ -140,17 +250,14 @@ struct ExerciseFactFieldsView: View {
     private func integerField(
         _ label: String,
         identifier: String,
-        value: Binding<Int?>,
-        maximum: Int? = nil
+        value: Binding<Int?>
     ) -> some View {
         NumericFactField(
             label: language.text(label),
             value: Binding(
                 get: { value.wrappedValue.map(Double.init) },
                 set: { next in
-                    let rounded = next.map { Int($0.rounded()) }
-                    value.wrappedValue = maximum.map { limit in rounded.map { min(limit, max(0, $0)) } }
-                        ?? rounded.map { max(0, $0) }
+                    value.wrappedValue = next.map { max(0, Int($0.rounded())) }
                 }
             ),
             identifier: identifier,

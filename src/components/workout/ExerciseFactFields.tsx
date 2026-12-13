@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import type { ExerciseLoggingDescriptor, ExerciseLoggingField } from '../../lib/exerciseLogging'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import type { SetEntry } from '../../lib/workoutSession'
@@ -20,8 +20,9 @@ const FACTS: Record<ExerciseLoggingField, {
   recovery: { label: 'Recovery sec', key: 'recoverySeconds', integer: true },
 }
 
-function FactNumberInput({
+export function FactNumberInput({
   label,
+  ariaLabel = label,
   value,
   integer,
   allowNegative,
@@ -31,6 +32,7 @@ function FactNumberInput({
   onCommit,
 }: {
   label: string
+  ariaLabel?: string
   value: number | null | undefined
   integer: boolean
   allowNegative: boolean
@@ -40,12 +42,10 @@ function FactNumberInput({
   onCommit?: () => void
 }) {
   const inputId = useId()
-  const [text, setText] = useState(value == null ? '' : String(value))
+  const displayValue = value == null ? '' : String(value)
+  const [text, setText] = useState(displayValue)
   const [focused, setFocused] = useState(false)
-
-  useEffect(() => {
-    if (!focused) setText(value == null ? '' : String(value))
-  }, [focused, value])
+  const inputText = focused ? text : displayValue
 
   const update = (raw: string) => {
     setText(raw)
@@ -66,16 +66,18 @@ function FactNumberInput({
       <span className="relative block">
         <input
           id={inputId}
-          aria-label={label}
+          aria-label={ariaLabel}
           type="text"
-          inputMode="decimal"
+          inputMode={integer ? 'numeric' : 'decimal'}
           pattern={allowNegative ? '-?[0-9]*[.,]?[0-9]*' : '[0-9]*[.,]?[0-9]*'}
           disabled={disabled}
-          value={text}
-          onFocus={() => setFocused(true)}
+          value={inputText}
+          onFocus={() => {
+            setText(displayValue)
+            setFocused(true)
+          }}
           onBlur={() => {
             setFocused(false)
-            if (text === '-' || text === '.' || text === '-.') setText(value == null ? '' : String(value))
             onCommit?.()
           }}
           onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
@@ -88,7 +90,7 @@ function FactNumberInput({
             aria-label={`${label} (+/−)`}
             disabled={disabled}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => update(String(-(Number(text) || 0)))}
+            onClick={() => update(String(-(Number(inputText) || 0)))}
             className="absolute inset-y-1 right-1 grid w-7 place-items-center rounded-lg bg-cyan-100 font-mono text-xs font-black text-cyan-900"
           >±</button>
         )}
@@ -97,15 +99,59 @@ function FactNumberInput({
   )
 }
 
+export function RirChoices({ value, defaulted = false, disabled = false, onChange }: {
+  value: number | null
+  defaulted?: boolean
+  disabled?: boolean
+  onChange: (value: number | null) => void
+}) {
+  const { language } = useLanguage()
+  const t = (text: string): string => translateInterfaceText(text, language)
+  const description = useId()
+
+  return (
+    <div className="mt-2 rounded-xl border border-cyan-100 bg-cyan-50/70 p-1.5">
+      <div className="mb-1 flex items-center justify-between gap-1 pl-1">
+        <p id={description} className="text-[10px] font-semibold text-cyan-950">
+          {t('How many more clean reps? 0 = none.')}
+        </p>
+        <button
+          type="button"
+          disabled={disabled || value == null}
+          aria-label={t('Clear RIR')}
+          title={t('Clear RIR')}
+          onClick={() => onChange(null)}
+          className="h-6 w-6 shrink-0 rounded-md bg-white text-base font-bold leading-none text-cyan-950 hover:bg-cyan-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-800 disabled:opacity-40"
+        >×</button>
+      </div>
+      <div role="group" aria-label={t('Reps in reserve')} aria-describedby={description} className="grid grid-cols-[repeat(auto-fit,minmax(24px,1fr))] gap-0.5">
+        {[0, 1, 2, 3, 4, 5].map((rir) => (
+          <button
+            key={rir}
+            type="button"
+            disabled={disabled}
+            aria-pressed={value === rir && !defaulted}
+            onClick={() => onChange(rir)}
+            className={`h-8 rounded-lg font-mono text-xs font-black transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-800 disabled:opacity-50 ${value === rir && !defaulted ? 'bg-cyan-800 text-white shadow-sm' : 'bg-white text-cyan-950 hover:bg-cyan-100'}`}
+          >{rir === 5 ? '5+' : rir}</button>
+        ))}
+      </div>
+      {defaulted && <p className="px-1 pt-1 text-[10px] font-semibold text-cyan-900">{t('RIR set by your training preference.')}</p>}
+    </div>
+  )
+}
+
 export function ExerciseFactFields({
   descriptor,
   value,
+  rirDefaulted,
   onChange,
   disabled = false,
   onCommit,
 }: {
   descriptor: ExerciseLoggingDescriptor
   value: SetEntry
+  rirDefaulted?: boolean
   onChange: (patch: Partial<SetEntry>) => void
   disabled?: boolean
   onCommit?: () => void
@@ -156,6 +202,7 @@ export function ExerciseFactFields({
             return <FactNumberInput
               key={field}
               label={t(field === 'signedLoad' && descriptor.loadIsPerDumbbell ? 'Kg / dumbbell' : fact.label)}
+              ariaLabel={field === 'rir' ? t('Reps in reserve') : undefined}
               value={value[fact.key] as number | null | undefined}
               integer={fact.integer}
               allowNegative={field === 'signedLoad'}
@@ -173,6 +220,9 @@ export function ExerciseFactFields({
             ? t('Enter the weight of one dumbbell, not both together.')
             : t('Negative load means supported; zero means bodyweight; positive means added load.')}
         </p>
+      )}
+      {descriptor.fields.includes('rir') && (
+        <RirChoices value={value.rir} defaulted={rirDefaulted} disabled={disabled} onChange={(rir) => onChange({ rir })} />
       )}
       {descriptor.fields.includes('completion') && (
         <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">

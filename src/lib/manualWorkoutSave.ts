@@ -1,7 +1,7 @@
 import { timeZoneFromSettings, zonedClock, zonedDateTimeToIso } from './mealTiming.ts'
-import { descriptorForExercise, normalizeExerciseFacts } from './exerciseLogging.ts'
+import { defaultsRirToZero, descriptorForExercise, newSetRir, normalizeExerciseFacts } from './exerciseLogging.ts'
 import { scopedUuid } from './ids.ts'
-import { manualWorkoutNotes, manualWorkoutTitle, reconcileManualWorkoutLogs, type ManualExerciseDraft } from './manualWorkout.ts'
+import { manualWorkoutNotes, manualWorkoutTitle, type ManualExerciseDraft } from './manualWorkout.ts'
 import type { OwnerBoundMutationWrite } from './ownerBoundMutation.ts'
 import type { AppData, Program, ProgramDay, WorkoutLog, WorkoutSession } from './types.ts'
 import { hasLoggedFact } from './workoutSession.ts'
@@ -25,6 +25,8 @@ export function stageManualWorkoutSave(current: AppData, input: {
     throw new Error('This workout could not be reopened.')
   }
   const existingLogs = current.workout_logs.filter((row) => row.user_id === ownerID && row.session_id === sessionID)
+  const existingById = new Map(existingLogs.map((row) => [row.id, row]))
+  const useDefaultRir = defaultsRirToZero(current.settings, ownerID)
   const existingProgram = current.programs.find((row) => row.user_id === ownerID && row.slug === 'custom')
   const program: Program = existingProgram ?? {
     id: scopedUuid('custom-workout-program', 'custom', ownerID.toLowerCase()),
@@ -43,24 +45,33 @@ export function stageManualWorkoutSave(current: AppData, input: {
   }
   const existingTimes = existingLogs.map((row) => Date.parse(row.created_at)).filter(Number.isFinite)
   const start = existingTimes.length ? Math.min(...existingTimes) : performed.getTime()
-  const nextLogs = input.exercises.flatMap<WorkoutLog>((exercise, index) => {
+  const logs = input.exercises.flatMap<WorkoutLog>((exercise, index) => {
     const descriptor = descriptorForExercise({ name: exercise.canonicalName, movement_id: exercise.movementId })
     if (!descriptor.supported || !exercise.sets.length) throw new Error('Complete each set or remove it before saving.')
     return exercise.sets.map((set, position) => {
       const entry = { ...set, weight: set.weightKg, rir: set.rir ?? null }
       if (!hasLoggedFact(entry, descriptor)) throw new Error('Complete each set or remove it before saving.')
       const facts = normalizeExerciseFacts(entry, descriptor, false)
+      const generatedId = scopedUuid('quick-log-set', [sessionID, exercise.id, set.id].join(':'), ownerID.toLowerCase())
+      const openedLog = existingById.get(set.id)
+      const savedOnRetry = existingById.get(generatedId)
+      const rir = openedLog
+        ? { rir: facts.rir, rir_defaulted: facts.rir === 0 && set.rirDefaulted === true }
+        : savedOnRetry
+          ? { rir: savedOnRetry.rir, rir_defaulted: savedOnRetry.rir_defaulted === true }
+          : newSetRir(entry, facts, descriptor, useDefaultRir)
       return {
-        id: scopedUuid('quick-log-set', [sessionID, exercise.id, set.id].join(':'), ownerID.toLowerCase()),
+        id: openedLog?.id ?? generatedId,
         user_id: ownerID, session_id: sessionID, exercise_id: null, exercise_name: exercise.canonicalName, set_no: position + 1,
-        movement_id: exercise.movementId ?? descriptor.movementId, weight_kg: facts.weight, reps: facts.reps, rir: facts.rir,
+        movement_id: exercise.movementId ?? descriptor.movementId, weight_kg: facts.weight, reps: facts.reps, ...rir,
         duration_seconds: facts.durationSeconds, distance_meters: facts.distanceMeters, contacts: facts.contacts,
         rounds: facts.rounds, work_seconds: facts.workSeconds, recovery_seconds: facts.recoverySeconds,
         skipped: false, override_flag: false, created_at: new Date(start + index * 60_000 + position * 100).toISOString(),
       }
     })
   })
-  const { logs, staleIds } = reconcileManualWorkoutLogs(existingLogs, nextLogs)
+  const retainedIds = new Set(logs.map((row) => row.id))
+  const staleIds = existingLogs.filter((row) => !retainedIds.has(row.id)).map((row) => row.id)
   const writes: OwnerBoundMutationWrite[] = []
   const addProgram = !existing && !existingProgram
   const addDay = !existing && !current.program_days.some((row) => row.id === dayID && row.user_id === ownerID)

@@ -59,6 +59,7 @@ enum ManualWorkout {
         var reps: Int
         var weightKG: Double?
         var rir: Int?
+        var rirDefaulted: Bool?
         var durationSeconds: Int?
         var distanceMeters: Double?
         var contacts: Int?
@@ -71,6 +72,7 @@ enum ManualWorkout {
             reps: Int = 10,
             weightKG: Double? = nil,
             rir: Int? = nil,
+            rirDefaulted: Bool? = nil,
             durationSeconds: Int? = nil,
             distanceMeters: Double? = nil,
             contacts: Int? = nil,
@@ -82,6 +84,7 @@ enum ManualWorkout {
             self.reps = reps
             self.weightKG = weightKG
             self.rir = rir.map { min(5, max(0, $0)) }
+            self.rirDefaulted = rirDefaulted
             self.durationSeconds = durationSeconds
             self.distanceMeters = distanceMeters
             self.contacts = contacts
@@ -138,6 +141,7 @@ enum ManualWorkout {
                         name: treadmill.name,
                         movementID: MovementTiming.movement(named: treadmill.name)?.id,
                         sets: [SetDraft(
+                            id: log.id,
                             reps: 0,
                             durationSeconds: treadmill.metrics.durationMinutes * 60,
                             distanceMeters: treadmill.metrics.distanceKM * 1_000
@@ -152,9 +156,11 @@ enum ManualWorkout {
                 movementID: log.movementID
             )
             let set = SetDraft(
+                id: log.id,
                 reps: log.reps ?? 0,
                 weightKG: log.weightKG ?? (descriptor.kind == .bodyweight ? 0 : nil),
                 rir: log.rir,
+                rirDefaulted: log.rirDefaulted,
                 durationSeconds: log.durationSeconds,
                 distanceMeters: log.distanceMeters,
                 contacts: log.contacts,
@@ -250,11 +256,14 @@ enum ManualWorkout {
         userID: UUID,
         sessionID: UUID,
         exercises: [ExerciseDraft],
-        base: Date
+        base: Date,
+        defaultRIRZero: Bool = false,
+        existing: [WorkoutLog] = []
     ) -> [WorkoutLog] {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         var output: [WorkoutLog] = []
+        let previousByID = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // A movement picked twice keeps counting, so no set number repeats within the workout.
         var setsLogged: [String: Int] = [:]
         func nextSet(of name: String) -> Int {
@@ -290,27 +299,27 @@ enum ManualWorkout {
                     setInput(set, name: draft.name, movementID: descriptorMovementID(draft)),
                     descriptor: descriptor
                 )
-                output.append(
-                    WorkoutLog(
-                        id: set.id, userID: userID, sessionID: sessionID,
-                        exerciseID: nil, exerciseName: draft.name,
-                        setNumber: nextSet(of: draft.name),
-                        weightKG: input.weightKG,
-                        reps: input.reps,
-                        rir: input.rir,
-                        movementID: descriptorMovementID(draft),
-                        durationSeconds: input.durationSeconds,
-                        distanceMeters: input.distanceMeters,
-                        contacts: input.contacts,
-                        rounds: input.rounds,
-                        workSeconds: input.workSeconds,
-                        recoverySeconds: input.recoverySeconds,
-                        skipped: false, overrideFlag: false,
-                        createdAt: formatter.string(
-                            from: Date(timeIntervalSince1970: exerciseTime + Double(setIndex) * 0.1)
-                        )
+                let log = WorkoutLog(
+                    id: set.id, userID: userID, sessionID: sessionID,
+                    exerciseID: nil, exerciseName: draft.name,
+                    setNumber: nextSet(of: draft.name),
+                    weightKG: input.weightKG,
+                    reps: input.reps,
+                    rir: input.rir,
+                    rirDefaulted: input.rirDefaulted,
+                    movementID: input.movementID,
+                    durationSeconds: input.durationSeconds,
+                    distanceMeters: input.distanceMeters,
+                    contacts: input.contacts,
+                    rounds: input.rounds,
+                    workSeconds: input.workSeconds,
+                    recoverySeconds: input.recoverySeconds,
+                    skipped: false, overrideFlag: false,
+                    createdAt: formatter.string(
+                        from: Date(timeIntervalSince1970: exerciseTime + Double(setIndex) * 0.1)
                     )
                 )
+                output.append(ExerciseLogging.savedRIR(log, defaultToZero: defaultRIRZero, previous: previousByID[log.id]))
             }
         }
         return output
@@ -339,13 +348,14 @@ enum ManualWorkout {
             available[key, default: []].append(log)
         }
 
-        var reused: Set<UUID> = []
+        let existingIDs = Set(existing.map(\.id))
+        var reused = existingIDs.intersection(next.map(\.id))
         let logs = next.map { log -> WorkoutLog in
+            if existingIDs.contains(log.id) { return log }
             let key = "\(baseName(log.exerciseName))\u{0}\(log.setNumber)"
             guard let match = available[key]?.first(where: { !reused.contains($0.id) }) else { return log }
             reused.insert(match.id)
-            var updated = log
-            updated = WorkoutLog(
+            return WorkoutLog(
                 id: match.id,
                 userID: log.userID,
                 sessionID: log.sessionID,
@@ -355,6 +365,7 @@ enum ManualWorkout {
                 weightKG: log.weightKG,
                 reps: log.reps,
                 rir: log.rir,
+                rirDefaulted: log.rirDefaulted,
                 movementID: log.movementID,
                 durationSeconds: log.durationSeconds,
                 distanceMeters: log.distanceMeters,
@@ -366,7 +377,6 @@ enum ManualWorkout {
                 overrideFlag: log.overrideFlag,
                 createdAt: log.createdAt
             )
-            return updated
         }
         return (logs, existing.filter { !reused.contains($0.id) }.map(\.id))
     }
@@ -397,6 +407,7 @@ enum ManualWorkout {
             weightKG: set.weightKG,
             reps: set.reps,
             rir: set.rir,
+            rirDefaulted: set.rirDefaulted,
             movementID: movementID,
             durationSeconds: set.durationSeconds,
             distanceMeters: set.distanceMeters,

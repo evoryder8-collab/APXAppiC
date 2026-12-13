@@ -6246,3 +6246,8 @@
 " · One Dumbbell" = " · Eine Kurzhantel";
 "Single-Leg Romanian Deadlift · One Dumbbell" = "Single-Leg Romanian Deadlift · Eine Kurzhantel";
 "Single-Leg Romanian Deadlift · Two Dumbbells" = "Single-Leg Romanian Deadlift · Zwei Kurzhanteln";
+"How many more clean reps? 0 = none." = "Wie viele saubere Wiederholungen wären noch möglich? 0 = keine.";
+"Clear RIR" = "RIR löschen";
+"RIR set by your training preference." = "RIR automatisch gemäß deiner Einstellung eingetragen.";
+"I usually train to failure" = "Ich trainiere meist bis zum Muskelversagen";
+"Use 0 when I leave reps in reserve blank." = "Bei leerem RIR-Feld 0 eintragen.";

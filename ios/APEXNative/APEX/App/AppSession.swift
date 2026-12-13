@@ -3789,6 +3789,12 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
     }
 
+    var defaultRIRZeroEnabled: Bool {
+        guard let ownerID = accountOperationLease()?.ownerID,
+              let settings = data.settings, settings.userID == ownerID else { return false }
+        return settings.defaultRIRZeroEnabled
+    }
+
     func updateSettings(
         _ transform: (inout UserSettings) -> Void,
         operation: AccountOperationLease
@@ -6471,13 +6477,14 @@ final class AppSession {
             workout.qualityScore = min(1, max(0, qualityScore))
         }
         let existingLogs = data.workoutLogs.filter { $0.userID == ownerID && $0.sessionID == workout.id }
+        let applyDefaultRIR = defaultRIRZeroEnabled
         let logs = normalizedInputs.map { input in
             let oldLog = existingLogs.first {
                 $0.exerciseID == input.exerciseID && $0.exerciseName == input.exerciseName
                     && $0.setNumber == input.setNumber
             }
             let movementKey = input.exerciseID?.uuidString ?? input.movementID ?? input.exerciseName
-            return WorkoutLog(
+            let log = WorkoutLog(
                 id: oldLog?.id ?? APEXStableID.scopedUUID(
                     namespace: "guided-workout-log",
                     date: "\(workout.id):\(movementKey):\(input.setNumber)",
@@ -6486,6 +6493,7 @@ final class AppSession {
                 exerciseID: input.exerciseID, exerciseName: input.exerciseName,
                 setNumber: input.setNumber, weightKG: input.weightKG,
                 reps: input.reps, rir: input.rir,
+                rirDefaulted: input.rirDefaulted,
                 movementID: input.movementID,
                 durationSeconds: input.durationSeconds,
                 distanceMeters: input.distanceMeters,
@@ -6496,6 +6504,9 @@ final class AppSession {
                 skipped: input.skipped,
                 overrideFlag: oldLog?.overrideFlag ?? false, createdAt: oldLog?.createdAt ?? now
             )
+            return ExerciseLogging.savedRIR(log, defaultToZero: applyDefaultRIR,
+                                            repUnit: input.repUnit ?? exercises.first { $0.id == input.exerciseID }?.repUnit,
+                                            previous: oldLog)
         }
         var linkedWearable = data.importedActivities.first {
             $0.userID == ownerID && $0.apexWorkoutSessionID == workout.id
@@ -6824,8 +6835,13 @@ final class AppSession {
         plannedOnly: Bool = false
     ) async throws -> Bool {
         let ownerID = operation.ownerID
+        let applyDefaultRIR = !plannedOnly && defaultRIRZeroEnabled
+        let logs = applyDefaultRIR ? added.map { log in
+            let repUnit = data.exercises.first { $0.id == log.exerciseID && $0.userID == ownerID }?.repUnit
+            return ExerciseLogging.savedRIR(log, defaultToZero: true, repUnit: repUnit)
+        } : added
         var candidate = data
-        candidate.workoutLogs.append(contentsOf: added)
+        candidate.workoutLogs.append(contentsOf: logs)
         if APEXRuntimeEnvironment.usesLocalUITestFixture() {
             data = candidate
             return true
@@ -6834,7 +6850,7 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
         try await offlineStore.enqueue(
             parent: OfflineOperation.upsert(parent, table: "workout_sessions", onConflict: nil),
-            dependents: try added.map {
+            dependents: try logs.map {
                 var write = try OfflineOperation.upsert($0, table: "workout_logs", onConflict: nil)
                 if plannedOnly { write.insertOnly = true }
                 return write
@@ -6843,10 +6859,10 @@ final class AppSession {
         )
         try requireCurrentAccountOperation(operation)
         let known = Set(data.workoutLogs.map(\.id))
-        data.workoutLogs.append(contentsOf: added.filter { !known.contains($0.id) })
+        data.workoutLogs.append(contentsOf: logs.filter { !known.contains($0.id) })
         let count = try? await offlineStore.pendingOperations(for: ownerID).count
         try requireCurrentAccountOperation(operation)
-        pendingSyncCount = count ?? pendingSyncCount + added.count + 1
+        pendingSyncCount = count ?? pendingSyncCount + logs.count + 1
         startWorkoutSync(operation)
         return true
     }
@@ -8171,7 +8187,9 @@ final class AppSession {
             userID: userID,
             sessionID: workout.id,
             exercises: usable,
-            base: Date(timeIntervalSince1970: base)
+            base: Date(timeIntervalSince1970: base),
+            defaultRIRZero: defaultRIRZeroEnabled,
+            existing: existingLogs
         )
 
         let reconciled = ManualWorkout.reconcile(existing: existingLogs, next: proposed)

@@ -6247,3 +6247,8 @@
 " · One Dumbbell" = " · Una mancuerna";
 "Single-Leg Romanian Deadlift · One Dumbbell" = "Peso muerto rumano a una pierna · Una mancuerna";
 "Single-Leg Romanian Deadlift · Two Dumbbells" = "Peso muerto rumano a una pierna · Dos mancuernas";
+"How many more clean reps? 0 = none." = "¿Cuántas repeticiones más podías hacer con buena técnica? 0 = ninguna.";
+"Clear RIR" = "Borrar RIR";
+"RIR set by your training preference." = "RIR según tu preferencia de entrenamiento.";
+"I usually train to failure" = "Suelo entrenar hasta el fallo muscular";
+"Use 0 when I leave reps in reserve blank." = "Usar 0 si dejo en blanco las repeticiones en reserva.";

@@ -225,7 +225,7 @@ enum PlayerTimeline {
             review.append(WorkoutSetInput(
                 exerciseID: exercise.id, exerciseName: exercise.name,
                 setNumber: position.setNumber, weightKG: nil, reps: nil, rir: nil,
-                movementID: exercise.movementID, skipped: false
+                movementID: exercise.movementID, repUnit: exercise.repUnit, skipped: false
             ))
         }
         return review
