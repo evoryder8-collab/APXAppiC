@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { MAX_STORED_RIR, type ExerciseLoggingDescriptor, type ExerciseLoggingField } from '../../lib/exerciseLogging'
+import { loadTips, MAX_STORED_RIR, type ExerciseLoggingDescriptor, type ExerciseLoggingField } from '../../lib/exerciseLogging'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import type { SetEntry } from '../../lib/workoutSession'
 
@@ -20,6 +20,28 @@ const FACTS: Record<ExerciseLoggingField, {
   recovery: { label: 'Recovery sec', key: 'recoverySeconds', integer: true },
 }
 
+export function useLoadTip(owner: string | undefined, category: ExerciseLoggingDescriptor['loadTip']) {
+  const { language } = useLanguage()
+  const key = owner && category ? `exercise-load-tip.${owner}.${category}` : null
+  const [visible, show] = useState<string | null>(null)
+  return {
+    onFocus: () => {
+      if (!key) return
+      try {
+        if (localStorage.getItem(key)) return
+        localStorage.setItem(key, '1')
+      } catch { return }
+      show(key)
+    },
+    onBlur: () => show(null),
+    popup: category && key && visible === key && (
+      <p role="status" className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 w-full rounded-2xl border border-white bg-white/95 px-4 py-3 text-left text-sm font-semibold text-ink shadow-lg">
+        {translateInterfaceText(loadTips[category], language)}
+      </p>
+    ),
+  }
+}
+
 export function FactNumberInput({
   label,
   ariaLabel = label,
@@ -27,6 +49,7 @@ export function FactNumberInput({
   integer,
   allowNegative,
   maxWholeNumber,
+  loadTip,
   disabled,
   onChange,
   onCommit,
@@ -37,6 +60,7 @@ export function FactNumberInput({
   integer: boolean
   allowNegative: boolean
   maxWholeNumber?: number
+  loadTip?: ReturnType<typeof useLoadTip>
   disabled: boolean
   onChange: (value: number | null) => void
   onCommit?: () => void
@@ -75,9 +99,11 @@ export function FactNumberInput({
           onFocus={() => {
             setText(displayValue)
             setFocused(true)
+            loadTip?.onFocus()
           }}
           onBlur={() => {
             setFocused(false)
+            loadTip?.onBlur()
             onCommit?.()
           }}
           onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
@@ -170,6 +196,7 @@ export function GuidedRirInput({ value, onChange, disabled = false, defaulted = 
 
 export function ExerciseFactFields({
   descriptor,
+  ownerID,
   value,
   guided = false,
   rirDefaulted,
@@ -178,6 +205,7 @@ export function ExerciseFactFields({
   onCommit,
 }: {
   descriptor: ExerciseLoggingDescriptor
+  ownerID?: string
   value: SetEntry
   guided?: boolean
   rirDefaulted?: boolean
@@ -188,6 +216,7 @@ export function ExerciseFactFields({
   const { language } = useLanguage()
   const t = (text: string): string => translateInterfaceText(text, language)
 
+  const loadTip = useLoadTip(ownerID, descriptor.loadTip)
   if (!descriptor.supported) {
     return (
       <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
@@ -225,7 +254,8 @@ export function ExerciseFactFields({
         </div>
       )}
       {editable.length > 0 && (
-        <div className={`grid gap-2 ${editable.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <div className={`relative grid gap-2 ${editable.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          {loadTip.popup}
           {editable.map((field) => {
             if (guided && field === 'rir') return (
               <GuidedRirInput key={field} value={value.rir} defaulted={rirDefaulted} disabled={disabled}
@@ -239,6 +269,7 @@ export function ExerciseFactFields({
               value={value[fact.key] as number | null | undefined}
               integer={fact.integer}
               allowNegative={field === 'signedLoad'}
+              loadTip={field === 'signedLoad' ? loadTip : undefined}
               maxWholeNumber={field === 'rir' ? MAX_STORED_RIR : undefined}
               disabled={disabled}
               onChange={(next) => onChange({ [fact.key]: next })}
@@ -246,13 +277,6 @@ export function ExerciseFactFields({
             />
           })}
         </div>
-      )}
-      {descriptor.fields.includes('signedLoad') && (
-        <p className="mt-1 text-[9px] font-semibold text-ink-faint">
-          {descriptor.loadIsPerDumbbell
-            ? t('Enter the weight of one dumbbell, not both together.')
-            : t('Negative load means supported; zero means bodyweight; positive means added load.')}
-        </p>
       )}
       {!guided && descriptor.fields.includes('rir') && (
         <RirChoices value={value.rir} defaulted={rirDefaulted} disabled={disabled} onChange={(rir) => onChange({ rir })} />

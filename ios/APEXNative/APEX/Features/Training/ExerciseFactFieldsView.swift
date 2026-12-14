@@ -20,6 +20,8 @@ struct ExerciseFactFieldsView: View {
     let descriptor: ExerciseLoggingDescriptor
     @Binding var values: ExerciseFactValues
     var guided = false
+    @Environment(AppSession.self) private var session
+    @State private var showingLoadTip = false
     @State private var language = LanguageState.shared
     @FocusState private var rirFocused: Bool
 
@@ -54,35 +56,17 @@ struct ExerciseFactFieldsView: View {
                             fieldEditor(field).frame(maxWidth: .infinity)
                         }
                     }
-                    .overlay(alignment: .top) {
-                        if rirFocused {
-                            rirPicker
-                                .padding(6)
-                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
-                                .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.7)))
-                                .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
-                                .frame(height: 0, alignment: .bottom)
-                                .offset(y: -6)
-                        }
-                    }
+                    .overlay(alignment: .top) { fieldPopup }
                 } else {
                     LazyVGrid(columns: columns, spacing: 8) {
                         ForEach(editableFields, id: \.self) { field in
                             fieldEditor(field)
                         }
                     }
+                    .overlay(alignment: .top) { fieldPopup }
                 }
                 if !guided && descriptor.fields.contains(.rir) {
                     rirPicker
-                }
-                if descriptor.fields.contains(.signedLoad) {
-                    Text(language.text(
-                        descriptor.loadIsPerDumbbell
-                            ? "Enter the weight of one dumbbell, not both together."
-                            : "Negative load means supported; zero means bodyweight; positive means added load."
-                    ))
-                        .font(APEXFont.body(9, weight: .semibold))
-                        .foregroundStyle(APEXColor.secondaryInk)
                 }
                 if descriptor.fields.contains(.completion) {
                     Text(language.text("Saving records this movement as completed. Time is optional."))
@@ -96,6 +80,31 @@ struct ExerciseFactFieldsView: View {
         }
     }
 
+    @ViewBuilder private var fieldPopup: some View {
+        if (guided && rirFocused) || showingLoadTip {
+            Group {
+                if guided && rirFocused {
+                    rirPicker.padding(6)
+                } else {
+                    Label(language.text(descriptor.loadTip.message), systemImage: "info.circle.fill")
+                        .font(APEXFont.body(13, weight: .semibold))
+                        .foregroundStyle(APEXColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(12)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(language.text(descriptor.loadTip.message))
+                        .accessibilityIdentifier("exercise-load-tip")
+                }
+            }
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.7)))
+            .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+            .frame(height: 0, alignment: .bottom)
+            .offset(y: -6)
+            .allowsHitTesting(guided && rirFocused)
+        }
+    }
+
     @ViewBuilder
     private func fieldEditor(_ field: ExerciseLoggingField) -> some View {
         switch field {
@@ -106,7 +115,14 @@ struct ExerciseFactFieldsView: View {
                 label: language.text(descriptor.loadIsPerDumbbell ? "KG / DUMBBELL" : "LOAD KG (+/−)"),
                 value: $values.signedLoadKG,
                 identifier: "exercise-fact-signed-load",
-                allowsNegative: true
+                allowsNegative: true,
+                focusChanged: { focused in
+                    guard focused, let owner = session.profile?.userID else {
+                        showingLoadTip = false
+                        return
+                    }
+                    showingLoadTip = descriptor.loadTip.firstUse(owner: owner)
+                }
             )
         case .rir:
             VStack(alignment: .leading, spacing: 3) {
@@ -320,6 +336,7 @@ private struct NumericFactField: View {
     let identifier: String
     var integer = false
     var allowsNegative = false
+    var focusChanged: ((Bool) -> Void)? = nil
 
     @State private var text = ""
     @State private var pendingCommit: Task<Void, Never>?
@@ -352,6 +369,7 @@ private struct NumericFactField: View {
             if !focused { text = NumericFactDraft.display(next) }
         }
         .onChange(of: focused) { _, next in
+            focusChanged?(next)
             if !next, edited {
                 pendingCommit?.cancel()
                 commit(text)

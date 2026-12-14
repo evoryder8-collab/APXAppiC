@@ -1034,6 +1034,22 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertEqual(WorkoutReceipt.removableSet(ofTheExerciseOf: logs[0], in: logs)?.id, logs[3].id)
     }
 
+    func testAddingTwentyUnweightedPushUpsChangesRepsAndBodyweightWorkOnly() throws {
+        let loaded = log("Barbell Squat", set: 1, weight: 71, reps: 10)
+        let before = [loaded] + [12, 12, 14, 12].enumerated().map { index, reps in
+            log("Push-Up", set: index + 1, weight: 0, reps: reps, movementID: "push_up")
+        }
+        let saved = before + [log("Push-Up", set: 5, weight: 0, reps: 20, movementID: "push_up")]
+        let old = WorkoutReceipt.summarize(before, bodyKG: 70)
+        let new = WorkoutReceipt.summarize(saved, bodyKG: 70)
+        XCTAssertEqual(old.loadedVolumeKG, 710)
+        XCTAssertEqual(new.loadedVolumeKG, old.loadedVolumeKG)
+        XCTAssertEqual(old.bodyweightReps, 50)
+        XCTAssertEqual(new.bodyweightReps, 70)
+        XCTAssertEqual(new.workingSets, old.workingSets + 1)
+        XCTAssertGreaterThan(try XCTUnwrap(new.bodyweightWorkKG), try XCTUnwrap(old.bodyweightWorkKG))
+    }
+
     func testPushUpsCountAsBodyweightWorkBesideTheLoadedVolume() throws {
         let guide = try XCTUnwrap(StrengthProgress.PushUpLoadGuide.shared)
         let curl = log("Hammer Curl", set: 1, weight: 5, reps: 12, movementID: "hammer_curl")
@@ -2092,6 +2108,9 @@ final class SkillMedalTests: XCTestCase {
         XCTAssertTrue(week(14).isEmpty)
         let nextMonday = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 14))!
         let wins = MedalQuest.history(rows, ranks, today: nextMonday).trophies
+        let sunday = Calendar.current.date(byAdding: .day, value: -1, to: nextMonday)!
+        XCTAssertEqual(MedalQuest.history(rows, ranks, today: sunday).currentNames, wins.first?.names)
+        XCTAssertTrue(MedalQuest.history(rows, ranks, today: nextMonday).currentNames.isEmpty)
         XCTAssertEqual(wins.map(\.id), ["2026-12-12"])
         XCTAssertEqual(wins.first?.names.count, 3)
         let other = SkillMedals.standings(ownerID: UUID(), sessions: data.workoutSessions, logs: data.workoutLogs, exercises: [])

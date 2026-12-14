@@ -6233,3 +6233,12 @@
 "RIR set by your training preference." = "RIR a fost stabilit conform preferinței tale de antrenament.";
 "I usually train to failure" = "De obicei mă antrenez până la epuizare musculară";
 "Use 0 when I leave reps in reserve blank." = "Folosește 0 când las necompletat câmpul pentru repetări rămase.";
+"Weekly trophy" = "Trofeul săptămânii";
+"Weekly trophy earned" = "Ai câștigat trofeul săptămânii";
+"Counted this week" = "Au contat săptămâna asta";
+"Try 2 other medal or rank exercises." = "Încearcă alte 2 exerciții pentru medalii sau ranguri.";
+"Try 1 more medal or rank exercise to win." = "Mai încearcă un exercițiu pentru medalii sau ranguri și câștigi.";
+"Enter the total weight of the bar and plates." = "Introdu greutatea totală a barei și a discurilor.";
+"Enter the weight selected on the machine." = "Introdu greutatea selectată la aparat.";
+"Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Introdu 0 pentru greutatea corpului sau doar greutatea adăugată. Folosește o valoare negativă pentru asistență.";
+"Enter the weight of one dumbbell. Use 0 without it." = "Introdu greutatea unei gantere. Fără ganteră, introdu 0.";

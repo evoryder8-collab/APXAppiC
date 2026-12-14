@@ -31,7 +31,8 @@ export function weeklyQuest(rows: MedalStanding[], ranks: ExerciseRank[], today:
     weeks.set(key, ids)
     if (ids.size === 3) trophies.push({date:event.day, names:[...ids.values()]})
   }
-  return {current:new Set(weeks.get(monday(today))?.keys()), trophies:trophies.reverse()}
+  const thisWeek = weeks.get(monday(today))
+  return {current:new Set(thisWeek?.keys()), currentNames:[...(thisWeek?.values() ?? [])].slice(0, 3), trophies:trophies.reverse()}
 }
 
 export function questChoices(rows: MedalStanding[], week: Set<string>) {

@@ -43,7 +43,7 @@ import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { WorkoutStatsSheet } from '../components/workout/WorkoutStatsSheet'
 import { GuidedMotion } from '../components/workout/GuidedMotion'
 import { externalWorkoutReceiptPresentation } from '../lib/completedWorkoutHistory'
-import { ExerciseFactFields, GuidedRirInput } from '../components/workout/ExerciseFactFields'
+import { ExerciseFactFields, GuidedRirInput, useLoadTip } from '../components/workout/ExerciseFactFields'
 import { catalogExerciseByName, displayExerciseName } from '../data/exerciseCatalog'
 import { isConditioningFocusT25, isFocusT25Name } from '../lib/focusT25'
 import { exerciseExecutionCue } from '../lib/exerciseGuidance'
@@ -1281,8 +1281,8 @@ function BlockView(props: {
       targetReps,
     )
     const captureReps = block.exercise.rep_unit === 'reps'
-    const captureRir = (captureReps || block.exercise.rep_unit === 'max')
-      && descriptorForExercise({ name: block.exercise.name, movement_id: block.exercise.movement_id }).fields.includes('rir')
+    const descriptor = descriptorForExercise({ name: block.exercise.name, movement_id: block.exercise.movement_id })
+    const captureRir = (captureReps || block.exercise.rep_unit === 'max') && descriptor.fields.includes('rir')
     return (
       <CenterCard accent={accent}>
         <p className="font-mono text-[11px] font-bold tracking-widest text-ink-faint uppercase">
@@ -1294,6 +1294,7 @@ function BlockView(props: {
             key={`${block.exIdx}:${block.afterSet}`}
             accent={accent}
             exerciseName={t(block.exercise.name)}
+            descriptor={descriptor}
             setNo={block.afterSet}
             weight={captured}
             recommended={recommendation?.weight ?? null}
@@ -1520,6 +1521,7 @@ function RestRing({ accent, remaining, total, label }: { accent: Accent; remaini
 
 function RestSetCapture({
   accent,
+  descriptor,
   exerciseName,
   setNo,
   weight,
@@ -1535,6 +1537,7 @@ function RestSetCapture({
   onRirChange,
 }: {
   accent: Accent
+  descriptor: ReturnType<typeof descriptorForExercise>
   exerciseName: string
   setNo: number
   weight: number | null
@@ -1551,6 +1554,8 @@ function RestSetCapture({
 }) {
   const { language } = useLanguage()
   const t = (text: string): string => translateInterfaceText(text, language)
+  const { data } = useStore()
+  const loadTip = useLoadTip(data.profile?.user_id ?? data.settings?.user_id, descriptor.loadTip)
   const [draft, setDraft] = useState(weight == null ? '' : String(weight))
   const [repDraft, setRepDraft] = useState(String(reps))
   const updateWeight = (next: number | null) => {
@@ -1569,8 +1574,9 @@ function RestSetCapture({
       <div className="flex items-start justify-between gap-2"><div><p className="font-mono text-[8px] font-black tracking-[0.15em] text-violet-700 uppercase">{t('Log this set during the break')}</p><p className="mt-0.5 truncate text-xs font-black text-ink">{exerciseName} · {t('Set')} {setNo}</p></div>{recommended != null && <span className="shrink-0 rounded-full px-2 py-1 font-mono text-[8px] font-black" style={{ background: accent.wash, color: accent.deep }}>{t('Suggested')} {recommended}</span>}</div>
       <div className="mt-2 grid gap-2">
         {captureReps && <div><div className="mb-1 flex items-center justify-between"><span className="font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{t('Actual reps')}</span><span className="font-mono text-[8px] font-bold text-ink-faint">{t('Target')} {targetReps}</span></div><div className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-1.5"><button type="button" onClick={() => updateReps((Number(repDraft) || 0) - 1)} className="grid h-10 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink">−</button><input inputMode="numeric" type="number" min="0" value={repDraft} onChange={(event) => { setRepDraft(event.target.value); const parsed = Number(event.target.value); if (Number.isFinite(parsed)) onRepsChange(Math.max(0, Math.round(parsed))) }} onBlur={() => updateReps(Number(repDraft))} className="w-full rounded-xl border border-cyan-200/70 bg-white/90 px-2 py-2 text-center font-mono text-xl font-black text-ink outline-none focus:ring-2 focus:ring-cyan-300" /><button type="button" onClick={() => updateReps((Number(repDraft) || 0) + 1)} className="grid h-10 place-items-center rounded-xl font-mono text-lg font-black text-white" style={{ background: accent.gradient }}>+</button></div></div>}
-        {(captureWeight || captureRir) && <div className={`grid items-end gap-2 ${captureWeight && captureRir ? 'grid-cols-[minmax(0,1fr)_4rem]' : ''}`}>
-          {captureWeight && <div><span className="mb-1 block font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{t('Weight used')}</span><div className="grid grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-1.5"><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) - 2.5)} className="grid h-10 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink">−</button><label className="relative min-w-0"><span className="sr-only">{t('Weight used in kilograms')}</span><input inputMode="decimal" type="text" value={draft} onChange={(event) => { const next = event.target.value.replace(/[^\d.,]/g, ''); setDraft(next); const parsed = Number(next.replace(',', '.')); onWeightChange(next === '' || !Number.isFinite(parsed) ? null : parsed) }} onBlur={() => updateWeight(draft === '' ? null : Number(draft.replace(',', '.')))} placeholder="0" className="w-full min-w-0 rounded-xl border border-violet-200/70 bg-white/90 py-2 pr-7 pl-2 text-center font-mono text-xl font-black text-ink outline-none focus:ring-2 focus:ring-violet-300" /><span className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center font-mono text-[8px] font-black text-ink-faint">KG</span></label><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) + 2.5)} className="grid h-10 place-items-center rounded-xl font-mono text-lg font-black text-white" style={{ background: accent.gradient }}>+</button></div></div>}
+        {(captureWeight || captureRir) && <div className={`relative grid items-end gap-2 ${captureWeight && captureRir ? 'grid-cols-[minmax(0,1fr)_4rem]' : ''}`}>
+          {loadTip.popup}
+          {captureWeight && <div><span className="mb-1 block font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{t(descriptor.loadIsPerDumbbell ? 'Kg / dumbbell' : 'Weight used')}</span><div className="grid grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-1.5"><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) - 2.5)} className="grid h-10 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink">−</button><label className="relative min-w-0"><span className="sr-only">{t('Weight used in kilograms')}</span><input inputMode="decimal" type="text" value={draft} onFocus={loadTip.onFocus} onChange={(event) => { const next = event.target.value.replace(/[^\d.,]/g, ''); setDraft(next); const parsed = Number(next.replace(',', '.')); onWeightChange(next === '' || !Number.isFinite(parsed) ? null : parsed) }} onBlur={() => { loadTip.onBlur(); updateWeight(draft === '' ? null : Number(draft.replace(',', '.'))) }} placeholder="0" className="w-full min-w-0 rounded-xl border border-violet-200/70 bg-white/90 py-2 pr-7 pl-2 text-center font-mono text-xl font-black text-ink outline-none focus:ring-2 focus:ring-violet-300" /><span className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center font-mono text-[8px] font-black text-ink-faint">KG</span></label><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) + 2.5)} className="grid h-10 place-items-center rounded-xl font-mono text-lg font-black text-white" style={{ background: accent.gradient }}>+</button></div></div>}
           {captureRir && <GuidedRirInput value={rir} onChange={onRirChange} />}
         </div>}
       </div>
@@ -1594,6 +1600,7 @@ function LogCard(props: {
   embedded?: boolean
 }) {
   const { exIdx, exercise: e, accent } = props
+  const { data } = useStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const rec = props.recFor(exIdx)
@@ -1662,6 +1669,7 @@ function LogCard(props: {
           <div key={i} className="rounded-2xl bg-white/55 p-2 text-left">
             <span className="mb-2 block font-mono text-[10px] font-black text-ink-soft">{t('Set')} {i + 1}</span>
             <ExerciseFactFields
+              ownerID={data.profile?.user_id ?? data.settings?.user_id}
               guided
               descriptor={descriptor}
               value={set}

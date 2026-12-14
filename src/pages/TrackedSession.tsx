@@ -223,7 +223,7 @@ export function TrackedSession() {
                       <span className="text-[11px] font-black text-ink-soft" aria-label={groupLabel ? `${t('Round')} ${setIdx + 1}` : `${t('Set')} ${setIdx + 1}`}>
                         {groupLabel ? `R${setIdx + 1}` : setIdx + 1}
                       </span>
-                      <ExerciseFactFields descriptor={descriptor} value={set} onChange={(patch) => patchSet(exIdx, setIdx, patch)} />
+                      <ExerciseFactFields ownerID={ownerId} descriptor={descriptor} value={set} onChange={(patch) => patchSet(exIdx, setIdx, patch)} />
                     </div>
                   ))}
                   {entry.plannedSets > 1 && (

@@ -141,8 +141,20 @@ export function SkillMedalsCard({ standings: history, week, saveQuest }: {
   return (
     <MedalGlass level={metal} className="p-5 sm:p-6">
       <div data-no-translate className="flex flex-col gap-5">
+        <h2 className="font-display text-[27px] font-bold">{t('Quest board')}</h2>
+        <QuestTrail count={week.current.size} names={week.currentNames} />
+        {week.trophies.length > 0 && <details className="rounded-2xl bg-amber-300/10 px-4">
+          <summary className="cursor-pointer py-3 font-bold text-amber-200">{t('Weekly trophies')} · {week.trophies.length}</summary>
+          <ul className="grid max-h-72 gap-3 overflow-auto pb-4">
+            {week.trophies.map(win => <li key={win.date} className="grid gap-1">
+              <strong className="text-amber-200">✦ {new Intl.DateTimeFormat(language, {dateStyle:'medium',timeZone:'UTC'}).format(new Date(win.date))}</strong>
+              <span>{win.names.map(t).join(' · ')}</span>
+            </li>)}
+          </ul>
+        </details>}
+        <div aria-hidden className="h-px bg-white/20" />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[27px] font-bold">{t('Quest board')}</h2>
+          <h3 className="font-display text-xl font-bold">{t('Medals')}</h3>
           <p className="rounded-full bg-white/10 px-3 py-1.5 font-mono text-sm font-bold">{formatCopy(t('%d of %d'), medalsEarned(history), history.length * tiers.length).replaceAll(' ', '\u00A0')}</p>
         </div>
         {unlocked && <div className="flex gap-1 rounded-[18px] bg-white/10 p-1">
@@ -153,19 +165,9 @@ export function SkillMedalsCard({ standings: history, week, saveQuest }: {
             <span className="block font-mono text-[13px]">{medalsEarned(number === 1 ? history.slice(0, MEDAL_DRILLS.length) : history.slice(MEDAL_DRILLS.length))} / {MEDAL_TOTAL}</span>
           </button>)}
         </div>}
-        <QuestTrail count={week.current.size} />
-        {week.trophies.length > 0 && <details className="rounded-2xl bg-amber-300/10 px-4">
-          <summary className="cursor-pointer py-3 font-bold text-amber-200">{t('Weekly trophies')} · {week.trophies.length}</summary>
-          <ul className="grid max-h-72 gap-3 overflow-auto pb-4">
-            {week.trophies.map(win => <li key={win.date} className="grid gap-1">
-              <strong className="text-amber-200">✦ {new Intl.DateTimeFormat(language, {dateStyle:'medium',timeZone:'UTC'}).format(new Date(win.date))}</strong>
-              <span>{win.names.map(t).join(' · ')}</span>
-            </li>)}
-          </ul>
-        </details>}
         <div className="rounded-[24px] bg-gradient-to-tr from-indigo-500/35 to-white/5 px-4 pb-5 pt-1">
           <div className="mb-2 flex min-h-11 items-center justify-between gap-2 font-bold">
-            <span>{t(earned === MEDAL_TOTAL ? 'Every medal earned.' : 'Next quest')}</span>
+            <span>{t(earned === MEDAL_TOTAL ? 'Every medal earned.' : 'Next medal')}</span>
             {options.length > 1 && <button type="button" className="min-h-11 text-teal-200" onClick={() => setSwap((swap+1) % options.length)}>
               <span aria-hidden>⇄ </span>{t('Swap')}
             </button>}
@@ -185,7 +187,7 @@ export function SkillMedalsCard({ standings: history, week, saveQuest }: {
             </span>
           </motion.button> : <div className="grid justify-center"><MedalDisc level={3} size={96}/></div>}
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        {earned > 0 && <div className="grid grid-cols-3 gap-2">
           {tiers.map(tier => (
             <div key={tier} className="grid justify-items-center gap-0.5 rounded-2xl py-2.5" style={{ background: rgb(METALS[tier].mid, 0.11) }}>
               <span className="flex items-center gap-1.5 font-display text-xl font-bold">
@@ -194,7 +196,7 @@ export function SkillMedalsCard({ standings: history, week, saveQuest }: {
               <span className="text-sm font-bold" style={{ color: rgb(METALS[tier].light) }}>{t(MEDAL_LEVEL_NAMES[tier])}</span>
             </div>
           ))}
-        </div>
+        </div>}
         <button type="button" onClick={() => open()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-white to-violet-200 px-5 font-bold text-slate-950 hover:to-white">
           {t('View all medals')}<span aria-hidden className="text-xl">↗</span>
         </button>

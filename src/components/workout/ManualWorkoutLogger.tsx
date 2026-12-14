@@ -364,6 +364,7 @@ export function ManualWorkoutLogger({
                     <div key={set.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)_2rem] items-start gap-2 rounded-xl bg-white/40 p-1">
                       <span className="pt-6 text-center font-mono text-[10px] font-black text-cyan-700">{setIndex + 1}</span>
                       <ExerciseFactFields
+                        ownerID={ownerId}
                         descriptor={descriptor}
                         value={{ ...set, weight: set.weightKg, rir: set.rir ?? null }}
                         rirDefaulted={set.rirDefaulted}

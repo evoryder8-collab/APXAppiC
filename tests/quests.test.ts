@@ -39,6 +39,8 @@ test('weekly path counts distinct tracks, owner only, includes Monday, resets ne
   const rank = stageRankTest(monday.data,{...input,sessionID:'rank',id:'push_up',reps:5})
   const more = stageRankTest(rank.data,{...input,sessionID:'rank2',id:'diamond_push_up',reps:8})
   assert.equal(week(more.data).current.size,3)
+  assert.deepEqual(week(more.data).currentNames, week(more.data).trophies[0].names)
+  assert.deepEqual(week(more.data,'2026-12-14').currentNames, [])
   assert.equal(week(more.data,'2026-12-11').current.size,1)
   assert.equal(week(more.data,'2026-12-13').current.size,3)
   assert.equal(week(more.data,'2026-12-14').current.size,0)
@@ -49,6 +51,7 @@ test('weekly path counts distinct tracks, owner only, includes Monday, resets ne
   assert.equal(week(more.data,'2026-12-11').trophies.length,0)
   const edited = {...more.data,workout_logs:more.data.workout_logs.filter(log=>log.movement_id!=='single_leg_stand')}
   assert.equal(week(edited).current.size,2)
+  assert.equal(week(edited).currentNames.length,2)
   assert.equal(week(edited).trophies.length,0)
   const rows = medalStandings(ownerID,base)
   assert.equal(questChoices(rows, new Set())[0].drill.movementId,'single_leg_stand')

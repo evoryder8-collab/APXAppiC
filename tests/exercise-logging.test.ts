@@ -355,7 +355,11 @@ test('only a movement that needs dumbbells asks for the weight of one dumbbell',
   }
   const fields = readFileSync(new URL('../src/components/workout/ExerciseFactFields.tsx', import.meta.url), 'utf8')
   assert.match(fields, /descriptor\.loadIsPerDumbbell \? 'Kg \/ dumbbell'/)
-  assert.match(fields, /descriptor\.loadIsPerDumbbell\s*\? t\('Enter the weight of one dumbbell, not both together\.'\)/)
+  assert.equal(descriptorForExercise({ name: 'Dumbbell Curl' }).loadTip, 'pair')
+  assert.equal(descriptorForExercise({ name: 'Flying Lunge', movement_id: 'flying_lunge' }).loadTip, 'single')
+  for (const [name, tip] of [['One Dumbbell', 'single'], ['Two Dumbbells', 'pair']]) {
+    assert.equal(descriptorForExercise({ name: 'Single-Leg Romanian Deadlift · ' + name, movement_id: 'single_leg_romanian_deadlift' }).loadTip, tip)
+  }
 })
 
 test('pace is derived from two measured facts and never persisted', () => {

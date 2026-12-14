@@ -123,6 +123,28 @@ final class ExerciseLoggingTests: XCTestCase {
         }
     }
 
+    func testWeightTipMatchesTheLoggedVariantOncePerAccountAndCategory() {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let owner = UUID()
+        func tip(_ name: String, _ id: String? = nil) -> ExerciseLoadTip {
+            ExerciseLogging.descriptor(movementNamed: name, movementID: id).loadTip
+        }
+        XCTAssertEqual(tip("Dumbbell Curl"), .pair)
+        XCTAssertEqual(tip("Flying Lunge", "flying_lunge"), .single)
+        XCTAssertEqual(tip("Single-Leg Romanian Deadlift · One Dumbbell", "single_leg_romanian_deadlift"), .single)
+        XCTAssertEqual(tip("Single-Leg Romanian Deadlift · Two Dumbbells", "single_leg_romanian_deadlift"), .pair)
+        XCTAssertEqual(tip("Barbell Shrug", "shrug"), .barbell)
+        XCTAssertEqual(tip("Machine Chest Press"), .machine)
+        XCTAssertEqual(tip("Push-Up", "push_up"), .bodyweight)
+        XCTAssertTrue(tip("Dumbbell Curl").firstUse(owner: owner, defaults: defaults))
+        XCTAssertFalse(tip("Hammer Curl").firstUse(owner: owner, defaults: defaults))
+        XCTAssertTrue(tip("Flying Lunge", "flying_lunge").firstUse(owner: owner, defaults: defaults))
+        XCTAssertFalse(tip("Goblet Squat").firstUse(owner: owner, defaults: defaults))
+        XCTAssertTrue(tip("Dumbbell Curl").firstUse(owner: UUID(), defaults: defaults))
+    }
+
     func testEveryMovementThatNeedsDumbbellsSaysHowManyOneRepMoves() {
         for id in Set(ExerciseCatalog.all.map(\.movementID)) {
             let count = ExerciseCatalog.dumbbellsPerRep(movementID: id)

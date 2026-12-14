@@ -6233,3 +6233,12 @@
 "RIR set by your training preference." = "ตั้งค่า RIR ตามการตั้งค่าการฝึกของคุณ";
 "I usually train to failure" = "ปกติฉันฝึกจนทำซ้ำต่อไม่ได้";
 "Use 0 when I leave reps in reserve blank." = "ใช้ 0 เมื่อฉันเว้นช่องจำนวนครั้งที่ยังเหลือไว้";
+"Weekly trophy" = "ถ้วยรางวัลประจำสัปดาห์";
+"Weekly trophy earned" = "ได้รับถ้วยรางวัลประจำสัปดาห์แล้ว";
+"Counted this week" = "ท่าที่นับแล้วในสัปดาห์นี้";
+"Try 2 other medal or rank exercises." = "ลองอีก 2 ท่าที่ใช้รับเหรียญหรือเลื่อนระดับ";
+"Try 1 more medal or rank exercise to win." = "ลองท่ารับเหรียญหรือเลื่อนระดับอีก 1 ท่าเพื่อคว้าถ้วย";
+"Enter the total weight of the bar and plates." = "ใส่น้ำหนักรวมของบาร์และแผ่นน้ำหนัก";
+"Enter the weight selected on the machine." = "ใส่น้ำหนักที่เลือกบนเครื่อง";
+"Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "ใส่ 0 ถ้าใช้น้ำหนักตัว หรือใส่เฉพาะน้ำหนักที่เพิ่ม ถ้ามีแรงช่วยให้ใส่ค่าติดลบ";
+"Enter the weight of one dumbbell. Use 0 without it." = "ใส่น้ำหนักของดัมเบลหนึ่งอัน ถ้าไม่ได้ใช้ให้ใส่ 0";

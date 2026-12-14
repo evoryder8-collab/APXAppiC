@@ -6,6 +6,7 @@ import {
   type Movement,
 } from '../data/movements.ts'
 import { resolveMovement } from './liftingTempo.ts'
+import { dumbbellsPerRep, oneDumbbellBase } from '../data/exerciseCatalog.ts'
 import type { Settings, WorkoutLog } from './types.ts'
 
 export type ExerciseLoggingKind =
@@ -30,6 +31,15 @@ export type ExerciseLoggingField =
   | 'work'
   | 'recovery'
 
+export const loadTips = {
+  pair: 'Enter the weight of one dumbbell, not both together.',
+  single: 'Enter the weight of one dumbbell. Use 0 without it.',
+  barbell: 'Enter the total weight of the bar and plates.',
+  machine: 'Enter the weight selected on the machine.',
+  bodyweight: 'Enter 0 for bodyweight or just the added weight. Use a negative number for assistance.',
+  general: 'Negative load means supported; zero means bodyweight; positive means added load.',
+}
+
 export interface ExerciseLoggingDescriptor {
   kind: ExerciseLoggingKind
   fields: ExerciseLoggingField[]
@@ -37,6 +47,7 @@ export interface ExerciseLoggingDescriptor {
   movementId: string | null
   /** The load is what one dumbbell weighs, whether the movement holds one or a pair. */
   loadIsPerDumbbell: boolean
+  loadTip?: keyof typeof loadTips
 }
 
 export interface ExerciseLoggingFacts {
@@ -132,12 +143,19 @@ export function descriptorForExercise(exercise: {
     return { kind: 'cardio', fields: fieldsFor('cardio', null), supported: true, movementId: resolvedCardio.id, loadIsPerDumbbell: false }
   }
   const kind = resolvedMovement ? kindForMovement(resolvedMovement) : 'strength'
+  const loadIsPerDumbbell = resolvedMovement?.equipment.includes('dumbbells') === true && !OTHER_KIT.test(exercise.name)
+  const loadTip = resolvedMovement && (loadIsPerDumbbell || (resolvedMovement.id === 'flying_lunge' && !OTHER_KIT.test(exercise.name)))
+    ? (dumbbellsPerRep(resolvedMovement.id) === 2 && !oneDumbbellBase(exercise.name) ? 'pair' : 'single')
+    : /\b(?:barbells?|bbs?)\b/i.test(exercise.name) ? 'barbell'
+    : kind === 'bodyweight' ? 'bodyweight'
+    : /\b(?:machines?|cables?)\b/i.test(exercise.name) ? 'machine' : 'general'
   return {
     kind,
     fields: fieldsFor(kind, resolvedMovement),
     supported: kind !== 'circuit',
     movementId: resolvedMovement?.id ?? exercise.movement_id ?? null,
-    loadIsPerDumbbell: resolvedMovement?.equipment.includes('dumbbells') === true && !OTHER_KIT.test(exercise.name),
+    loadIsPerDumbbell,
+    loadTip,
   }
 }
 

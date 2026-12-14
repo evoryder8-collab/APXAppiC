@@ -1759,6 +1759,7 @@ struct WorkoutPlayerView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @ScaledMetric(relativeTo: .caption) private var restRingDiameter: CGFloat = 116
     @State private var language = LanguageState.shared
     let day: ProgramDay
     let exercises: [Exercise]
@@ -2029,43 +2030,39 @@ struct WorkoutPlayerView: View {
         .accessibilityIdentifier("workout-already-finished")
     }
 
-    private var playerActions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                if phase == .rest { restActions }
-                Spacer(minLength: 0)
-                finishAction
-            }
-            VStack(spacing: 8) {
-                if phase == .rest { restActions }
-                finishAction
-            }
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 8)
-    }
-
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 16) {
-                    playerHeader
-                    if let room, room.state.phase == .lobby {
-                        TrainTogetherLobby(room: room, exercises: exercises, accent: accent, shareMySets: $shareMySets)
-                    } else {
-                        progressStrip
-                        if let room {
-                            TrainTogetherBanner(room: room, accent: accent) { detachFromRoom(leaving: false) }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 16) {
+                        playerHeader
+                        if let room, room.state.phase == .lobby {
+                            TrainTogetherLobby(room: room, exercises: exercises, accent: accent, shareMySets: $shareMySets)
+                        } else {
+                            progressStrip
+                            if let room {
+                                TrainTogetherBanner(room: room, accent: accent) { detachFromRoom(leaving: false) }
+                            }
+                            phaseContent
                         }
-                        phaseContent
                     }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 8)
+                    .padding(.bottom, phase == .complete ? 30 : 12)
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 8)
-                .padding(.bottom, phase == .complete ? 30 : 12)
+                .scrollDismissesKeyboard(.interactively)
+                .clipped()
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)) { _ in
+                    guard phase == .rest, canPress else { return }
+                    proxy.scrollTo("rest-controls", anchor: .bottom)
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
-            if showsFinishAction { playerActions }
+            if showsFinishAction {
+                finishAction
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 8)
+            }
         }
         .background { APEXBackground() }
         .interactiveDismissDisabled()
@@ -2608,7 +2605,10 @@ struct WorkoutPlayerView: View {
         case .sideSwitch:
             sideSwitchCard
         case .rest:
-            restCard
+            VStack(spacing: 10) {
+                restCard
+                if canPress { restActions.padding(.bottom, 4).id("rest-controls") }
+            }
         case .review:
             finalSetReviewCard
         case .complete:
@@ -2842,6 +2842,7 @@ struct WorkoutPlayerView: View {
                 }
             }
             .buttonStyle(.bordered)
+            .accessibilityIdentifier("workout-extend-rest")
             Button(language.text(room == nil ? "Continue" : "Next set")) { press(.advance) { advanceAfterRest() } }
                 .buttonStyle(.borderedProminent)
                 .tint(accent)
@@ -2864,6 +2865,39 @@ struct WorkoutPlayerView: View {
         }
     }
 
+    private var restCountdown: some View {
+        let progress = timerTotal == 0 ? 0 : CGFloat(timerRemaining) / CGFloat(timerTotal)
+        let diameter = restRingDiameter * (timerTotal >= 1000 ? 1.3 : 1)
+        let seconds = Text("\(timerRemaining)")
+            .font(APEXFont.mono(48))
+            .foregroundStyle(accent)
+            .contentTransition(.numericText())
+            .accessibilityIdentifier("workout-rest-countdown")
+
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) {
+                if let artwork = GuidedArtwork.waterBreak {
+                    GuidedArtworkView(artwork: artwork)
+                        .frame(minWidth: 64, idealWidth: 90, maxWidth: 170)
+                        .frame(height: 124)
+                }
+                ZStack {
+                    Circle().stroke(APEXColor.ink.opacity(0.08), lineWidth: 12)
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(accent.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    seconds.fixedSize()
+                }
+                .frame(width: diameter, height: diameter)
+            }
+            VStack {
+                seconds
+                ProgressView(value: progress).tint(accent).accessibilityHidden(true)
+            }
+        }
+    }
+
     private var restCard: some View {
         GlassCard(radius: 34, padding: 22) {
             VStack(spacing: 18) {
@@ -2872,26 +2906,7 @@ struct WorkoutPlayerView: View {
                     .tracking(2)
                     .foregroundStyle(APEXColor.secondaryInk)
 
-                HStack(spacing: 16) {
-                    if let artwork = GuidedArtwork.waterBreak {
-                        GuidedArtworkView(artwork: artwork)
-                            .frame(maxWidth: 170)
-                            .frame(height: 124)
-                    }
-                    ZStack {
-                        Circle().stroke(APEXColor.ink.opacity(0.08), lineWidth: 12)
-                        Circle()
-                            .trim(from: 0, to: timerTotal == 0 ? 0 : CGFloat(timerRemaining) / CGFloat(timerTotal))
-                            .stroke(accent.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        Text("\(timerRemaining)")
-                            .font(APEXFont.mono(48))
-                            .foregroundStyle(accent)
-                            .contentTransition(.numericText())
-                            .accessibilityIdentifier("workout-rest-countdown")
-                    }
-                    .frame(width: 116, height: 116)
-                }
+                restCountdown
 
                 if let lastIndex = setInputs.indices.last, !setInputs[lastIndex].skipped {
                     let last = setInputs[lastIndex]
@@ -2943,8 +2958,6 @@ struct WorkoutPlayerView: View {
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("workout-rest-next")
                 }
-
-                if canPress && !showsFinishAction { restActions }
             }
             .frame(maxWidth: .infinity)
         }

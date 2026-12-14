@@ -3724,3 +3724,11 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Change.** The 0–5+ buttons remain shortcuts. Guided workouts, tracked sets, Quick Log and receipt edits preserve typed nonnegative whole counts within the existing database integer range. Existing records and the optional blank-to-zero preference are unchanged.
 
 **Verified.** On the iPhone 17 simulator, typed 8, replaced it with 10, then selected 5+ and 0. Tested saving, reopening and editing with the preference enabled. Verified 8, 10, 100, blank, 0 and 5+ in both web input layouts. All 107 selected native tests and 1,285 web tests passed.
+
+## 2026-12-14 — FITR MAX 1.0.1 (464) · Guided rest and weekly trophies
+
+**Reproduce.** In a guided rest on iPhone, the controls sat at the bottom of the screen far from the set fields. A weight hint repeated on every set. Two different qualifying rank exercises could show two green checks beside an empty medal collection.
+
+**Change.** Put +30s and Continue directly below the Next line outside the rest card, keeping Already done? at the bottom right. The countdown grows with text size. Tapping the weight field shows the first tip for that equipment category per account on that device, including separate one- and two-dumbbell tips. The weekly trophy now names the exercises counted, shows what remains and has a separate progress bar above the medal collection. The award rules and volume calculation are unchanged. This release includes exact typed RIR from build 463.
+
+**Verification.** Cover typed RIR and preset selection, keyboard and large-text layouts, equipment variants, weekly progress with zero medals and the completed trophy. A receipt test adds a fifth set of 20 unweighted push-ups. Reps rise from 50 to 70, working sets rise by one and estimated bodyweight work increases. Loaded volume stays at 710 kg.

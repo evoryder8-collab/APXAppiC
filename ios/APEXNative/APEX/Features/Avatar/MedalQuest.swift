@@ -25,6 +25,7 @@ enum MedalQuest {
 
     struct History {
         var current = Set<String>()
+        var currentNames = [String]()
         var trophies = [Trophy]()
     }
 
@@ -59,7 +60,9 @@ enum MedalQuest {
                 result.trophies.append(Trophy(id: event.day, names: three))
             }
         }
-        result.current = weeks[monday(today)] ?? []
+        let thisWeek = monday(today)
+        result.current = weeks[thisWeek] ?? []
+        result.currentNames = Array((names[thisWeek] ?? []).prefix(3))
         result.trophies.reverse()
         return result
     }

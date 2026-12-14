@@ -6252,3 +6252,12 @@
 "RIR set by your training preference." = "RIR impostato in base alla tua preferenza.";
 "I usually train to failure" = "Di solito mi alleno fino al cedimento";
 "Use 0 when I leave reps in reserve blank." = "Usa 0 se lascio vuoto il campo RIR.";
+"Weekly trophy" = "Trofeo settimanale";
+"Weekly trophy earned" = "Trofeo settimanale vinto";
+"Counted this week" = "Questa settimana";
+"Try 2 other medal or rank exercises." = "Prova altri 2 esercizi per medaglie o livelli.";
+"Try 1 more medal or rank exercise to win." = "Prova un altro esercizio per medaglie o livelli per vincere.";
+"Enter the total weight of the bar and plates." = "Inserisci il peso totale della barra e dei dischi.";
+"Enter the weight selected on the machine." = "Inserisci il peso selezionato sulla macchina.";
+"Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Inserisci 0 a corpo libero o solo il peso aggiunto. Usa un valore negativo per l’assistenza.";
+"Enter the weight of one dumbbell. Use 0 without it." = "Inserisci il peso di un manubrio. Senza manubrio, inserisci 0.";

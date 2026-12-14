@@ -309,7 +309,7 @@ test('the Avatar shows the Medals card under the body index, with or without a b
   // Lifetime total across unlocked chapters, the closest next medal in plain words, and all unlocked levels including earlier tiers.
   assert.match(card, /const earned = medalsEarned\(standings\)[\s\S]*formatCopy\(t\('%d of %d'\), medalsEarned\(history\), history\.length \* tiers\.length\)\.replaceAll\(' ', '\\u00A0'\)/)
   assert.match(card, /nextMedalStep\(next, t\)/)
-  for (const line of ['Quest board', 'Every medal earned.', 'Next quest', 'Start quest', 'Swap', 'View quest']) {
+  for (const line of ['Quest board', 'Every medal earned.', 'Next medal', 'Start quest', 'Swap', 'View quest']) {
     assert.ok(card.includes(`'${line}'`), line)
   }
   assert.match(card, /standings\.filter\(row => row\.earnedOn\[tier - 1\]\)\.length/)

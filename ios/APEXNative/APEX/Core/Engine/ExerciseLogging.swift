@@ -24,11 +24,33 @@ enum ExerciseLoggingField: String, Sendable {
     case recovery
 }
 
+enum ExerciseLoadTip: String, Sendable {
+    case pair, single, barbell, machine, bodyweight, general
+
+    var message: String {
+        switch self {
+        case .pair: "Enter the weight of one dumbbell, not both together."
+        case .single: "Enter the weight of one dumbbell. Use 0 without it."
+        case .barbell: "Enter the total weight of the bar and plates."
+        case .machine: "Enter the weight selected on the machine."
+        case .bodyweight: "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance."
+        case .general: "Negative load means supported; zero means bodyweight; positive means added load."
+        }
+    }
+
+    func firstUse(owner: UUID, defaults: UserDefaults = .standard) -> Bool {
+        let key = ["exerciseLoadTip", owner.uuidString, rawValue].joined(separator: ".")
+        guard !defaults.bool(forKey: key) else { return false }
+        defaults.set(true, forKey: key)
+        return true
+    }
+}
+
 struct ExerciseLoggingDescriptor: Equatable, Sendable {
     let kind: ExerciseLoggingKind
     let fields: [ExerciseLoggingField]
     let isSupported: Bool
-    /// The load is what one dumbbell weighs, whether the movement holds one or a pair.
+    var loadTip: ExerciseLoadTip = .general
     var loadIsPerDumbbell = false
 }
 
@@ -45,15 +67,26 @@ enum ExerciseLogging {
         movementNamed name: String,
         movementID: String? = nil
     ) -> ExerciseLoggingDescriptor {
-        var descriptor = descriptor(for: MovementTiming.movement(named: name, movementID: movementID))
-        // A name that brings other kit carries the whole load: a barbell shrug's is the bar's, not one dumbbell's.
-        descriptor.loadIsPerDumbbell = descriptor.loadIsPerDumbbell && StrengthProgress.equipment(in: name).isSubset(of: ["dumbbell"])
-        return descriptor
+        descriptor(for: MovementTiming.movement(named: name, movementID: movementID), loggedName: name)
     }
 
-    static func descriptor(for movement: MovementTiming.Movement?) -> ExerciseLoggingDescriptor {
+    static func descriptor(for movement: MovementTiming.Movement?, loggedName: String? = nil) -> ExerciseLoggingDescriptor {
         var descriptor = fieldDescriptor(for: movement)
-        descriptor.loadIsPerDumbbell = movement.map { ExerciseCatalog.usesDumbbells(movementID: $0.id) } ?? false
+        let name = loggedName ?? movement?.name ?? ""
+        let kit = StrengthProgress.equipment(in: name)
+        if kit.contains("barbell") {
+            descriptor.loadTip = .barbell
+        } else if let movement, kit.isSubset(of: ["dumbbell"]),
+                  movement.id == "flying_lunge" || ExerciseCatalog.usesDumbbells(movementID: movement.id) {
+            // Flying Lunges can be unweighted. The tip still explains the optional single dumbbell.
+            descriptor.loadIsPerDumbbell = ExerciseCatalog.usesDumbbells(movementID: movement.id)
+            let count = StrengthProgress.moved(loggedName: name, movement: movement, perSide: false).dumbbells
+            descriptor.loadTip = count == 2 ? .pair : .single
+        } else if descriptor.kind == .bodyweight {
+            descriptor.loadTip = .bodyweight
+        } else if !kit.isDisjoint(with: ["machine", "cable"]) {
+            descriptor.loadTip = .machine
+        }
         return descriptor
     }
 

@@ -52,11 +52,17 @@ struct SkillMedalsCard: View {
         let featured = options.isEmpty ? nil : options[swap % options.count]
         let metal: SkillMedals.Level = featured?.next?.level ?? (featured == nil ? .gold : .bronze)
         VStack(alignment: .leading, spacing: 20) {
-            ViewThatFits(in: .horizontal) {
-                HStack { title; Spacer(minLength: 8); total(lifetime) }
-                VStack(alignment: .leading) { title; total(lifetime) }
+            title.accessibilityAddTraits(.isHeader)
+            QuestTrail(count: week.count, names: history.currentNames)
+            if !history.trophies.isEmpty { TrophyShelf(trophies: history.trophies) }
+            Divider().overlay(.white.opacity(0.2))
+            HStack {
+                Text(language.text("Medals")).font(APEXFont.display(21))
+                Spacer(minLength: 8)
+                total(lifetime)
             }
             .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("quest.medal-total")
             if unlocked {
                 HStack(spacing: 4) {
                     chapterButton(1)
@@ -64,8 +70,6 @@ struct SkillMedalsCard: View {
                 }
                 .padding(4).background(.white.opacity(0.09), in: .rect(cornerRadius: 18))
             }
-            QuestTrail(count: week.count)
-            if !history.trophies.isEmpty { TrophyShelf(trophies: history.trophies) }
             QuestSpotlight(item: featured, canSwap: options.count > 1, swap: {
                 swap = (swap + 1) % max(1, options.count)
             }, open: {
@@ -73,22 +77,24 @@ struct SkillMedalsCard: View {
                 path = featured.map { [$0.drill.movementID] } ?? []
                 presented = true
             })
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 6))
-            layout {
-                ForEach(SkillMedals.Level.allCases, id: \.self) { tier in
-                    let number = rows.filter { $0.earned(tier) != nil }.count
-                    VStack(spacing: 5) {
-                        HStack(spacing: 6) {
-                            MedalDisc(level: tier, size: 22)
-                            Text("\(number)").font(APEXFont.display(21))
+            if SkillMedals.earned(rows) > 0 {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 6))
+                layout {
+                    ForEach(SkillMedals.Level.allCases, id: \.self) { tier in
+                        let number = rows.filter { $0.earned(tier) != nil }.count
+                        VStack(spacing: 5) {
+                            HStack(spacing: 6) {
+                                MedalDisc(level: tier, size: 22)
+                                Text("\(number)").font(APEXFont.display(21))
+                            }
+                            Text(language.text(tier.name)).font(APEXFont.body(14, weight: .bold)).foregroundStyle(tier.metal.light)
                         }
-                        Text(language.text(tier.name)).font(APEXFont.body(14, weight: .bold)).foregroundStyle(tier.metal.light)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(tier.metal.mid.opacity(0.115), in: .rect(cornerRadius: 17))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(language.text(tier.name)), \(number)")
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .background(tier.metal.mid.opacity(0.115), in: .rect(cornerRadius: 17))
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(language.text(tier.name)), \(number)")
                 }
             }
             Button {

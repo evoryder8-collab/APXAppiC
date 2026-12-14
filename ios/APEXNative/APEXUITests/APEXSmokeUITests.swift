@@ -1840,6 +1840,16 @@ final class APEXSmokeUITests: XCTestCase {
         let zero = app.buttons["exercise-fact-rir-option-0"]
         XCTAssertFalse(zero.exists)
         XCTAssertTrue(scrollUntilVisible(rir, in: app))
+        let load = app.textFields["exercise-fact-signed-load"]
+        let loadTip = app.descendants(matching: .any)["exercise-load-tip"].firstMatch
+        XCTAssertFalse(loadTip.exists)
+        load.tap()
+        XCTAssertTrue(loadTip.waitForExistence(timeout: 3))
+        capture("guided-weight-tip")
+        rir.tap()
+        XCTAssertTrue(loadTip.waitForNonExistence(timeout: 3))
+        load.tap()
+        XCTAssertFalse(loadTip.waitForExistence(timeout: 1))
         rir.tap()
         XCTAssertTrue(zero.waitForExistence(timeout: 3))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
@@ -1865,7 +1875,10 @@ final class APEXSmokeUITests: XCTestCase {
         reps.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
         reps.typeText("8")
-        XCTAssertTrue(app.buttons["+30s"].exists)
+        let extend = app.buttons["workout-extend-rest"]
+        XCTAssertTrue(extend.isHittable)
+        XCTAssertLessThan(next.frame.minY - reps.frame.maxY, 145)
+        XCTAssertTrue(next.isHittable)
         capture("workout-rest")
         XCTAssertTrue(app.buttons["workout-skip-rest"].isEnabled)
         app.buttons["workout-skip-rest"].tap()
@@ -1913,10 +1926,26 @@ final class APEXSmokeUITests: XCTestCase {
         )
         capture("unilateral-full-rest-after-both-sides")
         let next = app.buttons["workout-skip-rest"]
+        let label = app.staticTexts["workout-rest-next"]
+        let extend = app.buttons["workout-extend-rest"]
         let finished = app.buttons["workout-already-finished"]
         XCTAssertTrue(next.exists && finished.isHittable)
-        XCTAssertTrue(app.frame.contains(next.frame))
+        XCTAssertTrue(label.exists)
+        XCTAssertGreaterThan(next.frame.minY, label.frame.maxY)
+        XCTAssertLessThan(next.frame.minY - label.frame.maxY, 52)
+        XCTAssertEqual(extend.frame.midY, next.frame.midY, accuracy: 2)
+        XCTAssertGreaterThan(finished.frame.midX, app.frame.midX)
         XCTAssertFalse(next.frame.intersects(finished.frame))
+        let loadTip = app.descendants(matching: .any)["exercise-load-tip"].firstMatch
+        XCTAssertFalse(loadTip.exists)
+        app.textFields["exercise-fact-signed-load"].tap()
+        XCTAssertTrue(loadTip.waitForExistence(timeout: 3))
+        capture("paired-dumbbell-tip")
+        XCTAssertTrue(loadTip.label.contains("one dumbbell"), loadTip.label)
+        app.textFields["exercise-fact-reps"].tap()
+        XCTAssertTrue(loadTip.waitForNonExistence(timeout: 3))
+        app.textFields["exercise-fact-signed-load"].tap()
+        XCTAssertFalse(loadTip.waitForExistence(timeout: 1))
         // Leave the isolated session unfinished; this check must not save a workout.
     }
 
@@ -2225,6 +2254,22 @@ final class APEXSmokeUITests: XCTestCase {
         core.tap()
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         capture("rank-practice")
+    }
+
+    func testRankExercisesExplainWeeklyProgressWithoutMedals() {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-medals", "weekly-pair"]
+        app.launch()
+        let all = app.descendants(matching: .any)
+        let week = all["quest.week"].firstMatch
+        XCTAssertTrue(scrollUntilVisible(week, in: app, attempts: 15))
+        XCTAssertTrue(scrollUntilVisible(app.buttons["medals.collection"], in: app, attempts: 6))
+        capture("quest-weekly-pair")
+        for text in ["Weekly trophy", "2 / 3", "Push-Ups", "Band Pull-Aparts", "1 more"] {
+            XCTAssertTrue(week.label.contains(text), week.label)
+        }
+        let medals = all["quest.medal-total"].firstMatch
+        XCTAssertTrue(medals.label.contains("Medals") && medals.label.contains("0") && medals.label.contains("87"), medals.label)
     }
 
     func testStandaloneMedalQuest() {

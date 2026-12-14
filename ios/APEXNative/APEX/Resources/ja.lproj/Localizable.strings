@@ -6251,3 +6251,12 @@
 "RIR set by your training preference." = "トレーニング設定に従ってRIRを入力しました。";
 "I usually train to failure" = "普段は限界まで追い込む";
 "Use 0 when I leave reps in reserve blank." = "RIRが空欄のときは0を入力する。";
+"Weekly trophy" = "週間トロフィー";
+"Weekly trophy earned" = "週間トロフィー獲得";
+"Counted this week" = "今週の対象種目";
+"Try 2 other medal or rank exercises." = "メダルかランクの対象種目をあと2種類試そう。";
+"Try 1 more medal or rank exercise to win." = "メダルかランクの対象種目をあと1種類試すと獲得。";
+"Enter the total weight of the bar and plates." = "バーとプレートの合計重量を入力します。";
+"Enter the weight selected on the machine." = "マシンで選んだ重量を入力します。";
+"Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "自重のみなら0、加重時は追加分だけを入力します。補助はマイナスで入力します。";
+"Enter the weight of one dumbbell. Use 0 without it." = "ダンベル1個の重さを入力します。使わない場合は0です。";

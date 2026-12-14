@@ -2,52 +2,48 @@ import SwiftUI
 
 struct QuestTrail: View {
     let count: Int
+    var names: [String] = []
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var language = LanguageState.shared
-    @State private var appeared = false
 
     var body: some View {
-        let done = count >= 3
+        let completed = min(count, 3)
+        let done = completed == 3
         let accent = done ? SkillMedals.Level.gold.metal.light : rankMint
-        let title = language.text(done ? "Weekly quest complete" : "Weekly quest")
-        let score = "\(min(count, 3)) / 3"
-        VStack(alignment: .leading, spacing: 9) {
+        let prompt = switch completed {
+        case 0: "Try 3 different medal or rank exercises this week."
+        case 1: "Try 2 other medal or rank exercises."
+        case 2: "Try 1 more medal or rank exercise to win."
+        default: "Three different exercises this week."
+        }
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(title).font(APEXFont.display(18))
-                Spacer()
-                Text(score).font(APEXFont.mono(16, weight: .bold))
+                Label(language.text(done ? "Weekly trophy earned" : "Weekly trophy"), systemImage: "trophy.fill")
+                    .font(APEXFont.display(18))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 6)
+                Text("\(completed) / 3").font(APEXFont.mono(15, weight: .bold)).fixedSize()
             }
             .foregroundStyle(accent)
-            HStack(spacing: 0) {
-                ForEach(1...3, id: \.self) { index in
-                    let lit = index <= count && (appeared || reduced)
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 7).fill(lit ? rankMint.gradient : Color.white.opacity(0.14).gradient)
-                            .frame(width: 24, height: 24).rotationEffect(.degrees(45))
-                            .shadow(color: rankMint.opacity(lit ? 0.42 : 0), radius: 7)
-                        Image(systemName: lit ? "checkmark" : "sparkle")
-                            .font(.caption.bold()).foregroundStyle(lit ? rankBase : .white.opacity(0.55))
-                    }
-                    .frame(width: 34, height: 34)
-                    .scaleEffect(lit ? 1 : 0.88)
-                    .animation(reduced ? nil : .spring(duration: 0.52, bounce: 0.42).delay(Double(index) * 0.11), value: lit)
-                    Capsule().fill(.white.opacity(0.13)).frame(height: 4)
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(rankMint).scaleEffect(x: lit ? 1 : 0, anchor: .leading)
-                                .animation(reduced ? nil : .easeOut(duration: 0.23).delay(Double(index) * 0.11), value: lit)
-                        }
+            HStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { index in
+                    Capsule().fill(index < completed ? accent : .white.opacity(0.17))
+                        .frame(height: 7)
                 }
-                Image(systemName: "trophy.fill").font(.title2.bold())
-                    .foregroundStyle(done ? .yellow : .white.opacity(0.42))
-                    .frame(width: 40).shadow(color: .yellow.opacity(done ? 0.52 : 0), radius: 9)
-                    .scaleEffect(done && (appeared || reduced) ? 1.12 : 0.92)
-                    .animation(reduced ? nil : .spring(duration: 0.6, bounce: 0.4).delay(0.6), value: appeared)
             }
-            Text(language.text(done ? "Three different exercises this week." : "Try 3 different medal or rank exercises this week."))
-                .font(APEXFont.body(15, weight: .medium)).foregroundStyle(.white.opacity(0.86))
-                .fixedSize(horizontal: false, vertical: true)
+            .animation(reduced ? nil : .easeOut(duration: 0.3), value: completed)
+            .accessibilityHidden(true)
+            if !names.isEmpty {
+                Text(language.text("Counted this week") + " · " + names.map { language.text($0) }.joined(separator: " · "))
+                    .font(APEXFont.body(14, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !done || names.isEmpty {
+                Text(language.text(prompt))
+                    .font(APEXFont.body(15, weight: .bold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .onAppear { appeared = true }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("quest.week")
     }
@@ -65,7 +61,7 @@ struct QuestSpotlight: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack {
-                Text(language.text(item == nil ? "Every medal earned." : "Next quest"))
+                Text(language.text(item == nil ? "Every medal earned." : "Next medal"))
                     .font(APEXFont.body(16, weight: .bold))
                 Spacer()
                 if canSwap {

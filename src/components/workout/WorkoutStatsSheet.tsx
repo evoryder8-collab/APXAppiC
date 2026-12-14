@@ -200,6 +200,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinish
                   <span className="pt-7 text-center font-mono text-[9px] font-black text-ink-faint">S{log.set_no}</span>
                   <div>
                     <ExerciseFactFields
+                      ownerID={ownerID}
                       descriptor={descriptorForExercise({ name: log.exercise_name, movement_id: log.movement_id })}
                       value={entryFromLog(log)}
                       rirDefaulted={log.rir_defaulted}
