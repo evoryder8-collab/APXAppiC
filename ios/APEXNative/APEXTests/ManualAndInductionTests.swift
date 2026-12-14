@@ -179,7 +179,8 @@ final class ManualWorkoutTests: XCTestCase {
         let assumed = ManualWorkout.SetDraft(reps: 10)
         let zero = ManualWorkout.SetDraft(reps: 9, rir: 0)
         let five = ManualWorkout.SetDraft(reps: 8, rir: 5)
-        edited[0].sets.insert(contentsOf: [assumed, zero, five], at: 0)
+        let ten = ManualWorkout.SetDraft(reps: 8, rir: 10)
+        edited[0].sets.insert(contentsOf: [assumed, zero, five, ten], at: 0)
         edited.append(ManualWorkout.ExerciseDraft(name: "Plank", movementID: "plank",
                                                   sets: [.init(reps: 0, durationSeconds: 40)]))
         let saved = try await app.saveManualWorkout(date: date, title: "", exercises: edited, draftID: receiptID,
@@ -192,17 +193,21 @@ final class ManualWorkoutTests: XCTestCase {
         XCTAssertEqual(rows.first { $0.id == zero.id }?.rir, 0)
         XCTAssertNotEqual(rows.first { $0.id == zero.id }?.rirDefaulted, true)
         XCTAssertEqual(rows.first { $0.id == five.id }?.rir, 5)
+        XCTAssertEqual(rows.first { $0.id == ten.id }?.rir, 10)
+        XCTAssertNotEqual(rows.first { $0.id == ten.id }?.rirDefaulted, true)
         XCTAssertNil(rows.first { $0.durationSeconds == 40 }?.rir)
 
         app.data.settings?.addons["default_rir_zero"] = .bool(false)
         edited = ManualWorkout.drafts(from: rows.sorted { $0.setNumber < $1.setNumber })
         let movement = try XCTUnwrap(edited.firstIndex { $0.name == "Squat" })
+        XCTAssertEqual(edited[movement].sets.first { $0.id == ten.id }?.rir, 10)
         let assumedIndex = try XCTUnwrap(edited[movement].sets.firstIndex { $0.id == assumed.id })
         edited[movement].sets[assumedIndex].weightKG = 20
         let loadEdited = try await app.saveManualWorkout(date: date, title: "", exercises: edited, draftID: receiptID,
                                                          editing: receiptID, operation: operation)
         XCTAssertTrue(loadEdited)
         rows = app.data.workoutLogs.filter { $0.sessionID == receiptID }
+        XCTAssertEqual(rows.first { $0.id == ten.id }?.rir, 10)
         XCTAssertEqual(rows.first { $0.id == assumed.id }?.rirDefaulted, true)
 
         edited[movement].sets[assumedIndex].rirDefaulted = false
@@ -344,9 +349,9 @@ final class ManualWorkoutTests: XCTestCase {
         XCTAssertEqual(drafts[1].sets[0].weightKG, 0)
     }
 
-    func testReportedEffortIsKeptInsideTheSupportedRange() {
+    func testReportedEffortStaysNonnegativeAndCanExceedTheLastShortcut() {
         XCTAssertEqual(ManualWorkout.SetDraft(rir: -3).rir, 0)
-        XCTAssertEqual(ManualWorkout.SetDraft(rir: 12).rir, 5)
+        XCTAssertEqual(ManualWorkout.SetDraft(rir: 12).rir, 12)
     }
 
     func testTheLastSessionChoiceWinsOverThePlanDefault() {

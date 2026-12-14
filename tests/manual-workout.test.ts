@@ -340,5 +340,6 @@ test('Quick Log defaults only new sets and preserves the RIR source through corr
   }).data)
   assert.deepEqual(checkEdit([blank, { ...inferred, weightKg: 65 }]).map(row => [row.rir, row.rir_defaulted]), [[null, false], [0, true]])
   assert.deepEqual(checkEdit([{ ...inferred, rir: 0, rirDefaulted: false }]).map(row => [row.id, row.rir, row.rir_defaulted]), [[inferred.id, 0, false]])
+  assert.deepEqual(checkEdit([{ ...inferred, rir: 10, rirDefaulted: false }]).map(row => [row.rir, row.rir_defaulted]), [[10, false]])
   assert.deepEqual(checkEdit([{ ...inferred, rir: null, rirDefaulted: false }]).map(row => [row.rir, row.rir_defaulted]), [[null, false]])
 })

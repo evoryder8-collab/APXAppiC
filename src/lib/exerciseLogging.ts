@@ -157,6 +157,9 @@ function positiveOrNull(value: number | null | undefined): number | null {
   return value != null && Number.isFinite(value) && value > 0 ? value : null
 }
 
+// workout_logs.rir is a PostgreSQL integer. The quick picks are only shortcuts.
+export const MAX_STORED_RIR = 2_147_483_647
+
 /** Clear irrelevant observations and make unassisted bodyweight an explicit zero. */
 export function normalizeExerciseFacts(
   facts: ExerciseLoggingFacts,
@@ -168,8 +171,8 @@ export function normalizeExerciseFacts(
   const load = has('signedLoad') && facts.weight != null && Number.isFinite(facts.weight)
     ? facts.weight
     : has('signedLoad') && descriptor.kind === 'bodyweight' ? 0 : null
-  const rir = has('rir') && facts.rir != null && Number.isFinite(facts.rir)
-    && facts.rir >= 0 && facts.rir <= 5 ? Math.round(facts.rir) : null
+  const rir = has('rir') && facts.rir != null && Number.isInteger(facts.rir)
+    && facts.rir >= 0 && facts.rir <= MAX_STORED_RIR ? facts.rir : null
   return {
     weight: load,
     reps: has('reps') ? positiveOrNull(facts.reps) : null,

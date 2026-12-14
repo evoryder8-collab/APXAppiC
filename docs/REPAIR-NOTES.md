@@ -3716,3 +3716,11 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Change.** The entire result row and the demonstration surface now select the exercise. Only the exercise picker supplies that action. Playback controls remain independent. The meal composer and its search sheet share an outlined search field. Opening search from a meal focuses the keyboard, with the barcode scanner on its own button.
 
 **Verified.** Reproduced the three missed interactions on the previous build. Tested taps away from the title and on the playing video, pause and resume, adding a second set, typing immediately and adding food on iPhone SE and iPhone 17 simulators. Verified direct barcode access on the SE.
+
+## 2026-12-14 — FITR MAX 1.0.1 (463) · Exact reps in reserve
+
+**Reproduce.** During guided rest, type 8 or 10 in RIR. The field capped both at 5. Quick Log also capped reopened drafts, and saving a value above 5 could discard it.
+
+**Change.** The 0–5+ buttons remain shortcuts. Guided workouts, tracked sets, Quick Log and receipt edits preserve typed nonnegative whole counts within the existing database integer range. Existing records and the optional blank-to-zero preference are unchanged.
+
+**Verified.** On the iPhone 17 simulator, typed 8, replaced it with 10, then selected 5+ and 0. Tested saving, reopening and editing with the preference enabled. Verified 8, 10, 100, blank, 0 and 5+ in both web input layouts. All 107 selected native tests and 1,285 web tests passed.

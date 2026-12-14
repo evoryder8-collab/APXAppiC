@@ -149,10 +149,10 @@ struct ExerciseFactFieldsView: View {
         Binding(
             get: { values.rir.map(String.init) ?? "" },
             set: { text in
-                switch NumericFactDraft.resolve(text, integer: true, allowsNegative: false) {
-                case .clear: setRIR(nil)
-                case .value(let number): setRIR(min(5, Int(number)))
-                case .incomplete: break
+                if text.isEmpty {
+                    setRIR(nil)
+                } else if let rir = Int32(text), rir >= 0 {
+                    setRIR(Int(rir))
                 }
             }
         )

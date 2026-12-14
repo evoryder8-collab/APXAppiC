@@ -69,7 +69,7 @@ final class WorkoutReceiptTests: XCTestCase {
         }
         inputs[0] = GuidedWorkout.setInput(for: strength, setNumber: 1, measuredWork: 8, signedLoadKG: 20, skipped: false)
         inputs[1].rir = 0
-        inputs[2].rir = 5
+        inputs[2].rir = 8
         inputs[3].skipped = true
         let start = Date(timeIntervalSince1970: 1710000000)
         let receiptID = try await app.completeWorkout(day: day, setInputs: inputs, lite: false, startedAt: start,
@@ -79,7 +79,7 @@ final class WorkoutReceiptTests: XCTestCase {
             app.data.workoutLogs.filter { $0.sessionID == id && $0.exerciseID == exercise.id }
                 .sorted { $0.setNumber < $1.setNumber }
         }
-        XCTAssertEqual(rows(strength).map(\.rir), [0, 0, 5, nil])
+        XCTAssertEqual(rows(strength).map(\.rir), [0, 0, 8, nil])
         XCTAssertEqual(rows(strength).map { $0.rirDefaulted == true }, [true, false, false, false])
         XCTAssertEqual(rows(timed).map(\.rir), [nil])
 
@@ -101,6 +101,11 @@ final class WorkoutReceiptTests: XCTestCase {
         _ = try await app.updateWorkoutLog(id: first.id, draft: draft, operation: operation)
         XCTAssertEqual(rows(strength).first?.rir, 0)
         XCTAssertEqual(rows(strength).first?.rirDefaulted, false)
+        draft.rir = 10
+        _ = try await app.updateWorkoutLog(id: first.id, draft: draft, operation: operation)
+        let reopened = try XCTUnwrap(rows(strength).first)
+        XCTAssertEqual(WorkoutReceipt.editInput(reopened).rir, 10)
+        XCTAssertTrue(ExerciseLogging.factSummary(reopened).contains("RIR 10"))
         draft.rir = nil
         _ = try await app.updateWorkoutLog(id: first.id, draft: draft, operation: operation)
         XCTAssertNil(rows(strength).first?.rir)

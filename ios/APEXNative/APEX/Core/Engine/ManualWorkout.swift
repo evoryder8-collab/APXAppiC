@@ -83,7 +83,7 @@ enum ManualWorkout {
             self.id = id
             self.reps = reps
             self.weightKG = weightKG
-            self.rir = rir.map { min(5, max(0, $0)) }
+            self.rir = rir.map { max(0, $0) }
             self.rirDefaulted = rirDefaulted
             self.durationSeconds = durationSeconds
             self.distanceMeters = distanceMeters

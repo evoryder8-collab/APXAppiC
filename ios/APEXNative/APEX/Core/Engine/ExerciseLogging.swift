@@ -137,7 +137,7 @@ enum ExerciseLogging {
             return descriptor.kind == .bodyweight ? 0 : nil
         }()
         let effort: Int? = {
-            guard !clear, has(.rir), let rir = input.rir, (0...5).contains(rir) else { return nil }
+            guard !clear, has(.rir), let rir = input.rir, rir >= 0, Int32(exactly: rir) != nil else { return nil }
             return rir
         }()
         return WorkoutSetInput(

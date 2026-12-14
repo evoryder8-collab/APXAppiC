@@ -442,6 +442,19 @@ test('an inferred zero does not compare as reported effort, but an explicit zero
   assert.equal(compareExerciseProgress(prior, { ...inferred, rir_defaulted: false }, strength), 'regressed')
 })
 
+test('manual RIR keeps exact whole counts beyond the shortcuts and clears ineligible values', () => {
+  const strength = descriptorForExercise({ name: 'Bench Press' })
+  const facts = (rir: number) => ({ weight: 40, reps: 8, rir })
+  for (const rir of [0, 5, 6, 8, 10, 100, 2_147_483_647]) {
+    assert.equal(normalizeExerciseFacts(facts(rir), strength, false).rir, rir)
+  }
+  for (const rir of [-1, 8.5, NaN, Infinity, 2_147_483_648]) {
+    assert.equal(normalizeExerciseFacts(facts(rir), strength, false).rir, null)
+  }
+  assert.equal(normalizeExerciseFacts(facts(10), strength, true).rir, null)
+  assert.equal(normalizeExerciseFacts(facts(10), descriptorForExercise({ name: 'Plank' }), false).rir, null)
+})
+
 test('guided and tracked session records default only blank RIR on eligible completed sets', () => {
   const strengthSet = { weight: 80, reps: 8, rir: null }
   const draft = {
@@ -449,7 +462,7 @@ test('guided and tracked session records default only blank RIR on eligible comp
     isLite: false, isDeload: false, isEventRecovery: false, qualityScore: 1,
     startedAt: '2026-08-23T08:00:00Z', completedAt: '2026-08-23T09:00:00Z',
     exercises: [
-      { name: 'Bench Press', skipped: false, sets: [strengthSet, { ...strengthSet, rir: 0 }, { ...strengthSet, rir: 3 }] },
+      { name: 'Bench Press', skipped: false, sets: [null, 0, 3, 5, 8, 10].map(rir => ({ ...strengthSet, rir })) },
       { name: 'Pull-Up', skipped: false, sets: [{ weight: null, reps: 4, rir: null }] },
       { name: 'Bench Press', skipped: true, sets: [strengthSet] },
       { name: 'Stationary Bike', skipped: false, sets: [{ weight: null, reps: null, rir: null, distanceMeters: 5_000, durationSeconds: 1_500 }] },
@@ -461,8 +474,9 @@ test('guided and tracked session records default only blank RIR on eligible comp
   const values = (defaultRirZero: boolean) => buildSessionRecords({ ...draft, defaultRirZero }, () => 'log').logs
     .map(({ rir, rir_defaulted }) => [rir, rir_defaulted])
   const excluded = Array.from({ length: 5 }, () => [null, false])
-  assert.deepEqual(values(false), [[null, false], [0, false], [3, false], [null, false], ...excluded])
-  assert.deepEqual(values(true), [[0, true], [0, false], [3, false], [0, true], ...excluded])
+  const reported = [0, 3, 5, 8, 10].map(rir => [rir, false])
+  assert.deepEqual(values(false), [[null, false], ...reported, [null, false], ...excluded])
+  assert.deepEqual(values(true), [[0, true], ...reported, [0, true], ...excluded])
 })
 
 test('cardio progress compares distance and derived pace rather than raw duration', () => {

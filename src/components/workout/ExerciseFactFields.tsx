@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { ExerciseLoggingDescriptor, ExerciseLoggingField } from '../../lib/exerciseLogging'
+import { MAX_STORED_RIR, type ExerciseLoggingDescriptor, type ExerciseLoggingField } from '../../lib/exerciseLogging'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import type { SetEntry } from '../../lib/workoutSession'
 
@@ -26,7 +26,7 @@ export function FactNumberInput({
   value,
   integer,
   allowNegative,
-  max,
+  maxWholeNumber,
   disabled,
   onChange,
   onCommit,
@@ -36,7 +36,7 @@ export function FactNumberInput({
   value: number | null | undefined
   integer: boolean
   allowNegative: boolean
-  max?: number
+  maxWholeNumber?: number
   disabled: boolean
   onChange: (value: number | null) => void
   onCommit?: () => void
@@ -48,6 +48,7 @@ export function FactNumberInput({
   const inputText = focused ? text : displayValue
 
   const update = (raw: string) => {
+    if (maxWholeNumber != null && (!/^\d*$/.test(raw) || Number(raw) > maxWholeNumber)) return
     setText(raw)
     if (raw === '') {
       onChange(null)
@@ -56,8 +57,7 @@ export function FactNumberInput({
     if (raw === '-' || raw === '.' || raw === '-.') return
     const parsed = Number(raw)
     if (!Number.isFinite(parsed) || (!allowNegative && parsed < 0)) return
-    const normalized = integer ? Math.round(parsed) : parsed
-    onChange(max == null ? normalized : Math.min(max, normalized))
+    onChange(integer ? Math.round(parsed) : parsed)
   }
 
   return (
@@ -156,7 +156,7 @@ export function GuidedRirInput({ value, onChange, disabled = false, defaulted = 
       }
     }}>
       <FactNumberInput label="RIR" ariaLabel={translateInterfaceText('Reps in reserve', language)}
-        value={value} integer allowNegative={false} max={5} disabled={disabled} onChange={onChange} />
+        value={value} integer allowNegative={false} maxWholeNumber={MAX_STORED_RIR} disabled={disabled} onChange={onChange} />
       <div className="absolute right-0 bottom-full z-20 mb-1 hidden w-[min(17rem,72vw)] rounded-xl bg-white shadow-lg group-focus-within/rir:block"
         onMouseDown={event => event.preventDefault()}>
         <RirChoices value={value} defaulted={defaulted} disabled={disabled} onChange={next => {
@@ -239,7 +239,7 @@ export function ExerciseFactFields({
               value={value[fact.key] as number | null | undefined}
               integer={fact.integer}
               allowNegative={field === 'signedLoad'}
-              max={field === 'rir' ? 5 : undefined}
+              maxWholeNumber={field === 'rir' ? MAX_STORED_RIR : undefined}
               disabled={disabled}
               onChange={(next) => onChange({ [fact.key]: next })}
               onCommit={onCommit}
