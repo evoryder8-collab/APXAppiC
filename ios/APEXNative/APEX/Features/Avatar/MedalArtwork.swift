@@ -124,6 +124,7 @@ struct MedalMeter: View {
 struct ChallengeDemo: View {
     let id, name: String
     var level: SkillMedals.Level? = nil
+    var onSelect: (() -> Void)? = nil
     @State private var language = LanguageState.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var playing: Bool?
@@ -151,6 +152,7 @@ struct ChallengeDemo: View {
                         model(frames[index])
                     }
                 }
+                .overlay { selectionSurface }
                 HStack(spacing: 10) {
                     Button {
                         updateClock()
@@ -178,6 +180,7 @@ struct ChallengeDemo: View {
                 .background(Color(red: 0.145, green: 0.115, blue: 0.24))
             } else if let pose = GuidedArtwork.challengePose(id) {
                 model(pose)
+                    .overlay { selectionSurface }
             }
         }
         .background(LinearGradient(colors: [Color(red: 0.96, green: 0.97, blue: 1), Color(red: 0.81, green: 0.79, blue: 0.95)],
@@ -185,6 +188,18 @@ struct ChallengeDemo: View {
         .clipShape(.rect(cornerRadius: 27))
         .onChange(of: reduceMotion) { _, reduced in
             if reduced { playing = false; offset = 0 }
+        }
+    }
+
+    // Only the picker selects an exercise. Keep the playback controls outside this surface.
+    @ViewBuilder private var selectionSurface: some View {
+        if let onSelect {
+            Button(action: onSelect) {
+                Color.clear.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel([language.text("Add exercise"), language.text(name)].joined(separator: ", "))
+            .accessibilityIdentifier("movement-picker-preview-\(id)")
         }
     }
 

@@ -48,6 +48,33 @@ final class FoodSearchRequestGate {
     }
 }
 
+/// The meal entry point and its focused search field share the same outline.
+struct FoodSearchField<Content: View>: View {
+    var focused = false
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(focused ? APEXColor.amberDeep : APEXColor.secondaryInk)
+                .accessibilityHidden(true)
+            content()
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+        .background(.white, in: shape)
+        .overlay {
+            shape.strokeBorder(focused ? APEXColor.amberDeep : APEXColor.secondaryInk.opacity(0.45),
+                               lineWidth: focused ? 1.8 : 1)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: APEXColor.ink.opacity(0.07), radius: 6, y: 3)
+        .contentShape(shape)
+    }
+}
+
 struct FoodMemorySearchBar: View {
     @Binding var query: String
     @FocusState.Binding var isFocused: Bool
@@ -55,13 +82,14 @@ struct FoodMemorySearchBar: View {
     let onSearch: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(APEXColor.amberDeep)
+        FoodSearchField(focused: isFocused) {
             TextField(placeholder, text: $query)
+                .textFieldStyle(.plain)
                 .focused($isFocused)
-                .font(APEXFont.body(15, weight: .semibold))
+                .font(APEXFont.body(15))
+                .foregroundStyle(APEXColor.ink)
+                .tint(APEXColor.amberDeep)
+                .frame(minHeight: 48)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(false)
                 .submitLabel(.search)
@@ -73,16 +101,14 @@ struct FoodMemorySearchBar: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(APEXColor.secondaryInk.opacity(0.7))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 15)
-        .frame(height: 52)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(.white.opacity(0.95), lineWidth: 1))
-        .shadow(color: .black.opacity(0.08), radius: 18, y: 8)
+        .onTapGesture { isFocused = true }
         .padding(.horizontal, 18)
         .padding(.bottom, 12)
     }

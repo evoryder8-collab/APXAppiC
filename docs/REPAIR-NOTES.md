@@ -3708,3 +3708,11 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Change.** Show elapsed time beside FITR MAX and retain the clock range. On narrow screens the range can move to a second line. Both iOS and web receipts use compact hours and minutes for longer durations. The saved app interval and the Watch total remain separate. The change leaves recorded times, energy and workout history intact.
 
 **Verified.** The simulator receipt displayed 1h 50min for the app and 3h 21min for three linked Watch recordings with 514 kcal. Tested the 59, 60 and 61 minute boundaries, whole hours and localized units.
+
+## 2026-12-14 — FITR MAX 1.0.1 (462) · Exercise selection and meal search
+
+**Reproduce.** In a guided receipt, search for Flying Lunge and tap its video or empty space beside its name. The picker stayed open. In a meal, tapping the search card opened Food Memory but typing still required a second tap.
+
+**Change.** The entire result row and the demonstration surface now select the exercise. Only the exercise picker supplies that action. Playback controls remain independent. The meal composer and its search sheet share an outlined search field. Opening search from a meal focuses the keyboard, with the barcode scanner on its own button.
+
+**Verified.** Reproduced the three missed interactions on the previous build. Tested taps away from the title and on the playing video, pause and resume, adding a second set, typing immediately and adding food on iPhone SE and iPhone 17 simulators. Verified direct barcode access on the SE.

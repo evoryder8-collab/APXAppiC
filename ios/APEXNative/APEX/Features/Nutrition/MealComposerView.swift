@@ -640,43 +640,34 @@ struct MealComposerView: View {
     }
 
     private var discoveryCard: some View {
-        GlassCard(radius: 27, padding: 16) {
-            HStack(spacing: 12) {
-                Button { showFoodPicker = true } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(APEXColor.amberDeep)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(language.text("Search foods, aliases or brands"))
-                                .font(APEXFont.body(15, weight: .bold))
-                                .foregroundStyle(APEXColor.ink)
-                            Text(language.text("Food Memory, recent foods and barcode scan"))
-                                .font(APEXFont.body(11, weight: .medium))
-                                .foregroundStyle(APEXColor.secondaryInk)
-                        }
-                        Spacer(minLength: 0)
+        let prompt = language.text("Search foods, aliases or brands")
+        return HStack(spacing: 10) {
+            Button { showFoodPicker = true } label: {
+                FoodSearchField {
+                    ViewThatFits(in: .horizontal) {
+                        Text(prompt).fixedSize()
+                        Text(language.text("Search foods and brands")).fixedSize()
+                        Text(language.text("Search"))
                     }
-                    .contentShape(Rectangle())
+                    .font(APEXFont.body(15))
+                    .foregroundStyle(APEXColor.secondaryInk)
                 }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("meal-food-picker-open")
-
-                Button { showBarcodeScanner = true } label: {
-                    Image(systemName: "barcode.viewfinder")
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 58, height: 54)
-                        .background(
-                            APEXColor.amber.gradient,
-                            in: RoundedRectangle(cornerRadius: 17, style: .continuous)
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("meal-barcode-scanner-open")
-                .accessibilityLabel(language.text("Scan barcode"))
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("meal-food-picker-open")
+            .accessibilityLabel(prompt)
+            .accessibilityHint(language.text("Food Memory, recent foods and barcode scan"))
+
+            Button { showBarcodeScanner = true } label: {
+                Image(systemName: "barcode.viewfinder")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(APEXColor.ink)
+                    .frame(width: 54, height: 54)
+                    .background(APEXColor.amber.gradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("meal-barcode-scanner-open")
+            .accessibilityLabel(language.text("Scan barcode"))
         }
     }
 
@@ -1568,7 +1559,10 @@ private struct MealFoodPicker: View {
             }
             .onChange(of: query) { _, _ in clearSearch() }
             .onChange(of: session.profile?.userID) { _, _ in clearSearch() }
-            .onAppear { if query.isEmpty { query = initialQuery } }
+            .onAppear {
+                if query.isEmpty { query = initialQuery }
+                if initialQuery.isEmpty { searchFocused = true }
+            }
             .onDisappear { cancelSearch() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Done")) { dismiss() } }

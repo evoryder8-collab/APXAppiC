@@ -436,21 +436,35 @@ struct MovementPicker: View {
                     Button {
                         onPick(item)
                     } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.localizedName(language.language))
-                                .font(APEXFont.body(14, weight: .bold))
-                                .foregroundStyle(APEXColor.ink)
-                            Text("\(item.equipment) · \(item.muscles.joined(separator: ", "))")
-                                .font(APEXFont.mono(8))
-                                .foregroundStyle(APEXColor.secondaryInk)
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.localizedName(language.language))
+                                    .font(APEXFont.body(14, weight: .bold))
+                                    .foregroundStyle(APEXColor.ink)
+                                Text("\(item.equipment) · \(item.muscles.joined(separator: ", "))")
+                                    .font(APEXFont.mono(8))
+                                    .foregroundStyle(APEXColor.secondaryInk)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "plus.circle.fill")
+                                .font(.title2)
+                                .foregroundStyle(APEXColor.violet)
+                                .accessibilityHidden(true)
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets())
+                    .accessibilityHint(language.text("Add exercise"))
                     .accessibilityIdentifier("movement-picker-item-\(item.id)")
                 }
                 if results.count == 1, let item = results.first,
                    GuidedArtwork.reference(item.movementID).previewSeconds != nil {
-                    ChallengeDemo(id: item.movementID, name: item.localizedName(language.language))
+                    ChallengeDemo(id: item.movementID, name: item.localizedName(language.language),
+                                  onSelect: { onPick(item) })
                         .id(item.id)
                         .foregroundStyle(.white)
                         .listRowBackground(Color.clear)

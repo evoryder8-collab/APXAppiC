@@ -1456,14 +1456,15 @@ final class APEXSmokeUITests: XCTestCase {
                 "meal-item-water-", "millilitres water"
             )
         ).firstMatch.exists)
-        app.swipeUp()
+        // The first expanded row may already be visible below the shorter search field.
+        // A full swipe on the SE moves it past the top of the viewport.
         let expandedDelete = app.buttons.matching(
             NSPredicate(
                 format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@",
                 "meal-item-delete-", "Remove "
             )
         ).firstMatch
-        XCTAssertTrue(scrollUntilVisible(expandedDelete, in: app))
+        XCTAssertTrue(scrollUntilVisible(expandedDelete, in: app, attempts: 6))
         XCTAssertTrue(expandedDelete.isHittable)
         expandedDelete.tap()
         let expandedUndo = app.descendants(matching: .any)["meal-item-undo"]
@@ -1471,6 +1472,7 @@ final class APEXSmokeUITests: XCTestCase {
         expandedUndo.tap()
         capture("meal-composer-expanded")
 
+        XCTAssertTrue(scrollUpUntilVisible(app.buttons["Select"].firstMatch, in: app, attempts: 6))
         app.buttons["Select"].tap()
         let firstFood = app.buttons["meal-item-select-Swiss rolled oats"]
         XCTAssertTrue(firstFood.waitForExistence(timeout: 2))
@@ -1632,12 +1634,14 @@ final class APEXSmokeUITests: XCTestCase {
 
         let picker = app.buttons["meal-food-picker-open"]
         XCTAssertTrue(scrollUntilVisible(picker, in: app))
-        picker.tap()
+        capture("meal-search-field")
+        picker.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.5)).tap()
         let search = app.textFields["food-memory-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 3))
         XCTAssertFalse(app.navigationBars["Food Memory"].buttons["Search"].exists)
-        search.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
         search.typeText("strawberries")
+        capture("meal-search-typing")
         let food = app.buttons.matching(
             NSPredicate(format: "identifier BEGINSWITH %@", "food-row-")
         ).firstMatch
@@ -2380,7 +2384,7 @@ final class APEXSmokeUITests: XCTestCase {
         return app
     }
 
-    func testGuidedReceiptAddsFlyingLungeAndAnotherSet() {
+    private func openFlyingLungeResult() -> XCUIApplication {
         let app = openFinishedLSitReceipt()
         let addExercise = app.buttons["workout-add-exercise"]
         XCTAssertTrue(scrollUntilVisible(addExercise, in: app, attempts: 12))
@@ -2394,13 +2398,32 @@ final class APEXSmokeUITests: XCTestCase {
         search.typeText("Flying Lunge")
         let flyingLunge = app.buttons["movement-picker-item-flying_lunge"]
         XCTAssertTrue(flyingLunge.waitForExistence(timeout: 4))
-        XCTAssertTrue(app.buttons["medals.demo.toggle"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.descendants(matching: .any)["flying-lunge-video"].waitForExistence(timeout: 4))
+        return app
+    }
+
+    func testGuidedReceiptAddsFromBlankSpaceInExerciseTitleRow() {
+        let app = openFlyingLungeResult()
+        let row = app.buttons["movement-picker-item-flying_lunge"]
+        XCTAssertGreaterThan(row.frame.width, app.frame.width * 0.8)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.5)).tap()
+        let addSet = app.buttons.matching(NSPredicate(format: "label == %@", "Add set: Flying Lunge")).firstMatch
+        XCTAssertTrue(addSet.waitForExistence(timeout: 5))
+    }
+
+    func testGuidedReceiptAddsFlyingLungeAndAnotherSet() {
+        let app = openFlyingLungeResult()
+        let preview = app.descendants(matching: .any)["flying-lunge-video"]
+        let play = app.buttons["medals.demo.toggle"]
+        XCTAssertTrue(play.waitForExistence(timeout: 4))
         capture("guided-receipt-flying-lunge-preview")
-        app.buttons["medals.demo.toggle"].tap()
+        play.tap()
+        XCTAssertTrue(play.exists)
+        XCTAssertEqual(play.label, "Play demo")
         capture("guided-receipt-flying-lunge-paused")
-        app.buttons["medals.demo.toggle"].tap()
-        flyingLunge.tap()
+        play.tap()
+        XCTAssertEqual(play.label, "Pause")
+        preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)).tap()
 
         let addSet = app.buttons.matching(NSPredicate(format: "label == %@", "Add set: Flying Lunge")).firstMatch
         XCTAssertTrue(addSet.waitForExistence(timeout: 5))
