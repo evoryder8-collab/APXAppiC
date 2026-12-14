@@ -42,7 +42,7 @@ function inRange(date: string, from: string, to: string): boolean {
   return date >= from && date <= to
 }
 
-function validDurationMinutes(startedAt?: string | null, completedAt?: string | null): number | null {
+export function validDurationMinutes(startedAt?: string | null, completedAt?: string | null): number | null {
   if (!startedAt || !completedAt) return null
   const start = Date.parse(startedAt)
   const end = Date.parse(completedAt)

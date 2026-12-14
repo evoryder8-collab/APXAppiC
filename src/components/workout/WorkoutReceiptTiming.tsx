@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { WorkoutSession } from '../../lib/types'
-import { externalWorkoutReceiptPresentation, linkedWearablesForDate, recordingTimeSpan } from '../../lib/completedWorkoutHistory'
+import { externalWorkoutReceiptPresentation, linkedWearablesForDate, receiptDuration, recordingTimeSpan } from '../../lib/completedWorkoutHistory'
+import { validDurationMinutes } from '../../lib/workoutInsights'
 import { useStore } from '../../store/AppStore'
 import { useLanguage, translateInterfaceText } from '../../lib/i18n'
 import { timeZoneFromSettings } from '../../lib/mealTiming'
@@ -40,6 +41,7 @@ export function WorkoutReceiptTiming({ session }: { session: WorkoutSession }) {
   const savingRef = useRef(false)
   const fieldClass = 'mt-1 min-h-11 w-full min-w-0 rounded-xl border border-violet-100 bg-white px-3 py-2 font-mono text-sm text-ink'
   const dateTime = (value: string | null): string => workoutLocalDateTime(value, timeZone).replace('T', ' · ') || t('Not recorded')
+  const minutes = validDurationMinutes(session.started_at, session.completed_at)
 
   const save = async (): Promise<void> => {
     if (savingRef.current) return
@@ -103,7 +105,12 @@ export function WorkoutReceiptTiming({ session }: { session: WorkoutSession }) {
         </form>
       ) : (
         <dl className="mt-2 space-y-2 text-xs">
-          {[[t('Workout date'), session.date], [t('Started'), dateTime(session.started_at)], [t('Finished'), dateTime(session.completed_at)]].map(([label, value]) => (
+          {[
+            [t('Workout date'), session.date],
+            ...(minutes == null ? [] : [[t('Duration'), receiptDuration(minutes, t)]]),
+            [t('Started'), dateTime(session.started_at)],
+            [t('Finished'), dateTime(session.completed_at)],
+          ].map(([label, value]) => (
             <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><dt className="text-ink-soft">{label}</dt><dd className="break-words font-mono font-semibold text-ink">{value}</dd></div>
           ))}
         </dl>

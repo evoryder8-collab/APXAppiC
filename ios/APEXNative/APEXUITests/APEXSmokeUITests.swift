@@ -1494,9 +1494,10 @@ final class APEXSmokeUITests: XCTestCase {
         }
         workout.tap()
         let summary = app.descendants(matching: .any)
-        XCTAssertTrue(summary.matching(NSPredicate(format: "label CONTAINS %@", "201 min")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(summary.matching(NSPredicate(format: "label CONTAINS %@", "3h 21min")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(summary.matching(NSPredicate(format: "label CONTAINS %@", "2h 4min")).firstMatch.exists)
         XCTAssertTrue(summary.matching(NSPredicate(format: "label CONTAINS %@", "514 kcal")).firstMatch.exists)
-        XCTAssertTrue(app.buttons["workout-edit-timing"].exists)
+        XCTAssertTrue(app.buttons["workout-edit-timing"].label.contains("FITR MAX · 1h 50min"))
         capture("split-watch-dayline")
     }
 

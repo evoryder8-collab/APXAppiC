@@ -9,6 +9,20 @@ import HealthKit
 @testable import APEX
 
 final class WorkoutReceiptTests: XCTestCase {
+    @MainActor
+    func testReceiptDurationUsesHoursOnlyFromSixtyMinutes() {
+        let language = LanguageState.shared
+        let previous = language.language
+        defer { language.language = previous }
+        language.language = .english
+        for (minutes, expected) in [(1, "1 min"), (59, "59 min"), (60, "1h"), (61, "1h 1min"),
+                                    (110, "1h 50min"), (120, "2h"), (124, "2h 4min"), (201, "3h 21min")] {
+            XCTAssertEqual(language.receiptDuration(minutes), expected)
+        }
+        language.language = .thai
+        XCTAssertEqual(language.receiptDuration(110), "1ชม. 50นาที")
+    }
+
     func testFlyingLungeMovieFollowsTheRepClockThroughHoldAndReset() throws {
         let url = try XCTUnwrap(FlyingLungePlayback.url)
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))

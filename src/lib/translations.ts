@@ -1891,6 +1891,7 @@ export const ACTIVITY_TRANSLATIONS: Array<[string, string, string]> = [
   ['This workout could not be hidden.', 'Acest antrenament nu a putut fi ascuns.', 'ไม่สามารถซ่อนการออกกำลังกายนี้ได้'],
   ['Workout hidden from FITR MAX.', 'Antrenament ascuns din FITR MAX.', 'ซ่อนการออกกำลังกายจาก FITR MAX แล้ว'],
   ['Source', 'Sursă', 'แหล่งที่มา'],
+  ['h', 'h', 'ชม.'],
   ['min', 'min', 'นาที'],
 ]
 

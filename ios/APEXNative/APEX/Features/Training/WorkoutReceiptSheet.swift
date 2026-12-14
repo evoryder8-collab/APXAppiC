@@ -46,6 +46,29 @@ struct WorkoutReceiptSheet: View {
 
     private var timeZone: TimeZone { session.settingsTimeZone }
 
+    @ViewBuilder
+    private func appTiming(_ receipt: WorkoutSession, linked: Bool) -> some View {
+        let duration = WorkoutInsights.validDurationMinutes(
+            startedAt: receipt.startedAt, completedAt: receipt.completedAt
+        ).map(language.receiptDuration)
+        if linked {
+            if let span = WearableWorkoutLinking.ownTime(of: receipt) {
+                let label = ["FITR MAX", duration].compactMap { $0 }.joined(separator: " · ")
+                let range = language.timeSpan(span, timeZone: timeZone)
+                ViewThatFits(in: .horizontal) {
+                    Text([label, range].joined(separator: " · ")).fixedSize()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label)
+                        Text(range)
+                    }
+                }
+            }
+        } else if PlayerTimeline.WarmupOnly(notes: receipt.notes) == nil {
+            Text("\(language.text("Duration")): \(duration ?? language.text("Not recorded"))")
+                .accessibilityIdentifier("workout-receipt-duration")
+        }
+    }
+
     private var logs: [WorkoutLog] {
         WorkoutLogOrder.performedOrder(session.data, sessionID: sessionID)
     }
@@ -101,17 +124,8 @@ struct WorkoutReceiptSheet: View {
                                     .font(APEXFont.body(14, weight: .bold))
                                 Text(WorkoutReceipt.externalDateText(receipt.date, locale: language.language.locale, timeZone: timeZone))
                                     .font(APEXFont.body(12))
-                                if !watch.linked.isEmpty {
-                                    if let span = WearableWorkoutLinking.ownTime(of: receipt) {
-                                        Text(["FITR MAX", language.timeSpan(span, timeZone: timeZone)].joined(separator: " · "))
-                                            .font(APEXFont.body(12, weight: .semibold))
-                                    }
-                                } else if PlayerTimeline.WarmupOnly(notes: receipt.notes) == nil {
-                                    let minutes = WorkoutInsights.validDurationMinutes(startedAt: receipt.startedAt, completedAt: receipt.completedAt)
-                                    Text("\(language.text("Duration")): \(minutes.map { language.format("%d min", $0) } ?? language.text("Not recorded"))")
-                                        .font(APEXFont.body(12, weight: .semibold))
-                                        .accessibilityIdentifier("workout-receipt-duration")
-                                }
+                                appTiming(receipt, linked: !watch.linked.isEmpty)
+                                    .font(APEXFont.body(12, weight: .semibold))
                             }
                             Spacer(minLength: 8)
                             Text(language.text("Edit"))
@@ -776,6 +790,13 @@ extension AppSession {
 }
 
 extension LanguageState {
+    func receiptDuration(_ minutes: Int) -> String {
+        let (hours, rest) = minutes.quotientAndRemainder(dividingBy: 60)
+        if hours == 0 { return "\(rest) \(shortText("min"))" }
+        let wholeHours = "\(hours)\(shortText("h"))"
+        return rest == 0 ? wholeHours : "\(wholeHours) \(rest)\(shortText("min"))"
+    }
+
     /// A recording's own type name, as the Watch named it.
     func workoutName(of recording: ImportedActivity) -> String {
         language == .english ? recording.activity : text(recording.workoutNameKey ?? recording.activity)
@@ -896,7 +917,7 @@ private struct ReceiptWatchSummary: View {
 
     @ViewBuilder
     private func metrics(_ totals: WearableWorkoutLinking.Totals) -> some View {
-        metric("Duration", language.format("%d min", totals.durationMinutes))
+        metric("Duration", language.receiptDuration(totals.durationMinutes))
             .accessibilityIdentifier("workout-receipt-duration")
         if let energy = totals.activeEnergyKcal {
             metric("Active energy", language.format("%d kcal", Int(energy.rounded())))
@@ -918,7 +939,7 @@ private struct ReceiptWatchSummary: View {
 
     private func details(_ item: ImportedActivity) -> String {
         [language.timeSpan(of: item, timeZone: session.settingsTimeZone),
-         language.format("%d min", item.durationMinutes),
+         language.receiptDuration(item.durationMinutes),
          item.activeEnergyKcal.map { language.format("%d kcal", Int($0.rounded())) }]
             .compactMap { $0 }.joined(separator: " · ")
     }
@@ -1313,7 +1334,7 @@ struct CompletedWorkoutHistoryCards: View {
         let metadata = [
             item.source,
             dateText,
-            language.format("%d min", item.durationMinutes),
+            language.receiptDuration(item.durationMinutes),
         ].filter { $0.isEmpty == false }.joined(separator: " · ")
         let currentRevealOffset = revealOffset(for: item.id)
 
@@ -1394,7 +1415,7 @@ struct CompletedWorkoutHistoryCards: View {
                     alignment: .leading,
                     spacing: 8
                 ) {
-                    historyMetric("Duration", value: language.format("%d min", item.durationMinutes))
+                    historyMetric("Duration", value: language.receiptDuration(item.durationMinutes))
                     if let energy = item.activeEnergyKcal {
                         historyMetric("Active energy", value: language.format("%d kcal", Int(energy.rounded())))
                     }

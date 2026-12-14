@@ -3700,3 +3700,11 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Change.** Focus the writable RIR field to reveal optional one-tap values. Picking one closes the choices. Quick Log and the rules for blank RIR are unchanged. Flying Lunge uses a bundled muted full-rep movie in guided playback and the receipt preview, with the pose artwork retained as fallback. The clip follows the programmed descent, pause and ascent and has its own forward return.
 
 **Verified.** Checked typed RIR, a zero preset and the closed field on a compact iPhone. Reviewed the retimed clip and exercised pause and playback in the receipt picker.
+
+## 2026-12-14 — FITR MAX 1.0.1 (461) · Elapsed time on workout receipts
+
+**Reproduce.** Link a Watch recording and open the workout from the Dayline. Build 460 showed only the FITR MAX clock range under the date, leaving the athlete to calculate the elapsed time.
+
+**Change.** Show elapsed time beside FITR MAX and retain the clock range. On narrow screens the range can move to a second line. Both iOS and web receipts use compact hours and minutes for longer durations. The saved app interval and the Watch total remain separate. The change leaves recorded times, energy and workout history intact.
+
+**Verified.** The simulator receipt displayed 1h 50min for the app and 3h 21min for three linked Watch recordings with 514 kcal. Tested the 59, 60 and 61 minute boundaries, whole hours and localized units.

@@ -11,11 +11,30 @@ import {
   completedWorkoutHistoryForDate,
   externalWorkoutHidePlan,
   finishedWorkoutHistoryForDate,
+  receiptDuration,
 } from '../src/lib/completedWorkoutHistory.ts'
+import { validDurationMinutes } from '../src/lib/workoutInsights.ts'
 import { manualWorkoutNotes } from '../src/lib/manualWorkout.ts'
 import { activityLogId } from '../src/lib/ids.ts'
 import { buildSessionRecords } from '../src/lib/workoutSession.ts'
 import { explicitWearableLink } from '../src/lib/wearableWorkoutLinking.ts'
+
+test('receipt time uses the saved app interval independently of the Watch total', () => {
+  const t = (value: string) => value
+  const start = '2026-12-13T13:55:00+01:00'
+  const end = '2026-12-13T15:45:00+01:00'
+  const minutes = validDurationMinutes(start, end)
+  assert.equal(minutes, 110)
+  assert.equal(receiptDuration(minutes, t), '1h 50min')
+  assert.equal(receiptDuration(59, t), '59 min')
+  assert.equal(receiptDuration(60, t), '1h')
+  assert.equal(receiptDuration(61, t), '1h 1min')
+  assert.equal(receiptDuration(120, t), '2h')
+  assert.equal(receiptDuration(201, t), '3h 21min')
+  assert.equal(validDurationMinutes(null, end), null)
+  assert.equal(validDurationMinutes(end, start), null)
+  assert.equal(validDurationMinutes(start, '2026-12-14T15:45:00+01:00'), null)
+})
 
 function session(overrides: Partial<WorkoutSession> & Pick<WorkoutSession, 'id' | 'date' | 'program_day_id'>): WorkoutSession {
   return {
@@ -553,14 +572,14 @@ test('external workout presentation uses the authored key and selected APEX loca
   assert.deepEqual(present(activity, 'ro', 'Europe/Zurich', translator('ro')), {
     title: 'Alergare în aer liber',
     moment: '30 aug. 2026, 00:05',
-    duration: '1.234 min',
+    duration: '20h 34min',
     energy: '1.235 kcal',
     distance: '1.234,5 km',
   })
   assert.deepEqual(present(activity, 'th', 'Europe/Zurich', translator('th')), {
     title: 'วิ่งกลางแจ้ง',
     moment: '30 ส.ค. 2569 00:05',
-    duration: '1,234 นาที',
+    duration: '20ชม. 34นาที',
     energy: '1,235 กิโลแคลอรี',
     distance: '1,234.5 กม.',
   })

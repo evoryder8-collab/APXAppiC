@@ -40,7 +40,7 @@ enum APEXDebugFixture {
         ) ?? currentDate
         let splitWatch = ProcessInfo.processInfo.arguments.contains("-apex-ui-test")
             && ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-split-watch")
-        let workoutStartedAt = workoutCompletedDate.addingTimeInterval(splitWatch ? -33 * 60 : -30 * 60).ISO8601Format()
+        let workoutStartedAt = workoutCompletedDate.addingTimeInterval(splitWatch ? -110 * 60 : -30 * 60).ISO8601Format()
         let workoutCompletedAt = workoutCompletedDate.ISO8601Format()
         let priorDate = Calendar.current.date(byAdding: .day, value: -30, to: .now)?.apexDateKey ?? today
         let weekday = apexWeekday(.now)

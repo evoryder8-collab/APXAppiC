@@ -203,7 +203,7 @@ test('the dayline and stats sheet show the full Watch receipt while the app time
   const watch = linkedWearablesForDate(data, short.date).get(short.id)
   assert.ok(watch)
   const receipt = externalWorkoutReceiptPresentation(watch, 'en', 'UTC', (value) => value)
-  assert.equal(receipt.duration, '115 min')
+  assert.equal(receipt.duration, '1h 55min')
   assert.equal(receipt.energy, '566 kcal')
   assert.equal(data.workout_sessions[0].started_at, '2026-08-29T15:12:00Z')
   assert.equal(data.workout_sessions[0].completed_at, '2026-08-29T15:45:00Z')

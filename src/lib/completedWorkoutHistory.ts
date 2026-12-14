@@ -50,6 +50,15 @@ const WORKOUT_RECEIPT_LOCALE: Record<IntroLanguage, string> = {
   th: 'th-TH',
 }
 
+export function receiptDuration(minutes: number, translate: (value: string) => string): string {
+  const total = Math.round(minutes)
+  const hours = Math.floor(total / 60)
+  const rest = total % 60
+  if (!hours) return `${rest} ${translate('min')}`
+  const wholeHours = `${hours}${translate('h')}`
+  return rest ? `${wholeHours} ${rest}${translate('min')}` : wholeHours
+}
+
 export function recordingTimeSpan(recording: WearableReceipt, language: IntroLanguage, timeZone: string): string | null {
   const start = Date.parse(recording.started_at ?? '')
   const end = Date.parse(recording.ended_at ?? '')
@@ -124,7 +133,7 @@ export function externalWorkoutReceiptPresentation(
   return {
     title,
     moment,
-    duration: `${integer.format(Math.round(activity.duration_min))} ${translate('min')}`,
+    duration: receiptDuration(activity.duration_min, translate),
     energy: activity.active_energy_kcal == null
       ? null
       : `${integer.format(Math.round(activity.active_energy_kcal))} ${translate('kcal')}`,
