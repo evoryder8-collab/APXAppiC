@@ -424,6 +424,7 @@ final class AppSession {
     @ObservationIgnored private var workoutSyncTask: Task<Void, Never>?
     @ObservationIgnored private var accountGeneration = AccountGenerationGate()
     @ObservationIgnored private var syncDrainGate = OfflineQueueDrainGate()
+    @ObservationIgnored private let outboxWrites = SupplementMutationQueue()
     @ObservationIgnored private var authenticatedOwnerID: UUID?
     private var customWorkoutMutationGate = CustomWorkoutMutationGate()
     @ObservationIgnored private var serverSettings = ServerSettingsGate()
@@ -501,6 +502,7 @@ final class AppSession {
         authenticatedOwnerID = nil
         healthLinkQuestion = nil
         browsingDate = .now
+        followedToday = browsingDate.apexDateKey
         browsingDateHeld = false
         suspendedAccessOwnerID = nil
         EntitlementStore.shared.resetAccount()
@@ -788,19 +790,18 @@ final class AppSession {
 
     @ObservationIgnored private var questCache: (owner: UUID, revision: UInt64, day: String, history: MedalQuest.History)?
 
-    func questHistory(for ownerID: UUID) -> MedalQuest.History {
-        let today = Date.now
-        _ = data
+    func questHistory(for ownerID: UUID, now: Date = .now) -> MedalQuest.History {
+        let today = data.accountCalendarDate(at: now)
         if let cached = questCache, cached.owner == ownerID, cached.revision == dashboardMutationRevision,
            cached.day == today.apexDateKey { return cached.history }
-        let history = MedalQuest.history(medalStandings(for: ownerID), exerciseRanks(for: ownerID).ranks, today: today)
+        let history = MedalQuest.history(medalStandings(for: ownerID), exerciseRanks(for: ownerID, now: now).ranks, today: today)
         questCache = (ownerID, dashboardMutationRevision, today.apexDateKey, history)
         return history
     }
 
-    func exerciseRanks(for ownerID: UUID) -> ExerciseRanks.Summary {
+    func exerciseRanks(for ownerID: UUID, now: Date = .now) -> ExerciseRanks.Summary {
         let snapshot = data
-        let today = Date.now
+        let today = snapshot.accountCalendarDate(at: now)
         if let cached = rankCache, cached.owner == ownerID, cached.revision == dashboardMutationRevision,
            cached.day == today.apexDateKey { return cached.summary }
         let summary = ExerciseRanks.summary(ownerID: ownerID, data: snapshot, today: today)
@@ -2461,9 +2462,10 @@ final class AppSession {
             return
         }
         var input = scored.input
-        let rulesFrom = avatarRulesDay(for: userID, baselineDate: input.profile.baselineDate, today: now.apexDateKey)
+        let today = data.accountDay(at: now)
+        let rulesFrom = avatarRulesDay(for: userID, baselineDate: input.profile.baselineDate, today: today)
         input.rulesFrom = rulesFrom
-        let result = FitnessBrainEngine.compute(input, throughDate: now.apexDateKey)
+        let result = FitnessBrainEngine.compute(input, throughDate: today)
         avatarDomainScores = result.domainScores
         healthWeek = result.week
 
@@ -2579,7 +2581,7 @@ final class AppSession {
         #endif
         guard let profile,
               verifiedPersistenceOwnerID(profile.userID) == profile.userID else { return }
-        let observedOn = Date().apexDateKey
+        let observedOn = data.accountDay()
         let resolved = ProfileIntegrityPolicy.resolve(profile)
         let observation = FitnessBrainShadowValidator.runtimeObservation(
             ownerID: profile.userID,
@@ -2655,8 +2657,8 @@ final class AppSession {
     /// A day the user browsed to stays put, and so does the day under an open workout.
     func followTodayAcrossMidnight(now: Date = .now) {
         guard !browsingDateHeld else { return }
-        let today = now.apexDateKey
-        if followedToday != today, browsingDate.apexDateKey == followedToday { browsingDate = now }
+        let today = data.accountDay(at: now)
+        if followedToday != today, browsingDate.apexDateKey == followedToday { browsingDate = data.accountCalendarDate(at: now) }
         followedToday = today
     }
 
@@ -3027,53 +3029,27 @@ final class AppSession {
             mealID: meal.id, checkedAt: now
         )
 
+        let localOnly = isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
+        if !localOnly {
+            let payload = StructuredMealRPCPayload(pMeal: request, pEntries: [entry])
+            try await stageWrite(
+                .rpc("log_structured_meal", params: payload), for: operation.ownerID,
+                dependents: [.upsert(check, table: "meal_logs", onConflict: "user_id,date,meal_id")]
+            )
+            try requireCurrentAccountOperation(operation)
+        }
         data.loggedMeals.insert(localMeal, at: 0)
-        try await refreshNudges(operation: operation)
-        try requireCurrentAccountOperation(operation)
         data.loggedFoodEntries.insert(localEntry, at: 0)
         data.mealLogs.append(check)
         try await recalculateLocalStructuredDay(day, operation: operation)
-        await persistUpsert(
-            check,
-            table: "meal_logs",
-            onConflict: "user_id,date,meal_id",
-            ownerID: operation.ownerID,
-            expectedAccountToken: operation.generation
-        )
+        try await refreshNudges(operation: operation)
+        try await saveLocalSnapshot(operation: operation)
+        if localOnly { lastSyncAt = .now; return }
+        await syncStagedWrites(for: operation.ownerID, expectedAccountToken: operation.generation)
         try requireCurrentAccountOperation(operation)
-
-        if isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture() {
+        if pendingSyncCount == 0 {
+            try? await refreshDashboard(expectedUserID: operation.ownerID)
             try requireCurrentAccountOperation(operation)
-            lastSyncAt = .now
-            return
-        }
-
-        do {
-            _ = try await service.logStructuredMeal(meal: request, entries: [entry])
-            try requireCurrentAccountOperation(operation)
-            try await refreshDashboard(expectedUserID: operation.ownerID)
-            try requireCurrentAccountOperation(operation)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            try requireCurrentAccountOperation(operation)
-            do {
-                let payload = StructuredMealRPCPayload(pMeal: request, pEntries: [entry])
-                try await offlineStore.enqueue(
-                    .rpc("log_structured_meal", params: payload),
-                    for: operation.ownerID
-                )
-                try requireCurrentAccountOperation(operation)
-                let pendingCount = try? await offlineStore.pendingOperations(for: operation.ownerID).count
-                try requireCurrentAccountOperation(operation)
-                pendingSyncCount = pendingCount ?? pendingSyncCount + 1
-                /* Saved offline and queued. Deliberately silent: this is the app
-                   working, not an event, and pendingSyncCount already shows it.
-                   Naming the backend on a user's screen helps nobody. */
-            } catch {
-                try requireCurrentAccountOperation(operation)
-                alertMessage = error.localizedDescription
-            }
         }
     }
 
@@ -3257,9 +3233,7 @@ final class AppSession {
             items: items, checkedIDs: checkedIDs, acknowledgedIDs: Set(journal.acknowledgedIDs))
     }
 
-    /// A remote refresh cannot erase queued checks or a check made while its
-    /// request was in flight. Only supplement rows are merged into its result.
-    /// The server's copy with what this phone has not sent yet kept on it: supplement ticks and workout rows.
+    /// Keep local changes that are still waiting or that arrived while the dashboard was loading.
     private func preservingPendingRows(
         in incoming: DashboardData, ownerID: UUID, startedAtRevision: UInt64,
         pendingAtStart: [OfflineOperation]
@@ -3269,6 +3243,10 @@ final class AppSession {
         guard accountGeneration.accepts(token),
               authenticatedOwnerID == ownerID || verifiedPersistenceOwnerID(ownerID) == ownerID else { return incoming }
         var next = incoming
+        if verifiedPersistenceOwnerID(ownerID) == ownerID {
+            next.applyQueuedNutrition(pendingAtStart, ownerID: ownerID, phone: data)
+            if let pendingNow { next.applyQueuedNutrition(pendingNow, ownerID: ownerID, phone: data) }
+        }
         guard let pendingNow else {
             if verifiedPersistenceOwnerID(ownerID) == ownerID {
                 next.supplementLogs = data.supplementLogs.filter { $0.userID == ownerID }
@@ -3446,11 +3424,7 @@ final class AppSession {
                   verifiedPersistenceOwnerID(ownerID) == ownerID,
                   row.userID == ownerID else { return }
         }
-        if let index = data.dailyLogs.firstIndex(where: { $0.id == row.id }) {
-            data.dailyLogs[index] = row
-        } else {
-            data.dailyLogs.append(row)
-        }
+        applyDailyLogLocally(row)
         await persistUpsert(
             row,
             table: "daily_logs",
@@ -3458,6 +3432,14 @@ final class AppSession {
             ownerID: ownerID,
             expectedAccountToken: expectedAccountToken
         )
+    }
+
+    private func applyDailyLogLocally(_ row: DailyLog) {
+        if let index = data.dailyLogs.firstIndex(where: { $0.id == row.id && $0.userID == row.userID }) {
+            data.dailyLogs[index] = row
+        } else {
+            data.dailyLogs.append(row)
+        }
     }
 
     /// A step on the Settings weight is today's weigh-in as well as the profile's weight, so it
@@ -3497,8 +3479,14 @@ final class AppSession {
             date: day,
             activityMode: activityMode
         )
-        await updateDailyLog(
-            row,
+        applyDailyLogLocally(row)
+        let write = MorningCheckLogic.WeightWrite(
+            id: row.id, userID: row.userID, date: day, weightKG: weightKG
+        )
+        await persistUpsert(
+            write,
+            table: "daily_logs",
+            onConflict: "user_id,date",
             ownerID: operation.ownerID,
             expectedAccountToken: operation.generation
         )
@@ -3558,7 +3546,7 @@ final class AppSession {
     func hydrationTargetResolution(on date: Date, now: Date = .now) -> HydrationTargetResolution {
         let day = date.apexDateKey
         // A past day keeps the goal it had, the one the Avatar grades it against.
-        let history = day < now.apexDateKey ? data.scoreGoalHistory : ScoreGoalHistory()
+        let history = day < data.accountDay(at: now) ? data.scoreGoalHistory : ScoreGoalHistory()
         return DailyWaterTargets(data: data, coachManaged: coachContext.capabilities.sponsoredClient && !coachClientPolicy.canCreateCustomWorkouts,
                           followsCoach: coachClientPolicy.canFollowCoachPlan, includeCustom: coachClientPolicy.canCreateCustomWorkouts)
             .resolve(day: day, now: now, goals: history.earlierGoals(on: day), plannedMinutes: history.plannedMinutes?[day])
@@ -5416,15 +5404,17 @@ final class AppSession {
         let payload = StructuredMealRPCPayload(pMeal: request, pEntries: entryRequests)
         let offlineOperation = try OfflineOperation.rpc("log_structured_meal", params: payload)
 
-        try requireCurrentAccountOperation(operation)
+        let localOnly = isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
+        if !localOnly {
+            try await stageWrite(offlineOperation, for: ownerID)
+            try requireCurrentAccountOperation(operation)
+        }
         if let replaced = draft.replaceMealID {
             data.loggedMeals.removeAll { $0.id == replaced }
             data.loggedFoodEntries.removeAll { $0.mealID == replaced }
         }
         data.loggedMeals.removeAll { $0.id == draft.id }
         data.loggedMeals.insert(localMeal, at: 0)
-        try await refreshNudges(operation: operation)
-        try requireCurrentAccountOperation(operation)
         data.loggedFoodEntries.removeAll { $0.mealID == draft.id }
         data.loggedFoodEntries.insert(contentsOf: localEntries, at: 0)
         let updatedFoodIDs = Set(preferenceUpdates.map(\.foodID))
@@ -5435,44 +5425,19 @@ final class AppSession {
         try await recalculateLocalStructuredDay(draft.localDate, operation: operation)
         try await saveLocalSnapshot(operation: operation)
 
-        if isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture() {
-            try requireCurrentAccountOperation(operation)
-            lastSyncAt = .now
-            return
-        }
+        try await refreshNudges(operation: operation)
+        try requireCurrentAccountOperation(operation)
+        if localOnly { lastSyncAt = .now; return }
 
-        do {
-            _ = try await service.logStructuredMeal(meal: request, entries: entryRequests)
+        let pendingCount = try? await offlineStore.pendingOperations(for: ownerID).count
+        try requireCurrentAccountOperation(operation)
+        pendingSyncCount = pendingCount ?? pendingSyncCount + 1
+        await flushPendingChanges(for: ownerID)
+        try requireCurrentAccountOperation(operation)
+        if let rejection = try? await offlineStore.failedOperations(for: ownerID).first(where: { $0.id == offlineOperation.id }) {
             try requireCurrentAccountOperation(operation)
-            lastSyncAt = .now
-        } catch {
-            try requireCurrentAccountOperation(operation)
-            switch SyncFailurePolicy.classify(error) {
-            case .transient, .authenticationRequired:
-                do {
-                    try await offlineStore.enqueue(offlineOperation, for: ownerID)
-                    try requireCurrentAccountOperation(operation)
-                    let pendingCount = try? await offlineStore.pendingOperations(for: ownerID).count
-                    try requireCurrentAccountOperation(operation)
-                    pendingSyncCount = pendingCount ?? pendingSyncCount + 1
-                    /* Saved offline and queued. Deliberately silent: this is
-                       normal offline operation, not a failed save. */
-                } catch {
-                    try requireCurrentAccountOperation(operation)
-                    try await rollbackEditedMeal()
-                    throw error
-                }
-            case .permanent:
-                try requireCurrentAccountOperation(operation)
-                try await rollbackEditedMeal()
-                try? await offlineStore.recordFailure(
-                    offlineOperation,
-                    reason: error.localizedDescription,
-                    for: ownerID
-                )
-                try requireCurrentAccountOperation(operation)
-                throw error
-            }
+            try await rollbackEditedMeal()
+            throw rejection
         }
         for preference in preferenceUpdates {
             try requireCurrentAccountOperation(operation)
@@ -5486,6 +5451,10 @@ final class AppSession {
             try requireCurrentAccountOperation(operation)
         }
 
+        try requireCurrentAccountOperation(operation)
+        guard pendingSyncCount == 0,
+              data.loggedMeals.contains(where: { $0.id == draft.id && $0.clientIdempotencyKey == key })
+        else { return }
         // The write is already committed and idempotent. A dashboard refresh
         // failure must not turn a successful meal into an offline retry or a
         // false error; the optimistic local meal remains the accurate view.
@@ -5739,36 +5708,44 @@ final class AppSession {
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
-        guard let index = data.workoutSessions.firstIndex(where: {
-            $0.id == sessionID && $0.userID == operation.ownerID
-        }) else { return }
-        let original = data.workoutSessions[index]
-        guard original.completed else { return }
-        var workout = original
-        workout.completedAt = date.ISO8601Format()
         let ownerID = operation.ownerID
+        guard let session = data.workoutSessions.first(where: {
+            $0.id == sessionID && $0.userID == ownerID && $0.completed
+        }) else { return }
+        let copies = StrengthProgress.workoutCopies(of: session, in: data.workoutSessions)
+        let original = copies.count > 1 ? StrengthProgress.withoutReplays(copies).first?.id : nil
+        let workouts = copies.map { row in
+            var workout = row
+            workout.completedAt = date.ISO8601Format()
+            if let original { workout.notes = WorkoutReceipt.retimedNotes(row, original: original) }
+            return workout
+        }
+        func replaceSessions(_ rows: [WorkoutSession]) {
+            for row in rows {
+                if let index = data.workoutSessions.firstIndex(where: { $0.id == row.id && $0.userID == ownerID }) {
+                    data.workoutSessions[index] = row
+                }
+            }
+        }
         // On screen at once: the row was dragged there and must not jump back while the save is written.
-        data.workoutSessions[index] = workout
+        replaceSessions(workouts)
         if !APEXRuntimeEnvironment.usesLocalUITestFixture() {
             do {
                 try await offlineStore.saveDashboard(data, for: ownerID)
                 try requireCurrentAccountOperation(operation)
                 // Queued, not sent directly: an older copy of this workout may still be waiting, and sent
                 // after this one it would put the old time back.
-                try await offlineStore.enqueue(
-                    OfflineOperation.upsert(workout, table: "workout_sessions", onConflict: nil), for: ownerID)
+                let writes = try workouts.map { try OfflineOperation.upsert($0, table: "workout_sessions", onConflict: nil) }
+                try await offlineStore.enqueue(parent: writes[0], dependents: Array(writes.dropFirst()), for: ownerID)
             } catch {
                 // Not saved: back to the time that is stored, unless the account changed meanwhile.
-                if accountOperationIsCurrent(operation),
-                   let current = data.workoutSessions.firstIndex(where: { $0.id == sessionID && $0.userID == ownerID }) {
-                    data.workoutSessions[current] = original
-                }
+                if accountOperationIsCurrent(operation) { replaceSessions(copies) }
                 throw error
             }
             try requireCurrentAccountOperation(operation)
             let count = try? await offlineStore.pendingOperations(for: ownerID).count
             try requireCurrentAccountOperation(operation)
-            pendingSyncCount = count ?? pendingSyncCount + 1
+            pendingSyncCount = count ?? pendingSyncCount + workouts.count
             startWorkoutSync(operation)
         }
         UISelectionFeedbackGenerator().selectionChanged()
@@ -6135,9 +6112,13 @@ final class AppSession {
         )
 
         try requireCurrentAccountOperation(operation)
+        let localOnly = isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
+        if !localOnly {
+            let payload = StructuredMealRPCPayload(pMeal: mealRequest, pEntries: [entryRequest])
+            try await stageWrite(.rpc("log_structured_meal", params: payload), for: operation.ownerID)
+            try requireCurrentAccountOperation(operation)
+        }
         data.loggedMeals.insert(localMeal, at: 0)
-        try await refreshNudges(operation: operation)
-        try requireCurrentAccountOperation(operation)
         data.loggedFoodEntries.insert(localEntry, at: 0)
         let updatedFoodIDs = Set(preferenceUpdates.map(\.foodID))
         data.foodPreferences.removeAll {
@@ -6147,31 +6128,14 @@ final class AppSession {
         try await recalculateLocalStructuredDay(date.apexDateKey, operation: operation)
         try await saveLocalSnapshot(operation: operation)
 
-        if isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture() {
-            try requireCurrentAccountOperation(operation)
-            lastSyncAt = .now
-            return
-        }
+        try await refreshNudges(operation: operation)
+        try requireCurrentAccountOperation(operation)
+        if localOnly { lastSyncAt = .now; return }
 
-        do {
-            _ = try await service.logStructuredMeal(meal: mealRequest, entries: [entryRequest])
-            try requireCurrentAccountOperation(operation)
-            try await refreshDashboard(expectedUserID: operation.ownerID)
-            try requireCurrentAccountOperation(operation)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            try requireCurrentAccountOperation(operation)
-            let payload = StructuredMealRPCPayload(pMeal: mealRequest, pEntries: [entryRequest])
-            let offlineOperation = try OfflineOperation.rpc("log_structured_meal", params: payload)
-            try await offlineStore.enqueue(offlineOperation, for: operation.ownerID)
-            try requireCurrentAccountOperation(operation)
-            let pendingCount = try? await offlineStore.pendingOperations(for: operation.ownerID).count
-            try requireCurrentAccountOperation(operation)
-            pendingSyncCount = pendingCount ?? pendingSyncCount + 1
-            /* Saved offline and queued. Deliberately silent: this is the app
-               working, not an event, and pendingSyncCount already shows it.
-               Naming the backend on a user's screen helps nobody. */
+        await syncStagedWrites(for: operation.ownerID, expectedAccountToken: operation.generation)
+        try requireCurrentAccountOperation(operation)
+        if pendingSyncCount == 0 {
+            try? await refreshDashboard(expectedUserID: operation.ownerID)
         }
         /* A successful meal RPC refreshes the dashboard before the separate
            preference upsert. Reapply the captured account-owned update so the
@@ -6254,29 +6218,24 @@ final class AppSession {
            check above and publishing the merged owner-scoped deletion. */
         data = committedDeletion
 
-        let outcome: ConfirmedMealDeletionPersistence.Outcome
         do {
-            if usesLocalFixture {
-                outcome = .remote
+            if let offlineOperation {
+                do {
+                    try await stageWrite(offlineOperation, for: operation.ownerID)
+                } catch {
+                    try requireCurrentAccountOperation(operation)
+                    throw StructuredMealDeletionError.durabilityUnavailable
+                }
+                try requireCurrentAccountOperation(operation)
+                await syncStagedWrites(for: operation.ownerID, expectedAccountToken: operation.generation,
+                                       surfacePermanentFailure: false)
+                try requireCurrentAccountOperation(operation)
+                let rejected = try? await offlineStore.failedOperations(for: operation.ownerID)
+                    .contains { $0.id == offlineOperation.id }
+                try requireCurrentAccountOperation(operation)
+                if rejected == true { throw StructuredMealDeletionError.targetChanged }
             } else {
-                outcome = try await ConfirmedMealDeletionPersistence.synchronize(
-                    remote: {
-                        try self.requireCurrentAccountOperation(operation)
-                        try await self.service.deleteStructuredMeal(scope.mealID, expectedVersion: meal.clientIdempotencyKey)
-                        try self.requireCurrentAccountOperation(operation)
-                    },
-                    enqueue: {
-                        guard let offlineOperation else {
-                            throw StructuredMealDeletionError.durabilityUnavailable
-                        }
-                        try self.requireCurrentAccountOperation(operation)
-                        try await self.offlineStore.enqueue(
-                            offlineOperation,
-                            for: operation.ownerID
-                        )
-                        try self.requireCurrentAccountOperation(operation)
-                    }
-                )
+                lastSyncAt = .now
             }
         } catch {
             let deletionError = error
@@ -6298,16 +6257,6 @@ final class AppSession {
         }
 
         try requireCurrentAccountOperation(operation)
-        switch outcome {
-        case .queued:
-            let pendingCount = try? await offlineStore.pendingOperations(for: operation.ownerID).count
-            try requireCurrentAccountOperation(operation)
-            pendingSyncCount = pendingCount ?? pendingSyncCount + 1
-            /* Queued, and silent for the same reason a queued save is. */
-        case .remote:
-            lastSyncAt = .now
-        }
-
         try await reconcileStructuredDayHydration(
             scope.localDate,
             operation: operation
@@ -6446,8 +6395,9 @@ final class AppSession {
             return nil
         }
         let now = Date().ISO8601Format()
-        let completedDate = completionDate ?? Date().apexDateKey
-        guard WorkoutReceipt.canComplete(on: completedDate) else { return nil }
+        let today = data.accountDay()
+        let completedDate = completionDate ?? today
+        guard WorkoutReceipt.canComplete(on: completedDate, today: today) else { return nil }
         let startedAtISO = startedAt.ISO8601Format()
         // A failed local write or outbox enqueue leaves the draft available.
         // Its retry must persist the same receipt graph, not create another.
@@ -6881,8 +6831,9 @@ final class AppSession {
         ) else { return false }
         func applyingCorrection(to source: DashboardData) -> DashboardData {
             var result = source
+            let sessions = Dictionary(correction.sessions.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
             result.workoutSessions = result.workoutSessions.map {
-                $0.id == id && $0.userID == ownerID ? correction.session : $0
+                $0.userID == ownerID ? sessions[$0.id] ?? $0 : $0
             }
             let logs = Dictionary(correction.logs.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
             result.workoutLogs = result.workoutLogs.map { row in
@@ -6898,17 +6849,18 @@ final class AppSession {
         if !isDeveloperSandbox && !APEXRuntimeEnvironment.usesLocalUITestFixture() {
             try await offlineStore.saveDashboard(candidate, for: ownerID)
             try requireCurrentAccountOperation(operation)
-            let parent = try OfflineOperation.upsert(correction.session, table: "workout_sessions", onConflict: nil)
-            let dependents = try correction.logs.map {
+            let writes = try correction.sessions.map {
+                try OfflineOperation.upsert($0, table: "workout_sessions", onConflict: nil)
+            } + correction.logs.map {
                 try OfflineOperation.upsert($0, table: "workout_logs", onConflict: nil)
             } + correction.activities.map {
                 try OfflineOperation.upsert($0, table: "activity_logs", onConflict: nil)
             }
-            try await offlineStore.enqueue(parent: parent, dependents: dependents, for: ownerID)
+            try await offlineStore.enqueue(parent: writes[0], dependents: Array(writes.dropFirst()), for: ownerID)
             try requireCurrentAccountOperation(operation)
             let count = try? await offlineStore.pendingOperations(for: ownerID).count
             try requireCurrentAccountOperation(operation)
-            pendingSyncCount = count ?? pendingSyncCount + dependents.count + 1
+            pendingSyncCount = count ?? pendingSyncCount + writes.count
         }
         try requireCurrentAccountOperation(operation)
         data = applyingCorrection(to: data)
@@ -6939,9 +6891,10 @@ final class AppSession {
         }
 
         let logIDs = Set(plan.logIDs)
+        let sessionIDs = Set(plan.sessionIDs)
         let unlinkedWearables = data.importedActivities.compactMap { activity -> ImportedActivity? in
             guard activity.userID == ownerID,
-                  activity.apexWorkoutSessionID == plan.sessionID,
+                  let linkedID = activity.apexWorkoutSessionID, sessionIDs.contains(linkedID),
                   ExternalWorkoutImport.isAPEXBundleIdentifier(
                     activity.sourceBundleIdentifier ?? ""
                   ) == false else { return nil }
@@ -6951,12 +6904,12 @@ final class AppSession {
         func removingWorkout(from source: DashboardData) -> DashboardData {
             var result = source
             for activity in unlinkedWearables {
-                result.importedActivities.removeAll { $0.id == activity.id }
+                result.importedActivities.removeAll { $0.userID == ownerID && $0.id == activity.id }
                 result.importedActivities.append(activity)
             }
-            result.workoutLogs.removeAll { logIDs.contains($0.id) }
+            result.workoutLogs.removeAll { $0.userID == ownerID && logIDs.contains($0.id) }
             result.activityLogs.removeAll { $0.userID == ownerID && activityLogIDs.contains($0.id) }
-            result.workoutSessions.removeAll { $0.id == plan.sessionID }
+            result.workoutSessions.removeAll { $0.userID == ownerID && sessionIDs.contains($0.id) }
             return result
         }
         let queued = !APEXRuntimeEnvironment.usesLocalUITestFixture()
@@ -6974,7 +6927,7 @@ final class AppSession {
                     UnlinkedImportedActivity(activity: $0), table: "imported_activities",
                     onConflict: "user_id,healthkit_workout_id")
             }
-            writes.append(.delete(table: "workout_sessions", id: plan.sessionID))
+            writes += plan.sessionIDs.map { .delete(table: "workout_sessions", id: $0) }
             try await offlineStore.enqueue(parent: writes[0], dependents: Array(writes.dropFirst()), for: ownerID)
             try requireCurrentAccountOperation(operation)
         }
@@ -8138,7 +8091,9 @@ final class AppSession {
                 ManualWorkout.hasFacts($0, descriptor: descriptor)
             }
         }
-        guard valid, WorkoutReceipt.canComplete(on: date) else { return false }
+        let now = Date()
+        let today = data.accountDay(at: now)
+        guard valid, WorkoutReceipt.canComplete(on: date, today: today) else { return false }
         let usable = exercises
 
         let (program, day) = ManualWorkout.receiptParents(in: data, ownerID: userID)
@@ -8149,8 +8104,11 @@ final class AppSession {
 
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
-        guard let receiptDay = ISO8601DateFormatter.apexDateOnly.date(from: date) else { return false }
-        let localFinish = copiedClock(from: formatter.string(from: .now), onto: receiptDay)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = data.accountTimeZone
+        let offset = APEXDateMath.calendarDaysBetween(from: today, to: date)
+        guard let localFinish = calendar.date(byAdding: .day, value: offset, to: now),
+              data.accountDay(at: localFinish) == date else { return false }
         let finish = existingSession?.completedAt ?? formatter.string(from: localFinish)
 
         let workout = WorkoutSession(
@@ -8882,62 +8840,12 @@ final class AppSession {
         #endif
         if let persistenceOwnerID {
             let snapshot = data
-            try? await offlineStore.saveDashboard(snapshot, for: persistenceOwnerID)
-        }
-        if let expectedAccountToken {
-            guard accountGeneration.accepts(expectedAccountToken),
-                  verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-        }
-        do {
-            try await service.upsert(value, table: table, onConflict: onConflict)
-            if let expectedAccountToken {
-                guard accountGeneration.accepts(expectedAccountToken),
-                      verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-            }
-            lastSyncAt = .now
-        } catch {
-            if let expectedAccountToken {
-                guard accountGeneration.accepts(expectedAccountToken),
-                      verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-            }
-            guard let userID = persistenceOwnerID else { return }
             do {
-                let operation = try OfflineOperation.upsert(value, table: table, onConflict: onConflict)
-                switch SyncFailurePolicy.classify(error) {
-                case .transient, .authenticationRequired:
-                    try await offlineStore.enqueue(operation, for: userID)
-                    if let expectedAccountToken {
-                        guard accountGeneration.accepts(expectedAccountToken),
-                              verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-                    }
-                    let pendingCount = try? await offlineStore.pendingOperations(for: userID).count
-                    if let expectedAccountToken {
-                        guard accountGeneration.accepts(expectedAccountToken),
-                              verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-                    }
-                    pendingSyncCount = pendingCount ?? pendingSyncCount + 1
-                    /* Silent, like the other offline saves. Working without a
-                       connection is the feature, not an incident report. */
-                case .permanent:
-                    try await offlineStore.recordFailure(
-                        operation,
-                        reason: error.localizedDescription,
-                        for: userID
-                    )
-                    if let expectedAccountToken {
-                        guard accountGeneration.accepts(expectedAccountToken),
-                              verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-                    }
-                    let failedCount = try? await offlineStore.failedOperations(for: userID).count
-                    if let expectedAccountToken {
-                        guard accountGeneration.accepts(expectedAccountToken),
-                              verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-                    }
-                    failedSyncCount = failedCount ?? failedSyncCount + 1
-                    if surfacePermanentFailure {
-                        alertMessage = "APEX could not sync that change. Please try again after refreshing your account."
-                    }
-                }
+                let write = try OfflineOperation.upsert(value, table: table, onConflict: onConflict)
+                try await stageWrite(write, for: persistenceOwnerID)
+                guard verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
+                if let expectedAccountToken, !accountGeneration.accepts(expectedAccountToken) { return }
+                try? await offlineStore.saveDashboard(snapshot, for: persistenceOwnerID)
             } catch {
                 if let expectedAccountToken {
                     guard accountGeneration.accepts(expectedAccountToken),
@@ -8946,8 +8854,12 @@ final class AppSession {
                 if surfacePermanentFailure {
                     alertMessage = "APEX could not preserve that change offline. \(error.localizedDescription)"
                 }
+                return
             }
         }
+        guard let userID = persistenceOwnerID else { return }
+        await syncStagedWrites(for: userID, expectedAccountToken: expectedAccountToken,
+                               surfacePermanentFailure: surfacePermanentFailure)
     }
 
     private func persistDelete(
@@ -8974,67 +8886,49 @@ final class AppSession {
         #endif
         if let persistenceOwnerID {
             let snapshot = data
-            try? await offlineStore.saveDashboard(snapshot, for: persistenceOwnerID)
-        }
-        if let expectedAccountToken {
-            guard accountGeneration.accepts(expectedAccountToken),
-                  verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-        }
-        do {
-            try await service.delete(table: table, id: id)
-            if let expectedAccountToken {
-                guard accountGeneration.accepts(expectedAccountToken),
-                      verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-            }
-            lastSyncAt = .now
-        } catch {
-            if let expectedAccountToken {
-                guard accountGeneration.accepts(expectedAccountToken),
-                      verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-            }
-            guard let userID = persistenceOwnerID else { return }
             do {
-                let operation = OfflineOperation.delete(table: table, id: id)
-                switch SyncFailurePolicy.classify(error) {
-                case .transient, .authenticationRequired:
-                    try await offlineStore.enqueue(operation, for: userID)
-                    if let expectedAccountToken {
-                        guard accountGeneration.accepts(expectedAccountToken),
-                              verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-                    }
-                    let pendingCount = try? await offlineStore.pendingOperations(for: userID).count
-                    if let expectedAccountToken {
-                        guard accountGeneration.accepts(expectedAccountToken),
-                              verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-                    }
-                    pendingSyncCount = pendingCount ?? pendingSyncCount + 1
-                    /* Silent, like the other offline saves. Working without a
-                       connection is the feature, not an incident report. */
-                case .permanent:
-                    try await offlineStore.recordFailure(
-                        operation,
-                        reason: error.localizedDescription,
-                        for: userID
-                    )
-                    if let expectedAccountToken {
-                        guard accountGeneration.accepts(expectedAccountToken),
-                              verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-                    }
-                    let failedCount = try? await offlineStore.failedOperations(for: userID).count
-                    if let expectedAccountToken {
-                        guard accountGeneration.accepts(expectedAccountToken),
-                              verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
-                    }
-                    failedSyncCount = failedCount ?? failedSyncCount + 1
-                    alertMessage = "APEX could not sync that change. Please try again after refreshing your account."
-                }
+                try await stageWrite(.delete(table: table, id: id), for: persistenceOwnerID)
+                guard verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
+                if let expectedAccountToken, !accountGeneration.accepts(expectedAccountToken) { return }
+                try? await offlineStore.saveDashboard(snapshot, for: persistenceOwnerID)
             } catch {
                 if let expectedAccountToken {
                     guard accountGeneration.accepts(expectedAccountToken),
                           verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 }
                 alertMessage = "APEX could not preserve that change offline. \(error.localizedDescription)"
+                return
             }
+        }
+        guard let userID = persistenceOwnerID else { return }
+        await syncStagedWrites(for: userID, expectedAccountToken: expectedAccountToken)
+    }
+
+    // Order disk appends before the first suspension. Only the per-account drain sends these writes.
+    private func stageWrite(
+        _ write: OfflineOperation, for ownerID: UUID, dependents: [OfflineOperation] = []
+    ) async throws {
+        let lease = AccountOperationLease(ownerID: ownerID, generation: accountGeneration.token)
+        try await outboxWrites.enqueue(requireCurrent: {
+            try self.requireCurrentAccountOperation(lease)
+        }) {
+            try await self.offlineStore.enqueue(parent: write, dependents: dependents, for: ownerID)
+        }.value
+    }
+
+    private func syncStagedWrites(
+        for ownerID: UUID, expectedAccountToken: UInt64?, surfacePermanentFailure: Bool = true
+    ) async {
+        let lease = AccountOperationLease(ownerID: ownerID, generation: expectedAccountToken ?? accountGeneration.token)
+        guard accountOperationIsCurrent(lease) else { return }
+        let failedBefore = failedSyncCount
+        let count = try? await offlineStore.pendingOperations(for: ownerID).count
+        guard accountOperationIsCurrent(lease) else { return }
+        pendingSyncCount = count ?? pendingSyncCount + 1
+        await flushPendingChanges(for: ownerID)
+        guard accountOperationIsCurrent(lease) else { return }
+        if surfacePermanentFailure && failedSyncCount > failedBefore {
+            alertMessage = "APEX could not sync that change. Please try again after refreshing your account."
         }
     }
 

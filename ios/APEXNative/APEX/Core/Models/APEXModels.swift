@@ -2107,6 +2107,23 @@ struct OrbitCampaignSession: Codable, Identifiable, Hashable, Sendable {
 }
 
 struct DashboardData: Codable, Sendable {
+    /// Account days use the same midnight as the web. Stored date-only keys remain calendar labels.
+    var accountTimeZone: TimeZone {
+        guard let profile, let settings, settings.userID == profile.userID,
+              let name = settings.addons["time_zone"]?.stringValue,
+              let zone = TimeZone(identifier: name) else { return .current }
+        return zone
+    }
+
+    func accountDay(at instant: Date = .now) -> String {
+        instant.formatted(Date.ISO8601FormatStyle(timeZone: accountTimeZone).year().month().day())
+    }
+
+    /// A date for pickers and day-based views using the device calendar. Never persist it as an actual instant.
+    func accountCalendarDate(at instant: Date = .now) -> Date {
+        ISO8601DateFormatter.apexDateOnly.date(from: accountDay(at: instant)) ?? instant
+    }
+
     struct AccountCreation: Codable, Sendable {
         let userID: UUID
         let date: Date

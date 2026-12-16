@@ -10,12 +10,12 @@ import {
   format,
   getISODay,
   isSameMonth,
-  isToday,
   startOfMonth,
 } from 'date-fns'
 import type { Accent } from '../lib/theme'
 import type { AppData, DayType, ProgramSlug } from '../lib/types'
 import { approachRamp, eventContextFor } from '../lib/plan'
+import { accountDay } from '../lib/mealTiming'
 import { visibleImportedActivitiesForOwner } from '../lib/importedActivityVisibility'
 import { activeInductionDayIds, activeTrainingProgramDays, isInsideInductionWindow } from '../lib/trainingInduction'
 import type { CampaignSession } from '../orbit/domain/types'
@@ -54,6 +54,7 @@ function hexToRgba(hex: string, alpha: number): string {
 
 export function Calendar({ month, data, slug, accent, orbitSessions = [], onSelectDay, onLongPressDay }: CalendarProps) {
   const t = useOrbitText()
+  const currentDay = accountDay(data)
   const program = data.programs.find((p) => p.slug === slug)
   const activeProgramDays = useMemo(() => activeTrainingProgramDays(data), [data])
 
@@ -148,7 +149,7 @@ export function Calendar({ month, data, slug, accent, orbitSessions = [], onSele
           const deload = deloadDates.has(dateIso)
           const ramp = approachRamp(dateIso, data.events)
           const during = eventContextFor(dateIso, data.events)?.isDuring ?? false
-          const today = isToday(d)
+          const today = dateIso === currentDay
           const planType = isInsideInductionWindow(data.settings?.addons.training_induction, slug, dateIso)
             ? typeByWeekday.get(getISODay(d)) ?? null
             : null

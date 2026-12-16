@@ -79,10 +79,18 @@ enum WorkoutInsights {
             activity.distanceKM ?? standIns[activity.id]?.metrics["distance_m"]?.numberValue.map { $0 / 1_000 }
         }
         var durationMinutes = totals.durationMinutes
+        let recordingsByStart = external.compactMap { row -> DateInterval? in
+            guard row.durationMinutes > 0, let start = ExternalWorkoutImport.parseTimestamp(row.startedAt),
+                  let end = ExternalWorkoutImport.parseTimestamp(row.endedAt), end > start else { return nil }
+            return DateInterval(start: start, end: end)
+        }.sorted { $0.start < $1.start }
         for session in sessions where !linkedSessionIDs.contains(session.id) {
+            let minutes = validDurationMinutes(startedAt: session.startedAt, completedAt: session.completedAt,
+                                               recordingsByStart: recordingsByStart)
             if let warmup = PlayerTimeline.WarmupOnly(notes: session.notes) {
-                durationMinutes += max(1, Int((Double(warmup.seconds) / 60).rounded()))
-            } else if let minutes = validDurationMinutes(startedAt: session.startedAt, completedAt: session.completedAt) {
+                let active = max(1, Int((Double(warmup.seconds) / 60).rounded()))
+                durationMinutes += min(active, minutes ?? active)
+            } else if let minutes {
                 durationMinutes += minutes
             } else {
                 let seconds = logs
@@ -147,12 +155,22 @@ enum WorkoutInsights {
         return nil
     }
 
-    static func validDurationMinutes(startedAt: String?, completedAt: String?) -> Int? {
+    static func validDurationMinutes(startedAt: String?, completedAt: String?,
+                                     recordingsByStart: [DateInterval] = []) -> Int? {
         guard let startedAt, let completedAt,
               let start = parseTimestamp(startedAt), let end = parseTimestamp(completedAt), end > start,
               // A draft reopened the next day keeps its first start; that span is not training time.
               end.timeIntervalSince(start) <= 6 * 3_600 else { return nil }
-        return max(1, Int((end.timeIntervalSince(start) / 60).rounded()))
+        // A single Watch recording can cover parts of several workouts. Advance past each covered stretch once.
+        var cursor = start, uncovered: TimeInterval = 0
+        for recording in recordingsByStart {
+            if recording.start >= end || cursor >= end { break }
+            if recording.end <= cursor { continue }
+            uncovered += max(0, recording.start.timeIntervalSince(cursor))
+            cursor = recording.end
+        }
+        uncovered += max(0, end.timeIntervalSince(cursor))
+        return uncovered > 0 ? max(1, Int((uncovered / 60).rounded())) : 0
     }
 
     private static func parseTimestamp(_ value: String) -> Date? {

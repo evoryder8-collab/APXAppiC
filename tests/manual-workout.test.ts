@@ -343,3 +343,24 @@ test('Quick Log defaults only new sets and preserves the RIR source through corr
   assert.deepEqual(checkEdit([{ ...inferred, rir: 10, rirDefaulted: false }]).map(row => [row.rir, row.rir_defaulted]), [[10, false]])
   assert.deepEqual(checkEdit([{ ...inferred, rir: null, rirDefaulted: false }]).map(row => [row.rir, row.rir_defaulted]), [[null, false]])
 })
+
+test('Quick Log retries apply the latest RIR and keep counting each movement across repeated entries', async () => {
+  const { buildSeedData } = await import('../src/data/seed.ts')
+  const { stageManualWorkoutSave } = await import('../src/lib/manualWorkoutSave.ts')
+  const ownerID = '10000000-0000-4000-8000-000000000085'
+  const data = buildSeedData(ownerID, 'constantine')
+  data.settings!.addons.default_rir_zero = true
+  const sessionID = crypto.randomUUID()
+  const bench = { id: 'bench', catalogId: null, canonicalName: 'Bench Press', treadmill: null,
+    sets: [{ id: 'one', reps: 8, weightKg: 60 }, { id: 'two', reps: 7, weightKg: 60 }] }
+  const input = { ownerID, sessionID, editing: false, date: '2026-11-01', title: '', now: new Date('2026-11-01T17:30:00Z'),
+    exercises: [bench, { ...bench, id: 'row', canonicalName: 'Seated Cable Row' }, { ...bench, id: 'again' }] }
+  const first = stageManualWorkoutSave(data, input).data
+  const rows = (state: AppData) => state.workout_logs.filter(row => row.session_id === sessionID)
+  const retry = stageManualWorkoutSave(first, { ...input, exercises: [
+    { ...bench, sets: bench.sets.map((set, i) => ({ ...set, rir: i ? 0 : 4 })) }, ...input.exercises.slice(1),
+  ] }).data
+  assert.deepEqual(rows(retry).map(row => row.id), rows(first).map(row => row.id))
+  assert.deepEqual(rows(retry).map(row => [row.rir, row.rir_defaulted]).slice(0, 3), [[4, false], [0, false], [0, true]])
+  assert.deepEqual(rows(retry).map(row => row.set_no), [1, 2, 1, 2, 3, 4])
+})

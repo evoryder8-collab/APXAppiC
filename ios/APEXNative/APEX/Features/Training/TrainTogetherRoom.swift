@@ -192,7 +192,8 @@ final class TrainTogetherRoom {
         TrainTogether.Timeline(
             exercises: TrainTogether.anchorRows(plan: plan, roomID: roomID, title: title, ownerID: ownerID).exercises,
             warmupText: plan.warmupText,
-            warmupDuration: plan.warmupDuration
+            warmupDuration: plan.warmupDuration,
+            restSchedule: plan.restSchedule
         )
     }
 
@@ -240,7 +241,7 @@ final class TrainTogetherRoom {
                 p_kind: kind.rawValue,
                 p_title: title,
                 p_starts_at: TrainTogetherCoding.string(startsAt),
-                p_plan: try json(plan),
+                p_plan: try json(plan.freezingRests()),
                 p_state: try json(TrainTogether.State.lobby(at: startsAt))
             )).execute().data
         } catch {
@@ -447,7 +448,7 @@ final class TrainTogetherRoom {
         guard info.isHost, choosing else { return }
         do {
             let data = try await client.rpc("group_workout_set_plan", params: Params(
-                p_id: info.id, p_plan: try Self.json(challenge.plan())
+                p_id: info.id, p_plan: try Self.json(challenge.plan().freezingRests())
             )).execute().data
             adopt(try TrainTogetherCoding.decoder.decode(TrainTogetherRoomInfo.self, from: data), force: true)
             lastError = nil

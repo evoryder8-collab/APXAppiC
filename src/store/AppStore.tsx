@@ -47,7 +47,7 @@ import {
 import { eventContextFor } from '../lib/plan'
 import { weighedProfile } from '../lib/strengthProgress'
 import { scoringRunsForAvatar, type ScoringRunHistory } from '../lib/trainingProfile'
-import { activityLogId, dailyLogId } from '../lib/ids'
+import { activityLogId } from '../lib/ids'
 import {
   getSelectedPersona,
   isPersonaSlug,
@@ -67,6 +67,7 @@ import {
 import { computeTargets, nutritionPlanContext, recommendedGoalForTrainingGoal } from '../lib/nutrition'
 import { missingProfileTrainingGoal, repairProtectedOriginalTrainingProgrammeAddons } from '../lib/trainingInduction'
 import {
+  dailyActivityUpdate,
   dedupeUpsertRows,
   isUnsendableUpsertBatch,
   enqueuePendingSyncOperation,
@@ -179,6 +180,7 @@ interface StoreValue {
   coachContext: CoachAccountContext
   appAccess: AccountAccessResolution
   ready: boolean
+  dailyLogsReady: boolean
   authed: boolean
   accountCreatedAt?: string
   syncStatus: SyncStatus
@@ -235,6 +237,11 @@ function normalizeCustomBmrSource(value: unknown): CustomBmrSource | null {
 function normalizeDailyLog(log: DailyLog): DailyLog {
   return normalizeDailyLogIntegers({
     ...log,
+    kcal: log.kcal ?? null,
+    protein_g: log.protein_g ?? null,
+    fat_g: log.fat_g ?? null,
+    carbs_g: log.carbs_g ?? null,
+    water_l: log.water_l ?? 0,
     estimated_tdee: log.estimated_tdee ?? null,
     computed_pal: log.computed_pal ?? null,
     activity_mode: log.activity_mode ?? 'quick',
@@ -464,6 +471,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [runHistory, setScoringRuns] = useState<ScoringRunHistory | null>(null)
   const [ready, setReady] = useState(isLocalMode)
   const [session, setSession] = useState<Session | null>(null)
+  const [serverOwner, setServerOwner] = useState<string | null>(null)
+  const dailyLogsReady = isLocalMode || (!!session && serverOwner === session.user.id && serverOwner === data.profile?.user_id)
   const [appAccess, setAppAccess] = useState<AccountAccessResolution>(() =>
     isLocalMode ? localAccountAccess(LOCAL_USER) : pendingAccountAccess(null),
   )
@@ -522,6 +531,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     flushPendingCache()
     fetchGeneration.current += 1
     hydratedPrivateOwnerRef.current = null
+    setServerOwner(null)
     setScoringRuns(null)
     dataRef.current = EMPTY_DATA
     setData(EMPTY_DATA)
@@ -788,9 +798,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const cur = dataRef.current
       const list = cur[table] as unknown as T[]
       const i = list.findIndex((r) => r.id === normalizedRow.id)
+      // A day has several independent writers. Fill defaults for display only.
+      const localRow = table === 'daily_logs'
+        ? normalizeDailyLog({ ...cur.daily_logs[i], ...normalizedRow })
+        : normalizedRow
       const nextList = i >= 0
-        ? list.map((r) => (r.id === normalizedRow.id ? normalizedRow : r))
-        : [...list, normalizedRow]
+        ? list.map((r, index) => index === i ? localRow : r)
+        : [...list, localRow]
       persist({ ...cur, [table]: nextList })
       enqueue({ table, type: 'upsert', payload: normalizedRow as unknown as Record<string, unknown> })
     },
@@ -1268,6 +1282,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             addon_keys: settingsAddonChanges(fetchedAddons, next.settings.addons) })
         }
       }
+      setServerOwner(sessionUserId)
     } catch {
       toast('Could not reach Supabase, running from local cache')
     }
@@ -1370,7 +1385,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const profile = data.profile
-    if (!profile) return
+    if (!profile || !dailyLogsReady || profile.user_id !== scopeRef.current) return
     const date = zonedClock(new Date(), timeZoneFromSettings(data.settings)).date
     const catalog = activityCatalogMap(data.activity_types)
     const activityLogs = data.activity_logs.filter(
@@ -1396,21 +1411,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       existing.estimated_tdee === estimatedTdee &&
       (existing.computed_pal ?? null) === computedPal
     ) return
-    upsert('daily_logs', {
-      id: existing?.id ?? dailyLogId(date, profile.user_id),
-      user_id: profile.user_id,
-      date,
-      kcal: existing?.kcal ?? null,
-      protein_g: existing?.protein_g ?? null,
-      fat_g: existing?.fat_g ?? null,
-      carbs_g: existing?.carbs_g ?? null,
-      water_l: existing?.water_l ?? 0,
+    upsert('daily_logs', dailyActivityUpdate(profile.user_id, date, existing, {
       estimated_tdee: estimatedTdee,
       computed_pal: computedPal,
       activity_mode: mode,
-      weight_kg: existing?.weight_kg ?? null,
-    })
-  }, [data.activity_logs, data.activity_types, data.daily_logs, data.profile, data.settings, upsert])
+    }))
+  }, [dailyLogsReady, data.activity_logs, data.activity_types, data.daily_logs, data.profile, data.settings, upsert])
 
   /* ---------- realtime merge from other devices ---------- */
   useEffect(() => {
@@ -1693,6 +1699,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     coachContext,
     appAccess,
     ready,
+    dailyLogsReady,
     authed: isLocalMode || !!session,
     accountCreatedAt: session && session.user.id === data.profile?.user_id ? session.user.created_at : undefined,
     syncStatus,
@@ -1728,6 +1735,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     engine,
     avatarDomainScores,
     ready,
+    dailyLogsReady,
     remove,
     recordFitnessEvidence,
     fetchAll,

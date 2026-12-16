@@ -49,7 +49,7 @@ struct ExerciseFactFieldsView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("exercise-fact-carry-dose")
                 }
-                if guided && descriptor.fields.contains(.rir) {
+                if guided {
                     // Keep the focused field mounted while the keyboard changes the scroll viewport.
                     HStack(alignment: .bottom, spacing: 8) {
                         ForEach(editableFields, id: \.self) { field in

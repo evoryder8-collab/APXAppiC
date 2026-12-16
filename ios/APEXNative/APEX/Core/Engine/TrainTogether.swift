@@ -134,9 +134,23 @@ enum TrainTogether {
         var warmupText: String
         var warmupDuration: Int
         var exercises: [PlanExercise]
+        // One interval per boundary, including transitions inside a circuit.
+        // Older rooms have no schedule, so they retain the local timing rules.
+        var restSchedule: [Int]?
+
+        func freezingRests() -> Plan {
+            let rows = exercises.enumerated().map { index, item in
+                item.exercise(id: UUID(), userID: UUID(), programDayID: UUID(), sortOrder: index)
+            }
+            let timeline = Timeline(exercises: rows, warmupText: warmupText, warmupDuration: warmupDuration)
+            var frozen = self
+            frozen.restSchedule = timeline.sequence.indices.dropLast().map { timeline.restSeconds(after: $0) }
+            return frozen
+        }
 
         enum CodingKeys: String, CodingKey {
             case name, exercises
+            case restSchedule = "rest_schedule"
             case warmupText = "warmup_text"
             case warmupDuration = "warmup_duration"
         }
@@ -235,9 +249,17 @@ enum TrainTogether {
         let sequence: [PlayerTimeline.WorkPosition]
         let warmupSeconds: Int?
 
-        init(exercises: [Exercise], warmupText: String, warmupDuration: Int) {
+        private let restSchedule: [Int]?
+
+        init(exercises: [Exercise], warmupText: String, warmupDuration: Int, restSchedule: [Int]? = nil) {
             self.exercises = exercises
             sequence = PlayerTimeline.workSequence(exercises)
+            if let restSchedule, restSchedule.count == max(0, sequence.count - 1),
+               restSchedule.allSatisfy({ (0...3_600).contains($0) }) {
+                self.restSchedule = restSchedule
+            } else {
+                self.restSchedule = nil
+            }
             warmupSeconds = PlayerTimeline.warmupCountdownSeconds(text: warmupText, duration: warmupDuration)
         }
 
@@ -277,6 +299,7 @@ enum TrainTogether {
 
         func restSeconds(after position: Int) -> Int {
             guard sequence.indices.contains(position), sequence.indices.contains(position + 1) else { return 0 }
+            if let restSchedule { return restSchedule[position] }
             let plan = PlayerTimeline.breakPlan(after: sequence[position], before: sequence[position + 1], exercises: exercises)
             return PlayerTimeline.restCountdownSeconds(plan, fallback: exercises[sequence[position].exerciseIndex].restSeconds)
         }

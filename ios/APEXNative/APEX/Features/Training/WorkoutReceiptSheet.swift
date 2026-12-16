@@ -785,7 +785,7 @@ private struct WorkoutTimingEditor: View {
 extension AppSession {
     /// The time zone chosen in Settings, else the phone's.
     var settingsTimeZone: TimeZone {
-        data.settings?.addons["time_zone"]?.stringValue.flatMap(TimeZone.init(identifier:)) ?? .current
+        data.accountTimeZone
     }
 }
 

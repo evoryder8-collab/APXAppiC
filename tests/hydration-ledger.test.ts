@@ -41,6 +41,7 @@ test('web additions and edits honour recorded drinks, food, ownership and the le
   const first = editWebDrinks(fixture, owner, date, { addML: 250 })
   const second = editWebDrinks(first.data, owner, date, { totalML: 600 })
   assert.equal(resolveHydrationDay({ ownerID: owner, date, events: second.data.hydration_events, legacyDrinkLiters: 0 }).totalML, 900)
+  assert.deepEqual(second.writes.at(-1)?.payload, { id: second.data.daily_logs[0].id, user_id: owner, date, water_l: 0.6 })
   assert.equal(second.data.daily_logs[0].water_l, 0.6)
   assert.deepEqual(second.data.hydration_events.find(e => e.id === 'other'), other)
   assert.deepEqual(second.data.hydration_events.find(e => e.id === watch.id), watch)

@@ -42,13 +42,23 @@ function inRange(date: string, from: string, to: string): boolean {
   return date >= from && date <= to
 }
 
-export function validDurationMinutes(startedAt?: string | null, completedAt?: string | null): number | null {
+export function validDurationMinutes(startedAt?: string | null, completedAt?: string | null,
+  recordingsByStart: readonly { start: number; end: number }[] = []): number | null {
   if (!startedAt || !completedAt) return null
   const start = Date.parse(startedAt)
   const end = Date.parse(completedAt)
   // A draft reopened the next day keeps its first start; a span over six hours is not training time.
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 6 * 3_600_000) return null
-  return Math.max(1, Math.round((end - start) / 60_000))
+  // A single Watch recording can cover parts of several workouts. Advance past each covered stretch once.
+  let cursor = start, uncovered = 0
+  for (const recording of recordingsByStart) {
+    if (recording.start >= end || cursor >= end) break
+    if (recording.end <= cursor) continue
+    uncovered += Math.max(0, recording.start - cursor)
+    cursor = recording.end
+  }
+  uncovered += Math.max(0, end - cursor)
+  return uncovered > 0 ? Math.max(1, Math.round(uncovered / 60_000)) : 0
 }
 
 function subtractCalendarYears(isoDate: string, years: number): string | null {
@@ -108,14 +118,19 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     return activity.distance_km == null && meters != null ? { ...activity, distance_km: meters / 1_000 } : activity
   }))
   let durationMinutes = Math.round(totals.duration_min)
+  const recordingsByStart = external.flatMap(row => {
+    const start = Date.parse(row.started_at ?? ''), end = Date.parse(row.ended_at ?? '')
+    return row.duration_min > 0 && end > start ? [{ start, end }] : []
+  }).sort((a, b) => a.start - b.start)
   for (const session of sessions) {
     if (linkedSessionIDs.has(session.id)) continue
     const warmup = warmupReceipt(session.notes)
+    const timestampDuration = validDurationMinutes(session.started_at, session.completed_at, recordingsByStart)
     if (warmup) {
-      durationMinutes += Math.max(1, Math.round(warmup.seconds / 60))
+      const active = Math.max(1, Math.round(warmup.seconds / 60))
+      durationMinutes += Math.min(active, timestampDuration ?? active)
       continue
     }
-    const timestampDuration = validDurationMinutes(session.started_at, session.completed_at)
     if (timestampDuration != null) {
       durationMinutes += timestampDuration
       continue

@@ -1,7 +1,7 @@
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog.ts'
 import { exerciseRanks, type ExerciseRank } from './exerciseRanks.ts'
 import { stageManualWorkoutSave } from './manualWorkoutSave.ts'
-import { timeZoneFromSettings, zonedClock } from './mealTiming.ts'
+import { accountDay } from './mealTiming.ts'
 import type { AppData } from './types.ts'
 
 export function testReps(raw: string) {
@@ -21,7 +21,7 @@ export function stageRankTest(current: AppData, input: {
   const exercise = EXERCISE_CATALOG.find(item => item.movementID === id)
   const before = exerciseRanks(ownerID, current).find(row => row.track.movements.includes(id))
   if (!exercise || !before || testReps(String(reps)) !== reps) throw new Error('Invalid challenge set')
-  const date = zonedClock(now, timeZoneFromSettings(current.settings)).date
+  const date = accountDay(current, now)
   const plan = stageManualWorkoutSave(current, {
     ...input, date, editing: false,
     exercises: [{id, catalogId:exercise.id, canonicalName:exercise.name, movementId:id, treadmill:null,

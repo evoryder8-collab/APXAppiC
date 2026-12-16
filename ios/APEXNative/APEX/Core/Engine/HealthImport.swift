@@ -450,7 +450,8 @@ enum WearableWorkoutLinking {
     ) -> ImportedActivity? {
         guard activity.userID == session.userID, activity.isVisibleInAPEX else { return nil }
         if activity.apexWorkoutSessionID == session.id { return activity }
-        guard selectable(activity, ownerID: session.userID, date: session.date) else { return nil }
+        guard recordingDays(of: session).contains(activity.date),
+              selectable(activity, ownerID: session.userID, date: activity.date) else { return nil }
         return activity.linkingToAPEXSession(session.id)
     }
 
@@ -589,7 +590,7 @@ enum WearableWorkoutLinking {
         }
     }
 
-    /// Only offer free, same-day recordings. Project automatic matches first so picking
+    /// Offer free recordings on the workout's recording days. Project automatic matches first so picking
     /// an earlier segment can never take a recording from another receipt.
     static func receiptRecordings(of session: WorkoutSession, in data: DashboardData)
         -> (linked: [ImportedActivity], available: [ImportedActivity]) {
@@ -601,8 +602,9 @@ enum WearableWorkoutLinking {
             $0.apexWorkoutSessionID == session.id && $0.healthKitWorkoutID != nil
                 && !ExternalWorkoutImport.isAPEXBundleIdentifier($0.sourceBundleIdentifier ?? "")
         }.sorted(by: earlier)
+        let days = recordingDays(of: session)
         let available = rows.filter {
-            selectable($0, ownerID: session.userID, date: session.date)
+            days.contains($0.date) && selectable($0, ownerID: session.userID, date: $0.date)
                 && excluded[$0.healthKitWorkoutID ?? $0.id]?.contains(session.id) != true
         }.sorted(by: earlier)
         return (linked, available)

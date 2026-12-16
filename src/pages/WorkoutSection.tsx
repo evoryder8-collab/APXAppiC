@@ -7,7 +7,7 @@ import type { Accent } from '../lib/theme'
 import { ACCENTS } from '../lib/theme'
 import type { EventType, ProgramSlug } from '../lib/types'
 import { useStore } from '../store/AppStore'
-import { guidedProgramForDate, planForDate, programDaysForDate, simpleWorkoutPlans, todayIso } from '../lib/plan'
+import { guidedProgramForDate, planForDate, programDaysForDate, simpleWorkoutPlans } from '../lib/plan'
 import { currentStreak } from '../lib/streak'
 import { buildReport, copyReport, downloadReport } from '../lib/exportReport'
 import {
@@ -31,7 +31,7 @@ import { useLanguage } from '../lib/i18n'
 import { UI_TRANSLATIONS } from '../lib/translations'
 import { ManualWorkoutLogger, TodayManualWorkoutCard } from '../components/workout/ManualWorkoutLogger'
 import { useFoodStore } from '../store/FoodStore'
-import { timeZoneFromSettings } from '../lib/mealTiming'
+import { accountDay, timeZoneFromSettings } from '../lib/mealTiming'
 import { CompletedWorkoutHistoryCards } from '../components/workout/CompletedWorkoutHistoryCards'
 import { WorkoutInsightsCard } from '../components/workout/WorkoutInsightsCard'
 import { accountAccessHasSponsoredAccess, clientPolicyForAccount } from '../lib/coachAccess'
@@ -62,7 +62,8 @@ export function WorkoutSection({ slug, accent, title }: { slug: ProgramSlug; acc
   const navigate = useNavigate()
   const t = useOrbitText()
   const { language } = useLanguage()
-  const [month, setMonth] = useState(() => new Date())
+  const today = accountDay(data)
+  const [month, setMonth] = useState(() => new Date(today + 'T12:00:00'))
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [selectedProgramDayId, setSelectedProgramDayId] = useState<string | null>(null)
   const [showEventForm, setShowEventForm] = useState(false)
@@ -80,7 +81,6 @@ export function WorkoutSection({ slug, accent, title }: { slug: ProgramSlug; acc
   const [lite, setLite] = useState(false)
   const detailedInterface = (data.settings?.addons.interface_mode ?? 'clean') === 'detailed'
 
-  const today = todayIso()
   const receiptDate = loadActiveDate(ownerId, today, selectedDay)
   const program = data.programs.find((candidate) => candidate.slug === slug && candidate.user_id === ownerId)
   const customProgram = useMemo(
@@ -179,7 +179,7 @@ export function WorkoutSection({ slug, accent, title }: { slug: ProgramSlug; acc
   }
 
   /* Export state */
-  const [exFrom, setExFrom] = useState(format(subDays(new Date(), 30), 'yyyy-MM-dd'))
+  const [exFrom, setExFrom] = useState(format(subDays(new Date(today + 'T12:00:00'), 30), 'yyyy-MM-dd'))
   const [exTo, setExTo] = useState(today)
 
   const input =

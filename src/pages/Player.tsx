@@ -31,7 +31,7 @@ import {
   usesAutomaticCadence,
   type Block,
 } from '../lib/playerTimeline'
-import { buildSessionRecords, restoredPlayerCompletedAt, serializeExerciseSets, type SetEntry } from '../lib/workoutSession'
+import { buildSessionRecords, guidedSessionId, restoredPlayerCompletedAt, serializeExerciseSets, type SetEntry } from '../lib/workoutSession'
 import { defaultsRirToZero, descriptorForExercise, isValidExerciseFacts, normalizeExerciseFacts } from '../lib/exerciseLogging'
 import { guardianCheck, recommendLoad, type Recommendation } from '../lib/progression'
 import { speak, stopSpeech, tick } from '../lib/audio'
@@ -554,7 +554,7 @@ export function Player() {
     }
     const quality = planned > 0 ? Math.min(1, completed / planned) : 1
 
-    const sessionId = crypto.randomUUID()
+    const sessionId = guidedSessionId(ownerId, plan.programDay.id, state.startedAt)
     const completedAt = state.completedAt ?? null
     const externallyCompleted = externalCompletionRequest != null
     const exercisesToPersist = plan.exercises

@@ -196,7 +196,8 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
     }
 }
 
-struct FailedOfflineOperation: Codable, Identifiable, Sendable {
+struct FailedOfflineOperation: Codable, Identifiable, Sendable, LocalizedError {
+    var errorDescription: String? { reason }
     let id: UUID
     let operation: OfflineOperation
     let reason: String
@@ -743,8 +744,11 @@ actor OfflineStore {
 
         var pending = try pendingOperations(for: userID)
         var pendingIDs = Set(pending.map(\.id))
-        for failure in selected where pendingIDs.insert(failure.operation.id).inserted {
-            pending.append(failure.operation)
+        // Persisted dates have second precision. Preserve the file order of tied retries
+        // and put older, previously blocked writes ahead of corrections already waiting.
+        for failure in selected.reversed() where pendingIDs.insert(failure.operation.id).inserted {
+            let index = pending.firstIndex { $0.createdAt >= failure.operation.createdAt } ?? pending.endIndex
+            pending.insert(failure.operation, at: index)
         }
         try saveOperations(pending, for: userID)
         try saveFailures(failures.filter { ids.contains($0.id) == false }, for: userID)
@@ -834,6 +838,32 @@ actor OfflineStore {
 }
 
 extension DashboardData {
+    mutating func applyQueuedNutrition(_ writes: [OfflineOperation], ownerID: UUID, phone: DashboardData) {
+        let decoder = JSONDecoder()
+        for write in writes {
+            guard let payload = write.payload else { continue }
+            if write.table == "daily_logs", write.kind == .upsert,
+               let weight = try? decoder.decode(MorningCheckLogic.WeightWrite.self, from: payload),
+               weight.userID == ownerID,
+               let held = phone.dailyLogs.first(where: { $0.userID == ownerID && $0.date == weight.date }) {
+                if let index = dailyLogs.firstIndex(where: { $0.userID == ownerID && $0.date == weight.date }) {
+                    dailyLogs[index].weightKG = held.weightKG
+                } else {
+                    dailyLogs.append(held)
+                }
+            } else if write.rpcFunction == "delete_structured_meal_checked",
+                      let params = try? decoder.decode([String: String].self, from: payload),
+                      let id = params["p_meal_id"].flatMap(UUID.init(uuidString:)),
+                      !phone.loggedMeals.contains(where: { $0.userID == ownerID && $0.id == id }),
+                      let meal = loggedMeals.first(where: { $0.userID == ownerID && $0.id == id }),
+                      meal.clientIdempotencyKey == params["p_expected_meal_version"] {
+                loggedMeals.removeAll { $0.userID == ownerID && $0.id == id }
+                loggedFoodEntries.removeAll { $0.userID == ownerID && $0.mealID == id }
+                StructuredNutritionDayProjection.apply(date: meal.localDate, ownerID: ownerID, to: &self)
+            }
+        }
+    }
+
     /// A copy from the server with the workout rows still waiting to upload laid over it. Without them a
     /// refresh hides a finished workout or its sets until the queue drains, and brings a queued removal back.
     /// A row sent while the copy was being read may be missing from it or already changed again, so it is

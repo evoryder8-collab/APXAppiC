@@ -633,10 +633,10 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["avatar.share-report"].waitForExistence(timeout: 4))
         let picker = app.buttons["avatar.load-picker"]
         XCTAssertTrue(scrollUntilVisible(picker, in: app, attempts: 24))
-        XCTAssertTrue([picker.label, picker.value as? String ?? ""].joined().localizedCaseInsensitiveContains("Goblet squats"))
+        XCTAssertTrue([picker.label, picker.value as? String ?? ""].joined().localizedCaseInsensitiveContains("Squat · Goblet"))
         picker.tap()
-        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", "Goblet squats")).firstMatch.waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["Chest-supported rows"].exists)
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", "Squat · Goblet")).firstMatch.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Chest-supported")).firstMatch.exists)
     }
 
     /// A checkpoint on the timeline opens large with what it took to get there. The round control beside it
@@ -704,9 +704,9 @@ final class APEXSmokeUITests: XCTestCase {
 
         let calibrate = app.descendants(matching: .any)["avatar.calibrate-baseline"]
         XCTAssertTrue(scrollUntilVisible(calibrate, in: app))
-        let stats = app.staticTexts["Stats"].firstMatch
-        XCTAssertTrue(stats.waitForExistence(timeout: 2))
-        XCTAssertLessThan(calibrate.frame.maxY, stats.frame.minY)
+        let baseline = app.staticTexts["Building your baseline"].firstMatch
+        XCTAssertTrue(baseline.waitForExistence(timeout: 2))
+        XCTAssertLessThan(calibrate.frame.maxY, baseline.frame.minY)
         XCTAssertEqual(calibrate.label, "Calibrate my baseline")
         calibrate.tap()
 
@@ -775,6 +775,7 @@ final class APEXSmokeUITests: XCTestCase {
 
     func testAvatarLeadsWithVisualProgressAndPlanItOpensARealRecoveryPlan() {
         let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-avatar-history")
         app.launch()
 
         let avatar = app.buttons["portal.avatar"]
@@ -782,7 +783,7 @@ final class APEXSmokeUITests: XCTestCase {
         avatar.tap()
         XCTAssertTrue(app.staticTexts["Avatar"].waitForExistence(timeout: 3))
 
-        let visualProgress = app.staticTexts["Private Visual Progress"]
+        let visualProgress = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Private Visual Progress")).firstMatch
         XCTAssertTrue(scrollUntilVisible(visualProgress, in: app))
         let bodyIndex = app.staticTexts["FITR MAX BODY INDEX"]
         XCTAssertTrue(bodyIndex.waitForExistence(timeout: 2))
@@ -1096,7 +1097,8 @@ final class APEXSmokeUITests: XCTestCase {
                 "completed-workout-", "completed-workout-delete-"
             )
         ).firstMatch
-        XCTAssertTrue(scrollUntilVisible(card, in: app, attempts: 12))
+        XCTAssertTrue(scrollUntilVisible(card, in: app))
+        XCTAssertTrue(card.isHittable)
 
         card.swipeLeft()
         let collapsedDelete = app.buttons.matching(
@@ -1277,7 +1279,7 @@ final class APEXSmokeUITests: XCTestCase {
 
         let count = app.staticTexts["custom-workout-result-count"]
         XCTAssertTrue(count.waitForExistence(timeout: 4))
-        XCTAssertEqual(count.label, "549 movements")
+        XCTAssertEqual(count.label, "551 movements")
         capture("custom-workout-full-catalog")
 
         let search = app.textFields["custom-workout-search"]
@@ -2042,7 +2044,9 @@ final class APEXSmokeUITests: XCTestCase {
         let held = app.textFields["exercise-fact-duration"]
         XCTAssertTrue(held.waitForExistence(timeout: 2))
         held.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2), "A single tap after ending a hold opens the keyboard")
         held.typeText("9")
+        XCTAssertTrue((held.value as? String ?? "").contains("9"))
         // With the keyboard still up, go back to the set just recorded.
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Plank,")).firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 4))
@@ -2667,7 +2671,8 @@ final class APEXSmokeUITests: XCTestCase {
 
         let done = app.buttons["workout-receipt-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 10), "the receipt should appear after saving")
-        XCTAssertTrue(app.staticTexts["Stats at a glance"].exists, "the receipt should be titled")
+        XCTAssertTrue(app.staticTexts["WORKOUT RECEIPT"].exists)
+        XCTAssertTrue(app.staticTexts["Full-body foundation"].firstMatch.exists, "the receipt should name the session")
         capture("workout-receipt")
         done.tap()
     }

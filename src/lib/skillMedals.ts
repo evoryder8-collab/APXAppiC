@@ -70,6 +70,12 @@ export function medalGoal(row: MedalDrill, tier: MedalLevel) {
   return tier === 1 ? row.bronze ?? 1 : tier === 2 ? row.silver : row.gold
 }
 
+export function questInput(drill: MedalDrill) {
+  if (drill.measure === 'holdSeconds') return 'seconds'
+  const fields = descriptorForExercise({name:drill.name, movement_id:drill.movementId}).fields
+  return fields.includes('reps') ? 'reps' : 'practice'
+}
+
 export const MEDAL_TOTAL = MEDAL_DRILLS.length * 3
 
 /** Where one person stands on one drill. */

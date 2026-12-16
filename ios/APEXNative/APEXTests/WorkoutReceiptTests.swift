@@ -8,6 +8,36 @@ import XCTest
 import HealthKit
 @testable import APEX
 
+extension SkillMedalTests {
+    func testAccountMidnightChangesTheQuestWeekAndBrowsingDayWithoutRedatingTheReceipt() throws {
+        let app = AppSession(developerSandboxRole: .coach)
+        let sunday = workout("2026-12-13")
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        data.settings?.addons["time_zone"] = .string("America/Los_Angeles")
+        data.workoutSessions = [sunday]
+        data.workoutLogs = [drill("heel_toe_walk", in: sunday)]
+        app.data = data
+        let before = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-14T07:59:00Z"))
+        let after = before.addingTimeInterval(60)
+        XCTAssertEqual(data.accountDay(at: before), sunday.date)
+        app.browsingDate = data.accountCalendarDate(at: before)
+        app.followTodayAcrossMidnight(now: before)
+        XCTAssertEqual(app.questHistory(for: owner, now: before).current, ["heel_toe_walk"])
+        app.followTodayAcrossMidnight(now: after)
+        XCTAssertEqual(app.browsingDate.apexDateKey, "2026-12-14")
+        XCTAssertTrue(app.questHistory(for: owner, now: after).current.isEmpty)
+        XCTAssertEqual(app.data.workoutSessions.first?.date, sunday.date)
+
+        data.settings?.addons["time_zone"] = .string("Pacific/Kiritimati")
+        XCTAssertEqual(data.accountDay(at: before), "2026-12-14")
+        data.settings?.addons["time_zone"] = .string("invalid")
+        XCTAssertEqual(data.accountTimeZone, .current)
+        data.settings = APEXDebugFixture.dashboard(userID: UUID()).settings
+        data.settings?.addons["time_zone"] = .string("Pacific/Kiritimati")
+        XCTAssertEqual(data.accountTimeZone, .current)
+    }
+}
+
 final class WorkoutReceiptTests: XCTestCase {
     @MainActor
     func testReceiptDurationUsesHoursOnlyFromSixtyMinutes() {
@@ -2091,6 +2121,27 @@ final class SkillMedalTests: XCTestCase {
         }
     }
 
+    func testPracticeQuestCountsInTrainingMix() throws {
+        let today = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: "2026-12-16"))
+        for (id, area) in [("step_down_control", "step_down_control"), ("heel_toe_walk", "single_leg_stand")] {
+            var data = APEXDebugFixture.dashboard(userID: owner)
+            data.profile?.sex = "female"
+            let quest = workout("2026-12-16")
+            let drill = try XCTUnwrap(SkillMedals.drills.first { $0.movementID == id })
+            let draft = try XCTUnwrap(MedalQuest.draft(drill, value: nil, setID: UUID()))
+            data.workoutSessions = [quest]
+            data.workoutLogs = ManualWorkout.logs(userID: owner, sessionID: quest.id, exercises: [draft], base: .now)
+            let skills = SkillMedals.standings(ownerID: owner, sessions: data.workoutSessions, logs: data.workoutLogs, exercises: data.exercises)
+            let summary = ExerciseRanks.summary(ownerID: owner, data: data, today: today)
+            let week = MedalQuest.history(skills, summary.ranks, today: today)
+            let medal = skills.first { $0.drill.movementID == id }
+            let mix = try XCTUnwrap(summary.mix.first { $0.id == area })
+            XCTAssertTrue(week.current.contains(id))
+            XCTAssertEqual(medal?.practiceDays, 1)
+            XCTAssertEqual(mix.days, 1, "\(mix.area.name) shows \(mix.days) days after the \(id) quest that the medal and weekly trophy count")
+        }
+    }
+
     func testWeeklyQuestFiltersOwnerAndCountsDistinctExercisesFromMonday() {
         var data = APEXDebugFixture.dashboard(userID: owner)
         let monday = workout("2026-12-07"), saturday = workout("2026-12-12")
@@ -2456,5 +2507,55 @@ final class SkillMedalTests: XCTestCase {
         locked.data.workoutLogs += theirs.logs
         XCTAssertFalse(locked.portalDestinationIsAllowed(.avatar))
         XCTAssertNil(locked.closestMedal, "An account that cannot open the Avatar is not shown its medals")
+    }
+}
+
+extension WorkoutReceiptTests {
+    @MainActor
+    func testReplayedReceiptEditsAndDeletionIncludeOnlyItsCopiesAndTheirOwnedRows() async throws {
+        let fixture = try await queuedReceipt()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let app = fixture.app, owner = fixture.owner, original = fixture.receipt
+        let copy = workout(userID: owner, dayID: original.programDayID, completedAt: "2026-08-26T09:04:00Z")
+        let unrelated = [
+            workout(userID: UUID(), dayID: original.programDayID, completedAt: copy.completedAt!),
+            workout(userID: owner, dayID: UUID(), completedAt: copy.completedAt!),
+            workout(userID: owner, dayID: original.programDayID, completed: false, completedAt: copy.completedAt!)
+        ]
+        app.data.workoutSessions += [copy] + unrelated
+        app.data.workoutLogs.append(WorkoutLog(id: UUID(), userID: owner, sessionID: copy.id, exerciseID: nil,
+            exerciseName: "Bench Press", setNumber: 1, weightKG: 60, reps: 8, rir: 2,
+            skipped: false, overrideFlag: false, createdAt: copy.completedAt!))
+        app.data.activityLogs = [original, copy].map { session in
+            ActivityLog(id: WorkoutReceipt.generatedActivityID(for: session), userID: owner, date: session.date,
+                typeID: "apex-strength", quantity: 1, durationMinutes: 60, computedKcal: 200, source: "workout_module",
+                reconciled: false, createdAt: session.completedAt!, updatedAt: session.completedAt!)
+        }
+        app.data.importedActivities = [ImportedActivity(id: UUID(), userID: owner, date: copy.date, kind: "strength",
+            activity: "Strength Training", durationMinutes: 60, source: "Apple Watch", healthKitWorkoutID: UUID(),
+            sourceBundleIdentifier: "com.apple.health", apexWorkoutSessionID: copy.id)]
+        let finish = try XCTUnwrap(ExternalWorkoutImport.parseTimestamp("2026-08-26T10:00:00Z"))
+        try await app.updateWorkoutCompletedAt(original.id, to: finish, operation: fixture.operation)
+        XCTAssertEqual(app.data.workoutSessions.prefix(2).map(\.completedAt), [finish.ISO8601Format(), finish.ISO8601Format()])
+        for start in [finish.addingTimeInterval(-1_800), nil] {
+            let saved = try await app.updateCompletedWorkoutTiming(id: original.id, date: original.date,
+                startedAt: start, completedAt: finish, operation: fixture.operation)
+            XCTAssertTrue(saved)
+            let copies = Array(app.data.workoutSessions.prefix(2))
+            XCTAssertEqual(StrengthProgress.withoutReplays(copies).map(\.id), [original.id])
+            XCTAssertTrue(copies.allSatisfy { ExternalWorkoutImport.parseTimestamp($0.startedAt) == start })
+            XCTAssertEqual(app.data.activityLogs.map(\.durationMinutes), [30, 30])
+            XCTAssertEqual(Array(app.data.workoutSessions.dropFirst(2)), unrelated)
+        }
+        let deleted = try await app.deleteCompletedWorkoutSession(id: original.id, operation: fixture.operation)
+        XCTAssertTrue(deleted)
+        XCTAssertEqual(app.data.workoutSessions, unrelated)
+        XCTAssertTrue(app.data.workoutLogs.isEmpty)
+        XCTAssertTrue(app.data.activityLogs.isEmpty)
+        XCTAssertEqual(app.data.importedActivities.count, 1)
+        XCTAssertNil(app.data.importedActivities.first?.apexWorkoutSessionID)
+        let queue = try await fixture.store.pendingOperations(for: owner)
+        let deletes = queue.filter { $0.table == "workout_sessions" && $0.kind == .delete }
+        XCTAssertEqual(Set(deletes.compactMap(\.recordID)), Set([original.id, copy.id]))
     }
 }

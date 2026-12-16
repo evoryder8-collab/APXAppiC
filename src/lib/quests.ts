@@ -1,10 +1,10 @@
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog.ts'
-import { descriptorForExercise } from './exerciseLogging.ts'
+export { questInput } from './skillMedals.ts'
 import { exerciseRanks, type ExerciseRank } from './exerciseRanks.ts'
 import { stageManualWorkoutSave } from './manualWorkoutSave.ts'
-import { timeZoneFromSettings, zonedClock } from './mealTiming.ts'
+import { accountDay } from './mealTiming.ts'
 import { testReps } from './rankTest.ts'
-import { medalStandings, nextMedal, type MedalStanding, type MedalDrill, type MedalLevel } from './skillMedals.ts'
+import { medalStandings, nextMedal, questInput, type MedalStanding, type MedalLevel } from './skillMedals.ts'
 import type { AppData } from './types.ts'
 
 // Compare local calendar keys. A second chapter or a different push-up grip still fills one slot.
@@ -48,12 +48,6 @@ export function questChoices(rows: MedalStanding[], week: Set<string>) {
   return pool.sort((a,b) => score(a) - score(b))
 }
 
-export function questInput(drill: MedalDrill) {
-  if (drill.measure === 'holdSeconds') return 'seconds'
-  const fields = descriptorForExercise({name:drill.name, movement_id:drill.movementId}).fields
-  return fields.includes('reps') ? 'reps' : 'practice'
-}
-
 export interface QuestResult {
   row: MedalStanding
   gained: MedalLevel[]
@@ -80,7 +74,7 @@ export function stageQuest(current: AppData, input: QuestAttempt & {ownerID: str
   if (!exercise || !before) throw new Error('Quest unavailable')
   const kind = questInput(before.drill)
   if (kind === 'practice' ? value !== null : !value || testReps(String(value)) !== value) throw new Error('Invalid effort')
-  const date = zonedClock(now, timeZoneFromSettings(current.settings)).date
+  const date = accountDay(current, now)
   const plan = stageManualWorkoutSave(current, {
     ...input, date, editing: false,
     exercises: [{id, catalogId:exercise.id, canonicalName:exercise.name, movementId:id, treadmill:null,

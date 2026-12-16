@@ -336,7 +336,7 @@ struct TrainTogetherHostFlow: ViewModifier {
                         exercises: exercises,
                         accent: accent,
                         lite: lite,
-                        date: min(date, Date().apexDateKey),
+                        date: min(date, session.data.accountDay()),
                         warmupText: warmupText,
                         warmupDuration: warmupDuration,
                         room: opened

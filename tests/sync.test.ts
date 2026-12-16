@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  dailyActivityUpdate,
   dedupeUpsertRows,
   enqueuePendingSyncOperation,
   hasPendingSyncForRecord,
@@ -492,4 +493,20 @@ test("a website settings save leaves the iPhone's goal history and planned minut
     .filter((file) => /\.tsx?$/.test(file))
     .filter((file) => /score_goal_history|planned_training_minutes/.test(readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')))
   assert.deepEqual(writers, ['lib/nutrition.ts'])
+})
+
+test('a background activity estimate preserves phone data and pending daily edits through replay', () => {
+  const day = { id: 'phone', user_id: 'athlete', date: '2026-12-15', weight_kg: 62.4, kcal: 540, water_l: 0.75 }
+  const latest = { ...day, estimated_tdee: 2200, computed_pal: 1.6, activity_mode: 'quick' as const,
+    protein_g: 35, fat_g: 18, carbs_g: 60 }
+  const patch = dailyActivityUpdate(day.user_id, day.date, latest, latest)
+  assert.deepEqual(patch, { id: day.id, user_id: day.user_id, date: day.date,
+    estimated_tdee: 2200, computed_pal: 1.6, activity_mode: 'quick' })
+  const key = { id: 'web', user_id: day.user_id, date: day.date }
+  const estimate = { table: 'daily_logs', type: 'upsert' as const, payload: { ...key, estimated_tdee: 2200, computed_pal: 1.6, activity_mode: 'quick' } }
+  assert.deepEqual(replayPendingList('daily_logs', [day], [estimate]), [{ ...day, ...estimate.payload }])
+  const previous = { ...estimate, id: 'pending', ts: 1, payload: { ...key, weight_kg: 61.8 } }
+  const queued = enqueuePendingSyncOperation([previous], estimate, { id: 'estimate', ts: 2 })
+  assert.deepEqual(queued.map(op => op.payload), [{ ...estimate.payload, weight_kg: 61.8 }])
+  assert.deepEqual(replayPendingList('daily_logs', [day], queued), [{ ...day, ...estimate.payload, weight_kg: 61.8 }])
 })

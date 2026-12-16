@@ -45,6 +45,8 @@ enum WorkoutReceipt {
         let sessionID: UUID
         let logIDs: [UUID]
         var activityLogIDs: [UUID] = []
+        var replayIDs: [UUID] = []
+        var sessionIDs: [UUID] { [sessionID] + replayIDs }
     }
 
     /// Shared with the web player; an exact persisted identity, not a date/source guess.
@@ -75,15 +77,18 @@ enum WorkoutReceipt {
         guard let session = sessions.first(where: {
             $0.id == sessionID && $0.userID == ownerID && $0.completed
         }) else { return nil }
-        let generatedIDs = Set([generatedActivityID(for: session), generatedActivityID(for: session, suffix: ":focus-t25")])
+        let copies = StrengthProgress.workoutCopies(of: session, in: sessions)
+        let sessionIDs = copies.map(\.id)
+        let generatedIDs = Set(copies.flatMap { [generatedActivityID(for: $0), generatedActivityID(for: $0, suffix: ":focus-t25")] })
         return DeletionPlan(
             sessionID: session.id,
             logIDs: logs
-                .filter { $0.sessionID == session.id && $0.userID == ownerID }
+                .filter { sessionIDs.contains($0.sessionID) && $0.userID == ownerID }
                 .map(\.id),
             activityLogIDs: activities
                 .filter { $0.userID == ownerID && $0.source == "workout_module" && generatedIDs.contains($0.id) }
-                .map(\.id)
+                .map(\.id),
+            replayIDs: sessionIDs.filter { $0 != session.id }
         )
     }
 
@@ -361,6 +366,18 @@ enum WorkoutReceipt {
 
 extension WorkoutReceipt {
     static let timingMetadataPrefix = "FITR_WORKOUT_TIMING_V1|"
+    private static let replayPrefix = timingMetadataPrefix + "replay="
+
+    static func replayReceiptID(_ notes: String) -> UUID? {
+        guard notes.contains(replayPrefix),
+              let line = notes.components(separatedBy: "\n").first(where: { $0.hasPrefix(replayPrefix) }) else { return nil }
+        return UUID(uuidString: String(line.dropFirst(replayPrefix.count)))
+    }
+
+    static func retimedNotes(_ session: WorkoutSession, original: UUID?) -> String {
+        let replay = original.map { "\n" + replayPrefix + $0.uuidString.lowercased() } ?? ""
+        return notesWithoutTimingMetadata(session.notes) + replay + "\n" + timingMetadataPrefix + originalActivityDate(session)
+    }
 
     static func canComplete(on day: String, today: String = Date().apexDateKey) -> Bool {
         validDateKey(day) && day <= today
@@ -388,12 +405,12 @@ extension WorkoutReceipt {
     static func notesWithoutTimingMetadata(_ notes: String) -> String {
         notes.components(separatedBy: "\n").filter { line in
             !(line.hasPrefix(timingMetadataPrefix)
-                && validDateKey(String(line.dropFirst(timingMetadataPrefix.count))))
+                && (replayReceiptID(line) != nil || validDateKey(String(line.dropFirst(timingMetadataPrefix.count)))))
         }.joined(separator: "\n")
     }
 
     struct TimingCorrection: Sendable {
-        let session: WorkoutSession
+        let sessions: [WorkoutSession]
         let logs: [WorkoutLog]
         let activities: [ActivityLog]
     }
@@ -431,15 +448,30 @@ extension WorkoutReceipt {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let finish = formatter.string(from: completedAt)
-        let originalDate = originalActivityDate(old)
-        let corrected = WorkoutSession(
-            id: old.id, userID: old.userID, date: date, programDayID: old.programDayID,
-            isLite: old.isLite, isDeload: old.isDeload, isEventRecovery: old.isEventRecovery,
-            completed: old.completed, qualityScore: old.qualityScore,
-            startedAt: startedAt.map(formatter.string(from:)), completedAt: finish,
-            notes: notesWithoutTimingMetadata(old.notes) + "\n" + timingMetadataPrefix + originalDate
-        )
-        let ownedLogs = data.workoutLogs.filter { $0.userID == ownerID && $0.sessionID == sessionID }
+        let copies = StrengthProgress.workoutCopies(of: old, in: data.workoutSessions)
+        let original = copies.count > 1 ? StrengthProgress.withoutReplays(copies).first?.id : nil
+        let sessions = copies.map { row in
+            WorkoutSession(
+                id: row.id, userID: row.userID, date: date, programDayID: row.programDayID,
+                isLite: row.isLite, isDeload: row.isDeload, isEventRecovery: row.isEventRecovery,
+                completed: row.completed, qualityScore: row.qualityScore,
+                startedAt: startedAt.map(formatter.string(from:)), completedAt: finish,
+                notes: retimedNotes(row, original: original)
+            )
+        }
+        let changes = copies.map {
+            retimedRows(data: data, old: $0, date: date, startedAt: startedAt, completedAt: completedAt,
+                        now: now, formatter: formatter)
+        }
+        return TimingCorrection(sessions: sessions, logs: changes.flatMap { $0.logs }, activities: changes.flatMap { $0.activities })
+    }
+
+    private static func retimedRows(
+        data: DashboardData, old: WorkoutSession, date: String, startedAt: Date?, completedAt: Date,
+        now: Date, formatter: ISO8601DateFormatter
+    ) -> (logs: [WorkoutLog], activities: [ActivityLog]) {
+        let ownerID = old.userID
+        let ownedLogs = data.workoutLogs.filter { $0.userID == ownerID && $0.sessionID == old.id }
         let oldAnchor = ExternalWorkoutImport.parseTimestamp(old.completedAt)
             ?? ownedLogs.compactMap { ExternalWorkoutImport.parseTimestamp($0.createdAt) }.max()
         let delta = oldAnchor.map { completedAt.timeIntervalSince($0) }
@@ -483,7 +515,7 @@ extension WorkoutReceipt {
             }
             return activity
         }
-        return TimingCorrection(session: corrected, logs: logs, activities: activities)
+        return (logs, activities)
     }
 }
 

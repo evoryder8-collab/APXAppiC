@@ -1,7 +1,7 @@
 import { manualWorkoutTitle } from './manualWorkout.ts'
 import { loggedKind, mealMomentIdFromIdempotencyKey } from './mealBlocks.ts'
 import type { LoggedFoodEntry, LoggedMeal, MealSlot } from './food'
-import type { Settings, WorkoutSession } from './types'
+import type { AppData, Settings, WorkoutSession } from './types'
 
 export const DAYLINE_START_MINUTE = 3 * 60
 export const DAYLINE_DURATION_MINUTES = 24 * 60
@@ -246,6 +246,12 @@ export function detectedTimeZone(): string {
 export function timeZoneFromSettings(settings: Settings | null | undefined): string {
   const configured = settings?.addons.time_zone
   return configured && validTimeZone(configured) ? configured : detectedTimeZone()
+}
+
+/** Calendar midnight for training and scores, independent of the meal dayline. */
+export function accountDay(data: Pick<AppData, 'profile' | 'settings'>, now = new Date()): string {
+  const settings = data.settings?.user_id === data.profile?.user_id ? data.settings : null
+  return zonedClock(now, timeZoneFromSettings(settings)).date
 }
 
 export function supportedTimeZones(): string[] {

@@ -37,6 +37,10 @@ function metricValue(value: number | null, locale: string, digits = 0): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value)
 }
 
+export function insightEnergyLabel(kcal: number | null, locale: string): string {
+  return kcal == null ? '\u2014' : `${metricValue(kcal, locale)} kcal`
+}
+
 function durationLabel(minutes: number, locale: string): string {
   const hours = Math.floor(minutes / 60)
   const remainder = minutes % 60
@@ -161,7 +165,7 @@ export function workoutInsightsCardBlob(
     [options.labels.workouts, metricValue(summary.workouts, options.locale)],
     [options.labels.activeDays, metricValue(summary.activeDays, options.locale)],
     [options.labels.time, durationLabel(summary.durationMinutes, options.locale)],
-    [options.labels.energy, summary.activeEnergyKcal == null ? '\u2014' : `${metricValue(summary.activeEnergyKcal, options.locale)} kcal`],
+    [options.labels.energy, insightEnergyLabel(summary.activeEnergyKcal, options.locale)],
     [options.labels.reps, metricValue(summary.reps, options.locale)],
     [options.labels.sets, metricValue(summary.sets, options.locale)],
     [options.labels.volume, summary.volumeKg == null ? '\u2014' : `${metricValue(summary.volumeKg, options.locale, 2)} kg${summary.partialVolume ? '*' : ''}`],

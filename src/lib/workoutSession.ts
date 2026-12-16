@@ -14,6 +14,7 @@
  */
 
 import type { WorkoutLog, WorkoutSession } from './types.ts'
+import { scopedUuid } from './ids.ts'
 import {
   descriptorForExercise,
   isValidExerciseFacts,
@@ -91,6 +92,10 @@ export interface SessionRecords {
   logs: WorkoutLog[]
 }
 
+export function guidedSessionId(ownerId: string, programDayId: string, startedAt: string): string {
+  return scopedUuid(`guided-session:${programDayId}`, startedAt, ownerId)
+}
+
 /**
  * One row per planned set, in the order they were performed.
  *
@@ -102,7 +107,7 @@ export interface SessionRecords {
  */
 export function buildSessionRecords(
   draft: SessionDraft,
-  newId: () => string = () => crypto.randomUUID(),
+  newId?: () => string,
 ): SessionRecords {
   const session: WorkoutSession = {
     id: draft.sessionId,
@@ -141,7 +146,7 @@ export function buildSessionRecords(
     }
     const facts = normalizeExerciseFacts(entry, descriptor, skipped)
     logs.push({
-      id: newId(),
+      id: newId?.() ?? scopedUuid(`workout-set:${draft.sessionId}`, String(order), draft.userId),
       user_id: draft.userId,
       session_id: draft.sessionId,
       exercise_id: exercise.exerciseId,

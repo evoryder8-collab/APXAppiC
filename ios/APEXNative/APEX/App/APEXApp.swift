@@ -14,6 +14,17 @@ struct APEXApp: App {
                 .environment(\.locale, language.language.locale)
                 .preferredColorScheme(.light)
                 .task { await session.bootstrap() }
+                // The phone's midnight notification can be hours away from midnight in Settings.
+                .task(id: session.data.accountTimeZone) {
+                    var calendar = Calendar(identifier: .gregorian)
+                    calendar.timeZone = session.data.accountTimeZone
+                    while !Task.isCancelled {
+                        session.followTodayAcrossMidnight()
+                        guard let midnight = calendar.dateInterval(of: .day, for: .now)?.end else { return }
+                        do { try await Task.sleep(for: .seconds(max(1, midnight.timeIntervalSinceNow))) }
+                        catch { return }
+                    }
+                }
                 .onOpenURL { url in
                     if url.host() == "join", let code = TrainTogether.code(in: url.absoluteString) {
                         session.pendingTrainTogetherCode = code

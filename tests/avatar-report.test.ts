@@ -514,6 +514,12 @@ test('the report counts both dumbbells and the export keeps the typed set', asyn
   assert.match(rankings, /Each dumbbell and each side counts\./)
   // The export lists the set as it was typed: the load of one dumbbell.
   assert.match(buildReport({ ...data, programs: [] }, 'main', '2026-01-01', '2026-01-31'), /  - Set 1: 20 kg, 10 reps, RIR 2/)
+  for (const assumed of [true, false]) {
+    const logs = [{ ...data.workout_logs[0], rir: 0, rir_defaulted: assumed }]
+    const report = buildReport({ ...data, programs: [], workout_logs: logs }, 'main', '2026-01-01', '2026-01-31')
+    assert.match(report, /10 reps, RIR 0/)
+    assert.equal(report.includes('RIR 0 (assumed)'), assumed)
+  }
   // A barbell lift moved what was typed, so the rankings say nothing more.
   data.workout_logs[0] = { ...data.workout_logs[0], exercise_name: 'Barbell Bench Press', movement_id: 'barbell_bench_press' }
   assert.doesNotMatch(avatarReportHTML({ ...input, range, families: buildExerciseFamilies(data, range) }), /Each dumbbell and each side counts/)

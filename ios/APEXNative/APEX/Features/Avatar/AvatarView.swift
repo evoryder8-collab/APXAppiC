@@ -572,7 +572,8 @@ struct AvatarView: View {
     }
 
     private var activitySummaryFacts: [AvatarEvidence] {
-        let recentDates = Set((0..<min(trendDays, 14)).compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: .now)?.apexDateKey })
+        let today = session.data.accountDay()
+        let recentDates = Set((0..<min(trendDays, 14)).map { APEXDateMath.adding(days: -$0, to: today) })
         var facts: [AvatarEvidence] = []
         for date in recentDates.sorted(by: >) {
             let meals = session.data.loggedMeals.filter { $0.localDate == date }
@@ -780,13 +781,13 @@ struct AvatarView: View {
         jointArms = Double(latest.arms)
         jointCore = Double(latest.core)
         jointLegs = Double(latest.legs)
-        jointSaved = latest.date == Date().apexDateKey
+        jointSaved = latest.date == session.data.accountDay()
     }
 
     private func saveJointCheck() {
         guard let operation = session.accountOperationLease() else { return }
         let checkin = StrengthProgress.JointCheckin(
-            date: Date().apexDateKey, arms: Int(jointArms), core: Int(jointCore), legs: Int(jointLegs)
+            date: session.data.accountDay(), arms: Int(jointArms), core: Int(jointCore), legs: Int(jointLegs)
         )
         Task {
             do {
@@ -1404,7 +1405,11 @@ private struct AvatarReportExportControl: View {
     @State private var customTo = Date.now
 
     var body: some View {
-        Button { showingPeriods = true } label: {
+        Button {
+            customTo = session.data.accountCalendarDate()
+            customFrom = Calendar.current.date(byAdding: .month, value: -1, to: customTo) ?? customTo
+            showingPeriods = true
+        } label: {
             Label(language.text("Share Avatar report"), systemImage: "square.and.arrow.up")
                 .labelStyle(.iconOnly)
                 .frame(width: 44, height: 44)
@@ -1423,11 +1428,12 @@ private struct AvatarReportExportControl: View {
                     .pickerStyle(.menu)
                     .accessibilityIdentifier("avatar.report-period")
                     if period == .custom {
-                        DatePicker(language.text("From"), selection: $customFrom, in: ...min(customTo, .now), displayedComponents: .date)
-                        DatePicker(language.text("To"), selection: $customTo, in: min(customFrom, .now)...Date.now, displayedComponents: .date)
+                        let end = session.data.accountCalendarDate()
+                        DatePicker(language.text("From"), selection: $customFrom, in: ...min(customTo, end), displayedComponents: .date)
+                        DatePicker(language.text("To"), selection: $customTo, in: min(customFrom, end)...end, displayedComponents: .date)
                     }
                     if session.accountOperationIsCurrent(account) {
-                        let today = Date.now.apexDateKey
+                        let today = session.data.accountDay()
                         let earliest = period == .allTime ? AvatarReport.earliestDate(in: session.data, owner: account.ownerID, today: today) : today
                         if let dates = period.resolve(today: today, earliest: earliest, customFrom: customFrom.apexDateKey,
                                                       customTo: customTo.apexDateKey) {

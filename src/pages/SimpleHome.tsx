@@ -737,12 +737,9 @@ export function SimpleHome() {
   const patchDailyLogForDate = (date: string, patch: Partial<DailyLog>): void => {
     if (!profile) return
     const existing = data.daily_logs.find((log) => log.date === date)
-    const base: DailyLog = existing ?? {
-      id: dailyLogId(date, profile.user_id), user_id: profile.user_id, date,
-      kcal: null, protein_g: null, fat_g: null, carbs_g: null, water_l: 0,
-      estimated_tdee: null, computed_pal: null, activity_mode: 'quick', weight_kg: null,
-    }
-    upsert('daily_logs', { ...base, ...patch })
+    upsert('daily_logs', {
+      id: existing?.id ?? dailyLogId(date, profile.user_id), user_id: profile.user_id, date, ...patch,
+    })
   }
 
   const patchDailyLog = (patch: Partial<DailyLog>): void => patchDailyLogForDate(selectedDate, patch)

@@ -61,7 +61,7 @@ export function editWebDrinks(data: AppData, ownerID: string, date: string, edit
   const mirror: DailyLog = { ...(existing ?? { id: dailyLogId(date, ownerID), user_id: ownerID, date,
     kcal: null, protein_g: null, fat_g: null, carbs_g: null, estimated_tdee: null, computed_pal: null,
     activity_mode: 'quick', weight_kg: null }), water_l: total / 1_000 }
-  writes.push({ ownerID, table: 'daily_logs', type: 'upsert', payload: { ...mirror } })
+  writes.push({ ownerID, table: 'daily_logs', type: 'upsert', payload: { id: mirror.id, user_id: ownerID, date, water_l: mirror.water_l } })
   return { writes, result: total, data: { ...data,
     daily_logs: [...data.daily_logs.filter(log => log.id !== mirror.id || log.user_id !== ownerID), mirror],
     hydration_events: mergeHydrationEvents(events.filter(event => event.user_id !== ownerID || !removed.has(event.id)), added),

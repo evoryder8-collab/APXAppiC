@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { dailyLogId } from '../../lib/ids.ts'
-import type { DailyLog } from '../../lib/types.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { useFoodStore } from '../../store/FoodStore.tsx'
 import { calculatePortion, isFoodNutritionComplete, type FoodRecord } from '../../lib/food.ts'
@@ -137,12 +136,10 @@ export function RunDebrief() {
     if (!profile || nutrition.kcal === 0 || run.nutrition_adjustment_applied_at) return
     const exact = foodMemory?.macros ?? nutrition
     const existing = app.data.daily_logs.find((log) => log.date === run.local_date)
-    const next: DailyLog = {
+    const next = {
       id: existing?.id ?? dailyLogId(run.local_date, profile.user_id), user_id: profile.user_id, date: run.local_date,
       kcal: (existing?.kcal ?? 0) + exact.kcal, protein_g: (existing?.protein_g ?? 0) + exact.protein_g,
       fat_g: (existing?.fat_g ?? 0) + exact.fat_g, carbs_g: (existing?.carbs_g ?? 0) + exact.carbs_g,
-      water_l: existing?.water_l ?? 0, estimated_tdee: existing?.estimated_tdee ?? null, computed_pal: existing?.computed_pal ?? null,
-      activity_mode: existing?.activity_mode ?? 'precise', weight_kg: existing?.weight_kg ?? profile.weight_kg,
       nutrition_source: 'manual', manual_kcal: (existing?.manual_kcal ?? existing?.kcal ?? 0) + exact.kcal,
       manual_protein_g: (existing?.manual_protein_g ?? existing?.protein_g ?? 0) + exact.protein_g,
       manual_fat_g: (existing?.manual_fat_g ?? existing?.fat_g ?? 0) + exact.fat_g,

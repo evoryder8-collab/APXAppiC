@@ -1,9 +1,8 @@
 import { ExerciseRanksCard } from '../components/avatar/ExerciseRanks'
 import { stageQuest, weeklyQuest, type QuestAttempt } from '../lib/quests'
-import { timeZoneFromSettings, zonedClock } from '../lib/mealTiming'
+import { accountDay } from '../lib/mealTiming'
 import { stageRankTest } from '../lib/rankTest'
 import { exerciseRanks, trainingMix } from '../lib/exerciseRanks'
-import { todayIso } from '../lib/plan'
 import { AvatarStartingPoints } from '../components/avatar/AvatarStartingPoints'
 import { avatarStatKeys, avatarStatLabels, validStartingPoints } from '../lib/avatarStartingPoints'
 import { bespokeProtocolFor } from '../lib/profilePolicy'
@@ -107,13 +106,12 @@ export function AvatarPage() {
   const advice = useMemo(() => whatYourBodyNeeds(data, snapshots), [data, snapshots])
   const assessment = useMemo(() => assessBodyState(data, snapshots, avatarHydrationDays), [data, snapshots, avatarHydrationDays])
   // The goal closest to done sits high on the page: an almost-earned medal is what brings people back.
-  const today = todayIso()
+  const today = accountDay(data)
   const owner = data.profile?.user_id
   const ranks = useMemo(() => owner ? exerciseRanks(owner, data) : [], [owner, data])
   const mix = useMemo(() => owner ? trainingMix(owner, data, today) : [], [owner, data, today])
   const medals = useMemo(() => data.profile ? medalStandings(data.profile.user_id, data) : null, [data])
-  const localDay = zonedClock(new Date(), timeZoneFromSettings(data.settings)).date
-  const week = useMemo(() => weeklyQuest(medals ?? [], ranks, localDay), [medals, ranks, localDay])
+  const week = useMemo(() => weeklyQuest(medals ?? [], ranks, today), [medals, ranks, today])
   const saveQuest = owner && coachPolicy.can_create_custom_workouts
     ? (input: QuestAttempt) => commitOwnerBoundMutation(owner, current =>
         stageQuest(current, {...input, ownerID:owner, now:new Date()}))

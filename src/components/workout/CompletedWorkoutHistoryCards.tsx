@@ -3,7 +3,7 @@ import { workoutLogFactSummary } from '../../lib/exerciseLogging'
 import { workoutReceiptSummary } from '../../lib/strengthProgress'
 import {
   collapsedWorkoutDeleteTrayVisible,
-  completedWorkoutDeletionPlan,
+  stageCompletedWorkoutDeletion,
   externalWorkoutReceiptPresentation,
   historyCardTime,
   recordingTimeSpan,
@@ -15,7 +15,7 @@ import { timeZoneFromSettings } from '../../lib/mealTiming'
 import type { Accent } from '../../lib/theme'
 import { ACCENTS } from '../../lib/theme'
 import { workoutLogsInPerformedOrder } from '../../lib/workoutLogOrder'
-import { isAPEXWorkoutSourceBundle, ownTime, separateWatchRecordings } from '../../lib/wearableWorkoutLinking'
+import { ownTime, separateWatchRecordings } from '../../lib/wearableWorkoutLinking'
 import type { Settings } from '../../lib/types'
 import { useStore } from '../../store/AppStore'
 import { WorkoutStatsSheet } from './WorkoutStatsSheet'
@@ -31,7 +31,7 @@ export function CompletedWorkoutHistoryCards({
   accent?: Accent
   includeQuickLogs?: boolean
 }) {
-  const { data, remove, setSettings, toast, upsert } = useStore()
+  const { data, commitOwnerBoundMutation, setSettings, toast, upsert } = useStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const timeZone = timeZoneFromSettings(data.settings)
@@ -103,34 +103,23 @@ export function CompletedWorkoutHistoryCards({
     window.setTimeout(() => { swipeConsumedClick.current = false }, 0)
   }
 
-  const confirmDeletion = (): void => {
-    if (!pendingDelete) return
-    const plan = completedWorkoutDeletionPlan(data, pendingDelete.id)
-    if (!plan) {
+  const confirmDeletion = async (): Promise<void> => {
+    const ownerId = data.profile?.user_id ?? data.settings?.user_id
+    if (!pendingDelete || !ownerId) return
+    try {
+      const sessionIds = await commitOwnerBoundMutation(ownerId, current => stageCompletedWorkoutDeletion(current, pendingDelete.id))
+      setExpanded((current) => {
+        const next = new Set(current)
+        for (const id of sessionIds) next.delete(id)
+        return next
+      })
+      setRevealedSessionId(null)
+      toast(t('Workout deleted.'), 'ok')
+    } catch {
       toast(t('This workout could not be deleted.'), 'error')
+    } finally {
       setPendingDelete(null)
-      return
     }
-    for (const activity of data.imported_activities) {
-      if (
-        activity.user_id === (data.profile?.user_id ?? data.settings?.user_id)
-        && activity.apex_workout_session_id === plan.sessionId
-        && !isAPEXWorkoutSourceBundle(activity.source_bundle_id)
-      ) {
-        upsert('imported_activities', { ...activity, apex_workout_session_id: null })
-      }
-    }
-    for (const logId of plan.logIds) remove('workout_logs', logId)
-    for (const activityLogId of plan.activityLogIds) remove('activity_logs', activityLogId)
-    remove('workout_sessions', plan.sessionId)
-    setExpanded((current) => {
-      const next = new Set(current)
-      next.delete(plan.sessionId)
-      return next
-    })
-    setRevealedSessionId(null)
-    setPendingDelete(null)
-    toast(t('Workout deleted.'), 'ok')
   }
 
   const confirmHide = (): void => {

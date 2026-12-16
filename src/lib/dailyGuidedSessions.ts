@@ -1,4 +1,5 @@
 import { manualWorkoutTitle } from './manualWorkout.ts'
+import { guidedSessionId } from './workoutSession.ts'
 import type { PlannedDay } from './plan.ts'
 import type { WorkoutSession } from './types.ts'
 
@@ -80,6 +81,7 @@ export function guidedPlayerDraftSaved(
   sessions: readonly WorkoutSession[],
 ): boolean {
   const started = Date.parse(draft.startedAt ?? '')
+  const id = draft.programDayId && draft.startedAt && guidedSessionId(draft.ownerId, draft.programDayId, draft.startedAt)
   return Number.isFinite(started) && sessions.some((session) => session.completed && session.user_id === draft.ownerId
-    && session.program_day_id === draft.programDayId && Date.parse(session.started_at ?? '') === started)
+    && session.program_day_id === draft.programDayId && (session.id === id || Date.parse(session.started_at ?? '') === started))
 }

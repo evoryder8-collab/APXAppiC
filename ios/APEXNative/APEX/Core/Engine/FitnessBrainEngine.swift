@@ -220,6 +220,12 @@ public enum FitnessBrainEngine {
         return seconds > 0 ? Double(max(1, Int((Double(seconds) / 60).rounded()))) : 0
     }
 
+    /// Apply the vigorous threshold to each recording before combining restarts.
+    static func measuredMinutes(_ minutes: Double, activeKcal: Double?, weightKG: Double) -> Double {
+        guard minutes > 0, weightKG > 0, let activeKcal, activeKcal / weightKG / minutes >= 0.083 else { return minutes }
+        return 2 * minutes
+    }
+
     struct HabitDay {
         let minutes: Double
         let active: Bool
@@ -454,6 +460,7 @@ public enum FitnessBrainEngine {
         }
         // Each day's longest single record, vigorous minutes doubled, so a workout the Watch also recorded counts once.
         var dayMinutes: [String: Double] = [:]
+        var restartStrengthMinutes: [String: Double] = [:]
         func record(_ date: String, _ minutes: Double, vigorous: Bool) {
             guard minutes > 0 else { return }
             dayMinutes[date] = max(dayMinutes[date] ?? 0, minutes * (vigorous ? 2 : 1))
@@ -464,12 +471,14 @@ public enum FitnessBrainEngine {
                 && (dayTypeByID[s.programDayID]?.activityDomain == .cardio
                     || logs.contains { $0.types(current: true).contains(.cardio)
                         || ($0.hasPerformedWork && isConditioningFocusT25($0.exerciseName)) }))
+            if let restart = input.restartedWatch[s.id] {
+                record(s.date, restart.minutes, vigorous: false)
+                restartStrengthMinutes[s.date, default: 0] += restart.strengthMinutes
+            }
         }
-        // A recording at about six METs or more is vigorous.
         for imp in input.importedActivities {
-            record(imp.date, imp.durationMin, vigorous: imp.activeKcal.map {
-                profile.weightKG > 0 && $0 / profile.weightKG / imp.durationMin >= 0.083
-            } ?? false)
+            record(imp.date, measuredMinutes(imp.durationMin, activeKcal: imp.activeKcal, weightKG: profile.weightKG),
+                   vigorous: false)
         }
         for (date, watch) in input.watchActivityByDay { record(date, Double(watch.exerciseMinutes), vigorous: false) }
         for m in input.healthMetrics {
@@ -809,7 +818,7 @@ public enum FitnessBrainEngine {
                 habitDays.append(HabitDay(
                     minutes: minutes,
                     active: a?.types.isEmpty == false || minutes >= 10 || (input.watchActivityByDay[date]?.steps ?? 0) >= 7_500,
-                    strength: strengthDay || (a?.importStrengthMin ?? 0) >= 10,
+                    strength: strengthDay || (a?.importStrengthMin ?? 0) + (restartStrengthMinutes[date] ?? 0) >= 10,
                     fuelled: fuelled,
                     rested: rested))
                 let habit = weeklyHabit(habitDays.suffix(7))

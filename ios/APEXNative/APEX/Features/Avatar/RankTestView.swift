@@ -119,7 +119,7 @@ struct RankTestView: View {
             defer { saving = false }
             do {
                 guard try await session.saveManualWorkout(
-                    date: Date.now.apexDateKey, title: language.text("Challenge test") + " · " + movement,
+                    date: session.data.accountDay(), title: language.text("Challenge test") + " · " + movement,
                     exercises: [draft], draftID: attempt.id, operation: operation
                 ), session.accountOperationIsCurrent(operation),
                    var after = session.exerciseRanks(for: operation.ownerID).ranks.first(where: { $0.id == row.id })

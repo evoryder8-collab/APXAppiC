@@ -2,6 +2,7 @@ import { activityLogId } from './ids.ts'
 import type { WorkoutSession } from './types.ts'
 
 const TIMING_LINE = /\nFITR_WORKOUT_TIMING_V1\|(\d{4}-\d{2}-\d{2})(?=\n|$)/g
+const REPLAY_LINE = /\nFITR_WORKOUT_TIMING_V1\|replay=([\w-]+)(?=\n|$)/
 
 export function isWorkoutDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -28,11 +29,17 @@ export function workoutTimingMetadataDate(notes: string): string | null {
 }
 
 export function withoutWorkoutTimingMetadata(notes: string): string {
-  return notes.replace(TIMING_LINE, (line, date: string) => isWorkoutDate(date) ? '' : line)
+  return notes.replace(REPLAY_LINE, '').replace(TIMING_LINE, (line, date: string) => isWorkoutDate(date) ? '' : line)
 }
 
-export function withWorkoutTimingMetadata(notes: string, originalDate: string): string {
-  return `${withoutWorkoutTimingMetadata(notes)}\nFITR_WORKOUT_TIMING_V1|${workoutTimingMetadataDate(notes) ?? originalDate}`
+/** Keep the visible receipt when a correction ties the finish times or removes the shared start. */
+export function replayReceiptId(notes?: string): string | undefined {
+  return notes?.match(REPLAY_LINE)?.[1]
+}
+
+export function withWorkoutTimingMetadata(notes: string, originalDate: string, receiptId?: string): string {
+  const replay = receiptId ? `\nFITR_WORKOUT_TIMING_V1|replay=${receiptId}` : ''
+  return `${withoutWorkoutTimingMetadata(notes)}${replay}\nFITR_WORKOUT_TIMING_V1|${workoutTimingMetadataDate(notes) ?? originalDate}`
 }
 
 export function workoutGeneratedActivityIDs(session: Pick<WorkoutSession, 'id' | 'user_id' | 'date' | 'notes'>): string[] {

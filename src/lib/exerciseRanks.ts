@@ -1,5 +1,6 @@
 import rules from '../../ios/APEXNative/APEX/Resources/exercise-ranks.json' with { type: 'json' }
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog.ts'
+import { CHAPTER_TWO, MEDAL_DRILLS, questInput } from './skillMedals.ts'
 import { finishedWorkouts } from './strengthProgress.ts'
 import type { AppData, Profile, WorkoutLog, WorkoutSession } from './types'
 
@@ -79,6 +80,8 @@ export function ranksRaisedBy(id: string, owner: Owner, data: Receipts) {
 
 // One primary area per exercise. Specific skills take precedence over the
 // catalog's broad category. A day counts once regardless of set volume.
+const practiceIDs = new Set([...MEDAL_DRILLS, ...CHAPTER_TWO]
+  .filter(drill => questInput(drill) === 'practice').map(drill => drill.movementId))
 const areas = new Map<string, number>()
 const strength = rules.qualities.findIndex(q => q.name === 'Strength')
 for (const item of EXERCISE_CATALOG) {
@@ -100,8 +103,9 @@ export function trainingMix(owner: Owner, data: Receipts, today: string): Practi
     if (!owner || log.user_id !== owner || log.skipped) continue
     const date = dates.get(log.session_id)
     if (!date || date < first || date > today) continue
-    if (![log.reps, log.duration_seconds, log.contacts, log.distance_meters, log.rounds, log.work_seconds].some(n => n && n > 0)) continue
-    const index = areas.get(movement(log))
+    const id = movement(log)
+    if (!practiceIDs.has(id) && ![log.reps, log.duration_seconds, log.contacts, log.distance_meters, log.rounds, log.work_seconds].some(n => n && n > 0)) continue
+    const index = areas.get(id)
     if (index != null) days[index].add(date)
   }
   const mix = rules.qualities.map(({id, name}, i) => ({id, name, days: days[i].size}))

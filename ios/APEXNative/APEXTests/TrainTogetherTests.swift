@@ -34,6 +34,30 @@ final class TrainTogetherTests: XCTestCase {
         timeline.now(state ?? started(), at: t0.addingTimeInterval(seconds))
     }
 
+    func testRoomFreezesOrdinaryAndTransitionRestsAcrossTimingRules() throws {
+        let rows = [exercise("Goblet Squat", sets: 2), exercise("Push-Up", order: 1)]
+        let plan = TrainTogether.Plan(name: "Room", warmupText: "", warmupDuration: 0,
+                                      exercises: rows.map(TrainTogether.PlanExercise.init))
+        let saved = try JSONEncoder().encode(plan.freezingRests())
+        let shared = try JSONDecoder().decode(TrainTogether.Plan.self, from: saved)
+        XCTAssertEqual(shared.restSchedule, [60, 180])
+        let legacy = try JSONDecoder().decode(TrainTogether.Plan.self, from: JSONEncoder().encode(plan))
+        XCTAssertNil(legacy.restSchedule)
+        func guest(_ schedule: [Int]?) -> TrainTogether.Timeline {
+            TrainTogether.Timeline(exercises: rows, warmupText: "", warmupDuration: 0, restSchedule: schedule)
+        }
+        XCTAssertEqual(guest(nil).restSeconds(after: 1), 180)
+        XCTAssertEqual(guest([0, 70]).restSeconds(after: 0), 0)
+        let room = guest([0, 70])
+        var state = TrainTogether.State.lobby(at: t0)
+        state.phase = .rest
+        state.position = 1
+        XCTAssertEqual(room.now(state, at: t0.addingTimeInterval(69)).phase, .rest)
+        XCTAssertEqual(room.now(state, at: t0.addingTimeInterval(71)).phase, .work)
+        XCTAssertEqual(guest([60, -1]).restSeconds(after: 1), 180)
+        XCTAssertEqual(guest([120]).restSeconds(after: 1), 180)
+    }
+
     func testLobbyWaitsForTheHostAndStartOpensTheWarmUp() {
         let lobby = TrainTogether.State.lobby(at: t0)
         XCTAssertEqual(timeline.now(lobby, at: t0.addingTimeInterval(3_600)).phase, .lobby)

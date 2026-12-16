@@ -150,7 +150,7 @@ struct QuestAttemptView: View {
     private func save() {
         guard valid, !saving, result == nil else { return }
         let operation = attempt.operation
-        let date = Date.now.apexDateKey
+        let date = session.data.accountDay()
         let history = session.medalStandings(for: operation.ownerID)
         guard session.accountOperationIsCurrent(operation),
               let before = history.first(where: { $0.drill == drill }),

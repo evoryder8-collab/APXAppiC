@@ -7,7 +7,7 @@ import { useStore } from '../../store/AppStore'
 import { useOrbitStore } from '../../orbit/store/OrbitStore'
 import { trainingProfile, trainingProfileLines } from '../../lib/trainingProfile'
 import { datedChartAxis } from '../../lib/datedChartAxis'
-import { todayIso } from '../../lib/plan'
+import { accountDay } from '../../lib/mealTiming'
 import {
   assessJointCheckin,
   buildExerciseFamilies,
@@ -150,7 +150,7 @@ function regionLabel(region: JointRegion, language: IntroLanguage): string {
 export function StrengthProgressPanel() {
   const { data, setSettings, accountCreatedAt } = useStore()
   const { state: { runs } } = useOrbitStore()
-  const today = todayIso()
+  const today = accountDay(data)
   const profile = useMemo(() => trainingProfile(data, runs, today, undefined, accountCreatedAt), [data, runs, today, accountCreatedAt])
   const { language } = useLanguage()
   const copy = COPY[language]
@@ -170,7 +170,7 @@ export function StrengthProgressPanel() {
   const checkins = data.settings?.addons.joint_checkins ?? []
   const latest = [...checkins].sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   const previous = [...checkins].sort((a, b) => b.date.localeCompare(a.date))[1] ?? null
-  const due = checkinDue(checkins, todayIso())
+  const due = checkinDue(checkins, today)
   const [showCheckin, setShowCheckin] = useState(due)
   const [scores, setScores] = useState(() => latest
     ? { arms: latest.arms, core: latest.core, legs: latest.legs }
@@ -188,7 +188,7 @@ export function StrengthProgressPanel() {
 
   const saveCheckin = () => {
     if (!data.settings) return
-    const entry: JointCheckin = { id: crypto.randomUUID(), date: todayIso(), ...scores }
+    const entry: JointCheckin = { id: crypto.randomUUID(), date: accountDay(data), ...scores }
     const next = [...checkins.filter((checkin) => checkin.date !== entry.date), entry]
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(-104)

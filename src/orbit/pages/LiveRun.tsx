@@ -4,7 +4,7 @@ import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { activityCatalogMap, blockFromActivityLog, estimateActivityDay } from '../../lib/activity.ts'
-import { dailyLogId } from '../../lib/ids.ts'
+import { dailyActivityUpdate } from '../../lib/sync.ts'
 import { authoritativeActivityLogs, importedActivityForRun } from '../domain/integrations.ts'
 import { calculateRunMetrics, geographicDistanceM, pauseDurationS, routeDeviationM, routeNavigationCue } from '../domain/geo.ts'
 import { orbitUuid } from '../domain/ids.ts'
@@ -229,14 +229,9 @@ export function LiveRun() {
       wearableActiveCalories,
     )
     const existingDaily = app.data.daily_logs.find((log) => log.date === completed.local_date)
-    app.upsert('daily_logs', {
-      id: existingDaily?.id ?? dailyLogId(completed.local_date, profile.user_id), user_id: profile.user_id, date: completed.local_date,
-      kcal: existingDaily?.kcal ?? null, protein_g: existingDaily?.protein_g ?? null, fat_g: existingDaily?.fat_g ?? null, carbs_g: existingDaily?.carbs_g ?? null,
-      water_l: existingDaily?.water_l ?? 0, estimated_tdee: estimate.tdee, computed_pal: estimate.pal, activity_mode: 'precise' as const,
-      weight_kg: existingDaily?.weight_kg ?? profile.weight_kg, nutrition_source: existingDaily?.nutrition_source ?? 'manual',
-      manual_kcal: existingDaily?.manual_kcal ?? null, manual_protein_g: existingDaily?.manual_protein_g ?? null,
-      manual_fat_g: existingDaily?.manual_fat_g ?? null, manual_carbs_g: existingDaily?.manual_carbs_g ?? null,
-    })
+    app.upsert('daily_logs', dailyActivityUpdate(profile.user_id, completed.local_date, existingDaily, {
+      estimated_tdee: estimate.tdee, computed_pal: estimate.pal, activity_mode: 'precise',
+    }))
     if (completed.campaign_session_id) {
       const session = orbit.state.sessions.find((item) => item.id === completed.campaign_session_id)
       if (session) await orbit.saveSession({ ...session, status: 'completed', completion_run_id: completed.id, updated_at: new Date().toISOString(), sync_state: 'local' })

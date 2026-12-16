@@ -94,7 +94,9 @@ enum ExportReport {
                     var bits = [log.weightKG.map { "\(number($0)) kg" } ?? (bodyweight ? "bodyweight" : nil)].compactMap { $0 }
                     if let seconds = log.durationSeconds { bits.append("\(seconds) s") }
                     if let reps = log.reps { bits.append("\(reps) reps") }
-                    if let rir = log.rir { bits.append("RIR \(rir)") }
+                    if let rir = log.rir {
+                        bits.append(rir == 0 && log.rirDefaulted == true ? "RIR 0 (assumed)" : "RIR \(rir)")
+                    }
                     if log.overrideFlag { bits.append("guardian override") }
                     lines.append("  - Set \(log.setNumber): \(bits.isEmpty ? "—" : bits.joined(separator: ", "))")
                 }

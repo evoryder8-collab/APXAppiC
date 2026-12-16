@@ -148,7 +148,7 @@ struct SimpleHomeView: View {
                                                   ownerID: ownerID, date: today, resumableModes: resumableModes)
     }
     /// The day a workout started from this page is saved under: today, even from tomorrow's page.
-    private var performedDay: String { min(today, Date().apexDateKey) }
+    private var performedDay: String { min(today, session.data.accountDay()) }
     private var todayProgramDay: ProgramDay? {
         todayProgramDays.first { $0.id == selectedProgramDayID } ?? todayProgramDays.first
     }
@@ -659,7 +659,7 @@ struct SimpleHomeView: View {
                     item: item,
                     fullExercises: workoutExercises(for: item.id, lite: false),
                     lightExercises: workoutExercises(for: item.id, lite: true),
-                    trainToday: today > Date().apexDateKey,
+                    trainToday: today > session.data.accountDay(),
                     fixedLite: item.resumeLite ?? session.data.workoutSessions.first {
                         $0.id == item.completedSessionID && $0.userID == session.data.profile?.userID
                     }?.isLite
@@ -717,7 +717,7 @@ struct SimpleHomeView: View {
                     Button(language.text("Quick")) { startFromShortcut(day, lite: true) }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    Button(today > Date().apexDateKey ? "\(language.text("Start")) · \(language.text("Today"))" : language.text("Start")) {
+                    Button(today > session.data.accountDay() ? "\(language.text("Start")) · \(language.text("Today"))" : language.text("Start")) {
                         startFromShortcut(day, lite: false)
                     }
                     .buttonStyle(.borderedProminent)
@@ -837,7 +837,9 @@ struct SimpleHomeView: View {
     }
 
     private var nowMinutes: Int {
-        let components = Calendar.current.dateComponents([.hour, .minute], from: .now)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = session.data.accountTimeZone
+        let components = calendar.dateComponents([.hour, .minute], from: .now)
         return (components.hour ?? 0) * 60 + (components.minute ?? 0)
     }
 
@@ -2687,7 +2689,7 @@ private struct WearableActivityCard: View {
                         .buttonStyle(.borderedProminent).tint(APEXColor.cyan)
                 } else if session.isDeveloperSandbox {
                     DeveloperSandboxNotice()
-                } else if date.apexDateKey == Date().apexDateKey {
+                } else if date.apexDateKey == session.data.accountDay() {
                     Button(
                         session.healthImportIsEnabledForCurrentAccount
                             ? "Refresh Apple Health" : "Connect Apple Health"

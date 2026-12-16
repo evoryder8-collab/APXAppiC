@@ -119,8 +119,8 @@ struct NutritionGlanceCard: View {
     }
 
     /// Another day than today carries its own date, so a past day never reads as today.
-    static func dayLabel(for date: Date, language: LanguageState) -> String {
-        date.apexDateKey == Date().apexDateKey
+    static func dayLabel(for date: Date, language: LanguageState, today: String = Date().apexDateKey) -> String {
+        date.apexDateKey == today
             ? language.text("TODAY")
             : language.dateKey(date.apexDateKey).uppercased(with: language.language.locale)
     }
@@ -130,7 +130,7 @@ struct NutritionGlanceCard: View {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(Self.dayLabel(for: date, language: language))
+                        Text(Self.dayLabel(for: date, language: language, today: session.data.accountDay()))
                             .font(APEXFont.mono(10))
                             .tracking(2)
                             .foregroundStyle(APEXColor.amberDeep)
@@ -352,6 +352,7 @@ private struct GlanceMacroCard: View {
 }
 
 struct APEXDateNavigator: View {
+    @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
     let date: Date
     let onPrevious: () -> Void
@@ -376,7 +377,7 @@ struct APEXDateNavigator: View {
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(Calendar.current.isDateInToday(date) ? language.text("TODAY") : language.text("OPEN CALENDAR"))
+                    Text(date.apexDateKey == session.data.accountDay() ? language.text("TODAY") : language.text("OPEN CALENDAR"))
                         .font(APEXFont.mono(8))
                         .foregroundStyle(APEXColor.violet)
                 }
@@ -2049,8 +2050,9 @@ struct NutritionCalendarSheet: View {
                                 .font(APEXFont.display(22))
                             if copiedSource == nil {
                                 Button(language.text("Jump to today")) {
-                                    month = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
-                                    onSelect(.now)
+                                    let today = session.data.accountCalendarDate()
+                                    month = Calendar.current.dateInterval(of: .month, for: today)?.start ?? today
+                                    onSelect(today)
                                     dismiss()
                                 }
                                 .font(APEXFont.mono(9))
@@ -2140,7 +2142,7 @@ struct NutritionCalendarSheet: View {
         let dayState = APEXDateMath.calendarDayState(
             date: date.apexDateKey,
             selectedDate: selectedDate.apexDateKey,
-            today: Date.now.apexDateKey
+            today: session.data.accountDay()
         )
         let selected = dayState.isSelected
         let source = copiedSource.map { calendar.isDate(date, inSameDayAs: $0) } ?? false

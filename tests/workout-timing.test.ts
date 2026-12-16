@@ -3,7 +3,7 @@ import test from 'node:test'
 import { buildSeedData } from '../src/data/seed.ts'
 import { activityLogId } from '../src/lib/ids.ts'
 import { manualWorkoutNotes, manualWorkoutTitle, manualWorkoutHasAutomaticTitle } from '../src/lib/manualWorkout.ts'
-import { completedWorkoutDeletionPlan, finishedWorkoutHistoryForDate } from '../src/lib/completedWorkoutHistory.ts'
+import { completedWorkoutDeletionPlan, finishedWorkoutHistoryForDate, stageCompletedWorkoutDeletion } from '../src/lib/completedWorkoutHistory.ts'
 import { workoutInsights } from '../src/lib/workoutInsights.ts'
 import { timedWorkout } from '../src/lib/mealTiming.ts'
 import { recordedWorkoutQuality } from '../src/lib/performedWorkoutAttribution.ts'
@@ -191,4 +191,57 @@ test('a replayed workout is listed once in the text report and another person\'s
   const report = buildReport(data, 'main', '2026-10-01', '2026-10-31')
   assert.equal(report.split('### 2026-10-30').length - 1, 1, report)
   assert.equal(report.split(`- 2026-10-30: ${day.name}`).length - 1, 1, report)
+})
+
+function replayFixture() {
+  const data = fixture()
+  const copy = { ...receipt, id: 'copy', completed_at: '2026-10-14T11:04:00Z' }
+  data.workout_sessions.push(copy,
+    { ...receipt, id: 'foreign', user_id: 'other' }, { ...receipt, id: 'open', completed: false },
+    { ...receipt, id: 'other-plan', program_day_id: 'other' }, { ...receipt, id: 'other-start', started_at: '2026-10-14T10:01:00Z' },
+    { ...receipt, id: 'untimed', started_at: null })
+  data.workout_logs.push({ ...log, id: 'copy-set', session_id: copy.id, created_at: copy.completed_at },
+    { ...log, id: 'foreign-set', session_id: copy.id, user_id: 'other' })
+  data.activity_logs.push({ ...data.activity_logs[0], id: activityLogId(originalDate, owner, 'workout:copy') })
+  return data
+}
+
+test('deleting a replayed workout removes all copies, their sets and generated contributions only', () => {
+  const data = replayFixture()
+  const plan = completedWorkoutDeletionPlan(data, receipt.id)!
+  assert.deepEqual(plan.logIds, ['set-one', 'set-two', 'copy-set'])
+  assert.deepEqual(plan.activityLogIds, data.activity_logs.map(a => a.id))
+  assert.deepEqual(plan.sessionIds, [receipt.id, 'copy'])
+  data.imported_activities.push({ ...wearable, id: 'restart', apex_workout_session_id: 'copy' },
+    { ...wearable, id: 'another', apex_workout_session_id: 'other-start' })
+  const after = stageCompletedWorkoutDeletion(data, receipt.id)
+  assert.deepEqual(after.data.workout_sessions, data.workout_sessions.slice(2))
+  assert.deepEqual(after.data.workout_logs.map(row => row.id), ['foreign-set'])
+  assert.deepEqual(after.data.activity_logs, [])
+  assert.deepEqual(after.data.imported_activities.map(row => row.apex_workout_session_id), [null, null, 'other-start'])
+  assert.deepEqual(after.writes.slice(-2).map(w => [w.table, w.type, w.payload]), [receipt.id, 'copy'].map(id =>
+    ['workout_sessions', 'delete', { id, user_id: owner }]))
+  assert.throws(() => stageCompletedWorkoutDeletion(data, 'foreign'))
+  assert.deepEqual(completedWorkoutDeletionPlan(data, 'untimed')?.sessionIds, ['untimed'])
+})
+
+test('retiming a replay keeps the original receipt visible even after clearing its start', () => {
+  const data = replayFixture()
+  const draft = { date, startedLocal: date + 'T12:00', finishedLocal: date + 'T13:30', includeStart: true }
+  const input = { ownerID: owner, sessionID: receipt.id, draft, timeZone, now }
+  const edited = timing.stageWorkoutTimingEdit(data, input)
+  assert.deepEqual(edited.data.workout_sessions.map(s => s.date).slice(0, 2), [date, date])
+  assert.deepEqual(edited.data.workout_sessions.slice(2), data.workout_sessions.slice(2))
+  assert.deepEqual(edited.data.activity_logs.map(a => a.duration_min), [60, 30, 90])
+  assert.equal(edited.data.workout_logs[2].created_at, edited.result.completed_at)
+  assert.deepEqual(edited.data.workout_logs[3], data.workout_logs[3])
+  assert.deepEqual(edited.writes.filter(w => w.table === 'workout_sessions').flatMap(w => w.payload).map(s => s.id), [receipt.id, 'copy'])
+  const cleared = timing.stageWorkoutTimingEdit(edited.data, { ...input, draft: { ...draft, includeStart: false } })
+  for (const result of [edited, cleared]) {
+    assert.deepEqual(finishedWorkoutHistoryForDate(result.data, date).map(s => s.id), [receipt.id])
+    assert.equal(manualWorkoutTitle(result.result.notes), 'Legs & glutes')
+    const plan = completedWorkoutDeletionPlan(result.data, receipt.id)!
+    assert.deepEqual(plan.sessionIds, [receipt.id, 'copy'])
+    assert.equal(plan.activityLogIds.length, 3)
+  }
 })

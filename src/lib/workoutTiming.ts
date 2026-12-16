@@ -2,6 +2,7 @@ import type { AppData, WorkoutSession } from './types.ts'
 import type { OwnerBoundMutationWrite } from './ownerBoundMutation.ts'
 import { activityCatalogMap, blockFromActivityLog, netKcalForBlock } from './activity.ts'
 import { zonedClock, zonedDateTimeToIso } from './mealTiming.ts'
+import { withoutReplays, workoutCopies } from './strengthProgress.ts'
 import { isWorkoutDate, withWorkoutTimingMetadata, workoutGeneratedActivityIDs } from './workoutTimingMetadata.ts'
 
 export interface WorkoutTimingDraft {
@@ -63,10 +64,29 @@ export function stageWorkoutTimingEdit(current: AppData, input: {
   const start = startedAt ? Date.parse(startedAt) : null
   const anchorDay = zonedClock(startedAt ?? finishedAt, timeZone).date
   if (draft.date !== anchorDay || finish > now.getTime() + 60_000 || (start != null && start > finish)) throw new WorkoutTimingValidationError()
-  const corrected: WorkoutSession = { ...session, date: draft.date, started_at: startedAt, completed_at: finishedAt,
-    notes: withWorkoutTimingMetadata(session.notes, session.date) }
+  const copies = workoutCopies(session, current.workout_sessions)
+  const original = copies.length > 1 ? withoutReplays(copies)[0].id : undefined
+  const sessions = copies.map(row => ({ ...row, date: draft.date, started_at: startedAt, completed_at: finishedAt,
+    notes: withWorkoutTimingMetadata(row.notes, row.date, original) }))
+  const changes = copies.map(row => retimedRows(current, row, draft.date, start, finish, now))
+  const logs = changes.flatMap(change => change.logs)
+  const activities = changes.flatMap(change => change.activities)
+  const sessionByID = new Map(sessions.map(row => [row.id, row]))
+  const logByID = new Map(logs.map((row) => [row.id, row]))
+  const activityByID = new Map(activities.map((row) => [row.id, row]))
+  const writes: OwnerBoundMutationWrite[] = [{ ownerID, table: 'workout_sessions', type: 'upsert', payload: sessions }]
+  if (logs.length) writes.push({ ownerID, table: 'workout_logs', type: 'upsert', payload: logs.map((row) => ({ ...row })) })
+  if (activities.length) writes.push({ ownerID, table: 'activity_logs', type: 'upsert', payload: activities.map((row) => ({ ...row })) })
+  return { data: { ...current,
+    workout_sessions: current.workout_sessions.map((row) => row.user_id === ownerID ? sessionByID.get(row.id) ?? row : row),
+    workout_logs: current.workout_logs.map((row) => row.user_id === ownerID ? logByID.get(row.id) ?? row : row),
+    activity_logs: current.activity_logs.map((row) => row.user_id === ownerID ? activityByID.get(row.id) ?? row : row),
+  }, writes, result: sessionByID.get(sessionID)! }
+}
 
-  const ownedLogs = current.workout_logs.filter((row) => row.user_id === ownerID && row.session_id === sessionID)
+function retimedRows(current: AppData, session: WorkoutSession, date: string, start: number | null, finish: number, now: Date) {
+  const ownerID = session.user_id
+  const ownedLogs = current.workout_logs.filter((row) => row.user_id === ownerID && row.session_id === session.id)
   const oldFinish = session.completed_at ? Date.parse(session.completed_at) : NaN
   const logAnchors = ownedLogs.map((row) => Date.parse(row.created_at)).filter(Number.isFinite)
   const oldAnchor = Number.isFinite(oldFinish) ? oldFinish : logAnchors.length ? Math.max(...logAnchors) : finish
@@ -94,19 +114,10 @@ export function stageWorkoutTimingEdit(current: AppData, input: {
       && Number.isFinite(current.profile.weight_kg) && current.profile.weight_kg > 0 && catalog.has(row.type_id)
     const computed = canEstimate ? Math.round(netKcalForBlock({ ...blockFromActivityLog(row, catalog),
       durationMin: correctedDuration, watchKcal: null }, current.profile!.weight_kg, catalog)) : row.computed_kcal
-    return { ...row, date: draft.date, duration_min: correctedDuration, computed_kcal: computed,
+    return { ...row, date, duration_min: correctedDuration, computed_kcal: computed,
       created_at: shifted(row.created_at), updated_at: now.toISOString() }
   })
-  const logByID = new Map(logs.map((row) => [row.id, row]))
-  const activityByID = new Map(activities.map((row) => [row.id, row]))
-  const writes: OwnerBoundMutationWrite[] = [{ ownerID, table: 'workout_sessions', type: 'upsert', payload: { ...corrected } }]
-  if (logs.length) writes.push({ ownerID, table: 'workout_logs', type: 'upsert', payload: logs.map((row) => ({ ...row })) })
-  if (activities.length) writes.push({ ownerID, table: 'activity_logs', type: 'upsert', payload: activities.map((row) => ({ ...row })) })
-  return { data: { ...current,
-    workout_sessions: current.workout_sessions.map((row) => row.id === sessionID && row.user_id === ownerID ? corrected : row),
-    workout_logs: current.workout_logs.map((row) => row.user_id === ownerID ? logByID.get(row.id) ?? row : row),
-    activity_logs: current.activity_logs.map((row) => row.user_id === ownerID ? activityByID.get(row.id) ?? row : row),
-  }, writes, result: corrected }
+  return { logs, activities }
 }
 
 /** Existing dayline finish controls use the same owner-bound correction. */

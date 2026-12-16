@@ -2,7 +2,7 @@ import { differenceInCalendarDays, format, getISODay, parseISO, subDays } from '
 import { catalogExerciseByName, type ExerciseCatalogItem } from '../data/exerciseCatalog.ts'
 import type { AppData, ProgramDay, WorkoutLog, WorkoutSession } from './types'
 import { descriptorForExercise } from './exerciseLogging.ts'
-import { withWorkoutTimingMetadata, withoutWorkoutTimingMetadata, workoutTimingMetadataDate } from './workoutTimingMetadata.ts'
+import { replayReceiptId, withWorkoutTimingMetadata, withoutWorkoutTimingMetadata, workoutTimingMetadataDate } from './workoutTimingMetadata.ts'
 
 export const MANUAL_WORKOUT_PREFIX = 'APEX_MANUAL_V1'
 export const QUICK_WORKOUT_PRESET_LIMIT = 7
@@ -98,7 +98,7 @@ export interface ManualExerciseTimelineEntry extends ManualExerciseOrderReferenc
 export function manualWorkoutNotes(title: string, previousNotes?: string): string {
   const notes = `${MANUAL_WORKOUT_PREFIX}|${encodeURIComponent(title.trim() || AUTOMATIC_TITLE)}`
   const originalDate = previousNotes ? workoutTimingMetadataDate(previousNotes) : null
-  return originalDate ? withWorkoutTimingMetadata(notes, originalDate) : notes
+  return originalDate ? withWorkoutTimingMetadata(notes, originalDate, replayReceiptId(previousNotes)) : notes
 }
 
 export function manualWorkoutTitle(notes: string): string | null {
@@ -158,6 +158,16 @@ export function workoutSignature(exercises: ManualExerciseDraft[]): string {
   return exercises
     .map((exercise) => exercise.catalogId ?? exercise.canonicalName.trim().toLocaleLowerCase('en'))
     .join('>')
+}
+
+/** Every occurrence of a movement continues where its previous sets ended. */
+export function manualFirstSetNumbers(exercises: ManualExerciseDraft[]): number[] {
+  const counts = new Map<string, number>()
+  return exercises.map(({ canonicalName, sets }) => {
+    const previous = counts.get(canonicalName) ?? 0
+    counts.set(canonicalName, previous + sets.length)
+    return previous + 1
+  })
 }
 
 interface ManualExerciseOccurrence {

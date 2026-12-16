@@ -127,6 +127,9 @@ enum ExerciseRanks {
         return ManualWorkout.ExerciseDraft(catalogID: item.id, name: item.name, movementID: movementID, sets: [set])
     }
 
+    private static let practiceIDs = Set((SkillMedals.drills + SkillMedals.chapterTwo)
+        .filter { MedalQuest.input($0) == .practice }.map(\.movementID))
+
     private static func evaluate(_ owner: UUID, _ finished: [WorkoutSession], _ data: DashboardData,
                                  window: ClosedRange<String>? = nil) -> Summary {
         let dates = Dictionary(finished.map { ($0.id, $0.date) }, uniquingKeysWith: { first, _ in first })
@@ -138,7 +141,7 @@ enum ExerciseRanks {
             let id = saved.isEmpty ? names[key(log.exerciseName)] ?? "" : saved
             if window?.contains(date) == true, let area = areaByMovement[id],
                [log.reps, log.durationSeconds, log.contacts, log.rounds, log.workSeconds].contains(where: { ($0 ?? 0) > 0 })
-                || (log.distanceMeters ?? 0) > 0 {
+                || (log.distanceMeters ?? 0) > 0 || practiceIDs.contains(id) {
                 days[area].insert(date)
             }
             guard let reps = log.reps, reps > 0, (log.weightKG ?? 0) >= 0,

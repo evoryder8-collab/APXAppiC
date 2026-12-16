@@ -3,8 +3,9 @@ import { manualWorkoutTitle } from './manualWorkout.ts'
 import { workoutGeneratedActivityIDs } from './workoutTimingMetadata.ts'
 import type { IntroLanguage } from './introLanguage.ts'
 import { visibleImportedActivitiesForOwner } from './importedActivityVisibility.ts'
-import { withoutReplays } from './strengthProgress.ts'
-import { ownTime, recordingTotals, withWatchPairs } from './wearableWorkoutLinking.ts'
+import { withoutReplays, workoutCopies } from './strengthProgress.ts'
+import { isAPEXWorkoutSourceBundle, ownTime, recordingTotals, withWatchPairs } from './wearableWorkoutLinking.ts'
+import type { OwnerBoundMutationWrite } from './ownerBoundMutation.ts'
 import type { AppData, ImportedActivity, WorkoutSession } from './types.ts'
 
 type WearableReceipt = Pick<ImportedActivity, 'id' | 'activity' | 'workout_name_key' | 'source' | 'date'
@@ -18,7 +19,7 @@ export interface CompletedWorkoutHistoryItem {
 }
 
 export interface CompletedWorkoutDeletionPlan {
-  sessionId: string
+  sessionIds: string[]
   logIds: string[]
   activityLogIds: string[]
 }
@@ -169,16 +170,42 @@ export function completedWorkoutDeletionPlan(
     && candidate.completed
   ))
   if (!session) return null
-  const generatedIds = new Set(workoutGeneratedActivityIDs(session))
+  const copies = workoutCopies(session, data.workout_sessions)
+  const sessionIds = copies.map(row => row.id)
+  const generatedIds = new Set(copies.flatMap(workoutGeneratedActivityIDs))
   return {
-    sessionId: session.id,
+    sessionIds,
     logIds: data.workout_logs
-      .filter((log) => log.session_id === session.id && log.user_id === ownerId)
+      .filter((log) => sessionIds.includes(log.session_id) && log.user_id === ownerId)
       .map((log) => log.id),
     activityLogIds: (data.activity_logs ?? [])
       .filter((log) => log.user_id === ownerId && log.source === 'workout_module' && generatedIds.has(log.id))
       .map((log) => log.id),
   }
+}
+
+export function stageCompletedWorkoutDeletion(current: AppData, sessionId: string) {
+  const ownerID = current.profile?.user_id ?? current.settings?.user_id
+  const plan = completedWorkoutDeletionPlan(current, sessionId)
+  if (!ownerID || !plan) throw new Error('This workout could not be deleted.')
+  const writes: OwnerBoundMutationWrite[] = []
+  const imported = current.imported_activities.map(row => {
+    if (row.user_id !== ownerID || !row.apex_workout_session_id || !plan.sessionIds.includes(row.apex_workout_session_id)
+      || isAPEXWorkoutSourceBundle(row.source_bundle_id)) return row
+    const unlinked = { ...row, apex_workout_session_id: null }
+    writes.push({ ownerID, table: 'imported_activities', type: 'upsert', payload: unlinked })
+    return unlinked
+  })
+  const remove = <T extends { id: string; user_id: string }>(table: string, rows: T[], ids: string[]) => {
+    const selected = new Set(ids)
+    for (const id of selected) writes.push({ ownerID, table, type: 'delete', payload: { id, user_id: ownerID } })
+    return rows.filter(row => row.user_id !== ownerID || !selected.has(row.id))
+  }
+  return { data: { ...current, imported_activities: imported,
+    workout_logs: remove('workout_logs', current.workout_logs, plan.logIds),
+    activity_logs: remove('activity_logs', current.activity_logs, plan.activityLogIds),
+    workout_sessions: remove('workout_sessions', current.workout_sessions, plan.sessionIds),
+  }, writes, result: plan.sessionIds }
 }
 
 /**

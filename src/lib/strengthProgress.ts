@@ -5,6 +5,7 @@ import { MOVEMENTS } from '../data/movements.ts'
 import { catalogExerciseByName, dumbbellsPerRep, oneDumbbellBase, pairedHingeName } from '../data/exerciseCatalog.ts'
 import { descriptorForExercise, isValidExerciseFacts } from './exerciseLogging.ts'
 import { parseTreadmillLog } from './manualWorkout.ts'
+import { replayReceiptId } from './workoutTimingMetadata.ts'
 import { isFocusT25Name } from './focusT25.ts'
 import { bespokeProtocolFor } from './profilePolicy.ts'
 
@@ -377,6 +378,19 @@ export function estimatedOneRepMax(weight: number, reps: number | null): number 
 }
 
 type ReplayCandidate = Pick<WorkoutSession, 'id' | 'user_id' | 'program_day_id' | 'completed' | 'started_at' | 'completed_at'>
+  & { notes?: string }
+
+function replayKey(session: ReplayCandidate): string {
+  const start = session.started_at?.trim() ?? ''
+  const receiptId = replayReceiptId(session.notes)
+  if (!session.completed || (!start && !receiptId)) return session.id
+  return [session.user_id, session.program_day_id, start, receiptId].join('|')
+}
+
+export function workoutCopies(session: WorkoutSession, sessions: WorkoutSession[]): WorkoutSession[] {
+  const key = replayKey(session)
+  return sessions.filter(row => row.user_id === session.user_id && row.completed && replayKey(row) === key)
+}
 
 /** One person's finished workouts, a replayed receipt once: the list a workout count reads. */
 export function finishedWorkouts<T extends ReplayCandidate>(ownerId: string | null | undefined, sessions: readonly T[]): T[] {
@@ -388,13 +402,18 @@ export function finishedWorkouts<T extends ReplayCandidate>(ownerId: string | nu
 export function withoutReplays<T extends ReplayCandidate>(sessions: readonly T[]): T[] {
   const kept = new Map<string, T>()
   for (const session of sessions) {
-    const started = session.started_at?.trim() ?? ''
-    const key = !started || !session.completed ? session.id : [session.user_id, session.program_day_id, started].join('|')
+    const key = replayKey(session)
     const existing = kept.get(key)
+    if (!existing) {
+      kept.set(key, session)
+      continue
+    }
     // Keep the receipt that was finished first; the replay arrives later.
     const finished = session.completed_at ?? '~'
-    const existingFinished = existing?.completed_at ?? '~'
-    if (!existing || finished < existingFinished || (finished === existingFinished && session.id < existing.id)) kept.set(key, session)
+    const existingFinished = existing.completed_at ?? '~'
+    const original = replayReceiptId(session.notes)
+    const earlier = finished < existingFinished || (finished === existingFinished && session.id < existing.id)
+    if (session.id === original || (existing.id !== original && earlier)) kept.set(key, session)
   }
   return [...kept.values()]
 }

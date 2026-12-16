@@ -23,6 +23,17 @@ final class ExportReportTests: XCTestCase {
         addTeardownBlock { @MainActor in language.language = previous }
     }
 
+    func testTrainingExportDistinguishesAssumedZeroFromTypedZero() {
+        var set = log("Goblet Squat", set: 1, weight: 20, reps: 10, at: "2026-01-05T10:00:00Z")
+        set.rir = 0
+        for assumed in [true, false] {
+            set.rirDefaulted = assumed
+            let report = ExportReport.build(data(logs: [set]), slug: "main", from: "2026-01-01", to: "2026-01-31")
+            XCTAssertTrue(report.contains("10 reps, RIR 0"))
+            XCTAssertEqual(report.contains("RIR 0 (assumed)"), assumed)
+        }
+    }
+
     func testLocalizedMassUnitsAndIncompleteVolume() {
         let english = Locale(identifier: "en_GB")
         XCTAssertEqual(LiftedMassComparison.formattedMass(1000, locale: english), "1 ton")

@@ -7,6 +7,7 @@ import { seedProfile } from '../src/data/seed.ts'
 import { externalWorkoutReceiptPresentation, finishedWorkoutHistoryForDate, linkedWearablesForDate } from '../src/lib/completedWorkoutHistory.ts'
 import { trainingProfile } from '../src/lib/trainingProfile.ts'
 import { workoutInsights } from '../src/lib/workoutInsights.ts'
+import { computeEngine } from '../src/lib/rpg.ts'
 import {
   automaticWearableLinks as storedJoins,
   explicitWearableLink,
@@ -74,6 +75,47 @@ function activity(id: string, overrides: Partial<ImportedActivity> = {}): Import
     hidden_at: overrides.hidden_at ?? null,
   }
 }
+
+test('Insights counts a Watch recording spanning two workouts once and keeps uncovered minutes', () => {
+  const start = '2026-08-29T10:00:00Z', mid = '2026-08-29T10:30:00Z', end = '2026-08-29T11:00:00Z'
+  const first = session({ id: 'first', started_at: start, completed_at: mid })
+  const second = session({ id: 'second', started_at: mid, completed_at: end })
+  const watch = activity('watch', { started_at: start, ended_at: end, active_energy_kcal: 400 })
+  const data = pairing([first, second], [watch])
+  assert.equal(watchRecordingPairs(data, 'owner').get(watch.id)?.id, first.id)
+  const insights = (rows: ImportedActivity[]) => workoutInsights({ ownerID: 'owner', from: first.date, to: first.date,
+    sessions: data.workout_sessions, logs: data.workout_logs, importedActivities: rows })
+  const full = insights([watch])
+  assert.equal(full.durationMinutes, 60)
+  assert.equal(full.workouts, 2)
+  assert.equal(full.sets, 2)
+  assert.equal(full.activeEnergyKcal, 400)
+  const partial = { ...watch, ended_at: '2026-08-29T10:40:00Z', duration_min: 40, apex_workout_session_id: first.id }
+  const tail = activity('tail', { started_at: '2026-08-29T10:35:00Z', ended_at: '2026-08-29T10:45:00Z',
+    duration_min: 10, apex_workout_session_id: first.id })
+  assert.equal(insights([tail, partial, { ...watch, user_id: 'other' }]).durationMinutes, 60)
+  assert.equal(insights([{ ...partial, ended_at: mid, duration_min: 30 }]).durationMinutes, 60)
+  assert.equal(watch.apex_workout_session_id, null)
+})
+
+test('attaching earlier Watch restarts preserves Avatar Health without independent workout credit', () => {
+  const days = ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']
+  const sessions = days.map(date => session({ id: date, date, started_at: date + 'T08:00:00Z', completed_at: date + 'T08:33:00Z' }))
+  const recordings = days.flatMap(date => [
+    activity('first-' + date, { date, started_at: date + 'T06:43:00Z', ended_at: date + 'T07:41:00Z', duration_min: 58, active_energy_kcal: 152.8 }),
+    activity('second-' + date, { date, started_at: date + 'T07:41:00Z', ended_at: date + 'T08:00:00Z', duration_min: 19, active_energy_kcal: 45.7 }),
+    activity('last-' + date, { date, started_at: date + 'T08:08:00Z', ended_at: date + 'T10:12:00Z', duration_min: 124, active_energy_kcal: 315.4, apex_workout_session_id: date }),
+  ])
+  const joined = recordings.map(row => ({ ...row, apex_workout_session_id: row.date }))
+  const health = (rows: ImportedActivity[]) => {
+    const data = pairing(sessions, rows)
+    data.profile = { ...data.profile!, baseline_date: '2026-12-01' }
+    return computeEngine(data, '2026-12-16', { rulesFrom: '2026-12-11' }).snapshots.at(-1)!.health
+  }
+  assert.deepEqual(signalBearingImportedActivitiesForOwner(pairing(sessions, joined)), [])
+  assert.ok(health(joined) >= health(recordings))
+  assert.ok(health(joined) > health([]))
+})
 
 test('one overlapping wearable workout links at the inclusive five-minute boundary', () => {
   const workout = session()

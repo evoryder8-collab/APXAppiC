@@ -3,7 +3,7 @@ import { useOrbitStore } from '../../orbit/store/OrbitStore'
 import { joinedDay, trainingProfile } from '../../lib/trainingProfile'
 import { useStore } from '../../store/AppStore'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
-import { todayIso } from '../../lib/plan'
+import { accountDay } from '../../lib/mealTiming'
 import { buildExerciseFamilies } from '../../lib/strengthProgress'
 import { downloadableAvatarReport, reportAwards, reportBodyweight, reportExerciseRecords, reportSessionBodyweights } from '../../lib/avatarReport'
 import { avatarReportRange, earliestReportDate, reportHabits, reportPeriods, type ReportPeriod } from '../../lib/avatarReportRange'
@@ -12,7 +12,7 @@ export function AvatarReportButton() {
   const { data, snapshots, synergies, avatarDomainScores, avatarRunsPending, accountCreatedAt } = useStore()
   const { language } = useLanguage()
   const { state: { runs } } = useOrbitStore()
-  const today = todayIso()
+  const today = accountDay(data)
   const earliest = useMemo(() => earliestReportDate(data, runs, snapshots, today), [data, runs, snapshots, today])
   const [period, setPeriod] = useState<ReportPeriod>('all')
   const [customFrom, setCustomFrom] = useState(earliest)

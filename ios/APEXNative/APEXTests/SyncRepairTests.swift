@@ -16,6 +16,105 @@ private struct WorkoutLogFailureFixture: Codable, Sendable {
 }
 
 final class SyncRepairTests: XCTestCase {
+    @MainActor
+    func testCorrectedWeightReplaysLastWithoutRewritingWaterOrCalories() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let owner = UUID(), day = Date()
+        let session = AppSession(offlineStore: OfflineStore(rootURL: root))
+        session.data.settings = APEXDebugFixture.dashboard(userID: owner).settings
+        let original = DailyLog(id: UUID(), userID: owner, date: day.apexDateKey, kcal: 540,
+                                waterL: 0.75, activityMode: "precise", weightKG: 62.4)
+        session.data.dailyLogs = [original]
+        let lease = try XCTUnwrap(session.accountOperationLease())
+        try await session.saveMorningWeight(64.8, on: day, operation: lease)
+        try await session.saveMorningWeight(61.8, on: day, operation: lease)
+
+        let reopened = OfflineStore(rootURL: root)
+        let pending = try await reopened.pendingOperations(for: owner)
+        let cached = try await reopened.loadDashboard(for: owner)
+        var expected = original
+        expected.weightKG = 61.8
+        XCTAssertEqual(cached?.dailyLogs, [expected])
+        XCTAssertEqual(session.data.dailyLogs, [expected])
+        XCTAssertEqual(session.pendingSyncCount, 2)
+        let weights = try pending.map { write -> Double in
+            XCTAssertEqual(write.table, "daily_logs")
+            XCTAssertEqual(write.onConflict, "user_id,date")
+            let row = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(write.payload)) as? [String: Any])
+            XCTAssertEqual(Set(row.keys), ["id", "user_id", "date", "weight_kg"])
+            XCTAssertEqual(row["id"] as? String, original.id.uuidString)
+            XCTAssertEqual(row["user_id"] as? String, owner.uuidString)
+            XCTAssertEqual(row["date"] as? String, day.apexDateKey)
+            return try XCTUnwrap(row["weight_kg"] as? Double)
+        }
+        XCTAssertEqual(weights, [64.8, 61.8])
+        var incoming = DashboardData.empty
+        var web = original
+        web.waterL = 1.9
+        web.kcal = 840
+        incoming.dailyLogs = [web]
+        incoming.applyQueuedNutrition(pending, ownerID: owner, phone: session.data)
+        web.weightKG = 61.8
+        XCTAssertEqual(incoming.dailyLogs, [web])
+    }
+
+    @MainActor
+    func testStructuredMealDeletionFollowsThePendingSaveAndKeepsItsVersion() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let owner = UUID(), id = UUID()
+        let store = OfflineStore(rootURL: root)
+        let session = AppSession(offlineStore: store)
+        session.data.settings = APEXDebugFixture.dashboard(userID: owner).settings
+        let lease = try XCTUnwrap(session.accountOperationLease())
+        let entryID = UUID()
+        let payload = makeStructuredMealPayload(mealID: id, entryID: entryID, loggedAs: "custom")
+        let meal = makeLoggedMeal(id: id, ownerID: owner, key: payload.pMeal.clientIdempotencyKey)
+        session.data.loggedMeals = [meal]
+        session.data.loggedFoodEntries = [makeLoggedFoodEntry(id: entryID, mealID: id, ownerID: owner)]
+        var stale = session.data
+        try await store.enqueue(.rpc("log_structured_meal", params: payload), for: owner)
+        try await session.deleteLoggedMeal(meal, operation: lease)
+
+        let reopened = OfflineStore(rootURL: root)
+        let pending = try await reopened.pendingOperations(for: owner).filter { $0.kind == .rpc }
+        XCTAssertEqual(pending.map(\.rpcFunction), ["log_structured_meal", "delete_structured_meal_checked"])
+        let deletion = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(pending.last?.payload))
+        XCTAssertEqual(deletion["p_meal_id"], id.uuidString)
+        XCTAssertEqual(deletion["p_expected_meal_version"], meal.clientIdempotencyKey)
+        stale.applyQueuedNutrition(pending, ownerID: owner, phone: session.data)
+        XCTAssertTrue(stale.loggedMeals.isEmpty)
+        XCTAssertTrue(stale.loggedFoodEntries.isEmpty)
+        let cached = try await reopened.loadDashboard(for: owner)
+        XCTAssertEqual(cached?.loggedMeals.count, 0)
+        XCTAssertEqual(cached?.loggedFoodEntries.count, 0)
+    }
+
+    @MainActor
+    func testDeleteDuringAnInFlightUpsertRemainsAfterAcknowledgement() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let owner = UUID()
+        let store = OfflineStore(rootURL: root)
+        let session = AppSession(offlineStore: store)
+        session.data.settings = APEXDebugFixture.dashboard(userID: owner).settings
+        let lease = try XCTUnwrap(session.accountOperationLease())
+        let preset = HydrationPreset(id: UUID(), userID: owner, name: "Glass", amountML: 250, kind: .water,
+            paletteToken: "blue", iconToken: "drop", sortOrder: 1, enabled: true, createdAt: "", updatedAt: "")
+        try await session.saveHydrationPreset(preset, operation: lease)
+        let firstPass = try await store.pendingOperations(for: owner)
+        let report = await OfflineQueueDrainer.drain(firstPass,
+            replay: { _ in try await session.deleteHydrationPreset(preset, operation: lease) },
+            remove: { try await store.removeOperation($0.id, for: owner) },
+            quarantine: { _, _ in XCTFail("Unexpected rejection") },
+            refreshAuthentication: {}, classify: { SyncFailurePolicy.classify($0) })
+        XCTAssertEqual(report.succeeded, 1)
+        let nextPass = try await store.pendingOperations(for: owner)
+        XCTAssertEqual(nextPass.map(\.recordID), [preset.id])
+        XCTAssertEqual(nextPass.first?.kind, .delete)
+    }
+
     func testOverlappingDrainsKeepOneOrderedWriterPerAccountWithoutReloadLoop() {
         var gate = OfflineQueueDrainGate()
         let owner = UUID(), other = UUID()
@@ -292,12 +391,15 @@ final class SyncRepairTests: XCTestCase {
             for: userID
         )
 
+        let correction = try OfflineOperation.upsert(WorkoutSyncFixture(id: try XCTUnwrap(authenticationFailure.recordID)),
+                                                     table: "health_metrics", onConflict: nil)
+        try await store.enqueue(correction, for: userID)
         let restored = try await store.requeueAuthenticationFailures(for: userID)
         let pendingIDs = try await store.pendingOperations(for: userID).map(\.id)
         let failedIDs = try await store.failedOperations(for: userID).map(\.id)
 
         XCTAssertEqual(restored, 1)
-        XCTAssertEqual(pendingIDs, [authenticationFailure.id])
+        XCTAssertEqual(pendingIDs, [authenticationFailure.id, correction.id])
         XCTAssertEqual(failedIDs, [permanentFailure.id])
     }
 

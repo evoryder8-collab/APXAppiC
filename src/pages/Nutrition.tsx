@@ -51,7 +51,7 @@ import {
   type LoggedMeal,
   type MealSlot,
 } from '../lib/food'
-import { normalizeDailyLogIntegers } from '../lib/sync'
+import { dailyActivityUpdate, normalizeDailyLogIntegers } from '../lib/sync'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, isDaySwipeInteractiveTarget, simpleDaySwipeOffset } from '../lib/simpleMode'
 import { mealBlockIdempotencyKey, mealSlotForBlock, normalizeMealBlockSettings, resolveMealBlockStatuses, type MealBlockIdentity, type MealBlockKind } from '../lib/mealBlocks'
@@ -208,7 +208,7 @@ function NutrientPatternsBoard({
 }
 
 export function Nutrition() {
-  const { data, appAccess, coachContext, upsert, remove, setProfile, setSettings, toast, commitOwnerBoundMutation } = useStore()
+  const { data, dailyLogsReady, appAccess, coachContext, upsert, remove, setProfile, setSettings, toast, commitOwnerBoundMutation } = useStore()
   const { language } = useLanguage()
   const tx = (value: string): string => translateInterfaceText(value, language)
   const foodStore = useFoodStore()
@@ -326,7 +326,8 @@ export function Nutrition() {
   [profile?.user_id, selectedLogDate, data.hydration_events, selectedLog.water_l])
 
   const patchLog = (patch: Partial<DailyLog>): void => {
-    upsert('daily_logs', { ...selectedLog, ...patch })
+    const { id, user_id, date } = selectedLog
+    upsert('daily_logs', { id, user_id, date, ...patch })
   }
 
   useEffect(() => {
@@ -708,22 +709,22 @@ export function Nutrition() {
      history, in lockstep with the reconciled ledger. This also repairs legacy
      days where checkmarks existed before structured meal snapshots did. */
   useEffect(() => {
-    if (!profile) return
+    if (!profile || !dailyLogsReady || !foodStore.ready || !consumedMeals.length) return
     const existing = data.daily_logs.find((log) => log.date === selectedLogDate)
-    const structured = consumedMeals.length > 0
     const wasManual = existing?.nutrition_source !== 'structured'
-    const next = normalizeDailyLogIntegers<DailyLog>({
-      ...emptyDailyLog(selectedLogDate, profile.user_id),
-      ...existing,
+    const next = normalizeDailyLogIntegers({
+      id: existing?.id ?? dailyLogId(selectedLogDate, profile.user_id),
+      user_id: profile.user_id,
+      date: selectedLogDate,
       manual_kcal: wasManual ? existing?.kcal ?? existing?.manual_kcal ?? null : existing?.manual_kcal ?? null,
       manual_protein_g: wasManual ? existing?.protein_g ?? existing?.manual_protein_g ?? null : existing?.manual_protein_g ?? null,
       manual_carbs_g: wasManual ? existing?.carbs_g ?? existing?.manual_carbs_g ?? null : existing?.manual_carbs_g ?? null,
       manual_fat_g: wasManual ? existing?.fat_g ?? existing?.manual_fat_g ?? null : existing?.manual_fat_g ?? null,
-      kcal: structured ? consumed.kcal : existing?.manual_kcal ?? null,
-      protein_g: structured ? consumed.protein_g : existing?.manual_protein_g ?? null,
-      carbs_g: structured ? consumed.carbs_g : existing?.manual_carbs_g ?? null,
-      fat_g: structured ? consumed.fat_g : existing?.manual_fat_g ?? null,
-      nutrition_source: structured ? 'structured' : 'manual',
+      kcal: consumed.kcal,
+      protein_g: consumed.protein_g,
+      carbs_g: consumed.carbs_g,
+      fat_g: consumed.fat_g,
+      nutrition_source: 'structured' as const,
     })
     const unchanged = existing
       && existing.kcal === next.kcal
@@ -736,7 +737,7 @@ export function Nutrition() {
       && existing.manual_carbs_g === next.manual_carbs_g
       && existing.manual_fat_g === next.manual_fat_g
     if (!unchanged) upsert('daily_logs', next)
-  }, [consumed.carbs_g, consumed.fat_g, consumed.kcal, consumed.protein_g, consumedMeals.length, data.daily_logs, profile, selectedLogDate, upsert])
+  }, [dailyLogsReady, foodStore.ready, consumed.carbs_g, consumed.fat_g, consumed.kcal, consumed.protein_g, consumedMeals.length, data.daily_logs, profile, selectedLogDate, upsert])
 
   const enableNotifications = async (): Promise<void> => {
     const ok = await ensurePermission()
@@ -876,15 +877,13 @@ export function Nutrition() {
     const mode = nextEstimate.hasMeaningfulActivity ? 'precise' : 'quick'
     const estimatedTdee = mode === 'precise' ? nextEstimate.tdee : quickTargets.tdee
     const existingDay = data.daily_logs.find((log) => log.date === selectedLogDate)
-    upsert('daily_logs', {
-      ...emptyDailyLog(selectedLogDate, profile.user_id),
-      ...existingDay,
+    upsert('daily_logs', dailyActivityUpdate(profile.user_id, selectedLogDate, existingDay, {
       activity_mode: mode,
       estimated_tdee: estimatedTdee,
       computed_pal: nextEstimate.bmr > 0
         ? Math.round((estimatedTdee / nextEstimate.bmr) * 100) / 100
         : null,
-    })
+    }))
   }
 
   const allActivityFinal = activityBlocks.length > 0 && activityBlocks.every((block) => block.reconciled)

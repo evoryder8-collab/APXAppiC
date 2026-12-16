@@ -91,7 +91,7 @@ test('native guided and tracked completion retain the selected date at every cal
   for (const file of ['TrainingProgramView.swift', 'WorkoutDaySheet.swift']) {
     const text = readFileSync(new URL(`../ios/APEXNative/APEX/Features/Training/${file}`, import.meta.url), 'utf8')
     for (const call of text.matchAll(/TrackedWorkoutView\(([^\n]*)\)/g)) {
-      assert.match(call[1], /date: min\(date, Date\(\)\.apexDateKey\)/)
+      assert.match(call[1], /date: min\(date, session\.data\.accountDay\(\)\)/)
     }
   }
 })
@@ -477,7 +477,7 @@ test('deleting a finished workout targets the owned session and all of its owned
   }
 
   assert.deepEqual(completedWorkoutDeletionPlan(data, 'owned'), {
-    sessionId: 'owned',
+    sessionIds: ['owned'],
     logIds: ['set-a', 'set-b'],
     activityLogIds: [],
   })

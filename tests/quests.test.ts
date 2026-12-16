@@ -4,6 +4,7 @@ import { EMPTY_DATA, type AppData } from '../src/lib/types.ts'
 import { medalStandings, MEDAL_DRILLS, CHAPTER_TWO } from '../src/lib/skillMedals.ts'
 import { exerciseRanks } from '../src/lib/exerciseRanks.ts'
 import { stageRankTest } from '../src/lib/rankTest.ts'
+import { accountDay } from '../src/lib/mealTiming.ts'
 import { stageQuest, weeklyQuest, questChoices, questInput } from '../src/lib/quests.ts'
 
 const ownerID = 'owner'
@@ -13,6 +14,23 @@ const hold = { ...input, id:'single_leg_stand', chapter:1, value:32 }
 function week(data: AppData, today='2026-12-12', owner=ownerID) {
   return weeklyQuest(medalStandings(owner, data), exerciseRanks(owner, data), today)
 }
+
+test('quest and rank receipts change weeks at account midnight while keeping the real save instant', () => {
+  const data = { ...base, settings: { user_id: ownerID, addons: { time_zone: 'America/Los_Angeles' } } } as AppData
+  const before = new Date('2026-12-14T07:59:00Z'), after = new Date('2026-12-14T08:00:00Z')
+  const sunday = stageQuest(data, { ...hold, now: before })
+  assert.equal(accountDay(data, before), '2026-12-13')
+  assert.equal(sunday.data.workout_sessions[0].date, '2026-12-13')
+  assert.equal(sunday.data.workout_sessions[0].completed_at, before.toISOString())
+  const monday = stageRankTest(sunday.data, { ...input, sessionID: 'rank', now: after, id: 'push_up', reps: 5 })
+  assert.equal(accountDay(data, after), '2026-12-14')
+  assert.deepEqual([...week(monday.data, accountDay(data, after)).current], ['push_up'])
+  assert.deepEqual([...week(monday.data, accountDay(data, before)).current], ['single_leg_stand'])
+  const east = { ...data, settings: { ...data.settings!, addons: { time_zone: 'Pacific/Kiritimati' } } } as AppData
+  assert.equal(accountDay(east, before), '2026-12-14')
+  const foreign = { ...east, settings: { ...east.settings!, user_id: 'other' } }
+  assert.equal(accountDay(foreign, before), accountDay(base, before))
+})
 
 test('quest attempts earn every crossed medal, advance records, stay editable and respect chapter and account', () => {
   const first = stageQuest(base,hold)

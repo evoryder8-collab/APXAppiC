@@ -920,6 +920,73 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(paired.count, 300)
     }
 
+    func testOneRecordingAcrossTwoWorkoutsCountsOnlyTheUncoveredMinutes() {
+        let start = local(day: 3, hour: 10), mid = local(day: 3, hour: 10, minute: 30), end = local(day: 3, hour: 11)
+        let first = session(date: start.apexDateKey, startedAt: start.ISO8601Format(), completedAt: mid.ISO8601Format())
+        let second = session(date: first.date, startedAt: mid.ISO8601Format(), completedAt: end.ISO8601Format())
+        func summary(_ rows: [ImportedActivity]) -> WorkoutInsights.Summary {
+            WorkoutInsights.summarize(ownerID: ownerID, from: first.date, to: first.date, sessions: [first, second],
+                logs: [log(sessionID: first.id), log(sessionID: second.id)], importedActivities: rows)
+        }
+        let full = summary([recording(ownerID, from: start, to: end, energy: 400)])
+        XCTAssertEqual(full.durationMinutes, 60)
+        XCTAssertEqual(full.workouts, 2)
+        XCTAssertEqual(full.sets, 2)
+        XCTAssertEqual(full.activeEnergyKcal, 400)
+        let partial = recording(ownerID, from: start, to: local(day: 3, hour: 10, minute: 40), linkedTo: first.id)
+        let tail = recording(ownerID, from: local(day: 3, hour: 10, minute: 35),
+                             to: local(day: 3, hour: 10, minute: 45), linkedTo: first.id)
+        XCTAssertEqual(summary([tail, partial, recording(otherID, from: start, to: end)]).durationMinutes, 60)
+        XCTAssertEqual(summary([recording(ownerID, from: start, to: mid)]).durationMinutes, 60)
+    }
+
+    func testAttachingEarlierWatchRestartsPreservesAvatarHealth() throws {
+        var data = APEXDebugFixture.dashboard(userID: ownerID)
+        data.profile?.baselineDate = "2026-11-01"
+        data.orbitRuns = []
+        data.workoutSessions = []
+        var rows: [ImportedActivity] = []
+        for day in 3...7 {
+            let start = local(day: day, hour: 8)
+            let workout = session(date: start.apexDateKey, startedAt: start.ISO8601Format(),
+                                  completedAt: local(day: day, hour: 8, minute: 33).ISO8601Format())
+            data.workoutSessions.append(workout)
+            let restart = local(day: day, hour: 7, minute: 41)
+            rows += [recording(ownerID, from: local(day: day, hour: 6, minute: 43), to: restart, energy: 152.8),
+                     recording(ownerID, from: restart, to: start, energy: 45.7),
+                     recording(ownerID, from: local(day: day, hour: 8, minute: 8), to: local(day: day, hour: 10, minute: 12),
+                               energy: 315.4, linkedTo: workout.id)]
+        }
+        data.workoutLogs = data.workoutSessions.map { log(sessionID: $0.id) }
+        func health(_ activities: [ImportedActivity]) throws -> Double {
+            data.importedActivities = activities
+            var input = try XCTUnwrap(FitnessBrainService.engineInput(from: data))
+            input.rulesFrom = "2026-11-01"
+            return try XCTUnwrap(FitnessBrainEngine.compute(input, throughDate: "2026-11-08").snapshots.last).health
+        }
+        let byDate = Dictionary(uniqueKeysWithValues: data.workoutSessions.map { ($0.date, $0.id) })
+        let before = try health(rows)
+        let after = try health(rows.map { $0.linkingToAPEXSession(byDate[$0.date]) })
+        XCTAssertTrue(try XCTUnwrap(FitnessBrainService.engineInput(from: data)).importedActivities.isEmpty)
+        XCTAssertGreaterThanOrEqual(after, before)
+        XCTAssertGreaterThan(after, try health([]))
+    }
+
+    func testReceiptOffersFreeWatchRestartAfterMidnightOnTheDayItFinished() throws {
+        let start = local(day: 3, hour: 23, minute: 40), end = local(day: 4, hour: 0, minute: 10)
+        let workout = session(date: start.apexDateKey, startedAt: start.ISO8601Format(), completedAt: end.ISO8601Format())
+        let restart = recording(ownerID, from: end, to: local(day: 4, hour: 0, minute: 35))
+        let later = recording(ownerID, from: local(day: 5, hour: 0), to: local(day: 5, hour: 1))
+        var data = DashboardData.empty
+        data.workoutSessions = [workout]
+        data.importedActivities = [restart, later, recording(otherID, from: end, to: local(day: 4, hour: 1)),
+                                   recording(ownerID, from: end, to: local(day: 4, hour: 1), linkedTo: UUID())]
+        XCTAssertEqual(WearableWorkoutLinking.receiptRecordings(of: workout, in: data).available, [restart])
+        XCTAssertNil(WearableWorkoutLinking.explicitLink(later, to: workout))
+        let saved = try XCTUnwrap(WearableWorkoutLinking.explicitLink(restart, to: workout))
+        XCTAssertEqual(saved, restart.linkingToAPEXSession(workout.id))
+    }
+
     func testRestartedWatchShowsBothRecordingsAndCountsTheirEnergyButNotTheGap() throws {
         let start = local(day: 3, hour: 13, minute: 55), end = local(day: 3, hour: 16)
         let guided = session(date: start.apexDateKey, startedAt: start.ISO8601Format(), completedAt: end.ISO8601Format())

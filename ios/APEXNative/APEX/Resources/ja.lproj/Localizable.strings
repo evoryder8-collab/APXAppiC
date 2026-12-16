@@ -6248,6 +6248,7 @@
 "Single-Leg Romanian Deadlift · Two Dumbbells" = "シングルレッグ・ルーマニアンデッドリフト · ダンベル2個";
 "How many more clean reps? 0 = none." = "正しいフォームであと何回できましたか？ 0 = 限界";
 "Clear RIR" = "RIRをクリア";
+"RIR 0 (assumed)" = "RIR 0（自動入力）";
 "RIR set by your training preference." = "トレーニング設定に従ってRIRを入力しました。";
 "I usually train to failure" = "普段は限界まで追い込む";
 "Use 0 when I leave reps in reserve blank." = "RIRが空欄のときは0を入力する。";

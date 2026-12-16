@@ -84,7 +84,7 @@ struct TrainTogetherRoomScreen: View {
                     exercises: rows.exercises,
                     accent: APEXColor.violet,
                     lite: false,
-                    date: Date().apexDateKey,
+                    date: session.data.accountDay(),
                     warmupText: room.plan.warmupText,
                     warmupDuration: room.plan.warmupDuration,
                     room: room

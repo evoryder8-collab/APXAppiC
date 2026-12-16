@@ -159,6 +159,7 @@ struct TrainingCalendarView: View {
             }
         }
         .accessibilityIdentifier("training-calendar")
+        .onAppear { month = APEXDateMath.date(from: session.browsingDate.apexDateKey) ?? month }
     }
 
     private func shiftMonth(_ delta: Int) {
@@ -173,7 +174,7 @@ struct TrainingCalendarView: View {
         let inMonth = isInDisplayedMonth(key)
         let ramp = TrainingPlanEngine.approachRamp(for: key, events: events)
         let during = TrainingPlanEngine.eventContext(for: key, events: events)?.isDuring ?? false
-        let isToday = key == Date().apexDateKey
+        let isToday = key == session.data.accountDay()
         let meta = day.dayType.flatMap { DayTypeMeta.all[$0] }
         let style = tileStyle(
             inMonth: inMonth, meta: meta, day: day, ramp: ramp, during: during

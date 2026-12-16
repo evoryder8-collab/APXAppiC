@@ -1,4 +1,5 @@
-import { importedActivityId } from './ids.ts'
+import type { DailyLog } from './types.ts'
+import { dailyLogId, importedActivityId } from './ids.ts'
 import { SEPARATED_WATCH_RECORDINGS } from './wearableWorkoutLinking.ts'
 
 const UPSERT_CONFLICT_TARGETS: Readonly<Record<string, string>> = {
@@ -87,6 +88,15 @@ function databaseInteger(value: unknown): unknown {
       ? Number(value)
       : Number.NaN
   return Number.isFinite(numeric) ? Math.round(numeric) : value
+}
+
+/** Only the three estimates belong to an activity update, even on a cold start. */
+export function dailyActivityUpdate(
+  owner: string, date: string, existing: DailyLog | undefined,
+  { estimated_tdee, computed_pal, activity_mode }: Pick<DailyLog, 'estimated_tdee' | 'computed_pal' | 'activity_mode'>,
+) {
+  const id = existing?.user_id === owner && existing.date === date ? existing.id : dailyLogId(date, owner)
+  return { id, user_id: owner, date, estimated_tdee, computed_pal, activity_mode }
 }
 
 /**
@@ -232,6 +242,9 @@ export function enqueuePendingSyncOperation(
       next[latestMatchingIndex] = {
         ...latest,
         ...operation,
+        payload: operation.table === 'daily_logs'
+          ? { ...latest.payload, ...operation.payload }
+          : operation.payload,
         sync_group: operation.sync_group,
         addon_keys: addonKeys,
         ts: options.ts,
@@ -356,7 +369,13 @@ export function replayPendingList<T extends { id: string }>(
       const id = typeof raw.id === 'string' ? raw.id : null
       if (!id) continue
       if (operation.type === 'delete') rows.delete(id)
-      else rows.set(id, normalizeSyncRecord(table, raw) as T)
+      else if (table === 'daily_logs') {
+        const existing = rows.get(id) ?? [...rows.values()].find((row) =>
+          'date' in row && 'user_id' in row && row.date === raw.date && row.user_id === raw.user_id)
+        // Match the server's user_id,date conflict target even for older IDs.
+        if (existing && existing.id !== id) rows.delete(existing.id)
+        rows.set(id, { ...existing, ...normalizeSyncRecord(table, raw) } as T)
+      } else rows.set(id, normalizeSyncRecord(table, raw) as T)
     }
   }
   return [...rows.values()]

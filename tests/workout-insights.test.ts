@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { buildExerciseFamilies, totalRecordedWork } from '../src/lib/strengthProgress.ts'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { insightEnergyLabel } from '../src/lib/workoutInsightsCard.ts'
 import type { ImportedActivity, WorkoutLog, WorkoutSession } from '../src/lib/types.ts'
 import {
   anniversaryYearsForWorkoutRange,
@@ -165,6 +166,13 @@ test('anniversary treatment requires both selected range and real evidence tenur
   assert.equal(anniversaryYearsForWorkoutRange('2025-08-29', '2025-08-29', '2026-08-29'), 1)
   assert.equal(anniversaryYearsForWorkoutRange('2016-08-29', '2026-08-22', '2026-08-29'), null)
   assert.equal(anniversaryYearsForWorkoutRange('2026-01-01', '2025-08-29', '2026-08-29'), null)
+})
+
+test('Insights and the PNG show whole calories after adding the precise readings', () => {
+  assert.equal(insightEnergyLabel(565.8, 'en'), '566 kcal')
+  assert.equal(insightEnergyLabel(1200.5, 'de'), '1.201 kcal')
+  assert.equal(insightEnergyLabel(0, 'en'), '0 kcal')
+  assert.equal(insightEnergyLabel(null, 'en'), '—')
 })
 
 test('web and native surfaces provide range controls and rounded PNG export', () => {

@@ -13,6 +13,7 @@ import { descriptorForExercise } from '../../lib/exerciseLogging'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import {
   manualExerciseTimelineForDate,
+  manualFirstSetNumbers,
   manualSessionsForDate,
   manualWorkoutDeletionPlan,
   manualWorkoutEditorDraft,
@@ -219,19 +220,20 @@ export function ManualWorkoutLogger({
       : exercise))
   }
 
+  const firstSets = useMemo(() => manualFirstSetNumbers(exercises), [exercises])
   const watchOffers = useMemo(() => {
     const sessionID = draftReceiptID.current
     if (!open || !ownerId || !sessionID || editSessionId) return { fitting: [], others: [] }
     const draft: WorkoutSession = { id: sessionID, user_id: ownerId, date: performedDate, program_day_id: 'quick-log', is_lite: false,
       is_deload: false, is_event_recovery: false, completed: true, quality_score: 1, started_at: null, completed_at: null, notes: '' }
-    const logs: WorkoutLog[] = exercises.flatMap((exercise) => exercise.sets.map((set, index) => ({
+    const logs: WorkoutLog[] = exercises.flatMap((exercise, exerciseIndex) => exercise.sets.map((set, index) => ({
       id: `${exercise.id}:${set.id}`, user_id: ownerId, session_id: sessionID, exercise_id: null, exercise_name: exercise.canonicalName,
-      movement_id: exercise.movementId ?? null, set_no: index + 1, weight_kg: set.weightKg, reps: set.reps, rir: null,
+      movement_id: exercise.movementId ?? null, set_no: firstSets[exerciseIndex] + index, weight_kg: set.weightKg, reps: set.reps, rir: null,
       duration_seconds: set.durationSeconds ?? null, distance_meters: set.distanceMeters ?? null,
       skipped: false, override_flag: false, created_at: '',
     })))
     return wearableSuggestions(data, { session: draft, logs }, ownerId)
-  }, [data, editSessionId, exercises, open, ownerId, performedDate])
+  }, [data, editSessionId, exercises, firstSets, open, ownerId, performedDate])
   const watchKept = keptWatchRecording(watchOffers, watchChoice)
   const watchTimeZone = timeZoneFromSettings(data.settings)
   const removeWatch = (recordingId: string): void => {
@@ -362,7 +364,7 @@ export function ManualWorkoutLogger({
               <div className="mt-2 space-y-1.5">
                   {exercise.sets.map((set, setIndex) => (
                     <div key={set.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)_2rem] items-start gap-2 rounded-xl bg-white/40 p-1">
-                      <span className="pt-6 text-center font-mono text-[10px] font-black text-cyan-700">{setIndex + 1}</span>
+                      <span className="pt-6 text-center font-mono text-[10px] font-black text-cyan-700">{firstSets[exerciseIndex] + setIndex}</span>
                       <ExerciseFactFields
                         ownerID={ownerId}
                         descriptor={descriptor}

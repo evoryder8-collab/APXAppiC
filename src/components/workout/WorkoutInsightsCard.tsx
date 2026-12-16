@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import type { Accent } from '../../lib/theme'
 import { ACCENTS, accentVars } from '../../lib/theme'
-import { todayIso } from '../../lib/plan'
+import { accountDay } from '../../lib/mealTiming'
 import { workoutInsights } from '../../lib/workoutInsights'
 import { bodyweightOnDay } from '../../lib/strengthProgress'
-import { workoutInsightsCardBlob } from '../../lib/workoutInsightsCard'
+import { insightEnergyLabel, workoutInsightsCardBlob } from '../../lib/workoutInsightsCard'
 import { useStore } from '../../store/AppStore'
 import { useOrbitStore } from '../../orbit/store/OrbitStore'
 import { GlassCard } from '../ui'
@@ -43,7 +43,7 @@ function durationText(minutes: number, locale: string): string {
 }
 
 export function WorkoutInsightsCard({
-  anchorDate = todayIso(),
+  anchorDate: requestedDate,
   accent = ACCENTS.violet,
   collapsedInitially = false,
 }: {
@@ -52,6 +52,7 @@ export function WorkoutInsightsCard({
   collapsedInitially?: boolean
 }) {
   const { data, toast } = useStore()
+  const anchorDate = requestedDate ?? accountDay(data)
   const { state: { runs } } = useOrbitStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
@@ -97,7 +98,7 @@ export function WorkoutInsightsCard({
     { label: t('Workouts'), value: number.format(summary.workouts) },
     { label: t('Active days'), value: number.format(summary.activeDays) },
     { label: t('Recorded time'), value: durationText(summary.durationMinutes, language) },
-    { label: t('Active energy'), value: summary.activeEnergyKcal == null ? missing : `${number.format(summary.activeEnergyKcal)} kcal` },
+    { label: t('Active energy'), value: insightEnergyLabel(summary.activeEnergyKcal, language) },
     { label: t('Reps'), value: number.format(summary.reps) },
     { label: t('Sets / efforts'), value: number.format(summary.sets) },
     { label: t('Recorded volume'), value: summary.volumeKg == null ? missing : `${number.format(summary.volumeKg)} kg${summary.partialVolume ? '*' : ''}` },

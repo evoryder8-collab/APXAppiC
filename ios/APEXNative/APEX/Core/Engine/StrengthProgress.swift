@@ -528,22 +528,35 @@ enum StrengthProgress {
         withoutReplays(sessions.filter { $0.userID == ownerID && $0.completed })
     }
 
+    private static func replayKey(_ session: WorkoutSession) -> String {
+        let started = session.startedAt?.trimmingCharacters(in: .whitespaces) ?? ""
+        let original = WorkoutReceipt.replayReceiptID(session.notes)
+        guard session.completed, !started.isEmpty || original != nil else { return session.id.uuidString }
+        return [session.userID.uuidString, session.programDayID.uuidString, started, original?.uuidString ?? ""]
+            .joined(separator: "|")
+    }
+
+    static func workoutCopies(of session: WorkoutSession, in sessions: [WorkoutSession]) -> [WorkoutSession] {
+        let key = replayKey(session)
+        return sessions.filter { $0.userID == session.userID && $0.completed && replayKey($0) == key }
+    }
+
     /// A client that replays a finished draft saves the same performance again under a new ID.
     /// Two receipts for one programme day that started at the same instant are that one workout.
     static func withoutReplays(_ sessions: [WorkoutSession]) -> [WorkoutSession] {
         var kept: [String: WorkoutSession] = [:]
         var order: [String] = []
         for session in sessions {
-            let started = session.startedAt?.trimmingCharacters(in: .whitespaces) ?? ""
-            let key = started.isEmpty || !session.completed ? session.id.uuidString
-                : [session.userID.uuidString, session.programDayID.uuidString, started].joined(separator: "|")
+            let key = replayKey(session)
             guard let existing = kept[key] else {
                 kept[key] = session
                 order.append(key)
                 continue
             }
             // Keep the receipt that was finished first; the replay arrives later.
-            if (session.completedAt ?? "~", session.id.uuidString) < (existing.completedAt ?? "~", existing.id.uuidString) {
+            let original = WorkoutReceipt.replayReceiptID(session.notes)
+            let earlier = (session.completedAt ?? "~", session.id.uuidString) < (existing.completedAt ?? "~", existing.id.uuidString)
+            if session.id == original || (existing.id != original && earlier) {
                 kept[key] = session
             }
         }

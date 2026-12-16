@@ -32,7 +32,7 @@ struct ManualWorkoutLoggerView: View {
         self.date = date
         self.editing = editing
         self.onSaved = onSaved
-        _day = State(initialValue: min(editing?.date ?? date, Date().apexDateKey))
+        _day = State(initialValue: editing?.date ?? date)
     }
 
     private var canSave: Bool {
@@ -108,7 +108,7 @@ struct ManualWorkoutLoggerView: View {
                                     get: { ISO8601DateFormatter.apexDateOnly.date(from: day) ?? .now },
                                     set: { day = $0.apexDateKey }
                                 ),
-                                in: ...Date(),
+                                in: ...session.data.accountCalendarDate(),
                                 displayedComponents: .date
                             )
                             .font(APEXFont.body(13, weight: .semibold))
@@ -188,6 +188,7 @@ struct ManualWorkoutLoggerView: View {
         // Returning from the movement picker must not erase the in-progress draft.
         guard !didLoad else { return }
         didLoad = true
+        day = min(day, session.data.accountDay())
         guard let editing else { return }
         title = ManualWorkout.hasAutomaticTitle(editing.notes)
             ? ""

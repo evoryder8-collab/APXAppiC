@@ -576,7 +576,13 @@ enum PlayerTimeline {
     }
 
     enum DraftStore {
+        #if DEBUG
+        // The bespoke UI fixture reuses the same owner and exercise IDs on every launch.
+        private static let prefix = ProcessInfo.processInfo.arguments.contains("-apex-ui-test-bespoke-v85")
+            ? "apex.guided-workout.fixture.\(UUID())" : "apex.guided-workout.v1"
+        #else
         private static let prefix = "apex.guided-workout.v1"
+        #endif
 
         private static func key(
             userID: UUID,

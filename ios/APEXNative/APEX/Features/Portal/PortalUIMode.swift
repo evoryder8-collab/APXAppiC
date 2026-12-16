@@ -377,6 +377,19 @@ enum MorningCheckLogic {
         unit.value(fromKilograms: kilograms).formatted(.number.precision(.fractionLength(1)).locale(locale))
     }
 
+    struct WeightWrite: Codable, Sendable {
+        let id: UUID
+        let userID: UUID
+        let date: String
+        let weightKG: Double
+
+        enum CodingKeys: String, CodingKey {
+            case id, date
+            case userID = "user_id"
+            case weightKG = "weight_kg"
+        }
+    }
+
     static func applyingWeight(
         _ weightKG: Double,
         to existing: DailyLog?,

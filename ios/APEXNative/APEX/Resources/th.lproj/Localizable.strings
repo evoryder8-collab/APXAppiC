@@ -6230,6 +6230,7 @@
 "Single-Leg Romanian Deadlift · Two Dumbbells" = "โรมาเนียนเดดลิฟต์ขาเดียว · ดัมเบล 2 ข้าง";
 "How many more clean reps? 0 = none." = "ทำท่าที่ถูกต้องได้อีกกี่ครั้ง? 0 = ทำต่อไม่ได้แล้ว";
 "Clear RIR" = "ล้างค่า RIR";
+"RIR 0 (assumed)" = "RIR 0 (ค่าเริ่มต้น)";
 "RIR set by your training preference." = "ตั้งค่า RIR ตามการตั้งค่าการฝึกของคุณ";
 "I usually train to failure" = "ปกติฉันฝึกจนทำซ้ำต่อไม่ได้";
 "Use 0 when I leave reps in reserve blank." = "ใช้ 0 เมื่อฉันเว้นช่องจำนวนครั้งที่ยังเหลือไว้";

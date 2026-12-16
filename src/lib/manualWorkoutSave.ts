@@ -1,7 +1,7 @@
 import { timeZoneFromSettings, zonedClock, zonedDateTimeToIso } from './mealTiming.ts'
 import { defaultsRirToZero, descriptorForExercise, newSetRir, normalizeExerciseFacts } from './exerciseLogging.ts'
 import { scopedUuid } from './ids.ts'
-import { manualWorkoutNotes, manualWorkoutTitle, type ManualExerciseDraft } from './manualWorkout.ts'
+import { manualFirstSetNumbers, manualWorkoutNotes, manualWorkoutTitle, type ManualExerciseDraft } from './manualWorkout.ts'
 import type { OwnerBoundMutationWrite } from './ownerBoundMutation.ts'
 import type { AppData, Program, ProgramDay, WorkoutLog, WorkoutSession } from './types.ts'
 import { hasLoggedFact } from './workoutSession.ts'
@@ -16,7 +16,7 @@ export function stageManualWorkoutSave(current: AppData, input: {
 }): { data: AppData; writes: OwnerBoundMutationWrite[]; result: void } {
   const { ownerID, sessionID, date, now } = input
   if (current.profile?.user_id !== ownerID) throw new Error('Your account changed. Reopen this workout.')
-  const timeZone = timeZoneFromSettings(current.settings)
+  const timeZone = timeZoneFromSettings(current.settings?.user_id === ownerID ? current.settings : null)
   const clock = zonedClock(now, timeZone)
   if (!isWorkoutDate(date) || date > clock.date) throw new Error('Choose today or an earlier date.')
   if (!input.exercises.length) throw new Error('Add at least one exercise.')
@@ -45,6 +45,7 @@ export function stageManualWorkoutSave(current: AppData, input: {
   }
   const existingTimes = existingLogs.map((row) => Date.parse(row.created_at)).filter(Number.isFinite)
   const start = existingTimes.length ? Math.min(...existingTimes) : performed.getTime()
+  const firstSets = manualFirstSetNumbers(input.exercises)
   const logs = input.exercises.flatMap<WorkoutLog>((exercise, index) => {
     const descriptor = descriptorForExercise({ name: exercise.canonicalName, movement_id: exercise.movementId })
     if (!descriptor.supported || !exercise.sets.length) throw new Error('Complete each set or remove it before saving.')
@@ -57,12 +58,10 @@ export function stageManualWorkoutSave(current: AppData, input: {
       const savedOnRetry = existingById.get(generatedId)
       const rir = openedLog
         ? { rir: facts.rir, rir_defaulted: facts.rir === 0 && set.rirDefaulted === true }
-        : savedOnRetry
-          ? { rir: savedOnRetry.rir, rir_defaulted: savedOnRetry.rir_defaulted === true }
-          : newSetRir(entry, facts, descriptor, useDefaultRir)
+        : newSetRir(entry, facts, descriptor, savedOnRetry ? savedOnRetry.rir_defaulted === true : useDefaultRir)
       return {
         id: openedLog?.id ?? generatedId,
-        user_id: ownerID, session_id: sessionID, exercise_id: null, exercise_name: exercise.canonicalName, set_no: position + 1,
+        user_id: ownerID, session_id: sessionID, exercise_id: null, exercise_name: exercise.canonicalName, set_no: firstSets[index] + position,
         movement_id: exercise.movementId ?? descriptor.movementId, weight_kg: facts.weight, reps: facts.reps, ...rir,
         duration_seconds: facts.durationSeconds, distance_meters: facts.distanceMeters, contacts: facts.contacts,
         rounds: facts.rounds, work_seconds: facts.workSeconds, recovery_seconds: facts.recoverySeconds,

@@ -87,7 +87,7 @@ export function buildReport(
           l.weight_kg != null ? `${l.weight_kg} kg` : bodyweight ? 'bodyweight' : null,
           l.duration_seconds != null ? `${l.duration_seconds} s` : null,
           l.reps != null ? `${l.reps} reps` : null,
-          l.rir != null ? `RIR ${l.rir}` : null,
+          l.rir === 0 && l.rir_defaulted ? 'RIR 0 (assumed)' : l.rir != null ? `RIR ${l.rir}` : null,
           l.override_flag ? 'guardian override' : null,
         ].filter(Boolean)
         lines.push(`  - Set ${l.set_no}: ${bits.length > 0 ? bits.join(', ') : '\u2014'}`)

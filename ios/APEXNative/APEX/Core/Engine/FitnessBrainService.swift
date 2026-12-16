@@ -48,8 +48,8 @@ enum FitnessBrainService {
 
     // MARK: - DashboardData -> engine input
 
-    static func engineInput(from data: DashboardData, timeZone: TimeZone = .current) -> FBEngineInput? {
-        guard let storedProfile = data.weighedProfile() else { return nil }
+    static func engineInput(from data: DashboardData, timeZone: TimeZone = .current, now: Date = .now) -> FBEngineInput? {
+        guard let storedProfile = data.weighedProfile(on: data.accountDay(at: now)) else { return nil }
         let settings = data.settings?.userID == storedProfile.userID ? data.settings : nil
         let profile = RestingEnergyPolicy.applied(to: storedProfile, settings: settings)
         var fbProfile = FBProfile(
@@ -149,10 +149,11 @@ enum FitnessBrainService {
             sessions: data.workoutSessions, logs: data.workoutLogs, activities: data.importedActivities,
             exercises: data.exercises, ownerID: profile.userID, separations: WearableWorkoutLinking.separations(in: data.settings, ownerID: profile.userID))
         // An Orbit run the Watch recorded as well is one workout, as Insights and the 90-day profile read it.
-        let imports = TrainingProfile90.withoutRecordedRuns(
+        let recordings = TrainingProfile90.withoutRecordedRuns(
             visible,
             standIns: TrainingProfile90.orbitStandIns(of: data.orbitRuns, ownerID: profile.userID)
-        ).compactMap { activity -> FBImportedActivity? in
+        )
+        let imports = recordings.compactMap { activity -> FBImportedActivity? in
             guard activity.apexWorkoutSessionID == nil,
                   ExternalWorkoutImport.isAPEXMirror(
                     activity,
@@ -182,6 +183,24 @@ enum FitnessBrainService {
             trainingGoal: nutritionPlanContext?.trainingGoal,
             planWeeks: nutritionPlanContext?.planWeeks
         )
+        // One Watch mirror leaves the app's clock authoritative. Restarts can recover time outside that clock.
+        let linked = recordings.filter {
+            $0.apexWorkoutSessionID != nil && !ExternalWorkoutImport.isAPEXBundleIdentifier($0.sourceBundleIdentifier ?? "")
+        }
+        for (id, rows) in Dictionary(grouping: linked, by: \.apexWorkoutSessionID) {
+            guard let id, ownedSessionIDs.contains(id), rows.count > 1 else { continue }
+            let shares = WearableWorkoutLinking.unsharedParts(of: rows)
+            let parts = rows.filter { shares[$0.id, default: 1] > 0 && $0.durationMinutes > 0 }
+            guard parts.count > 1 else { continue }
+            var minutes = 0.0, strength = 0.0
+            for row in parts {
+                let share = shares[row.id, default: 1]
+                minutes += FitnessBrainEngine.measuredMinutes(Double(row.durationMinutes),
+                    activeKcal: row.activeEnergyKcal, weightKG: profile.weightKG) * share
+                if HealthWorkoutCatalog.kind(of: row) == "strength" { strength += Double(row.durationMinutes) * share }
+            }
+            input.restartedWatch[id.uuidString.lowercased()] = (minutes, strength)
+        }
         if let settings {
             input.avatarCalibration = settings.avatarCalibration
             for day in WearableActivityRecord.history(from: settings.addons["watch_activity_history"]) {
@@ -198,8 +217,8 @@ enum FitnessBrainService {
     static func scoredInput(
         from data: DashboardData, waterTargets: DailyWaterTargets, now: Date
     ) -> (input: FBEngineInput, history: ScoreGoalHistory, historyChanged: Bool)? {
-        guard var input = engineInput(from: data), let profile = data.profile else { return nil }
-        let today = now.apexDateKey
+        guard var input = engineInput(from: data, timeZone: data.accountTimeZone, now: now), let profile = data.profile else { return nil }
+        let today = data.accountDay(at: now)
         let settings = data.settings?.userID == profile.userID ? data.settings : nil
         var history = ScoreGoalHistory(settings: settings)
         let preferences = data.hydrationPreferences.flatMap { $0.userID == profile.userID ? $0 : nil }
@@ -549,7 +568,8 @@ struct DailyWaterTargets {
         guard let profile = data.profile else { return HydrationTargetPolicy.resolve(sex: "male", weightKG: 87) }
         let preferences = data.hydrationPreferences.flatMap { $0.userID == profile.userID ? $0 : nil }
         // A graded day brings its bodyweight; sorting every weigh-in again for each one is only needed for today's.
-        let weightKG = goals?.weightKG ?? Bodyweight.current(profile: profile, data: data, on: now.apexDateKey)
+        let today = data.accountDay(at: now)
+        let weightKG = goals?.weightKG ?? Bodyweight.current(profile: profile, data: data, on: today)
         let customML = goals.map(\.customWaterML)
             ?? (preferences?.effectiveTargetMode == .custom ? preferences?.targetML : nil)
         if let customML {
@@ -559,12 +579,13 @@ struct DailyWaterTargets {
         let record = wearable[day]
         let logs = activity[day] ?? []
         let minutes = max(record?.exerciseMinutes ?? 0, logs.reduce(0) { $0 + max(0, $1.durationMinutes ?? 0) })
-        let today = now.apexDateKey
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = data.accountTimeZone
         return HydrationTargetPolicy.resolve(sex: profile.sex, weightKG: weightKG, mode: .automatic,
             plannedExerciseMinutes: planned, recordedExerciseMinutes: minutes,
             activeCalories: EnergyEngine.resolvedActiveCalories(wearableActiveCalories: record?.activeCalories, logs: logs),
             steps: record?.steps, dateRelation: day < today ? .past : day > today ? .future : .today,
-            localHour: Calendar.current.component(.hour, from: now))
+            localHour: calendar.component(.hour, from: now))
     }
 
     /// The minutes of training the current plan sets on a day.

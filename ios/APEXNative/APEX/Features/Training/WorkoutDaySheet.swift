@@ -96,7 +96,7 @@ struct WorkoutDaySheet: View {
         }?.waterL ?? 0
     }
 
-    private var isPastOrToday: Bool { date <= Date().apexDateKey }
+    private var isPastOrToday: Bool { date <= session.data.accountDay() }
 
     private var heading: String {
         guard let date = APEXDateMath.date(from: date) else { return self.date }
@@ -215,7 +215,7 @@ struct WorkoutDaySheet: View {
                         exercises: sessionExercises,
                         accent: accent,
                         lite: lite,
-                        date: min(date, Date().apexDateKey),
+                        date: min(date, session.data.accountDay()),
                         warmupText: plan.warmup,
                         warmupDuration: plan.warmupDuration
                     )
@@ -223,7 +223,7 @@ struct WorkoutDaySheet: View {
             }
             .fullScreenCover(isPresented: $showTrackedWorkout) {
                 if let day = plan.programDay {
-                    TrackedWorkoutView(day: day, exercises: sessionExercises, accent: accent, lite: lite, date: min(date, Date().apexDateKey))
+                    TrackedWorkoutView(day: day, exercises: sessionExercises, accent: accent, lite: lite, date: min(date, session.data.accountDay()))
                 }
             }
             .trainTogetherHostFlow(

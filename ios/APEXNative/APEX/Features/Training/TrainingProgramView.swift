@@ -25,7 +25,7 @@ struct TrainingProgramView: View {
             .filter { $0.scheduledDate == nil }
     }
     private var selectedDate: String { session.browsingDate.apexDateKey }
-    private var isToday: Bool { selectedDate == Date().apexDateKey }
+    private var isToday: Bool { selectedDate == session.data.accountDay() }
     private var schedule: SimpleHomeLogic.TrainingSchedule { session.trainingSchedule(on: selectedDate) }
     private var isAlternatePhase: Bool {
         (slug == "main" || slug == "transition") && schedule.hasPrimary && schedule.primary != slug
@@ -99,6 +99,13 @@ struct TrainingProgramView: View {
 
     private var todayPlan: PlannedDay { todayPlans.first ?? PlannedDay(programDay: nil) }
 
+    private func dayTitle(_ plan: PlannedDay) -> String {
+        if plan.isRecoveryMicro { return "Recovery micro-session" }
+        if let day = plan.programDay { return day.name }
+        let calendarDay = TrainingCalendarDay.resolve(session.data, slug: slug, date: selectedDate)
+        return calendarDay.state == .rest ? "Rest day" : calendarDay.title
+    }
+
     private var dailyHeading: String {
         let day = isToday ? language.text("TODAY") : language.dateKey(selectedDate)
         guard isAlternatePhase, let active = TrainingInduction.ownedProgram(in: session.data, slug: schedule.primary) else { return day }
@@ -110,6 +117,10 @@ struct TrainingProgramView: View {
     /// day to keep an upper-body hologram and explanation.
     private var todayMuscleDayType: String {
         guard slug == "custom" ? hasUsablePrescription : schedule.hasPrescription else { return "none" }
+        if todayPlan.programDay == nil,
+           TrainingCalendarDay.resolve(session.data, slug: slug, date: selectedDate).state == .noPrescription {
+            return "none"
+        }
         if todayPlan.exercises.isEmpty { return "rest" }
         if todayPlan.isRecoveryMicro { return "mobility" }
         return todayPlan.programDay?.dayType ?? "rest"
@@ -176,11 +187,7 @@ struct TrainingProgramView: View {
                     .background(readinessTint(readiness.state).opacity(0.1), in: RoundedRectangle(cornerRadius: 15))
                     .accessibilityIdentifier("training-readiness")
                 }
-                Text(language.text(!schedule.hasPrescription
-                    ? "No workout prescribed"
-                    : plan.isRecoveryMicro
-                        ? "Recovery micro-session"
-                        : (plan.programDay?.name ?? "Rest day")))
+                Text(language.text(schedule.hasPrescription ? dayTitle(plan) : "No workout prescribed"))
                 .font(APEXFont.display(21))
                 .accessibilityIdentifier(schedule.hasPrescription ? "training-today-title" : "training-no-plan")
                 if !schedule.hasPrescription {
@@ -241,7 +248,7 @@ struct TrainingProgramView: View {
                         .font(APEXFont.mono(9, weight: .bold))
                         .tracking(1.4)
                         .foregroundStyle(APEXColor.secondaryInk)
-                    Text(language.text(plan.programDay?.name ?? "Rest day"))
+                    Text(language.text(dayTitle(plan)))
                         .font(APEXFont.display(21))
                         .fixedSize(horizontal: false, vertical: true)
                     if let day = plan.programDay {
@@ -285,7 +292,7 @@ struct TrainingProgramView: View {
     /// Writes the Markdown report for the last ninety days and offers it to the
     /// share sheet, which is how a file leaves the phone.
     private func exportReport() {
-        let today = Date().apexDateKey
+        let today = session.data.accountDay()
         let markdown = ExportReport.build(
             session.data,
             slug: slug,
@@ -410,7 +417,7 @@ struct TrainingProgramView: View {
                 if slug != "custom" && hasUsablePrescription {
                     GlassCard(radius: 26, padding: 16) {
                         TrainingCalendarView(slug: slug, accent: accent) { day in
-                            session.browsingDate = APEXDateMath.date(from: day) ?? session.browsingDate
+                            session.browsingDate = ISO8601DateFormatter.apexDateOnly.date(from: day) ?? session.browsingDate
                             selectedDay = CalendarDaySelection(date: day, programDayID: nil)
                         }
                     }
@@ -424,7 +431,7 @@ struct TrainingProgramView: View {
                 if slug == "custom", session.coachClientPolicy.canCreateCustomWorkouts {
                     MuscleMapCard(
                         dayType: todayMuscleDayType,
-                        sessionDate: Date().apexDateKey,
+                        sessionDate: session.data.accountDay(),
                         sessionDayID: todayPlan.programDay?.id,
                         exerciseNames: todayExerciseNames,
                         height: 442,
@@ -1473,7 +1480,7 @@ struct WorkoutDayView: View {
     let lite: Bool
     let isDeload: Bool
     /// Defaults to today; the calendar opens this view on any date.
-    var date: String = Date().apexDateKey
+    var date: String
     var slug: String = "main"
     @State private var showGuidedPlayer = false
     @State private var showTrackedWorkout = false
@@ -1629,7 +1636,7 @@ struct WorkoutDayView: View {
                     WorkoutSessionModeButtons(
                         preferred: session.workoutSessionMode(for: day),
                         accent: accent,
-                        trainToday: date > Date().apexDateKey
+                        trainToday: date > session.data.accountDay()
                     ) { mode in
                         session.rememberWorkoutSessionMode(mode)
                         switch mode {
@@ -1664,7 +1671,7 @@ struct WorkoutDayView: View {
                 exercises: sessionExercises,
                 accent: accent,
                 lite: lite,
-                date: min(date, Date().apexDateKey),
+                date: min(date, session.data.accountDay()),
                 warmupText: plan.warmup,
                 warmupDuration: plan.warmupDuration
             )
@@ -1675,7 +1682,7 @@ struct WorkoutDayView: View {
             accent: accent, lite: lite, date: date
         )
         .fullScreenCover(isPresented: $showTrackedWorkout) {
-            TrackedWorkoutView(day: day, exercises: sessionExercises, accent: accent, lite: lite, date: min(date, Date().apexDateKey))
+            TrackedWorkoutView(day: day, exercises: sessionExercises, accent: accent, lite: lite, date: min(date, session.data.accountDay()))
         }
         // This day's date is counted from the shared date, which a Sunday midnight would move a week on under an open workout.
         .onChange(of: showGuidedPlayer || showTrackedWorkout) { _, open in session.holdBrowsingDate(open) }
@@ -3138,8 +3145,12 @@ struct WorkoutPlayerView: View {
         return suggestedWeight(for: exercise, in: history)
     }
 
-    static func suggestedWeight(for exercise: Exercise, in logs: [WorkoutLog]) -> Double {
-        let logs = logs.filter { $0.weightKG != nil }.sorted { $0.createdAt > $1.createdAt }
+    nonisolated static func suggestedWeight(for exercise: Exercise, in logs: [WorkoutLog]) -> Double {
+        // The variants share a movement ID, but the load is per dumbbell.
+        let single = StrengthProgress.oneDumbbellBase(exercise.name) != nil
+        let logs = logs.filter {
+            !$0.skipped && $0.weightKG != nil && (StrengthProgress.oneDumbbellBase($0.exerciseName) != nil) == single
+        }.sorted { $0.createdAt > $1.createdAt }
         if let own = logs.first(where: { $0.exerciseID == exercise.id }) { return own.weightKG ?? 0 }
         // A dated plan or a room gives the exercise a new entry; the person's last weight for the movement fits.
         guard let movementID = exercise.movementID else { return 0 }

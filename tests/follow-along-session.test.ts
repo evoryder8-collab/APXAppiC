@@ -349,3 +349,23 @@ test('the mode a session opens on is the one chosen last time', () => {
     Object.defineProperty(globalThis, 'localStorage', { value: original, configurable: true })
   }
 })
+
+test('saving the same guided draft again reuses its receipt and set IDs', async () => {
+  const { guidedSessionId } = await import('../src/lib/workoutSession.ts')
+  const save = (startedAt: string, userId = 'owner', programDayId = 'day') => buildSessionRecords({
+    sessionId: guidedSessionId(userId, programDayId, startedAt), startedAt, userId, programDayId,
+    date: '2026-08-19', isLite: false, isDeload: false, isEventRecovery: false, qualityScore: 1,
+    completedAt: '2026-08-19T10:00:00Z', exercises: [{
+      name: 'Bench Press', exerciseId: 'bench', plannedSets: 2, skipped: false, override: false,
+      sets: Array(2).fill({ weight: 60, reps: 8, rir: 1 }),
+    }],
+  })
+  const start = '2026-08-19T09:00:00Z'
+  const first = save(start)
+  assert.deepEqual(save(start), first)
+  assert.notEqual(first.logs[0].id, first.logs[1].id)
+  for (const other of [save(start, 'other'), save(start, 'owner', 'other'), save('2026-08-19T09:01:00Z')]) {
+    assert.notEqual(other.session.id, first.session.id)
+    assert.notEqual(other.logs[0].id, first.logs[0].id)
+  }
+})

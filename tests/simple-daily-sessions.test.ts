@@ -5,6 +5,7 @@ import { buildSeedData } from '../src/data/seed.ts'
 import { programDaysForDate } from '../src/lib/plan.ts'
 import { dailyGuidedSessions, guidedPlayerDraftKey, guidedPlayerDraftMatches, guidedPlayerDraftSaved } from '../src/lib/dailyGuidedSessions.ts'
 import * as dailySessionModel from '../src/lib/dailyGuidedSessions.ts'
+import { guidedSessionId } from '../src/lib/workoutSession.ts'
 import type { WorkoutSession } from '../src/lib/types.ts'
 
 const owner = '10000000-0000-4000-8000-000000000085'
@@ -119,6 +120,8 @@ test('a draft whose workout is already saved is not restored, so finishing it ca
   assert.equal(guidedPlayerDraftSaved(draft, []), false)
   // The server returns the saved start in its own format; it is still the same instant.
   assert.equal(guidedPlayerDraftSaved(draft, [receipt(programDayId, { started_at: `${date}T07:00:00+00:00` })]), true)
+  const id = guidedSessionId(owner, programDayId, draft.startedAt)
+  assert.equal(guidedPlayerDraftSaved(draft, [receipt(programDayId, { id, started_at: null })]), true)
   for (const other of [receipt(programDayId, { user_id: 'another-owner' }), receipt(programDayId, { completed: false }),
     receipt(plans[1].programDay!.id), receipt(programDayId, { started_at: `${date}T08:00:00Z` }), receipt(programDayId, { started_at: null })]) {
     assert.equal(guidedPlayerDraftSaved(draft, [other]), false)

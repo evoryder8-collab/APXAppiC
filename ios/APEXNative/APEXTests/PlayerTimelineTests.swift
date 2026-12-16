@@ -28,6 +28,20 @@ final class PlayerTimelineTests: XCTestCase {
         )
     }
 
+    func testTwoDumbbellEntryDoesNotStartFromOneDumbbellHistory() {
+        var two = exercise("Single-Leg Romanian Deadlift · Two Dumbbells", perSide: true)
+        two.movementID = "single_leg_romanian_deadlift"
+        let oneDumbbellSet = WorkoutLog(
+            id: UUID(), userID: two.userID, sessionID: UUID(), exerciseID: nil,
+            exerciseName: "Single-Leg Romanian Deadlift · One Dumbbell", setNumber: 1, weightKG: 20, reps: 10, rir: nil,
+            movementID: "single_leg_romanian_deadlift", skipped: false, overrideFlag: false, createdAt: "2026-12-10T07:00:00Z"
+        )
+        XCTAssertEqual(
+            WorkoutPlayerView.suggestedWeight(for: two, in: [oneDumbbellSet]), 0,
+            "the one-dumbbell history must not seed the two-dumbbell variant"
+        )
+    }
+
     func testLungesSwapLegsEveryRepWhileSplitSquatsKeepOneLegAtATime() {
         // Two dumbbells in the hands or a bar in the front rack go with the body, so the legs can swap without putting anything down.
         for name in ["Reverse Lunge", "Forward Lunge", "Walking Lunge", "Reverse Lunge (backpack)", "Supported Reverse Lunge",
