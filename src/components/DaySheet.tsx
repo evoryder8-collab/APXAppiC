@@ -7,7 +7,8 @@ import type { Accent } from '../lib/theme'
 import { ACCENTS } from '../lib/theme'
 import type { AppData, ProgramSlug, SessionMode, WorkoutSession } from '../lib/types'
 import { preferredSessionMode, rememberSessionMode } from '../lib/sessionShape'
-import { planForDate, programDaysForDate, todayIso } from '../lib/plan'
+import { planForDate, programDaysForDate } from '../lib/plan'
+import { accountDay } from '../lib/mealTiming'
 import { recommendLoad } from '../lib/progression'
 import { useStore } from '../store/AppStore'
 import { AccentChip, Sheet, Stepper } from './ui'
@@ -101,7 +102,7 @@ export function DaySheet({ open, onClose, dateIso, slug, accent, initialLite = f
     : []
 
   const d = new Date(dateIso + 'T12:00:00')
-  const isPastOrToday = dateIso <= todayIso()
+  const isPastOrToday = dateIso <= accountDay(data)
 
   return (
     <>

@@ -237,7 +237,7 @@ async function fetchAllOwnedFoodRows(
 }
 
 export function FoodStoreProvider({ children }: { children: ReactNode }) {
-  const { data, upsert, setSettings, setScoringFoodWater, toast } = useStore()
+  const { data, dailyLogsReady, upsert, setSettings, setScoringFoodWater, toast } = useStore()
   const userId = data.profile?.user_id ?? null
   const userIdRef = useRef(userId)
   userIdRef.current = userId
@@ -413,7 +413,8 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
    * what turns the open day into a final verdict when local midnight passes.
    */
   useEffect(() => {
-    if (!ready || !userId || !data.settings) return
+    // Deriving settings from a stale cache invalidates the still-running initial read.
+    if (!dailyLogsReady || !ready || !userId || !data.settings) return
     const settings = data.settings
     const refreshRhythm = (): void => {
       if (!foodMutationBelongsToActiveUser(userId, userIdRef.current)) return
@@ -467,6 +468,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     const timer = window.setInterval(refreshRhythm, 60_000)
     return () => window.clearInterval(timer)
   }, [
+    dailyLogsReady,
     data.profile?.baseline_date,
     data.settings,
     meals,

@@ -79,7 +79,8 @@ enum WorkoutInsights {
             activity.distanceKM ?? standIns[activity.id]?.metrics["distance_m"]?.numberValue.map { $0 / 1_000 }
         }
         var durationMinutes = totals.durationMinutes
-        let recordingsByStart = external.compactMap { row -> DateInterval? in
+        // A recording credited to yesterday can still cover the first workout after midnight.
+        let recordingsByStart = allExternal.compactMap { row -> DateInterval? in
             guard row.durationMinutes > 0, let start = ExternalWorkoutImport.parseTimestamp(row.startedAt),
                   let end = ExternalWorkoutImport.parseTimestamp(row.endedAt), end > start else { return nil }
             return DateInterval(start: start, end: end)

@@ -62,6 +62,7 @@ final class NudgeCenter {
 
     static let shared = NudgeCenter()
 
+    private var reminderCalendar = Calendar(identifier: .gregorian)
     private(set) var pending: [DailyNudges.Nudge] = []
     private var activeOwnerID: UUID?
     private var schedulingGeneration: UInt64 = 0
@@ -194,9 +195,10 @@ final class NudgeCenter {
     }
 
     /// Show the day's reminders and re-register the evening one.
-    func refresh(_ nudges: [DailyNudges.Nudge], now: Date = .now) async {
+    func refresh(_ nudges: [DailyNudges.Nudge], now: Date = .now, timeZone: TimeZone = .current) async {
         /* Set without suspending, so what the bell shows is always the
            newest answer even if the scheduling below is overtaken. */
+        reminderCalendar.timeZone = timeZone
         pending = nudges
 
         guard let ownerID = activeOwnerID else { return }
@@ -233,7 +235,8 @@ final class NudgeCenter {
 
         for nudge in nudges {
             // Registered for the nudge's own evening, and not at all once it has passed.
-            guard let components = DailyNudges.eveningTrigger(for: nudge.date, now: now) else { continue }
+            guard var components = DailyNudges.eveningTrigger(for: nudge.date, now: now, calendar: reminderCalendar) else { continue }
+            components.timeZone = reminderCalendar.timeZone
             let content = UNMutableNotificationContent()
             /* Composed here rather than stored on the nudge, so the reminder
                arrives in the language the app is set to. */

@@ -460,7 +460,6 @@ public enum FitnessBrainEngine {
         }
         // Each day's longest single record, vigorous minutes doubled, so a workout the Watch also recorded counts once.
         var dayMinutes: [String: Double] = [:]
-        var restartStrengthMinutes: [String: Double] = [:]
         func record(_ date: String, _ minutes: Double, vigorous: Bool) {
             guard minutes > 0 else { return }
             dayMinutes[date] = max(dayMinutes[date] ?? 0, minutes * (vigorous ? 2 : 1))
@@ -471,9 +470,12 @@ public enum FitnessBrainEngine {
                 && (dayTypeByID[s.programDayID]?.activityDomain == .cardio
                     || logs.contains { $0.types(current: true).contains(.cardio)
                         || ($0.hasPerformedWork && isConditioningFocusT25($0.exerciseName)) }))
-            if let restart = input.restartedWatch[s.id] {
-                record(s.date, restart.minutes, vigorous: false)
-                restartStrengthMinutes[s.date, default: 0] += restart.strengthMinutes
+            if let watch = input.linkedWatch[s.id] {
+                record(s.date, watch.minutes, vigorous: false)
+                let a = day(s.date)
+                a.importStrengthMin += watch.byKind[.strength, default: 0]
+                a.importEnduranceMin += watch.byKind[.endurance, default: 0]
+                a.importMobilityMin += watch.byKind[.mobility, default: 0]
             }
         }
         for imp in input.importedActivities {
@@ -818,7 +820,7 @@ public enum FitnessBrainEngine {
                 habitDays.append(HabitDay(
                     minutes: minutes,
                     active: a?.types.isEmpty == false || minutes >= 10 || (input.watchActivityByDay[date]?.steps ?? 0) >= 7_500,
-                    strength: strengthDay || (a?.importStrengthMin ?? 0) + (restartStrengthMinutes[date] ?? 0) >= 10,
+                    strength: strengthDay || (a?.importStrengthMin ?? 0) >= 10,
                     fuelled: fuelled,
                     rested: rested))
                 let habit = weeklyHabit(habitDays.suffix(7))

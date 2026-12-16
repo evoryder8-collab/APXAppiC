@@ -58,6 +58,17 @@ final class TrainTogetherTests: XCTestCase {
         XCTAssertEqual(guest([120]).restSeconds(after: 1), 180)
     }
 
+    func testMalformedOptionalRestScheduleKeepsTheRoomReadable() throws {
+        let plan = TrainTogether.Plan(name: "Room", warmupText: "", warmupDuration: 0,
+                                      exercises: [TrainTogether.PlanExercise(exercise("Goblet Squat", sets: 2))])
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(plan)) as? [String: Any])
+        for malformed in ["60", ["60"], ["seconds": 60], true, [1.5]] as [Any] {
+            json["rest_schedule"] = malformed
+            let decoded = try JSONDecoder().decode(TrainTogether.Plan.self, from: JSONSerialization.data(withJSONObject: json))
+            XCTAssertEqual(decoded, plan)
+        }
+    }
+
     func testLobbyWaitsForTheHostAndStartOpensTheWarmUp() {
         let lobby = TrainTogether.State.lobby(at: t0)
         XCTAssertEqual(timeline.now(lobby, at: t0.addingTimeInterval(3_600)).phase, .lobby)

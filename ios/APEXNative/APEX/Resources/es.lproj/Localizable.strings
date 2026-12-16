@@ -6262,3 +6262,5 @@
 "Enter the weight selected on the machine." = "Introduce el peso seleccionado en la máquina.";
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Introduce 0 si solo usas tu cuerpo o indica el peso añadido. Usa un valor negativo para la asistencia.";
 "Enter the weight of one dumbbell. Use 0 without it." = "Introduce el peso de una mancuerna. Si no usas ninguna, pon 0.";
+
+"Ask everyone to update FITR MAX before joining so rest timers match." = "Pide a todos que actualicen FITR MAX antes de unirse para que coincidan los tiempos de descanso.";

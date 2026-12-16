@@ -496,6 +496,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const inFlightOperationId = useRef<string | null>(null)
   const mutationRevision = useRef(0)
   const fetchGeneration = useRef(0)
+  const activeRead = useRef<number | null>(null)
   const accessFetchGeneration = useRef(0)
   const coachContextFetchGeneration = useRef(0)
   const hydratedPrivateOwnerRef = useRef<string | null>(isLocalMode ? LOCAL_USER : null)
@@ -822,18 +823,23 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       mutationRevision.current += 1
       const cur = dataRef.current
       const list = cur[table] as unknown as T[]
-      const nextList = dedupeUpsertRows(
-        table,
-        [...list, ...normalizedRows] as Array<T & Record<string, unknown>>,
-      ) as T[]
+      const payload = normalizedRows as Array<T & Record<string, unknown>>
+      const nextList = table === 'daily_logs'
+        ? replayPendingList(table, cur.daily_logs, [{ table, type: 'upsert', payload }]).map(normalizeDailyLog)
+        : dedupeUpsertRows(table, [...list, ...normalizedRows] as Array<T & Record<string, unknown>>)
       persist({ ...cur, [table]: nextList })
-      for (let i = 0; i < normalizedRows.length; i += 400) {
-        enqueue({
-          table,
-          type: 'upsert',
-          payload: normalizedRows.slice(i, i + 400) as unknown as Array<Record<string, unknown>>,
-          sync_group: options?.syncGroup,
-        })
+      // PostgREST batches use one column list. Mixing food-only and water-only
+      // patches would fill absent columns with nulls on the other days.
+      const groups = new Map<string, typeof payload>()
+      for (const row of payload) {
+        const key = table === 'daily_logs' ? Object.keys(row).sort().join(',') : ''
+        if (!groups.has(key)) groups.set(key, [])
+        groups.get(key)!.push(row)
+      }
+      for (const group of groups.values()) {
+        for (let i = 0; i < group.length; i += 400) {
+          enqueue({ table, type: 'upsert', payload: group.slice(i, i + 400), sync_group: options?.syncGroup })
+        }
       }
     },
     [persist, enqueue],
@@ -1140,6 +1146,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (!sb || scopeRef.current !== sessionUserId) return
     const accountPersona = personaFromUserMetadata(session.user.user_metadata)
     const generation = ++fetchGeneration.current
+    activeRead.current = generation
     const coachGeneration = ++coachContextFetchGeneration.current
     const revision = mutationRevision.current
     const pendingBefore = loadQueue(sessionUserId)
@@ -1285,6 +1292,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setServerOwner(sessionUserId)
     } catch {
       toast('Could not reach Supabase, running from local cache')
+    } finally {
+      if (activeRead.current === generation) activeRead.current = null
     }
   }, [session, persist, enqueue, toast])
 
@@ -1314,7 +1323,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [appAccess, clearPrivateState, hydratePrivateState, session])
 
   useEffect(() => {
-    if (session && accountAccessHasAppAccess(appAccess)) void fetchAll()
+    // Revalidating cached access can finish while the initial download is still in flight.
+    // Reuse that read. Sign-in changes and revocations invalidate its generation.
+    if (session && accountAccessHasAppAccess(appAccess) && activeRead.current !== fetchGeneration.current) void fetchAll()
   }, [appAccess, session, fetchAll, hydrationRetry])
 
   useEffect(() => {
@@ -1362,7 +1373,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   /* ---------- activity automation shared by every route ---------- */
   useEffect(() => {
     const profile = data.profile
-    if (!profile) return
+    if (!profile || !dailyLogsReady) return
     const date = zonedClock(new Date(), timeZoneFromSettings(data.settings)).date
     const context = eventContextFor(
       date,
@@ -1381,7 +1392,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         upsert('activity_logs', activityLogFromBlock(block, profile, date, catalog))
       }
     }
-  }, [data.activity_logs, data.activity_types, data.events, data.profile, data.settings, upsert])
+  }, [dailyLogsReady, data.activity_logs, data.activity_types, data.events, data.profile, data.settings, upsert])
 
   useEffect(() => {
     const profile = data.profile

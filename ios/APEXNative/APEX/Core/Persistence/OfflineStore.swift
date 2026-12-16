@@ -16,9 +16,17 @@ enum PersistedSyncFailureCategory: Equatable, Sendable {
     case rejected
 }
 
-/// Only connectivity and service-availability failures belong in the retry
-/// outbox. Bad input and denied writes will never heal by replaying them.
 enum SyncFailurePolicy {
+    private static func serviceUnavailable(_ code: String) -> Bool {
+        code.hasPrefix("08") || code.hasPrefix("53") || code.hasPrefix("PGRST00")
+            || ["57P01", "57P02", "57P03"].contains(code)
+    }
+
+    static func canRetryIndependently(_ error: Error) -> Bool {
+        guard let code = (error as? PostgrestError)?.code?.uppercased(), !code.isEmpty else { return false }
+        return !serviceUnavailable(code)
+    }
+
     static func classify(
         statusCode: Int?,
         databaseCode: String?,
@@ -55,11 +63,7 @@ enum SyncFailurePolicy {
                 // A sign-in refreshed a moment ago rules the expired session out: the write itself is refused.
                 return signInIsFresh ? .permanent : .authenticationRequired
             }
-            if databaseCode.hasPrefix("08")
-                || databaseCode.hasPrefix("53")
-                || ["57P01", "57P02", "57P03"].contains(databaseCode) {
-                return .transient
-            }
+            if serviceUnavailable(databaseCode) { return .transient }
             if databaseCode == "PT409" || databaseCode.hasPrefix("22")
                 || databaseCode.hasPrefix("23")
                 || databaseCode.hasPrefix("42")
@@ -141,6 +145,8 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
     let onConflict: String?
     let rpcFunction: String?
     let createdAt: Date
+    // ISO dates persist only seconds. A monotonic tie-breaker keeps back-to-back writes in order.
+    var creationOrder: UInt64? = DispatchTime.now().uptimeNanoseconds
     /// Added only where the server has no such row. For values the app made up (the planned sets of a
     /// receipt that looks empty): the real set may be on the server and unknown to this phone.
     var insertOnly: Bool? = nil
@@ -377,8 +383,15 @@ private extension OfflineOperation {
             recordID: recordID,
             onConflict: onConflict,
             rpcFunction: rpcFunction,
-            createdAt: createdAt
+            createdAt: createdAt,
+            creationOrder: creationOrder,
+            insertOnly: insertOnly
         )
+    }
+
+    func precedes(_ other: OfflineOperation) -> Bool {
+        if createdAt != other.createdAt { return createdAt < other.createdAt }
+        return (creationOrder ?? 0) < (other.creationOrder ?? 0)
     }
 }
 
@@ -386,7 +399,8 @@ private extension OfflineOperation {
 /// per account. A new request schedules one more pass, never a polling loop.
 struct OfflineQueueDrainGate {
     private var active: Set<UUID> = []
-    private var requested: Set<UUID> = []
+    private(set) var requested: Set<UUID> = []
+    private var waiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
 
     mutating func begin(for ownerID: UUID) -> Bool {
         guard active.insert(ownerID).inserted else {
@@ -396,15 +410,93 @@ struct OfflineQueueDrainGate {
         return true
     }
 
+    mutating func waitForDrain(for ownerID: UUID, _ waiter: CheckedContinuation<Void, Never>) {
+        waiters[ownerID, default: []].append(waiter)
+    }
+
     mutating func nextPass(for ownerID: UUID) -> Bool {
         if requested.remove(ownerID) != nil { return true }
         active.remove(ownerID)
+        waiters.removeValue(forKey: ownerID)?.forEach { $0.resume() }
         return false
     }
 }
 
-/// Replays an outbox in order. A permanent poison entry is quarantined and the
-/// drain continues; a transient outage pauses the queue without losing work.
+/// The queue is already account-scoped. Match both the row id (including deletes) and the
+/// server's unique key, since two offline edits of the same day can have different ids.
+private struct ReplayScope {
+    var writes: Set<String> = []
+    var parents: Set<String> = []
+
+    init(_ operation: OfflineOperation) {
+        let body = operation.payload.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        var table = operation.table
+        var row = body
+        switch operation.rpcFunction {
+        case "log_structured_meal":
+            table = "logged_meals"
+            row = body["p_meal"] as? [String: Any] ?? [:]
+            if let id = row["replace_meal_id"] as? String { writes.insert("logged_meals:\(id.lowercased())") }
+            if let id = row["source_planned_meal_id"] as? String, let date = row["local_date"] as? String {
+                writes.insert("meal_logs:\(date):\(id.lowercased())")
+            }
+        case "delete_structured_meal_checked", "delete_structured_meal":
+            table = "logged_meals"
+            row["id"] = body["p_meal_id"]
+        case "save_meal_preset":
+            table = "meal_presets"
+            row = body["p_preset"] as? [String: Any] ?? [:]
+        case "delete_meal_preset":
+            table = "meal_presets"
+            row["id"] = body["p_preset_id"]
+        case let function?:
+            let key = (body["p_client_idempotency_key"] ?? body["p_observed_on"]) as? String
+            writes.insert("\(function):\(key ?? "*")")
+            return
+        case nil: break
+        }
+        if let id = operation.recordID?.uuidString ?? row["id"] as? String {
+            writes.insert("\(table):\(id.lowercased())")
+        }
+        let conflict = operation.onConflict ?? (table == "daily_logs" || table == "rpg_snapshots" ? "user_id,date" : "")
+        if !conflict.isEmpty {
+            let columns = conflict.split(separator: ",").filter { $0 != "user_id" }
+            let values = columns.compactMap { row[String($0)] as? String }
+            if values.count == columns.count {
+                writes.insert("\(table):" + values.joined(separator: ":").lowercased())
+            }
+        }
+        if writes.isEmpty { writes.insert("\(table):*") }
+        if table == "workout_sessions", let payload = operation.payload,
+           let session = try? JSONDecoder().decode(WorkoutSession.self, from: payload) {
+            for suffix in ["", ":focus-t25"] {
+                let id = WorkoutReceipt.generatedActivityID(for: session, suffix: suffix)
+                writes.insert("activity_logs:\(id.uuidString.lowercased())")
+            }
+        }
+        for (column, parent) in [
+            ("program_id", "programs"), ("program_day_id", "program_days"), ("exercise_id", "exercises"),
+            ("session_id", "workout_sessions"), ("apex_workout_session_id", "workout_sessions"),
+            ("source_preset_id", "meal_presets"), ("supplement_id", "supplements"),
+            ("source_planned_meal_id", "meals"), ("preset_id", "meal_presets"), ("food_id", "foods"),
+            ("meal_id", table == "logged_food_entries" ? "logged_meals" : "meals"),
+            ("reference_photo_id", "progress_photos"),
+            ("induction_id", "orbit_inductions"), ("campaign_id", "orbit_campaigns"),
+            ("route_id", "orbit_routes"), ("campaign_session_id", "orbit_campaign_sessions"),
+            ("shoe_id", "orbit_shoes"), ("completion_run_id", "orbit_runs"), ("run_id", "orbit_runs")
+        ] {
+            if let id = row[column] as? String { parents.insert("\(parent):\(id.lowercased())") }
+        }
+    }
+
+    func conflicts(with blocked: Set<String>) -> Bool {
+        writes.union(parents).contains { key in
+            let table = key.prefix { $0 != ":" }
+            return blocked.contains(key) || blocked.contains("\(table):*")
+        }
+    }
+}
+
 enum OfflineQueueDrainer {
     static func drain(
         _ operations: [OfflineOperation],
@@ -417,88 +509,51 @@ enum OfflineQueueDrainer {
     ) async -> OfflineQueueDrainReport {
         var succeeded = 0
         var quarantined = 0
-
-        for operation in operations {
-            do {
-                try await replay(operation)
-                try await remove(operation)
-                succeeded += 1
-            } catch {
-                let disposition = classify(error)
-
-                if disposition == .authenticationRequired {
-                    /* An expired access token says nothing about the validity
-                       of the queued write. Refresh once and replay the same
-                       idempotent operation; never move account data into the
-                       poison queue merely because its bearer token expired. */
-                    do {
-                        try await refreshAuthentication()
-                    } catch {
-                        return OfflineQueueDrainReport(
-                            succeeded: succeeded,
-                            quarantined: quarantined,
-                            paused: true
-                        )
-                    }
-
-                    do {
-                        try await replay(operation)
-                        try await remove(operation)
-                        succeeded += 1
-                        continue
-                    } catch {
-                        // Read again knowing the sign-in is fresh: a refusal that is not about the token
-                        // is set aside, so the rows behind it are not held for good.
-                        guard (classifyUnderFreshSignIn?(error) ?? classify(error)) == .permanent else {
-                            return OfflineQueueDrainReport(
-                                succeeded: succeeded,
-                                quarantined: quarantined,
-                                paused: true
-                            )
-                        }
-
-                        do {
-                            try await quarantine(operation, error.localizedDescription)
-                            quarantined += 1
-                            continue
-                        } catch {
-                            return OfflineQueueDrainReport(
-                                succeeded: succeeded,
-                                quarantined: quarantined,
-                                paused: true
-                            )
-                        }
-                    }
-                }
-
-                guard disposition == .permanent else {
-                    return OfflineQueueDrainReport(
-                        succeeded: succeeded,
-                        quarantined: quarantined,
-                        paused: true
-                    )
-                }
-
-                do {
-                    try await quarantine(operation, error.localizedDescription)
-                    quarantined += 1
-                } catch {
-                    // If the local quarantine cannot be durably recorded, keep
-                    // the original operation and stop rather than lose it.
-                    return OfflineQueueDrainReport(
-                        succeeded: succeeded,
-                        quarantined: quarantined,
-                        paused: true
-                    )
-                }
-            }
+        var blocked: Set<String> = []
+        var pendingChildren: Set<String> = []
+        func paused() -> OfflineQueueDrainReport {
+            OfflineQueueDrainReport(succeeded: succeeded, quarantined: quarantined, paused: true)
         }
 
-        return OfflineQueueDrainReport(
-            succeeded: succeeded,
-            quarantined: quarantined,
-            paused: false
-        )
+        for operation in operations {
+            if !blocked.isEmpty {
+                let scope = ReplayScope(operation)
+                if scope.conflicts(with: blocked)
+                    || (operation.kind == .delete && !scope.writes.isDisjoint(with: pendingChildren)) {
+                    blocked.formUnion(scope.writes)
+                    pendingChildren.formUnion(scope.parents)
+                    continue
+                }
+            }
+            var refreshed = false
+            while true {
+                do {
+                    try await replay(operation)
+                } catch {
+                    let disposition = refreshed ? (classifyUnderFreshSignIn?(error) ?? classify(error)) : classify(error)
+                    switch disposition {
+                    case .authenticationRequired:
+                        guard !refreshed else { return paused() }
+                        do { try await refreshAuthentication() } catch { return paused() }
+                        refreshed = true
+                        continue
+                    case .permanent:
+                        do { try await quarantine(operation, error.localizedDescription) } catch { return paused() }
+                        quarantined += 1
+                    case .transient:
+                        guard SyncFailurePolicy.canRetryIndependently(error) else { return paused() }
+                        let scope = ReplayScope(operation)
+                        blocked.formUnion(scope.writes)
+                        pendingChildren.formUnion(scope.parents)
+                    }
+                    break
+                }
+                do { try await remove(operation) } catch { return paused() }
+                succeeded += 1
+                break
+            }
+        }
+        return OfflineQueueDrainReport(succeeded: succeeded, quarantined: quarantined, paused: !blocked.isEmpty)
     }
 }
 
@@ -706,7 +761,7 @@ actor OfflineStore {
                 requeuedOperationIDs.insert(operation.id)
                 if pendingIDs.insert(operation.id).inserted {
                     let insertionIndex = pending.firstIndex {
-                        $0.createdAt >= operation.createdAt
+                        operation.precedes($0)
                     } ?? pending.endIndex
                     pending.insert(operation, at: insertionIndex)
                 }
@@ -744,10 +799,8 @@ actor OfflineStore {
 
         var pending = try pendingOperations(for: userID)
         var pendingIDs = Set(pending.map(\.id))
-        // Persisted dates have second precision. Preserve the file order of tied retries
-        // and put older, previously blocked writes ahead of corrections already waiting.
-        for failure in selected.reversed() where pendingIDs.insert(failure.operation.id).inserted {
-            let index = pending.firstIndex { $0.createdAt >= failure.operation.createdAt } ?? pending.endIndex
+        for failure in selected where pendingIDs.insert(failure.operation.id).inserted {
+            let index = pending.firstIndex { failure.operation.precedes($0) } ?? pending.endIndex
             pending.insert(failure.operation, at: index)
         }
         try saveOperations(pending, for: userID)
@@ -837,31 +890,202 @@ actor OfflineStore {
     }
 }
 
+extension OfflineStore {
+    // A rejection can move from pending to failed while the dashboard is loading.
+    func dashboardOutbox(for ownerID: UUID) -> (pending: [OfflineOperation]?, failed: [FailedOfflineOperation]?) {
+        (try? pendingOperations(for: ownerID), try? failedOperations(for: ownerID))
+    }
+}
+
+/// The pending lists alone miss saves that both start and finish while the server is answering.
+struct DashboardRefreshWrites {
+    let owner: UUID
+    var staged: [OfflineOperation] = []
+
+    func overlay(atStart: [OfflineOperation], now: [OfflineOperation], failed: [FailedOfflineOperation]) -> [OfflineOperation] {
+        let waiting = Set(now.map(\.id))
+        let newIDs = Set(staged.map(\.id))
+        let rejected = Set(failed.map(\.id)).subtracting(waiting)
+        // Keep the queue's order for retries. Changes staged during this read always follow older edits.
+        let sent = atStart.filter { !waiting.contains($0.id) && !newIDs.contains($0.id) }
+        return (sent + now.filter { !newIDs.contains($0.id) } + staged).filter { !rejected.contains($0.id) }
+    }
+}
+
+/// A partial upsert. A drink and an activity estimate must never send each other's columns.
+struct DailyLogWrite: Codable, Sendable {
+    enum Fields { case water, activity }
+    let id: UUID
+    let userID: UUID
+    let date: String
+    let waterL: Double?
+    let estimatedTDEE: Int?
+    let computedPAL: Double?
+    let activityMode: String?
+    let weightKG: Double? // Also reads existing weigh-in writes during refresh.
+
+    init(_ row: DailyLog, fields: Fields) {
+        id = row.id
+        userID = row.userID
+        date = row.date
+        waterL = fields == .water ? row.waterL : nil
+        estimatedTDEE = fields == .activity ? row.estimatedTDEE : nil
+        computedPAL = fields == .activity ? row.computedPAL : nil
+        activityMode = fields == .activity ? row.activityMode : nil
+        weightKG = nil
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, date
+        case userID = "user_id"
+        case waterL = "water_l"
+        case estimatedTDEE = "estimated_tdee"
+        case computedPAL = "computed_pal"
+        case activityMode = "activity_mode"
+        case weightKG = "weight_kg"
+    }
+}
+
+private struct QueuedMealReference: Decodable {
+    struct Meal: Decodable {
+        let id: UUID
+        let replace_meal_id: UUID?
+        let expected_meal_version: String?
+    }
+    let p_meal: Meal
+}
+
 extension DashboardData {
     mutating func applyQueuedNutrition(_ writes: [OfflineOperation], ownerID: UUID, phone: DashboardData) {
-        let decoder = JSONDecoder()
+        let decoder = JSONDecoder.apex
+        var mealDays = Set<String>()
+        var conflictingMeals = Set<UUID>()
         for write in writes {
-            guard let payload = write.payload else { continue }
-            if write.table == "daily_logs", write.kind == .upsert,
-               let weight = try? decoder.decode(MorningCheckLogic.WeightWrite.self, from: payload),
-               weight.userID == ownerID,
-               let held = phone.dailyLogs.first(where: { $0.userID == ownerID && $0.date == weight.date }) {
-                if let index = dailyLogs.firstIndex(where: { $0.userID == ownerID && $0.date == weight.date }) {
-                    dailyLogs[index].weightKG = held.weightKG
-                } else {
-                    dailyLogs.append(held)
+            if write.kind == .delete, let id = write.recordID {
+                switch write.table {
+                case "hydration_events": hydrationEvents?.removeAll { $0.userID == ownerID && $0.id == id }
+                case "hydration_presets": hydrationPresets?.removeAll { $0.userID == ownerID && $0.id == id }
+                case "meal_logs": mealLogs.removeAll { $0.userID == ownerID && $0.id == id }
+                default: break
                 }
-            } else if write.rpcFunction == "delete_structured_meal_checked",
-                      let params = try? decoder.decode([String: String].self, from: payload),
+                continue
+            }
+            guard let payload = write.payload else { continue }
+            switch write.rpcFunction ?? write.table {
+            case "daily_logs":
+                guard let patch = try? decoder.decode(DailyLogWrite.self, from: payload),
+                      patch.userID == ownerID else { continue }
+                let index = dailyLogs.firstIndex { $0.userID == ownerID && $0.date == patch.date } ?? dailyLogs.endIndex
+                if index == dailyLogs.endIndex {
+                    let held = phone.dailyLogs.first { $0.userID == ownerID && $0.date == patch.date }
+                    dailyLogs.append(held ?? DailyLog(id: patch.id, userID: ownerID, date: patch.date,
+                                                      waterL: 0, activityMode: "quick"))
+                }
+                if let water = patch.waterL { dailyLogs[index].waterL = water }
+                if let weight = patch.weightKG { dailyLogs[index].weightKG = weight }
+                if let tdee = patch.estimatedTDEE { dailyLogs[index].estimatedTDEE = tdee }
+                if let pal = patch.computedPAL { dailyLogs[index].computedPAL = pal }
+                if let mode = patch.activityMode { dailyLogs[index].activityMode = mode }
+            case "profile":
+                guard var row = try? decoder.decode(Profile.self, from: payload), row.userID == ownerID else { continue }
+                // Membership and avatar requirements come from the current server response.
+                if let profile, profile.userID == ownerID {
+                    row.customBMR = profile.customBMR
+                    row.foundingMember = profile.foundingMember
+                    row.betaCodeRedeemed = profile.betaCodeRedeemed
+                    row.trialStartedAt = profile.trialStartedAt
+                    row.subscriptionTier = profile.subscriptionTier
+                    row.subscriptionExpiresAt = profile.subscriptionExpiresAt
+                    row.avatarStartingPointsRequired = profile.avatarStartingPointsRequired
+                    row.avatarStartingPoints = profile.avatarStartingPoints
+                }
+                profile = row
+            case "settings":
+                guard let row = try? decoder.decode(UserSettings.self, from: payload), row.userID == ownerID else { continue }
+                settings = row
+            case "hydration_preferences":
+                guard let row = try? decoder.decode(HydrationAccountPreferences.self, from: payload),
+                      row.userID == ownerID else { continue }
+                hydrationPreferences = row
+            case "hydration_presets":
+                guard let row = try? decoder.decode(HydrationPreset.self, from: payload), row.userID == ownerID else { continue }
+                var rows = hydrationPresets ?? []
+                rows.removeAll { $0.userID == ownerID && $0.id == row.id }
+                rows.append(row)
+                hydrationPresets = rows
+            case "hydration_events":
+                guard let row = try? decoder.decode(HydrationEvent.self, from: payload), row.userID == ownerID else { continue }
+                var rows = hydrationEvents ?? []
+                rows.removeAll { $0.userID == ownerID && ($0.id == row.id || $0.clientIdempotencyKey == row.clientIdempotencyKey) }
+                rows.insert(row, at: 0)
+                hydrationEvents = rows
+            case "food_preferences":
+                guard let row = try? decoder.decode(FoodPreference.self, from: payload), row.userID == ownerID else { continue }
+                foodPreferences.removeAll { $0.userID == ownerID && $0.foodID == row.foodID }
+                foodPreferences.append(row)
+            case "save_meal_preset", "delete_meal_preset":
+                let saved = try? decoder.decode(MealPresetRPCPayload.self, from: payload)
+                let deletion = try? decoder.decode([String: UUID].self, from: payload)
+                guard let id = saved?.pPreset.id ?? deletion?["p_preset_id"] else { continue }
+                mealPresets.removeAll { $0.userID == ownerID && $0.id == id }
+                mealPresetItems.removeAll { $0.userID == ownerID && $0.presetID == id }
+                if saved != nil, let preset = phone.mealPresets.first(where: { $0.userID == ownerID && $0.id == id }) {
+                    mealPresets.append(preset)
+                    mealPresetItems.append(contentsOf: phone.mealPresetItems.filter { $0.userID == ownerID && $0.presetID == id })
+                }
+            case "meals":
+                guard let row = try? decoder.decode(Meal.self, from: payload), row.userID == ownerID else { continue }
+                if let index = meals.firstIndex(where: { $0.userID == ownerID && $0.id == row.id }) {
+                    meals[index].time = row.time
+                } else {
+                    meals.append(row)
+                }
+            case "meal_logs":
+                guard let row = try? decoder.decode(MealLog.self, from: payload), row.userID == ownerID else { continue }
+                mealLogs.removeAll { $0.userID == ownerID && $0.date == row.date && $0.mealID == row.mealID }
+                mealLogs.append(row)
+            case "log_structured_meal":
+                guard let request = try? decoder.decode(QueuedMealReference.self, from: payload).p_meal else { continue }
+                if let replaced = request.replace_meal_id {
+                    let previous = loggedMeals.first { $0.userID == ownerID && $0.id == replaced }
+                    // A conflicting replacement and its later edits cannot be counted alongside the server meal.
+                    if conflictingMeals.contains(replaced) || previous.map({ $0.clientIdempotencyKey != request.expected_meal_version }) == true {
+                        conflictingMeals.insert(request.id)
+                        continue
+                    }
+                    if let previous, !phone.loggedMeals.contains(where: { $0.userID == ownerID && $0.id == replaced }) {
+                        removeQueuedMeal(previous, days: &mealDays)
+                    }
+                }
+                guard let meal = phone.loggedMeals.first(where: { $0.userID == ownerID && $0.id == request.id }) else { continue }
+                if let old = loggedMeals.first(where: { $0.userID == ownerID &&
+                    ($0.id == meal.id || $0.clientIdempotencyKey == meal.clientIdempotencyKey) }) {
+                    removeQueuedMeal(old, days: &mealDays)
+                }
+                loggedMeals.insert(meal, at: 0)
+                loggedFoodEntries.insert(contentsOf: phone.loggedFoodEntries.filter {
+                    $0.userID == ownerID && $0.mealID == meal.id
+                }, at: 0)
+                mealDays.insert(meal.localDate)
+            case "delete_structured_meal_checked":
+                guard let params = try? decoder.decode([String: String].self, from: payload),
                       let id = params["p_meal_id"].flatMap(UUID.init(uuidString:)),
                       !phone.loggedMeals.contains(where: { $0.userID == ownerID && $0.id == id }),
                       let meal = loggedMeals.first(where: { $0.userID == ownerID && $0.id == id }),
-                      meal.clientIdempotencyKey == params["p_expected_meal_version"] {
-                loggedMeals.removeAll { $0.userID == ownerID && $0.id == id }
-                loggedFoodEntries.removeAll { $0.userID == ownerID && $0.mealID == id }
-                StructuredNutritionDayProjection.apply(date: meal.localDate, ownerID: ownerID, to: &self)
+                      meal.clientIdempotencyKey == params["p_expected_meal_version"] else { continue }
+                removeQueuedMeal(meal, days: &mealDays)
+            default: break
             }
         }
+        for date in mealDays {
+            StructuredNutritionDayProjection.apply(date: date, ownerID: ownerID, to: &self)
+        }
+    }
+
+    private mutating func removeQueuedMeal(_ meal: LoggedMeal, days: inout Set<String>) {
+        loggedMeals.removeAll { $0.userID == meal.userID && $0.id == meal.id }
+        loggedFoodEntries.removeAll { $0.userID == meal.userID && $0.mealID == meal.id }
+        days.insert(meal.localDate)
     }
 
     /// A copy from the server with the workout rows still waiting to upload laid over it. Without them a

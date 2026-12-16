@@ -38,7 +38,7 @@ import { computeTargets, earlierGoals, earlierTargets, nutritionPlanContext, sco
 import { isConditioningFocusT25 } from './focusT25.ts'
 import { normalizeMealRhythmHistory, type MealRhythmVerdict } from './mealRhythm.ts'
 import { signalBearingImportedActivitiesForOwner, visibleImportedActivitiesForOwner } from './importedActivityVisibility.ts'
-import { unsharedRecordingParts, withWatchPairs } from './wearableWorkoutLinking.ts'
+import { isAPEXWorkoutSourceBundle, ownTime, recordingCoverage, withWatchPairs } from './wearableWorkoutLinking.ts'
 import { orbitStandIns, withoutRecordedRuns, type ProfileRun } from './trainingProfile.ts'
 import { normalizeWatchActivityHistory } from './personalProtocol.ts'
 import { coreCredit, hasPerformedWorkoutFacts, performedWorkoutTypes, recordedWorkoutQuality, workoutActivityDomain, type PerformedWorkoutType } from './performedWorkoutAttribution.ts'
@@ -402,7 +402,9 @@ export function computeEngine(data: AppData, throughDate: string,
   const linkedBySession = new Map<string, typeof recordings>()
   for (const row of recordings) {
     const id = row.apex_workout_session_id
-    if (id && ownedSessionIDs.has(id)) linkedBySession.set(id, [...(linkedBySession.get(id) ?? []), row])
+    if (id && ownedSessionIDs.has(id) && !isAPEXWorkoutSourceBundle(row.source_bundle_id)) {
+      linkedBySession.set(id, [...(linkedBySession.get(id) ?? []), row])
+    }
   }
   const healthCalibration = data.settings?.user_id === ownerID ? data.settings.avatar_health_calibration : null
   const authored = bespokeProtocolFor(profile) != null
@@ -596,15 +598,15 @@ export function computeEngine(data: AppData, throughDate: string,
     getDay(event.local_date)
   }
   for (const date of Object.keys(context.foodWaterML ?? {})) getDay(date)
-  for (const imp of importedActivities) {
-    const a = getDay(imp.date)
-    if (imp.kind === 'strength') a.importStrengthMin += imp.duration_min
-    else if (imp.kind === 'endurance') a.importEnduranceMin += imp.duration_min
-    else a.importMobilityMin += imp.duration_min
+  const creditImport = (date: string, row: typeof recordings[number], share = 1) => {
+    const a = getDay(date)
+    if (row.kind === 'strength') a.importStrengthMin += row.duration_min * share
+    else if (row.kind === 'endurance') a.importEnduranceMin += row.duration_min * share
+    else if (row.kind === 'mobility') a.importMobilityMin += row.duration_min * share
   }
+  for (const imp of importedActivities) creditImport(imp.date, imp)
   // Each day's longest single record, vigorous minutes doubled, so a workout the Watch also recorded counts once.
   const dayMinutes = new Map<string, number>()
-  const restartStrengthMinutes = new Map<string, number>()
   const record = (day: string, minutes: number, vigorous: boolean) => {
     if (minutes > 0) dayMinutes.set(day, Math.max(dayMinutes.get(day) ?? 0, minutes * (vigorous ? 2 : 1)))
   }
@@ -619,19 +621,20 @@ export function computeEngine(data: AppData, throughDate: string,
         || logs.some(log => performedWorkoutTypes(log, true).includes('cardio')
           || (hasPerformedWorkoutFacts(log) && isConditioningFocusT25(log.exercise_name)))))
     const linked = linkedBySession.get(s.id)
-    // One Watch mirror leaves the app's clock authoritative. Restarts can recover time outside that clock.
-    if (linked && linked.length > 1) {
-      const shares = unsharedRecordingParts(linked)
-      const parts = linked.filter(row => (shares.get(row.id) ?? 1) > 0 && row.duration_min > 0)
-      if (parts.length < 2) continue
-      let minutes = 0, strength = 0
-      for (const row of parts) {
-        const share = shares.get(row.id) ?? 1
+    // Count time outside the app clock once, whether the Watch ran continuously or restarted.
+    if (linked) {
+      const span = ownTime(s)
+      const clock = span && span.end - span.start <= 6 * 3_600_000 ? span : null
+      const { parts: shares, mirrors } = recordingCoverage(linked, clock)
+      let minutes = 0
+      for (const row of linked) {
+        const share = shares.get(row.id)
+        if (!share || !(row.duration_min > 0)) continue
         minutes += measuredMinutes(row) * share
-        if (row.kind === 'strength') strength += row.duration_min * share
+        if (mirrors.has(row.id)) continue
+        creditImport(s.date, row, share)
       }
       record(s.date, minutes, false)
-      restartStrengthMinutes.set(s.date, (restartStrengthMinutes.get(s.date) ?? 0) + strength)
     }
   }
   for (const imp of importedActivities) record(imp.date, measuredMinutes(imp), false)
@@ -980,7 +983,7 @@ export function computeEngine(data: AppData, throughDate: string,
         habitDays.push({
           minutes,
           active: !!a?.types.length || minutes >= 10 || (watchSteps.get(date) ?? 0) >= 7_500,
-          strength: strengthDay || (a?.importStrengthMin ?? 0) + (restartStrengthMinutes.get(date) ?? 0) >= 10,
+          strength: strengthDay || (a?.importStrengthMin ?? 0) >= 10,
           fuelled,
           rested: a?.recoveryScore != null && a.recoverySource != null
             ? a.recoveryScore >= (a.recoverySource === 'apple' ? 61 : 34) : null,

@@ -6261,3 +6261,5 @@
 "Enter the weight selected on the machine." = "Gib s Gwicht i, wo du am Grät iigstellt hesch.";
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Bi Körpergwicht 0 iigäh, suscht nur s Zuesatzgwicht. Unterstützig negativ iigäh.";
 "Enter the weight of one dumbbell. Use 0 without it." = "Gib s Gwicht vo einere Hantle i. Ohni Hantle 0 iigäh.";
+
+"Ask everyone to update FITR MAX before joining so rest timers match." = "Bitte alle, FITR MAX vor dem Beitritt zu aktualisieren, damit die Pausenzeiten übereinstimmen.";

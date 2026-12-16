@@ -4,7 +4,7 @@ import frequencyFamilies from '../../shared/exercise-frequency-families.json' wi
 import { MOVEMENTS } from '../data/movements.ts'
 import { catalogExerciseByName, dumbbellsPerRep, oneDumbbellBase, pairedHingeName } from '../data/exerciseCatalog.ts'
 import { descriptorForExercise, isValidExerciseFacts } from './exerciseLogging.ts'
-import { parseTreadmillLog } from './manualWorkout.ts'
+import { MANUAL_WORKOUT_PREFIX, parseTreadmillLog } from './manualWorkout.ts'
 import { replayReceiptId } from './workoutTimingMetadata.ts'
 import { isFocusT25Name } from './focusT25.ts'
 import { bespokeProtocolFor } from './profilePolicy.ts'
@@ -384,6 +384,8 @@ function replayKey(session: ReplayCandidate): string {
   const start = session.started_at?.trim() ?? ''
   const receiptId = replayReceiptId(session.notes)
   if (!session.completed || (!start && !receiptId)) return session.id
+  // Quick Logs share one programme day. Only a saved receipt ID links distinct rows.
+  if (!receiptId && session.notes?.startsWith(`${MANUAL_WORKOUT_PREFIX}|`)) return session.id
   return [session.user_id, session.program_day_id, start, receiptId].join('|')
 }
 
@@ -397,8 +399,7 @@ export function finishedWorkouts<T extends ReplayCandidate>(ownerId: string | nu
   return withoutReplays(sessions.filter((session) => session.user_id === ownerId && session.completed))
 }
 
-/** A client that replays a finished draft saves the same performance again under a new id.
-    Two receipts for one programme day that started at the same instant are that one workout. */
+/** A client that replays a finished draft saves the same performance again under a new id. */
 export function withoutReplays<T extends ReplayCandidate>(sessions: readonly T[]): T[] {
   const kept = new Map<string, T>()
   for (const session of sessions) {

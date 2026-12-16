@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import type { Goal, ProgramSlug, TrainingGoal, TrainingInactivity, TrainingPainArea, TrainingPlanWeeks, TrainingVenue } from '../../lib/types'
 import { useLanguage } from '../../lib/i18n'
-import { todayIso } from '../../lib/plan'
+import { accountDay } from '../../lib/mealTiming'
 import {
   EQUIPMENT_CATALOG,
   activeTrainingProgramDays,
@@ -356,9 +356,9 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
   const acuteSymptomsLabel = trainingInductionAcuteSymptomsText(lang)
   const current = data.settings?.addons.training_induction
   const draftFromCurrent = (): TrainingInductionInput => current
-    ? trainingInputFromProfile(current, todayIso())
+    ? trainingInputFromProfile(current, accountDay(data))
     : {
-        start_date: todayIso(),
+        start_date: accountDay(data),
         inactivity: 'one_to_three_months',
         venue: 'gym',
         equipment: [],
@@ -435,7 +435,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
   }
   const openCurrentBriefing = (): void => {
     if (!current) return
-    const input = trainingInputFromProfile(current, todayIso())
+    const input = trainingInputFromProfile(current, accountDay(data))
     const claimedDayIds = new Set([...current.transition_day_ids, ...current.main_day_ids])
     setBriefing(briefingFor(input, data.program_days.filter((day) => claimedDayIds.has(day.id)).map((day) => day.est_minutes)))
     setBriefingOpen(true)

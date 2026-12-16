@@ -113,6 +113,10 @@ struct PortalHomeView: View {
                         SyncIssuesButton(count: session.failedSyncCount) {
                             showingSyncIssues = true
                         }
+                    } else if session.pendingSyncCount > 0 {
+                        Label(language.format("%d queued", session.pendingSyncCount), systemImage: "icloud.and.arrow.up")
+                            .font(APEXFont.mono(9))
+                            .foregroundStyle(APEXColor.amberDeep)
                     } else if session.isRefreshing {
                         ProgressView().tint(APEXColor.teal)
                     } else if let sync = session.lastSyncAt {

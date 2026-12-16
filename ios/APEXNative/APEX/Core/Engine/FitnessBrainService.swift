@@ -183,23 +183,25 @@ enum FitnessBrainService {
             trainingGoal: nutritionPlanContext?.trainingGoal,
             planWeeks: nutritionPlanContext?.planWeeks
         )
-        // One Watch mirror leaves the app's clock authoritative. Restarts can recover time outside that clock.
+        // Count time outside the app clock once, whether the Watch ran continuously or restarted.
         let linked = recordings.filter {
             $0.apexWorkoutSessionID != nil && !ExternalWorkoutImport.isAPEXBundleIdentifier($0.sourceBundleIdentifier ?? "")
         }
-        for (id, rows) in Dictionary(grouping: linked, by: \.apexWorkoutSessionID) {
-            guard let id, ownedSessionIDs.contains(id), rows.count > 1 else { continue }
-            let shares = WearableWorkoutLinking.unsharedParts(of: rows)
-            let parts = rows.filter { shares[$0.id, default: 1] > 0 && $0.durationMinutes > 0 }
-            guard parts.count > 1 else { continue }
-            var minutes = 0.0, strength = 0.0
-            for row in parts {
-                let share = shares[row.id, default: 1]
+        let linkedBySession = Dictionary(grouping: linked, by: \.apexWorkoutSessionID)
+        for session in ownedSessions where session.completed {
+            guard let rows = linkedBySession[session.id] else { continue }
+            let clock = WearableWorkoutLinking.ownTime(of: session).flatMap { $0.duration <= 6 * 3600 ? $0 : nil }
+            let (shares, mirrors) = WearableWorkoutLinking.coverage(of: rows, excluding: clock)
+            var minutes = 0.0, byKind: [FBImportKind: Double] = [:]
+            for row in rows {
+                guard row.durationMinutes > 0, let share = shares[row.id], share > 0,
+                      let kind = HealthWorkoutCatalog.kind(of: row).flatMap(FBImportKind.init(rawValue:)) else { continue }
                 minutes += FitnessBrainEngine.measuredMinutes(Double(row.durationMinutes),
                     activeKcal: row.activeEnergyKcal, weightKG: profile.weightKG) * share
-                if HealthWorkoutCatalog.kind(of: row) == "strength" { strength += Double(row.durationMinutes) * share }
+                if mirrors.contains(row.id) { continue }
+                byKind[kind, default: 0] += Double(row.durationMinutes) * share
             }
-            input.restartedWatch[id.uuidString.lowercased()] = (minutes, strength)
+            if minutes > 0 { input.linkedWatch[session.id.uuidString.lowercased()] = (minutes, byKind) }
         }
         if let settings {
             input.avatarCalibration = settings.avatarCalibration

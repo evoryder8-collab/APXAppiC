@@ -48,9 +48,12 @@ struct TrainTogetherHostSheet: View {
                         DatePicker(language.text("Starts"), selection: $startsAt, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                     }
                 } footer: {
-                    Text(language.text(kind == .friends
-                        ? "Up to 10 people. Everyone can pause, add time and start the next set."
-                        : "Up to 50 people. Only you control the workout; everyone follows your screen."))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(language.text(kind == .friends
+                            ? "Up to 10 people. Everyone can pause, add time and start the next set."
+                            : "Up to 50 people. Only you control the workout; everyone follows your screen."))
+                        Text(language.text("Ask everyone to update FITR MAX before joining so rest timers match."))
+                    }
                 }
                 if let message {
                     Section { Text(language.text(message)).foregroundStyle(.orange) }

@@ -98,6 +98,48 @@ test('Insights counts a Watch recording spanning two workouts once and keeps unc
   assert.equal(watch.apex_workout_session_id, null)
 })
 
+test('a Watch recording across midnight contributes its minutes and energy to the range once', () => {
+  const start = '2026-08-29T23:30:00Z', mid = '2026-08-30T00:00:00Z', end = '2026-08-30T00:30:00Z'
+  const first = session({ id: 'first', started_at: start, completed_at: mid })
+  const second = session({ id: 'second', date: '2026-08-30', started_at: mid, completed_at: end })
+  const watch = activity('watch', { started_at: start, ended_at: end, active_energy_kcal: 400, apex_workout_session_id: first.id })
+  const summary = (from: string, to = from) => workoutInsights({ ownerID: 'owner', from, to, sessions: [first, second],
+    logs: [squat(first.id), squat(second.id)], importedActivities: [watch] })
+  const a = summary(first.date), b = summary(second.date), both = summary(first.date, second.date)
+  assert.equal(a.durationMinutes, 60)
+  assert.equal(b.workouts, 1)
+  assert.equal(b.sets, 1)
+  assert.equal(a.durationMinutes + b.durationMinutes, both.durationMinutes)
+  assert.equal((a.activeEnergyKcal ?? 0) + (b.activeEnergyKcal ?? 0), 400)
+})
+
+test('a single earlier recording keeps its Avatar credit, and splitting one recording earns no bonus', () => {
+  const days = ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']
+  const scores = (end: string, rows: ImportedActivity[]) => {
+    const data = pairing(days.map(date => session({ id: date, date, started_at: date + 'T08:00:00Z', completed_at: date + end })), rows)
+    data.profile = { ...data.profile!, baseline_date: '2026-12-01' }
+    return computeEngine(data, days.at(-1)!, { rulesFrom: '2026-12-11' }).snapshots.at(-1)!
+  }
+  for (const [kind, stat] of [['strength', 'health'], ['endurance', 'endurance'], ['mobility', 'flexibility']] as const) {
+    const rows = days.map(date => activity(date, { date, kind, started_at: date + 'T06:43:00Z', ended_at: date + 'T07:41:00Z',
+      duration_min: 58, active_energy_kcal: 152.8 }))
+    const score = (input: ImportedActivity[]) => scores('T08:33:00Z', input)[stat]
+    assert.ok(score(rows) > score([]), kind)
+    assert.equal(score(rows.map(row => ({ ...row, apex_workout_session_id: row.date }))), score(rows), kind)
+  }
+  const whole = days.map(date => activity(date, { date, started_at: date + 'T08:00:00Z', ended_at: date + 'T09:00:00Z',
+    active_energy_kcal: 700, apex_workout_session_id: date }))
+  const halves = whole.flatMap(row => [
+    { ...row, ended_at: row.date + 'T08:30:00Z', duration_min: 30, active_energy_kcal: 350 },
+    { ...row, id: 'second-' + row.id, healthkit_workout_id: 'second-' + row.id,
+      started_at: row.date + 'T08:30:00Z', duration_min: 30, active_energy_kcal: 350 },
+  ])
+  const early = days.map(date => activity('early-' + date, { date, started_at: date + 'T07:45:00Z',
+    ended_at: date + 'T08:00:00Z', duration_min: 15, active_energy_kcal: 30, apex_workout_session_id: date }))
+  assert.deepEqual(scores('T09:00:00Z', [...early, ...halves]), scores('T09:00:00Z', whole))
+  assert.deepEqual(scores('T09:00:00Z', halves), scores('T09:00:00Z', whole))
+})
+
 test('attaching earlier Watch restarts preserves Avatar Health without independent workout credit', () => {
   const days = ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']
   const sessions = days.map(date => session({ id: date, date, started_at: date + 'T08:00:00Z', completed_at: date + 'T08:33:00Z' }))

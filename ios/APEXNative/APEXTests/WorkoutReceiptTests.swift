@@ -2512,6 +2512,44 @@ final class SkillMedalTests: XCTestCase {
 
 extension WorkoutReceiptTests {
     @MainActor
+    func testQuickLogsWithTheSameStartKeepTheirOwnCardsTimesAndSets() async throws {
+        let fixture = try await queuedReceipt()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let app = fixture.app, owner = fixture.owner
+        app.data.settings?.addons["time_zone"] = .string("UTC")
+        let day = ManualWorkout.receiptParents(in: app.data, ownerID: owner).day.id
+        let completedAt = "2026-08-26T09:00:00Z"
+        let upper = workout(id: fixture.receipt.id, userID: owner, dayID: day,
+                            completedAt: completedAt, notes: ManualWorkout.notes(title: "Upper body"))
+        let core = workout(userID: owner, dayID: day,
+                           completedAt: completedAt, notes: ManualWorkout.notes(title: "Core"))
+        let plank = WorkoutLog(id: UUID(), userID: owner, sessionID: core.id, exerciseID: nil,
+            exerciseName: "Plank", setNumber: 1, weightKG: nil, reps: nil, rir: nil,
+            durationSeconds: 60, skipped: false, overrideFlag: false, createdAt: completedAt)
+        app.data.workoutSessions = [upper, core]
+        app.data.workoutLogs.append(plank)
+        let cards = WorkoutReceipt.history(sessions: app.data.workoutSessions, days: [], date: upper.date, ownerID: owner)
+        XCTAssertEqual(Set(cards.map(\.title)), ["Upper body", "Core"])
+
+        let finish = try XCTUnwrap(ExternalWorkoutImport.parseTimestamp("2026-08-26T10:00:00Z"))
+        try await app.updateWorkoutCompletedAt(upper.id, to: finish, operation: fixture.operation)
+        XCTAssertEqual(app.data.workoutSessions.last, core)
+        let moved = try await app.updateCompletedWorkoutTiming(id: upper.id, date: upper.date,
+            startedAt: finish.addingTimeInterval(-1800), completedAt: finish, operation: fixture.operation)
+        XCTAssertTrue(moved)
+        XCTAssertEqual(app.data.workoutSessions.last, core)
+        XCTAssertEqual(app.data.workoutLogs.last, plank)
+        XCTAssertEqual(app.data.workoutSessions.first?.notes, upper.notes + "\nFITR_WORKOUT_TIMING_V1|" + upper.date)
+
+        app.data.workoutSessions = [upper, core]
+        app.data.workoutSessions[1].notes = upper.notes
+        let deleted = try await app.deleteCompletedWorkoutSession(id: upper.id, operation: fixture.operation)
+        XCTAssertTrue(deleted)
+        XCTAssertEqual(app.data.workoutSessions.map(\.id), [core.id])
+        XCTAssertEqual(app.data.workoutLogs, [plank])
+    }
+
+    @MainActor
     func testReplayedReceiptEditsAndDeletionIncludeOnlyItsCopiesAndTheirOwnedRows() async throws {
         let fixture = try await queuedReceipt()
         defer { try? FileManager.default.removeItem(at: fixture.root) }

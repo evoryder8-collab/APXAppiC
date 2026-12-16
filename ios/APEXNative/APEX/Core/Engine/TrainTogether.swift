@@ -494,3 +494,15 @@ extension TrainTogether.State {
         wheel = try? values.decodeIfPresent(TrainTogether.Wheel.self, forKey: .wheel)
     }
 }
+
+extension TrainTogether.Plan {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        name = try values.decode(String.self, forKey: .name)
+        warmupText = try values.decode(String.self, forKey: .warmupText)
+        warmupDuration = try values.decode(Int.self, forKey: .warmupDuration)
+        exercises = try values.decode([TrainTogether.PlanExercise].self, forKey: .exercises)
+        // A damaged optional schedule uses the same local timing fallback as an older room.
+        restSchedule = try? values.decode([Int].self, forKey: .restSchedule)
+    }
+}

@@ -1,4 +1,5 @@
 import XCTest
+import Supabase
 @testable import APEX
 
 private struct WorkoutSyncFixture: Codable, Sendable {
@@ -16,6 +17,115 @@ private struct WorkoutLogFailureFixture: Codable, Sendable {
 }
 
 final class SyncRepairTests: XCTestCase {
+    func testStalledSessionKeepsOnlyItsOwnEditsAndDependentsWaiting() async throws {
+        let owner = UUID(), session = UUID(), set = UUID()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let workout = makeWorkoutSession(id: session, ownerID: owner)
+        let parent = try OfflineOperation.upsert(workout, table: "workout_sessions", onConflict: nil)
+        let child = try OfflineOperation.upsert(WorkoutLogFailureFixture(id: set, sessionID: session), table: "workout_logs", onConflict: nil)
+        let activities = try ["", ":focus-t25"].map { suffix in
+            let id = WorkoutReceipt.generatedActivityID(for: workout, suffix: suffix)
+            return try OfflineOperation.upsert(WorkoutSyncFixture(id: id), table: "activity_logs", onConflict: nil)
+        }
+        let held = [parent, child] + activities + [.delete(table: "workout_logs", id: set), .delete(table: "workout_sessions", id: session)]
+        let unrelated = try [
+            OfflineOperation.upsert(WorkoutSyncFixture(id: UUID()), table: "workout_sessions", onConflict: nil),
+            .upsert(["date": "2026-08-26", "weight_kg": "61.8"], table: "daily_logs", onConflict: "user_id,date"),
+            .upsert(WorkoutSyncFixture(id: UUID()), table: "hydration_events", onConflict: nil)
+        ]
+        for code in ["57014", "P0001", "XX000"] {
+            try await store.enqueue(parent: parent, dependents: Array(held.dropFirst()) + unrelated, for: owner)
+            let queued = try await store.pendingOperations(for: owner)
+            let report = await OfflineQueueDrainer.drain(queued, replay: {
+                if $0.id == parent.id { throw PostgrestError(code: code, message: "Statement failed") }
+                XCTAssertTrue(unrelated.map(\.id).contains($0.id))
+            }, remove: { try await store.removeOperation($0.id, for: owner) },
+               quarantine: { _, _ in XCTFail("Retryable") }, refreshAuthentication: {}, classify: SyncFailurePolicy.classify)
+            XCTAssertEqual(report.succeeded, unrelated.count)
+            let remaining = try await store.pendingOperations(for: owner)
+            XCTAssertEqual(remaining.map(\.id), held.map(\.id))
+        }
+    }
+
+    func testTimedOutOrbitParentKeepsLinkedChildrenOutOfQuarantine() async throws {
+        for (parent, child, column) in [
+            ("orbit_inductions", "orbit_campaigns", "induction_id"),
+            ("orbit_campaigns", "orbit_campaign_sessions", "campaign_id"),
+            ("orbit_routes", "orbit_runs", "route_id"),
+            ("orbit_routes", "orbit_segments", "route_id"),
+            ("orbit_campaign_sessions", "orbit_runs", "campaign_session_id"),
+            ("orbit_shoes", "orbit_runs", "shoe_id"),
+            ("orbit_runs", "orbit_campaign_sessions", "completion_run_id"),
+            ("orbit_runs", "orbit_posters", "run_id")
+        ] {
+            let id = UUID()
+            let stalled = try OfflineOperation.upsert(["id": id], table: parent, onConflict: nil)
+            let linked = try OfflineOperation.upsert(["id": UUID(), column: id], table: child, onConflict: nil)
+            let independent = try OfflineOperation.upsert(["id": UUID(), column: UUID()], table: child, onConflict: nil)
+            let report = await OfflineQueueDrainer.drain([stalled, linked, independent], replay: {
+                if $0.id == stalled.id { throw PostgrestError(code: "57014", message: "Timeout") }
+                if $0.id == linked.id { throw PostgrestError(code: "23503", message: "Missing parent") }
+            }, remove: { XCTAssertEqual($0.id, independent.id) },
+               quarantine: { _, _ in XCTFail("Unexpected rejection for \(child).\(column)") },
+               refreshAuthentication: {}, classify: SyncFailurePolicy.classify)
+            XCTAssertEqual(report, OfflineQueueDrainReport(succeeded: 1, quarantined: 0, paused: true))
+        }
+    }
+
+    func testConflictingDatesAndMealRPCsWaitButOtherDaysAndMealsPass() async throws {
+        let owner = UUID(), meal = UUID()
+        func weight(_ date: String) throws -> OfflineOperation {
+            try .upsert(["id": UUID().uuidString, "user_id": owner.uuidString, "date": date],
+                        table: "daily_logs", onConflict: "user_id,date")
+        }
+        let day = try weight("2026-08-26")
+        let save = try OfflineOperation.rpc("log_structured_meal",
+            params: makeStructuredMealPayload(mealID: meal, entryID: UUID(), loggedAs: "custom"))
+        let held = try [weight("2026-08-26"), .rpc("delete_structured_meal_checked", params: ["p_meal_id": meal.uuidString.lowercased()])]
+        let other = try [weight("2026-08-27"), .rpc("delete_structured_meal_checked", params: ["p_meal_id": UUID().uuidString])]
+        let report = await OfflineQueueDrainer.drain([day, save] + held + other, replay: {
+            if $0.id == day.id || $0.id == save.id { throw PostgrestError(code: "57014", message: "Timeout") }
+            XCTAssertTrue(other.map(\.id).contains($0.id))
+        }, remove: { _ in }, quarantine: { _, _ in XCTFail("Retryable") },
+           refreshAuthentication: {}, classify: SyncFailurePolicy.classify)
+        XCTAssertEqual(report.succeeded, 2)
+    }
+
+    func testOfflineAndUnavailableDatabaseStopTheEntireDrain() async {
+        let first = OfflineOperation.delete(table: "daily_logs", id: UUID())
+        let second = OfflineOperation.delete(table: "workout_logs", id: UUID())
+        for error: Error in [URLError(.notConnectedToInternet), PostgrestError(code: "08006", message: "Disconnected"),
+                             PostgrestError(code: "PGRST003", message: "Pool timeout")] {
+            let report = await OfflineQueueDrainer.drain([first, second], replay: {
+                XCTAssertEqual($0.id, first.id)
+                throw error
+            }, remove: { _ in XCTFail() }, quarantine: { _, _ in XCTFail() },
+               refreshAuthentication: {}, classify: SyncFailurePolicy.classify)
+            XCTAssertEqual(report, OfflineQueueDrainReport(succeeded: 0, quarantined: 0, paused: true))
+        }
+    }
+
+    func testTiedRetriesKeepCreationOrderAcrossReopeningAndOutOfOrderFailures() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let owner = UUID(), store = OfflineStore(rootURL: root)
+        let instant = Date(timeIntervalSince1970: 1_800_000_000)
+        func edit() -> OfflineOperation {
+            OfflineOperation(id: UUID(), kind: .upsert, table: "daily_logs", payload: nil,
+                             recordID: nil, onConflict: nil, rpcFunction: nil, createdAt: instant)
+        }
+        let first = edit(), waiting = edit(), last = edit()
+        try await store.enqueue(waiting, for: owner)
+        try await store.recordFailure(last, reason: "Failed", for: owner)
+        try await store.recordFailure(first, reason: "Failed", for: owner)
+        let reopened = OfflineStore(rootURL: root)
+        try await reopened.requeueFailures(ids: [last.id, first.id], for: owner)
+        let pending = try await reopened.pendingOperations(for: owner)
+        XCTAssertEqual(pending.map(\.id), [first.id, waiting.id, last.id])
+    }
+
     @MainActor
     func testCorrectedWeightReplaysLastWithoutRewritingWaterOrCalories() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -57,6 +167,38 @@ final class SyncRepairTests: XCTestCase {
         incoming.applyQueuedNutrition(pending, ownerID: owner, phone: session.data)
         web.weightKG = 61.8
         XCTAssertEqual(incoming.dailyLogs, [web])
+    }
+
+    @MainActor
+    func testConcurrentSyncRefusingMealDeletionRestoresMealAndReportsTheError() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let owner = UUID(), store = OfflineStore(rootURL: root)
+        let session = AppSession(offlineStore: store)
+        session.data.settings = APEXDebugFixture.dashboard(userID: owner).settings
+        let lease = try XCTUnwrap(session.accountOperationLease())
+        let meal = makeLoggedMeal(id: UUID(), ownerID: owner, key: "old-version")
+        let entry = makeLoggedFoodEntry(id: UUID(), mealID: meal.id, ownerID: owner)
+        session.data.loggedMeals = [meal]
+        session.data.loggedFoodEntries = [entry]
+
+        XCTAssertTrue(session.syncDrainGate.begin(for: owner))
+        let deletion = Task { try await session.deleteLoggedMeal(meal, operation: lease) }
+        let deadline = Date.now.addingTimeInterval(5)
+        while !session.syncDrainGate.requested.contains(owner), Date.now < deadline { await Task.yield() }
+        XCTAssertTrue(session.syncDrainGate.nextPass(for: owner))
+        let queued = try await store.pendingOperations(for: owner)
+        let write = try XCTUnwrap(queued.first { $0.rpcFunction == "delete_structured_meal_checked" })
+        try await store.quarantine(write, reason: "This meal changed.", for: owner)
+        XCTAssertFalse(session.syncDrainGate.nextPass(for: owner))
+        do {
+            try await deletion.value
+            XCTFail("A refused deletion must reach the caller")
+        } catch StructuredMealDeletionError.targetChanged {}
+        XCTAssertEqual(session.data.loggedMeals, [meal])
+        XCTAssertEqual(session.data.loggedFoodEntries, [entry])
+        let cached = try await store.loadDashboard(for: owner)
+        XCTAssertEqual(cached?.loggedMeals, [meal])
     }
 
     @MainActor

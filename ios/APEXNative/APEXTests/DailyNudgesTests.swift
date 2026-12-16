@@ -596,6 +596,19 @@ extension DailyNudgesTests {
         XCTAssertEqual(scheduler.readPermissionCallCount, 0)
     }
 
+    func testReminderUsesTheAccountEveningAcrossTheDateLine() async throws {
+        let scheduler = RecordingNudgeNotificationScheduler()
+        let centre = NudgeCenter(notificationScheduler: scheduler, defaults: isolatedDefaults())
+        centre.activate(ownerID: UUID())
+        let nudge = DailyNudges.Nudge(kind: .creatineMissed, date: "2026-09-03")
+        let zone = try XCTUnwrap(TimeZone(identifier: "Pacific/Kiritimati"))
+        let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-09-02T23:00:00Z"))
+        await centre.refresh([nudge], now: instant, timeZone: zone)
+        let trigger = try XCTUnwrap(scheduler.addedRequests.last?.trigger as? UNCalendarNotificationTrigger)
+        XCTAssertEqual(trigger.dateComponents.timeZone, zone)
+        XCTAssertEqual(trigger.dateComponents.date, ISO8601DateFormatter().date(from: "2026-09-03T05:30:00Z"))
+    }
+
     func testTheEveningReminderIsRegisteredForItsOwnDayOnly() async throws {
         let scheduler = RecordingNudgeNotificationScheduler()
         let centre = NudgeCenter(notificationScheduler: scheduler, defaults: isolatedDefaults())

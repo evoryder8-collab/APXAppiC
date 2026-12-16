@@ -69,6 +69,163 @@ final class NutritionDayTests: XCTestCase {
             .resolve(day: day(0), now: Date()).targetML
     }
 
+    func testQueuedMealDrinkAndPreferencesSurviveARefreshAndTheNextEdit() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let session = AppSession(offlineStore: store)
+        var remote = data()
+        remote.profile?.avatarStartingPointsRequired = true
+        session.data = remote
+        let lease = try XCTUnwrap(session.accountOperationLease())
+        let now = Date()
+        let meal = Meal(id: UUID(), userID: owner, time: "13:00", name: "Lunch", foods: "", kcal: 700,
+                        proteinG: 45, fatG: 20, carbsG: 80, fullDaysOnly: false, sortOrder: 99)
+        remote.meals = [meal]
+        session.data.meals = [meal]
+        try await session.updatePlannedMealTime(meal.id, to: "14:30", operation: lease)
+        let lunch = AdaptiveMeal(source: meal, kcal: 700, proteinG: 45, fatG: 20, carbsG: 80, portionNote: "")
+        try await session.togglePlannedMeal(lunch, on: now, operation: lease)
+        try await session.logHydration(amountML: 500, on: now, operation: lease)
+        try await session.setGoal(.bulk, operation: lease)
+        try await session.updateSettings({ $0.voiceOn = true }, operation: lease)
+        let pending = try await store.pendingOperations(for: owner)
+        remote.applyQueuedNutrition(pending, ownerID: owner, phone: session.data)
+        XCTAssertEqual(remote.meals.map(\.time), ["14:30"])
+        XCTAssertEqual(remote.loggedMeals.map(\.totalKcal), [700])
+        XCTAssertEqual(remote.loggedFoodEntries.map(\.mealID), remote.loggedMeals.map(\.id))
+        XCTAssertEqual(remote.mealLogs.map(\.mealID), [meal.id])
+        XCTAssertEqual(remote.dailyLogs.first?.kcal, 700)
+        XCTAssertEqual(remote.dailyLogs.first?.waterL, 0.5)
+        XCTAssertEqual(remote.settings?.voiceOn, true)
+        XCTAssertEqual(remote.profile?.avatarStartingPointsRequired, true)
+        session.data = remote
+        XCTAssertEqual(session.hydrationResolution(on: now).drinkML, 500)
+        try await session.setActivityLevel(.very, operation: lease)
+        let writes = try await store.pendingOperations(for: owner)
+        let body = try XCTUnwrap(writes.last { $0.table == "profile" }?.payload)
+        XCTAssertEqual(try JSONDecoder().decode(Profile.self, from: body).goal, .bulk)
+        try await session.togglePlannedMeal(lunch, on: now, operation: lease)
+        let afterRemoval = try await store.pendingOperations(for: owner)
+        remote.applyQueuedNutrition(afterRemoval, ownerID: owner, phone: session.data)
+        XCTAssertTrue(remote.loggedMeals.isEmpty)
+        XCTAssertTrue(remote.loggedFoodEntries.isEmpty)
+        XCTAssertTrue(remote.mealLogs.isEmpty)
+        XCTAssertNil(remote.dailyLogs.first?.kcal)
+        XCTAssertEqual(remote.dailyLogs.first?.waterL, 0.5)
+    }
+
+    func testQueuedMealReplacementRespectsTheOriginalVersionAndCountsOnlyOneMeal() throws {
+        let original = UUID(), replacement = UUID(), date = day(0)
+        func meal(_ id: UUID, version: String, kcal: Double) -> LoggedMeal {
+            LoggedMeal(id: id, userID: owner, localDate: date, mealSlot: "lunch", displayName: "Meal",
+                       sourcePresetID: nil, sourcePlannedMealID: nil, loggedAt: "\(date)T12:00:00Z",
+                       clientIdempotencyKey: version, loggedAs: "manual",
+                       totalKcal: kcal, totalProteinG: 40, totalCarbsG: 0, totalFatG: 0)
+        }
+        let write = try OfflineOperation.rpc("log_structured_meal", params: [
+            "p_meal": ["id": replacement.uuidString, "replace_meal_id": original.uuidString, "expected_meal_version": "v1"]
+        ])
+        var phone = data()
+        phone.loggedMeals = [meal(replacement, version: "new", kcal: 450)]
+        for version in ["v1", "v2"] {
+            var remote = data()
+            remote.loggedMeals = [meal(original, version: version, kcal: 700)]
+            StructuredNutritionDayProjection.apply(date: date, ownerID: owner, to: &remote)
+            remote.applyQueuedNutrition([write], ownerID: owner, phone: phone)
+            XCTAssertEqual(remote.loggedMeals.map(\.id), [version == "v1" ? replacement : original])
+            XCTAssertEqual(remote.dailyLogs.first?.kcal, version == "v1" ? 450 : 700)
+        }
+    }
+
+    func testEditsSentDuringRefreshSurviveWhileRejectedOrForeignChangesStayOut() throws {
+        var remote = data()
+        var settings = try XCTUnwrap(remote.settings)
+        let retried = try OfflineOperation.upsert(settings, table: "settings", onConflict: "user_id")
+        settings.voiceOn = true
+        let waiting = try OfflineOperation.upsert(settings, table: "settings", onConflict: "user_id")
+        var updated = profile()
+        updated.goal = .bulk
+        let sent = try OfflineOperation.upsert(updated, table: "profile", onConflict: "user_id")
+        let refused = try OfflineOperation.upsert(profile(), table: "profile", onConflict: "user_id")
+        let foreign = try OfflineOperation.upsert(settings.rebound(to: UUID()), table: "settings", onConflict: "user_id")
+        let read = DashboardRefreshWrites(owner: owner, staged: [sent, refused, foreign])
+        let writes = read.overlay(atStart: [waiting], now: [retried, waiting],
+                                  failed: [FailedOfflineOperation(operation: refused, reason: "refused")])
+        remote.applyQueuedNutrition(writes, ownerID: owner, phone: data())
+        XCTAssertEqual(remote.profile?.goal, .bulk)
+        XCTAssertEqual(remote.settings?.voiceOn, true)
+        XCTAssertEqual(remote.settings?.userID, owner)
+    }
+
+    func testReductionMirrorsADrinkReceivedWhileTheEventWriteWaits() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let session = AppSession(offlineStore: store)
+        session.data = data()
+        let lease = try XCTUnwrap(session.accountOperationLease())
+        let now = Date()
+        try await session.logHydration(amountML: 500, on: now, operation: lease)
+        let original = try XCTUnwrap(session.data.hydrationEvents?.first)
+        XCTAssertTrue(session.syncDrainGate.begin(for: owner))
+        let reduction = Task { try await session.adjustWater(deltaLiters: -0.2, on: now, operation: lease) }
+        let deadline = Date.now.addingTimeInterval(5)
+        while !session.syncDrainGate.requested.contains(owner), Date.now < deadline { await Task.yield() }
+        XCTAssertTrue(session.syncDrainGate.nextPass(for: owner))
+        session.data.hydrationEvents?.append(HydrationEvent(
+            id: UUID(), userID: owner, clientIdempotencyKey: "other-drink", localDate: original.localDate,
+            occurredAt: original.occurredAt, amountML: 250, kind: .water, paletteToken: "aqua", iconToken: "drop",
+            source: .iPhone, healthKitSampleID: nil, createdAt: original.createdAt, updatedAt: original.updatedAt
+        ))
+        XCTAssertFalse(session.syncDrainGate.nextPass(for: owner))
+        _ = try await reduction.value
+        let pending = try await store.pendingOperations(for: owner)
+        let last = try XCTUnwrap(pending.last { $0.table == "daily_logs" }?.payload)
+        XCTAssertEqual(try JSONDecoder().decode(DailyLogWrite.self, from: last).waterL, 0.55)
+        XCTAssertEqual(session.data.dailyLogs.first?.waterL, 0.55)
+    }
+
+    func testDrinkReductionAndActivityOnlyWriteTheirOwnDayFields() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let session = AppSession(offlineStore: store)
+        let now = Date()
+        session.data = data()
+        var stale = weighIn(now.apexDateKey, 62.4)
+        stale.kcal = 540
+        session.data.dailyLogs = [stale]
+        let lease = try XCTUnwrap(session.accountOperationLease())
+        try await session.logHydration(amountML: 500, on: now, operation: lease)
+        var remote = session.data
+        remote.dailyLogs[0].weightKG = 61
+        remote.dailyLogs[0].kcal = 840
+        try await session.adjustWater(deltaLiters: -0.2, on: now, operation: lease)
+        let targets = EnergyEngine.targets(profile: profile(), logs: [], catalog: [])
+        try await session.finalizeActivityDay(now, targets: targets, operation: lease)
+        let pending = try await store.pendingOperations(for: owner)
+        let days = try pending.filter { $0.table == "daily_logs" }.map {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap($0.payload)) as? [String: Any])
+        }
+        XCTAssertEqual(days.map { Set($0.keys) }, [
+            ["id", "user_id", "date", "water_l"], ["id", "user_id", "date", "water_l"],
+            ["id", "user_id", "date", "estimated_tdee", "computed_pal", "activity_mode"]
+        ])
+        remote.applyQueuedNutrition(pending, ownerID: owner, phone: session.data)
+        XCTAssertEqual(remote.dailyLogs.count, 1)
+        XCTAssertEqual(remote.dailyLogs.first?.weightKG, 61)
+        XCTAssertEqual(remote.dailyLogs.first?.kcal, 840)
+        XCTAssertEqual(remote.dailyLogs.first?.estimatedTDEE, targets.tdee)
+        XCTAssertEqual(remote.dailyLogs.first?.waterL, 0.3)
+        XCTAssertEqual(remote.hydrationEvents?.map(\.amountML), [300])
+        try await session.adjustWater(deltaLiters: -0.3, on: now, operation: lease)
+        let cleared = try await store.pendingOperations(for: owner)
+        remote.applyQueuedNutrition(cleared, ownerID: owner, phone: session.data)
+        XCTAssertEqual(remote.dailyLogs.first?.waterL, 0)
+        XCTAssertEqual(remote.hydrationEvents, [])
+    }
+
     // MARK: Targets
 
     func testTheLatestWeighInFeedsEveryTarget() throws {

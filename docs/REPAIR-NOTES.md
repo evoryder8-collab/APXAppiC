@@ -3746,3 +3746,17 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Guided workouts and calendar (18–19).** Keep the time field mounted while the keyboard changes the guided rest layout. Both calendar surfaces now use the day's actual prescription state. Repaired six stale screen checks and isolated the morning workout test from previously paused drafts.
 
 **Verification.** Passed 1,296 web tests, the production web build, 1,507 iPhone unit tests and all nine previously failing screen tests on the iPhone 17 simulator. The cold-start browser test against an isolated account kept 62.4 kg, 540 kcal and 0.75 L. No existing live history was changed. Old queued full-day saves lack a field-level edit history and were left intact.
+
+## 2026-12-16 — FITR MAX 1.0.1 (466) · Build 465 audit
+
+**Separate Quick Logs (A).** Two Quick Logs at the same time could share one card, so editing or deleting one affected both. The phone and web history now group Quick Logs only by explicit receipt identity. Guided replay handling stays in place. No existing receipts were merged or deleted.
+
+**Pending saves (B, C, J, P).** A workout timeout could block a weigh-in, and refreshing could hide pending meals, water or goals. OfflineStore now holds dependent edits in order while letting independent records through, with stable retry order for new saves. Offline and authentication failures still pause the queue. AppSession overlays pending and in-flight edits on refresh and waits for an active sync when checking meal refusals. A refused removal restores the meal and reports the problem. Already lost ordering information cannot be reconstructed.
+
+**Partial daily writes (D, E, K, L).** Logging water or importing Health data from a stale screen could overwrite newer measurements. Send only changed fields, separate batches by their columns and preserve missing nutrients. Strip the recognizable empty activity estimate left in the old browser queue. Other ambiguous edits remain intact. Prevent a slow initial load from restarting on access checks.
+
+**Activity and dates (F, G, H, M).** Count overlapping time once, keep additional recorded activity outside the app timer and avoid awarding a second sport for a continuous Watch restart. Reconcile midnight splits in web totals. Use the account day for weight entry, hydration, Watch snapshots, reminders, calendar state and web date selection.
+
+**Compatibility (I, N, O).** Warn hosts to update before shared sessions. Ignore malformed rest schedules and use the local fallback. Older clients still need updating for shared rests, cleared workout start times, RIR above 5 and assumed-zero labels.
+
+**Verification.** Passed 1,524 iPhone unit tests, nine targeted simulator screen tests, 1,302 web tests, 13 additional audit checks, the production web build and signed archive verification for iPhone, Watch and widget. Isolated browser checks covered a delayed first load, replay of old queued estimates and mixed Health imports. A real-account outage and a live room mixing old and new builds were not tested.

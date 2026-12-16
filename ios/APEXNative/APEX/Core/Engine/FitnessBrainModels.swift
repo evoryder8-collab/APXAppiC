@@ -478,8 +478,8 @@ public struct FBEngineInput: Sendable {
     public var pastTargets: [(until: String, targets: FBTargets)] = []
     /// The Watch's whole-day steps and Apple exercise minutes, by day.
     public var watchActivityByDay: [String: (steps: Int, exerciseMinutes: Int)] = [:]
-    /// Watch restarts contribute one intensity-adjusted duration to their receipt, never an extra workout.
-    var restartedWatch: [String: (minutes: Double, strengthMinutes: Double)] = [:]
+    /// Linked Watch time outside the receipt clock, with intensity applied only to Health.
+    var linkedWatch: [String: (minutes: Double, byKind: [FBImportKind: Double])] = [:]
     public var recoveryHistory: [FBRecoveryCheckin]
     /* keys are yyyy-MM-dd dates; order preserved from storage where relevant */
     public var mealRhythmHistory: [String: FBMealRhythmDayRaw]

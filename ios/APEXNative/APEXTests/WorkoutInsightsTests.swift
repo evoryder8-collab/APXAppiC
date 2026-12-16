@@ -940,6 +940,76 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(summary([recording(ownerID, from: start, to: mid)]).durationMinutes, 60)
     }
 
+    func testRecordingAcrossMidnightCountsOnceAcrossDailyAndWeeklySummaries() {
+        let start = local(day: 3, hour: 23, minute: 30), mid = local(day: 4, hour: 0)
+        let end = local(day: 4, hour: 0, minute: 30)
+        let first = session(date: start.apexDateKey, startedAt: start.ISO8601Format(), completedAt: mid.ISO8601Format())
+        let second = session(date: mid.apexDateKey, startedAt: mid.ISO8601Format(), completedAt: end.ISO8601Format())
+        let watch = recording(ownerID, from: start, to: end, energy: 400, linkedTo: first.id)
+        func summary(_ from: String, _ to: String) -> WorkoutInsights.Summary {
+            WorkoutInsights.summarize(ownerID: ownerID, from: from, to: to, sessions: [first, second],
+                logs: [log(sessionID: first.id), log(sessionID: second.id)], importedActivities: [watch])
+        }
+        let a = summary(first.date, first.date), b = summary(second.date, second.date)
+        XCTAssertEqual(a.durationMinutes, 60)
+        XCTAssertEqual(b.workouts, 1)
+        XCTAssertEqual(b.sets, 1)
+        XCTAssertEqual(a.durationMinutes + b.durationMinutes, summary(first.date, second.date).durationMinutes)
+        XCTAssertEqual((a.activeEnergyKcal ?? 0) + (b.activeEnergyKcal ?? 0), 400)
+    }
+
+    func testSingleEarlierWatchRecordingKeepsItsCreditAndSplittingOneRecordingEarnsNoBonus() throws {
+        var data = APEXDebugFixture.dashboard(userID: ownerID)
+        data.profile?.baselineDate = "2026-11-01"
+        data.orbitRuns = []
+        let days = 3...7
+        func scores(_ rows: [ImportedActivity]) throws -> FBSnapshot {
+            data.workoutLogs = data.workoutSessions.map { log(sessionID: $0.id) }
+            data.importedActivities = rows
+            var input = try XCTUnwrap(FitnessBrainService.engineInput(from: data))
+            input.rulesFrom = "2026-11-01"
+            return try XCTUnwrap(FitnessBrainEngine.compute(input, throughDate: "2026-11-08").snapshots.last)
+        }
+        data.workoutSessions = days.map { day in
+            let start = local(day: day, hour: 8)
+            return session(date: start.apexDateKey, startedAt: start.ISO8601Format(),
+                           completedAt: local(day: day, hour: 8, minute: 33).ISO8601Format())
+        }
+        let byDate = Dictionary(uniqueKeysWithValues: data.workoutSessions.map { ($0.date, $0.id) })
+        let cases: [(String, String, KeyPath<FBSnapshot, Double>)] = [
+            ("strength", "Strength Training", \.health), ("endurance", "Running", \.endurance), ("mobility", "Yoga", \.flexibility)
+        ]
+        let baseline = try scores([])
+        for (kind, activity, score) in cases {
+            let rows = days.map { day -> ImportedActivity in
+                let start = local(day: day, hour: 6, minute: 43)
+                return ImportedActivity(id: UUID(), userID: ownerID, date: start.apexDateKey, kind: kind, activity: activity,
+                    durationMinutes: 58, source: "Apple Watch", healthKitWorkoutID: UUID(), startedAt: start.ISO8601Format(),
+                    endedAt: local(day: day, hour: 7, minute: 41).ISO8601Format(), activeEnergyKcal: 152.8,
+                    sourceBundleIdentifier: "com.apple.health")
+            }
+            let before = try scores(rows)
+            let after = try scores(rows.map { $0.linkingToAPEXSession(byDate[$0.date]) })
+            XCTAssertGreaterThan(before[keyPath: score], baseline[keyPath: score], kind)
+            XCTAssertEqual(after[keyPath: score], before[keyPath: score], kind)
+        }
+        var whole: [ImportedActivity] = [], halves: [ImportedActivity] = []
+        data.workoutSessions = days.map { day in
+            let start = local(day: day, hour: 8), mid = local(day: day, hour: 8, minute: 30), end = local(day: day, hour: 9)
+            let workout = session(date: start.apexDateKey, startedAt: start.ISO8601Format(), completedAt: end.ISO8601Format())
+            whole.append(recording(ownerID, from: start, to: end, energy: 700, linkedTo: workout.id))
+            halves.append(recording(ownerID, from: start, to: mid, energy: 350, linkedTo: workout.id))
+            halves.append(recording(ownerID, from: mid, to: end, energy: 350, linkedTo: workout.id))
+            return workout
+        }
+        let early = days.map { day in
+            recording(ownerID, from: local(day: day, hour: 7, minute: 45), to: local(day: day, hour: 8),
+                      energy: 30, linkedTo: data.workoutSessions[day - 3].id)
+        }
+        XCTAssertEqual(try scores(whole), try scores(early + halves))
+        XCTAssertEqual(try scores(whole), try scores(halves))
+    }
+
     func testAttachingEarlierWatchRestartsPreservesAvatarHealth() throws {
         var data = APEXDebugFixture.dashboard(userID: ownerID)
         data.profile?.baselineDate = "2026-11-01"

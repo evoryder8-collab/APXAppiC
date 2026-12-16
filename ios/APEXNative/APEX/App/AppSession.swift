@@ -423,8 +423,10 @@ final class AppSession {
     private var realtimeDebounceTask: Task<Void, Never>?
     @ObservationIgnored private var workoutSyncTask: Task<Void, Never>?
     @ObservationIgnored private var accountGeneration = AccountGenerationGate()
-    @ObservationIgnored private var syncDrainGate = OfflineQueueDrainGate()
+    @ObservationIgnored var syncDrainGate = OfflineQueueDrainGate()
     @ObservationIgnored private let outboxWrites = SupplementMutationQueue()
+    // A save can enter and leave the outbox entirely during a server read.
+    @ObservationIgnored private var writesDuringRefresh: [UUID: DashboardRefreshWrites] = [:]
     @ObservationIgnored private var authenticatedOwnerID: UUID?
     private var customWorkoutMutationGate = CustomWorkoutMutationGate()
     @ObservationIgnored private var serverSettings = ServerSettingsGate()
@@ -530,6 +532,7 @@ final class AppSession {
         realtimeDebounceTask = nil
         workoutSyncTask?.cancel()
         workoutSyncTask = nil
+        writesDuringRefresh.removeAll()
         pendingSyncCount = 0
         failedSyncCount = 0
         failedSyncOperations = []
@@ -1571,7 +1574,7 @@ final class AppSession {
     ) async throws {
         // An account that already had a profile keeps its weight, and gets no weigh-in it never gave.
         guard let typed = submission.profileBaseline?.weightKG, data.profile?.weightKG == typed else { return }
-        try await saveMorningWeight(typed, on: .now, operation: operation)
+        try await saveMorningWeight(typed, on: data.accountCalendarDate(), operation: operation)
     }
 
     #if DEBUG
@@ -1705,6 +1708,9 @@ final class AppSession {
         var followUpRefreshAvailable = true
         var refreshedUserID: UUID?
         while true {
+        let readID = UUID()
+        writesDuringRefresh[readID] = DashboardRefreshWrites(owner: ownerID)
+        defer { writesDuringRefresh[readID] = nil }
         let supplementRefreshRevision = watchSupplementJournal(ownerID: ownerID).revision
         let pendingAtStart = (try? await offlineStore.pendingOperations(for: ownerID)) ?? []
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
@@ -1792,6 +1798,9 @@ final class AppSession {
                 }
             }
         }
+        next = await preservingPendingRows(in: next, ownerID: ownerID, readID: readID,
+            startedAtRevision: supplementRefreshRevision, pendingAtStart: pendingAtStart)
+        guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
         let repairedPlanSettings: UserSettings?
         if let repaired = TrainingInduction.repairingProtectedOriginalProgramme(in: next) {
             next = repaired
@@ -1809,9 +1818,6 @@ final class AppSession {
         } else {
             migratedRestingEnergySettings = nil
         }
-        next = await preservingPendingRows(in: next, ownerID: ownerID,
-            startedAtRevision: supplementRefreshRevision, pendingAtStart: pendingAtStart)
-        guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
         next.foods = next.foods.map(FoodHydration.resolved)
         var settingsWithWaitingHealthReads: UserSettings?
         if !keptCachedDashboard,
@@ -1926,7 +1932,7 @@ final class AppSession {
               healthImportIsEnabled(operation: operation) else { return }
         await HealthKitManager.shared.requestNewReadAccessIfNeeded()
         guard accountOperationIsCurrent(operation) else { return }
-        await mirrorFoodWaterToHealth(on: .now, operation: operation)
+        await mirrorFoodWaterToHealth(on: data.accountCalendarDate(), operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
         if let snapshot = await HealthKitManager.shared.silentRefresh(ownerID: operation.ownerID) {
             guard accountOperationIsCurrent(operation) else { return }
@@ -3235,17 +3241,17 @@ final class AppSession {
 
     /// Keep local changes that are still waiting or that arrived while the dashboard was loading.
     private func preservingPendingRows(
-        in incoming: DashboardData, ownerID: UUID, startedAtRevision: UInt64,
+        in incoming: DashboardData, ownerID: UUID, readID: UUID, startedAtRevision: UInt64,
         pendingAtStart: [OfflineOperation]
     ) async -> DashboardData {
         let token = accountGeneration.token
-        let pendingNow = try? await offlineStore.pendingOperations(for: ownerID)
+        let (pendingNow, failedNow) = await offlineStore.dashboardOutbox(for: ownerID)
         guard accountGeneration.accepts(token),
               authenticatedOwnerID == ownerID || verifiedPersistenceOwnerID(ownerID) == ownerID else { return incoming }
         var next = incoming
-        if verifiedPersistenceOwnerID(ownerID) == ownerID {
-            next.applyQueuedNutrition(pendingAtStart, ownerID: ownerID, phone: data)
-            if let pendingNow { next.applyQueuedNutrition(pendingNow, ownerID: ownerID, phone: data) }
+        if verifiedPersistenceOwnerID(ownerID) == ownerID, let read = writesDuringRefresh[readID] {
+            let writes = read.overlay(atStart: pendingAtStart, now: pendingNow ?? [], failed: failedNow ?? failedSyncOperations)
+            next.applyQueuedNutrition(writes, ownerID: ownerID, phone: data)
         }
         guard let pendingNow else {
             if verifiedPersistenceOwnerID(ownerID) == ownerID {
@@ -3395,7 +3401,8 @@ final class AppSession {
         guard profile?.userID == operation.ownerID else { throw CancellationError() }
         NudgeCenter.shared.activate(ownerID: operation.ownerID)
         await NudgeCenter.shared.refresh(
-            DailyNudges.nudges(ownerID: operation.ownerID, data: data, today: Date().apexDateKey)
+            DailyNudges.nudges(ownerID: operation.ownerID, data: data, today: data.accountDay()),
+            timeZone: data.accountTimeZone
         )
         try requireCurrentAccountOperation(operation)
     }
@@ -3414,8 +3421,9 @@ final class AppSession {
             .sorted { $0.sortOrder < $1.sortOrder }
     }
 
-    func updateDailyLog(
+    private func updateDailyLog(
         _ row: DailyLog,
+        fields: DailyLogWrite.Fields,
         ownerID: UUID? = nil,
         expectedAccountToken: UInt64? = nil
     ) async {
@@ -3426,7 +3434,7 @@ final class AppSession {
         }
         applyDailyLogLocally(row)
         await persistUpsert(
-            row,
+            DailyLogWrite(row, fields: fields),
             table: "daily_logs",
             onConflict: "user_id,date",
             ownerID: ownerID,
@@ -3451,7 +3459,7 @@ final class AppSession {
            kept to what the targets accept. The weigh-in goes first: it is on the day before
            this first waits on a save, so a tap that follows at once steps from it. */
         let weightKG = min(300, max(30, recorded + delta))
-        try await saveMorningWeight(weightKG, on: .now, operation: operation)
+        try await saveMorningWeight(weightKG, on: data.accountCalendarDate(), operation: operation)
         // Saves can finish out of order, so the profile takes whichever weight is on record by now.
         let newest = data.weighedProfile()?.weightKG ?? weightKG
         try await updateProfile({ $0.weightKG = newest }, operation: operation)
@@ -4041,10 +4049,14 @@ final class AppSession {
     }
 
     private func hydrationOccurrence(on date: Date) -> Date {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return .now }
-        let start = calendar.startOfDay(for: date)
-        return calendar.date(byAdding: .hour, value: 12, to: start) ?? date
+        // The picker represents a calendar day in device time, not a logged instant.
+        let now = Date()
+        if date.apexDateKey == data.accountDay(at: now) { return now }
+        var selected = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        selected.hour = 12
+        var account = Calendar(identifier: .gregorian)
+        account.timeZone = data.accountTimeZone
+        return account.date(from: selected) ?? date
     }
 
     private func upsertHydrationEventLocally(_ event: HydrationEvent) {
@@ -4056,6 +4068,7 @@ final class AppSession {
     private func mirrorHydrationAggregate(
         ownerID: UUID,
         on date: Date,
+        persistStagedReduction: Bool = false,
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
@@ -4070,7 +4083,7 @@ final class AppSession {
         )
         let liters = Double(resolved.drinkML) / 1_000
         let existing = data.dailyLogs.first { $0.userID == ownerID && $0.date == day }
-        guard abs((existing?.waterL ?? 0) - liters) > 0.000_5 || existing == nil else { return }
+        guard persistStagedReduction || abs((existing?.waterL ?? 0) - liters) > 0.000_5 || existing == nil else { return }
         var row = existing ?? DailyLog(
             id: APEXStableID.scopedUUID(namespace: "daily-log", date: day, userID: ownerID),
             userID: ownerID, date: day,
@@ -4083,7 +4096,7 @@ final class AppSession {
         )
         row.waterL = liters
         await updateDailyLog(
-            row,
+            row, fields: .water,
             ownerID: ownerID,
             expectedAccountToken: operation.generation
         )
@@ -4212,13 +4225,8 @@ final class AppSession {
             try requireCurrentAccountOperation(operation)
         }
 
-        await persistUpsert(
-            aggregateRow,
-            table: "daily_logs",
-            onConflict: "user_id,date",
-            ownerID: ownerID,
-            expectedAccountToken: operation.generation
-        )
+        // Other drinks can arrive during the event and HealthKit writes above.
+        try await mirrorHydrationAggregate(ownerID: ownerID, on: date, persistStagedReduction: true, operation: operation)
         try requireCurrentAccountOperation(operation)
         publishHydrationState()
     }
@@ -4421,7 +4429,7 @@ final class AppSession {
             hydrationConnectivity?.publishDisconnected()
             return
         }
-        let date = Date()
+        let date = data.accountCalendarDate()
         let day = date.apexDateKey
         let legacy = data.dailyLogs.first { $0.userID == ownerID && $0.date == day }?.waterL ?? 0
         var preferences = data.hydrationPreferences.map(WatchHydrationPreferences.init(account:)) ?? .default
@@ -4929,7 +4937,7 @@ final class AppSession {
             )
             guard accountOperationIsCurrent(operation) else { return }
         }
-        if record.date == Date().apexDateKey { publishHydrationState() }
+        if record.date == data.accountDay() { publishHydrationState() }
     }
 
     /// The person's own choice to take the level a day's activity suggests.
@@ -5148,7 +5156,7 @@ final class AppSession {
             manualCarbsG: existing?.manualCarbsG
         )
         await updateDailyLog(
-            row,
+            row, fields: .activity,
             ownerID: operation.ownerID,
             expectedAccountToken: operation.generation
         )
@@ -7764,7 +7772,7 @@ final class AppSession {
             manualFatG: existing?.manualFatG, manualCarbsG: existing?.manualCarbsG
         )
         await updateDailyLog(
-            daily,
+            daily, fields: .activity,
             ownerID: operation.ownerID,
             expectedAccountToken: operation.generation
         )
@@ -8909,11 +8917,24 @@ final class AppSession {
         _ write: OfflineOperation, for ownerID: UUID, dependents: [OfflineOperation] = []
     ) async throws {
         let lease = AccountOperationLease(ownerID: ownerID, generation: accountGeneration.token)
-        try await outboxWrites.enqueue(requireCurrent: {
+        for readID in writesDuringRefresh.keys where writesDuringRefresh[readID]?.owner == ownerID {
+            writesDuringRefresh[readID]?.staged.append(write)
+            writesDuringRefresh[readID]?.staged.append(contentsOf: dependents)
+        }
+        let append = outboxWrites.enqueue(requireCurrent: {
             try self.requireCurrentAccountOperation(lease)
         }) {
             try await self.offlineStore.enqueue(parent: write, dependents: dependents, for: ownerID)
-        }.value
+        }
+        do {
+            try await append.value
+        } catch {
+            let rejected = Set([write.id] + dependents.map(\.id))
+            for readID in writesDuringRefresh.keys where writesDuringRefresh[readID]?.owner == ownerID {
+                writesDuringRefresh[readID]?.staged.removeAll { rejected.contains($0.id) }
+            }
+            throw error
+        }
     }
 
     private func syncStagedWrites(
@@ -9053,7 +9074,11 @@ final class AppSession {
     }
 
     private func flushPendingChanges(for userID: UUID) async {
-        guard syncDrainGate.begin(for: userID) else { return }
+        guard syncDrainGate.begin(for: userID) else {
+            // A meal edit or deletion checks its own rejection as soon as this call returns.
+            await withCheckedContinuation { syncDrainGate.waitForDrain(for: userID, $0) }
+            return
+        }
         // In a task of its own: whoever asked may be cancelled (a newer refresh replaces it), and a cancelled
         // drain fails every later pass, leaving the rows that were handed to it unsent.
         await Task { @MainActor in
@@ -9123,14 +9148,17 @@ final class AppSession {
         guard accountGeneration.accepts(accountToken),
               verifiedPersistenceOwnerID(userID) == userID else { return }
         let pendingCount = try? await offlineStore.pendingOperations(for: userID).count
-        let failureCount = try? await offlineStore.failedOperations(for: userID).count
+        let failures = try? await offlineStore.failedOperations(for: userID)
         guard accountGeneration.accepts(accountToken),
               verifiedPersistenceOwnerID(userID) == userID else { return }
         pendingSyncCount = pendingCount ?? max(
             0,
             operations.count - report.succeeded - report.quarantined
         )
-        failedSyncCount = failureCount ?? failedSyncCount
+        if let failures {
+            failedSyncOperations = failures
+            failedSyncCount = failures.count
+        }
         if report.succeeded > 0 { lastSyncAt = .now }
     }
 

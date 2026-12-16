@@ -15,7 +15,7 @@ import type {
 import { dailyLogId, healthMetricId } from './ids.ts'
 
 export interface ParsedHealth {
-  nutrition: Map<string, { kcal: number; protein: number; fat: number; carbs: number }>
+  nutrition: Map<string, { kcal: number; protein?: number; fat?: number; carbs?: number }>
   water: Map<string, number> // liters per date
   weight: Map<string, number> // kg, last of day
   vo2max: Map<string, number>
@@ -131,7 +131,7 @@ export function createHealthParser(): {
   const nut = (date: string) => {
     let n = out.nutrition.get(date)
     if (!n) {
-      n = { kcal: 0, protein: 0, fat: 0, carbs: 0 }
+      n = { kcal: 0 }
       out.nutrition.set(date, n)
     }
     return n
@@ -178,14 +178,13 @@ export function createHealthParser(): {
         nut(date).kcal += value
         break
       case 'DietaryProtein':
-        nut(date).protein += value
-        break
       case 'DietaryFatTotal':
-        nut(date).fat += value
+      case 'DietaryCarbohydrates': {
+        const field = matched === 'DietaryProtein' ? 'protein' : matched === 'DietaryFatTotal' ? 'fat' : 'carbs'
+        const day = nut(date)
+        day[field] = (day[field] ?? 0) + value
         break
-      case 'DietaryCarbohydrates':
-        nut(date).carbs += value
-        break
+      }
       case 'DietaryWater':
         out.water.set(date, (out.water.get(date) ?? 0) + litersOf(value, unit))
         break
@@ -249,52 +248,42 @@ export interface ImportResult {
   dateRange: [string, string] | null
 }
 
+type ImportedDay = Pick<DailyLog, 'id' | 'user_id' | 'date'> & Partial<Pick<DailyLog,
+  'kcal' | 'protein_g' | 'fat_g' | 'carbs_g' | 'water_l'>>
+
 export function buildImportRows(
   data: AppData,
   parsed: ParsedHealth,
 ): {
-  dailyLogs: DailyLog[]
+  dailyLogs: ImportedDay[]
   metrics: HealthMetric[]
   activities: ImportedActivity[]
   result: ImportResult
 } {
   const userId = data.profile?.user_id ?? ''
-  const byDate = new Map(data.daily_logs.map((d) => [d.date, d]))
-  const dailyLogs: DailyLog[] = []
+  const byDate = new Map(data.daily_logs.filter(d => d.user_id === userId).map((d) => [d.date, d]))
+  const dailyLogs: ImportedDay[] = []
 
   const dates = new Set<string>([...parsed.nutrition.keys(), ...parsed.water.keys()])
   for (const date of dates) {
     const existing = byDate.get(date)
     const n = parsed.nutrition.get(date)
     const w = parsed.water.get(date)
-    const next: DailyLog = existing
-      ? { ...existing }
-      : {
-          id: dailyLogId(date, userId),
-          user_id: userId,
-          date,
-          kcal: null,
-          protein_g: null,
-          fat_g: null,
-          carbs_g: null,
-          water_l: 0,
-          estimated_tdee: null,
-          computed_pal: null,
-          activity_mode: 'quick',
-          weight_kg: null,
-        }
+    const next: ImportedDay = { id: existing?.id ?? dailyLogId(date, userId), user_id: userId, date }
     let changed = false
-    /* manual entries always win: only fill fields that are still empty */
-    if (n && n.kcal > 0 && next.kcal == null) {
+    if (n && n.kcal > 0 && existing?.kcal == null) {
       next.kcal = Math.round(n.kcal)
-      next.protein_g = next.protein_g ?? Math.round(n.protein)
-      next.fat_g = next.fat_g ?? Math.round(n.fat)
-      next.carbs_g = next.carbs_g ?? Math.round(n.carbs)
+      if (existing?.protein_g == null && n.protein != null) next.protein_g = Math.round(n.protein)
+      if (existing?.fat_g == null && n.fat != null) next.fat_g = Math.round(n.fat)
+      if (existing?.carbs_g == null && n.carbs != null) next.carbs_g = Math.round(n.carbs)
       changed = true
     }
-    if (w != null && w > next.water_l) {
-      next.water_l = Math.round(w * 4) / 4
-      changed = true
+    if (w != null && w > (existing?.water_l ?? 0)) {
+      const liters = Math.round(w * 4) / 4
+      if (liters > (existing?.water_l ?? 0)) {
+        next.water_l = liters
+        changed = true
+      }
     }
     if (changed) dailyLogs.push(next)
   }

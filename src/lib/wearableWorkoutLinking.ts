@@ -253,6 +253,10 @@ export function withWatchPairs<T extends ImportedActivity>(activities: readonly 
  * energy and distance, each recording's taken at its own rate for the time only it covers.
  */
 export function unsharedRecordingParts(recordings: readonly ImportedActivity[]): Map<string, number> {
+  return recordingCoverage(recordings, null).parts
+}
+
+export function recordingCoverage(recordings: readonly ImportedActivity[], excluding: ReturnType<typeof ownTime>) {
   const groups = new Map<string, { id: string, start: number, end: number }[]>()
   for (const recording of recordings) {
     const start = validTime(recording.started_at)
@@ -262,21 +266,34 @@ export function unsharedRecordingParts(recordings: readonly ImportedActivity[]):
     groups.set(workout, [...(groups.get(workout) ?? []), { id: recording.id, start, end }])
   }
   const parts = new Map<string, number>()
+  const mirrors = new Set<string>()
   for (const group of groups.values()) {
     let covered: { start: number, end: number } | null = null
+    const segment: string[] = []
+    function finishSegment() {
+      if (excluding && covered && covered.start < excluding.end && covered.end > excluding.start) {
+        for (const id of segment) mirrors.add(id)
+      }
+      segment.length = 0
+    }
     group.sort((left, right) => left.start - right.start || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
     for (const recording of group) {
-      const shared = covered
-        ? Math.max(0, Math.min(covered.end, recording.end) - Math.max(covered.start, recording.start))
-        : 0
-      parts.set(recording.id, 1 - shared / (recording.end - recording.start))
+      // The unshared suffix can itself overlap the workout's own clock.
+      const start = Math.min(recording.end, Math.max(recording.start, covered?.end ?? recording.start))
+      const overlap = excluding ? Math.max(0, Math.min(recording.end, excluding.end) - Math.max(start, excluding.start)) : 0
+      parts.set(recording.id, (recording.end - start - overlap) / (recording.end - recording.start))
       // Taken in order of start, a later recording can only reach the stretch covered last.
+      if (excluding) {
+        if (covered && covered.end < recording.start) finishSegment()
+        segment.push(recording.id)
+      }
       covered = covered && covered.end >= recording.start
         ? { start: covered.start, end: Math.max(covered.end, recording.end) }
         : { start: recording.start, end: recording.end }
     }
+    finishSegment()
   }
-  return parts
+  return { parts, mirrors }
 }
 
 /** Use each recording's rate for just the time it adds. A source missing one measurement

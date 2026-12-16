@@ -193,9 +193,34 @@ test('a replayed workout is listed once in the text report and another person\'s
   assert.equal(report.split(`- 2026-10-30: ${day.name}`).length - 1, 1, report)
 })
 
+test('independent Quick Logs with the same start keep separate cards, edits, sets and deletions', () => {
+  const data = fixture()
+  const core = { ...receipt, id: 'core', notes: manualWorkoutNotes('Core') }
+  const plank = { ...log, id: 'plank', session_id: core.id, exercise_name: 'Plank' }
+  data.workout_sessions.push(core)
+  data.workout_logs.push(plank)
+  assert.deepEqual(finishedWorkoutHistoryForDate(data, originalDate).map(s => s.id).sort(), ['core', receipt.id])
+
+  const edited = timing.stageWorkoutTimingEdit(data, { ownerID: owner, sessionID: receipt.id, timeZone, now,
+    draft: { date, startedLocal: date + 'T12:00', finishedLocal: date + 'T13:30', includeStart: true } })
+  assert.equal(edited.data.workout_sessions[1], core)
+  assert.equal(edited.data.workout_logs.at(-1), plank)
+  assert.equal(edited.result.notes, receipt.notes + '\nFITR_WORKOUT_TIMING_V1|' + originalDate)
+
+  // Titles are editable too. Even a matching title cannot identify a replay.
+  core.notes = receipt.notes
+  assert.deepEqual(completedWorkoutDeletionPlan(data, receipt.id)?.sessionIds, [receipt.id])
+  const deleted = stageCompletedWorkoutDeletion(data, receipt.id)
+  assert.deepEqual(deleted.data.workout_sessions, [core])
+  assert.deepEqual(deleted.data.workout_logs, [plank])
+})
+
 function replayFixture() {
   const data = fixture()
-  const copy = { ...receipt, id: 'copy', completed_at: '2026-10-14T11:04:00Z' }
+  // The two Quick Logs have different sets. The saved replay ID proves they are copies.
+  const notes = receipt.notes + '\nFITR_WORKOUT_TIMING_V1|replay=' + receipt.id + '\nFITR_WORKOUT_TIMING_V1|' + originalDate
+  data.workout_sessions[0] = { ...receipt, notes }
+  const copy = { ...receipt, notes, id: 'copy', completed_at: '2026-10-14T11:04:00Z' }
   data.workout_sessions.push(copy,
     { ...receipt, id: 'foreign', user_id: 'other' }, { ...receipt, id: 'open', completed: false },
     { ...receipt, id: 'other-plan', program_day_id: 'other' }, { ...receipt, id: 'other-start', started_at: '2026-10-14T10:01:00Z' },

@@ -6261,3 +6261,5 @@
 "Enter the weight selected on the machine." = "マシンで選んだ重量を入力します。";
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "自重のみなら0、加重時は追加分だけを入力します。補助はマイナスで入力します。";
 "Enter the weight of one dumbbell. Use 0 without it." = "ダンベル1個の重さを入力します。使わない場合は0です。";
+
+"Ask everyone to update FITR MAX before joining so rest timers match." = "休憩タイマーを揃えるため、参加前に全員にFITR MAXのアップデートをお願いしてください。";

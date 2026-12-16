@@ -118,7 +118,8 @@ export function workoutInsights(input: WorkoutInsightInput): WorkoutInsightSumma
     return activity.distance_km == null && meters != null ? { ...activity, distance_km: meters / 1_000 } : activity
   }))
   let durationMinutes = Math.round(totals.duration_min)
-  const recordingsByStart = external.flatMap(row => {
+  // A recording credited to yesterday can still cover the first workout after midnight.
+  const recordingsByStart = allExternal.flatMap(row => {
     const start = Date.parse(row.started_at ?? ''), end = Date.parse(row.ended_at ?? '')
     return row.duration_min > 0 && end > start ? [{ start, end }] : []
   }).sort((a, b) => a.start - b.start)

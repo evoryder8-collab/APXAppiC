@@ -532,6 +532,8 @@ enum StrengthProgress {
         let started = session.startedAt?.trimmingCharacters(in: .whitespaces) ?? ""
         let original = WorkoutReceipt.replayReceiptID(session.notes)
         guard session.completed, !started.isEmpty || original != nil else { return session.id.uuidString }
+        // Quick Logs share one programme day. Only a saved receipt ID links distinct rows.
+        if original == nil && session.notes.hasPrefix("\(ManualWorkout.prefix)|") { return session.id.uuidString }
         return [session.userID.uuidString, session.programDayID.uuidString, started, original?.uuidString ?? ""]
             .joined(separator: "|")
     }
@@ -542,7 +544,6 @@ enum StrengthProgress {
     }
 
     /// A client that replays a finished draft saves the same performance again under a new ID.
-    /// Two receipts for one programme day that started at the same instant are that one workout.
     static func withoutReplays(_ sessions: [WorkoutSession]) -> [WorkoutSession] {
         var kept: [String: WorkoutSession] = [:]
         var order: [String] = []

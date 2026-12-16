@@ -667,27 +667,47 @@ enum WearableWorkoutLinking {
     /// another app can both write one session to Health: the time they share is the workout's once, and so are its energy
     /// and distance, each recording's taken at its own rate for the time only it covers.
     static func unsharedParts(of recordings: [ImportedActivity]) -> [UUID: Double] {
+        coverage(of: recordings, excluding: nil).parts
+    }
+
+    static func coverage(of recordings: [ImportedActivity], excluding clock: DateInterval?)
+        -> (parts: [UUID: Double], mirrors: Set<UUID>) {
         let timed = recordings.compactMap { recording -> (workout: UUID, span: DateInterval, id: UUID)? in
             guard let workout = recording.apexWorkoutSessionID,
                   let start = ExternalWorkoutImport.parseTimestamp(recording.startedAt),
                   let end = ExternalWorkoutImport.parseTimestamp(recording.endedAt), end > start else { return nil }
             return (workout, DateInterval(start: start, end: end), recording.id)
         }
+        var mirrors = Set<UUID>()
         var parts: [UUID: Double] = [:]
         for group in Dictionary(grouping: timed, by: \.workout).values {
             var covered: DateInterval?
+            var segment: [UUID] = []
+            func finishSegment() {
+                // Splitting the same continuous mirror into Watch saves must not create a new sport.
+                if let clock, let covered, covered.start < clock.end, covered.end > clock.start {
+                    mirrors.formUnion(segment)
+                }
+                segment.removeAll(keepingCapacity: true)
+            }
             for recording in group.sorted(by: { ($0.span.start, $0.id.uuidString) < ($1.span.start, $1.id.uuidString) }) {
-                let shared = covered?.intersection(with: recording.span)?.duration ?? 0
-                parts[recording.id] = 1 - shared / recording.span.duration
+                // The unshared suffix can itself overlap the workout's own clock.
+                let start = min(recording.span.end, max(recording.span.start, covered?.end ?? recording.span.start))
+                let suffix = DateInterval(start: start, end: recording.span.end)
+                let overlap = clock?.intersection(with: suffix)?.duration ?? 0
+                parts[recording.id] = (suffix.duration - overlap) / recording.span.duration
                 // Taken in order of start, a later recording can only reach the stretch covered last.
                 if let reach = covered, reach.end >= recording.span.start {
                     covered = DateInterval(start: reach.start, end: max(reach.end, recording.span.end))
                 } else {
+                    finishSegment()
                     covered = recording.span
                 }
+                if clock != nil { segment.append(recording.id) }
             }
+            finishSegment()
         }
-        return parts
+        return (parts, mirrors)
     }
 
     /// The days a recording of this workout can be dated: the day it is filed under, and the local days it began and ended.

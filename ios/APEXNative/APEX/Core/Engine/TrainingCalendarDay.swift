@@ -79,7 +79,7 @@ struct TrainingCalendarDay: Equatable, Identifiable, Sendable {
         _ data: DashboardData,
         slug: String,
         date: String,
-        today: String = Date().apexDateKey,
+        today: String? = nil,
         userID explicitUserID: UUID? = nil
     ) -> TrainingCalendarDay {
         guard APEXDateMath.date(from: date) != nil else {
@@ -239,7 +239,7 @@ struct TrainingCalendarDay: Equatable, Identifiable, Sendable {
             let isRest = prescribedDay.dayType.lowercased() == "rest"
             return TrainingCalendarDay(
                 date: date,
-                state: isRest ? .rest : (date < today ? .missed : .scheduled),
+                state: isRest ? .rest : (date < (today ?? data.accountDay()) ? .missed : .scheduled),
                 title: prescribedDay.name,
                 dayType: prescribedDay.dayType,
                 programDayID: prescribedDay.id,

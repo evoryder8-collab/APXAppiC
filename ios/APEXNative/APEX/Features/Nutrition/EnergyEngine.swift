@@ -1008,9 +1008,9 @@ enum Bodyweight {
 
 extension DashboardData {
     /// The profile carrying the account's one bodyweight in place of the weight it was set up with.
-    func weighedProfile(on day: String = Date().apexDateKey) -> Profile? {
+    func weighedProfile(on day: String? = nil) -> Profile? {
         guard var profile else { return nil }
-        profile.weightKG = Bodyweight.current(profile: profile, data: self, on: day)
+        profile.weightKG = Bodyweight.current(profile: profile, data: self, on: day ?? accountDay())
         return profile
     }
 

@@ -25,6 +25,31 @@ final class HydrationDayTests: XCTestCase {
         Set(session.data.supplementLogs.filter { $0.date == day }.map(\.supplementID))
     }
 
+    func testAccountDayDrivesWeightStepAndDrinkTimestampAcrossTheDateLine() async throws {
+        let (session, operation) = try sandbox()
+        for zone in ["Pacific/Kiritimati", "Pacific/Pago_Pago"] {
+            session.data.settings?.addons["time_zone"] = .string(zone)
+            let today = session.data.accountDay()
+            guard today != Date().apexDateKey else { continue }
+            session.data.dailyLogs = []
+            try await session.stepBodyweight(by: 0.5, operation: operation)
+            XCTAssertEqual(session.data.dailyLogs.compactMap { $0.weightKG == nil ? nil : $0.date }, [today])
+            let now = Date()
+            try await session.logHydration(amountML: 250, on: session.data.accountCalendarDate(at: now), operation: operation)
+            let event = try XCTUnwrap(session.data.hydrationEvents?.first { $0.localDate == today && $0.amountML == 250 })
+            let stamp = try XCTUnwrap(ExternalWorkoutImport.parseTimestamp(event.occurredAt))
+            XCTAssertEqual(session.data.accountDay(at: stamp), today)
+            XCTAssertLessThan(abs(stamp.timeIntervalSince(now)), 5)
+            let past = try date(emptyDay)
+            try await session.logHydration(amountML: 200, on: past, operation: operation)
+            let historical = try XCTUnwrap(session.data.hydrationEvents?.first { $0.localDate == emptyDay && $0.amountML == 200 })
+            let noon = try XCTUnwrap(ExternalWorkoutImport.parseTimestamp(historical.occurredAt))
+            XCTAssertEqual(session.data.accountDay(at: noon), emptyDay)
+            return
+        }
+        XCTFail("At least one account must be across the date line")
+    }
+
     func testRemovingTheDaysOnlyDrinkLeavesNoWaterBehind() async throws {
         let (session, operation) = try sandbox()
         let day = try date(emptyDay)
