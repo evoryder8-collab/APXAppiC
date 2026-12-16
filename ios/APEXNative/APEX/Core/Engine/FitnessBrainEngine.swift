@@ -466,7 +466,8 @@ public enum FitnessBrainEngine {
         }
         for s in input.workoutSessions where s.completed && (qualityBySession[s.id] ?? 0) > 0 {
             let logs = logsBySession[s.id] ?? []
-            record(s.date, sessionMinutes(s, logs: logs), vigorous: !s.isEventRecovery
+            let minutes = max(sessionMinutes(s, logs: logs), input.linkedWatch[s.id]?.fallback ?? 0)
+            record(s.date, minutes, vigorous: !s.isEventRecovery
                 && (dayTypeByID[s.programDayID]?.activityDomain == .cardio
                     || logs.contains { $0.types(current: true).contains(.cardio)
                         || ($0.hasPerformedWork && isConditioningFocusT25($0.exerciseName)) }))

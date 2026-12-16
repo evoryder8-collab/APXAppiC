@@ -667,45 +667,51 @@ enum WearableWorkoutLinking {
     /// another app can both write one session to Health: the time they share is the workout's once, and so are its energy
     /// and distance, each recording's taken at its own rate for the time only it covers.
     static func unsharedParts(of recordings: [ImportedActivity]) -> [UUID: Double] {
-        coverage(of: recordings, excluding: nil).parts
+        coverage(of: recordings, clock: nil).parts
     }
 
-    static func coverage(of recordings: [ImportedActivity], excluding clock: DateInterval?)
+    static func coverage(of recordings: [ImportedActivity], clock: DateInterval?, excludeTime: Bool = true)
         -> (parts: [UUID: Double], mirrors: Set<UUID>) {
-        let timed = recordings.compactMap { recording -> (workout: UUID, span: DateInterval, id: UUID)? in
+        typealias Timed = (workout: UUID, span: DateInterval, id: UUID, mode: String?)
+        let timed = recordings.compactMap { recording -> Timed? in
             guard let workout = recording.apexWorkoutSessionID,
                   let start = ExternalWorkoutImport.parseTimestamp(recording.startedAt),
                   let end = ExternalWorkoutImport.parseTimestamp(recording.endedAt), end > start else { return nil }
-            return (workout, DateInterval(start: start, end: end), recording.id)
+            return (workout, DateInterval(start: start, end: end), recording.id,
+                    clock == nil ? nil : HealthWorkoutCatalog.kind(of: recording))
         }
         var mirrors = Set<UUID>()
         var parts: [UUID: Double] = [:]
-        for group in Dictionary(grouping: timed, by: \.workout).values {
-            var covered: DateInterval?
-            var segment: [UUID] = []
-            func finishSegment() {
-                // Splitting the same continuous mirror into Watch saves must not create a new sport.
-                if let clock, let covered, covered.start < clock.end, covered.end > clock.start {
-                    mirrors.formUnion(segment)
-                }
-                segment.removeAll(keepingCapacity: true)
-            }
-            for recording in group.sorted(by: { ($0.span.start, $0.id.uuidString) < ($1.span.start, $1.id.uuidString) }) {
+        for rows in Dictionary(grouping: timed, by: \.workout).values {
+            let group = rows.sorted { ($0.span.start, $0.id.uuidString) < ($1.span.start, $1.id.uuidString) }
+            var coveredUntil = Date.distantPast
+            for recording in group {
                 // The unshared suffix can itself overlap the workout's own clock.
-                let start = min(recording.span.end, max(recording.span.start, covered?.end ?? recording.span.start))
+                let start = min(recording.span.end, max(recording.span.start, coveredUntil))
                 let suffix = DateInterval(start: start, end: recording.span.end)
-                let overlap = clock?.intersection(with: suffix)?.duration ?? 0
+                let overlap = excludeTime ? (clock?.intersection(with: suffix)?.duration ?? 0) : 0
                 parts[recording.id] = (suffix.duration - overlap) / recording.span.duration
-                // Taken in order of start, a later recording can only reach the stretch covered last.
-                if let reach = covered, reach.end >= recording.span.start {
-                    covered = DateInterval(start: reach.start, end: max(reach.end, recording.span.end))
-                } else {
-                    finishSegment()
-                    covered = recording.span
-                }
-                if clock != nil { segment.append(recording.id) }
+                coveredUntil = max(coveredUntil, recording.span.end)
             }
-            finishSegment()
+            // Group restarts of the same sport before applying the pairing rule. A run ending at a lift stays separate.
+            guard let clock else { continue }
+            for mode in Dictionary(grouping: group, by: \.mode).values {
+                var i = 0
+                while i < mode.count {
+                    let first = i, start = mode[i].span.start
+                    var end = mode[i].span.end
+                    i += 1
+                    while i < mode.count && mode[i].span.start <= end {
+                        end = max(end, mode[i].span.end)
+                        i += 1
+                    }
+                    let segment = DateInterval(start: start, end: end)
+                    if let overlap = segment.intersection(with: clock),
+                       overlap.duration * 2 >= min(segment.duration, clock.duration) {
+                        mirrors.formUnion(mode[first..<i].map(\.id))
+                    }
+                }
+            }
         }
         return (parts, mirrors)
     }

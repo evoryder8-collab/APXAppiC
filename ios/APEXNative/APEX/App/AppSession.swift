@@ -4225,9 +4225,15 @@ final class AppSession {
             try requireCurrentAccountOperation(operation)
         }
 
-        // Other drinks can arrive during the event and HealthKit writes above.
-        try await mirrorHydrationAggregate(ownerID: ownerID, on: date, persistStagedReduction: true, operation: operation)
-        try requireCurrentAccountOperation(operation)
+        // A drink can arrive during the event writes or while the day total itself is being saved.
+        var persistReduction = true
+        while true {
+            let events = data.hydrationEvents
+            try await mirrorHydrationAggregate(ownerID: ownerID, on: date, persistStagedReduction: persistReduction, operation: operation)
+            try requireCurrentAccountOperation(operation)
+            if events == data.hydrationEvents { break }
+            persistReduction = false
+        }
         publishHydrationState()
     }
 
@@ -4303,7 +4309,8 @@ final class AppSession {
         try? await HealthKitManager.shared.syncFoodWater(
             liters: foodHydrationLiters(on: date),
             on: date,
-            accountID: operation.ownerID
+            accountID: operation.ownerID,
+            timeZone: data.accountTimeZone
         )
     }
 
@@ -4313,27 +4320,29 @@ final class AppSession {
     ) async {
         guard snapshot.importableDietaryWaterL != nil else { return }
         let ownerID = operation.ownerID
-        guard accountOperationIsCurrent(operation),
-              let date = ISO8601DateFormatter.apexDateOnly.date(from: snapshot.date) else { return }
+        guard accountOperationIsCurrent(operation) else { return }
+        let samples = snapshot.hydrationSamples.filter {
+            ($0.source == .apexWatch || $0.source == .external)
+                && hydrationHealthSampleBelongsToOwner($0, ownerID: ownerID)
+        }
+        let days = Set(samples.map { $0.hydrationDay(fallback: snapshot.date) }).union([snapshot.date])
+        let dates = days.sorted().compactMap { ISO8601DateFormatter.apexDateOnly.date(from: $0) }
+        guard dates.count == days.count else { return }
         do {
-            try await materializeLegacyHydrationIfNeeded(
-                ownerID: ownerID,
-                date: date,
-                operation: operation
-            )
+            for date in dates {
+                try await materializeLegacyHydrationIfNeeded(ownerID: ownerID, date: date, operation: operation)
+            }
         } catch {
             return
         }
         guard accountOperationIsCurrent(operation) else { return }
-        let imported = snapshot.hydrationSamples.filter {
-            ($0.source == .apexWatch || $0.source == .external)
-                && hydrationHealthSampleBelongsToOwner($0, ownerID: ownerID)
-                && HydrationLedger.shouldImportHealthSample(
-                    occurredAt: $0.occurredAt,
-                    ownerID: ownerID,
-                    date: snapshot.date,
-                    events: data.hydrationEvents ?? []
-                )
+        let imported = samples.filter {
+            HydrationLedger.shouldImportHealthSample(
+                occurredAt: $0.occurredAt,
+                ownerID: ownerID,
+                date: $0.hydrationDay(fallback: snapshot.date),
+                events: data.hydrationEvents ?? []
+            )
         }
         let deleted = HydrationLedger.eventsDeletedByHealthKit(
             events: data.hydrationEvents ?? [],
@@ -4365,7 +4374,7 @@ final class AppSession {
                 ),
                 userID: ownerID,
                 clientIdempotencyKey: key,
-                localDate: snapshot.date,
+                localDate: sample.hydrationDay(fallback: snapshot.date),
                 occurredAt: sample.occurredAt.ISO8601Format(),
                 amountML: amountML,
                 kind: kind,
@@ -4388,11 +4397,9 @@ final class AppSession {
             guard accountOperationIsCurrent(operation) else { return }
         }
         do {
-            try await mirrorHydrationAggregate(
-                ownerID: ownerID,
-                on: date,
-                operation: operation
-            )
+            for date in dates {
+                try await mirrorHydrationAggregate(ownerID: ownerID, on: date, operation: operation)
+            }
         } catch {
             return
         }
@@ -4429,11 +4436,20 @@ final class AppSession {
             hydrationConnectivity?.publishDisconnected()
             return
         }
-        let date = data.accountCalendarDate()
-        let day = date.apexDateKey
+        guard let link = hydrationConnectivity,
+              let state = watchDaySnapshot(ownerID: ownerID, supportsAccountDay: link.supportsAccountDay) else { return }
+        link.publish(state.water, supplements: state.supplements, meals: state.meals)
+    }
+
+    func watchDaySnapshot(ownerID: UUID, supportsAccountDay: Bool, now: Date = .now) -> (
+        water: HydrationCompanionSnapshot, supplements: WatchSupplementSnapshot, meals: WatchMealSnapshot?
+    )? {
+        let clock = data.companionDayClock(supportsAccountDay: supportsAccountDay)
+        let day = clock.day(at: now)
+        guard data.profile?.userID == ownerID, let date = ISO8601DateFormatter.apexDateOnly.date(from: day) else { return nil }
         let legacy = data.dailyLogs.first { $0.userID == ownerID && $0.date == day }?.waterL ?? 0
         var preferences = data.hydrationPreferences.map(WatchHydrationPreferences.init(account:)) ?? .default
-        let target = hydrationTargetResolution(on: date)
+        let target = hydrationTargetResolution(on: date, now: now)
         preferences.targetMode = target.mode
         preferences.targetLiters = Double(target.targetML) / 1_000
         let snapshot = HydrationCompanionSnapshot.make(
@@ -4444,10 +4460,11 @@ final class AppSession {
             preferences: preferences,
             legacyDrinkLiters: legacy,
             revision: HydrationComplicationRefreshPolicy.revision(),
-            acknowledgedDeleteIDs: acknowledgedHydrationDeleteIDs(ownerID: ownerID)
+            acknowledgedDeleteIDs: acknowledgedHydrationDeleteIDs(ownerID: ownerID),
+            zoneID: clock.zoneID
         )
-        hydrationConnectivity?.publish(
-            snapshot,
+        return (
+            water: snapshot,
             supplements: makeWatchSupplementSnapshot(ownerID: ownerID, day: day),
             meals: makeWatchMealSnapshot(ownerID: ownerID, day: day)
         )
@@ -4533,7 +4550,8 @@ final class AppSession {
         }
         let block = MealBlocks.normalized(data.settings?.addons["meal_blocks"]).first { $0.kind == mutation.block }
         let finishedAt = WatchMealCompanion.finishedAt(
-            addedAt: mutation.addedAt, day: mutation.day, blockTime: block?.time ?? "12:00"
+            addedAt: mutation.addedAt, day: mutation.day, blockTime: block?.time ?? "12:00",
+            calendar: data.companionDayClock(supportsAccountDay: hydrationConnectivity?.supportsAccountDay == true).calendar
         )
         if try await appendToBlockMeal(
             items, mutation: mutation, operationID: stableID("watch-meal-append"),
@@ -5440,7 +5458,7 @@ final class AppSession {
         let pendingCount = try? await offlineStore.pendingOperations(for: ownerID).count
         try requireCurrentAccountOperation(operation)
         pendingSyncCount = pendingCount ?? pendingSyncCount + 1
-        await flushPendingChanges(for: ownerID)
+        await flushPendingChanges(for: ownerID, waitForActiveDrain: draft.replaceMealID != nil)
         try requireCurrentAccountOperation(operation)
         if let rejection = try? await offlineStore.failedOperations(for: ownerID).first(where: { $0.id == offlineOperation.id }) {
             try requireCurrentAccountOperation(operation)
@@ -5857,16 +5875,13 @@ final class AppSession {
             return presetID
         }
 
+        let savedID: UUID
         do {
-            let savedID = try await service.saveMealPreset(
+            savedID = try await service.saveMealPreset(
                 preset: preset,
                 items: itemRequests,
                 expectedVersion: expectedVersion
             )
-            try requireCurrentAccountOperation(operation)
-            try await refreshDashboard(expectedUserID: operation.ownerID)
-            try requireCurrentAccountOperation(operation)
-            return savedID
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -5876,10 +5891,18 @@ final class AppSession {
                 pItems: itemRequests,
                 pExpectedVersion: expectedVersion
             )
-            try await offlineStore.enqueue(
-                .rpc("save_meal_preset", params: payload),
-                for: operation.ownerID
-            )
+            let write = try OfflineOperation.rpc("save_meal_preset", params: payload)
+            if SyncFailurePolicy.classify(error) == .permanent {
+                try await offlineStore.recordFailure(write, reason: error.localizedDescription, for: operation.ownerID)
+                try requireCurrentAccountOperation(operation)
+                await refreshFailedSyncOperations()
+                try requireCurrentAccountOperation(operation)
+                if error.localizedDescription == SyncFailurePolicy.presetConflict {
+                    throw FailedOfflineOperation(operation: write, reason: SyncFailurePolicy.presetConflictHelp)
+                }
+                throw error
+            }
+            try await offlineStore.enqueue(write, for: operation.ownerID)
             try requireCurrentAccountOperation(operation)
             let pendingCount = try? await offlineStore.pendingOperations(for: operation.ownerID).count
             try requireCurrentAccountOperation(operation)
@@ -5889,6 +5912,11 @@ final class AppSession {
                Naming the backend on a user's screen helps nobody. */
             return presetID
         }
+        // A failed dashboard read must never queue a second copy of an accepted preset.
+        try requireCurrentAccountOperation(operation)
+        try? await refreshDashboard(expectedUserID: operation.ownerID)
+        try requireCurrentAccountOperation(operation)
+        return savedID
     }
 
     func deleteMealPreset(
@@ -6236,7 +6264,7 @@ final class AppSession {
                 }
                 try requireCurrentAccountOperation(operation)
                 await syncStagedWrites(for: operation.ownerID, expectedAccountToken: operation.generation,
-                                       surfacePermanentFailure: false)
+                                       surfacePermanentFailure: false, waitForActiveDrain: true)
                 try requireCurrentAccountOperation(operation)
                 let rejected = try? await offlineStore.failedOperations(for: operation.ownerID)
                     .contains { $0.id == offlineOperation.id }
@@ -8938,7 +8966,8 @@ final class AppSession {
     }
 
     private func syncStagedWrites(
-        for ownerID: UUID, expectedAccountToken: UInt64?, surfacePermanentFailure: Bool = true
+        for ownerID: UUID, expectedAccountToken: UInt64?, surfacePermanentFailure: Bool = true,
+        waitForActiveDrain: Bool = false
     ) async {
         let lease = AccountOperationLease(ownerID: ownerID, generation: expectedAccountToken ?? accountGeneration.token)
         guard accountOperationIsCurrent(lease) else { return }
@@ -8946,7 +8975,7 @@ final class AppSession {
         let count = try? await offlineStore.pendingOperations(for: ownerID).count
         guard accountOperationIsCurrent(lease) else { return }
         pendingSyncCount = count ?? pendingSyncCount + 1
-        await flushPendingChanges(for: ownerID)
+        await flushPendingChanges(for: ownerID, waitForActiveDrain: waitForActiveDrain)
         guard accountOperationIsCurrent(lease) else { return }
         if surfacePermanentFailure && failedSyncCount > failedBefore {
             alertMessage = "APEX could not sync that change. Please try again after refreshing your account."
@@ -9014,7 +9043,8 @@ final class AppSession {
             try? await HealthKitManager.shared.syncFoodWater(
                 liters: liters,
                 on: resolvedDate,
-                accountID: operation.ownerID
+                accountID: operation.ownerID,
+                timeZone: data.accountTimeZone
             )
             try requireCurrentAccountOperation(operation)
         }
@@ -9073,10 +9103,12 @@ final class AppSession {
         failedSyncCount = failures.count
     }
 
-    private func flushPendingChanges(for userID: UUID) async {
+    private func flushPendingChanges(for userID: UUID, waitForActiveDrain: Bool = false) async {
         guard syncDrainGate.begin(for: userID) else {
-            // A meal edit or deletion checks its own rejection as soon as this call returns.
-            await withCheckedContinuation { syncDrainGate.waitForDrain(for: userID, $0) }
+            // begin already requested another pass. Only edits and removals need the refusal before returning.
+            if waitForActiveDrain {
+                await withCheckedContinuation { syncDrainGate.waitForDrain(for: userID, $0) }
+            }
             return
         }
         // In a task of its own: whoever asked may be cancelled (a newer refresh replaces it), and a cancelled
@@ -9113,6 +9145,7 @@ final class AppSession {
         pendingSyncCount = operations.count
         let report = await OfflineQueueDrainer.drain(
             operations,
+            resumeAfterID: syncDrainGate.resumeAfterID[userID],
             replay: { [weak self, service] operation in
                 guard let self else { throw SyncAccountBoundaryError() }
                 try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
@@ -9151,6 +9184,7 @@ final class AppSession {
         let failures = try? await offlineStore.failedOperations(for: userID)
         guard accountGeneration.accepts(accountToken),
               verifiedPersistenceOwnerID(userID) == userID else { return }
+        syncDrainGate.resumeAfterID[userID] = report.resumeAfterID
         pendingSyncCount = pendingCount ?? max(
             0,
             operations.count - report.succeeded - report.quarantined

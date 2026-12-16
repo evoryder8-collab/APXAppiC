@@ -28,7 +28,7 @@ type ImportState =
   | { phase: 'done'; result: ImportResult }
 
 export function Settings() {
-  const { appAccess, coachContext, data, setProfile, setSettings, signOut, toast, bulkUpsert } = useStore()
+  const { appAccess, coachContext, data, setProfile, setSettings, signOut, toast, bulkUpsert, currentImportData } = useStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -48,14 +48,20 @@ export function Settings() {
       const parsed = await parseHealthFile(file, (p) =>
         setImportState({ phase: 'parsing', progress: p }),
       )
-      const { dailyLogs, metrics, activities, result } = buildImportRows(data, parsed)
+      // A large export can finish parsing after sign-out or another edit.
+      const current = currentImportData(data.profile?.user_id)
+      if (!current) {
+        setImportState({ phase: 'idle' })
+        return
+      }
+      const { dailyLogs, metrics, activities, result } = buildImportRows(current, parsed)
       bulkUpsert('daily_logs', dailyLogs)
       bulkUpsert('health_metrics', metrics)
       bulkUpsert('imported_activities', activities)
       if (
         result.latestWeight != null &&
-        data.profile &&
-        Math.abs(result.latestWeight - data.profile.weight_kg) > 0.2
+        current.profile && current.profile.weight_kg === data.profile?.weight_kg &&
+        Math.abs(result.latestWeight - current.profile.weight_kg) > 0.2
       ) {
         setProfile({ weight_kg: Math.round(result.latestWeight * 10) / 10 })
       }

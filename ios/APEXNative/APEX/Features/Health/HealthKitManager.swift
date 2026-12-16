@@ -39,6 +39,13 @@ struct HealthHydrationSample: Sendable {
     let paletteToken: String
     let iconToken: String
     let ownerID: UUID?
+    var watchZoneID: String? = nil
+
+    // The same Watch drink may arrive via Health before the companion transfer.
+    func hydrationDay(fallback: String) -> String {
+        guard source == .apexWatch, let watchZoneID, TimeZone(identifier: watchZoneID) != nil else { return fallback }
+        return CompanionDayClock(zoneID: watchZoneID).day(at: occurredAt)
+    }
 }
 
 enum HealthWaterWriteError: LocalizedError {
@@ -774,8 +781,9 @@ final class HealthKitManager {
     /// Mirrors the day's food-derived water as one replaceable HealthKit fact.
     /// A stable account/day identifier prevents meal edits from accumulating
     /// duplicate samples while retaining provenance for other apps.
-    func syncFoodWater(liters: Double, on date: Date, accountID: UUID) async throws {
-        guard date <= Date().addingTimeInterval(60) else { return }
+    func syncFoodWater(liters: Double, on date: Date, accountID: UUID, timeZone: TimeZone) async throws {
+        let clock = CompanionDayClock(zoneID: timeZone.identifier)
+        guard let timestamp = clock.foodWaterTime(on: date.apexDateKey) else { return }
         let type = try await authorizedWaterType()
         let dateKey = date.apexDateKey
         let syncIdentifier = HydrationReconciliation.foodSyncIdentifier(
@@ -803,9 +811,6 @@ final class HealthKitManager {
             )
             if !authored.isEmpty { try await store.delete(authored) }
         } else {
-            let dayStart = Calendar.current.startOfDay(for: date)
-            let noon = Calendar.current.date(byAdding: .hour, value: 12, to: dayStart) ?? date
-            let timestamp = min(noon, Date())
             let sample = HKQuantitySample(
                 type: type,
                 quantity: HKQuantity(unit: .liter(), doubleValue: normalized),
@@ -1071,7 +1076,8 @@ final class HealthKitManager {
                 iconToken: sample.metadata?[HydrationReconciliation.iconMetadataKey] as? String
                     ?? (source == .external ? "heart.fill" : "drop.fill"),
                 ownerID: (sample.metadata?[HydrationMetadata.ownerID] as? String)
-                    .flatMap(UUID.init(uuidString:))
+                    .flatMap(UUID.init(uuidString:)),
+                watchZoneID: sample.metadata?[HydrationMetadata.zoneID] as? String
             ))
         }
         return HealthWaterTotals(
@@ -1166,9 +1172,14 @@ final class HealthKitManager {
         syncIdentifier: String,
         date: Date
     ) async throws -> [HKQuantitySample] {
+        // An account day can start up to 26 hours away from device midnight.
+        // Include both zones, then delete only the exact sync ID below.
         let start = Calendar.current.startOfDay(for: date)
-        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? date
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [.strictStartDate])
+        let predicate = HKQuery.predicateForSamples(
+            withStart: start.addingTimeInterval(-48 * 3600),
+            end: start.addingTimeInterval(72 * 3600),
+            options: [.strictStartDate]
+        )
         return try await withCheckedThrowingContinuation { continuation in
             let query = HKSampleQuery(
                 sampleType: type,

@@ -25,6 +25,63 @@ final class HydrationDayTests: XCTestCase {
         Set(session.data.supplementLogs.filter { $0.date == day }.map(\.supplementID))
     }
 
+    func testWatchDaySurvivesTravelAndFallsBackForOlderWatches() async throws {
+        let (session, operation) = try sandbox()
+        let owner = operation.ownerID
+        let item = try XCTUnwrap(session.data.supplements.first)
+        let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-16T11:15:00Z"))
+        let zone = instant.apexDateKey == "2026-12-17" ? "Europe/Zurich" : "Pacific/Kiritimati"
+        session.data.settings?.addons["time_zone"] = .string(zone)
+        let accountDate = session.data.accountCalendarDate(at: instant)
+        XCTAssertNotEqual(accountDate.apexDateKey, instant.apexDateKey)
+        session.data.dailyLogs = []
+        session.data.hydrationEvents = []
+        try await session.logHydration(amountML: 500, on: accountDate, operation: operation)
+        try await session.toggleSupplement(item, on: accountDate, operation: operation)
+
+        let state = try XCTUnwrap(session.watchDaySnapshot(ownerID: owner, supportsAccountDay: true, now: instant))
+        let received = try HydrationCompanionSnapshot.decode(state.water.encoded())
+        let clock = CompanionDayClock(zoneID: received.zoneID)
+        let day = clock.day(at: instant)
+        XCTAssertEqual(day, accountDate.apexDateKey)
+        XCTAssertEqual(received.localDate, day)
+        XCTAssertEqual(received.totalML, 500)
+        var watch = WatchSupplementState()
+        XCTAssertTrue(watch.accept(state.supplements, ownerID: owner))
+        XCTAssertTrue(watch.isTaken(itemID: item.id, day: day))
+        XCTAssertEqual(watch.setTaken(itemID: item.id, taken: false, day: day)?.day, day)
+        let widget = try HydrationWidgetState.decode(HydrationWidgetState(snapshot: received).encoded())
+        XCTAssertEqual(widget.zoneID, zone)
+        let tomorrow = clock.day(at: instant.addingTimeInterval(86_400))
+        let reset = try XCTUnwrap(HydrationComplicationDayRollover.state(widget, for: tomorrow))
+        XCTAssertEqual(reset.totalML, 0)
+        XCTAssertEqual(reset.zoneID, zone)
+
+        let old = try XCTUnwrap(session.watchDaySnapshot(ownerID: owner, supportsAccountDay: false, now: instant))
+        XCTAssertEqual(old.water.localDate, instant.apexDateKey)
+        XCTAssertEqual(old.supplements.day, instant.apexDateKey)
+        XCTAssertNil(try HydrationCompanionSnapshot.decode(old.water.encoded()).zoneID)
+    }
+
+    func testFoodWaterAndBreakfastUseAccountTimeAcrossMidnight() throws {
+        let clock = CompanionDayClock(zoneID: "Pacific/Kiritimati")
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-16T11:15:00Z"))
+        var event = HealthHydrationSample(id: UUID(), liters: 0.5, occurredAt: now, source: .apexWatch,
+                                          kind: .water, paletteToken: "aqua", iconToken: "drop.fill", ownerID: UUID())
+        XCTAssertEqual(event.hydrationDay(fallback: "2026-12-16"), "2026-12-16")
+        event.watchZoneID = clock.zoneID
+        XCTAssertEqual(event.hydrationDay(fallback: "2026-12-16"), "2026-12-17")
+        XCTAssertEqual(clock.foodWaterTime(on: "2026-12-17", now: now), now)
+        XCTAssertNil(clock.foodWaterTime(on: "2026-12-18", now: now))
+        let yesterday = try XCTUnwrap(clock.foodWaterTime(on: "2026-12-16", now: now))
+        XCTAssertEqual(clock.day(at: yesterday), "2026-12-16")
+        XCTAssertEqual(clock.calendar.component(.hour, from: yesterday), 12)
+        let breakfast = WatchMealCompanion.finishedAt(addedAt: now, day: "2026-12-17",
+                                                       blockTime: "07:00", calendar: clock.calendar)
+        XCTAssertEqual(clock.day(at: breakfast), "2026-12-17")
+        XCTAssertEqual(clock.calendar.component(.hour, from: breakfast), 7)
+    }
+
     func testAccountDayDrivesWeightStepAndDrinkTimestampAcrossTheDateLine() async throws {
         let (session, operation) = try sandbox()
         for zone in ["Pacific/Kiritimati", "Pacific/Pago_Pago"] {

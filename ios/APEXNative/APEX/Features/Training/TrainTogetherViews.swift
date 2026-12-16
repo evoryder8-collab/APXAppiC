@@ -48,12 +48,9 @@ struct TrainTogetherHostSheet: View {
                         DatePicker(language.text("Starts"), selection: $startsAt, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                     }
                 } footer: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(language.text(kind == .friends
-                            ? "Up to 10 people. Everyone can pause, add time and start the next set."
-                            : "Up to 50 people. Only you control the workout; everyone follows your screen."))
-                        Text(language.text("Ask everyone to update FITR MAX before joining so rest timers match."))
-                    }
+                    Text(language.text(kind == .friends
+                        ? "Up to 10 people. Everyone can pause, add time and start the next set."
+                        : "Up to 50 people. Only you control the workout; everyone follows your screen."))
                 }
                 if let message {
                     Section { Text(language.text(message)).foregroundStyle(.orange) }
@@ -376,6 +373,9 @@ struct TrainTogetherInviteCard: View {
                 Text(peopleLine)
                     .font(APEXFont.body(13, weight: .semibold))
                     .accessibilityIdentifier("train-together-people")
+                if room.needsRestReminder {
+                    TrainTogetherRestReminder()
+                }
                 if room.isHost || room.info.kind == .friends {
                     invite
                 }
@@ -588,6 +588,16 @@ struct TrainTogetherHeaderButtons: View {
     }
 }
 
+private struct TrainTogetherRestReminder: View {
+    @State private var language = LanguageState.shared
+
+    var body: some View {
+        Label(language.text("Rest timers may differ. Ask everyone to update FITR MAX."), systemImage: "timer")
+            .font(APEXFont.body(12, weight: .semibold))
+            .foregroundStyle(APEXColor.amberDeep)
+    }
+}
+
 /// Above the workout: who leads it, a way on if the host has gone, and why a
 /// press did not go through.
 struct TrainTogetherBanner: View {
@@ -603,6 +613,9 @@ struct TrainTogetherBanner: View {
                 .font(APEXFont.body(12, weight: .semibold))
                 .foregroundStyle(.orange)
                 .frame(maxWidth: .infinity)
+        }
+        if room.needsRestReminder {
+            TrainTogetherRestReminder()
         }
         if !room.isHost, let away = room.hostAwaySince, Date().timeIntervalSince(away) > 60 {
             Button(action: onCarryOn) {

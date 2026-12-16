@@ -1010,6 +1010,43 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(try scores(whole), try scores(halves))
     }
 
+    func testWatchScoringSeparatesAdjacentSportsAndReplacesAnAbandonedClock() throws {
+        var data = APEXDebugFixture.dashboard(userID: ownerID)
+        data.profile?.baselineDate = "2026-11-01"
+        data.orbitRuns = []
+        let start = local(day: 4, hour: 8)
+        let end = local(day: 4, hour: 9, minute: 5)
+        let id = UUID()
+        data.workoutLogs = [log(sessionID: id)]
+        func score(_ finish: Date, _ recordings: [ImportedActivity]) throws -> FBSnapshot {
+            data.workoutSessions = [session(id: id, date: start.apexDateKey, startedAt: start.ISO8601Format(),
+                                            completedAt: finish.ISO8601Format())]
+            data.importedActivities = recordings
+            var input = try XCTUnwrap(FitnessBrainService.engineInput(from: data))
+            input.rulesFrom = "2026-11-01"
+            return try XCTUnwrap(FitnessBrainEngine.compute(input, throughDate: "2026-11-08").snapshots.last)
+        }
+        let mirror = recording(ownerID, from: start, to: end, energy: 700, linkedTo: id)
+        let baseline = try score(end, [mirror])
+        let stale = local(day: 4, hour: 15, minute: 10)
+        XCTAssertEqual(try score(stale, [mirror]), baseline)
+        XCTAssertGreaterThan(baseline.health, try score(stale, []).health)
+        let before = local(day: 4, hour: 7, minute: 30)
+        let run = watch("running", "Running", kind: "endurance", from: before, to: start)
+        let expected = try score(end, [mirror, run]).endurance
+        XCTAssertGreaterThan(expected, baseline.endurance)
+        XCTAssertEqual(try score(end, [mirror, run.linkingToAPEXSession(id)]).endurance, expected)
+        let longer = watch("running", "Running", kind: "endurance", from: before, to: start.addingTimeInterval(120))
+        XCTAssertEqual(try score(end, [mirror, longer.linkingToAPEXSession(id)]).endurance, expected)
+        let other = watch("other", "Apple Health Workout", kind: "mobility", from: before, to: start)
+        XCTAssertEqual(try score(end, [mirror, other]), baseline)
+        XCTAssertEqual(try score(end, [mirror, other.linkingToAPEXSession(id)]), baseline)
+        let overlapping = watch("other", "Apple Health Workout", kind: "mobility",
+                                from: before.addingTimeInterval(-300), to: start)
+        XCTAssertEqual(try score(end, [overlapping.linkingToAPEXSession(id), run.linkingToAPEXSession(id)]).endurance,
+                       expected)
+    }
+
     func testAttachingEarlierWatchRestartsPreservesAvatarHealth() throws {
         var data = APEXDebugFixture.dashboard(userID: ownerID)
         data.profile?.baselineDate = "2026-11-01"

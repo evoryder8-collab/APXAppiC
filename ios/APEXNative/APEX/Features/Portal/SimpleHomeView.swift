@@ -412,17 +412,14 @@ struct SimpleHomeView: View {
                     if showOrbitShortcut, session.coachClientPolicy.canUseOrbit { orbitShortcut }
                     if showBodyIndexShortcut { avatarShortcut }
 
-                    HStack {
+                    SyncFooterLayout {
                         PortalLanguagePicker()
-                        Spacer()
                         if session.failedSyncCount > 0 {
                             SyncIssuesButton(count: session.failedSyncCount) {
                                 showingSyncIssues = true
                             }
                         } else if session.pendingSyncCount > 0 {
-                            Label(language.format("%d queued", session.pendingSyncCount), systemImage: "icloud.and.arrow.up")
-                                .font(APEXFont.mono(9))
-                                .foregroundStyle(APEXColor.amberDeep)
+                            PendingSyncLabel()
                         } else {
                             Label(language.text("Synced"), systemImage: "checkmark.icloud")
                                 .font(APEXFont.mono(9))

@@ -111,6 +111,13 @@ struct TrainTogetherPresence: Codable, Equatable, Sendable {
         var rir: Int?
     }
 
+    // Older peers omit the capability. Avoid sharing device or build identifiers.
+    var supportsRestSchedule: Bool? = true
+
+    static func needsRestReminder(peers: [Self], joined: Int) -> Bool {
+        peers.count < joined || peers.contains { $0.supportsRestSchedule != true }
+    }
+
     var logged: Int
     var set: SharedSet?
     /// The kit this person ticked for the wheel; nil until they answer.
@@ -207,6 +214,10 @@ final class TrainTogetherRoom {
     /// Everyone in the room, this phone included. Presence can run ahead of
     /// the roster just after someone joins, so the larger count wins.
     var headcount: Int { max(memberCount + 1, others.count + 1) }
+
+    var needsRestReminder: Bool {
+        isHost && TrainTogetherPresence.needsRestReminder(peers: others, joined: memberCount)
+    }
 
     /// How many people here have sent the kit they have, this phone included.
     var kitAnswered: Int { others.filter { $0.kit != nil }.count + (myKit == nil ? 0 : 1) }
@@ -336,6 +347,7 @@ final class TrainTogetherRoom {
         await client.realtimeV2.connect()
         do {
             try await channel.subscribeWithError()
+            publish(TrainTogetherPresence(setInputs: [], sharing: false))
         } catch {
             lastError = .unavailable
         }
@@ -533,7 +545,9 @@ final class TrainTogetherRoom {
         var unknown = false
         for (key, entry) in change.joins {
             guard let id = UUID(uuidString: key) else { continue }
-            present[id] = (try? entry.decodeState(as: TrainTogetherPresence.self)) ?? TrainTogetherPresence(setInputs: [], sharing: false)
+            var unknownPeer = TrainTogetherPresence(setInputs: [], sharing: false)
+            unknownPeer.supportsRestSchedule = nil
+            present[id] = (try? entry.decodeState(as: TrainTogetherPresence.self)) ?? unknownPeer
             if names[id] == nil { unknown = true }
         }
         hostAwaySince = hostIsHere ? nil : (hostAwaySince ?? .now)

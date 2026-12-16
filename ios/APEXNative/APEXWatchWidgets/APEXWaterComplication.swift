@@ -85,7 +85,7 @@ struct WaterProvider: AppIntentTimelineProvider {
         }) {
             Self.markDeliveredTimeline(signature: delivered)
         }
-        let schedule = HydrationComplicationTimelinePolicy.schedule(after: resolved.entry.date)
+        let schedule = HydrationComplicationTimelinePolicy.schedule(after: resolved.entry.date, calendar: resolved.calendar)
         let midnightEntry = WaterEntry(
             date: schedule.midnightReset.date,
             liters: Double(schedule.midnightReset.totalML) / 1_000,
@@ -121,6 +121,7 @@ struct WaterProvider: AppIntentTimelineProvider {
     private struct ResolvedEntry {
         let entry: WaterEntry
         let visibleSignature: String?
+        let calendar: Calendar
     }
 
     private static func resolvedEntry(for configuration: WaterConfigurationIntent) async -> ResolvedEntry {
@@ -133,7 +134,9 @@ struct WaterProvider: AppIntentTimelineProvider {
             )
         }
         let observationRevision = HydrationComplicationRefreshPolicy.revision()
+        let calendar = CompanionDayClock(zoneID: shared?.zoneID).calendar
         let health = await todayHydration(
+            calendar: calendar,
             ownerID: shared?.ownerID,
             queryAnchorData: resolvedShared?.healthQueryAnchorData
         )
@@ -201,7 +204,7 @@ struct WaterProvider: AppIntentTimelineProvider {
                 composition: composition
             )
         }
-        return ResolvedEntry(entry: entry, visibleSignature: signature)
+        return ResolvedEntry(entry: entry, visibleSignature: signature, calendar: calendar)
     }
 
     private static func markDeliveredTimeline(signature: String) {
@@ -217,7 +220,7 @@ struct WaterProvider: AppIntentTimelineProvider {
             .data(forKey: HydrationWidgetStorage.stateKey),
               let state = try? HydrationWidgetState.decode(data)
         else { return nil }
-        return HydrationComplicationDayRollover.state(state, for: Date().apexDateKey)
+        return HydrationComplicationDayRollover.state(state, for: CompanionDayClock(zoneID: state.zoneID).day())
     }
 
     private static func sharedHealthState(
@@ -245,6 +248,7 @@ struct WaterProvider: AppIntentTimelineProvider {
     }
 
     private static func todayHydration(
+        calendar: Calendar,
         ownerID: UUID?,
         queryAnchorData: Data?
     ) async -> HealthHydration? {
@@ -253,7 +257,7 @@ struct WaterProvider: AppIntentTimelineProvider {
               let waterType = HKObjectType.quantityType(forIdentifier: .dietaryWater)
         else { return nil }
         let store = HKHealthStore()
-        let start = Calendar.current.startOfDay(for: Date())
+        let start = calendar.startOfDay(for: Date())
         let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
         do {
             let rawSamples = try await healthSamples(

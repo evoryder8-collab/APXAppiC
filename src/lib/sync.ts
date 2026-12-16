@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DailyLog } from './types.ts'
 import { dailyLogId, importedActivityId } from './ids.ts'
 import { SEPARATED_WATCH_RECORDINGS } from './wearableWorkoutLinking.ts'
@@ -149,6 +150,60 @@ export function normalizeSyncPayload(
   return Array.isArray(payload)
     ? payload.map((row) => normalizeSyncRecord(table, row))
     : normalizeSyncRecord(table, payload)
+}
+
+// The only batched daily writer is Apple Health. Recheck persisted values at send
+// time, including on offline replay, and guard updates against a concurrent edit.
+export function healthDayPatch(existing: Record<string, unknown>, incoming: Record<string, unknown>) {
+  const patch: Record<string, number> = {}
+  if (typeof incoming.water_l === 'number' && incoming.water_l > Number(existing.water_l ?? 0)) {
+    patch.water_l = incoming.water_l
+  }
+  if (existing.kcal == null && typeof incoming.kcal === 'number' && incoming.kcal > 0) {
+    for (const key of ['kcal', 'protein_g', 'fat_g', 'carbs_g']) {
+      if (existing[key] == null && typeof incoming[key] === 'number') patch[key] = incoming[key]
+    }
+  }
+  return patch
+}
+
+export async function syncHealthDays(client: SupabaseClient, owner: string, incoming: Record<string, unknown>[]) {
+  if (incoming.some(day => day.user_id !== owner || typeof day.date !== 'string')) {
+    return { error: { message: 'Invalid account or date in the queued Health import' } }
+  }
+  const dates = incoming.map(day => String(day.date))
+  const { data, error } = await client.from('daily_logs').select('date,water_l,kcal,protein_g,fat_g,carbs_g')
+    .eq('user_id', owner).in('date', dates)
+  if (error) return { error }
+  const stored = new Map((data ?? []).map(day => [day.date, day]))
+  const inserts: Record<string, unknown>[] = []
+  const water = new Map<number, string[]>()
+  for (const row of incoming) {
+    const date = String(row.date)
+    const current = stored.get(date)
+    const { water_l, ...food } = healthDayPatch(current ?? {}, row)
+    if (!current) {
+      if (water_l != null || food.kcal != null) {
+        inserts.push({ id: row.id, user_id: owner, date, ...food, water_l: water_l ?? 0 })
+      }
+      continue
+    }
+    if (water_l != null) water.set(water_l, [...(water.get(water_l) ?? []), date])
+    if (food.kcal != null) {
+      let query = client.from('daily_logs').update(food).eq('user_id', owner).eq('date', date)
+      for (const key of Object.keys(food)) query = query.is(key, null)
+      const result = await query
+      if (result.error) return result
+    }
+  }
+  for (const [liters, days] of water) {
+    const result = await client.from('daily_logs').update({ water_l: liters })
+      .eq('user_id', owner).in('date', days).lt('water_l', liters)
+    if (result.error) return result
+  }
+  if (!inserts.length) return { error: null }
+  // If another device inserts first, keep the batch queued for a fresh comparison.
+  return client.from('daily_logs').insert(inserts)
 }
 
 export function upsertConflictTarget(table: string): string | undefined {
@@ -372,6 +427,13 @@ export function replayPendingList<T extends { id: string }>(
       else if (table === 'daily_logs') {
         const existing = rows.get(id) ?? [...rows.values()].find((row) =>
           'date' in row && 'user_id' in row && row.date === raw.date && row.user_id === raw.user_id)
+        if (Array.isArray(operation.payload)) {
+          const patch = healthDayPatch(existing ?? {}, raw)
+          if (Object.keys(patch).length) {
+            rows.set(existing?.id ?? id, { id, user_id: raw.user_id, date: raw.date, ...existing, ...patch } as unknown as T)
+          }
+          continue
+        }
         // Match the server's user_id,date conflict target even for older IDs.
         if (existing && existing.id !== id) rows.delete(existing.id)
         rows.set(id, { ...existing, ...normalizeSyncRecord(table, raw) } as T)

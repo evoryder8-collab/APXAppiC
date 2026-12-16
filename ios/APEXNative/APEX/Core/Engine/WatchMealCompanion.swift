@@ -246,8 +246,9 @@ enum WatchMealCompanion {
     /// so a late catch-up does not drag breakfast into the afternoon.
     static func finishedAt(addedAt: Date, day: String, blockTime: String, calendar: Calendar = .current) -> Date {
         let clock = blockTime.split(separator: ":").compactMap { Int($0) }
-        guard clock.count == 2, let date = ISO8601DateFormatter.apexDateOnly.date(from: day),
-              let scheduled = calendar.date(bySettingHour: clock[0], minute: clock[1], second: 0, of: date)
+        guard clock.count == 2,
+              let scheduled = CompanionDayClock(zoneID: calendar.timeZone.identifier)
+                .time(on: day, hour: clock[0], minute: clock[1])
         else { return addedAt }
         return abs(addedAt.timeIntervalSince(scheduled)) <= 3 * 3_600 ? addedAt : scheduled
     }

@@ -69,7 +69,7 @@ final class WatchHydrationConnectivity: NSObject, WCSessionDelegate {
 
     func requestLatest() {
         guard let session, session.activationState == .activated, session.isReachable else { return }
-        session.sendMessage([WatchSupplementKeys.request: true], replyHandler: nil, errorHandler: nil)
+        session.sendMessage([WatchSupplementKeys.request: true, HydrationCompanionKeys.supportsAccountDay: true], replyHandler: nil, errorHandler: nil)
     }
 
     nonisolated func session(
@@ -78,6 +78,11 @@ final class WatchHydrationConnectivity: NSObject, WCSessionDelegate {
         error: Error?
     ) {
         guard error == nil else { return }
+        if session.applicationContext[HydrationCompanionKeys.supportsAccountDay] as? Bool != true {
+            var context = session.applicationContext
+            context[HydrationCompanionKeys.supportsAccountDay] = true
+            try? session.updateApplicationContext(context)
+        }
         receive(session.receivedApplicationContext, notifyReady: true)
     }
 

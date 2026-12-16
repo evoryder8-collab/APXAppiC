@@ -39,6 +39,8 @@ import { isConditioningFocusT25 } from './focusT25.ts'
 import { normalizeMealRhythmHistory, type MealRhythmVerdict } from './mealRhythm.ts'
 import { signalBearingImportedActivitiesForOwner, visibleImportedActivitiesForOwner } from './importedActivityVisibility.ts'
 import { isAPEXWorkoutSourceBundle, ownTime, recordingCoverage, withWatchPairs } from './wearableWorkoutLinking.ts'
+import { healthWorkoutKind } from './healthImport.ts'
+import { recordingMode, workoutModes } from './trainingModes.ts'
 import { orbitStandIns, withoutRecordedRuns, type ProfileRun } from './trainingProfile.ts'
 import { normalizeWatchActivityHistory } from './personalProtocol.ts'
 import { coreCredit, hasPerformedWorkoutFacts, performedWorkoutTypes, recordedWorkoutQuality, workoutActivityDomain, type PerformedWorkoutType } from './performedWorkoutAttribution.ts'
@@ -398,9 +400,11 @@ export function computeEngine(data: AppData, throughDate: string,
   // FitnessBrainService.engineInput: a run's stand-in row gives way to the Watch's recording of the run.
   const recordings = withoutRecordedRuns(withWatchPairs(visibleImportedActivitiesForOwner(data), data, ownerID),
     orbitStandIns(context.runs ?? [], ownerID))
-  const importedActivities = recordings.filter(row => row.apex_workout_session_id == null)
+  // A recording that gives no credit cannot consume another recording's time.
+  const scorable = recordings.filter(row => row.duration_min > 0 && healthWorkoutKind(row))
+  const importedActivities = scorable.filter(row => row.apex_workout_session_id == null)
   const linkedBySession = new Map<string, typeof recordings>()
-  for (const row of recordings) {
+  for (const row of scorable) {
     const id = row.apex_workout_session_id
     if (id && ownedSessionIDs.has(id) && !isAPEXWorkoutSourceBundle(row.source_bundle_id)) {
       linkedBySession.set(id, [...(linkedBySession.get(id) ?? []), row])
@@ -600,9 +604,10 @@ export function computeEngine(data: AppData, throughDate: string,
   for (const date of Object.keys(context.foodWaterML ?? {})) getDay(date)
   const creditImport = (date: string, row: typeof recordings[number], share = 1) => {
     const a = getDay(date)
-    if (row.kind === 'strength') a.importStrengthMin += row.duration_min * share
-    else if (row.kind === 'endurance') a.importEnduranceMin += row.duration_min * share
-    else if (row.kind === 'mobility') a.importMobilityMin += row.duration_min * share
+    const kind = healthWorkoutKind(row)
+    if (kind === 'strength') a.importStrengthMin += row.duration_min * share
+    else if (kind === 'endurance') a.importEnduranceMin += row.duration_min * share
+    else if (kind === 'mobility') a.importMobilityMin += row.duration_min * share
   }
   for (const imp of importedActivities) creditImport(imp.date, imp)
   // Each day's longest single record, vigorous minutes doubled, so a workout the Watch also recorded counts once.
@@ -613,27 +618,39 @@ export function computeEngine(data: AppData, throughDate: string,
   // Apply the existing vigorous threshold to each recording before combining restarts.
   const measuredMinutes = (row: typeof recordings[number]) => row.duration_min * (row.active_energy_kcal != null
     && profile.weight_kg > 0 && row.duration_min > 0 && row.active_energy_kcal / profile.weight_kg / row.duration_min >= 0.083 ? 2 : 1)
+  let modes: ReturnType<typeof workoutModes> | undefined
   for (const s of workoutSessions) {
     if (!s.completed || !(qualityBySession.get(s.id) ?? 0)) continue
     const logs = logsBySession.get(s.id) ?? []
-    record(s.date, sessionMinutes(s, logs), !s.is_event_recovery
+    const vigorous = !s.is_event_recovery
       && (workoutActivityDomain(dayTypeById.get(s.program_day_id) ?? '') === 'cardio'
         || logs.some(log => performedWorkoutTypes(log, true).includes('cardio')
-          || (hasPerformedWorkoutFacts(log) && isConditioningFocusT25(log.exercise_name)))))
+          || (hasPerformedWorkoutFacts(log) && isConditioningFocusT25(log.exercise_name))))
+    record(s.date, sessionMinutes(s, logs), vigorous)
     const linked = linkedBySession.get(s.id)
     // Count time outside the app clock once, whether the Watch ran continuously or restarted.
     if (linked) {
       const span = ownTime(s)
-      const clock = span && span.end - span.start <= 6 * 3_600_000 ? span : null
-      const { parts: shares, mirrors } = recordingCoverage(linked, clock)
-      let minutes = 0
+      const stale = !!span && span.end - span.start > 6 * 3_600_000
+      const { parts: shares, mirrors } = recordingCoverage(linked, span, !stale)
+      let minutes = 0, fallback = 0
       for (const row of linked) {
         const share = shares.get(row.id)
-        if (!share || !(row.duration_min > 0)) continue
+        if (!share) continue
+        // An abandoned app timer uses the Watch copy as its duration, at the app workout's intensity.
+        if (stale && mirrors.has(row.id)) {
+          const performed = (modes ??= workoutModes(data, ownerID)).get(s.id)
+          const mode = recordingMode(row)
+          if (mode && (!performed?.size || performed.has(mode))) {
+            fallback += row.duration_min * share
+            continue
+          }
+        }
         minutes += measuredMinutes(row) * share
-        if (mirrors.has(row.id)) continue
+        if (!stale && mirrors.has(row.id)) continue
         creditImport(s.date, row, share)
       }
+      record(s.date, fallback, vigorous)
       record(s.date, minutes, false)
     }
   }
@@ -1177,7 +1194,9 @@ export function whatYourBodyNeeds(data: AppData, snapshots: RpgSnapshot[]): Stat
   }
   /* imported activities also count as feeding for advice purposes */
   for (const imp of signalBearingImportedActivitiesForOwner(data)) {
-    const key = imp.kind === 'strength' ? 'upper' : imp.kind === 'endurance' ? 'endurance' : 'flexibility'
+    const kind = healthWorkoutKind(imp)
+    if (!kind) continue
+    const key = kind === 'strength' ? 'upper' : kind === 'endurance' ? 'endurance' : 'flexibility'
     if (!lastFed[key] || imp.date > (lastFed[key] as string)) lastFed[key] = imp.date
   }
 

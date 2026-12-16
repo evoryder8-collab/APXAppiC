@@ -121,7 +121,8 @@ test('a single earlier recording keeps its Avatar credit, and splitting one reco
     return computeEngine(data, days.at(-1)!, { rulesFrom: '2026-12-11' }).snapshots.at(-1)!
   }
   for (const [kind, stat] of [['strength', 'health'], ['endurance', 'endurance'], ['mobility', 'flexibility']] as const) {
-    const rows = days.map(date => activity(date, { date, kind, started_at: date + 'T06:43:00Z', ended_at: date + 'T07:41:00Z',
+    const key = { strength: 'traditional_strength_training', endurance: 'running', mobility: 'yoga' }[kind]
+    const rows = days.map(date => activity(date, { date, kind, workout_name_key: 'health.workout.' + key, started_at: date + 'T06:43:00Z', ended_at: date + 'T07:41:00Z',
       duration_min: 58, active_energy_kcal: 152.8 }))
     const score = (input: ImportedActivity[]) => scores('T08:33:00Z', input)[stat]
     assert.ok(score(rows) > score([]), kind)
@@ -138,6 +139,56 @@ test('a single earlier recording keeps its Avatar credit, and splitting one reco
     ended_at: date + 'T08:00:00Z', duration_min: 15, active_energy_kcal: 30, apex_workout_session_id: date }))
   assert.deepEqual(scores('T09:00:00Z', [...early, ...halves]), scores('T09:00:00Z', whole))
   assert.deepEqual(scores('T09:00:00Z', halves), scores('T09:00:00Z', whole))
+})
+
+function scoreLift(end: string, recordings: (date: string) => ImportedActivity[]) {
+  const days = ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']
+  const data = pairing(days.map(date => session({ id: date, date, started_at: date + 'T08:00:00Z', completed_at: date + end })),
+    days.flatMap(recordings))
+  data.profile = { ...data.profile!, baseline_date: '2026-12-01' }
+  return computeEngine(data, days.at(-1)!, { rulesFrom: '2026-12-11' }).snapshots.at(-1)!
+}
+
+test('Apple Health Other never gives a flexibility or intensity bonus, linked or standalone', () => {
+  const end = 'T08:33:00Z'
+  const baseline = scoreLift(end, () => [])
+  for (const linked of [true, false]) {
+    const other = scoreLift(end, date => [activity(date, { date, activity: 'Apple Health Workout', kind: 'mobility',
+      workout_name_key: 'health.workout.other', started_at: date + 'T06:00:00Z', ended_at: date + 'T07:00:00Z',
+      active_energy_kcal: 700, apex_workout_session_id: linked ? date : null })])
+    assert.deepEqual(other, baseline)
+  }
+})
+
+test('an attached run touching or briefly overlapping a lift keeps its separate minutes', () => {
+  const end = 'T09:00:00Z'
+  const score = (overlap: number, link: boolean) => scoreLift(end, date => [
+    activity('run-' + date, { date, activity: 'Outdoor Run', kind: 'endurance', workout_name_key: 'health.workout.running',
+      started_at: date + 'T07:30:00Z', ended_at: date + 'T08:0' + overlap + ':00Z', duration_min: 30 + overlap,
+      apex_workout_session_id: link ? date : null }),
+    activity(date, { date, started_at: date + 'T08:00:00Z', ended_at: date + end, apex_workout_session_id: date }),
+  ]).endurance
+  const before = score(0, false)
+  assert.ok(before > scoreLift(end, () => []).endurance)
+  assert.equal(score(0, true), before)
+  assert.equal(score(2, true), before)
+  const overlapping = scoreLift(end, date => [
+    activity('other-' + date, { date, kind: 'mobility', workout_name_key: 'health.workout.other',
+      started_at: date + 'T07:25:00Z', ended_at: date + 'T08:00:00Z', duration_min: 35, apex_workout_session_id: date }),
+    activity('empty-' + date, { date, started_at: date + 'T07:27:00Z', ended_at: date + 'T08:00:00Z',
+      duration_min: 0, apex_workout_session_id: date }),
+    activity('run-' + date, { date, kind: 'endurance', workout_name_key: 'health.workout.running',
+      started_at: date + 'T07:30:00Z', ended_at: date + 'T08:00:00Z', duration_min: 30, apex_workout_session_id: date }),
+  ])
+  assert.equal(overlapping.endurance, before)
+})
+
+test('leaving the lift timer open past six hours uses its Watch clock without a second workout bonus', () => {
+  const mirror = (date: string) => [activity(date, { date, started_at: date + 'T08:00:00Z', ended_at: date + 'T09:05:00Z',
+    duration_min: 65, active_energy_kcal: 700, apex_workout_session_id: date })]
+  const closed = scoreLift('T09:05:00Z', mirror)
+  assert.ok(closed.health > scoreLift('T15:10:00Z', () => []).health)
+  assert.deepEqual(scoreLift('T15:10:00Z', mirror), closed)
 })
 
 test('attaching earlier Watch restarts preserves Avatar Health without independent workout credit', () => {

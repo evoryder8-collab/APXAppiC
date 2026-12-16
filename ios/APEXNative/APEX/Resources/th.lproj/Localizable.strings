@@ -6244,4 +6244,6 @@
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "ใส่ 0 ถ้าใช้น้ำหนักตัว หรือใส่เฉพาะน้ำหนักที่เพิ่ม ถ้ามีแรงช่วยให้ใส่ค่าติดลบ";
 "Enter the weight of one dumbbell. Use 0 without it." = "ใส่น้ำหนักของดัมเบลหนึ่งอัน ถ้าไม่ได้ใช้ให้ใส่ 0";
 
-"Ask everyone to update FITR MAX before joining so rest timers match." = "ขอให้ทุกคนอัปเดต FITR MAX ก่อนเข้าร่วมเพื่อให้เวลาพักตรงกัน";
+"Rest timers may differ. Ask everyone to update FITR MAX." = "เวลาพักอาจต่างกัน โปรดขอให้ทุกคนอัปเดต FITR MAX";
+"Sync pending" = "รอซิงค์";
+"This meal preset changed on another device. Refresh before editing it again." = "มีการแก้ไขมื้ออาหารที่บันทึกไว้นี้บนอุปกรณ์อื่น โปรดรีเฟรชข้อมูลก่อนแก้ไขอีกครั้ง";

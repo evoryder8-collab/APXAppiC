@@ -1,5 +1,38 @@
 import SwiftUI
 
+struct SyncFooterLayout<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        if textSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) { content() }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(spacing: 8) { content() }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct PendingSyncLabel: View {
+    @State private var language = LanguageState.shared
+    @State private var visible = false
+
+    var body: some View {
+        // One action can queue several writes. Show one status only if the wait persists.
+        Label(language.text("Sync pending"), systemImage: "icloud.and.arrow.up")
+            .font(APEXFont.body(11, weight: .semibold))
+            .foregroundStyle(APEXColor.amberDeep)
+            .opacity(visible ? 1 : 0)
+            .accessibilityHidden(!visible)
+            .task {
+                do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                visible = true
+            }
+    }
+}
+
 struct SyncIssuesButton: View {
     let count: Int
     let action: () -> Void
@@ -99,7 +132,7 @@ private struct SyncIssueRow: View {
 
     private var subjectKey: String {
         switch failure.operation.rpcFunction ?? failure.operation.table {
-        case "log_structured_meal", "logged_meals", "logged_food_entries", "meal_logs":
+        case "log_structured_meal", "save_meal_preset", "delete_meal_preset", "logged_meals", "logged_food_entries", "meal_logs":
             "Meal change"
         case "workout_sessions", "workout_logs":
             "Workout change"
@@ -117,6 +150,9 @@ private struct SyncIssueRow: View {
     }
 
     private var explanationKey: String {
+        if failure.operation.rpcFunction == "save_meal_preset", failure.reason == SyncFailurePolicy.presetConflict {
+            return SyncFailurePolicy.presetConflictHelp
+        }
         switch SyncFailurePolicy.category(persistedReason: failure.reason) {
         case .authentication:
             return "Your sign-in expired before this change could upload. FITR MAX will retry it after authentication recovers."

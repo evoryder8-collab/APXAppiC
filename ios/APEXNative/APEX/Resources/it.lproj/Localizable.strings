@@ -6263,4 +6263,6 @@
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Inserisci 0 a corpo libero o solo il peso aggiunto. Usa un valore negativo per l’assistenza.";
 "Enter the weight of one dumbbell. Use 0 without it." = "Inserisci il peso di un manubrio. Senza manubrio, inserisci 0.";
 
-"Ask everyone to update FITR MAX before joining so rest timers match." = "Chiedi a tutti di aggiornare FITR MAX prima di entrare per sincronizzare i tempi di recupero.";
+"Rest timers may differ. Ask everyone to update FITR MAX." = "I tempi di recupero possono variare. Chiedi a tutti di aggiornare FITR MAX.";
+"Sync pending" = "Sincronizzazione in attesa";
+"This meal preset changed on another device. Refresh before editing it again." = "Questo modello di pasto è stato modificato su un altro dispositivo. Aggiorna i dati prima di modificarlo di nuovo.";

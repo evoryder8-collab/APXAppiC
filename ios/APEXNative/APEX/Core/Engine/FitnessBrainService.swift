@@ -184,24 +184,39 @@ enum FitnessBrainService {
             planWeeks: nutritionPlanContext?.planWeeks
         )
         // Count time outside the app clock once, whether the Watch ran continuously or restarted.
+        // A recording that gives no credit cannot consume another recording's time.
         let linked = recordings.filter {
-            $0.apexWorkoutSessionID != nil && !ExternalWorkoutImport.isAPEXBundleIdentifier($0.sourceBundleIdentifier ?? "")
+            $0.apexWorkoutSessionID != nil && $0.durationMinutes > 0 &&
+                !ExternalWorkoutImport.isAPEXBundleIdentifier($0.sourceBundleIdentifier ?? "") &&
+                HealthWorkoutCatalog.kind(of: $0).flatMap(FBImportKind.init(rawValue:)) != nil
         }
         let linkedBySession = Dictionary(grouping: linked, by: \.apexWorkoutSessionID)
+        lazy var units = TrainingProfile90.units(of: data.exercises, ownerID: ownerID)
+        lazy var logsBySession = Dictionary(grouping: data.workoutLogs.filter { $0.userID == ownerID }, by: \.sessionID)
         for session in ownedSessions where session.completed {
             guard let rows = linkedBySession[session.id] else { continue }
-            let clock = WearableWorkoutLinking.ownTime(of: session).flatMap { $0.duration <= 6 * 3600 ? $0 : nil }
-            let (shares, mirrors) = WearableWorkoutLinking.coverage(of: rows, excluding: clock)
-            var minutes = 0.0, byKind: [FBImportKind: Double] = [:]
+            let clock = WearableWorkoutLinking.ownTime(of: session)
+            let stale = (clock?.duration ?? 0) > 6 * 3600
+            let (shares, mirrors) = WearableWorkoutLinking.coverage(of: rows, clock: clock, excludeTime: !stale)
+            lazy var performed = TrainingProfile90.modes(of: logsBySession[session.id] ?? [], units: units)
+            var minutes = 0.0, fallback = 0.0, byKind: [FBImportKind: Double] = [:]
             for row in rows {
-                guard row.durationMinutes > 0, let share = shares[row.id], share > 0,
+                guard let share = shares[row.id], share > 0,
                       let kind = HealthWorkoutCatalog.kind(of: row).flatMap(FBImportKind.init(rawValue:)) else { continue }
+                // An abandoned app timer uses the Watch copy as its duration, at the app workout's intensity.
+                if stale, mirrors.contains(row.id), let mode = TrainingProfile90.activityType(row)?.mode,
+                   performed.isEmpty || performed.contains(mode) {
+                    fallback += Double(row.durationMinutes) * share
+                    continue
+                }
                 minutes += FitnessBrainEngine.measuredMinutes(Double(row.durationMinutes),
                     activeKcal: row.activeEnergyKcal, weightKG: profile.weightKG) * share
-                if mirrors.contains(row.id) { continue }
+                if !stale && mirrors.contains(row.id) { continue }
                 byKind[kind, default: 0] += Double(row.durationMinutes) * share
             }
-            if minutes > 0 { input.linkedWatch[session.id.uuidString.lowercased()] = (minutes, byKind) }
+            if minutes > 0 || fallback > 0 {
+                input.linkedWatch[session.id.uuidString.lowercased()] = (minutes, byKind, fallback)
+            }
         }
         if let settings {
             input.avatarCalibration = settings.avatarCalibration

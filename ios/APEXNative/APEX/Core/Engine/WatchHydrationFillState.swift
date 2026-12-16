@@ -244,7 +244,8 @@ enum HydrationComplicationDayRollover {
             healthAnchor: nil,
             healthQueryAnchorData: nil,
             canonicalSampleIDs: nil,
-            healthOverlay: nil
+            healthOverlay: nil,
+            zoneID: stored.zoneID
         )
     }
 }

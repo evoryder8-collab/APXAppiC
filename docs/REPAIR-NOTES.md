@@ -3760,3 +3760,17 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Compatibility (I, N, O).** Warn hosts to update before shared sessions. Ignore malformed rest schedules and use the local fallback. Older clients still need updating for shared rests, cleared workout start times, RIR above 5 and assumed-zero labels.
 
 **Verification.** Passed 1,524 iPhone unit tests, nine targeted simulator screen tests, 1,302 web tests, 13 additional audit checks, the production web build and signed archive verification for iPhone, Watch and widget. Isolated browser checks covered a delayed first load, replay of old queued estimates and mixed Health imports. A real-account outage and a live room mixing old and new builds were not tested.
+
+## 2026-12-16 — FITR MAX 1.0.1 (467) · Build 466 follow-up
+
+**Watch and calendar days (1, 11, 12).** When the device and account dates differ, a Watch could discard phone updates or send ticks to the wrong day. The phone and Watch now agree on the day used for water, meals, supplements and the complication. A Watch without account-day support gets device-day snapshots. Corrected hydration sample dates, food water export and the workout day sheet in UTC+13/+14. Update both devices together for account-day behavior.
+
+**Pending edits (2, 3, 5, 6, 19).** A delayed workout or program could send a deletion ahead of the edit. OfflineStore records the dependency and keeps refused edits available for recovery. The phone recognizes the existing server's meal preset conflict and surfaces it for review. Two consecutive matching database timeouts on independent records pause the pass and give unrelated work priority next time. Oversize requests are isolated. Connection failures, throttling and authentication still pause sync. Meal edits and removals wait for a refusal, while new entries can finish during an active sync. Recalculate water when a drink arrives during a correction.
+
+**Website (4, 7, 14, 15).** A stalled initial request could block all refreshes. Bound session reads and retry a timed-out GET once. Old full-day water updates omit blank nutrition and weight. Health imports recheck saved rows and condition writes on the current values. An unsent build 464 reset to zero can be indistinguishable from an automatic empty day. Preserve existing water in that case and re-enter an intentional reset in the current version.
+
+**Activity credit (8–10, 13).** Apple Health Other no longer implies flexibility on the web. Preserve endurance for a run meeting a lift, and avoid extra credit for a stale timer with a linked recording. Older 402/403 duplicate Quick Logs lack a reliable identity for merging. Keep separate records intact.
+
+**Status and shared sessions (16–18, 20).** Delay the pending indicator, avoid counting individual writes as saves, and make room for large text beside the language picker. The host sees a reminder when participant rest-schedule support is unconfirmed. Older clients still need updating. Revised translations.
+
+**Verification.** Passed 1,536 iPhone unit tests, six targeted simulator screen tests, 1,310 web tests, the web production build and all eight translated string table checks. Verified signatures and versions on the iPhone, Watch and widget archive and read back 467 on the Watch Ultra 3. Isolated browser checks covered a stalled initial load and a Health import alongside newer phone data. Time zone travel, mixed-version rooms and service failures were simulated or checked in code, not exercised on live accounts.

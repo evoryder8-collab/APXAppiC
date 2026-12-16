@@ -100,7 +100,35 @@ enum HydrationTargetPolicy {
     }
 }
 
+/// Date labels sent by the companion use one calendar, even when the wearer travels.
+struct CompanionDayClock: Equatable, Sendable {
+    let zoneID: String?
+
+    var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zoneID.flatMap(TimeZone.init(identifier:)) ?? .current
+        return calendar
+    }
+
+    func day(at instant: Date = .now) -> String {
+        instant.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
+    }
+
+    func time(on day: String, hour: Int, minute: Int = 0) -> Date? {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2],
+                                                   hour: hour, minute: minute))
+    }
+
+    func foodWaterTime(on day: String, now: Date = .now) -> Date? {
+        guard day <= self.day(at: now), let noon = time(on: day, hour: 12) else { return nil }
+        return min(noon, now)
+    }
+}
+
 enum HydrationCompanionKeys {
+    static let supportsAccountDay = "apex_account_day_v1"
     static let snapshot = "apex_hydration_snapshot_v1"
     static let mutation = "apex_hydration_mutation_v1"
     static let disconnected = "apex_hydration_disconnected_v1"
@@ -456,6 +484,7 @@ enum HydrationWidgetStorage {
 }
 
 enum HydrationMetadata {
+    static let zoneID = "ch.apexperformance.APEX.hydration.time_zone"
     static let eventID = "ch.apexperformance.APEX.hydration.event_id"
     static let ownerID = "ch.apexperformance.APEX.hydration.owner_id"
     static let kind = "ch.apexperformance.APEX.hydration.kind"
@@ -640,6 +669,7 @@ struct HydrationCompanionSnapshot: Codable, Equatable, Sendable {
     let composition: [HydrationCompositionBand]
     let revision: String
     let acknowledgedDeleteIDs: [UUID]?
+    let zoneID: String?
 
     static func make(
         ownerID: UUID,
@@ -649,7 +679,8 @@ struct HydrationCompanionSnapshot: Codable, Equatable, Sendable {
         preferences: WatchHydrationPreferences,
         legacyDrinkLiters: Double,
         revision: String,
-        acknowledgedDeleteIDs: [UUID] = []
+        acknowledgedDeleteIDs: [UUID] = [],
+        zoneID: String? = nil
     ) -> HydrationCompanionSnapshot {
         let ownedEvents = events.filter { $0.userID == ownerID && $0.localDate == date }
         let ownedPresets = presets.filter { $0.userID == ownerID && $0.enabled }
@@ -670,7 +701,8 @@ struct HydrationCompanionSnapshot: Codable, Equatable, Sendable {
             preferences: preferences,
             composition: resolved.composition,
             revision: revision,
-            acknowledgedDeleteIDs: acknowledgedDeleteIDs
+            acknowledgedDeleteIDs: acknowledgedDeleteIDs,
+            zoneID: zoneID
         )
     }
 
@@ -682,6 +714,7 @@ struct HydrationCompanionSnapshot: Codable, Equatable, Sendable {
 }
 
 struct HydrationWidgetState: Codable, Equatable, Sendable {
+    let zoneID: String?
     let ownerID: UUID
     let localDate: String
     let totalML: Int
@@ -694,6 +727,7 @@ struct HydrationWidgetState: Codable, Equatable, Sendable {
     let healthOverlay: [HydrationPendingMutation]?
 
     init(snapshot: HydrationCompanionSnapshot) {
+        zoneID = snapshot.zoneID
         ownerID = snapshot.ownerID
         localDate = snapshot.localDate
         totalML = snapshot.totalML
@@ -721,8 +755,10 @@ struct HydrationWidgetState: Codable, Equatable, Sendable {
         healthAnchor: [HydrationHealthSampleAnchor]? = nil,
         healthQueryAnchorData: Data? = nil,
         canonicalSampleIDs: [UUID]? = nil,
-        healthOverlay: [HydrationPendingMutation]? = nil
+        healthOverlay: [HydrationPendingMutation]? = nil,
+        zoneID: String? = nil
     ) {
+        self.zoneID = zoneID
         self.ownerID = ownerID
         self.localDate = localDate
         self.totalML = max(0, totalML)

@@ -3,6 +3,7 @@ import WatchKit
 
 /// The meals page: today's dayline blocks around a day dial, the one nearest the clock lit.
 struct WatchMealsPage: View {
+    @EnvironmentObject private var hydration: WatchHydrationStore
     @EnvironmentObject private var meals: WatchMealStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var timelineAnchor = Date()
@@ -15,9 +16,9 @@ struct WatchMealsPage: View {
     var body: some View {
         if let snapshot = meals.state.snapshot {
             TimelineView(.periodic(from: timelineAnchor, by: 60)) { timeline in
-                let day = timeline.date.apexDateKey
-                let minute = Calendar.current.component(.hour, from: timeline.date) * 60
-                    + Calendar.current.component(.minute, from: timeline.date)
+                let day = hydration.dayClock.day(at: timeline.date)
+                let minute = hydration.dayClock.calendar.component(.hour, from: timeline.date) * 60
+                    + hydration.dayClock.calendar.component(.minute, from: timeline.date)
                 let current = WatchMealState.currentBlock(snapshot.blocks, minute: minute)
                 let filled = Set(snapshot.blocks.map(\.id).filter { !meals.state.logged(day: day, block: $0).isEmpty })
 
@@ -73,7 +74,7 @@ struct WatchMealsPage: View {
             }
             #if DEBUG
             .navigationDestination(isPresented: Binding(get: { preview != nil }, set: { if !$0 { preview = nil } })) {
-                let day = Date().apexDateKey
+                let day = hydration.dayClock.day()
                 if let block = snapshot.blocks.first(where: { $0.id == "lunch" }) {
                     if preview == "block" {
                         WatchMealBlockView(block: block, day: day).environmentObject(meals)

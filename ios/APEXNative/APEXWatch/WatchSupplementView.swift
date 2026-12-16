@@ -18,8 +18,8 @@ struct WatchSupplementChecklistView: View {
 
     var body: some View {
         if let ownerID = hydration.supplements.snapshot?.ownerID {
-            TimelineView(.explicit([timelineAnchor, Self.midnight(after: timelineAnchor)])) { timeline in
-                let day = timeline.date.apexDateKey
+            TimelineView(.explicit([timelineAnchor, midnight(after: timelineAnchor)])) { timeline in
+                let day = hydration.dayClock.day(at: timeline.date)
                 let items = hydration.supplements.visibleItems
                 let takenCount = items.count { hydration.supplements.isTaken(itemID: $0.id, day: day) }
                 let allTaken = !items.isEmpty && takenCount == items.count
@@ -84,8 +84,9 @@ struct WatchSupplementChecklistView: View {
         }
     }
 
-    private static func midnight(after date: Date) -> Date {
-        Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: date))
+    private func midnight(after date: Date) -> Date {
+        let calendar = hydration.dayClock.calendar
+        return calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date))
             ?? date.addingTimeInterval(86_400)
     }
 }

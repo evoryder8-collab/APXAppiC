@@ -2115,6 +2115,11 @@ struct DashboardData: Codable, Sendable {
         return zone
     }
 
+    func companionDayClock(supportsAccountDay: Bool) -> CompanionDayClock {
+        let usesAccountZone = supportsAccountDay && settings?.addons["time_zone"]?.stringValue != nil
+        return CompanionDayClock(zoneID: usesAccountZone ? accountTimeZone.identifier : nil)
+    }
+
     func accountDay(at instant: Date = .now) -> String {
         instant.formatted(Date.ISO8601FormatStyle(timeZone: accountTimeZone).year().month().day())
     }

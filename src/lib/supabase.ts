@@ -1,3 +1,4 @@
+import { boundedRead } from './boundedRead'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -21,6 +22,7 @@ export function createSessionBoundSupabase(accessToken: string): SupabaseClient 
   if (!url || !anonKey || !url.startsWith('http') || !accessToken) return null
   return createClient(url, anonKey, {
     accessToken: async () => accessToken,
+    global: { fetch: boundedRead },
     auth: {
       persistSession: false,
       autoRefreshToken: false,

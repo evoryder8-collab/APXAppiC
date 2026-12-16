@@ -256,42 +256,48 @@ export function unsharedRecordingParts(recordings: readonly ImportedActivity[]):
   return recordingCoverage(recordings, null).parts
 }
 
-export function recordingCoverage(recordings: readonly ImportedActivity[], excluding: ReturnType<typeof ownTime>) {
-  const groups = new Map<string, { id: string, start: number, end: number }[]>()
+export function recordingCoverage(recordings: readonly ImportedActivity[], clock: ReturnType<typeof ownTime>, excludeTime = true) {
+  type Span = { id: string, start: number, end: number }
+  const groups = new Map<string, Span[]>()
+  const byMode = new Map<string, Span[]>()
   for (const recording of recordings) {
     const start = validTime(recording.started_at)
     const end = validTime(recording.ended_at)
     const workout = recording.apex_workout_session_id
     if (!workout || start == null || end == null || end <= start) continue
-    groups.set(workout, [...(groups.get(workout) ?? []), { id: recording.id, start, end }])
+    const span = { id: recording.id, start, end }
+    groups.set(workout, [...(groups.get(workout) ?? []), span])
+    if (clock) {
+      const key = workout + ':' + recordingMode(recording)
+      byMode.set(key, [...(byMode.get(key) ?? []), span])
+    }
   }
   const parts = new Map<string, number>()
   const mirrors = new Set<string>()
+  const earlier = (left: Span, right: Span) => left.start - right.start || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
   for (const group of groups.values()) {
-    let covered: { start: number, end: number } | null = null
-    const segment: string[] = []
-    function finishSegment() {
-      if (excluding && covered && covered.start < excluding.end && covered.end > excluding.start) {
-        for (const id of segment) mirrors.add(id)
-      }
-      segment.length = 0
-    }
-    group.sort((left, right) => left.start - right.start || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
-    for (const recording of group) {
+    let coveredUntil = -Infinity
+    for (const recording of group.sort(earlier)) {
       // The unshared suffix can itself overlap the workout's own clock.
-      const start = Math.min(recording.end, Math.max(recording.start, covered?.end ?? recording.start))
-      const overlap = excluding ? Math.max(0, Math.min(recording.end, excluding.end) - Math.max(start, excluding.start)) : 0
+      const start = Math.min(recording.end, Math.max(recording.start, coveredUntil))
+      const overlap = clock && excludeTime ? Math.max(0, Math.min(recording.end, clock.end) - Math.max(start, clock.start)) : 0
       parts.set(recording.id, (recording.end - start - overlap) / (recording.end - recording.start))
-      // Taken in order of start, a later recording can only reach the stretch covered last.
-      if (excluding) {
-        if (covered && covered.end < recording.start) finishSegment()
-        segment.push(recording.id)
-      }
-      covered = covered && covered.end >= recording.start
-        ? { start: covered.start, end: Math.max(covered.end, recording.end) }
-        : { start: recording.start, end: recording.end }
+      coveredUntil = Math.max(coveredUntil, recording.end)
     }
-    finishSegment()
+  }
+  // Group restarts of the same sport before applying the pairing rule. A run ending at a lift stays separate.
+  if (clock) for (const group of byMode.values()) {
+    group.sort(earlier)
+    for (let i = 0; i < group.length;) {
+      const first = i
+      const start = group[i].start
+      let end = group[i++].end
+      while (i < group.length && group[i].start <= end) end = Math.max(end, group[i++].end)
+      const overlap = Math.min(end, clock.end) - Math.max(start, clock.start)
+      if (overlap * 2 >= Math.min(end - start, clock.end - clock.start)) {
+        for (let j = first; j < i; j++) mirrors.add(group[j].id)
+      }
+    }
   }
   return { parts, mirrors }
 }

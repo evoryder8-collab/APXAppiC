@@ -27,6 +27,10 @@ enum SyncFailurePolicy {
         return !serviceUnavailable(code)
     }
 
+    // Existing servers report a version conflict through PostgreSQL's generic raise code.
+    static let presetConflict = "Preset changed on another device"
+    static let presetConflictHelp = "This meal preset changed on another device. Refresh before editing it again."
+
     static func classify(
         statusCode: Int?,
         databaseCode: String?,
@@ -64,6 +68,7 @@ enum SyncFailurePolicy {
                 return signInIsFresh ? .permanent : .authenticationRequired
             }
             if serviceUnavailable(databaseCode) { return .transient }
+            if databaseCode == "P0001", databaseMessage == presetConflict { return .permanent }
             if databaseCode == "PT409" || databaseCode.hasPrefix("22")
                 || databaseCode.hasPrefix("23")
                 || databaseCode.hasPrefix("42")
@@ -91,6 +96,8 @@ enum SyncFailurePolicy {
 
     static func classify(_ error: Error) -> SyncFailureDisposition {
         if error is URLError { return .transient }
+        // A payload size refusal is specific to the one write. Gateway failures and rate limits pause the pass.
+        if let http = error as? HTTPError, http.response.statusCode == 413 { return .permanent }
         if let postgrest = error as? PostgrestError {
             return classify(
                 statusCode: nil,
@@ -150,6 +157,9 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
     /// Added only where the server has no such row. For values the app made up (the planned sets of a
     /// receipt that looks empty): the real set may be on the server and unknown to this phone.
     var insertOnly: Bool? = nil
+    // Deletes and unlinks no longer carry the foreign key of their parent in the request.
+    // Key by queued write ID so a rejected edit cannot cancel a later edit to the same row.
+    var parentKeys: [UUID: String]? = nil
 
     static func upsert<T: Encodable & Sendable>(
         _ value: T,
@@ -221,6 +231,7 @@ struct OfflineQueueDrainReport: Equatable, Sendable {
     let succeeded: Int
     let quarantined: Int
     let paused: Bool
+    var resumeAfterID: UUID? = nil
 }
 
 struct OfflineFailureReconciliationReport: Equatable, Sendable {
@@ -385,7 +396,8 @@ private extension OfflineOperation {
             rpcFunction: rpcFunction,
             createdAt: createdAt,
             creationOrder: creationOrder,
-            insertOnly: insertOnly
+            insertOnly: insertOnly,
+            parentKeys: parentKeys
         )
     }
 
@@ -400,6 +412,7 @@ private extension OfflineOperation {
 struct OfflineQueueDrainGate {
     private var active: Set<UUID> = []
     private(set) var requested: Set<UUID> = []
+    var resumeAfterID: [UUID: UUID] = [:]
     private var waiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
 
     mutating func begin(for ownerID: UUID) -> Bool {
@@ -430,6 +443,15 @@ private struct ReplayScope {
 
     init(_ operation: OfflineOperation) {
         let body = operation.payload.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        if let keys = operation.parentKeys { parents = Set(keys.values) }
+        if operation.kind == .delete && operation.parentKeys == nil {
+            // Older queues have only a child ID. Wait conservatively if a possible parent is blocked.
+            switch operation.table {
+            case "workout_logs": parents.insert("workout_sessions:*")
+            case "exercises": parents.formUnion(["program_days:*", "programs:*"])
+            default: break
+            }
+        }
         var table = operation.table
         var row = body
         switch operation.rpcFunction {
@@ -474,6 +496,12 @@ private struct ReplayScope {
                 writes.insert("activity_logs:\(id.uuidString.lowercased())")
             }
         }
+        if table == "settings", let addons = row["addons"] as? [String: Any] {
+            let plan = addons["training_induction"] as? [String: Any]
+            for key in ["main_day_ids", "transition_day_ids"] {
+                for id in plan?[key] as? [String] ?? [] { parents.insert("program_days:\(id.lowercased())") }
+            }
+        }
         for (column, parent) in [
             ("program_id", "programs"), ("program_day_id", "program_days"), ("exercise_id", "exercises"),
             ("session_id", "workout_sessions"), ("apex_workout_session_id", "workout_sessions"),
@@ -489,17 +517,54 @@ private struct ReplayScope {
         }
     }
 
-    func conflicts(with blocked: Set<String>) -> Bool {
-        writes.union(parents).contains { key in
+    static func overlaps(_ keys: Set<String>, _ blocked: Set<String>) -> Bool {
+        keys.contains { key in
             let table = key.prefix { $0 != ":" }
+            if key.hasSuffix(":*") { return blocked.contains { $0.hasPrefix("\(table):") } }
             return blocked.contains(key) || blocked.contains("\(table):*")
         }
     }
 }
 
+private struct WaitingRows {
+    var writes: Set<String> = []
+    var parents: Set<String> = []
+
+    mutating func hold(_ operation: OfflineOperation) {
+        let scope = ReplayScope(operation)
+        writes.formUnion(scope.writes)
+        parents.formUnion(scope.parents)
+    }
+
+    func blocks(_ operation: OfflineOperation, preservingOrder: Bool = false) -> Bool {
+        guard !writes.isEmpty else { return false }
+        let scope = ReplayScope(operation)
+        return ReplayScope.overlaps(scope.writes.union(scope.parents), writes)
+            || ((operation.kind == .delete || preservingOrder) && ReplayScope.overlaps(scope.writes, parents))
+    }
+}
+
 enum OfflineQueueDrainer {
+    // A pair of stuck writes must not end every pass before an independent save gets a turn.
+    // Move the entire earlier prefix and its dependents together, leaving disk order unchanged.
+    private static func replayOrder(_ operations: [OfflineOperation], after id: UUID?) -> [OfflineOperation] {
+        guard let id, let index = operations.firstIndex(where: { $0.id == id }) else { return operations }
+        var earlier = WaitingRows()
+        var deferred: [OfflineOperation] = [], ready: [OfflineOperation] = []
+        for (offset, operation) in operations.enumerated() {
+            if offset <= index || earlier.blocks(operation, preservingOrder: true) {
+                earlier.hold(operation)
+                deferred.append(operation)
+            } else {
+                ready.append(operation)
+            }
+        }
+        return ready + deferred
+    }
+
     static func drain(
         _ operations: [OfflineOperation],
+        resumeAfterID: UUID? = nil,
         replay: @Sendable (OfflineOperation) async throws -> Void,
         remove: @Sendable (OfflineOperation) async throws -> Void,
         quarantine: @Sendable (OfflineOperation, String) async throws -> Void,
@@ -509,21 +574,18 @@ enum OfflineQueueDrainer {
     ) async -> OfflineQueueDrainReport {
         var succeeded = 0
         var quarantined = 0
-        var blocked: Set<String> = []
-        var pendingChildren: Set<String> = []
+        var rejectedDependents: Set<UUID> = []
+        var blocked = WaitingRows()
+        var previousTransientCode: String?
         func paused() -> OfflineQueueDrainReport {
             OfflineQueueDrainReport(succeeded: succeeded, quarantined: quarantined, paused: true)
         }
 
-        for operation in operations {
-            if !blocked.isEmpty {
-                let scope = ReplayScope(operation)
-                if scope.conflicts(with: blocked)
-                    || (operation.kind == .delete && !scope.writes.isDisjoint(with: pendingChildren)) {
-                    blocked.formUnion(scope.writes)
-                    pendingChildren.formUnion(scope.parents)
-                    continue
-                }
+        for operation in replayOrder(operations, after: resumeAfterID) {
+            if rejectedDependents.contains(operation.id) { continue }
+            if blocked.blocks(operation) {
+                blocked.hold(operation)
+                continue
             }
             var refreshed = false
             while true {
@@ -538,22 +600,38 @@ enum OfflineQueueDrainer {
                         refreshed = true
                         continue
                     case .permanent:
+                        // Preserve grouped removals for retry before taking the refused edit off disk.
+                        if operation.kind == .upsert, ["workout_sessions", "programs", "program_days"].contains(operation.table) {
+                            for child in operations where child.parentKeys?[operation.id] != nil && rejectedDependents.insert(child.id).inserted {
+                                do { try await quarantine(child, "The related edit was refused. Retry both changes together.") }
+                                catch { return paused() }
+                                quarantined += 1
+                            }
+                        }
                         do { try await quarantine(operation, error.localizedDescription) } catch { return paused() }
+                        previousTransientCode = nil
                         quarantined += 1
                     case .transient:
                         guard SyncFailurePolicy.canRetryIndependently(error) else { return paused() }
-                        let scope = ReplayScope(operation)
-                        blocked.formUnion(scope.writes)
-                        pendingChildren.formUnion(scope.parents)
+                        // A second independent failure with the same code suggests a wider outage.
+                        let code = (error as? PostgrestError)?.code?.uppercased()
+                        if code == previousTransientCode {
+                            var report = paused()
+                            report.resumeAfterID = operation.id
+                            return report
+                        }
+                        previousTransientCode = code
+                        blocked.hold(operation)
                     }
                     break
                 }
                 do { try await remove(operation) } catch { return paused() }
+                previousTransientCode = nil
                 succeeded += 1
                 break
             }
         }
-        return OfflineQueueDrainReport(succeeded: succeeded, quarantined: quarantined, paused: !blocked.isEmpty)
+        return OfflineQueueDrainReport(succeeded: succeeded, quarantined: quarantined, paused: !blocked.writes.isEmpty)
     }
 }
 
@@ -817,8 +895,25 @@ actor OfflineStore {
     ) throws {
         var pending = try pendingOperations(for: userID)
         var pendingIDs = Set(pending.map(\.id))
-        for operation in [parent] + dependents
-        where pendingIDs.insert(operation.id).inserted {
+        let bundle = [parent] + dependents
+        // A Quick Log can begin with program/day writes and a full deletion ends with the
+        // session itself. Look up the actual parents across the bundle, ignoring unrelated edits.
+        let parentTables: Set<String> = ["workout_sessions", "programs", "program_days"]
+        var keys: [UUID: String] = [:]
+        for row in bundle where parentTables.contains(row.table) {
+            keys[row.id] = ReplayScope(row).writes.first { $0.hasPrefix(row.table + ":") }
+        }
+        for var operation in bundle where pendingIDs.insert(operation.id).inserted {
+            if operation.kind == .delete || operation.table == "imported_activities" {
+                let related = keys.filter { _, key in
+                    switch operation.table {
+                    case "workout_logs", "activity_logs", "imported_activities": return key.hasPrefix("workout_sessions:")
+                    case "exercises": return key.hasPrefix("program_days:") || key.hasPrefix("programs:")
+                    default: return false
+                    }
+                }
+                if !related.isEmpty { operation.parentKeys = related }
+            }
             pending.append(operation)
         }
         try saveOperations(pending, for: userID)

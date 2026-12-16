@@ -49,6 +49,7 @@ final class WatchHydrationStore: ObservableObject {
     @Published private(set) var composition: [HydrationCompositionBand] = []
     @Published private(set) var activeOwnerID: UUID?
     @Published private(set) var preferences: WatchHydrationPreferences
+    @Published private(set) var dayClock = CompanionDayClock(zoneID: nil)
     @Published private(set) var supplements = WatchSupplementState()
     private var supplementOwnerID: UUID?
     /// Meals share this store's connection and account, nothing else.
@@ -109,7 +110,7 @@ final class WatchHydrationStore: ObservableObject {
             liters = 1.25
             preferences = .default
             _ = supplements.accept(WatchSupplementSnapshot(
-                ownerID: ownerID, day: Date().apexDateKey, revision: 1,
+                ownerID: ownerID, day: dayClock.day(), revision: 1,
                 items: [
                     WatchSupplementItem(id: UUID(uuidString: "CC6E0410-5DB5-48EA-9B40-062D695070FE")!,
                         name: "Creatine", dose: "5 g"),
@@ -145,8 +146,9 @@ final class WatchHydrationStore: ObservableObject {
             preferences = .default
         }
         if let data = widgetDefaults?.data(forKey: HydrationWidgetStorage.stateKey),
-           let state = try? HydrationWidgetState.decode(data),
-           state.localDate == Date().apexDateKey {
+           let stored = try? HydrationWidgetState.decode(data),
+           let state = HydrationComplicationDayRollover.state(stored, for: CompanionDayClock(zoneID: stored.zoneID).day()) {
+            dayClock = CompanionDayClock(zoneID: state.zoneID)
             let widgetHealthState = widgetDefaults?
                 .data(forKey: HydrationWidgetStorage.healthStateKey)
                 .flatMap { try? HydrationWidgetHealthState.decode($0) }
@@ -202,7 +204,7 @@ final class WatchHydrationStore: ObservableObject {
 
     func toggleSupplement(_ itemID: UUID, ownerID: UUID) {
         guard supplementOwnerID == ownerID, supplements.snapshot?.ownerID == ownerID else { return }
-        let day = Date().apexDateKey
+        let day = dayClock.day()
         let taken = !supplements.isTaken(itemID: itemID, day: day)
         guard let mutation = supplements.setTaken(itemID: itemID, taken: taken, day: day) else { return }
         persistSupplements()
@@ -276,7 +278,7 @@ final class WatchHydrationStore: ObservableObject {
             return
         }
         #endif
-        let localDate = Date().apexDateKey
+        let localDate = dayClock.day()
         ensureCurrentDay(localDate)
         absorbWidgetHealthStateIfCurrent()
         let operationScope = activeOwnerID.map {
@@ -318,13 +320,13 @@ final class WatchHydrationStore: ObservableObject {
         }
         guard operationScope?.matches(
             ownerID: activeOwnerID,
-            localDate: Date().apexDateKey,
+            localDate: dayClock.day(),
             generation: stateGeneration
         ) ?? (activeOwnerID == nil) else { return }
         await synchronizeReminderSchedule()
         guard operationScope?.matches(
             ownerID: activeOwnerID,
-            localDate: Date().apexDateKey,
+            localDate: dayClock.day(),
             generation: stateGeneration
         ) ?? (activeOwnerID == nil) else { return }
         if let operationScope {
@@ -389,7 +391,7 @@ final class WatchHydrationStore: ObservableObject {
             message = "Open FITR MAX on iPhone once to connect this Watch."
             return
         }
-        let localDate = Date().apexDateKey
+        let localDate = dayClock.day()
         ensureCurrentDay(localDate)
         absorbWidgetHealthStateIfCurrent()
         let operationScope = HydrationWatchOperationScope(
@@ -423,6 +425,7 @@ final class WatchHydrationStore: ObservableObject {
                 HKMetadataKeySyncVersion: 1,
                 HydrationMetadata.eventID: identifier.uuidString.lowercased(),
                 HydrationMetadata.ownerID: activeOwnerID.uuidString.lowercased(),
+                HydrationMetadata.zoneID: dayClock.calendar.timeZone.identifier,
                 HydrationMetadata.kind: kind.rawValue,
                 HydrationMetadata.palette: paletteToken,
                 HydrationMetadata.icon: iconToken,
@@ -434,7 +437,7 @@ final class WatchHydrationStore: ObservableObject {
             try await healthStore.save(sample)
             guard operationScope.matches(
                 ownerID: self.activeOwnerID,
-                localDate: Date().apexDateKey,
+                localDate: dayClock.day(),
                 generation: stateGeneration
             ) else {
                 healthMutationsInFlight.remove(sample.uuid)
@@ -503,7 +506,7 @@ final class WatchHydrationStore: ObservableObject {
             message = "Open FITR MAX on iPhone once to connect this Watch."
             return
         }
-        let localDate = Date().apexDateKey
+        let localDate = dayClock.day()
         ensureCurrentDay(localDate)
         absorbWidgetHealthStateIfCurrent()
         let operationScope = HydrationWatchOperationScope(
@@ -522,7 +525,7 @@ final class WatchHydrationStore: ObservableObject {
             ))
             guard operationScope.matches(
                 ownerID: self.activeOwnerID,
-                localDate: Date().apexDateKey,
+                localDate: dayClock.day(),
                 generation: stateGeneration
             ) else {
                 /* The delete already committed under the captured owner. Keep
@@ -578,7 +581,7 @@ final class WatchHydrationStore: ObservableObject {
                 retryIfUnrendered: retryComplicationIfStale
             )
         }
-        let localDate = Date().apexDateKey
+        let localDate = dayClock.day()
         ensureCurrentDay(localDate)
         absorbWidgetHealthStateIfCurrent()
         let operationScope = HydrationWatchOperationScope(
@@ -586,7 +589,7 @@ final class WatchHydrationStore: ObservableObject {
             localDate: localDate,
             generation: stateGeneration
         )
-        let start = Calendar.current.startOfDay(for: Date())
+        let start = dayClock.calendar.startOfDay(for: Date())
         let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
 
         do {
@@ -608,7 +611,7 @@ final class WatchHydrationStore: ObservableObject {
             }
             guard operationScope.matches(
                 ownerID: self.activeOwnerID,
-                localDate: Date().apexDateKey,
+                localDate: dayClock.day(),
                 generation: stateGeneration
             ) else { return }
             let previousHealthQueryAnchorData = healthQueryAnchorData
@@ -619,7 +622,7 @@ final class WatchHydrationStore: ObservableObject {
             )
             guard operationScope.matches(
                 ownerID: self.activeOwnerID,
-                localDate: Date().apexDateKey,
+                localDate: dayClock.day(),
                 generation: stateGeneration
             ) else { return }
             healthQueryAnchorData = healthChanges.queryAnchorData
@@ -770,7 +773,8 @@ final class WatchHydrationStore: ObservableObject {
     }
 
     private func apply(_ snapshot: HydrationCompanionSnapshot) {
-        guard snapshot.localDate == Date().apexDateKey else { return }
+        let incomingClock = CompanionDayClock(zoneID: snapshot.zoneID)
+        guard snapshot.localDate == incomingClock.day() else { return }
         let protectsPendingPreference = pendingPreferenceOwnerID == snapshot.ownerID
             && pendingPreferenceRevision != nil
         if protectsPendingPreference,
@@ -792,7 +796,8 @@ final class WatchHydrationStore: ObservableObject {
             clearPendingPreferenceRevision()
         }
         absorbWidgetHealthStateIfCurrent()
-        if activeOwnerID != snapshot.ownerID || latestWidgetLocalDate != snapshot.localDate {
+        if activeOwnerID != snapshot.ownerID || latestWidgetLocalDate != snapshot.localDate || dayClock != incomingClock {
+            dayClock = incomingClock
             stateGeneration &+= 1
             healthAnchor = nil
             healthQueryAnchorData = nil
@@ -883,6 +888,7 @@ final class WatchHydrationStore: ObservableObject {
         let disconnectedOwnerID = activeOwnerID
         stateGeneration &+= 1
         activeOwnerID = nil
+        dayClock = CompanionDayClock(zoneID: nil)
         supplementOwnerID = nil
         supplements = WatchSupplementState()
         meals.disconnect()
@@ -903,7 +909,7 @@ final class WatchHydrationStore: ObservableObject {
         pendingMutations = []
         persistPendingMutations()
         clearPendingPreferenceRevision()
-        latestWidgetLocalDate = Date().apexDateKey
+        latestWidgetLocalDate = dayClock.day()
         latestWidgetRevision = revision
         acceptedCompanionRevision = revision
         defaults.set(revision, forKey: Self.acceptedCompanionRevisionKey)
@@ -965,7 +971,7 @@ final class WatchHydrationStore: ObservableObject {
             ownerID: activeOwnerID,
             localDate: HydrationWatchScopePolicy.persistenceLocalDate(
                 storedLocalDate: latestWidgetLocalDate,
-                currentLocalDate: Date().apexDateKey
+                currentLocalDate: dayClock.day()
             ),
             totalML: Int((liters * 1_000).rounded()),
             targetML: Int((preferences.targetLiters * 1_000).rounded()),
@@ -974,7 +980,8 @@ final class WatchHydrationStore: ObservableObject {
             healthAnchor: healthAnchor,
             healthQueryAnchorData: healthQueryAnchorData,
             canonicalSampleIDs: canonicalSampleIDs.sorted { $0.uuidString < $1.uuidString },
-            healthOverlay: healthOverlay
+            healthOverlay: healthOverlay,
+            zoneID: dayClock.zoneID
         )
         if let data = try? state.encoded() {
             widgetDefaults?.set(data, forKey: HydrationWidgetStorage.stateKey)
@@ -1258,7 +1265,7 @@ final class WatchHydrationStore: ObservableObject {
     }
 
     private func reminderDayKey(_ date: Date) -> String {
-        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        let components = dayClock.calendar.dateComponents([.year, .month, .day], from: date)
         return "\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
     }
 

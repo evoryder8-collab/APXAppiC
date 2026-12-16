@@ -114,17 +114,18 @@ export function saveCache(data: AppData, scope = 'local'): boolean {
   }
 }
 
-// Build 464 queued this exact empty template when calculating activity on a cold start.
-// Narrow it before replay, coalescing and upload. Keep explicit clears and real entries intact.
-function migrateEmptyActivityEstimate(op: SyncOp): SyncOp {
+// Build 464 used the same full-day template for automatic estimates and water taps.
+// Zero in this legacy shape is ambiguous. Preserve server water unless the intent is clear.
+function migrateLegacyDay(op: SyncOp): SyncOp {
   const row = op?.payload
   if (op?.table !== 'daily_logs' || op.type !== 'upsert' || !row || Array.isArray(row)
     || Object.keys(row).length !== 12 || !row.id || !row.user_id || !row.date
     || typeof row.estimated_tdee !== 'number' || typeof row.computed_pal !== 'number'
-    || typeof row.activity_mode !== 'string' || row.water_l !== 0 || row.weight_kg !== null
+    || typeof row.activity_mode !== 'string' || typeof row.water_l !== 'number' || row.water_l < 0 || row.weight_kg !== null
     || row.kcal !== null || row.protein_g !== null || row.fat_g !== null || row.carbs_g !== null) return op
   const { id, user_id, date, estimated_tdee, computed_pal, activity_mode } = row
-  return { ...op, payload: { id, user_id, date, estimated_tdee, computed_pal, activity_mode } }
+  return { ...op, payload: { id, user_id, date, estimated_tdee, computed_pal, activity_mode,
+    ...(row.water_l > 0 ? { water_l: row.water_l } : {}) } }
 }
 
 export function loadQueue(scope = 'local'): SyncOp[] {
@@ -135,7 +136,7 @@ export function loadQueue(scope = 'local'): SyncOp[] {
     const raw = interrupted ? interrupted.previousQueue : (
       localStorage.getItem(scopedKey(QUEUE_KEY, scope)) ??
       (scope === 'local' ? localStorage.getItem(LEGACY_QUEUE_KEY) : null))
-    return (JSON.parse(raw ?? '[]') as SyncOp[]).map(migrateEmptyActivityEstimate)
+    return (JSON.parse(raw ?? '[]') as SyncOp[]).map(migrateLegacyDay)
   } catch {
     return []
   }

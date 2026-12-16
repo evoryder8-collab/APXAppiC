@@ -99,7 +99,7 @@ struct WorkoutDaySheet: View {
     private var isPastOrToday: Bool { date <= session.data.accountDay() }
 
     private var heading: String {
-        guard let date = APEXDateMath.date(from: date) else { return self.date }
+        guard let date = ISO8601DateFormatter.apexDateOnly.date(from: date) else { return self.date }
         let formatter = DateFormatter()
         formatter.locale = language.language.locale
         formatter.dateFormat = "EEEE, d MMMM"
@@ -506,7 +506,7 @@ struct WorkoutDaySheet: View {
     }
 
     private func adjust(_ delta: Double) {
-        guard let day = APEXDateMath.date(from: date),
+        guard let day = ISO8601DateFormatter.apexDateOnly.date(from: date),
               let operation = session.accountOperationLease() else { return }
         Task {
             do {
@@ -526,7 +526,7 @@ struct WorkoutDaySheet: View {
 
     private func toggleDeload() {
         guard let operation = session.accountOperationLease() else { return }
-        let day = APEXDateMath.date(from: date) ?? .now
+        let day = ISO8601DateFormatter.apexDateOnly.date(from: date) ?? .now
         Task {
             do {
                 try await session.toggleDeload(on: day, operation: operation)

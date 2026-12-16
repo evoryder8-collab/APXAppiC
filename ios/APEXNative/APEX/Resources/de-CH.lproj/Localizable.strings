@@ -6262,4 +6262,6 @@
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Bi Körpergwicht 0 iigäh, suscht nur s Zuesatzgwicht. Unterstützig negativ iigäh.";
 "Enter the weight of one dumbbell. Use 0 without it." = "Gib s Gwicht vo einere Hantle i. Ohni Hantle 0 iigäh.";
 
-"Ask everyone to update FITR MAX before joining so rest timers match." = "Bitte alle, FITR MAX vor dem Beitritt zu aktualisieren, damit die Pausenzeiten übereinstimmen.";
+"Rest timers may differ. Ask everyone to update FITR MAX." = "D Pausziite chönd abwiiche. Bitt alli, FITR MAX z aktualisiere.";
+"Sync pending" = "Sync usstehend";
+"This meal preset changed on another device. Refresh before editing it again." = "Die Mahlziitevorlag isch uf eme andere Grät gänderet worde. Aktualisier d Date, bevor du sie wieder bearbeitisch.";

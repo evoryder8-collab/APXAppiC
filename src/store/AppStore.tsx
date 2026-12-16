@@ -82,6 +82,7 @@ import {
   replayPendingList,
   replayPendingSingleton,
   syncGroupFailureBlockKeys,
+  syncHealthDays,
   syncFailureBlockKeys,
   upsertConflictTarget,
 } from '../lib/sync'
@@ -194,6 +195,7 @@ interface StoreValue {
   signIn: (email: string, password: string) => Promise<{ error: string | null; persona: PersonaSlug | null }>
   signOut: () => Promise<void>
   upsert: <T extends { id: string }>(table: ListTable, row: T) => void
+  currentImportData: (owner: string | undefined) => AppData | null
   bulkUpsert: <T extends { id: string }>(table: ListTable, rows: T[], options?: SyncWriteOptions) => void
   remove: (table: ListTable, id: string) => void
   saveAvatarStartingPoints: (owner: string, points: AvatarStartingPoints) => Promise<'saved' | 'already_saved'>
@@ -598,6 +600,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     flushing.current = true
     const scope = scopeRef.current
+    let importedDays = false
     try {
       const syncSession = sessionRef.current
       const syncClient = syncSession?.user.id === scope
@@ -638,7 +641,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
                 (syncPayload.addons ?? {}) as Record<string, unknown>,
                 op.addon_keys ?? []) }
             : syncPayload
-          const result = stored?.error ? { error: stored.error } : op.type === 'rpc'
+          const result = op.table === 'daily_logs' && op.type === 'upsert' && Array.isArray(sendPayload)
+            ? await syncHealthDays(syncClient, scope, sendPayload)
+            : stored?.error ? { error: stored.error } : op.type === 'rpc'
             ? op.rpc_function
               ? await syncClient.rpc(op.rpc_function, op.payload as Record<string, unknown>)
               : { error: { message: 'Queued RPC is missing its function name' } }
@@ -687,11 +692,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           for (const key of syncFailureBlockKeys(op)) blockedKeys.add(key)
           continue
         }
+        if (op.table === 'daily_logs' && Array.isArray(syncPayload)) importedDays = true
         queue = loadQueue(scope).filter((queued) => queued.id !== op.id)
         const durable = saveQueue(queue, scope)
         if (scopeRef.current === scope) queuePersistenceDurable.current = durable
       }
-      if (scopeRef.current === scope) setQueueLen(loadQueue(scope).length)
+      if (scopeRef.current === scope) {
+        setQueueLen(loadQueue(scope).length)
+        if (importedDays) setHydrationRetry(value => value + 1)
+      }
     } finally {
       flushing.current = false
       inFlightOperationId.current = null
@@ -816,6 +825,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const bulkUpsert = useCallback(
     <T extends { id: string }>(table: ListTable, rows: T[], options?: SyncWriteOptions) => {
       if (rows.length === 0) return
+      if (rows.some(row => 'user_id' in row && row.user_id !== scopeRef.current)) {
+        throw new Error('Account changed while preparing the import')
+      }
       const normalizedRows = dedupeUpsertRows(
         table,
         rows.map((row) => normalizeSyncRecord(table, row) as T & Record<string, unknown>),
@@ -1222,7 +1234,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           body_fat_pct: null,
           body_fat_source: null,
           seed_version: CURRENT_SEED_VERSION,
-        }, { onConflict: 'user_id' }).select('*').single()
+        }, { onConflict: 'user_id' }).select('*').abortSignal(AbortSignal.timeout(20000)).single()
         if (recovered.error) throw recovered.error
         if (
           scopeRef.current !== sessionUserId ||
@@ -1724,6 +1736,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     signIn,
     signOut,
     upsert,
+    currentImportData: owner => owner && owner === scopeRef.current && dataRef.current.profile?.user_id === owner
+      ? dataRef.current : null,
     bulkUpsert,
     remove,
     setProfile,

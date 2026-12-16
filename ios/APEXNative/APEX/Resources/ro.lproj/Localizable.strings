@@ -6244,4 +6244,6 @@
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Introdu 0 pentru greutatea corpului sau doar greutatea adăugată. Folosește o valoare negativă pentru asistență.";
 "Enter the weight of one dumbbell. Use 0 without it." = "Introdu greutatea unei gantere. Fără ganteră, introdu 0.";
 
-"Ask everyone to update FITR MAX before joining so rest timers match." = "Roagă-i pe toți să actualizeze FITR MAX înainte să intre, ca să aveți aceleași pauze.";
+"Rest timers may differ. Ask everyone to update FITR MAX." = "Pauzele pot diferi. Roagă-i pe toți să actualizeze FITR MAX.";
+"Sync pending" = "Sincronizare în așteptare";
+"This meal preset changed on another device. Refresh before editing it again." = "Acest șablon de masă a fost modificat pe alt dispozitiv. Actualizează datele înainte de a-l edita din nou.";

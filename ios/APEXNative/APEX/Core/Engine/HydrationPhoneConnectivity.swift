@@ -8,6 +8,8 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
     var mealMutationHandler: ((WatchMealMutation) async -> Void)?
     var companionRefreshHandler: (() -> Void)?
     private let session: WCSession?
+    // Unupdated Watches only understand their device's date.
+    private(set) var supportsAccountDay = false
     private let defaults = UserDefaults.standard
     private static let visibleSignatureKey =
         "ch.apexperformance.APEX.watch.complication.visible-signature.v1"
@@ -96,7 +98,19 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
         error: Error?
     ) {
         guard error == nil, activationState == .activated else { return }
-        Task { @MainActor [weak self] in self?.companionRefreshHandler?() }
+        let supported = session.receivedApplicationContext[HydrationCompanionKeys.supportsAccountDay] as? Bool == true
+        Task { @MainActor [weak self] in
+            self?.supportsAccountDay = supported
+            self?.companionRefreshHandler?()
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
+        let supported = context[HydrationCompanionKeys.supportsAccountDay] as? Bool == true
+        Task { @MainActor [weak self] in
+            self?.supportsAccountDay = supported
+            self?.companionRefreshHandler?()
+        }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
@@ -125,9 +139,13 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
             .flatMap { try? JSONDecoder().decode(WatchSupplementMutation.self, from: $0) }
         let mealMutation = (payload[WatchMealKeys.mutation] as? Data)
             .flatMap { try? JSONDecoder().decode(WatchMealMutation.self, from: $0) }
+        let supportsDay = payload[HydrationCompanionKeys.supportsAccountDay] as? Bool == true
         let requestsSnapshot = payload[WatchSupplementKeys.request] as? Bool == true
         Task { @MainActor [weak self] in
-            if requestsSnapshot { self?.companionRefreshHandler?() }
+            if requestsSnapshot {
+                self?.supportsAccountDay = supportsDay
+                self?.companionRefreshHandler?()
+            }
             if let mutation { await self?.mutationHandler?(mutation) }
             if let supplementMutation { await self?.supplementMutationHandler?(supplementMutation) }
             if let mealMutation { await self?.mealMutationHandler?(mealMutation) }
