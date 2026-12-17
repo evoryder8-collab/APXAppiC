@@ -197,15 +197,15 @@ enum FitnessBrainService {
             guard let rows = linkedBySession[session.id] else { continue }
             let clock = WearableWorkoutLinking.ownTime(of: session)
             let stale = (clock?.duration ?? 0) > 6 * 3600
-            let (shares, mirrors) = WearableWorkoutLinking.coverage(of: rows, clock: clock, excludeTime: !stale)
-            lazy var performed = TrainingProfile90.modes(of: logsBySession[session.id] ?? [], units: units)
+            let performed = TrainingProfile90.modes(of: logsBySession[session.id] ?? [], units: units)
+            let (shares, mirrors) = WearableWorkoutLinking.coverage(of: rows, clock: clock, excludeTime: !stale,
+                                                                  performed: performed)
             var minutes = 0.0, fallback = 0.0, byKind: [FBImportKind: Double] = [:]
             for row in rows {
                 guard let share = shares[row.id], share > 0,
                       let kind = HealthWorkoutCatalog.kind(of: row).flatMap(FBImportKind.init(rawValue:)) else { continue }
                 // An abandoned app timer uses the Watch copy as its duration, at the app workout's intensity.
-                if stale, mirrors.contains(row.id), let mode = TrainingProfile90.activityType(row)?.mode,
-                   performed.isEmpty || performed.contains(mode) {
+                if stale, mirrors.contains(row.id) {
                     fallback += Double(row.durationMinutes) * share
                     continue
                 }

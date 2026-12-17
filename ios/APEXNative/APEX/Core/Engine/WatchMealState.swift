@@ -208,6 +208,8 @@ struct WatchMealMutation: Codable, Equatable, Identifiable, Sendable {
     let block: String
     let addedAt: Date
     let items: [WatchMealItem]
+    // A queued meal can reach the phone after the wearer changes time zones.
+    var wearerZoneID: String? = nil
 }
 
 /// One account's meals on the Watch: the phone's last snapshot and the additions it has not yet confirmed.
@@ -261,7 +263,8 @@ struct WatchMealState: Codable, Equatable, Sendable {
               !additions.isEmpty, additions.allSatisfy({ $0.portion.isLoggable }) else { return nil }
         let mutation = WatchMealMutation(
             ownerID: snapshot.ownerID, day: day, block: block, addedAt: date,
-            items: additions.map { WatchMealItem(id: UUID(), food: $0.food, portion: $0.portion) }
+            items: additions.map { WatchMealItem(id: UUID(), food: $0.food, portion: $0.portion) },
+            wearerZoneID: TimeZone.current.identifier
         )
         pending.append(mutation)
         return mutation

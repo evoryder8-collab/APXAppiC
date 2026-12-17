@@ -1019,6 +1019,25 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(playerPhase.waitForExistence(timeout: 5))
     }
 
+    func testSimpleModeFitsAtLargestTextSize() {
+        let app = configuredApp()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let simple = app.buttons["SIMPLE"]
+        XCTAssertTrue(simple.waitForExistence(timeout: 6))
+        tapClearOfDock(simple)
+        let alert = app.alerts["FITR MAX"]
+        if alert.waitForExistence(timeout: 2) { alert.buttons.firstMatch.tap() }
+        let window = app.windows.firstMatch.frame
+        for button in ["Previous day", "Open calendar", "Next day", "Nutrition at a glance"] {
+            let control = app.buttons[button].firstMatch
+            XCTAssertTrue(control.waitForExistence(timeout: 4), button)
+            XCTAssertGreaterThanOrEqual(control.frame.minX, window.minX - 1, button)
+            XCTAssertLessThanOrEqual(control.frame.maxX, window.maxX + 1, button)
+        }
+        capture("simple-largest-text")
+    }
+
     func testSimpleWorkoutInsightsStartsCollapsedBelowWearableActivity() {
         let app = configuredApp()
         app.launch()
@@ -1042,7 +1061,8 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(export.waitForExistence(timeout: 3))
         XCTAssertEqual(insights.value as? String, "Expanded")
 
-        insights.tap()
+        // The expanded accessibility frame includes the entire chart. Hit the header.
+        insights.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 58, dy: 24)).tap()
         XCTAssertTrue(export.waitForNonExistence(timeout: 3))
         XCTAssertEqual(insights.value as? String, "Collapsed")
     }
@@ -1507,6 +1527,7 @@ final class APEXSmokeUITests: XCTestCase {
 
     func testNutritionDaylineShowsTheCompletedWorkoutAndRecoveryContext() {
         let app = configuredApp()
+        app.launchArguments.append("-apex-ui-test-recovery-window")
         app.launch()
 
         XCTAssertTrue(app.buttons["portal.nutrition"].waitForExistence(timeout: 4))
@@ -2703,6 +2724,21 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Sync issues"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Meal change"].exists)
         XCTAssertTrue(app.staticTexts["The server rejected this change."].exists)
+
+        XCTAssertTrue(app.buttons["Try again"].exists)
+        app.buttons["Discard"].tap()
+        let prompt = app.staticTexts["Discard unsynced changes?"].firstMatch
+        let presented = prompt.waitForExistence(timeout: 3)
+        capture("confirm-discard")
+        XCTAssertTrue(presented, app.debugDescription)
+        if app.buttons["Cancel"].exists {
+            app.buttons["Cancel"].tap()
+        } else {
+            // Compact popovers can be dismissed by tapping outside the action.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.82)).tap()
+        }
+        XCTAssertTrue(prompt.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Meal change"].exists)
 
         let technicalReason = app.buttons[
             "sync-technical-reason-b72e51d1-5d0b-4585-b361-9af511f98964"

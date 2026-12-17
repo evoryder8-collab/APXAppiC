@@ -40,7 +40,7 @@ import { normalizeMealRhythmHistory, type MealRhythmVerdict } from './mealRhythm
 import { signalBearingImportedActivitiesForOwner, visibleImportedActivitiesForOwner } from './importedActivityVisibility.ts'
 import { isAPEXWorkoutSourceBundle, ownTime, recordingCoverage, withWatchPairs } from './wearableWorkoutLinking.ts'
 import { healthWorkoutKind } from './healthImport.ts'
-import { recordingMode, workoutModes } from './trainingModes.ts'
+import { workoutModes } from './trainingModes.ts'
 import { orbitStandIns, withoutRecordedRuns, type ProfileRun } from './trainingProfile.ts'
 import { normalizeWatchActivityHistory } from './personalProtocol.ts'
 import { coreCredit, hasPerformedWorkoutFacts, performedWorkoutTypes, recordedWorkoutQuality, workoutActivityDomain, type PerformedWorkoutType } from './performedWorkoutAttribution.ts'
@@ -632,19 +632,16 @@ export function computeEngine(data: AppData, throughDate: string,
     if (linked) {
       const span = ownTime(s)
       const stale = !!span && span.end - span.start > 6 * 3_600_000
-      const { parts: shares, mirrors } = recordingCoverage(linked, span, !stale)
+      const performed = (modes ??= workoutModes(data, ownerID)).get(s.id)
+      const { parts: shares, mirrors } = recordingCoverage(linked, span, !stale, performed)
       let minutes = 0, fallback = 0
       for (const row of linked) {
         const share = shares.get(row.id)
         if (!share) continue
         // An abandoned app timer uses the Watch copy as its duration, at the app workout's intensity.
         if (stale && mirrors.has(row.id)) {
-          const performed = (modes ??= workoutModes(data, ownerID)).get(s.id)
-          const mode = recordingMode(row)
-          if (mode && (!performed?.size || performed.has(mode))) {
-            fallback += row.duration_min * share
-            continue
-          }
+          fallback += row.duration_min * share
+          continue
         }
         minutes += measuredMinutes(row) * share
         if (!stale && mirrors.has(row.id)) continue

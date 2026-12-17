@@ -494,6 +494,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const dataRef = useRef(data)
   dataRef.current = data
   const flushing = useRef(false)
+  const importingDays = useRef(new Set<string>())
   const flushRequested = useRef(false)
   const inFlightOperationId = useRef<string | null>(null)
   const mutationRevision = useRef(0)
@@ -611,21 +612,57 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const attemptedIds = new Set<string>()
       const blockedKeys = new Set<string>()
       const blockedGroups = new Set<string>()
+      if (importingDays.current.has(scope)) blockedKeys.add('daily_logs:*')
+      const active = () => scopeRef.current === scope && accountAccessHasAppAccess(appAccessRef.current)
+      const acknowledge = (id: string) => {
+        const remaining = loadQueue(scope).filter(queued => queued.id !== id)
+        queuePersistenceDurable.current = saveQueue(remaining, scope)
+        return remaining
+      }
+      // The import owns daily_logs until its conditional writes finish. Other tables
+      // can drain normally, even while waiting for the import's initial read.
+      const importDays = async (id: string, days: Record<string, unknown>[]) => {
+        importingDays.current.add(scope)
+        try {
+          const send = () => syncHealthDays(syncClient, scope, days, active)
+          let result = await send()
+          if (active() && result.error && 'code' in result.error && result.error.code === '23505') {
+            result = await send() // Another device created a day during this import.
+          }
+          if (!active()) return
+          if (result.error) throw new Error(result.error.message)
+          const remaining = acknowledge(id)
+          setQueueLen(remaining.length)
+          if (!remaining.some(op => op.table === 'daily_logs' && Array.isArray(op.payload))) {
+            setHydrationRetry(value => value + 1)
+          }
+        } catch (error) {
+          if (active()) toast(`Health import remains queued: ${error instanceof Error ? error.message : 'Network error'}`)
+          return
+        } finally {
+          importingDays.current.delete(scope)
+        }
+        if (queuePersistenceDurable.current) void flush()
+      }
       while (queue.length > 0) {
-        if (scopeRef.current !== scope || !accountAccessHasAppAccess(appAccessRef.current)) break
+        if (!active()) break
         const op = nextPendingSyncOperation(queue, attemptedIds, blockedKeys, blockedGroups)
         if (!op) break
         attemptedIds.add(op.id)
         if (isUnsendableUpsertBatch(op)) {
-          queue = loadQueue(scope).filter((queued) => queued.id !== op.id)
-          const durable = saveQueue(queue, scope)
-          if (scopeRef.current === scope) queuePersistenceDurable.current = durable
+          queue = acknowledge(op.id)
           continue
         }
         const conflictTarget = upsertConflictTarget(op.table)
         const syncPayload = op.type === 'upsert'
           ? normalizeSyncPayload(op.table, op.payload)
           : op.payload
+        if (op.table === 'daily_logs' && op.type === 'upsert' && Array.isArray(syncPayload)
+          && !op.sync_group && !op.dedupe_key && queue.find(item => item.table === 'daily_logs') === op) {
+          blockedKeys.add('daily_logs:*')
+          void importDays(op.id, syncPayload)
+          continue
+        }
         let error: { code?: string; message: string } | null = null
         let requestThrew = false
         inFlightOperationId.current = op.id
@@ -667,6 +704,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         }
         if (scopeRef.current !== scope) break
         if (error) {
+          queue = loadQueue(scope)
           if (op.sync_group) {
             blockedGroups.add(op.sync_group)
             syncGroupFailureBlockKeys(op).forEach((key) => blockedKeys.add(key))
@@ -693,9 +731,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           continue
         }
         if (op.table === 'daily_logs' && Array.isArray(syncPayload)) importedDays = true
-        queue = loadQueue(scope).filter((queued) => queued.id !== op.id)
-        const durable = saveQueue(queue, scope)
-        if (scopeRef.current === scope) queuePersistenceDurable.current = durable
+        queue = acknowledge(op.id)
       }
       if (scopeRef.current === scope) {
         setQueueLen(loadQueue(scope).length)

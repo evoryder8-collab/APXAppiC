@@ -6262,6 +6262,12 @@
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Bei Körpergewicht 0 eingeben, sonst nur das Zusatzgewicht. Unterstützung negativ eintragen.";
 "Enter the weight of one dumbbell. Use 0 without it." = "Gib das Gewicht einer Kurzhantel ein. Ohne Hantel 0 eingeben.";
 
-"Rest timers may differ. Ask everyone to update FITR MAX." = "Pausenzeiten können abweichen. Bitte alle, FITR MAX zu aktualisieren.";
+"Older versions of FITR MAX may use different rest times." = "Ältere Versionen von FITR MAX verwenden möglicherweise andere Pausenzeiten.";
+"Retry together" = "Gemeinsam erneut versuchen";
+"Discard unsynced changes?" = "Nicht synchronisierte Änderungen verwerfen?";
+"This removes the selected changes from this device’s sync queue. You can’t undo this." = "Die ausgewählten Änderungen werden auf diesem Gerät aus der Warteschlange für die Synchronisierung entfernt. Das lässt sich nicht rückgängig machen.";
+"The related edit was refused. Retry both changes together." = "Die zugehörige Änderung wurde abgelehnt. Versuche beide Änderungen gemeinsam erneut.";
 "Sync pending" = "Sync ausstehend";
 "This meal preset changed on another device. Refresh before editing it again." = "Diese Mahlzeitenvorlage wurde auf einem anderen Gerät geändert. Aktualisiere die Daten vor der nächsten Bearbeitung.";
+"Discard together" = "Zusammen verwerfen";
+"A newer edit has synced. Discard this older change." = "Eine neuere Änderung wurde synchronisiert. Verwirf diese ältere Änderung.";

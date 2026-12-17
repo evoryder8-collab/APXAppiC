@@ -1772,10 +1772,10 @@ private struct PresetCreationSheet: View {
             .navigationTitle(language.text("Create preset"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel")) { dismiss() } } }
-            .alert("Could not save preset", isPresented: Binding(
+            .alert(language.text("Could not save preset"), isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
-            )) { Button(language.text("OK"), role: .cancel) {} } message: { Text(errorMessage ?? "Please try again.") }
+            )) { Button(language.text("OK"), role: .cancel) {} } message: { Text(language.text(errorMessage ?? "Please try again.")) }
         }
     }
 

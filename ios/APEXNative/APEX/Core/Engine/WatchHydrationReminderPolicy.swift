@@ -6,13 +6,22 @@ enum WatchHydrationReminderPolicy {
         liters: Double,
         lastDrinkAt: Date?,
         preferences: WatchHydrationPreferences,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        accountZone: TimeZone? = nil
     ) -> Date? {
         guard preferences.remindersEnabled,
               liters.isFinite,
               liters >= 0,
               liters < preferences.targetLiters
         else { return nil }
+
+        // Today's total can only measure the wearer's pace while the two dates agree.
+        func datesAgree(_ instant: Date) -> Bool {
+            guard let accountZone else { return true }
+            return CompanionDayClock(zoneID: accountZone.identifier).day(at: instant)
+                == CompanionDayClock(zoneID: calendar.timeZone.identifier).day(at: instant)
+        }
+        guard datesAgree(now) else { return nil }
 
         var dayStart = calendar.startOfDay(for: now)
         // Quiet hours that start after midnight (00:30 until 07:00) end the active day on the next calendar day.
@@ -49,6 +58,6 @@ enum WatchHydrationReminderPolicy {
         let paceDate = activeStart.addingTimeInterval(activeMinutes * paceFraction * 60)
         let candidate = max(earliestVisibleDate, inactivityDate, paceDate)
 
-        return candidate < activeEnd ? candidate : nil
+        return candidate < activeEnd && datesAgree(candidate) ? candidate : nil
     }
 }

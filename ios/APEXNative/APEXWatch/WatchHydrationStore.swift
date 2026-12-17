@@ -1204,7 +1204,8 @@ final class WatchHydrationStore: ObservableObject {
                 now: now,
                 liters: liters,
                 lastDrinkAt: entries.first?.date,
-                preferences: preferences
+                preferences: preferences,
+                accountZone: dayClock.calendar.timeZone
               )
         else {
             center.removePendingNotificationRequests(withIdentifiers: existing.map(\.identifier))
@@ -1220,7 +1221,7 @@ final class WatchHydrationStore: ObservableObject {
         let status = await center.notificationSettings().authorizationStatus
         guard [.authorized, .provisional].contains(status) else { return }
 
-        let day = reminderDayKey(now)
+        let day = reminderDayKey(reminderDate)
         let count = scheduledReminderCount(for: day)
         guard count < 3 else { return }
 
@@ -1265,7 +1266,7 @@ final class WatchHydrationStore: ObservableObject {
     }
 
     private func reminderDayKey(_ date: Date) -> String {
-        let components = dayClock.calendar.dateComponents([.year, .month, .day], from: date)
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return "\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
     }
 

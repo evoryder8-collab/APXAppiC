@@ -112,14 +112,16 @@ struct PortalHomeView: View {
                         SyncIssuesButton(count: session.failedSyncCount) {
                             showingSyncIssues = true
                         }
-                    } else if session.pendingSyncCount > 0 {
-                        PendingSyncLabel()
-                    } else if session.isRefreshing {
-                        ProgressView().tint(APEXColor.teal)
-                    } else if let sync = session.lastSyncAt {
-                        Label(sync.formatted(.relative(presentation: .named).locale(language.language.locale)), systemImage: "checkmark.icloud")
-                            .font(APEXFont.body(11, weight: .semibold))
-                            .foregroundStyle(APEXColor.secondaryInk)
+                    } else {
+                        SyncStatus(pending: session.pendingSyncCount > 0) {
+                            if session.isRefreshing {
+                                ProgressView().tint(APEXColor.teal)
+                            } else if let sync = session.lastSyncAt {
+                                Label(sync.formatted(.relative(presentation: .named).locale(language.language.locale)), systemImage: "checkmark.icloud")
+                                    .font(APEXFont.body(11, weight: .semibold))
+                                    .foregroundStyle(APEXColor.secondaryInk)
+                            }
+                        }
                     }
                 }
                 .padding(.top, 8)

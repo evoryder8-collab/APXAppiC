@@ -42,7 +42,8 @@ struct HealthHydrationSample: Sendable {
     var watchZoneID: String? = nil
 
     // The same Watch drink may arrive via Health before the companion transfer.
-    func hydrationDay(fallback: String) -> String {
+    func hydrationDay(fallback: String, accountClock: CompanionDayClock = .init(zoneID: nil)) -> String {
+        if source == .external { return accountClock.day(at: occurredAt) }
         guard source == .apexWatch, let watchZoneID, TimeZone(identifier: watchZoneID) != nil else { return fallback }
         return CompanionDayClock(zoneID: watchZoneID).day(at: occurredAt)
     }
@@ -536,6 +537,7 @@ final class HealthKitManager {
     var isAvailable = HKHealthStore.isHealthDataAvailable()
     var isAuthorized = false
     var waterWriteState: HealthWaterWriteState = .notDetermined
+    var waterClock = CompanionDayClock(zoneID: nil)
     var isSyncing = false
     var lastSnapshot: HealthSnapshot?
     var message: String?
@@ -578,6 +580,7 @@ final class HealthKitManager {
         }
         observerQueries.removeAll()
         importHandler = nil
+        waterClock = CompanionDayClock(zoneID: nil)
     }
 
     func requestAccessAndImport(ownerID: UUID) async -> HealthSnapshot? {
@@ -668,9 +671,10 @@ final class HealthKitManager {
     }
 
     func readToday(ownerID: UUID) async throws -> HealthSnapshot {
-        let calendar = Calendar.current
-        let start = calendar.startOfDay(for: .now)
         let end = Date()
+        let start = Calendar.current.startOfDay(for: end)
+        // Query the same water samples as the Watch even across local midnight.
+        let waterStart = waterClock.calendar.startOfDay(for: end)
 
         let plan = HealthTodayQueryPlan(
             weightKG: { [self] in
@@ -683,7 +687,7 @@ final class HealthKitManager {
                 try await latestQuantity(.restingHeartRate, unit: HKUnit.count().unitDivided(by: .minute()))
             },
             dietaryWater: { [self] in
-                try await dietaryWaterTotals(start: start, end: end, ownerID: ownerID)
+                try await dietaryWaterTotals(start: waterStart, end: end, ownerID: ownerID)
             },
             steps: { [self] in
                 try await cumulativeQuantity(.stepCount, unit: .count(), start: start, end: end)
@@ -704,7 +708,7 @@ final class HealthKitManager {
                 try await workoutSnapshots(start: start, end: end)
             }
         )
-        return try await plan.snapshot(date: Date().apexDateKey)
+        return try await plan.snapshot(date: end.apexDateKey)
     }
 
     func startBackgroundMonitoring(

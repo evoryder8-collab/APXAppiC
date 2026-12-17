@@ -167,7 +167,9 @@ export function healthDayPatch(existing: Record<string, unknown>, incoming: Reco
   return patch
 }
 
-export async function syncHealthDays(client: SupabaseClient, owner: string, incoming: Record<string, unknown>[]) {
+export async function syncHealthDays(
+  client: SupabaseClient, owner: string, incoming: Record<string, unknown>[], stillActive = () => true,
+) {
   if (incoming.some(day => day.user_id !== owner || typeof day.date !== 'string')) {
     return { error: { message: 'Invalid account or date in the queued Health import' } }
   }
@@ -177,7 +179,13 @@ export async function syncHealthDays(client: SupabaseClient, owner: string, inco
   if (error) return { error }
   const stored = new Map((data ?? []).map(day => [day.date, day]))
   const inserts: Record<string, unknown>[] = []
-  const water = new Map<number, string[]>()
+  const updates = new Map<string, { patch: Record<string, number>; dates: string[] }>()
+  function group(patch: Record<string, number>, date: string) {
+    const key = JSON.stringify(patch)
+    const existing = updates.get(key)
+    if (existing) existing.dates.push(date)
+    else updates.set(key, { patch, dates: [date] })
+  }
   for (const row of incoming) {
     const date = String(row.date)
     const current = stored.get(date)
@@ -188,20 +196,24 @@ export async function syncHealthDays(client: SupabaseClient, owner: string, inco
       }
       continue
     }
-    if (water_l != null) water.set(water_l, [...(water.get(water_l) ?? []), date])
-    if (food.kcal != null) {
-      let query = client.from('daily_logs').update(food).eq('user_id', owner).eq('date', date)
-      for (const key of Object.keys(food)) query = query.is(key, null)
-      const result = await query
-      if (result.error) return result
-    }
+    if (water_l != null) group({ water_l }, date)
+    if (food.kcal != null) group(food, date)
   }
-  for (const [liters, days] of water) {
-    const result = await client.from('daily_logs').update({ water_l: liters })
-      .eq('user_id', owner).in('date', days).lt('water_l', liters)
-    if (result.error) return result
+  // Identical patches share a date filter. Limit concurrency even when every day differs.
+  const batches = [...updates.values()]
+  for (let i = 0; i < batches.length; i += 4) {
+    if (!stillActive()) return { error: { message: 'Health import paused' } }
+    const results = await Promise.all(batches.slice(i, i + 4).map(({ patch, dates }) => {
+      let query = client.from('daily_logs').update(patch).eq('user_id', owner).in('date', dates)
+      if (patch.water_l != null) return query.lt('water_l', patch.water_l)
+      for (const key of Object.keys(patch)) query = query.is(key, null)
+      return query
+    }))
+    const failure = results.find(result => result.error)
+    if (failure) return failure
   }
   if (!inserts.length) return { error: null }
+  if (!stillActive()) return { error: { message: 'Health import paused' } }
   // If another device inserts first, keep the batch queued for a fresh comparison.
   return client.from('daily_logs').insert(inserts)
 }

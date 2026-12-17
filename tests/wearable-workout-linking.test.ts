@@ -183,6 +183,33 @@ test('an attached run touching or briefly overlapping a lift keeps its separate 
   assert.equal(overlapping.endurance, before)
 })
 
+test('a late Watch lift remains one workout while a preceding run keeps only its separate time', () => {
+  const end = 'T08:33:00Z'
+  const lift = (minute: number) => scoreLift(end, date => [activity(date, { date, started_at: date + 'T08:' + minute + ':00Z',
+    ended_at: date + 'T08:58:00Z', duration_min: 58 - minute, apex_workout_session_id: date })])
+  assert.deepEqual(lift(20), lift(10))
+  for (const overlap of [20, 25]) {
+    const run = (minutes: number) => scoreLift(end, date => [activity(date, { date, kind: 'endurance',
+      activity: 'Outdoor Run', workout_name_key: 'health.workout.running', duration_min: minutes,
+      started_at: date + 'T07:' + (20 + overlap) + ':00Z', ended_at: date + 'T08:' + (minutes === 40 ? overlap : '00') + ':00Z',
+      apex_workout_session_id: date })])
+    const before = run(40 - overlap).endurance
+    assert.ok(before > scoreLift(end, () => []).endurance)
+    assert.equal(run(40).endurance, before)
+  }
+})
+
+test('an abandoned clock cannot turn a simultaneous recording into a second sport', () => {
+  const copy = (offset: number) => (date: string) => [activity(date, { date, kind: 'endurance', activity: 'Running',
+    workout_name_key: 'health.workout.running',
+    started_at: new Date(Date.parse(date + 'T08:00:00Z') + offset * 1000).toISOString(),
+    ended_at: new Date(Date.parse(date + 'T09:00:00Z') + offset * 1000).toISOString(),
+    duration_min: 60, active_energy_kcal: 600, apex_workout_session_id: date })]
+  const closed = scoreLift('T09:00:00Z', copy(0))
+  for (const offset of [-59, -1, 0, 1, 59]) assert.deepEqual(scoreLift('T15:10:00Z', copy(offset)), closed)
+  for (const offset of [-60, 60]) assert.ok(scoreLift('T15:10:00Z', copy(offset)).endurance > closed.endurance)
+})
+
 test('leaving the lift timer open past six hours uses its Watch clock without a second workout bonus', () => {
   const mirror = (date: string) => [activity(date, { date, started_at: date + 'T08:00:00Z', ended_at: date + 'T09:05:00Z',
     duration_min: 65, active_energy_kcal: 700, apex_workout_session_id: date })]

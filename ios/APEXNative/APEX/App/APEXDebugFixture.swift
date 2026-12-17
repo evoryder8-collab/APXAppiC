@@ -135,10 +135,14 @@ enum APEXDebugFixture {
             ),
         ]
         let breakfastID = UUID()
+        // A breakfast timestamped at test launch becomes a recovery meal after 18:30.
+        let breakfastTime = ProcessInfo.processInfo.arguments.contains("-apex-ui-test-recovery-window")
+            ? Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: currentDate) ?? currentDate
+            : currentDate
         let loggedBreakfast = LoggedMeal(
             id: breakfastID, userID: userID, localDate: today, mealSlot: "breakfast",
             displayName: "Breakfast", sourcePresetID: nil, sourcePlannedMealID: meals[0].id,
-            loggedAt: now, clientIdempotencyKey: "ui-breakfast", loggedAs: "actual",
+            loggedAt: breakfastTime.ISO8601Format(), clientIdempotencyKey: "ui-breakfast", loggedAs: "actual",
             totalKcal: 330, totalProteinG: 23.8, totalCarbsG: 46.4, totalFatG: 4.6
         )
         let loggedEntries = [

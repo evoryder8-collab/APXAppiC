@@ -17,8 +17,8 @@ struct WatchMealsPage: View {
         if let snapshot = meals.state.snapshot {
             TimelineView(.periodic(from: timelineAnchor, by: 60)) { timeline in
                 let day = hydration.dayClock.day(at: timeline.date)
-                let minute = hydration.dayClock.calendar.component(.hour, from: timeline.date) * 60
-                    + hydration.dayClock.calendar.component(.minute, from: timeline.date)
+                let minute = Calendar.current.component(.hour, from: timeline.date) * 60
+                    + Calendar.current.component(.minute, from: timeline.date)
                 let current = WatchMealState.currentBlock(snapshot.blocks, minute: minute)
                 let filled = Set(snapshot.blocks.map(\.id).filter { !meals.state.logged(day: day, block: $0).isEmpty })
 

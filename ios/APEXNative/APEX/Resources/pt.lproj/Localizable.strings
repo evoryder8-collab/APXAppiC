@@ -6094,7 +6094,7 @@
 "Sturdy chair" = "Cadeira firme";
 "Warm up for 3 minutes: march on the spot, circle your arms and hips, then 10 easy squats." = "Aqueça 3 minutos: marche no lugar, gire os braços e o quadril e depois faça 10 agachamentos leves.";
 "The workout for this room is already chosen." = "O treino desta sala já foi escolhido.";
-"Everyone ticks the kit they have, then you spin the wheel for the workout." = "Cada um marca o equipamento que tem e depois você gira a roleta para o treino.";
+"Everyone ticks the kit they have, then you spin the wheel for the workout." = "Cada um marca o equipamento que tem e depois giras a roleta para o treino.";
 "Group workout" = "Treino em grupo";
 "Train live with friends or clients, and spin the wheel for the workout." = "Treine ao vivo com amigos ou clientes e gire a roleta para o treino.";
 "Join with a code" = "Entrar com um código";
@@ -6117,7 +6117,7 @@
 "That's what I have" = "É isso que eu tenho";
 "Sent to the room" = "Enviado para a sala";
 "%d of %d have ticked their kit" = "%d de %d marcaram o equipamento";
-"Update FITR MAX to see this challenge." = "Atualize o FITR MAX para ver este desafio.";
+"Update FITR MAX to see this challenge." = "Atualiza o FITR MAX para veres este desafio.";
 "View and edit sets" = "Ver e editar séries";
 "Some planned sets have no record." = "Algumas séries planeadas não têm registo.";
 "They start from the plan. Change any set to what was really done." = "Começam com os valores do plano. Altere cada série para o que foi realmente feito.";
@@ -6262,6 +6262,12 @@
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Insira 0 para peso corporal ou apenas o peso extra. Use um valor negativo para assistência.";
 "Enter the weight of one dumbbell. Use 0 without it." = "Insira o peso de um halter. Sem halter, insira 0.";
 
-"Rest timers may differ. Ask everyone to update FITR MAX." = "Os tempos de descanso podem variar. Pede a todos que atualizem o FITR MAX.";
+"Older versions of FITR MAX may use different rest times." = "As versões anteriores do FITR MAX podem usar tempos de descanso diferentes.";
+"Retry together" = "Tentar de novo em conjunto";
+"Discard unsynced changes?" = "Descartar alterações por sincronizar?";
+"This removes the selected changes from this device’s sync queue. You can’t undo this." = "As alterações selecionadas vão ser removidas da fila de sincronização deste dispositivo. Não podes desfazer esta ação.";
+"The related edit was refused. Retry both changes together." = "A alteração associada foi recusada. Tenta sincronizar as duas alterações em conjunto.";
 "Sync pending" = "Sincronização pendente";
 "This meal preset changed on another device. Refresh before editing it again." = "Este modelo de refeição mudou noutro dispositivo. Atualiza os dados antes de voltares a editá-lo.";
+"Discard together" = "Descartar em conjunto";
+"A newer edit has synced. Discard this older change." = "Já foi sincronizada uma alteração mais recente. Descarta esta alteração anterior.";

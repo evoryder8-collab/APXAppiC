@@ -17,6 +17,145 @@ private struct WorkoutLogFailureFixture: Codable, Sendable {
 }
 
 final class SyncRepairTests: XCTestCase {
+    func testStandaloneRemovalWaitsOnlyForItsOwnWorkoutAndDoesNotSplitLaterDeletion() async throws {
+        let monday = UUID(), tuesday = UUID(), wednesday = UUID(), owner = UUID()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let stuck = try OfflineOperation.upsert(["id": monday], table: "workout_sessions", onConflict: nil)
+        try await store.enqueue(stuck, for: owner)
+        for session in [monday, tuesday] {
+            try await store.enqueue(.delete(table: "workout_logs", id: UUID(), links: ["session_id": session]), for: owner)
+        }
+        try await store.enqueue(parent: .delete(table: "workout_logs", id: UUID()),
+            dependents: [.delete(table: "workout_sessions", id: wednesday)], for: owner)
+        let queued = try await store.pendingOperations(for: owner)
+        let report = await OfflineQueueDrainer.drain(queued, replay: {
+            if $0.id == stuck.id { throw PostgrestError(code: "57014", message: "Timeout") }
+            XCTAssertNotEqual($0.deleteLinks?["session_id"], monday)
+        }, remove: { _ in }, quarantine: { _, _ in XCTFail() }, refreshAuthentication: {}, classify: SyncFailurePolicy.classify)
+        XCTAssertEqual(report.succeeded, 3)
+        XCTAssertTrue(report.paused)
+    }
+
+    func testParentEditCanResumeAfterTwoStuckSavesButParentRemovalCannot() async throws {
+        let session = UUID()
+        let child = try OfflineOperation.upsert(["id": UUID(), "session_id": session], table: "workout_logs", onConflict: nil)
+        let drink = OfflineOperation.delete(table: "hydration_events", id: UUID())
+        let rename = try OfflineOperation.upsert(["id": session], table: "workout_sessions", onConflict: nil)
+        let deletion = OfflineOperation.delete(table: "workout_sessions", id: session)
+        let report = await OfflineQueueDrainer.drain([child, drink, rename, deletion], resumeAfterID: drink.id, replay: {
+            if $0.id == child.id || $0.id == drink.id { throw PostgrestError(code: "57014", message: "Timeout") }
+            XCTAssertEqual($0.id, rename.id)
+        }, remove: { _ in }, quarantine: { _, _ in XCTFail() }, refreshAuthentication: {}, classify: SyncFailurePolicy.classify)
+        XCTAssertEqual(report.succeeded, 1)
+        XCTAssertTrue(report.paused)
+    }
+
+    func testJSONOnlySizeErrorIsIsolatedWhileUnknownServiceFailuresStayRetryable() async throws {
+        let oversized = try JSONDecoder().decode(PostgrestError.self, from: Data(#"{"message":"Payload too large"}"#.utf8))
+        XCTAssertEqual(SyncFailurePolicy.classify(oversized), .permanent)
+        XCTAssertEqual(SyncFailurePolicy.classify(PostgrestError(message: "Server temporarily unavailable")), .transient)
+    }
+
+    func testRetryingOrDiscardingOneRelatedFailureActsOnTheWholeEditOnly() async throws {
+        let owner = UUID(), root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let edit = try OfflineOperation.upsert(["id": UUID()], table: "workout_sessions", onConflict: nil)
+        let removal = OfflineOperation.delete(table: "workout_logs", id: UUID())
+        let unrelated = OfflineOperation.delete(table: "hydration_events", id: UUID())
+        try await store.recordFailure(unrelated, reason: "Invalid", for: owner)
+        try await store.enqueue(parent: edit, dependents: [removal], for: owner)
+        for retry in [true, false] {
+            let queued = try await store.pendingOperations(for: owner)
+            XCTAssertEqual(queued.map(\.id), [edit.id, removal.id])
+            let last = try XCTUnwrap(queued.last)
+            try await store.quarantine(last, reason: SyncFailurePolicy.relatedEdit, for: owner)
+            try await store.quarantine(edit, reason: "Invalid", for: owner)
+            if !retry { try await store.enqueue(edit, for: owner) } // interrupted move left a copy
+            try await store.resolveFailure(retry ? removal.id : edit.id, retry: retry, for: owner)
+            let remaining = try await store.failedOperations(for: owner)
+            XCTAssertEqual(remaining.map(\.id), [unrelated.id])
+        }
+        let pending = try await store.pendingOperations(for: owner)
+        XCTAssertTrue(pending.isEmpty)
+    }
+
+    func testAConfirmedNewerWorkoutEditPreventsRetryOfOlderGroup() async throws {
+        let owner = UUID(), session = UUID(), root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let edit = try OfflineOperation.upsert(["id": session], table: "workout_sessions", onConflict: nil)
+        let removal = OfflineOperation.delete(table: "workout_logs", id: UUID())
+        try await store.enqueue(parent: edit, dependents: [removal], for: owner)
+        let queued = try await store.pendingOperations(for: owner)
+        let last = try XCTUnwrap(queued.last)
+        try await store.quarantine(last, reason: SyncFailurePolicy.relatedEdit, for: owner)
+        try await store.quarantine(edit, reason: "Invalid", for: owner)
+        let newer = try OfflineOperation.upsert(["id": session], table: "workout_sessions", onConflict: nil)
+        try await store.enqueue(newer, for: owner)
+        try await store.acknowledge(newer, for: owner)
+        try await store.resolveFailure(removal.id, retry: true, for: owner)
+        let pending = try await store.pendingOperations(for: owner)
+        let failed = try await store.failedOperations(for: owner)
+        XCTAssertTrue(pending.isEmpty)
+        XCTAssertEqual(failed.count, 2)
+        XCTAssertEqual(failed.first { $0.id == edit.id }?.superseded, true)
+    }
+
+    func testPresetReplayNeedsExactItemAndAccountMatchAfterLostResponse() throws {
+        let owner = UUID(), id = UUID()
+        let item = MealPresetItemRequest(id: UUID(), foodID: UUID(), sortOrder: 0, quantity: 5, unit: "g", optional: false,
+            locked: false, adjustable: true, minimumAmount: nil, maximumAmount: nil, stepAmount: nil, adjustmentRole: "none")
+        let request = MealPresetRPCPayload(pPreset: MealPresetRequest(id: id, name: "Breakfast", mealSlot: "breakfast",
+            sourcePlannedMealID: nil, archived: false), pItems: [item], pExpectedVersion: 0)
+        let saved = MealPreset(id: id, userID: owner, name: "Breakfast", mealSlot: "breakfast",
+            sourcePlannedMealID: nil, archived: false, version: 1)
+        var food = MealPresetItem(id: item.id, presetID: id, userID: owner, foodID: item.foodID, sortOrder: 0, quantity: 5,
+            unit: "g", optional: false, locked: false, adjustable: true, minimumAmount: nil, maximumAmount: nil,
+            stepAmount: nil, adjustmentRole: "none")
+        XCTAssertTrue(request.matches(saved, items: [food], owner: owner))
+        XCTAssertFalse(request.matches(saved, items: [food], owner: UUID()))
+        food.quantity = 6
+        XCTAssertFalse(request.matches(saved, items: [food], owner: owner))
+    }
+
+    func testReplayDependenciesCoverEverySubscribedTable() async throws {
+        let independent: Set<String> = [
+            "profile", "meals", "supplements", "programs", "deload_marks", "activity_logs", "daily_logs", "hydration_events",
+            "hydration_presets", "hydration_preferences", "events", "rpg_snapshots", "health_metrics", "fitness_evidence",
+            "progress_photos", "orbit_routes", "orbit_shoes", "orbit_inductions"
+        ]
+        let links = [
+            ("settings", "program_days", "main_day_ids"), ("meal_logs", "meals", "meal_id"),
+            ("supplement_logs", "supplements", "supplement_id"), ("program_days", "programs", "program_id"),
+            ("exercises", "program_days", "program_day_id"), ("workout_sessions", "program_days", "program_day_id"),
+            ("workout_logs", "workout_sessions", "session_id"), ("workout_logs", "exercises", "exercise_id"),
+            ("food_preferences", "foods", "food_id"), ("meal_presets", "meals", "source_planned_meal_id"),
+            ("meal_preset_items", "meal_presets", "preset_id"), ("logged_meals", "meal_presets", "source_preset_id"),
+            ("logged_food_entries", "logged_meals", "meal_id"), ("imported_activities", "workout_sessions", "apex_workout_session_id"),
+            ("orbit_runs", "orbit_routes", "route_id"), ("orbit_runs", "orbit_shoes", "shoe_id"),
+            ("orbit_runs", "orbit_campaign_sessions", "campaign_session_id"), ("orbit_segments", "orbit_routes", "route_id"),
+            ("orbit_posters", "orbit_runs", "run_id"), ("orbit_campaigns", "orbit_inductions", "induction_id"),
+            ("orbit_campaign_sessions", "orbit_campaigns", "campaign_id"), ("orbit_campaign_sessions", "orbit_runs", "completion_run_id")
+        ]
+        let tables = Set(SupabaseService.realtimeSubscriptions(userID: UUID()).map(\.table))
+        XCTAssertEqual(tables, independent.union(links.map { $0.0 }), "Review parent dependencies when adding a synced table")
+        for (child, parent, column) in links {
+            let id = UUID()
+            let first = try OfflineOperation.upsert(["id": id], table: parent, onConflict: nil)
+            let second = child == "settings"
+                ? try OfflineOperation.upsert(["addons": ["training_induction": [column: [id]]]], table: child, onConflict: nil)
+                : try OfflineOperation.upsert(["id": UUID(), column: id], table: child, onConflict: nil)
+            _ = await OfflineQueueDrainer.drain([first, second], replay: {
+                XCTAssertEqual($0.id, first.id, "\(child).\(column) must wait for \(parent)")
+                throw PostgrestError(code: "57014", message: "Timeout")
+            }, remove: { _ in XCTFail() }, quarantine: { _, _ in XCTFail() }, refreshAuthentication: {}, classify: SyncFailurePolicy.classify)
+        }
+    }
+
+
     func testRemovedRowsWaitForTheirEditEvenAfterReopeningTheQueue() async throws {
         for (parent, child) in [("workout_sessions", "workout_logs"), ("program_days", "exercises")] {
             let owner = UUID()

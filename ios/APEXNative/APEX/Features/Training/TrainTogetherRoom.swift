@@ -114,10 +114,6 @@ struct TrainTogetherPresence: Codable, Equatable, Sendable {
     // Older peers omit the capability. Avoid sharing device or build identifiers.
     var supportsRestSchedule: Bool? = true
 
-    static func needsRestReminder(peers: [Self], joined: Int) -> Bool {
-        peers.count < joined || peers.contains { $0.supportsRestSchedule != true }
-    }
-
     var logged: Int
     var set: SharedSet?
     /// The kit this person ticked for the wheel; nil until they answer.
@@ -136,6 +132,20 @@ struct TrainTogetherPresence: Codable, Equatable, Sendable {
     init(kit: [TrainTogether.Kit]) {
         logged = 0
         self.kit = kit
+    }
+}
+
+struct TrainTogetherRestSupport {
+    private var confirmed: Set<UUID> = []
+
+    mutating func observe(_ peer: UUID, presence: TrainTogetherPresence) {
+        if presence.supportsRestSchedule == true { confirmed.insert(peer) }
+        if presence.supportsRestSchedule == false { confirmed.remove(peer) }
+    }
+
+    func needsReminder(present: Set<UUID>, ownKey: UUID?, host: UUID, isHost: Bool) -> Bool {
+        // Roster membership alone says nothing about a phone's timer.
+        present.contains { $0 != ownKey && (isHost || $0 == host) && !confirmed.contains($0) }
     }
 }
 
@@ -215,8 +225,11 @@ final class TrainTogetherRoom {
     /// the roster just after someone joins, so the larger count wins.
     var headcount: Int { max(memberCount + 1, others.count + 1) }
 
+    private var restSupport = TrainTogetherRestSupport()
+
     var needsRestReminder: Bool {
-        isHost && TrainTogetherPresence.needsRestReminder(peers: others, joined: memberCount)
+        restSupport.needsReminder(present: Set(present.keys), ownKey: presenceKey,
+                                  host: info.hostUserID, isHost: isHost)
     }
 
     /// How many people here have sent the kit they have, this phone included.
@@ -547,7 +560,9 @@ final class TrainTogetherRoom {
             guard let id = UUID(uuidString: key) else { continue }
             var unknownPeer = TrainTogetherPresence(setInputs: [], sharing: false)
             unknownPeer.supportsRestSchedule = nil
-            present[id] = (try? entry.decodeState(as: TrainTogetherPresence.self)) ?? unknownPeer
+            let peer = (try? entry.decodeState(as: TrainTogetherPresence.self)) ?? unknownPeer
+            restSupport.observe(id, presence: peer)
+            present[id] = peer
             if names[id] == nil { unknown = true }
         }
         hostAwaySince = hostIsHere ? nil : (hostAwaySince ?? .now)

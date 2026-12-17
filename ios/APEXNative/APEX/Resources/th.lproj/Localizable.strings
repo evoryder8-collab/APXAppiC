@@ -6244,6 +6244,12 @@
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "ใส่ 0 ถ้าใช้น้ำหนักตัว หรือใส่เฉพาะน้ำหนักที่เพิ่ม ถ้ามีแรงช่วยให้ใส่ค่าติดลบ";
 "Enter the weight of one dumbbell. Use 0 without it." = "ใส่น้ำหนักของดัมเบลหนึ่งอัน ถ้าไม่ได้ใช้ให้ใส่ 0";
 
-"Rest timers may differ. Ask everyone to update FITR MAX." = "เวลาพักอาจต่างกัน โปรดขอให้ทุกคนอัปเดต FITR MAX";
+"Older versions of FITR MAX may use different rest times." = "FITR MAX เวอร์ชันเก่าอาจใช้เวลาพักต่างกัน";
+"Retry together" = "ลองใหม่พร้อมกัน";
+"Discard unsynced changes?" = "ทิ้งการเปลี่ยนแปลงที่ยังไม่ได้ซิงค์ไหม";
+"This removes the selected changes from this device’s sync queue. You can’t undo this." = "ระบบจะนำการเปลี่ยนแปลงที่เลือกออกจากคิวซิงค์ของอุปกรณ์นี้ คุณไม่สามารถเลิกทำได้";
+"The related edit was refused. Retry both changes together." = "การเปลี่ยนแปลงที่เกี่ยวข้องถูกปฏิเสธ ลองซิงค์การเปลี่ยนแปลงทั้งสองรายการพร้อมกันอีกครั้ง";
 "Sync pending" = "รอซิงค์";
 "This meal preset changed on another device. Refresh before editing it again." = "มีการแก้ไขมื้ออาหารที่บันทึกไว้นี้บนอุปกรณ์อื่น โปรดรีเฟรชข้อมูลก่อนแก้ไขอีกครั้ง";
+"Discard together" = "ทิ้งพร้อมกัน";
+"A newer edit has synced. Discard this older change." = "ซิงค์การแก้ไขที่ใหม่กว่าแล้ว โปรดทิ้งการเปลี่ยนแปลงเก่านี้";

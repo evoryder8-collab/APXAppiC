@@ -130,10 +130,20 @@ struct NutritionGlanceCard: View {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(Self.dayLabel(for: date, language: language, today: session.data.accountDay()))
-                            .font(APEXFont.mono(10))
-                            .tracking(2)
-                            .foregroundStyle(APEXColor.amberDeep)
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(Self.dayLabel(for: date, language: language, today: session.data.accountDay()))
+                                .font(APEXFont.mono(10))
+                                .tracking(2)
+                                .foregroundStyle(APEXColor.amberDeep)
+                            if dynamicTypeSize.isAccessibilitySize, let completion, targets.isPublishable {
+                                Spacer(minLength: 4)
+                                Text("\(completion)%")
+                                    .font(APEXFont.mono(10))
+                                    .fixedSize()
+                                    .accessibilityLabel("Daily completion")
+                                    .accessibilityValue("\(completion) percent")
+                            }
+                        }
                         if canEditTargets {
                             Button(action: onEditTargets) {
                                 glanceTitle(showsDisclosure: true)
@@ -150,7 +160,7 @@ struct NutritionGlanceCard: View {
                        the page already carries the date and stays there however
                        far down you scroll. */
                     Spacer(minLength: 4)
-                    if let completion, targets.isPublishable {
+                    if !dynamicTypeSize.isAccessibilitySize, let completion, targets.isPublishable {
                         CompletionRing(value: completion)
                             .scaleEffect(0.68)
                             .frame(width: 47, height: 47)
@@ -207,7 +217,10 @@ struct NutritionGlanceCard: View {
                         .frame(maxWidth: .infinity)
                     }
 
-                    HStack(spacing: 9) {
+                    let macros = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: 9))
+                        : AnyLayout(HStackLayout(spacing: 9))
+                    macros {
                         GlanceMacroCard(
                             title: "Protein", value: totals.proteinG,
                             target: Double(targets.proteinG), color: Color(red: 0.87, green: 0.22, blue: 0.52)
@@ -244,9 +257,8 @@ struct NutritionGlanceCard: View {
     private func glanceTitle(showsDisclosure: Bool) -> some View {
         HStack(spacing: 7) {
             Text(language.text("Nutrition at a glance"))
-                .font(APEXFont.display(26))
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                .lineLimit(2)
+                .font(APEXFont.display(dynamicTypeSize.isAccessibilitySize ? 17 : 26))
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
             if showsDisclosure {
                 Image(systemName: "arrow.up.right")
@@ -292,7 +304,8 @@ struct NutritionGlanceCard: View {
                     .foregroundStyle(APEXColor.secondaryInk)
             }
         }
-        .frame(width: 164, height: 164)
+        .frame(width: dynamicTypeSize.isAccessibilitySize ? 240 : 164,
+               height: dynamicTypeSize.isAccessibilitySize ? 240 : 164)
         .contentShape(Circle())
     }
 }
@@ -352,6 +365,7 @@ private struct GlanceMacroCard: View {
 }
 
 struct APEXDateNavigator: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
     let date: Date
@@ -371,10 +385,13 @@ struct APEXDateNavigator: View {
 
             Button(action: onOpenCalendar) {
                 VStack(spacing: 2) {
-                    Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(language.language.locale)).uppercased(with: language.language.locale))
+                    Text(date.formatted(.dateTime
+                        .weekday(textSize.isAccessibilitySize ? .abbreviated : .wide)
+                        .day().month(textSize.isAccessibilitySize ? .abbreviated : .wide)
+                        .locale(language.language.locale)).uppercased(with: language.language.locale))
                         .font(APEXFont.mono(10))
                         .tracking(1.25)
-                        .lineLimit(2)
+                        .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(date.apexDateKey == session.data.accountDay() ? language.text("TODAY") : language.text("OPEN CALENDAR"))
@@ -382,7 +399,8 @@ struct APEXDateNavigator: View {
                         .foregroundStyle(APEXColor.violet)
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: 46)
+                .frame(minHeight: 46)
+                .padding(.vertical, textSize.isAccessibilitySize ? 8 : 0)
                 .padding(.horizontal, 14)
                 .background(.ultraThinMaterial, in: Capsule())
                 .overlay(Capsule().stroke(.white.opacity(0.72), lineWidth: 1))
@@ -1143,7 +1161,15 @@ struct APEXDaylineView: View {
         // unbounded AttributeGraph update cycle. A fixed epoch still emits the
         // same 30-second cadence without invalidating its own schedule.
         TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 30)) { context in
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-apex-ui-test-recovery-window") {
+                daylineBody(now: Calendar.current.date(bySettingHour: 19, minute: 0, second: 0, of: date) ?? context.date)
+            } else {
+                daylineBody(now: context.date)
+            }
+            #else
             daylineBody(now: context.date)
+            #endif
         }
     }
 

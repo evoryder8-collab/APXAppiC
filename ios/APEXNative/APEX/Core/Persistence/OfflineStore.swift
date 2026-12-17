@@ -28,6 +28,7 @@ enum SyncFailurePolicy {
     }
 
     // Existing servers report a version conflict through PostgreSQL's generic raise code.
+    static let relatedEdit = "The related edit was refused. Retry both changes together."
     static let presetConflict = "Preset changed on another device"
     static let presetConflictHelp = "This meal preset changed on another device. Refresh before editing it again."
 
@@ -53,6 +54,11 @@ enum SyncFailurePolicy {
             if (400..<500).contains(statusCode) { return .permanent }
         }
 
+        // The SDK decodes message-only JSON into PostgrestError without its HTTP status.
+        if databaseCode == nil, let message = databaseMessage?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+           ["payload too large", "request entity too large", "413 request entity too large", "content too large"].contains(message) {
+            return .permanent
+        }
         if let databaseCode = databaseCode?.uppercased() {
             if ["PGRST301", "PGRST302", "PGRST303"].contains(databaseCode) {
                 return .authenticationRequired
@@ -160,6 +166,8 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
     // Deletes and unlinks no longer carry the foreign key of their parent in the request.
     // Key by queued write ID so a rejected edit cannot cancel a later edit to the same row.
     var parentKeys: [UUID: String]? = nil
+    // Local relationship metadata only. The DELETE request still sends just the row ID.
+    var deleteLinks: [String: UUID]? = nil
 
     static func upsert<T: Encodable & Sendable>(
         _ value: T,
@@ -185,7 +193,7 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
         )
     }
 
-    static func delete(table: String, id: UUID) -> OfflineOperation {
+    static func delete(table: String, id: UUID, links: [String: UUID]? = nil) -> OfflineOperation {
         OfflineOperation(
             id: UUID(),
             kind: .delete,
@@ -194,7 +202,8 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
             recordID: id,
             onConflict: nil,
             rpcFunction: nil,
-            createdAt: .now
+            createdAt: .now,
+            deleteLinks: links
         )
     }
 
@@ -218,6 +227,24 @@ struct FailedOfflineOperation: Codable, Identifiable, Sendable, LocalizedError {
     let operation: OfflineOperation
     let reason: String
     let failedAt: Date
+    var superseded: Bool? = nil
+
+    // A refused bundle is one decision, whether opened on the edit or on a dependent removal.
+    static func relatedIDs(to id: UUID, in failures: [Self]) -> Set<UUID> {
+        let available = Set(failures.map(\.id))
+        guard available.contains(id) else { return [] }
+        var ids: Set<UUID> = [id]
+        var previousCount = 0
+        while ids.count != previousCount {
+            previousCount = ids.count
+            for failure in failures where failure.reason == SyncFailurePolicy.relatedEdit {
+                guard let keys = failure.operation.parentKeys else { continue }
+                let group = available.intersection(keys.keys).union([failure.id])
+                if !group.isDisjoint(with: ids) { ids.formUnion(group) }
+            }
+        }
+        return ids
+    }
 
     init(operation: OfflineOperation, reason: String, failedAt: Date = .now) {
         id = operation.id
@@ -291,6 +318,26 @@ private struct FailedWorkoutLogReference: Decodable {
     }
 }
 
+extension MealPresetRPCPayload {
+    // A response can be lost after the server commits the RPC. A version alone cannot prove success.
+    func matches(_ preset: MealPreset, items: [MealPresetItem], owner: UUID) -> Bool {
+        guard preset.userID == owner, preset.id == pPreset.id, preset.version > 0,
+              preset.version - 1 == pExpectedVersion, preset.name == String(pPreset.name.prefix(120)),
+              preset.mealSlot == MealBlocks.storageSlot(pPreset.mealSlot),
+              preset.sourcePlannedMealID == pPreset.sourcePlannedMealID, preset.archived == pPreset.archived,
+              !pItems.isEmpty, items.count == pItems.count else { return false }
+        let requested = pItems.map { item in
+            MealPresetItem(
+                id: item.id, presetID: pPreset.id, userID: owner, foodID: item.foodID, sortOrder: item.sortOrder,
+                quantity: item.quantity, unit: item.unit, optional: item.optional, locked: item.locked,
+                adjustable: item.adjustable, minimumAmount: item.minimumAmount, maximumAmount: item.maximumAmount,
+                stepAmount: item.stepAmount, adjustmentRole: item.adjustmentRole
+            )
+        }
+        return Set(items) == Set(requested)
+    }
+}
+
 private enum OfflineFailureReconciler {
     static func disposition(
         for failure: FailedOfflineOperation,
@@ -298,6 +345,13 @@ private enum OfflineFailureReconciler {
     ) -> OfflineFailureReconciliationDisposition {
         let operation = failure.operation
         let category = SyncFailurePolicy.category(persistedReason: failure.reason)
+
+        if operation.rpcFunction == "save_meal_preset", let owner = dashboard.profile?.userID,
+           let payload = operation.payload, let request = try? JSONDecoder().decode(MealPresetRPCPayload.self, from: payload),
+           let preset = dashboard.mealPresets.first(where: { $0.id == request.pPreset.id && $0.userID == owner }),
+           request.matches(preset, items: dashboard.mealPresetItems.filter { $0.presetID == preset.id }, owner: owner) {
+            return .resolved
+        }
 
         if operation.rpcFunction == "log_structured_meal",
            let payloadData = operation.payload,
@@ -397,7 +451,7 @@ private extension OfflineOperation {
             createdAt: createdAt,
             creationOrder: creationOrder,
             insertOnly: insertOnly,
-            parentKeys: parentKeys
+            parentKeys: parentKeys, deleteLinks: deleteLinks
         )
     }
 
@@ -414,6 +468,8 @@ struct OfflineQueueDrainGate {
     private(set) var requested: Set<UUID> = []
     var resumeAfterID: [UUID: UUID] = [:]
     private var waiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
+
+    func isActive(for ownerID: UUID) -> Bool { active.contains(ownerID) }
 
     mutating func begin(for ownerID: UUID) -> Bool {
         guard active.insert(ownerID).inserted else {
@@ -444,7 +500,7 @@ private struct ReplayScope {
     init(_ operation: OfflineOperation) {
         let body = operation.payload.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
         if let keys = operation.parentKeys { parents = Set(keys.values) }
-        if operation.kind == .delete && operation.parentKeys == nil {
+        if operation.kind == .delete && operation.parentKeys == nil && operation.deleteLinks == nil {
             // Older queues have only a child ID. Wait conservatively if a possible parent is blocked.
             switch operation.table {
             case "workout_logs": parents.insert("workout_sessions:*")
@@ -454,6 +510,9 @@ private struct ReplayScope {
         }
         var table = operation.table
         var row = body
+        if let links = operation.deleteLinks {
+            for (column, value) in links { row[column] = value.uuidString }
+        }
         switch operation.rpcFunction {
         case "log_structured_meal":
             table = "logged_meals"
@@ -536,11 +595,11 @@ private struct WaitingRows {
         parents.formUnion(scope.parents)
     }
 
-    func blocks(_ operation: OfflineOperation, preservingOrder: Bool = false) -> Bool {
+    func blocks(_ operation: OfflineOperation) -> Bool {
         guard !writes.isEmpty else { return false }
         let scope = ReplayScope(operation)
         return ReplayScope.overlaps(scope.writes.union(scope.parents), writes)
-            || ((operation.kind == .delete || preservingOrder) && ReplayScope.overlaps(scope.writes, parents))
+            || (operation.kind == .delete && ReplayScope.overlaps(scope.writes, parents))
     }
 }
 
@@ -552,7 +611,7 @@ enum OfflineQueueDrainer {
         var earlier = WaitingRows()
         var deferred: [OfflineOperation] = [], ready: [OfflineOperation] = []
         for (offset, operation) in operations.enumerated() {
-            if offset <= index || earlier.blocks(operation, preservingOrder: true) {
+            if offset <= index || earlier.blocks(operation) {
                 earlier.hold(operation)
                 deferred.append(operation)
             } else {
@@ -603,7 +662,7 @@ enum OfflineQueueDrainer {
                         // Preserve grouped removals for retry before taking the refused edit off disk.
                         if operation.kind == .upsert, ["workout_sessions", "programs", "program_days"].contains(operation.table) {
                             for child in operations where child.parentKeys?[operation.id] != nil && rejectedDependents.insert(child.id).inserted {
-                                do { try await quarantine(child, "The related edit was refused. Retry both changes together.") }
+                                do { try await quarantine(child, SyncFailurePolicy.relatedEdit) }
                                 catch { return paused() }
                                 quarantined += 1
                             }
@@ -781,6 +840,26 @@ actor OfflineStore {
         return try JSONDecoder.apex.decode([OfflineOperation].self, from: Data(contentsOf: url))
     }
 
+    func acknowledge(_ accepted: OfflineOperation, for owner: UUID) throws {
+        // Retrying an older full row after a later edit succeeded would undo the newer edit.
+        if ["workout_sessions", "workout_logs", "imported_activities", "activity_logs",
+            "programs", "program_days", "exercises"].contains(accepted.table),
+           fileManager.fileExists(atPath: failedOutboxURL(for: owner).path) {
+            var failures = try failedOperations(for: owner)
+            let writes = ReplayScope(accepted).writes
+            var changed = false
+            for index in failures.indices {
+                let old = failures[index].operation
+                guard old.table == accepted.table, old.precedes(accepted), failures[index].superseded != true,
+                      !ReplayScope(old).writes.isDisjoint(with: writes) else { continue }
+                failures[index].superseded = true
+                changed = true
+            }
+            if changed { try saveFailures(failures, for: owner) }
+        }
+        try removeOperation(accepted.id, for: owner)
+    }
+
     func removeOperation(_ id: UUID, for userID: UUID) throws {
         let remaining = try pendingOperations(for: userID).filter { $0.id != id }
         try saveOperations(remaining, for: userID)
@@ -829,6 +908,10 @@ actor OfflineStore {
         var requeuedOperationIDs: Set<UUID> = []
 
         for failure in failures {
+            if failure.superseded == true {
+                remaining.append(failure)
+                continue
+            }
             switch OfflineFailureReconciler.disposition(
                 for: failure,
                 dashboard: dashboard
@@ -865,6 +948,23 @@ actor OfflineStore {
         )
     }
 
+    func resolveFailure(_ id: UUID, retry: Bool, for owner: UUID) throws {
+        let failures = try failedOperations(for: owner)
+        let ids = FailedOfflineOperation.relatedIDs(to: id, in: failures)
+        guard !ids.isEmpty else { return }
+        if retry {
+            guard !failures.contains(where: { ids.contains($0.id) && $0.superseded == true }) else { return }
+            try requeueFailures(ids: ids, for: owner)
+        } else {
+            // A crash between the two durable file writes can leave the same ID in both files.
+            let pending = try pendingOperations(for: owner)
+            if pending.contains(where: { ids.contains($0.id) }) {
+                try saveOperations(pending.filter { !ids.contains($0.id) }, for: owner)
+            }
+            try saveFailures(failures.filter { !ids.contains($0.id) }, for: owner)
+        }
+    }
+
     /// Move explicitly selected failures back to the durable retry queue.
     /// The outbox is written first so a second file-write failure can create
     /// a duplicate notice, but can never lose the user's original change.
@@ -872,7 +972,7 @@ actor OfflineStore {
     func requeueFailures(ids: Set<UUID>, for userID: UUID) throws -> Int {
         guard ids.isEmpty == false else { return 0 }
         let failures = try failedOperations(for: userID)
-        let selected = failures.filter { ids.contains($0.id) }
+        let selected = failures.filter { ids.contains($0.id) && $0.superseded != true }
         guard selected.isEmpty == false else { return 0 }
 
         var pending = try pendingOperations(for: userID)
@@ -882,7 +982,7 @@ actor OfflineStore {
             pending.insert(failure.operation, at: index)
         }
         try saveOperations(pending, for: userID)
-        try saveFailures(failures.filter { ids.contains($0.id) == false }, for: userID)
+        try saveFailures(failures.filter { !ids.contains($0.id) || $0.superseded == true }, for: userID)
         return selected.count
     }
 

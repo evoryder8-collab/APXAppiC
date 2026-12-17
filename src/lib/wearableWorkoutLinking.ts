@@ -256,10 +256,11 @@ export function unsharedRecordingParts(recordings: readonly ImportedActivity[]):
   return recordingCoverage(recordings, null).parts
 }
 
-export function recordingCoverage(recordings: readonly ImportedActivity[], clock: ReturnType<typeof ownTime>, excludeTime = true) {
+export function recordingCoverage(recordings: readonly ImportedActivity[], clock: ReturnType<typeof ownTime>, excludeTime = true,
+  performed?: ReadonlySet<TrainingType>) {
   type Span = { id: string, start: number, end: number }
   const groups = new Map<string, Span[]>()
-  const byMode = new Map<string, Span[]>()
+  const byMode = new Map<string, { mode: TrainingType | null, spans: Span[] }>()
   for (const recording of recordings) {
     const start = validTime(recording.started_at)
     const end = validTime(recording.ended_at)
@@ -268,8 +269,11 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
     const span = { id: recording.id, start, end }
     groups.set(workout, [...(groups.get(workout) ?? []), span])
     if (clock) {
-      const key = workout + ':' + recordingMode(recording)
-      byMode.set(key, [...(byMode.get(key) ?? []), span])
+      const mode = recordingMode(recording)
+      const key = workout + ':' + mode
+      const bucket = byMode.get(key) ?? { mode, spans: [] as Span[] }
+      bucket.spans.push(span)
+      byMode.set(key, bucket)
     }
   }
   const parts = new Map<string, number>()
@@ -285,8 +289,8 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
       coveredUntil = Math.max(coveredUntil, recording.end)
     }
   }
-  // Group restarts of the same sport before applying the pairing rule. A run ending at a lift stays separate.
-  if (clock) for (const group of byMode.values()) {
+  // A late start does not make a linked lift another sport. Keep a separate run's uncovered minutes.
+  if (clock) for (const { mode, spans: group } of byMode.values()) {
     group.sort(earlier)
     for (let i = 0; i < group.length;) {
       const first = i
@@ -294,7 +298,10 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
       let end = group[i++].end
       while (i < group.length && group[i].start <= end) end = Math.max(end, group[i++].end)
       const overlap = Math.min(end, clock.end) - Math.max(start, clock.start)
-      if (overlap * 2 >= Math.min(end - start, clock.end - clock.start)) {
+      const sameSport = !performed?.size || !mode || performed.has(mode)
+      // The two start taps may be seconds apart. Scores use whole workout minutes.
+      const sameStart = Math.abs(start - clock.start) < 60_000
+      if (overlap > 0 && (sameSport || sameStart || (start < clock.start && end >= clock.end))) {
         for (let j = first; j < i; j++) mirrors.add(group[j].id)
       }
     }

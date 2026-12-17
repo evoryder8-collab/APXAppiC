@@ -592,7 +592,7 @@ private struct TrainTogetherRestReminder: View {
     @State private var language = LanguageState.shared
 
     var body: some View {
-        Label(language.text("Rest timers may differ. Ask everyone to update FITR MAX."), systemImage: "timer")
+        Label(language.text("Older versions of FITR MAX may use different rest times."), systemImage: "timer")
             .font(APEXFont.body(12, weight: .semibold))
             .foregroundStyle(APEXColor.amberDeep)
     }

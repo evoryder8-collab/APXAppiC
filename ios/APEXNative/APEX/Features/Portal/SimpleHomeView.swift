@@ -34,6 +34,7 @@ private struct CoachSimpleShortcut: View {
 }
 
 struct SimpleHomeView: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
     @State private var nudges = NudgeCenter.shared
@@ -418,12 +419,12 @@ struct SimpleHomeView: View {
                             SyncIssuesButton(count: session.failedSyncCount) {
                                 showingSyncIssues = true
                             }
-                        } else if session.pendingSyncCount > 0 {
-                            PendingSyncLabel()
                         } else {
-                            Label(language.text("Synced"), systemImage: "checkmark.icloud")
-                                .font(APEXFont.mono(9))
-                                .foregroundStyle(APEXColor.secondaryInk)
+                            SyncStatus(pending: session.pendingSyncCount > 0) {
+                                Label(language.text("Synced"), systemImage: "checkmark.icloud")
+                                    .font(APEXFont.mono(9))
+                                    .foregroundStyle(APEXColor.secondaryInk)
+                            }
                         }
                     }
                     .padding(.top, 4)
@@ -590,7 +591,8 @@ struct SimpleHomeView: View {
     }
 
     private var metrics: some View {
-        HStack(spacing: 7) {
+        let columns = textSize.isAccessibilitySize ? 2 : 4
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: columns), spacing: 7) {
             SimpleMetric(
                 icon: "drop.fill",
                 value: language.format("%.1f L", waterL),
@@ -2801,8 +2803,7 @@ private struct RecoveryMorningCard: View {
                 Text(language.text("Morning check"))
                     .font(APEXFont.display(expanded ? 17 : 14))
                     .foregroundStyle(APEXColor.ink)
-                    .lineLimit(1)
-                    .fixedSize()
+                    .fixedSize(horizontal: false, vertical: true)
 
                 /* Collapsed, the line carries only what it can prove: the
                    score if the watch supplied one, and nothing at all if it

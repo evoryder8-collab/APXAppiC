@@ -63,6 +63,43 @@ final class HydrationDayTests: XCTestCase {
         XCTAssertNil(try HydrationCompanionSnapshot.decode(old.water.encoded()).zoneID)
     }
 
+    func testWatchMealUsesTheWearersTimeAndExternalWaterUsesTheAccountDate() throws {
+        let zurich = CompanionDayClock(zoneID: "Europe/Zurich")
+        let bangkok = CompanionDayClock(zoneID: "Asia/Bangkok")
+        let travel = try XCTUnwrap(bangkok.time(on: "2026-12-17", hour: 7))
+        let breakfast = WatchMealMutation(ownerID: UUID(), day: zurich.day(at: travel), block: "breakfast",
+                                          addedAt: travel, items: [], wearerZoneID: bangkok.zoneID)
+        let replay = try JSONDecoder().decode(WatchMealMutation.self, from: JSONEncoder().encode(breakfast))
+        XCTAssertEqual(WatchMealCompanion.finishedAt(replay, blockTime: "07:00"), travel)
+        let night = try XCTUnwrap(bangkok.time(on: "2026-12-17", hour: 2))
+        let snack = WatchMealMutation(ownerID: UUID(), day: zurich.day(at: night), block: "snack",
+                                      addedAt: night, items: [], wearerZoneID: bangkok.zoneID)
+        XCTAssertEqual(snack.day, "2026-12-16")
+        XCTAssertEqual(WatchMealCompanion.finishedAt(snack, blockTime: "02:00"), night)
+        let drink = HealthHydrationSample(id: UUID(), liters: 0.4, occurredAt: night, source: .external,
+                                          kind: .external, paletteToken: "external", iconToken: "heart.fill", ownerID: nil)
+        XCTAssertEqual(drink.hydrationDay(fallback: bangkok.day(at: night), accountClock: zurich), "2026-12-16")
+    }
+
+    func testWatchPaceSkipsAChangedAccountDayEvenWhenTheReminderWasPlannedEarlier() throws {
+        let zurich = CompanionDayClock(zoneID: "Europe/Zurich")
+        let local = CompanionDayClock(zoneID: "America/New_York")
+        var prefs = WatchHydrationPreferences.default
+        prefs.remindersEnabled = true
+        prefs.reminderIntervalMinutes = 90
+        prefs.targetLiters = 3
+        func reminder(_ hour: Int, lastDrink: Date? = nil) throws -> Date? {
+            let now = try XCTUnwrap(local.time(on: "2026-12-16", hour: hour, minute: 5))
+            return WatchHydrationReminderPolicy.nextReminderDate(
+                now: now, liters: 0, lastDrinkAt: lastDrink, preferences: prefs,
+                calendar: local.calendar, accountZone: zurich.calendar.timeZone
+            )
+        }
+        XCTAssertNotNil(try reminder(17))
+        XCTAssertNil(try reminder(17, lastDrink: local.time(on: "2026-12-16", hour: 17)))
+        XCTAssertNil(try reminder(18))
+    }
+
     func testFoodWaterAndBreakfastUseAccountTimeAcrossMidnight() throws {
         let clock = CompanionDayClock(zoneID: "Pacific/Kiritimati")
         let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-16T11:15:00Z"))

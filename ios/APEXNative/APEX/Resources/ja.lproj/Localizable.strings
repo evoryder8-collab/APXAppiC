@@ -6262,6 +6262,12 @@
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "自重のみなら0、加重時は追加分だけを入力します。補助はマイナスで入力します。";
 "Enter the weight of one dumbbell. Use 0 without it." = "ダンベル1個の重さを入力します。使わない場合は0です。";
 
-"Rest timers may differ. Ask everyone to update FITR MAX." = "休憩時間が異なる場合があります。全員にFITR MAXのアップデートをお願いしてください。";
+"Older versions of FITR MAX may use different rest times." = "以前のバージョンのFITR MAXでは休憩時間が異なる場合があります。";
+"Retry together" = "まとめて再試行";
+"Discard unsynced changes?" = "未同期の変更を破棄しますか？";
+"This removes the selected changes from this device’s sync queue. You can’t undo this." = "選択した変更がこのデバイスの同期待ちリストから削除されます。この操作は取り消せません。";
+"The related edit was refused. Retry both changes together." = "関連する変更が拒否されました。両方の変更をまとめて再試行してください。";
 "Sync pending" = "同期待ち";
 "This meal preset changed on another device. Refresh before editing it again." = "別のデバイスでこの食事テンプレートが変更されました。再編集の前にデータを更新してください。";
+"Discard together" = "まとめて破棄";
+"A newer edit has synced. Discard this older change." = "新しい変更が同期されました。この古い変更を破棄してください。";

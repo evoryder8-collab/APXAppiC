@@ -242,6 +242,13 @@ enum WatchMealCompanion {
         )
     }
 
+    // Keep mutation.day as the meal's filing date. The block time belongs to the wearer's day.
+    static func finishedAt(_ mutation: WatchMealMutation, blockTime: String) -> Date {
+        let wearer = CompanionDayClock(zoneID: mutation.wearerZoneID)
+        return finishedAt(addedAt: mutation.addedAt, day: wearer.day(at: mutation.addedAt),
+                          blockTime: blockTime, calendar: wearer.calendar)
+    }
+
     /// When the food was added, if that is near the block's own time on the day; otherwise the block's time,
     /// so a late catch-up does not drag breakfast into the afternoon.
     static func finishedAt(addedAt: Date, day: String, blockTime: String, calendar: Calendar = .current) -> Date {

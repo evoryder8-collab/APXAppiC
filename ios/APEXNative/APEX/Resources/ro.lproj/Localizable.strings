@@ -6244,6 +6244,12 @@
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Introdu 0 pentru greutatea corpului sau doar greutatea adăugată. Folosește o valoare negativă pentru asistență.";
 "Enter the weight of one dumbbell. Use 0 without it." = "Introdu greutatea unei gantere. Fără ganteră, introdu 0.";
 
-"Rest timers may differ. Ask everyone to update FITR MAX." = "Pauzele pot diferi. Roagă-i pe toți să actualizeze FITR MAX.";
+"Older versions of FITR MAX may use different rest times." = "Versiunile mai vechi de FITR MAX pot folosi alte durate de pauză.";
+"Retry together" = "Reîncearcă împreună";
+"Discard unsynced changes?" = "Renunți la modificările nesincronizate?";
+"This removes the selected changes from this device’s sync queue. You can’t undo this." = "Modificările selectate vor fi eliminate din coada de sincronizare a acestui dispozitiv. Acțiunea este ireversibilă.";
+"The related edit was refused. Retry both changes together." = "Modificarea asociată a fost respinsă. Încearcă din nou să sincronizezi ambele modificări împreună.";
 "Sync pending" = "Sincronizare în așteptare";
 "This meal preset changed on another device. Refresh before editing it again." = "Acest șablon de masă a fost modificat pe alt dispozitiv. Actualizează datele înainte de a-l edita din nou.";
+"Discard together" = "Renunță la ambele";
+"A newer edit has synced. Discard this older change." = "O modificare mai recentă a fost sincronizată. Renunță la această modificare mai veche.";

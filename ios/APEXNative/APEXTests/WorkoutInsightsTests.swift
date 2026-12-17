@@ -1038,6 +1038,27 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(try score(end, [mirror, run.linkingToAPEXSession(id)]).endurance, expected)
         let longer = watch("running", "Running", kind: "endurance", from: before, to: start.addingTimeInterval(120))
         XCTAssertEqual(try score(end, [mirror, longer.linkingToAPEXSession(id)]).endurance, expected)
+        for offset in [-60, -59, -1, 0, 1, 59, 60] {
+            let shifted = watch("running", "Running", kind: "endurance",
+                                from: start.addingTimeInterval(Double(offset)),
+                                to: end.addingTimeInterval(Double(offset))).linkingToAPEXSession(id)
+            let result = try score(stale, [shifted])
+            if abs(offset) < 60 { XCTAssertEqual(result, baseline) }
+            else { XCTAssertGreaterThan(result.endurance, baseline.endurance) }
+        }
+        let shortEnd = start.addingTimeInterval(33 * 60)
+        let watchEnd = shortEnd.addingTimeInterval(25 * 60)
+        let whole = recording(ownerID, from: start, to: watchEnd, linkedTo: id)
+        let late = recording(ownerID, from: start.addingTimeInterval(20 * 60), to: watchEnd, linkedTo: id)
+        XCTAssertEqual(try score(shortEnd, [late]), try score(shortEnd, [whole]))
+        for overlap in [20, 25] {
+            let runStart = start.addingTimeInterval(Double(overlap - 40) * 60)
+            let outside = watch("running", "Running", kind: "endurance", from: runStart, to: start)
+            let mixed = watch("running", "Running", kind: "endurance", from: runStart,
+                              to: start.addingTimeInterval(Double(overlap) * 60))
+            XCTAssertEqual(try score(shortEnd, [mixed.linkingToAPEXSession(id)]).endurance,
+                           try score(shortEnd, [outside]).endurance)
+        }
         let other = watch("other", "Apple Health Workout", kind: "mobility", from: before, to: start)
         XCTAssertEqual(try score(end, [mirror, other]), baseline)
         XCTAssertEqual(try score(end, [mirror, other.linkingToAPEXSession(id)]), baseline)

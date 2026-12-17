@@ -6,10 +6,26 @@ final class TrainTogetherTests: XCTestCase {
         let legacy = try JSONDecoder().decode(TrainTogetherPresence.self, from: Data(#"{"logged":1}"#.utf8))
         let current = try JSONDecoder().decode(TrainTogetherPresence.self,
             from: JSONEncoder().encode(TrainTogetherPresence(setInputs: [], sharing: false)))
-        XCTAssertFalse(TrainTogetherPresence.needsRestReminder(peers: [], joined: 0))
-        XCTAssertFalse(TrainTogetherPresence.needsRestReminder(peers: [current], joined: 1))
-        XCTAssertTrue(TrainTogetherPresence.needsRestReminder(peers: [current], joined: 2))
-        XCTAssertTrue(TrainTogetherPresence.needsRestReminder(peers: [legacy, current], joined: 2))
+        let host = UUID(), friend = UUID(), other = UUID()
+        var support = TrainTogetherRestSupport()
+        func reminder(_ present: Set<UUID>, hosting: Bool = true) -> Bool {
+            support.needsReminder(present: present, ownKey: hosting ? host : friend, host: host, isHost: hosting)
+        }
+        XCTAssertFalse(reminder([host]))
+        support.observe(friend, presence: legacy)
+        XCTAssertTrue(reminder([friend, host]))
+        support.observe(friend, presence: current)
+        XCTAssertFalse(reminder([friend, host]))
+        XCTAssertFalse(reminder([]))
+        support.observe(friend, presence: legacy)
+        XCTAssertFalse(reminder([friend]))
+        support.observe(other, presence: legacy)
+        XCTAssertTrue(reminder([friend, other]))
+        XCTAssertFalse(reminder([friend, other], hosting: false))
+        support.observe(host, presence: legacy)
+        XCTAssertTrue(reminder([friend, other, host], hosting: false))
+        support.observe(host, presence: current)
+        XCTAssertFalse(reminder([friend, other, host], hosting: false))
     }
 
     private let t0 = Date(timeIntervalSince1970: 1_800_000_000)

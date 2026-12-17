@@ -1934,6 +1934,7 @@ final class AppSession {
         guard accountOperationIsCurrent(operation) else { return }
         await mirrorFoodWaterToHealth(on: data.accountCalendarDate(), operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
+        HealthKitManager.shared.waterClock = data.companionDayClock(supportsAccountDay: true)
         if let snapshot = await HealthKitManager.shared.silentRefresh(ownerID: operation.ownerID) {
             guard accountOperationIsCurrent(operation) else { return }
             await applyHealthSnapshot(snapshot, operation: operation)
@@ -1950,6 +1951,8 @@ final class AppSession {
         } catch {
             return false
         }
+        guard accountOperationIsCurrent(operation) else { return false }
+        HealthKitManager.shared.waterClock = data.companionDayClock(supportsAccountDay: true)
         let snapshot = await HealthKitManager.shared.requestAccessAndImport(
             ownerID: operation.ownerID
         )
@@ -2891,6 +2894,7 @@ final class AppSession {
             await persistDelete(
                 table: "meal_logs",
                 id: existing.id,
+                links: ["meal_id": existing.mealID],
                 ownerID: operation.ownerID,
                 expectedAccountToken: operation.generation
             )
@@ -2945,6 +2949,7 @@ final class AppSession {
                 await persistDelete(
                     table: "meal_logs",
                     id: existingCheck.id,
+                    links: ["meal_id": existingCheck.mealID],
                     ownerID: operation.ownerID,
                     expectedAccountToken: operation.generation
                 )
@@ -3171,7 +3176,7 @@ final class AppSession {
             remoteOperation = try OfflineOperation.upsert(row, table: "supplement_logs",
                 onConflict: "user_id,date,supplement_id")
         } else {
-            remoteOperation = .delete(table: "supplement_logs", id: row.id)
+            remoteOperation = .delete(table: "supplement_logs", id: row.id, links: ["supplement_id": row.supplementID])
         }
         let committed = try await CustomWorkoutLifecycle.persistMutation(
             snapshot: { (self.dashboardMutationRevision, self.data) },
@@ -4325,7 +4330,11 @@ final class AppSession {
             ($0.source == .apexWatch || $0.source == .external)
                 && hydrationHealthSampleBelongsToOwner($0, ownerID: ownerID)
         }
-        let days = Set(samples.map { $0.hydrationDay(fallback: snapshot.date) }).union([snapshot.date])
+        let clock = data.companionDayClock(supportsAccountDay: true)
+        func day(_ sample: HealthHydrationSample) -> String {
+            sample.hydrationDay(fallback: snapshot.date, accountClock: clock)
+        }
+        let days = Set(samples.map(day)).union([clock.day()])
         let dates = days.sorted().compactMap { ISO8601DateFormatter.apexDateOnly.date(from: $0) }
         guard dates.count == days.count else { return }
         do {
@@ -4340,7 +4349,7 @@ final class AppSession {
             HydrationLedger.shouldImportHealthSample(
                 occurredAt: $0.occurredAt,
                 ownerID: ownerID,
-                date: $0.hydrationDay(fallback: snapshot.date),
+                date: day($0),
                 events: data.hydrationEvents ?? []
             )
         }
@@ -4374,7 +4383,7 @@ final class AppSession {
                 ),
                 userID: ownerID,
                 clientIdempotencyKey: key,
-                localDate: sample.hydrationDay(fallback: snapshot.date),
+                localDate: day(sample),
                 occurredAt: sample.occurredAt.ISO8601Format(),
                 amountML: amountML,
                 kind: kind,
@@ -4549,10 +4558,7 @@ final class AppSession {
             APEXStableID.scopedUUID(namespace: namespace, date: mutationKey, userID: ownerID)
         }
         let block = MealBlocks.normalized(data.settings?.addons["meal_blocks"]).first { $0.kind == mutation.block }
-        let finishedAt = WatchMealCompanion.finishedAt(
-            addedAt: mutation.addedAt, day: mutation.day, blockTime: block?.time ?? "12:00",
-            calendar: data.companionDayClock(supportsAccountDay: hydrationConnectivity?.supportsAccountDay == true).calendar
-        )
+        let finishedAt = WatchMealCompanion.finishedAt(mutation, blockTime: block?.time ?? "12:00")
         if try await appendToBlockMeal(
             items, mutation: mutation, operationID: stableID("watch-meal-append"),
             fallbackTime: finishedAt, operation: operation
@@ -5627,6 +5633,7 @@ final class AppSession {
             await persistDelete(
                 table: "meal_logs",
                 id: check.id,
+                links: ["meal_id": check.mealID],
                 ownerID: operation.ownerID,
                 expectedAccountToken: operation.generation
             )
@@ -5880,7 +5887,8 @@ final class AppSession {
             savedID = try await service.saveMealPreset(
                 preset: preset,
                 items: itemRequests,
-                expectedVersion: expectedVersion
+                expectedVersion: expectedVersion,
+                ownerID: operation.ownerID
             )
         } catch is CancellationError {
             throw CancellationError()
@@ -6805,7 +6813,7 @@ final class AppSession {
         try await offlineStore.saveDashboard(candidate, for: ownerID)
         try requireCurrentAccountOperation(operation)
         // Queued, not sent directly: a save of this same set may still be waiting, and must not land after its removal.
-        try await offlineStore.enqueue(OfflineOperation.delete(table: "workout_logs", id: id), for: ownerID)
+        try await offlineStore.enqueue(OfflineOperation.delete(table: "workout_logs", id: id, links: ["session_id": log.sessionID]), for: ownerID)
         try requireCurrentAccountOperation(operation)
         data.workoutLogs.removeAll { $0.id == id }
         let count = try? await offlineStore.pendingOperations(for: ownerID).count
@@ -7075,20 +7083,27 @@ final class AppSession {
         if !isDeveloperSandbox { OrbitLocationManager.shared.cancel() }
         try await saveLocalSnapshot(operation: operation)
 
-        let deletions: [(String, UUID)] =
-            posters.map { ("orbit_posters", $0.id) }
-            + segments.map { ("orbit_segments", $0.id) }
-            + runs.map { ("orbit_runs", $0.id) }
-            + campaignSessions.map { ("orbit_campaign_sessions", $0.id) }
-            + campaigns.map { ("orbit_campaigns", $0.id) }
-            + inductions.map { ("orbit_inductions", $0.id) }
-            + routes.map { ("orbit_routes", $0.id) }
-            + shoes.map { ("orbit_shoes", $0.id) }
-        for (table, id) in deletions {
+        var deletions: [(String, UUID, [String: UUID])] = []
+        for row in posters { deletions.append(("orbit_posters", row.id, ["run_id": row.runID])) }
+        for row in segments { deletions.append(("orbit_segments", row.id, ["route_id": row.routeID])) }
+        for row in runs {
+            let links = ["route_id": row.routeID, "campaign_session_id": row.campaignSessionID, "shoe_id": row.shoeID]
+            deletions.append(("orbit_runs", row.id, links.compactMapValues { $0 }))
+        }
+        for row in campaignSessions {
+            let links = ["campaign_id": row.campaignID, "completion_run_id": row.completionRunID]
+            deletions.append(("orbit_campaign_sessions", row.id, links.compactMapValues { $0 }))
+        }
+        for row in campaigns { deletions.append(("orbit_campaigns", row.id, ["induction_id": row.inductionID])) }
+        deletions += inductions.map { ("orbit_inductions", $0.id, [:]) }
+        deletions += routes.map { ("orbit_routes", $0.id, [:]) }
+        deletions += shoes.map { ("orbit_shoes", $0.id, [:]) }
+        for (table, id, links) in deletions {
             try requireCurrentAccountOperation(operation)
             await persistDelete(
                 table: table,
                 id: id,
+                links: links,
                 ownerID: operation.ownerID,
                 expectedAccountToken: operation.generation
             )
@@ -8901,6 +8916,7 @@ final class AppSession {
     private func persistDelete(
         table: String,
         id: UUID,
+        links: [String: UUID]? = nil,
         ownerID: UUID? = nil,
         expectedAccountToken: UInt64? = nil
     ) async {
@@ -8923,7 +8939,7 @@ final class AppSession {
         if let persistenceOwnerID {
             let snapshot = data
             do {
-                try await stageWrite(.delete(table: table, id: id), for: persistenceOwnerID)
+                try await stageWrite(.delete(table: table, id: id, links: links), for: persistenceOwnerID)
                 guard verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 if let expectedAccountToken, !accountGeneration.accepts(expectedAccountToken) { return }
                 try? await offlineStore.saveDashboard(snapshot, for: persistenceOwnerID)
@@ -8977,8 +8993,8 @@ final class AppSession {
         pendingSyncCount = count ?? pendingSyncCount + 1
         await flushPendingChanges(for: ownerID, waitForActiveDrain: waitForActiveDrain)
         guard accountOperationIsCurrent(lease) else { return }
-        if surfacePermanentFailure && failedSyncCount > failedBefore {
-            alertMessage = "APEX could not sync that change. Please try again after refreshing your account."
+        if surfacePermanentFailure && failedSyncCount > failedBefore && alertMessage == nil {
+            alertMessage = "FITR MAX could not sync that change. Please try again after refreshing your account."
         }
     }
 
@@ -9103,6 +9119,22 @@ final class AppSession {
         failedSyncCount = failures.count
     }
 
+    func resolveSyncIssue(_ id: UUID, retry: Bool) async throws {
+        guard let lease = accountOperationLease(), !isDeveloperSandbox,
+              failedSyncOperations.contains(where: { $0.id == id }) else { return }
+        if syncDrainGate.isActive(for: lease.ownerID) {
+            await withCheckedContinuation { syncDrainGate.waitForDrain(for: lease.ownerID, $0) }
+            try requireCurrentAccountOperation(lease)
+        }
+        try await offlineStore.resolveFailure(id, retry: retry, for: lease.ownerID)
+        try requireCurrentAccountOperation(lease)
+        if retry && !APEXRuntimeEnvironment.usesLocalUITestFixture() {
+            await flushPendingChanges(for: lease.ownerID, waitForActiveDrain: true)
+            try requireCurrentAccountOperation(lease)
+        }
+        await refreshFailedSyncOperations()
+    }
+
     private func flushPendingChanges(for userID: UUID, waitForActiveDrain: Bool = false) async {
         guard syncDrainGate.begin(for: userID) else {
             // begin already requested another pass. Only edits and removals need the refusal before returning.
@@ -9149,13 +9181,13 @@ final class AppSession {
             replay: { [weak self, service] operation in
                 guard let self else { throw SyncAccountBoundaryError() }
                 try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
-                try await service.replay(operation)
+                try await service.replay(operation, ownerID: userID)
                 try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
             },
             remove: { [weak self, offlineStore] operation in
                 guard let self else { throw SyncAccountBoundaryError() }
                 try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
-                try await offlineStore.removeOperation(operation.id, for: userID)
+                try await offlineStore.acknowledge(operation, for: userID)
             },
             quarantine: { [weak self, offlineStore] operation, reason in
                 guard let self else { throw SyncAccountBoundaryError() }
@@ -9193,6 +9225,9 @@ final class AppSession {
             failedSyncOperations = failures
             failedSyncCount = failures.count
         }
+        if report.quarantined > 0, alertMessage == nil {
+            alertMessage = "FITR MAX could not sync that change. Please try again after refreshing your account."
+        }
         if report.succeeded > 0 { lastSyncAt = .now }
     }
 
@@ -9200,6 +9235,7 @@ final class AppSession {
         if isDeveloperSandbox { return }
         guard accountAccessAllowsPrivateWork(for: operation.ownerID),
               healthImportIsEnabled(operation: operation) else { return }
+        HealthKitManager.shared.waterClock = data.companionDayClock(supportsAccountDay: true)
         HealthKitManager.shared.startBackgroundMonitoring(
             ownerID: operation.ownerID
         ) { [weak self, operation] snapshot in
@@ -9335,10 +9371,12 @@ final class AppSession {
         )
 
         for rowID in reconciled.importedActivityIDsToDelete {
+            let parent = data.importedActivities.first { $0.id == rowID && $0.userID == ownerID }?.apexWorkoutSessionID
             data.importedActivities.removeAll { $0.id == rowID && $0.userID == ownerID }
             await persistDelete(
                 table: "imported_activities",
                 id: rowID,
+                links: parent.map { ["apex_workout_session_id": $0] },
                 ownerID: ownerID,
                 expectedAccountToken: operation.generation
             )

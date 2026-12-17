@@ -670,15 +670,16 @@ enum WearableWorkoutLinking {
         coverage(of: recordings, clock: nil).parts
     }
 
-    static func coverage(of recordings: [ImportedActivity], clock: DateInterval?, excludeTime: Bool = true)
+    static func coverage(of recordings: [ImportedActivity], clock: DateInterval?, excludeTime: Bool = true,
+                         performed: Set<TrainingProfile90.Mode> = [])
         -> (parts: [UUID: Double], mirrors: Set<UUID>) {
-        typealias Timed = (workout: UUID, span: DateInterval, id: UUID, mode: String?)
+        typealias Timed = (workout: UUID, span: DateInterval, id: UUID, mode: TrainingProfile90.Mode?)
         let timed = recordings.compactMap { recording -> Timed? in
             guard let workout = recording.apexWorkoutSessionID,
                   let start = ExternalWorkoutImport.parseTimestamp(recording.startedAt),
                   let end = ExternalWorkoutImport.parseTimestamp(recording.endedAt), end > start else { return nil }
             return (workout, DateInterval(start: start, end: end), recording.id,
-                    clock == nil ? nil : HealthWorkoutCatalog.kind(of: recording))
+                    clock == nil ? nil : TrainingProfile90.activityType(recording)?.mode)
         }
         var mirrors = Set<UUID>()
         var parts: [UUID: Double] = [:]
@@ -693,9 +694,10 @@ enum WearableWorkoutLinking {
                 parts[recording.id] = (suffix.duration - overlap) / recording.span.duration
                 coveredUntil = max(coveredUntil, recording.span.end)
             }
-            // Group restarts of the same sport before applying the pairing rule. A run ending at a lift stays separate.
+            // A late start does not make a linked lift another sport. Keep a separate run's uncovered minutes.
             guard let clock else { continue }
-            for mode in Dictionary(grouping: group, by: \.mode).values {
+            for (kind, mode) in Dictionary(grouping: group, by: \.mode) {
+                let sameSport = performed.isEmpty || (kind.map { performed.contains($0) } ?? true)
                 var i = 0
                 while i < mode.count {
                     let first = i, start = mode[i].span.start
@@ -705,9 +707,10 @@ enum WearableWorkoutLinking {
                         end = max(end, mode[i].span.end)
                         i += 1
                     }
-                    let segment = DateInterval(start: start, end: end)
-                    if let overlap = segment.intersection(with: clock),
-                       overlap.duration * 2 >= min(segment.duration, clock.duration) {
+                    // The two start taps may be seconds apart. Scores use whole workout minutes.
+                    let sameStart = abs(start.timeIntervalSince(clock.start)) < 60
+                    if start < clock.end, end > clock.start,
+                       sameSport || sameStart || (start < clock.start && end >= clock.end) {
                         mirrors.formUnion(mode[first..<i].map(\.id))
                     }
                 }

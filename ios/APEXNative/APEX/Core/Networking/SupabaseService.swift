@@ -695,7 +695,7 @@ actor SupabaseService {
             .value
     }
 
-    func replay(_ operation: OfflineOperation) async throws {
+    func replay(_ operation: OfflineOperation, ownerID: UUID? = nil) async throws {
         assertRemoteMutationAllowed()
         switch operation.kind {
         case .upsert:
@@ -713,6 +713,12 @@ actor SupabaseService {
         case .rpc:
             guard let function = operation.rpcFunction, let payload = operation.payload, let client
             else { throw APEXServiceError.invalidOfflineOperation }
+            if function == "save_meal_preset", let ownerID,
+               let request = try? JSONDecoder().decode(MealPresetRPCPayload.self, from: payload) {
+                _ = try await saveMealPreset(preset: request.pPreset, items: request.pItems,
+                                             expectedVersion: request.pExpectedVersion, ownerID: ownerID)
+                return
+            }
             let params = try JSONDecoder().decode(JSONValue.self, from: payload)
             try await client.rpc(function, params: params).execute()
         }
@@ -770,7 +776,8 @@ actor SupabaseService {
     func saveMealPreset(
         preset: MealPresetRequest,
         items: [MealPresetItemRequest],
-        expectedVersion: Int
+        expectedVersion: Int,
+        ownerID: UUID
     ) async throws -> UUID {
         assertRemoteMutationAllowed()
         guard let client else { throw APEXServiceError.configurationMissing }
@@ -779,7 +786,17 @@ actor SupabaseService {
             pItems: items,
             pExpectedVersion: expectedVersion
         )
-        return try await client.rpc("save_meal_preset", params: params).execute().value
+        do {
+            return try await client.rpc("save_meal_preset", params: params).execute().value
+        } catch let error as PostgrestError where error.message == SyncFailurePolicy.presetConflict {
+            let saved: [MealPreset] = try await client.from("meal_presets").select()
+                .eq("user_id", value: ownerID).eq("id", value: preset.id).execute().value
+            guard let row = saved.first else { throw error }
+            let foods: [MealPresetItem] = try await client.from("meal_preset_items").select()
+                .eq("user_id", value: ownerID).eq("preset_id", value: preset.id).execute().value
+            guard params.matches(row, items: foods, owner: ownerID) else { throw error }
+            return row.id
+        }
     }
 
     func deleteMealPreset(_ id: UUID) async throws {

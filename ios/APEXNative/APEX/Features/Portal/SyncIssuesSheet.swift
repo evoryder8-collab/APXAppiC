@@ -15,21 +15,28 @@ struct SyncFooterLayout<Content: View>: View {
     }
 }
 
-struct PendingSyncLabel: View {
+struct SyncStatus<Idle: View>: View {
+    let pending: Bool
+    @ViewBuilder var idle: () -> Idle
     @State private var language = LanguageState.shared
-    @State private var visible = false
+    @State private var delayed = false
 
     var body: some View {
-        // One action can queue several writes. Show one status only if the wait persists.
-        Label(language.text("Sync pending"), systemImage: "icloud.and.arrow.up")
-            .font(APEXFont.body(11, weight: .semibold))
-            .foregroundStyle(APEXColor.amberDeep)
-            .opacity(visible ? 1 : 0)
-            .accessibilityHidden(!visible)
-            .task {
-                do { try await Task.sleep(for: .seconds(3)) } catch { return }
-                visible = true
+        Group {
+            if pending && delayed {
+                Label(language.text("Sync pending"), systemImage: "icloud.and.arrow.up")
+                    .font(APEXFont.body(11, weight: .semibold))
+                    .foregroundStyle(APEXColor.amberDeep)
+            } else {
+                idle()
             }
+        }
+        .task(id: pending) {
+            delayed = false
+            guard pending else { return }
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            delayed = true
+        }
     }
 }
 
@@ -57,6 +64,9 @@ struct SyncIssuesButton: View {
 struct SyncIssuesSheet: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @State private var discard: FailedOfflineOperation?
+    @State private var busy = false
+    @State private var errorMessage: String?
     @State private var language = LanguageState.shared
 
     var body: some View {
@@ -74,7 +84,23 @@ struct SyncIssuesSheet: View {
                 }
 
                 ForEach(session.failedSyncOperations) { failure in
-                    SyncIssueRow(failure: failure, language: language)
+                    let ids = FailedOfflineOperation.relatedIDs(to: failure.id, in: session.failedSyncOperations)
+                    let grouped = ids.count > 1
+                    let obsolete = session.failedSyncOperations.contains { ids.contains($0.id) && $0.superseded == true }
+                    VStack(alignment: .leading, spacing: 4) {
+                        SyncIssueRow(failure: failure, language: language, obsolete: obsolete)
+                        HStack {
+                            if !obsolete {
+                                Button(language.text(grouped ? "Retry together" : "Try again")) {
+                                    resolve(failure, retry: true)
+                                }
+                            }
+                            Spacer()
+                            Button(language.text(grouped ? "Discard together" : "Discard"), role: .destructive) { discard = failure }
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(busy)
+                    }
                 }
             }
             .navigationTitle(language.text("Sync issues"))
@@ -85,6 +111,37 @@ struct SyncIssuesSheet: View {
                 }
             }
             .task { await session.refreshFailedSyncOperations() }
+            .confirmationDialog(language.text("Discard unsynced changes?"), isPresented: Binding(
+                get: { discard != nil }, set: { if !$0 { discard = nil } }
+            ), titleVisibility: .visible, presenting: discard) { failure in
+                let grouped = FailedOfflineOperation.relatedIDs(to: failure.id, in: session.failedSyncOperations).count > 1
+                Button(language.text(grouped ? "Discard together" : "Discard"), role: .destructive) { resolve(failure, retry: false) }
+                Button(language.text("Cancel"), role: .cancel) {}
+            } message: { _ in
+                Text(language.text("This removes the selected changes from this device’s sync queue. You can’t undo this."))
+            }
+            .alert(language.text("Sync issues"), isPresented: Binding(
+                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
+            )) { Button(language.text("OK"), role: .cancel) {} } message: { Text(errorMessage ?? "") }
+        }
+    }
+
+    private func resolve(_ failure: FailedOfflineOperation, retry: Bool) {
+        guard !busy, let lease = session.accountOperationLease() else { return }
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            guard session.accountOperationIsCurrent(lease) else { return }
+            do {
+                try await session.resolveSyncIssue(failure.id, retry: retry)
+                guard session.accountOperationIsCurrent(lease) else { return }
+                if session.failedSyncOperations.isEmpty { dismiss() }
+                else if retry, session.failedSyncOperations.contains(where: { $0.id == failure.id }) {
+                    errorMessage = language.text("FITR MAX could not sync that change. Please try again after refreshing your account.")
+                }
+            } catch {
+                if session.accountOperationIsCurrent(lease) { errorMessage = language.text(error.localizedDescription) }
+            }
         }
     }
 }
@@ -92,6 +149,7 @@ struct SyncIssuesSheet: View {
 private struct SyncIssueRow: View {
     let failure: FailedOfflineOperation
     let language: LanguageState
+    let obsolete: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -116,7 +174,7 @@ private struct SyncIssueRow: View {
                 .foregroundStyle(APEXColor.secondaryInk)
 
             DisclosureGroup(language.text("Technical reason")) {
-                Text(failure.reason)
+                Text(failure.reason == SyncFailurePolicy.relatedEdit ? language.text(failure.reason) : failure.reason)
                     .font(APEXFont.mono(11))
                     .textSelection(.enabled)
                     .padding(.top, 4)
@@ -150,9 +208,11 @@ private struct SyncIssueRow: View {
     }
 
     private var explanationKey: String {
+        if obsolete { return "A newer edit has synced. Discard this older change." }
         if failure.operation.rpcFunction == "save_meal_preset", failure.reason == SyncFailurePolicy.presetConflict {
             return SyncFailurePolicy.presetConflictHelp
         }
+        if failure.reason == SyncFailurePolicy.relatedEdit { return SyncFailurePolicy.relatedEdit }
         switch SyncFailurePolicy.category(persistedReason: failure.reason) {
         case .authentication:
             return "Your sign-in expired before this change could upload. FITR MAX will retry it after authentication recovers."
