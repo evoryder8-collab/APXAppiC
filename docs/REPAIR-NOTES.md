@@ -3788,3 +3788,11 @@ The saved B-Stance or Single-Leg Hip Thrust and its reversed name were excluded 
 **Legacy data (11).** An unsent build 464 page cannot always distinguish an intentional weight clear or water reset from an empty automatic value. Keep existing server data when ambiguous. Repeat any intended clear in the updated app.
 
 **Verification.** Passed 1,545 XCTest and 10 Swift Testing checks, six targeted simulator scenarios across runs, all 1,317 web tests, the production web build and eight string-table checks. Checked the largest-text screenshot again after shortening the calendar date and moving the nutrition percentage out of the small ring. Recovery tests now use a morning breakfast and an evening workout regardless of launch time. Tested slow responses, blocked writes and conflicting edits against a local service. Real travel, mixed-version sessions, signed-in failures and the exact production 413 response remain unverified.
+
+## 2026-12-18 — FITR MAX 1.0.1 (469) · Posture and Wrist Circuit
+
+The guided recovery round had no example. The artwork lookup excluded it to avoid showing a single exercise from an older plan's placeholder ID. The same placeholder could cause a spurious side switch on iOS. Round entries now follow the plan's explicit per-side setting. Existing plans, receipts and standalone movement prescriptions stay intact.
+
+The shared lookup, GuidedArtworkView and GuidedMotion now use the five movements from the shared posture plan as an illustrative loop. The video follows elapsed workout time, with manual completion and a still overview for Reduce Motion. Four Happy Wan Prime clips and the existing Wall Slide pose sequence are bundled locally. Each five-second chapter illustrates form without setting the athlete's rep or hold target.
+
+Verified with 1,546 XCTest cases, 10 Swift Testing checks, two simulator scenarios, 1,318 web tests, the production web build and local browser playback. The simulator covered a legacy Bird-Dog ID, pause, resume, loop and Done to rest. Browser playback also covered Reduce Motion.

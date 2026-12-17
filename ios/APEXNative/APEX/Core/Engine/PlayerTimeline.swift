@@ -72,7 +72,10 @@ enum PlayerTimeline {
     }
 
     static func usesSides(_ exercise: Exercise) -> Bool {
-        exercise.perSide || MovementTiming.movement(named: exercise.name, movementID: exercise.movementID)?.unilateral == true
+        // A round may use one of its movements as a logging ID. Only split the
+        // whole round when the plan explicitly prescribes rounds per side.
+        if exercise.repUnit == "rounds" { return exercise.perSide }
+        return exercise.perSide || MovementTiming.movement(named: exercise.name, movementID: exercise.movementID)?.unilateral == true
     }
 
     /// A lunge steps out and comes back, so the legs can swap every rep: left 1,

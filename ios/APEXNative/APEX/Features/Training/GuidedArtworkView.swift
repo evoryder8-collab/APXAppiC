@@ -132,6 +132,7 @@ enum GuidedArtwork {
     }
 
     func demonstrationSeconds(for exercise: Exercise) -> Double? {
+        if let circuit = ExerciseCatalog.postureCircuit, stem == circuit.stem { return circuit.duration }
         if let loopSeconds { return loopSeconds }
         guard poseCadence != nil, !PlayerTimeline.usesAutomaticCadence(for: exercise)
                 || !(exercise.tempoDown > 0 && exercise.tempoUp > 0) else { return nil }
@@ -139,6 +140,7 @@ enum GuidedArtwork {
     }
 
     func demonstrationFrame(for exercise: Exercise, elapsed: Double, reduceMotion: Bool, side: PlayerTimeline.Side? = nil) -> Int? {
+        guard poseCadence != nil || loopSeconds != nil else { return nil }
         guard let seconds = demonstrationSeconds(for: exercise) else { return nil }
         return demonstrationFrame(seconds: seconds, elapsed: elapsed, reduceMotion: reduceMotion, side: side)
     }
@@ -231,9 +233,9 @@ struct FlyingLungePlayback {
 }
 
 /// Run smoothly between player ticks. Seek on a pause, rep boundary or clock correction.
-struct FlyingLungeVideo: UIViewRepresentable {
+struct GuidedVideo: UIViewRepresentable {
     let url: URL
-    let playback: FlyingLungePlayback
+    let seconds: Double
     let speed: Float
 
     final class Surface: UIView {
@@ -254,14 +256,13 @@ struct FlyingLungeVideo: UIViewRepresentable {
 
     func updateUIView(_ surface: Surface, context: Context) {
         let player = surface.player
-        let rate = playback.rate * speed
-        let drift = abs(player.currentTime().seconds - playback.seconds)
-        if rate == 0 { player.pause() }
-        if drift > (rate == 0 ? 0.04 : 0.13) {
-            player.seek(to: CMTime(seconds: playback.seconds, preferredTimescale: 600),
+        let drift = abs(player.currentTime().seconds - seconds)
+        if speed == 0 { player.pause() }
+        if drift > (speed == 0 ? 0.04 : 0.13) {
+            player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
                         toleranceBefore: .zero, toleranceAfter: .zero)
         }
-        if rate > 0 && player.rate != rate { player.playImmediately(atRate: rate) }
+        if speed > 0 && player.rate != speed { player.playImmediately(atRate: speed) }
     }
 
     static func dismantleUIView(_ surface: Surface, coordinator: ()) {
@@ -282,6 +283,13 @@ struct GuidedArtworkView: View {
     @State private var language = LanguageState.shared
 
     var body: some View {
+        let circuit = ExerciseCatalog.postureCircuit.flatMap { item in
+            artwork.stem == item.stem && (advancing || elapsed > 0) && !reduceMotion ? item : nil
+        }
+        let step = circuit.map { item in
+            let index = item.position(at: elapsed).index
+            return "\(index + 1)/\(item.steps.count) · \(language.text(item.steps[index]))"
+        }
         let loopFrame = exercise.flatMap { artwork.demonstrationFrame(for: $0, elapsed: elapsed, reduceMotion: reduceMotion, side: side) }
         let frames = exercise == nil ? nil : artwork.motionFrames()
         let cue = exercise.flatMap {
@@ -289,14 +297,24 @@ struct GuidedArtworkView: View {
                                     reduceMotion: reduceMotion && frames == nil, hasMotion: frames != nil, side: side, strides: strides)
         }
         Group {
-            if artwork.stem == "flying_lunge", let url = FlyingLungePlayback.url, let exercise,
+            if let circuit, let url = circuit.url, let step {
+                VStack(spacing: 4) {
+                    GuidedVideo(url: url, seconds: circuit.position(at: elapsed).seconds, speed: advancing ? 1 : 0)
+                        .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                        .clipShape(.rect(cornerRadius: 18))
+                    Text(step)
+                        .font(APEXFont.body(13, weight: .semibold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .multilineTextAlignment(.center)
+                }
+            } else if artwork.stem == "flying_lunge", let url = FlyingLungePlayback.url, let exercise,
                !reduceMotion, (advancing || elapsed > 0), cue != nil || loopFrame != nil {
                 let playback = cue == nil ? FlyingLungePlayback(elapsed: elapsed)
                     : FlyingLungePlayback(elapsed: elapsed, down: exercise.tempoDown, hold: exercise.tempoPause,
                                          up: exercise.tempoUp, duration: PlayerTimeline.repDuration(exercise),
                                          target: strides ?? PlayerTimeline.repTarget(exercise))
                 VStack(spacing: 0) {
-                    FlyingLungeVideo(url: url, playback: playback, speed: advancing ? 1 : 0)
+                    GuidedVideo(url: url, seconds: playback.seconds, speed: advancing ? playback.rate : 0)
                         .aspectRatio(4.0 / 3.0, contentMode: .fit)
                         .clipShape(.rect(cornerRadius: 18))
                     if loopFrame != nil {
@@ -320,7 +338,7 @@ struct GuidedArtworkView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(language.text(exercise?.name ?? "Water break"))
-        .accessibilityValue(loopFrame != nil && frames != nil ? language.text("Example pace") : cue.map { language.text($0.label) } ?? "")
+        .accessibilityValue(step ?? (loopFrame != nil && frames != nil ? language.text("Example pace") : cue.map { language.text($0.label) } ?? ""))
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier(exercise == nil ? "workout-break-artwork" : "workout-movement-artwork")
     }

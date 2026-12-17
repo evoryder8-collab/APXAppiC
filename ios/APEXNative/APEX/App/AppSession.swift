@@ -954,11 +954,19 @@ final class AppSession {
                 data.workoutLogs += history.logs
                 navigationPath = [.avatar]
             }
-            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-elevated"),
+            let posture = ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-posture")
+            if posture || ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-elevated"),
                var exercise = data.exercises.first {
-                exercise.name = "Weighted or Feet-Elevated Push-Up"
-                exercise.movementID = "weighted_push_up"
-                exercise.sets = 1
+                exercise.name = posture ? "Posture and Wrist Circuit" : "Weighted or Feet-Elevated Push-Up"
+                exercise.movementID = posture ? "bird_dog" : "weighted_push_up"
+                exercise.sets = posture ? 2 : 1
+                if posture {
+                    exercise.repMin = 1
+                    exercise.repMax = 1
+                    exercise.repUnit = "rounds"
+                    exercise.restSeconds = 45
+                    exercise.perSide = false
+                }
                 data.exercises.removeAll { $0.programDayID == exercise.programDayID }
                 data.exercises.append(exercise)
                 data.settings?.voiceOn = false

@@ -5,6 +5,7 @@ import rules from '../../ios/APEXNative/APEX/Resources/GuidedArtwork/lookup.json
 const key = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 const ids = new Set(EXERCISE_CATALOG.map(item => item.movementID))
 const excluded = new Set(rules.excluded.map(key))
+export const postureCircuit = rules.postureCircuit
 // Some plans store the first option's ID for a choice of two exercises.
 // Resolve the demonstration only. Keep the original exercise on the receipt.
 const elevatedNames = new Set(rules.elevatedPushUps.flatMap(prefix =>
@@ -20,6 +21,7 @@ for (const item of EXERCISE_CATALOG) {
 for (const [label, id] of Object.entries(rules.aliases)) register(label, id)
 
 export function previewPhotoID(exercise: { name: string; movement_id?: string | null }) {
+  if (key(exercise.name) === key(postureCircuit.name)) return postureCircuit.stem
   if (isFocusT25Name(exercise.name) || excluded.has(key(exercise.name))) return null
   if (elevatedNames.has(key(exercise.name)) &&
     (!exercise.movement_id || ['push_up', 'weighted_push_up', 'close_grip_push_up'].includes(exercise.movement_id) ||

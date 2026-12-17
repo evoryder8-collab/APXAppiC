@@ -21,6 +21,16 @@ test('all catalog movements map to shipped artwork; legacy names, substitutions 
   assert.equal(previewPhotoID({ name: 'My custom exercise' }), null)
 })
 
+test('the posture circuit has its own example even with a placeholder logging ID', () => {
+  for (const movement_id of [null, '', 'bird_dog', 'joint_circles']) {
+    assert.equal(previewPhotoID({ name: 'Posture and Wrist Circuit', movement_id }), 'posture_wrist_circuit')
+  }
+  assert.equal(previewPhotoID({ name: 'Bird-Dog', movement_id: 'bird_dog' }), 'bird_dog')
+  for (const ext of ['mp4', 'webp']) {
+    assert.ok(existsSync(new URL('../ios/APEXNative/APEX/Resources/GuidedArtwork/posture_wrist_circuit.' + ext, import.meta.url)))
+  }
+})
+
 test('feet elevated demonstrations survive legacy spellings and combined programme rows', () => {
   for (const name of ['Feet Elevated Push-ups', 'Feet Elevated Pushups', 'Weighted or Feet-Elevated Push-Up',
     'Weighted/Feet-Elevated Push-Ups', 'Close-grip or feet-elevated push-ups', 'Decline Push-Ups']) {

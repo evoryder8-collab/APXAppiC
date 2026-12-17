@@ -2172,9 +2172,9 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
-    func testElevatedPushUpInGuidedWorkout() {
+    private func openGuidedExample(_ example: String) -> XCUIApplication {
         let app = configuredApp()
-        app.launchArguments.append("-fitr-ui-test-elevated")
+        app.launchArguments.append("-fitr-ui-test-" + example)
         app.launch()
         XCTAssertTrue(expandFitnessPlan(in: app))
         app.buttons["portal.transition"].tap()
@@ -2185,10 +2185,42 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         XCTAssertTrue(scrollUntilVisible(start, in: app))
         app.swipeUp()
-        capture("elevated-preview")
+        capture(example + "-preview")
         tapClearOfDock(start)
         XCTAssertTrue(app.buttons["workout-skip-warmup"].waitForExistence(timeout: 8))
         app.buttons["workout-skip-warmup"].tap()
+        return app
+    }
+
+    func testPostureAndWristCircuitInGuidedWorkout() {
+        let app = openGuidedExample("posture")
+        let image = app.descendants(matching: .any)["workout-movement-artwork"]
+        XCTAssertTrue(image.waitForExistence(timeout: 5))
+        XCTAssertTrue(image.label.contains("Posture and Wrist Circuit"))
+        XCTAssertFalse(app.staticTexts["Left side"].exists)
+        for (step, name) in [(1, "bird"), (2, "wall"), (5, "wrist"), (1, "loop")] {
+            let matchesStep = NSPredicate(format: "value BEGINSWITH %@", "\(step)/5")
+            let reached = XCTNSPredicateExpectation(predicate: matchesStep, object: image)
+            guard XCTWaiter.wait(for: [reached], timeout: 19) == .completed else {
+                capture("circuit-missing-" + name)
+                return XCTFail("Expected example \(step)/5, found \(String(describing: image.value))")
+            }
+            capture("circuit-" + name)
+            if step == 2 {
+                let pause = app.buttons["workout-pause-set"]
+                pause.tap()
+                let frozen = image.value as? String
+                sleep(6)
+                XCTAssertEqual(image.value as? String, frozen)
+                pause.tap()
+            }
+        }
+        app.buttons["workout-end-set"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
+    }
+
+    func testElevatedPushUpInGuidedWorkout() {
+        let app = openGuidedExample("elevated")
         let image = app.descendants(matching: .any)["workout-movement-artwork"]
         XCTAssertTrue(image.waitForExistence(timeout: 5))
         XCTAssertTrue(image.label.contains("Feet-Elevated"))

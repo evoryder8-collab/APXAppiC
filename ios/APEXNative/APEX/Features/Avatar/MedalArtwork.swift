@@ -140,7 +140,8 @@ struct ChallengeDemo: View {
                 TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !running)) { tick in
                     let elapsed = position(at: tick.date)
                     if id == "flying_lunge", let url = FlyingLungePlayback.url {
-                        FlyingLungeVideo(url: url, playback: .init(elapsed: elapsed), speed: running ? (slow ? 0.5 : 1) : 0)
+                        let playback = FlyingLungePlayback(elapsed: elapsed)
+                        GuidedVideo(url: url, seconds: playback.seconds, speed: running ? playback.rate * (slow ? 0.5 : 1) : 0)
                             .aspectRatio(4.0 / 3.0, contentMode: .fit)
                             .clipShape(.rect(cornerRadius: 18))
                             .frame(maxWidth: .infinity).frame(height: 222)

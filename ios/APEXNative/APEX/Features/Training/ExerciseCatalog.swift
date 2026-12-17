@@ -143,7 +143,22 @@ enum ExerciseCatalog {
             .split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
     }
 
+    struct CircuitExample: Decodable {
+        let name, stem: String
+        let secondsPerExample: Double
+        let steps: [String]
+
+        var duration: Double { Double(steps.count) * secondsPerExample }
+        var url: URL? { Bundle.main.url(forResource: stem, withExtension: "mp4", subdirectory: GuidedArtwork.directory) }
+
+        func position(at elapsed: Double) -> (seconds: Double, index: Int) {
+            let seconds = (elapsed.isFinite ? max(0, elapsed) : 0).truncatingRemainder(dividingBy: duration)
+            return (seconds, Int(seconds / secondsPerExample))
+        }
+    }
+
     private struct ArtworkRules: Decodable {
+        var postureCircuit: CircuitExample?
         let aliases: [String: String]
         let excluded: [String]
         let elevatedPushUps, pushUpEndings: [String]
@@ -159,6 +174,7 @@ enum ExerciseCatalog {
     }()
 
     private static let artworkIDs = Set(all.map(\.movementID))
+    static let postureCircuit = artworkRules.postureCircuit
 
     // Search aliases include substitutions like “Any 10-min HIIT video” → Burpee.
     // Only exact catalog names and verified names from legacy programmes identify a photo.
@@ -184,6 +200,10 @@ enum ExerciseCatalog {
     })
 
     static func artworkMovementID(for exercise: Exercise) -> String? {
+        // The round has no single movement ID. Older plans used Bird-Dog for logging.
+        if let postureCircuit, lookupKey(exercise.name) == lookupKey(postureCircuit.name) {
+            return postureCircuit.stem
+        }
         // A choice of two variations may use the first option's logging ID.
         // Resolve the example here without rewriting the workout or the receipt.
         if elevatedNames.contains(lookupKey(exercise.name)),

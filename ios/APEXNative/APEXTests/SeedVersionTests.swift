@@ -118,7 +118,7 @@ final class BespokeProgrammeUpgradeTests: XCTestCase {
         }
         for (name, substitute) in [
             ("Band Abduction", "hip_abduction"), ("Gimbal Front Hold", "plank"),
-            ("Band-Assisted Chin-Up", "chin_up"), ("Posture and Wrist Circuit", "bird_dog"),
+            ("Band-Assisted Chin-Up", "chin_up"),
             ("Focus T25 · Core", "burpee"),
         ] {
             row.name = name

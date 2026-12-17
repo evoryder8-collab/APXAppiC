@@ -3,10 +3,39 @@
  * never manufacture work that did not happen.
  */
 import XCTest
+import AVFoundation
 import SwiftUI
 @testable import APEX
 
 final class PlayerTimelineTests: XCTestCase {
+    @MainActor
+    func testPostureCircuitExampleLoopsIndependentlyOfManualRounds() async throws {
+        var row = exercise("Posture and Wrist Circuit", sets: 2, repMin: 1, repMax: 1, repUnit: "rounds")
+        let circuit = try XCTUnwrap(ExerciseCatalog.postureCircuit)
+        for id: String? in [nil, "bird_dog", "joint_circles"] {
+            row.movementID = id
+            let artwork = try XCTUnwrap(GuidedArtwork.movement(row))
+            XCTAssertEqual(artwork.stem, "posture_wrist_circuit")
+            XCTAssertNotNil(GuidedArtwork.image(artwork.stem))
+            XCTAssertFalse(PlayerTimeline.usesAutomaticCadence(for: row))
+            XCTAssertFalse(PlayerTimeline.usesSides(row))
+            XCTAssertEqual(PlayerTimeline.repTarget(row), 1)
+            XCTAssertEqual(artwork.demonstrationSeconds(for: row), circuit.duration)
+        }
+        row.perSide = true
+        XCTAssertTrue(PlayerTimeline.usesSides(row))
+        var birdDog = exercise("Bird-Dog")
+        birdDog.movementID = "bird_dog"
+        XCTAssertTrue(PlayerTimeline.usesSides(birdDog))
+        XCTAssertEqual(circuit.steps, ["Bird-Dog", "Wall Slide", "Band Pull-Apart", "Side Plank", "Wrist Extensor Isometric"])
+        for (second, index) in [(0.0, 0), (4.99, 0), (5, 1), (10, 2), (15, 3), (20, 4), (24.99, 4), (25, 0), (55, 1)] {
+            XCTAssertEqual(circuit.position(at: second).index, index)
+        }
+        let url = try XCTUnwrap(circuit.url)
+        let duration = try await AVURLAsset(url: url).load(.duration)
+        XCTAssertEqual(duration.seconds, circuit.duration, accuracy: 0.01)
+    }
+
     private func exercise(
         _ name: String,
         sets: Int = 3,

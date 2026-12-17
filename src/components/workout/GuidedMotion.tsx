@@ -1,7 +1,8 @@
 import { useEffect, useState, useRef, type ReactElement } from 'react'
 import { useReducedMotion } from 'framer-motion'
-import { previewPhotoID } from '../../lib/guidedPreviewPhoto'
+import { postureCircuit, previewPhotoID } from '../../lib/guidedPreviewPhoto'
 import { flyingLungePlayback, guidedFrame, showsExamplePace } from '../../lib/guidedMotion'
+import postureClip from '../../../ios/APEXNative/APEX/Resources/GuidedArtwork/posture_wrist_circuit.mp4?url'
 import flyingLungeClip from '../../../ios/APEXNative/APEX/Resources/GuidedArtwork/flying_lunge.mp4?url'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import type { Block } from '../../lib/playerTimeline'
@@ -23,8 +24,8 @@ export function challengePose(id: string): string {
 
 const motionPreference = typeof window === 'undefined' ? null : window.matchMedia('(prefers-reduced-motion: reduce)')
 
-function FlyingLungeVideo({ running, rate, seconds, fallback, name }: {
-  running: boolean; rate: number; seconds?: number; fallback: ReactElement; name: string
+function GuidedVideo({ clip, running, rate, seconds, fallback, name }: {
+  clip: string; running: boolean; rate: number; seconds?: number; fallback: ReactElement; name: string
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [failed, setFailed] = useState(false)
@@ -44,7 +45,7 @@ function FlyingLungeVideo({ running, rate, seconds, fallback, name }: {
     }
   }, [running, seconds, rate])
   if (failed) return fallback
-  return <video ref={ref} muted playsInline loop disablePictureInPicture aria-label={name} src={flyingLungeClip}
+  return <video ref={ref} muted playsInline loop disablePictureInPicture aria-label={name} src={clip}
     onError={() => setFailed(true)} className="mx-auto mt-3 aspect-[4/3] h-[clamp(100px,23svh,240px)] max-w-full rounded-2xl object-contain" />
 }
 
@@ -63,10 +64,19 @@ export function GuidedMotion({ block, elapsed, paused }: { block: Extract<Block,
   const still = <ExercisePreviewPhoto exercise={block.exercise} className="mx-auto mt-3 h-[clamp(100px,23svh,240px)] max-w-full" />
   const caption = id && showsExamplePace(id, block) ? translateInterfaceText('Example pace', language) : null
   const pose = frame == null ? still : <Pose key={src} src={src} frame={frame} still={still} caption={caption} />
+  if (id === postureCircuit.stem && !reduced) {
+    const { steps, secondsPerExample } = postureCircuit
+    const seconds = (Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0) % (steps.length * secondsPerExample)
+    const index = Math.floor(seconds / secondsPerExample)
+    return <>
+      <GuidedVideo key={id} clip={postureClip} seconds={seconds} rate={1} running={!paused} name={block.exercise.name} fallback={still} />
+      <p className="mt-1 text-sm font-semibold text-ink-soft">{index + 1}/{steps.length} · {translateInterfaceText(steps[index], language)}</p>
+    </>
+  }
   if (id !== 'flying_lunge' || reduced || frame == null) return pose
   const playback = caption ? { rate: 1, seconds: elapsed % 3.4 } : flyingLungePlayback(block, elapsed)
   return <>
-    <FlyingLungeVideo {...playback} running={!paused} name={block.exercise.name} fallback={pose} />
+    <GuidedVideo clip={flyingLungeClip} {...playback} running={!paused} name={block.exercise.name} fallback={pose} />
     {caption && <p className="text-center text-xs text-ink-soft">{caption}</p>}
   </>
 }
@@ -122,7 +132,7 @@ export function ChallengeDemo({ id, name }: { id: string; name: string }) {
     <div className="overflow-hidden rounded-[26px] bg-gradient-to-br from-[#f5f7ff] to-[#cfc9f2]">
       <div className="px-3 pb-3 drop-shadow-lg" role="img" aria-label={name}>
         {animated && id === 'flying_lunge'
-          ? <FlyingLungeVideo running={running} rate={slow ? 0.5 : 1} name={name} fallback={still} />
+          ? <GuidedVideo clip={flyingLungeClip} running={running} rate={slow ? 0.5 : 1} name={name} fallback={still} />
           : animated ? <Pose src={src} frame={frame} still={still} caption={null} /> : still}
       </div>
       {animated && <div className="flex items-center gap-2 bg-[#251d3d] p-1.5 font-bold">
