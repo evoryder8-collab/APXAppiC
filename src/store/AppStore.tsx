@@ -69,6 +69,7 @@ import { missingProfileTrainingGoal, repairProtectedOriginalTrainingProgrammeAdd
 import {
   dailyActivityUpdate,
   dedupeUpsertRows,
+  isRetryableSyncError,
   isUnsendableUpsertBatch,
   enqueuePendingSyncOperation,
   hasPendingSyncForRecord,
@@ -81,9 +82,11 @@ import {
   normalizeSyncRecord,
   replayPendingList,
   replayPendingSingleton,
+  syncBackoffDelayMs,
   syncGroupFailureBlockKeys,
   syncHealthDays,
   syncFailureBlockKeys,
+  syncOperationKeys,
   upsertConflictTarget,
 } from '../lib/sync'
 import {
@@ -474,6 +477,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(isLocalMode)
   const [session, setSession] = useState<Session | null>(null)
   const [serverOwner, setServerOwner] = useState<string | null>(null)
+  const serverOwnerRef = useRef<string | null>(null)
+  serverOwnerRef.current = serverOwner
   const dailyLogsReady = isLocalMode || (!!session && serverOwner === session.user.id && serverOwner === data.profile?.user_id)
   const [appAccess, setAppAccess] = useState<AccountAccessResolution>(() =>
     isLocalMode ? localAccountAccess(LOCAL_USER) : pendingAccountAccess(null),
@@ -494,13 +499,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const dataRef = useRef(data)
   dataRef.current = data
   const flushing = useRef(false)
-  const importingDays = useRef(new Set<string>())
+  const importingDayKeys = useRef(new Map<string, Set<string>>())
   const importRetryTimer = useRef<number | null>(null)
   const importRetryAfter = useRef(new Map<string, number>())
   const importFailureCount = useRef(new Map<string, number>())
   const importErrorToasted = useRef(new Set<string>())
   const fetchRetryTimer = useRef<number | null>(null)
-  const fetchRetryScheduled = useRef(false)
+  const fetchFailureCount = useRef(0)
+  const fetchErrorToasted = useRef(false)
   const flushRequested = useRef(false)
   const inFlightOperationId = useRef<string | null>(null)
   const mutationRevision = useRef(0)
@@ -626,17 +632,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const attemptedIds = new Set<string>()
       const blockedKeys = new Set<string>()
       const blockedGroups = new Set<string>()
-      if (importingDays.current.has(scope)) blockedKeys.add('daily_logs:*')
+      for (const key of importingDayKeys.current.get(scope) ?? []) blockedKeys.add(key)
       const active = () => scopeRef.current === scope && accountAccessHasAppAccess(appAccessRef.current)
       const acknowledge = (id: string) => {
         const remaining = loadQueue(scope).filter(queued => queued.id !== id)
         queuePersistenceDurable.current = saveQueue(remaining, scope)
         return remaining
       }
-      // The import owns daily_logs until its conditional writes finish. Other tables
-      // can drain normally, even while waiting for the import's initial read.
-      const importDays = async (id: string, days: Record<string, unknown>[]) => {
-        importingDays.current.add(scope)
+      // The import owns only the dates in its batch until its conditional writes finish.
+      // Unrelated daily_logs writes (such as today's water) and other tables drain immediately.
+      const importDays = async (id: string, days: Record<string, unknown>[], ownedKeys: string[]) => {
+        const scopeKeys = importingDayKeys.current.get(scope) ?? new Set<string>()
+        for (const key of ownedKeys) scopeKeys.add(key)
+        importingDayKeys.current.set(scope, scopeKeys)
         try {
           const send = () => syncHealthDays(syncClient, scope, days, active)
           let result = await send()
@@ -644,7 +652,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             result = await send() // Another device created a day during this import.
           }
           if (!active()) return
-          if (result.error) throw new Error(result.error.message)
+          if (result.error) throw result.error
           importRetryAfter.current.delete(id)
           importFailureCount.current.delete(id)
           const remaining = acknowledge(id)
@@ -655,26 +663,37 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           }
         } catch (error) {
           if (active()) {
+            const errObj = error && typeof error === 'object' ? (error as { code?: string; status?: number; message?: string }) : null
+            const message = errObj?.message ?? (error instanceof Error ? error.message : 'Network error')
             if (!importErrorToasted.current.has(scope)) {
               importErrorToasted.current.add(scope)
-              toast(`Health import remains queued: ${error instanceof Error ? error.message : 'Network error'}`)
+              toast(`Health import remains queued: ${message}`)
             }
-            const attempts = (importFailureCount.current.get(id) ?? 0) + 1
-            importFailureCount.current.set(id, attempts)
-            const delayMs = attempts === 1 ? 5_000 : attempts === 2 ? 15_000 : 30_000
-            importRetryAfter.current.set(id, Date.now() + delayMs)
-            if (importRetryTimer.current !== null) window.clearTimeout(importRetryTimer.current)
-            importRetryTimer.current = window.setTimeout(() => {
-              importRetryTimer.current = null
-              importRetryAfter.current.delete(id)
-              if (scopeRef.current === scope && accountAccessHasAppAccess(appAccessRef.current) && navigator.onLine) {
-                void flush()
-              }
-            }, delayMs)
+            if (isRetryableSyncError(errObj ?? { message })) {
+              const attempts = (importFailureCount.current.get(id) ?? 0) + 1
+              importFailureCount.current.set(id, attempts)
+              const delayMs = syncBackoffDelayMs(attempts)
+              importRetryAfter.current.set(id, Date.now() + delayMs)
+              if (importRetryTimer.current !== null) window.clearTimeout(importRetryTimer.current)
+              importRetryTimer.current = window.setTimeout(() => {
+                importRetryTimer.current = null
+                importRetryAfter.current.delete(id)
+                if (scopeRef.current === scope && accountAccessHasAppAccess(appAccessRef.current) && navigator.onLine) {
+                  void flush()
+                }
+              }, delayMs)
+            } else {
+              // Permanent client/schema refusal: stop hammering the server every 30 s.
+              importRetryAfter.current.set(id, Number.POSITIVE_INFINITY)
+            }
           }
           return
         } finally {
-          importingDays.current.delete(scope)
+          const activeKeys = importingDayKeys.current.get(scope)
+          if (activeKeys) {
+            for (const key of ownedKeys) activeKeys.delete(key)
+            if (activeKeys.size === 0) importingDayKeys.current.delete(scope)
+          }
         }
         if (queuePersistenceDurable.current) void flush()
       }
@@ -692,10 +711,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           ? normalizeSyncPayload(op.table, op.payload)
           : op.payload
         if (op.table === 'daily_logs' && op.type === 'upsert' && Array.isArray(syncPayload)
-          && !op.sync_group && !op.dedupe_key && queue.find(item => item.table === 'daily_logs') === op) {
-          blockedKeys.add('daily_logs:*')
+          && !op.sync_group && !op.dedupe_key) {
+          const ownedKeys = syncOperationKeys(op)
+          for (const key of ownedKeys) blockedKeys.add(key)
           if (Date.now() >= (importRetryAfter.current.get(op.id) ?? 0)) {
-            void importDays(op.id, syncPayload)
+            void importDays(op.id, syncPayload, ownedKeys)
           }
           continue
         }
@@ -1109,7 +1129,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(fetchRetryTimer.current)
       fetchRetryTimer.current = null
     }
-    fetchRetryScheduled.current = false
+    fetchFailureCount.current = 0
+    fetchErrorToasted.current = false
+    importingDayKeys.current.clear()
     coachContextRef.current = EMPTY_COACH_ACCOUNT_CONTEXT
     setCoachContext(EMPTY_COACH_ACCOUNT_CONTEXT)
     queuePersistenceDurable.current = true
@@ -1393,13 +1415,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         window.clearTimeout(fetchRetryTimer.current)
         fetchRetryTimer.current = null
       }
-      fetchRetryScheduled.current = false
+      fetchFailureCount.current = 0
+      fetchErrorToasted.current = false
       setServerOwner(sessionUserId)
     } catch {
       if (scopeRef.current !== sessionUserId || fetchGeneration.current !== generation) return
-      toast('Could not reach Supabase, running from local cache')
-      if (!fetchRetryScheduled.current && navigator.onLine) {
-        fetchRetryScheduled.current = true
+      if (!fetchErrorToasted.current) {
+        fetchErrorToasted.current = true
+        toast('Could not reach Supabase, running from local cache')
+      }
+      if (navigator.onLine) {
+        fetchFailureCount.current += 1
+        const delayMs = syncBackoffDelayMs(fetchFailureCount.current)
         if (fetchRetryTimer.current !== null) window.clearTimeout(fetchRetryTimer.current)
         fetchRetryTimer.current = window.setTimeout(() => {
           fetchRetryTimer.current = null
@@ -1411,7 +1438,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           ) {
             setHydrationRetry((value) => value + 1)
           }
-        }, 15_000)
+        }, delayMs)
       }
     } finally {
       if (activeRead.current === generation) activeRead.current = null
@@ -1660,7 +1687,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const on = (): void => {
       setOnline(true)
       importRetryAfter.current.clear()
-      fetchRetryScheduled.current = false
+      if (fetchRetryTimer.current !== null) {
+        window.clearTimeout(fetchRetryTimer.current)
+        fetchRetryTimer.current = null
+      }
+      fetchFailureCount.current = 0
+      if (scopeRef.current && serverOwnerRef.current !== scopeRef.current) {
+        setHydrationRetry((value) => value + 1)
+      }
       void flush()
       void refreshAppAccess()
       void refreshCoachContext()

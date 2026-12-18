@@ -294,6 +294,74 @@ test('briefly overlapping same-sport recordings and surrounding other sports kee
   assert.ok(hikeEndsAt('10:00:00', 180) > baseline.endurance, 'a 3-hour hike enclosing a 20-min lift keeps its 160 uncovered minutes')
 })
 
+test('linked recordings credit unshared minutes without a one-third cliff and treat unlogged stale timers as one workout', () => {
+  const days = ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']
+  const runLog = (id: string): WorkoutLog[] => [{
+    id: `run-${id}`, user_id: 'owner', session_id: id, exercise_id: null, exercise_name: 'Outdoor Run',
+    movement_id: 'run_outdoor', set_no: 1, weight_kg: null, reps: null, duration_seconds: 1800,
+    distance_meters: 5000, rir: null, skipped: false, override_flag: false, created_at: '',
+  }]
+  const scoreWith = (
+    start: string,
+    end: string,
+    makeLogs: (sessionId: string) => WorkoutLog[],
+    makeRecordings: (date: string) => ImportedActivity[],
+  ) => {
+    const sessions = days.map(date => session({ id: date, date, started_at: date + 'T' + start + 'Z', completed_at: date + 'T' + end + 'Z' }))
+    const data = pairing(sessions, days.flatMap(makeRecordings), sessions.flatMap(s => makeLogs(s.id)))
+    data.profile = { ...data.profile!, baseline_date: '2026-12-01' }
+    return computeEngine(data, days.at(-1)!, { rulesFrom: '2026-12-11' }).snapshots.at(-1)!
+  }
+  const watchRec = (kind: 'strength' | 'endurance' | 'mobility', act: string, key: string, from: string, to: string) =>
+    (date: string): ImportedActivity[] => {
+      const s = Date.parse(`${date}T${from}Z`), e = Date.parse(`${date}T${to}Z`)
+      const mins = Math.round((e - s) / 60_000)
+      return [activity(`w-${date}`, {
+        date, kind, activity: act, workout_name_key: key, duration_min: mins,
+        active_energy_kcal: mins * 6, started_at: new Date(s).toISOString(), ended_at: new Date(e).toISOString(),
+        apex_workout_session_id: date,
+      })]
+    }
+
+  // No one-third cliff: 20 min vs 19 min (and 1,200 s vs 1,199 s) shared on a 60-min run.
+  const run19 = scoreWith('08:00:00', '09:00:00', runLog, watchRec('endurance', 'Outdoor Run', 'health.workout.running', '08:41:00', '09:41:00'))
+  const run20 = scoreWith('08:00:00', '09:00:00', runLog, watchRec('endurance', 'Outdoor Run', 'health.workout.running', '08:40:00', '09:40:00'))
+  assert.ok(Math.abs(run20.endurance - run19.endurance) <= 0.25, `sharing 20 vs 19 min must be smooth (${run20.endurance} vs ${run19.endurance})`)
+  assert.ok(run20.endurance > 54)
+
+  const run1199 = scoreWith('08:00:00', '09:00:00', runLog, watchRec('endurance', 'Outdoor Run', 'health.workout.running', '08:40:01', '09:40:01'))
+  assert.equal(run20.endurance, run1199.endurance, '1 second across 1/3 must not flip endurance')
+
+  // Same-sport 30-min run/lift sharing 10:00 vs 9:54 with 60-min Watch recording.
+  const liftAt = scoreWith('08:00:00', '08:30:00', id => [squat(id)], watchRec('strength', 'Traditional Strength Training', 'health.workout.traditional_strength_training', '08:20:00', '09:20:00'))
+  const liftPast = scoreWith('08:00:00', '08:30:00', id => [squat(id)], watchRec('strength', 'Traditional Strength Training', 'health.workout.traditional_strength_training', '08:20:06', '09:20:06'))
+  assert.equal(liftAt.health, liftPast.health, '6 seconds across 1/3 must not flip strength health')
+
+  // A 3 h 52 min Watch run sharing 31 min with a 79-min mixed session keeps its uncovered minutes.
+  const longRun = scoreWith('09:06:00', '10:25:00', id => [squat(id), ...runLog(id)],
+    watchRec('endurance', 'Outdoor Run', 'health.workout.running', '09:54:00', '13:46:00'))
+  assert.ok(longRun.endurance > 55, '3h52m run sharing 31 min must keep its uncovered minutes')
+
+  // Logged sets vs no sets on the same 08:00-08:30 clock with a late Watch lift 08:10-08:45 agree and match no-Watch.
+  const noWatch = scoreWith('08:00:00', '08:30:00', () => [], () => [])
+  const noSetsLateLift = scoreWith('08:00:00', '08:30:00', () => [],
+    watchRec('strength', 'Traditional Strength Training', 'health.workout.traditional_strength_training', '08:10:00', '08:45:00'))
+  const squatLateLift = scoreWith('08:00:00', '08:30:00', id => [squat(id)],
+    watchRec('strength', 'Traditional Strength Training', 'health.workout.traditional_strength_training', '08:10:00', '08:45:00'))
+  assert.equal(noSetsLateLift.health, squatLateLift.health, 'unlogged workout must not diverge from logged workout for same Watch copy')
+  assert.equal(noSetsLateLift.health, noWatch.health, 'Watch copy overhang must not pay extra Health over no Watch')
+
+  // Abandoned (>6 h) workout without logged sets: unknown sport is treated as a copy regardless of 60 s or 2 min offset.
+  const staleRun59 = scoreWith('08:00:00', '15:10:00', () => [], watchRec('endurance', 'Outdoor Run', 'health.workout.running', '08:00:59', '09:05:00'))
+  const staleRun61 = scoreWith('08:00:00', '15:10:00', () => [], watchRec('endurance', 'Outdoor Run', 'health.workout.running', '08:01:01', '09:05:00'))
+  assert.equal(staleRun61.endurance, staleRun59.endurance, 'abandoned no-sets timer must have no 60 s cliff for Watch run')
+  assert.equal(staleRun61.endurance, 50)
+
+  const staleLift30 = scoreWith('08:00:00', '15:10:00', () => [], watchRec('strength', 'Traditional Strength Training', 'health.workout.traditional_strength_training', '08:00:30', '09:00:30'))
+  const staleLift120 = scoreWith('08:00:00', '15:10:00', () => [], watchRec('strength', 'Traditional Strength Training', 'health.workout.traditional_strength_training', '08:02:00', '09:02:00'))
+  assert.equal(staleLift120.health, staleLift30.health, 'abandoned no-sets timer with 2-min late Watch lift must not pay extra Health')
+})
+
 test('leaving the lift timer open past six hours uses its Watch clock without a second workout bonus', () => {
   const mirror = (date: string) => [activity(date, { date, started_at: date + 'T08:00:00Z', ended_at: date + 'T09:05:00Z',
     duration_min: 65, active_energy_kcal: 700, apex_workout_session_id: date })]

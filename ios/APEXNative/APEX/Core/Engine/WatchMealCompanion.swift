@@ -243,7 +243,7 @@ enum WatchMealCompanion {
     }
 
     // Keep mutation.day as the meal's filing date. Resolve the block clock on the wearer's zone so
-    // post-midnight confirmations never jump ahead and travel saves stay on their filing day.
+    // post-midnight confirmations never jump ahead and DST/cross-zone travel stays on its filing day.
     static func finishedAt(
         _ mutation: WatchMealMutation,
         blockTime: String,
@@ -253,14 +253,29 @@ enum WatchMealCompanion {
         let clock = blockTime.split(separator: ":").compactMap { Int($0) }
         guard clock.count == 2 else { return mutation.addedAt }
         if let accountClock {
-            let scheduled = [-1, 0, 1]
+            let candidates = (-2...2)
                 .compactMap { wearer.time(on: APEXDateMath.adding(days: $0, to: mutation.day),
                                           hour: clock[0], minute: clock[1]) }
-                .first { accountClock.day(at: $0) == mutation.day }
-                ?? wearer.time(on: mutation.day, hour: clock[0], minute: clock[1])
-            guard let scheduled else { return mutation.addedAt }
-            guard accountClock.day(at: mutation.addedAt) == mutation.day else { return scheduled }
-            return abs(mutation.addedAt.timeIntervalSince(scheduled)) <= 3 * 3_600 ? mutation.addedAt : scheduled
+                .filter { accountClock.day(at: $0) == mutation.day }
+            let addedOnFilingDay = accountClock.day(at: mutation.addedAt) == mutation.day
+            if addedOnFilingDay,
+               candidates.contains(where: { abs(mutation.addedAt.timeIntervalSince($0)) <= 3 * 3_600 }) {
+                return mutation.addedAt
+            }
+            if let scheduled = candidates.min(by: {
+                abs($0.timeIntervalSince(mutation.addedAt)) < abs($1.timeIntervalSince(mutation.addedAt))
+            }) {
+                return scheduled
+            }
+            // Spring-forward DST or extreme offsets can omit a wearer wall-clock time on mutation.day.
+            if addedOnFilingDay { return mutation.addedAt }
+            if let nextDayStart = accountClock.time(on: APEXDateMath.adding(days: 1, to: mutation.day), hour: 0, minute: 0) {
+                let endOfFilingDay = nextDayStart.addingTimeInterval(-60)
+                if accountClock.day(at: endOfFilingDay) == mutation.day {
+                    return endOfFilingDay
+                }
+            }
+            return accountClock.time(on: mutation.day, hour: 12, minute: 0) ?? mutation.addedAt
         }
         if let onWearerDay = wearer.time(on: wearer.day(at: mutation.addedAt), hour: clock[0], minute: clock[1]),
            abs(mutation.addedAt.timeIntervalSince(onWearerDay)) <= 3 * 3_600 {

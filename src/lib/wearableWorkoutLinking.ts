@@ -277,6 +277,7 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
     }
   }
   const parts = new Map<string, number>()
+  const creditParts = new Map<string, number>()
   const mirrors = new Set<string>()
   const earlier = (left: Span, right: Span) => left.start - right.start || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
   for (const group of groups.values()) {
@@ -285,14 +286,16 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
       // The unshared suffix can itself overlap the workout's own clock.
       const start = Math.min(recording.end, Math.max(recording.start, coveredUntil))
       const overlap = clock && excludeTime ? Math.max(0, Math.min(recording.end, clock.end) - Math.max(start, clock.start)) : 0
-      parts.set(recording.id, (recording.end - start - overlap) / (recording.end - recording.start))
+      const share = (recording.end - start - overlap) / (recording.end - recording.start)
+      parts.set(recording.id, share)
+      creditParts.set(recording.id, share)
       coveredUntil = Math.max(coveredUntil, recording.end)
     }
   }
-  // For normal workouts, shares already exclude the workout's clock; only substantial
-  // same-sport overlap is a copy. For abandoned (>6h) clocks, a matching start also is.
   if (clock) for (const { mode, spans: group } of byMode.values()) {
     group.sort(earlier)
+    // Empty performed sets mean unknown workout sport, not a different sport.
+    const sameSport = !performed?.size || Boolean(mode && performed.has(mode))
     for (let i = 0; i < group.length;) {
       const first = i
       const start = group[i].start
@@ -300,17 +303,23 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
       while (i < group.length && group[i].start <= end) end = Math.max(end, group[i++].end)
       const overlap = Math.min(end, clock.end) - Math.max(start, clock.start)
       if (overlap <= 0) continue
-      const sameSport = Boolean(mode && performed?.has(mode))
-      const significantOverlap = overlap * 3 >= Math.min(end - start, clock.end - clock.start)
-      const isMirror = excludeTime
-        ? sameSport && significantOverlap
-        : Math.abs(start - clock.start) < 60_000 || (sameSport && significantOverlap)
-      if (isMirror) {
-        for (let j = first; j < i; j++) mirrors.add(group[j].id)
+      if (!excludeTime) {
+        // Abandoned (>6 h) clocks: identify which recording replaces the stale timer.
+        if (sameSport || Math.abs(start - clock.start) < 60_000) {
+          for (let j = first; j < i; j++) mirrors.add(group[j].id)
+        }
+      } else if (sameSport) {
+        // Normal workouts absorb up to 10 min of Watch start/stop overhang smoothly
+        // (min(overlap, 600 s)) and credit all remaining unshared minutes with no cliff.
+        let unshared = 0
+        for (let j = first; j < i; j++) unshared += (group[j].end - group[j].start) * (parts.get(group[j].id) ?? 0)
+        const grace = Math.min(overlap, 600_000)
+        const keep = unshared > 0 ? Math.max(0, (unshared - grace) / unshared) : 0
+        for (let j = first; j < i; j++) creditParts.set(group[j].id, (parts.get(group[j].id) ?? 0) * keep)
       }
     }
   }
-  return { parts, mirrors }
+  return { parts, creditParts, mirrors }
 }
 
 /** Use each recording's rate for just the time it adds. A source missing one measurement

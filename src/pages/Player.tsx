@@ -4,7 +4,7 @@ import { performedWorkoutDay } from '../lib/workoutTimingMetadata'
  * timeline: warmup, set, rest, log, done. Rep cadence with voice + ticks,
  * breathing rest ring, checkpoint scrubber, fused 2-tap logging, guardian.
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ACCENTS, type Accent } from '../lib/theme'
@@ -285,8 +285,10 @@ export function Player() {
   const announcedRestThirty = useRef(-1)
   const stateIdxRef = useRef(state.idx)
   stateIdxRef.current = state.idx
-  const runtimeRef = useRef({ state, block, setAnnouncementReady })
-  runtimeRef.current = { state, block, setAnnouncementReady }
+  const awaitingSetAnnouncement = block?.kind === 'set' && voice && !state.paused
+    && (announcedBlock.current !== state.idx || !setAnnouncementReady)
+  const runtimeRef = useRef({ state, block, setAnnouncementReady: !awaitingSetAnnouncement })
+  runtimeRef.current = { state, block, setAnnouncementReady: !awaitingSetAnnouncement }
 
   const advance = useCallback(() => {
     lastRep.current = 0
@@ -343,11 +345,24 @@ export function Player() {
     }
   }, [ownerId, persistKey, draftIdentity])
 
+  const announcementFallbackRef = useRef<number | null>(null)
+
+  useEffect(() => () => {
+    if (announcementFallbackRef.current !== null) {
+      window.clearTimeout(announcementFallbackRef.current)
+      announcementFallbackRef.current = null
+    }
+  }, [])
+
   /* block entry announcements */
   useEffect(() => {
     if (!block || announcedBlock.current === state.idx) return
     announcedBlock.current = state.idx
     lastRep.current = 0
+    if (announcementFallbackRef.current !== null) {
+      window.clearTimeout(announcementFallbackRef.current)
+      announcementFallbackRef.current = null
+    }
     if (block.kind === 'set' && voice && !runtimeRef.current.state.paused) {
       setSetAnnouncementReady(false)
       const entryIndex = state.idx
@@ -356,12 +371,14 @@ export function Player() {
         ? `${block.groupLabel}. ${voiceText('Round')} ${block.setNo} ${voiceText('of')} ${block.totalSets}.`
         : `${voiceText('Set')} ${block.setNo} ${voiceText('of')} ${block.totalSets}.`
       const announcement = `${voiceText(block.exercise.name)}.${side} ${work}`
-      let fallbackTimer: number | null = null
       let released = false
       const releaseAnnouncement = () => {
         if (released) return
         released = true
-        if (fallbackTimer !== null) window.clearTimeout(fallbackTimer)
+        if (announcementFallbackRef.current !== null) {
+          window.clearTimeout(announcementFallbackRef.current)
+          announcementFallbackRef.current = null
+        }
         if (stateIdxRef.current !== entryIndex) return
         if (!runtimeRef.current.state.paused) dispatch({ type: 'jump', idx: entryIndex })
         setSetAnnouncementReady(true)
@@ -374,33 +391,37 @@ export function Player() {
         },
       )
       if (started && !released) {
-        fallbackTimer = window.setTimeout(releaseAnnouncement, speechAnnouncementFallbackMs(announcement))
+        announcementFallbackRef.current = window.setTimeout(releaseAnnouncement, speechAnnouncementFallbackMs(announcement))
       } else if (!started) {
         releaseAnnouncement()
       }
-      return () => {
-        if (fallbackTimer !== null) window.clearTimeout(fallbackTimer)
-      }
     } else if (block.kind === 'set') {
       setSetAnnouncementReady(true)
-    } else if (block.kind === 'warmup' && voice) {
-      speak(voiceText('Warm up. Get ready for the first exercise.'), language)
-    } else if (block.kind === 'side_switch' && voice) {
-      speak(`${voiceText('Change legs')}. ${voiceText('Right side')}.`, language)
-    } else if (block.kind === 'rest' && voice) {
-      if (block.duration <= 30.5) {
-        announcedRestThirty.current = state.idx
-        speak(`${voiceText('Set finished. Now rest.')} ${block.captureLoad ? `${voiceText('Log the weight used for this set.')} ` : ''}${voiceText('30 seconds left. Prepare for the next set.')}`, language)
-      } else {
-        speak(`${voiceText('Set finished. Now rest.')} ${block.captureLoad ? voiceText('Log the weight used for this set.') : ''}`.trim(), language)
+    } else {
+      setSetAnnouncementReady(true)
+      if (block.kind === 'warmup' && voice) {
+        speak(voiceText('Warm up. Get ready for the first exercise.'), language)
+      } else if (block.kind === 'side_switch' && voice) {
+        speak(`${voiceText('Change legs')}. ${voiceText('Right side')}.`, language)
+      } else if (block.kind === 'rest' && voice) {
+        if (block.duration <= 30.5) {
+          announcedRestThirty.current = state.idx
+          speak(`${voiceText('Set finished. Now rest.')} ${block.captureLoad ? `${voiceText('Log the weight used for this set.')} ` : ''}${voiceText('30 seconds left. Prepare for the next set.')}`, language)
+        } else {
+          speak(`${voiceText('Set finished. Now rest.')} ${block.captureLoad ? voiceText('Log the weight used for this set.') : ''}`.trim(), language)
+        }
+      } else if (block.kind === 'done') {
+        stopSpeech()
       }
-    } else if (block.kind === 'done') {
-      stopSpeech()
     }
   }, [state.idx, block, voice, voiceText, language])
 
   useEffect(() => {
     if (voice) return
+    if (announcementFallbackRef.current !== null) {
+      window.clearTimeout(announcementFallbackRef.current)
+      announcementFallbackRef.current = null
+    }
     stopSpeech()
     setSetAnnouncementReady(true)
   }, [voice])
@@ -812,7 +833,7 @@ export function Player() {
                 accent={accent}
                 elapsed={state.elapsed}
                 paused={state.paused}
-                motionPaused={state.paused || (block.kind === 'set' && !setAnnouncementReady)}
+                motionPaused={state.paused || awaitingSetAnnouncement}
                 counted={state.countedReps}
                 onPause={(p) => dispatch({ type: 'pause', paused: p })}
                 onSkipRest={advance}
@@ -845,6 +866,20 @@ export function Player() {
                 sessionDate={date}
                 onShowStats={() => setShowStats(true)}
                 onFinishExit={() => navigate(-1)}
+                alreadyFinished={
+                  !finished ? (
+                    <button
+                      type="button"
+                      onClick={openAlreadyFinished}
+                      className="rounded-full px-3.5 py-2.5 text-[11px] font-black text-white shadow-md"
+                      style={{ background: accent.gradient }}
+                      aria-label={voiceText('Already finished?')}
+                      data-already-finished
+                    >
+                      ✓ {voiceText('Already finished?')}
+                    </button>
+                  ) : null
+                }
               />
             )}
           </motion.div>
@@ -897,20 +932,6 @@ export function Player() {
           })}
         </div>
       </div>
-      {!finished && (
-        <div className="mt-3 flex justify-end">
-          <button
-            type="button"
-            onClick={openAlreadyFinished}
-            className="rounded-full px-4 py-3 text-[11px] font-black text-white shadow-xl"
-            style={{ background: accent.gradient }}
-            aria-label={voiceText('Already finished?')}
-            data-already-finished
-          >
-            ✓ {voiceText('Already finished?')}
-          </button>
-        </div>
-      )}
       <AnimatePresence>
         {showAlreadyFinished && (
           <motion.div
@@ -1110,6 +1131,7 @@ function BlockView(props: {
   sessionDate: string
   onShowStats: () => void
   onFinishExit: () => void
+  alreadyFinished?: ReactNode
 }) {
   const { block, accent } = props
   const { language } = useLanguage()
@@ -1133,9 +1155,10 @@ function BlockView(props: {
         <p className="mt-4 font-mono text-5xl font-bold" style={{ color: accent.deep }}>
           {Math.ceil(remaining)}s
         </p>
-        <div className="mt-5 flex justify-center gap-2">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           <PauseButton paused={props.paused} onPause={props.onPause} accent={accent} />
           <GhostButton onClick={props.onSkipRest}>{t('Skip')}</GhostButton>
+          {props.alreadyFinished}
         </div>
       </CenterCard>
     )
@@ -1172,6 +1195,7 @@ function BlockView(props: {
             </GhostButton>
           </div>
         )}
+        {props.alreadyFinished && <div className="mt-3 flex justify-center">{props.alreadyFinished}</div>}
       </CenterCard>
     )
   }
@@ -1195,9 +1219,10 @@ function BlockView(props: {
               {t('Target')} · {amount} {e.rep_unit === 'metres' ? 'm' : t(e.rep_unit === 'steps' ? 'Steps' : 'Rounds')}
             </p>
           )}
-          <div className="mt-4 flex justify-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             <PauseButton paused={props.paused} onPause={props.onPause} accent={accent} />
             <GhostButton onClick={() => props.onEndSet(amount)}>{t('Done')}</GhostButton>
+            {props.alreadyFinished}
           </div>
         </CenterCard>
       )
@@ -1225,12 +1250,12 @@ function BlockView(props: {
         <h2 className="mt-1 font-display text-2xl leading-tight font-bold text-ink">{t(e.name)}</h2>
         {e.tempo_note && <p className="mt-1 text-xs font-semibold text-ink-soft">{e.tempo_note}</p>}
         <GuidedMotion block={block} elapsed={props.elapsed} paused={props.motionPaused} />
-        <div className="my-5">
+        <div className="my-2 sm:my-4">
           <motion.p
             key={rep}
             initial={{ scale: 0.8, opacity: 0.6 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="font-mono text-7xl font-bold"
+            className="font-mono text-6xl font-bold sm:text-7xl"
             style={{ color: accent.deep }}
           >
             {rep}
@@ -1239,7 +1264,7 @@ function BlockView(props: {
             {block.targetReps != null ? `${t('of')} ${block.targetReps}` : t('to failure, tap done')}
           </p>
         </div>
-        <div className="flex justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <PauseButton paused={props.paused} onPause={props.onPause} accent={accent} />
           {block.targetReps == null && (
             <GradientButton accent={accent} onClick={() => props.onEndSet(endAt)}>
@@ -1251,6 +1276,7 @@ function BlockView(props: {
               {t('End set at')} {endAt}
             </GhostButton>
           )}
+          {props.alreadyFinished}
         </div>
       </CenterCard>
     )
@@ -1263,6 +1289,7 @@ function BlockView(props: {
         <p className="font-mono text-[11px] font-bold tracking-widest text-ink-faint uppercase">{t('Change legs')}</p>
         <h2 className="mt-2 font-display text-2xl font-black text-ink">{t(block.exercise.name)}</h2>
         <RestRing accent={accent} remaining={remaining} total={block.duration} label={t('Right side')} />
+        {props.alreadyFinished && <div className="mt-4 flex justify-center">{props.alreadyFinished}</div>}
       </CenterCard>
     )
   }
@@ -1326,13 +1353,14 @@ function BlockView(props: {
             ✓ {t('Exercise saved. Rest continues.')}
           </p>
         )}
-        <div className="mt-4 flex justify-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <GhostButton onClick={props.onExtendRest}>+30s</GhostButton>
           {canAdvanceRest(block, existing?.finalized) && (
             <GradientButton accent={accent} onClick={props.onSkipRest}>
               {t(block.reviewExercise ? 'Continue' : 'Skip')}
             </GradientButton>
           )}
+          {props.alreadyFinished}
         </div>
       </CenterCard>
     )

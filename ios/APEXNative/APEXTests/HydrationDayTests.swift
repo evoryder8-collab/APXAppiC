@@ -127,6 +127,38 @@ final class HydrationDayTests: XCTestCase {
         XCTAssertEqual(zurich.calendar.component(.hour, from: yesterdayStamped), 7)
     }
 
+    func testWatchMealStampsStayOnFilingDayAcrossDSTAndExtremeTimeZones() throws {
+        let owner = UUID()
+        // LA wearer, Bucharest Settings on 29 Mar 2026 (Bucharest spring-forward DST, 23-hour day):
+        // 14:30 LA skips 29 Mar Bucharest entirely (28 Mar 14:30 LA = 28 Mar 23:30 RO, 29 Mar 14:30 LA = 30 Mar 00:30 RO).
+        let bucharest = CompanionDayClock(zoneID: "Europe/Bucharest")
+        let la = CompanionDayClock(zoneID: "America/Los_Angeles")
+        let confirmedAt = try XCTUnwrap(la.time(on: "2026-03-29", hour: 13, minute: 30))
+        XCTAssertEqual(bucharest.day(at: confirmedAt), "2026-03-29")
+        let dstSnack = WatchMealMutation(ownerID: owner, day: "2026-03-29", block: "snack",
+                                         addedAt: confirmedAt, items: [], wearerZoneID: "America/Los_Angeles")
+        let dstStamp = WatchMealCompanion.finishedAt(dstSnack, blockTime: "14:30", accountClock: bucharest)
+        XCTAssertEqual(bucharest.day(at: dstStamp), "2026-03-29", "DST spring-forward meal must stay on its filing day")
+        XCTAssertLessThanOrEqual(dstStamp, confirmedAt, "DST spring-forward meal must not jump into the future")
+
+        // Zones 25 hours apart (Kiritimati UTC+14 vs Pago Pago UTC-11): every block time stays on its filing day.
+        let pago = CompanionDayClock(zoneID: "Pacific/Pago_Pago")
+        let start = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-15T12:00:00Z"))
+        for step in 0..<48 {
+            let added = start.addingTimeInterval(Double(step) * 1_800 + 25)
+            let day = pago.day(at: added.addingTimeInterval(-300))
+            let addedDay = pago.day(at: added)
+            for block in ["07:00", "12:30", "19:00", "23:30"] {
+                let m = WatchMealMutation(ownerID: owner, day: day, block: "b", addedAt: added, items: [], wearerZoneID: "Pacific/Kiritimati")
+                let stamp = WatchMealCompanion.finishedAt(m, blockTime: block, accountClock: pago)
+                XCTAssertEqual(pago.day(at: stamp), day, "Kiritimati/Pago_Pago block \(block) fell off filing day \(day)")
+                if addedDay > day {
+                    XCTAssertLessThanOrEqual(stamp, added, "Post-midnight confirmation must not stamp in the future")
+                }
+            }
+        }
+    }
+
     func testZonelessWatchDrinkInAccountWindowFilesOnAccountDay() throws {
         let zurich = CompanionDayClock(zoneID: "Europe/Zurich")
         let at = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-16T19:00:00Z")) // 02:00 Bangkok Dec 17, 20:00 Zurich Dec 16
@@ -420,5 +452,41 @@ final class HydrationDayTests: XCTestCase {
         session.data.loggedFoodEntries[entry].snapshotWaterML100 = 87.374
         XCTAssertEqual(scoreEngineTotal(), 2_600)
         XCTAssertEqual(session.hydrationIntakeML(on: day), 2_600)
+    }
+
+    func testWatchConnectivityDrinkReFilesOlderWatchDeviceDateOntoAccountDay() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("APEXWatchHydration-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let owner = UUID()
+        let store = OfflineStore(rootURL: root)
+        let session = AppSession(offlineStore: store)
+        var fixture = APEXDebugFixture.dashboard(userID: owner)
+        fixture.settings?.addons["time_zone"] = .string("Europe/Zurich")
+        fixture.hydrationEvents = []
+        fixture.dailyLogs = []
+        session.data = fixture
+        session.debugConfigureSignedInOwner(owner)
+        defer { EntitlementStore.shared.resetAccount() }
+        session.debugReplayOverride = { _ in }
+
+        // 02:00 Bangkok on 2026-12-17 = 20:00 Zurich on 2026-12-16.
+        // An older Watch (build 466) stamps its own device date "2026-12-17" on the connectivity mutation.
+        let bangkok = CompanionDayClock(zoneID: "Asia/Bangkok")
+        let occurredAt = try XCTUnwrap(bangkok.time(on: "2026-12-17", hour: 2))
+        let eventID = UUID()
+        let oldWatchEvent = HydrationEvent(
+            id: eventID, userID: owner, clientIdempotencyKey: "watch:\(eventID.uuidString.lowercased())",
+            localDate: "2026-12-17", occurredAt: occurredAt.ISO8601Format(),
+            amountML: 350, kind: .water, paletteToken: "water", iconToken: "drop.fill",
+            source: .watch, healthKitSampleID: nil,
+            createdAt: occurredAt.ISO8601Format(), updatedAt: occurredAt.ISO8601Format()
+        )
+        let mutation = HydrationCompanionMutation.upserting(oldWatchEvent)
+        await session.debugHandleWatchHydrationMutation(mutation)
+
+        let stored = try XCTUnwrap(session.data.hydrationEvents?.first { $0.id == eventID })
+        XCTAssertEqual(stored.localDate, "2026-12-16", "466 Watch connectivity drink must be re-filed onto the account day")
+        XCTAssertEqual(session.data.dailyLogs.first { $0.date == "2026-12-16" }?.waterL, 0.35)
+        XCTAssertNil(session.data.dailyLogs.first { $0.date == "2026-12-17" })
     }
 }

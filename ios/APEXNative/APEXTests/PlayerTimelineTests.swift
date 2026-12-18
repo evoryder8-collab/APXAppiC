@@ -1043,36 +1043,172 @@ final class PlayerTimelineTests: XCTestCase {
 
     @MainActor
     func testRoomLeadInHoldsVideoPlaybackAndAdvancesOnceLeadInEnds() async throws {
-        // Check that WorkoutPlayerView pauses GuidedArtworkView during room lead-in,
-        // and verify GuidedVideo stays paused at 0 when held and advances playback time when running.
-        let source = try String(contentsOfFile: URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("APEX/Features/Training/TrainingProgramView.swift").path, encoding: .utf8)
-        let artworkBlock = source.range(of: "GuidedArtworkView(").map { String(source[$0.lowerBound...].prefix(360)) } ?? ""
-        XCTAssertTrue(artworkBlock.contains("roomLeadInLeft"), "room lead-in must hold GuidedArtworkView playback")
         let circuit = try XCTUnwrap(ExerciseCatalog.postureCircuit)
-        let url = try XCTUnwrap(circuit.url)
+        let exercise = Exercise(
+            id: UUID(), userID: UUID(), programDayID: UUID(),
+            name: "Posture and Wrist Circuit", sets: 2, repMin: 1, repMax: 1, repUnit: "rounds",
+            perSide: false, restSeconds: 45, tempoUp: 1, tempoDown: 1, tempoPause: 0,
+            tempoNote: "", notes: "", incrementKG: 0, isLite: false, optional: false, sortOrder: 0
+        )
+        let artwork = try XCTUnwrap(GuidedArtwork.movement(exercise))
+        XCTAssertEqual(artwork.stem, circuit.stem)
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 320, height: 240)
-        let host = UIHostingController(rootView: GuidedVideo(url: url, seconds: 0, speed: 0))
+
+        // During room lead-in (`inLeadIn: true`, `advancing: false`, `elapsed: 0`):
+        // mounts the video paused at frame 0 (no size jump) AND keeps step 1 visible for VoiceOver.
+        let leadInView = GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: 0, advancing: false, inLeadIn: true)
+        let host = UIHostingController(rootView: leadInView)
         window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
+        host.view.setNeedsLayout()
+        host.view.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(300))
         func findSurface(_ view: UIView) -> GuidedVideo.Surface? {
             if let s = view as? GuidedVideo.Surface { return s }
             for child in view.subviews { if let s = findSurface(child) { return s } }
             return nil
         }
-        let surface = try XCTUnwrap(findSurface(host.view))
+        let surface = try XCTUnwrap(findSurface(host.view), "room lead-in must keep the video surface mounted at frame 0")
         XCTAssertEqual(surface.player.rate, 0, "held video must not advance during lead-in")
-        host.rootView = GuidedVideo(url: url, seconds: 0, speed: 1)
+        XCTAssertTrue(leadInView.accessibilityValueText(reduceMotion: false).hasPrefix("1/5 ·"),
+                      "room lead-in must expose step 1 caption to VoiceOver at elapsed 0")
+        XCTAssertTrue(leadInView.accessibilityValueText(reduceMotion: true).hasPrefix("1/5 ·"),
+                      "Reduce Motion must also keep step 1 caption available to VoiceOver")
+
+        // Finding #10c: flying lunge also keeps its video surface mounted at frame 0 during room lead-in (no size jump).
+        var lunge = Exercise(
+            id: UUID(), userID: UUID(), programDayID: UUID(),
+            name: "Flying Lunge", sets: 3, repMin: 10, repMax: 10, repUnit: "reps",
+            perSide: false, restSeconds: 45, tempoUp: 1, tempoDown: 2, tempoPause: 0,
+            tempoNote: "", notes: "", incrementKG: 0, isLite: false, optional: false, sortOrder: 1
+        )
+        lunge.movementID = "flying_lunge"
+        let lungeArtwork = try XCTUnwrap(GuidedArtwork.movement(lunge))
+        let lungeWindow = UIWindow(windowScene: scene)
+        lungeWindow.frame = CGRect(x: 0, y: 0, width: 320, height: 240)
+        let lungeHost = UIHostingController(
+            rootView: GuidedArtworkView(artwork: lungeArtwork, exercise: lunge, elapsed: 0, advancing: false, inLeadIn: true)
+        )
+        lungeWindow.rootViewController = lungeHost
+        lungeWindow.makeKeyAndVisible()
+        lungeHost.view.setNeedsLayout()
+        lungeHost.view.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        let lungeSurface = try XCTUnwrap(findSurface(lungeHost.view), "flying lunge lead-in must keep its video surface mounted")
+        XCTAssertEqual(lungeSurface.player.rate, 0, "flying lunge video must stay paused at frame 0 during lead-in")
+        lungeWindow.isHidden = true
+
+        // Once lead-in ends (`advancing: true`, `inLeadIn: false`), video advances playback time cleanly.
+        host.rootView = GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: 0, advancing: true, inLeadIn: false)
         var advanced = false
         for _ in 0..<40 {
             try await Task.sleep(for: .milliseconds(100))
             if surface.player.currentTime().seconds > 0.2 { advanced = true; break }
         }
         XCTAssertTrue(advanced, "running posture circuit video must actually advance playback time")
+    }
+
+    @MainActor
+    func testGuidedArtworkCapsStillHeightAtAX5AndPlayerTextGrowsMonotonically() async throws {
+        let circuit = try XCTUnwrap(ExerciseCatalog.postureCircuit)
+        let exercise = Exercise(
+            id: UUID(), userID: UUID(), programDayID: UUID(),
+            name: "Posture and Wrist Circuit", sets: 2, repMin: 1, repMax: 1, repUnit: "rounds",
+            perSide: false, restSeconds: 45, tempoUp: 1, tempoDown: 1, tempoPause: 0,
+            tempoNote: "", notes: "", incrementKG: 0, isLite: false, optional: false, sortOrder: 0
+        )
+        let artwork = try XCTUnwrap(GuidedArtwork.movement(exercise))
+        XCTAssertEqual(artwork.stem, circuit.stem)
+
+        // Finding #7: still state (elapsed == 0, advancing == false) must be height-capped at AX5 like the video.
+        let stillView = GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: 0, advancing: false)
+        let stillHost = UIHostingController(rootView: stillView.environment(\.dynamicTypeSize, .accessibility5))
+        let stillHeight = stillHost.sizeThatFits(in: CGSize(width: 374, height: 600)).height
+        XCTAssertLessThanOrEqual(stillHeight, 130, "Circuit still at AX5 must be capped instead of expanding to ~203 pt")
+
+        // Finding #9 / 469 small 9: VoiceOver keeps step 1 even when showing the still before advancing or under Reduce Motion.
+        XCTAssertTrue(stillView.accessibilityValueText(reduceMotion: false).hasPrefix("1/5 ·"),
+                      "VoiceOver must announce step 1 even during intro/still state")
+        XCTAssertTrue(stillView.accessibilityValueText(reduceMotion: true).hasPrefix("1/5 ·"),
+                      "VoiceOver must announce step 1 even under Reduce Motion")
+
+        // Finding #7 (flying lunge still cap too):
+        var lunge = exercise
+        lunge.name = "Flying Lunge"
+        lunge.movementID = "flying_lunge"
+        lunge.repUnit = "reps"
+        let lungeArt = try XCTUnwrap(GuidedArtwork.movement(lunge))
+        let lungeStillHost = UIHostingController(
+            rootView: GuidedArtworkView(artwork: lungeArt, exercise: lunge, elapsed: 0, advancing: false)
+                .environment(\.dynamicTypeSize, .accessibility5)
+        )
+        XCTAssertLessThanOrEqual(lungeStillHost.sizeThatFits(in: CGSize(width: 374, height: 600)).height, 130,
+                                 "Flying lunge still at AX5 must also be height-capped")
+
+        // Finding #2: active set card text must never shrink when increasing text size from XXXL to AX1 to AX5.
+        func measureTitleAndCounterSize(category: UIContentSizeCategory) -> (title: CGFloat, counter: CGFloat) {
+            let traits = UITraitCollection(preferredContentSizeCategory: category)
+            return (
+                title: UIFontMetrics(forTextStyle: .title2).scaledValue(for: 32, compatibleWith: traits),
+                counter: UIFontMetrics(forTextStyle: .caption1).scaledValue(for: 84, compatibleWith: traits)
+            )
+        }
+        let xxxlMetrics = measureTitleAndCounterSize(category: .extraExtraExtraLarge)
+        let ax1Metrics = measureTitleAndCounterSize(category: .accessibilityMedium)
+        let ax5Metrics = measureTitleAndCounterSize(category: .accessibilityExtraExtraExtraLarge)
+        XCTAssertGreaterThan(ax1Metrics.title, xxxlMetrics.title)
+        XCTAssertGreaterThan(ax1Metrics.counter, xxxlMetrics.counter)
+        XCTAssertGreaterThan(ax5Metrics.title, ax1Metrics.title)
+        XCTAssertGreaterThan(ax5Metrics.counter, ax1Metrics.counter)
+    }
+
+    @MainActor
+    func testPostureCircuitStep5CaptionRendersWithoutTruncationAcrossLanguagesAtAX5() async throws {
+        let circuit = try XCTUnwrap(ExerciseCatalog.postureCircuit)
+        let exercise = Exercise(
+            id: UUID(), userID: UUID(), programDayID: UUID(),
+            name: "Posture and Wrist Circuit", sets: 2, repMin: 1, repMax: 1, repUnit: "rounds",
+            perSide: false, restSeconds: 45, tempoUp: 1, tempoDown: 1, tempoPause: 0,
+            tempoNote: "", notes: "", incrementKG: 0, isLite: false, optional: false, sortOrder: 0
+        )
+        let artwork = try XCTUnwrap(GuidedArtwork.movement(exercise))
+        let previous = LanguageState.shared.language
+        defer { LanguageState.shared.language = previous }
+        let step5Elapsed = circuit.duration - 1.0
+        let ax5 = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+
+        for lang in AppLanguage.allCases {
+            LanguageState.shared.language = lang
+            let expected = "5/\(circuit.steps.count) · \(LanguageState.shared.text(circuit.steps[4]))"
+            var viewHeight: CGFloat = 0
+            var fullTextHeight: CGFloat = 0
+            ax5.performAsCurrent {
+                let host = UIHostingController(
+                    rootView: GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: step5Elapsed, advancing: true)
+                        .environment(\.dynamicTypeSize, .accessibility5)
+                )
+                host.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+                viewHeight = host.sizeThatFits(in: CGSize(width: 374, height: 1000)).height
+
+                let textHost = UIHostingController(
+                    rootView: Text(expected)
+                        .font(APEXFont.body(13, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .environment(\.dynamicTypeSize, .accessibility5)
+                )
+                textHost.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+                fullTextHeight = textHost.sizeThatFits(in: CGSize(width: 374, height: 1000)).height
+            }
+            // Media is capped at 108 pt + 4 pt VStack spacing + full unwrapped caption height.
+            XCTAssertGreaterThanOrEqual(
+                viewHeight + 2,
+                108 + 4 + fullTextHeight,
+                "Step 5 caption in \(lang.rawValue) (\(expected)) must expand to full height (\(fullTextHeight)) instead of truncating"
+            )
+        }
     }
 }

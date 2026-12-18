@@ -2245,13 +2245,58 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(image.waitForExistence(timeout: 5))
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         let screen = app.windows.firstMatch.frame
-        if !done.isHittable || done.frame.maxY > screen.maxY {
-            _ = scrollUntilVisible(done, in: app, attempts: 4)
-        }
-        XCTAssertTrue(done.isHittable, "Done must be tappable at AX XXXL")
+        // Done is pinned in the bottom inset and must be tappable right at the top of the scroll without scrolling.
+        XCTAssertTrue(done.isHittable, "Done must be tappable at AX XXXL without scrolling")
         XCTAssertLessThanOrEqual(done.frame.maxY, screen.maxY, "Done must fit on screen at AX XXXL")
+        // Both the still and the playing video stay height-capped at accessibility sizes so Done never shifts.
+        XCTAssertLessThanOrEqual(image.frame.height, 260, "Circuit artwork + caption must stay height-capped at AX XXXL")
         XCTAssertGreaterThanOrEqual(image.frame.maxY, screen.minY + 40, "Example artwork must remain visible alongside Done at AX XXXL")
+        let matchesStep = NSPredicate(format: "value BEGINSWITH %@", "1/5")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: matchesStep, object: image)], timeout: 10), .completed,
+                       "Circuit step 1 accessibility value must be present at AX XXXL")
         capture("circuit-ax-xxxl")
+    }
+
+    func testWorkoutPlayerTextGrowsMonotonicallyFromXXXLToAX1() {
+        func measureTitleHeight(category: String) -> CGFloat {
+            let app = configuredApp()
+            app.launchArguments += [
+                "-fitr-ui-test-posture",
+                "-UIPreferredContentSizeCategoryName", category,
+            ]
+            app.launch()
+            XCTAssertTrue(expandFitnessPlan(in: app))
+            let transition = app.buttons["portal.transition"]
+            XCTAssertTrue(scrollUntilVisible(transition, in: app, attempts: 6))
+            tapClearOfDock(transition)
+            let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")).firstMatch
+            XCTAssertTrue(scrollUntilVisible(day, in: app))
+            day.tap()
+            let start = app.buttons["workout-start-session"]
+            XCTAssertTrue(scrollUntilVisible(start, in: app))
+            tapClearOfDock(start)
+            let skip = app.buttons["workout-skip-warmup"]
+            XCTAssertTrue(scrollUntilVisible(skip, in: app, attempts: 6))
+            skip.tap()
+
+            let title = app.descendants(matching: .any)["workout-phase-active"].staticTexts["Posture and Wrist Circuit"].firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 5), "Exercise title must appear at \(category)")
+            let done = app.buttons["workout-end-set"]
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            XCTAssertTrue(done.isHittable, "Done must remain hittable without scrolling at \(category)")
+            let height = title.frame.height
+            app.terminate()
+            return height
+        }
+
+        let xxxlHeight = measureTitleHeight(category: "UICTContentSizeCategoryXXXL")
+        let ax1Height = measureTitleHeight(category: "UICTContentSizeCategoryAccessibilityM")
+        XCTAssertGreaterThan(xxxlHeight, 0)
+        XCTAssertGreaterThanOrEqual(
+            ax1Height,
+            xxxlHeight,
+            "Exercise title must not shrink when moving from XXXL (\(xxxlHeight) pt) to AX1 (\(ax1Height) pt)"
+        )
     }
 
     func testElevatedPushUpInGuidedWorkout() {

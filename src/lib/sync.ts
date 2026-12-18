@@ -337,11 +337,46 @@ export function mergePendingSyncOperations<T extends { id: string }>(
 
 export function syncOperationKeys(operation: PendingSyncOperation): string[] {
   const keys = operationRows(operation).flatMap((row) => {
-    if (typeof row.id === 'string') return [`${operation.table}:id:${row.id}`]
-    if (typeof row.user_id === 'string') return [`${operation.table}:user:${row.user_id}`]
-    return []
+    const out: string[] = []
+    if (typeof row.id === 'string') out.push(`${operation.table}:id:${row.id}`)
+    if (operation.table === 'daily_logs' && typeof row.date === 'string') out.push(`daily_logs:date:${row.date}`)
+    if (out.length === 0 && typeof row.user_id === 'string') out.push(`${operation.table}:user:${row.user_id}`)
+    return out
   })
   return keys.length > 0 ? [...new Set(keys)] : [`${operation.table}:*`]
+}
+
+export function syncBackoffDelayMs(attempt: number): number {
+  return attempt <= 1 ? 5_000 : attempt === 2 ? 15_000 : 30_000
+}
+
+export function isRetryableSyncError(
+  error: { code?: string; status?: number; message?: string } | null | undefined,
+): boolean {
+  if (!error) return true
+  const code = (error.code ?? '').toUpperCase()
+  if (code) {
+    if (code === '57014' || code.startsWith('08') || code.startsWith('53') || code.startsWith('57') || code === 'PGRST003') {
+      return true
+    }
+    if (code.startsWith('22') || code.startsWith('23') || code.startsWith('42') || code.startsWith('PGRST') || code === 'PT409') {
+      return false
+    }
+  }
+  if (typeof error.status === 'number' && [400, 403, 404, 413, 422].includes(error.status)) {
+    return false
+  }
+  const message = (error.message ?? '').toLowerCase()
+  if (
+    message.includes('row-level security')
+    || message.includes('permission denied')
+    || message.includes('violates check constraint')
+    || message.includes('foreign key constraint')
+    || message.includes('invalid input syntax')
+  ) {
+    return false
+  }
+  return true
 }
 
 /** A failed batch is an ordered transaction boundary. Later deletes from the

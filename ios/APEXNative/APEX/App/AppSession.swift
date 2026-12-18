@@ -428,6 +428,26 @@ final class AppSession {
     // A save can enter and leave the outbox entirely during a server read.
     @ObservationIgnored private var writesDuringRefresh: [UUID: DashboardRefreshWrites] = [:]
     @ObservationIgnored private var authenticatedOwnerID: UUID?
+    #if DEBUG
+    @ObservationIgnored var debugReplayOverride: (@Sendable (OfflineOperation) async throws -> Void)?
+    func debugConfigureSignedInOwner(_ ownerID: UUID, enableHealthImport: Bool = false) {
+        authenticatedOwnerID = ownerID
+        EntitlementStore.shared.resolveDebugFixture(userID: ownerID)
+        if enableHealthImport {
+            defaults.set(true, forKey: Self.healthImportOptInKey(ownerID: ownerID))
+            let device = HealthDeviceLink.deviceID(in: defaults)
+            if var settings = data.settings {
+                settings.addons = HealthDeviceLink.adding(device, to: settings.addons)
+                data.settings = settings
+            }
+            serverSettings.serverCopyLoaded(for: ownerID)
+        }
+    }
+
+    func debugHandleWatchHydrationMutation(_ mutation: HydrationCompanionMutation) async {
+        await handleHydrationMutation(mutation)
+    }
+    #endif
     private var customWorkoutMutationGate = CustomWorkoutMutationGate()
     @ObservationIgnored private var serverSettings = ServerSettingsGate()
     @ObservationIgnored private var lastShadowObservationSignature: String?
@@ -3438,7 +3458,8 @@ final class AppSession {
         _ row: DailyLog,
         fields: DailyLogWrite.Fields,
         ownerID: UUID? = nil,
-        expectedAccountToken: UInt64? = nil
+        expectedAccountToken: UInt64? = nil,
+        surfacePermanentFailure: Bool = true
     ) async {
         if let expectedAccountToken {
             guard accountGeneration.accepts(expectedAccountToken),
@@ -3451,7 +3472,8 @@ final class AppSession {
             table: "daily_logs",
             onConflict: "user_id,date",
             ownerID: ownerID,
-            expectedAccountToken: expectedAccountToken
+            expectedAccountToken: expectedAccountToken,
+            surfacePermanentFailure: surfacePermanentFailure
         )
     }
 
@@ -4082,6 +4104,7 @@ final class AppSession {
         ownerID: UUID,
         on date: Date,
         persistStagedReduction: Bool = false,
+        surfacePermanentFailure: Bool = true,
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
@@ -4111,7 +4134,8 @@ final class AppSession {
         await updateDailyLog(
             row, fields: .water,
             ownerID: ownerID,
-            expectedAccountToken: operation.generation
+            expectedAccountToken: operation.generation,
+            surfacePermanentFailure: surfacePermanentFailure
         )
         try requireCurrentAccountOperation(operation)
     }
@@ -4123,16 +4147,26 @@ final class AppSession {
 
     /// Takes an event off the ledger. The stored day total follows before the server is told,
     /// so a drink added while the delete is in flight does not find the old total and revive this one.
-    private func removeHydrationEvent(_ event: HydrationEvent, operation: AccountOperationLease) async {
+    private func removeHydrationEvent(
+        _ event: HydrationEvent,
+        surfacePermanentFailure: Bool = true,
+        operation: AccountOperationLease
+    ) async {
         data.hydrationEvents?.removeAll { $0.id == event.id && $0.userID == operation.ownerID }
         if let date = ISO8601DateFormatter.apexDateOnly.date(from: event.localDate) {
-            try? await mirrorHydrationAggregate(ownerID: operation.ownerID, on: date, operation: operation)
+            try? await mirrorHydrationAggregate(
+                ownerID: operation.ownerID,
+                on: date,
+                surfacePermanentFailure: surfacePermanentFailure,
+                operation: operation
+            )
         }
         await persistDelete(
             table: "hydration_events",
             id: event.id,
             ownerID: operation.ownerID,
-            expectedAccountToken: operation.generation
+            expectedAccountToken: operation.generation,
+            surfacePermanentFailure: surfacePermanentFailure
         )
     }
 
@@ -4367,7 +4401,7 @@ final class AppSession {
             deletedSampleIDs: snapshot.deletedHydrationSampleIDs
         )
         for event in deleted {
-            await removeHydrationEvent(event, operation: operation)
+            await removeHydrationEvent(event, surfacePermanentFailure: false, operation: operation)
             guard accountOperationIsCurrent(operation) else { return }
         }
 
@@ -4380,8 +4414,10 @@ final class AppSession {
             let amountML = Int((sample.liters * 1_000).rounded())
             guard amountML > 0 else { continue }
             let kind: HydrationKind = source == .healthKitExternal ? .external : sample.kind
+            let sampleDay = day(sample)
             if existing?.amountML == amountML, existing?.kind == kind,
-               existing?.paletteToken == sample.paletteToken { continue }
+               existing?.paletteToken == sample.paletteToken,
+               existing?.localDate == sampleDay { continue }
             let now = Date().ISO8601Format()
             let event = HydrationEvent(
                 id: existing?.id ?? APEXStableID.scopedUUID(
@@ -4391,7 +4427,7 @@ final class AppSession {
                 ),
                 userID: ownerID,
                 clientIdempotencyKey: key,
-                localDate: day(sample),
+                localDate: sampleDay,
                 occurredAt: sample.occurredAt.ISO8601Format(),
                 amountML: amountML,
                 kind: kind,
@@ -4415,7 +4451,12 @@ final class AppSession {
         }
         do {
             for date in dates {
-                try await mirrorHydrationAggregate(ownerID: ownerID, on: date, operation: operation)
+                try await mirrorHydrationAggregate(
+                    ownerID: ownerID,
+                    on: date,
+                    surfacePermanentFailure: false,
+                    operation: operation
+                )
             }
         } catch {
             return
@@ -4781,7 +4822,7 @@ final class AppSession {
         let ownerID = operation.ownerID
         switch mutation.action {
         case .upsertEvent:
-            guard let event = mutation.event,
+            guard var event = mutation.event,
                   HydrationMutationOrdering.accepts(
                       event: event,
                       afterTombstoneRevision: hydrationTombstoneRevision(
@@ -4792,6 +4833,29 @@ final class AppSession {
                 markProcessed = true
                 retryIfInterrupted = false
                 return
+            }
+            // Older Watch builds (466 and earlier) send device-local dates without account-day support.
+            // Re-file Watch drinks onto the account clock so both connectivity and Health agree on the day.
+            if event.source == .watch,
+               let occurredAt = ExternalWorkoutImport.parseTimestamp(event.occurredAt) {
+                let accountDay = data.companionDayClock(supportsAccountDay: true).day(at: occurredAt)
+                if event.localDate != accountDay {
+                    event = HydrationEvent(
+                        id: event.id,
+                        userID: event.userID,
+                        clientIdempotencyKey: event.clientIdempotencyKey,
+                        localDate: accountDay,
+                        occurredAt: event.occurredAt,
+                        amountML: event.amountML,
+                        kind: event.kind,
+                        paletteToken: event.paletteToken,
+                        iconToken: event.iconToken,
+                        source: event.source,
+                        healthKitSampleID: event.healthKitSampleID,
+                        createdAt: event.createdAt,
+                        updatedAt: event.updatedAt
+                    )
+                }
             }
             let existing = (data.hydrationEvents ?? []).first {
                 $0.userID == ownerID && $0.clientIdempotencyKey == event.clientIdempotencyKey
@@ -4813,6 +4877,7 @@ final class AppSession {
                     try await mirrorHydrationAggregate(
                         ownerID: ownerID,
                         on: date,
+                        surfacePermanentFailure: false,
                         operation: operation
                     )
                 } catch {
@@ -4833,7 +4898,7 @@ final class AppSession {
                 event: event,
                 afterTombstoneRevision: mutation.createdAt
             ) {
-                await removeHydrationEvent(event, operation: operation)
+                await removeHydrationEvent(event, surfacePermanentFailure: false, operation: operation)
                 guard !Task.isCancelled, accountOperationIsCurrent(operation) else { return }
             }
             guard !Task.isCancelled, accountOperationIsCurrent(operation) else { return }
@@ -4884,7 +4949,8 @@ final class AppSession {
                 table: "health_metrics",
                 onConflict: "user_id,date",
                 ownerID: ownerID,
-                expectedAccountToken: operation.generation
+                expectedAccountToken: operation.generation,
+                surfacePermanentFailure: false
             )
             guard accountOperationIsCurrent(operation) else { return }
         }
@@ -4933,7 +4999,8 @@ final class AppSession {
                     table: "settings",
                     onConflict: "user_id",
                     ownerID: ownerID,
-                    expectedAccountToken: operation.generation
+                    expectedAccountToken: operation.generation,
+                    surfacePermanentFailure: false
                 )
                 guard accountOperationIsCurrent(operation) else { return }
             }
@@ -4969,7 +5036,8 @@ final class AppSession {
                 table: "settings",
                 onConflict: "user_id",
                 ownerID: operation.ownerID,
-                expectedAccountToken: operation.generation
+                expectedAccountToken: operation.generation,
+                surfacePermanentFailure: !importedFromHealth
             )
             guard accountOperationIsCurrent(operation) else { return }
         }
@@ -8904,7 +8972,12 @@ final class AppSession {
         if let persistenceOwnerID {
             let snapshot = data
             do {
-                let write = try OfflineOperation.upsert(value, table: table, onConflict: onConflict)
+                let write = try OfflineOperation.upsert(
+                    value,
+                    table: table,
+                    onConflict: onConflict,
+                    surfacePermanentFailure: surfacePermanentFailure
+                )
                 try await stageWrite(write, for: persistenceOwnerID)
                 guard verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 if let expectedAccountToken, !accountGeneration.accepts(expectedAccountToken) { return }
@@ -8930,7 +9003,8 @@ final class AppSession {
         id: UUID,
         links: [String: UUID]? = nil,
         ownerID: UUID? = nil,
-        expectedAccountToken: UInt64? = nil
+        expectedAccountToken: UInt64? = nil,
+        surfacePermanentFailure: Bool = true
     ) async {
         if isDeveloperSandbox {
             await sandboxDeleteInFlight?()
@@ -8951,7 +9025,10 @@ final class AppSession {
         if let persistenceOwnerID {
             let snapshot = data
             do {
-                try await stageWrite(.delete(table: table, id: id, links: links), for: persistenceOwnerID)
+                try await stageWrite(
+                    .delete(table: table, id: id, links: links, surfacePermanentFailure: surfacePermanentFailure),
+                    for: persistenceOwnerID
+                )
                 guard verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 if let expectedAccountToken, !accountGeneration.accepts(expectedAccountToken) { return }
                 try? await offlineStore.saveDashboard(snapshot, for: persistenceOwnerID)
@@ -8960,12 +9037,18 @@ final class AppSession {
                     guard accountGeneration.accepts(expectedAccountToken),
                           verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 }
-                alertMessage = "APEX could not preserve that change offline. \(error.localizedDescription)"
+                if surfacePermanentFailure {
+                    alertMessage = "APEX could not preserve that change offline. \(error.localizedDescription)"
+                }
                 return
             }
         }
         guard let userID = persistenceOwnerID else { return }
-        await syncStagedWrites(for: userID, expectedAccountToken: expectedAccountToken)
+        await syncStagedWrites(
+            for: userID,
+            expectedAccountToken: expectedAccountToken,
+            surfacePermanentFailure: surfacePermanentFailure
+        )
     }
 
     // Order disk appends before the first suspension. Only the per-account drain sends these writes.
@@ -8999,13 +9082,16 @@ final class AppSession {
     ) async {
         let lease = AccountOperationLease(ownerID: ownerID, generation: expectedAccountToken ?? accountGeneration.token)
         guard accountOperationIsCurrent(lease) else { return }
-        let failedBefore = failedSyncCount
+        let failedIDsBefore = Set(failedSyncOperations.map(\.id))
         let count = try? await offlineStore.pendingOperations(for: ownerID).count
         guard accountOperationIsCurrent(lease) else { return }
         pendingSyncCount = count ?? pendingSyncCount + 1
         await flushPendingChanges(for: ownerID, waitForActiveDrain: waitForActiveDrain)
         guard accountOperationIsCurrent(lease) else { return }
-        if surfacePermanentFailure && failedSyncCount > failedBefore && alertMessage == nil {
+        let newlyFailedUserChange = failedSyncOperations.contains {
+            !failedIDsBefore.contains($0.id) && $0.operation.surfacesPermanentFailure
+        }
+        if surfacePermanentFailure && newlyFailedUserChange && alertMessage == nil {
             alertMessage = "FITR MAX could not sync that change. Please try again after refreshing your account."
         }
     }
@@ -9188,13 +9274,24 @@ final class AppSession {
         guard accountGeneration.accepts(accountToken),
               verifiedPersistenceOwnerID(userID) == userID else { return }
         pendingSyncCount = operations.count
+        #if DEBUG
+        let replayOverride = debugReplayOverride
+        #endif
         let report = await OfflineQueueDrainer.drain(
             operations,
             resumeAfterID: syncDrainGate.resumeAfterID[userID],
             replay: { [weak self, service] operation in
                 guard let self else { throw SyncAccountBoundaryError() }
                 try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
+                #if DEBUG
+                if let replayOverride {
+                    try await replayOverride(operation)
+                } else {
+                    try await service.replay(operation, ownerID: userID)
+                }
+                #else
                 try await service.replay(operation, ownerID: userID)
+                #endif
                 try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
             },
             remove: { [weak self, offlineStore] operation in
@@ -9238,11 +9335,8 @@ final class AppSession {
             failedSyncOperations = failures
             failedSyncCount = failures.count
         }
-        let silentBackgroundTables: Set<String> = ["health_metrics", "rpg_snapshots", "imported_activities"]
         let newlyQuarantinedUserChange = (failures ?? []).contains { failure in
-            !failuresBefore.contains(failure.id)
-                && !silentBackgroundTables.contains(failure.operation.table)
-                && failure.operation.rpcFunction != "record_fitness_brain_shadow_observation"
+            !failuresBefore.contains(failure.id) && failure.operation.surfacesPermanentFailure
         }
         if report.quarantined > 0, newlyQuarantinedUserChange, alertMessage == nil {
             alertMessage = "FITR MAX could not sync that change. Please try again after refreshing your account."
@@ -9397,7 +9491,8 @@ final class AppSession {
                 id: rowID,
                 links: parent.map { ["apex_workout_session_id": $0] },
                 ownerID: ownerID,
-                expectedAccountToken: operation.generation
+                expectedAccountToken: operation.generation,
+                surfacePermanentFailure: false
             )
             guard accountOperationIsCurrent(operation) else { return }
         }
@@ -9407,7 +9502,8 @@ final class AppSession {
                 table: "activity_logs",
                 id: logID,
                 ownerID: ownerID,
-                expectedAccountToken: operation.generation
+                expectedAccountToken: operation.generation,
+                surfacePermanentFailure: false
             )
             guard accountOperationIsCurrent(operation) else { return }
         }
@@ -9436,7 +9532,8 @@ final class AppSession {
                 table: "imported_activities",
                 onConflict: "user_id,healthkit_workout_id",
                 ownerID: ownerID,
-                expectedAccountToken: operation.generation
+                expectedAccountToken: operation.generation,
+                surfacePermanentFailure: false
             )
             guard accountOperationIsCurrent(operation) else { return }
         }

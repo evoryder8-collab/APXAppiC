@@ -633,7 +633,7 @@ export function computeEngine(data: AppData, throughDate: string,
       const span = ownTime(s)
       const stale = !!span && span.end - span.start > 6 * 3_600_000
       const performed = (modes ??= workoutModes(data, ownerID)).get(s.id)
-      const { parts: shares, mirrors } = recordingCoverage(linked, span, !stale, performed)
+      const { parts: shares, creditParts: creditShares, mirrors } = recordingCoverage(linked, span, !stale, performed)
       let minutes = 0, fallback = 0
       for (const row of linked) {
         const share = shares.get(row.id)
@@ -644,8 +644,8 @@ export function computeEngine(data: AppData, throughDate: string,
           continue
         }
         minutes += measuredMinutes(row) * share
-        if (!stale && mirrors.has(row.id)) continue
-        creditImport(s.date, row, share)
+        const creditShare = creditShares.get(row.id) ?? 0
+        if (creditShare > 0) creditImport(s.date, row, creditShare)
       }
       record(s.date, fallback, vigorous)
       record(s.date, minutes, false)

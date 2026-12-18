@@ -169,12 +169,18 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
     var parentKeys: [UUID: String]? = nil
     // Local relationship metadata only. The DELETE request still sends just the row ID.
     var deleteLinks: [String: UUID]? = nil
+    // False for silent background writes (Health imports, snapshots, shadow telemetry).
+    // Nil decodes as true so persisted queues from older builds still alert on user refusals.
+    var surfacePermanentFailure: Bool? = nil
+
+    var surfacesPermanentFailure: Bool { surfacePermanentFailure ?? true }
 
     static func upsert<T: Encodable & Sendable>(
         _ value: T,
         table: String,
         onConflict: String?,
-        id: UUID = UUID()
+        id: UUID = UUID(),
+        surfacePermanentFailure: Bool = true
     ) throws -> OfflineOperation {
         let payload: Data
         if table == "profile" {
@@ -190,11 +196,17 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
             recordID: nil,
             onConflict: onConflict,
             rpcFunction: nil,
-            createdAt: .now
+            createdAt: .now,
+            surfacePermanentFailure: surfacePermanentFailure ? nil : false
         )
     }
 
-    static func delete(table: String, id: UUID, links: [String: UUID]? = nil) -> OfflineOperation {
+    static func delete(
+        table: String,
+        id: UUID,
+        links: [String: UUID]? = nil,
+        surfacePermanentFailure: Bool = true
+    ) -> OfflineOperation {
         OfflineOperation(
             id: UUID(),
             kind: .delete,
@@ -204,11 +216,16 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
             onConflict: nil,
             rpcFunction: nil,
             createdAt: .now,
-            deleteLinks: links
+            deleteLinks: links,
+            surfacePermanentFailure: surfacePermanentFailure ? nil : false
         )
     }
 
-    static func rpc<T: Encodable & Sendable>(_ function: String, params: T) throws -> OfflineOperation {
+    static func rpc<T: Encodable & Sendable>(
+        _ function: String,
+        params: T,
+        surfacePermanentFailure: Bool = true
+    ) throws -> OfflineOperation {
         OfflineOperation(
             id: UUID(),
             kind: .rpc,
@@ -217,7 +234,8 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
             recordID: nil,
             onConflict: nil,
             rpcFunction: function,
-            createdAt: .now
+            createdAt: .now,
+            surfacePermanentFailure: surfacePermanentFailure ? nil : false
         )
     }
 }
@@ -237,7 +255,15 @@ struct FailedOfflineOperation: Codable, Identifiable, Sendable, LocalizedError {
         // A superseded row stands alone: discarding it must not drop retryable removals,
         // and retrying it must stay blocked without blocking those removals.
         if target.superseded == true { return [id] }
-        let writesByID = Dictionary(uniqueKeysWithValues: failures.map { ($0.id, ReplayScope($0.operation).writes) })
+        let scopes = Dictionary(uniqueKeysWithValues: failures.map { ($0.id, ReplayScope($0.operation)) })
+        let concreteWritesByID = Dictionary(uniqueKeysWithValues: failures.map {
+            ($0.id, (scopes[$0.id]?.writes ?? []).filter { !$0.hasSuffix(":*") })
+        })
+        let missingParentsByID = Dictionary(uniqueKeysWithValues: failures.map { failure -> (UUID, Set<String>) in
+            guard SyncFailurePolicy.category(persistedReason: failure.reason) == .missingDependency,
+                  let scope = scopes[failure.id] else { return (failure.id, []) }
+            return (failure.id, scope.missingParentKeys(for: failure.reason))
+        })
         var ids: Set<UUID> = [id]
         var previousCount = 0
         while ids.count != previousCount {
@@ -246,12 +272,10 @@ struct FailedOfflineOperation: Codable, Identifiable, Sendable, LocalizedError {
                 if failure.reason == SyncFailurePolicy.relatedEdit, let keys = failure.operation.parentKeys {
                     let group = Set(keys.keys).union([failure.id])
                     if !group.isDisjoint(with: ids) { ids.formUnion(group) }
-                } else if SyncFailurePolicy.category(persistedReason: failure.reason) == .missingDependency {
-                    let parents = ReplayScope(failure.operation).parents
-                    guard !parents.isEmpty else { continue }
+                } else if let missingParents = missingParentsByID[failure.id], !missingParents.isEmpty {
                     let matchingParents = failures.filter {
-                        $0.id != failure.id && $0.superseded != true
-                            && ReplayScope.overlaps(parents, writesByID[$0.id] ?? [])
+                        $0.id != failure.id && $0.superseded != true && $0.operation.kind != .delete
+                            && !missingParents.isDisjoint(with: concreteWritesByID[$0.id] ?? [])
                     }.map(\.id)
                     if !matchingParents.isEmpty {
                         let group = Set(matchingParents).union([failure.id])
@@ -514,6 +538,7 @@ struct OfflineQueueDrainGate {
 private struct ReplayScope {
     var writes: Set<String> = []
     var parents: Set<String> = []
+    var parentsByColumn: [String: Set<String>] = [:]
 
     init(_ operation: OfflineOperation) {
         let body = operation.payload.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
@@ -590,8 +615,40 @@ private struct ReplayScope {
             ("route_id", "orbit_routes"), ("campaign_session_id", "orbit_campaign_sessions"),
             ("shoe_id", "orbit_shoes"), ("completion_run_id", "orbit_runs"), ("run_id", "orbit_runs")
         ] {
-            if let id = row[column] as? String { parents.insert("\(parent):\(id.lowercased())") }
+            if let id = row[column] as? String {
+                let key = "\(parent):\(id.lowercased())"
+                parents.insert(key)
+                parentsByColumn[column, default: []].insert(key)
+            }
         }
+    }
+
+    /// Resolve only the parent key(s) named by a foreign-key error message, so unrelated
+    /// failed parents referenced by other columns on the same child row stay separate.
+    func missingParentKeys(for reason: String) -> Set<String> {
+        let lower = reason.lowercased()
+        let tokens = lower.split { !($0.isLetter || $0.isNumber || $0 == "_") }.map(String.init)
+        let columnsByLength = parentsByColumn.keys.sorted { $0.count > $1.count }
+        for token in tokens where token.hasSuffix("_fkey") {
+            let base = String(token.dropLast(5))
+            if let column = columnsByLength.first(where: { base == $0 || base.hasSuffix("_\($0)") }) {
+                return parentsByColumn[column] ?? []
+            }
+            // Constraint named a column we do not carry in this payload: do not guess another parent.
+            return []
+        }
+        for column in columnsByLength where lower.contains("key (\(column))=") {
+            return parentsByColumn[column] ?? []
+        }
+        if let range = lower.range(of: "is not present in table \"") {
+            let rest = lower[range.upperBound...]
+            if let end = rest.firstIndex(of: "\"") {
+                let parentTable = String(rest[..<end])
+                return parents.filter { $0.hasPrefix("\(parentTable):") }
+            }
+        }
+        let concrete = parents.filter { !$0.hasSuffix(":*") }
+        return concrete.count == 1 ? concrete : []
     }
 
     static func overlaps(_ keys: Set<String>, _ blocked: Set<String>) -> Bool {
@@ -606,6 +663,7 @@ private struct ReplayScope {
 private struct WaitingRows {
     var writes: Set<String> = []
     var parents: Set<String> = []
+    var parentsByColumn: [String: Set<String>] = [:]
 
     mutating func hold(_ operation: OfflineOperation) {
         let scope = ReplayScope(operation)
@@ -806,13 +864,17 @@ actor OfflineStore {
 
     func enqueue(_ operation: OfflineOperation, for userID: UUID) throws {
         var operations = try pendingOperations(for: userID)
-        operations.append(operation)
+        var silentOperation = operation
+        silentOperation.surfacePermanentFailure = false
+        operations.append(silentOperation)
         try saveOperations(operations, for: userID)
     }
 
     func enqueueAvatarPublication(_ publication: AvatarScorePublication, for ownerID: UUID) throws {
         guard publication.row.userID == ownerID else { throw APEXServiceError.invalidOfflineOperation }
-        let operation = try OfflineOperation.upsert(publication, table: "rpg_snapshots", onConflict: nil)
+        let operation = try OfflineOperation.upsert(
+            publication, table: "rpg_snapshots", onConflict: nil, surfacePermanentFailure: false
+        )
         var pending = try pendingOperations(for: ownerID)
         pending.removeAll { item in
             guard item.kind == .upsert, item.table == operation.table, let payload = item.payload,
@@ -847,7 +909,9 @@ actor OfflineStore {
                   ) else { return false }
             return candidateParameters.outboxKey == parameters.outboxKey
         }
-        operations.append(operation)
+        var silentOperation = operation
+        silentOperation.surfacePermanentFailure = false
+        operations.append(silentOperation)
         try saveOperations(operations, for: userID)
     }
 

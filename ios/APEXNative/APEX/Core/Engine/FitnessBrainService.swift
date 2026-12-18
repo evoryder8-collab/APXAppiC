@@ -198,7 +198,7 @@ enum FitnessBrainService {
             let clock = WearableWorkoutLinking.ownTime(of: session)
             let stale = (clock?.duration ?? 0) > 6 * 3600
             let performed = TrainingProfile90.modes(of: logsBySession[session.id] ?? [], units: units)
-            let (shares, mirrors) = WearableWorkoutLinking.coverage(of: rows, clock: clock, excludeTime: !stale,
+            let (shares, creditShares, mirrors) = WearableWorkoutLinking.coverage(of: rows, clock: clock, excludeTime: !stale,
                                                                   performed: performed)
             var minutes = 0.0, fallback = 0.0, byKind: [FBImportKind: Double] = [:]
             for row in rows {
@@ -211,8 +211,10 @@ enum FitnessBrainService {
                 }
                 minutes += FitnessBrainEngine.measuredMinutes(Double(row.durationMinutes),
                     activeKcal: row.activeEnergyKcal, weightKG: profile.weightKG) * share
-                if !stale && mirrors.contains(row.id) { continue }
-                byKind[kind, default: 0] += Double(row.durationMinutes) * share
+                let creditShare = creditShares[row.id] ?? 0
+                if creditShare > 0 {
+                    byKind[kind, default: 0] += Double(row.durationMinutes) * creditShare
+                }
             }
             if minutes > 0 || fallback > 0 {
                 input.linkedWatch[session.id.uuidString.lowercased()] = (minutes, byKind, fallback)

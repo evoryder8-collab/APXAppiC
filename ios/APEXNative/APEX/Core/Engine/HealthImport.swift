@@ -672,7 +672,7 @@ enum WearableWorkoutLinking {
 
     static func coverage(of recordings: [ImportedActivity], clock: DateInterval?, excludeTime: Bool = true,
                          performed: Set<TrainingProfile90.Mode> = [])
-        -> (parts: [UUID: Double], mirrors: Set<UUID>) {
+        -> (parts: [UUID: Double], creditParts: [UUID: Double], mirrors: Set<UUID>) {
         typealias Timed = (workout: UUID, span: DateInterval, id: UUID, mode: TrainingProfile90.Mode?)
         let timed = recordings.compactMap { recording -> Timed? in
             guard let workout = recording.apexWorkoutSessionID,
@@ -683,6 +683,7 @@ enum WearableWorkoutLinking {
         }
         var mirrors = Set<UUID>()
         var parts: [UUID: Double] = [:]
+        var creditParts: [UUID: Double] = [:]
         for rows in Dictionary(grouping: timed, by: \.workout).values {
             let group = rows.sorted { ($0.span.start, $0.id.uuidString) < ($1.span.start, $1.id.uuidString) }
             var coveredUntil = Date.distantPast
@@ -691,14 +692,15 @@ enum WearableWorkoutLinking {
                 let start = min(recording.span.end, max(recording.span.start, coveredUntil))
                 let suffix = DateInterval(start: start, end: recording.span.end)
                 let overlap = excludeTime ? (clock?.intersection(with: suffix)?.duration ?? 0) : 0
-                parts[recording.id] = (suffix.duration - overlap) / recording.span.duration
+                let share = (suffix.duration - overlap) / recording.span.duration
+                parts[recording.id] = share
+                creditParts[recording.id] = share
                 coveredUntil = max(coveredUntil, recording.span.end)
             }
-            // For normal workouts, shares already exclude the workout's clock; only substantial
-            // same-sport overlap is a copy. For abandoned (>6h) clocks, a matching start also is.
             guard let clock else { continue }
             for (kind, mode) in Dictionary(grouping: group, by: \.mode) {
-                let sameSport = kind.map { performed.contains($0) } ?? false
+                // Empty performed sets mean unknown workout sport, not a different sport.
+                let sameSport = performed.isEmpty || (kind.map { performed.contains($0) } ?? false)
                 var i = 0
                 while i < mode.count {
                     let first = i, start = mode[i].span.start
@@ -710,18 +712,25 @@ enum WearableWorkoutLinking {
                     }
                     let overlap = min(end, clock.end).timeIntervalSince(max(start, clock.start))
                     guard overlap > 0 else { continue }
-                    let shorter = min(end.timeIntervalSince(start), clock.duration)
-                    let significantOverlap = overlap * 3 >= shorter
-                    let isMirror = excludeTime
-                        ? sameSport && significantOverlap
-                        : abs(start.timeIntervalSince(clock.start)) < 60 || (sameSport && significantOverlap)
-                    if isMirror {
-                        mirrors.formUnion(mode[first..<i].map(\.id))
+                    if !excludeTime {
+                        // Abandoned (>6 h) clocks: identify which recording replaces the stale timer.
+                        if sameSport || abs(start.timeIntervalSince(clock.start)) < 60 {
+                            mirrors.formUnion(mode[first..<i].map(\.id))
+                        }
+                    } else if sameSport {
+                        // Normal workouts absorb up to 10 min of Watch start/stop overhang smoothly
+                        // (min(overlap, 600 s)) and credit all remaining unshared minutes with no cliff.
+                        let unshared = mode[first..<i].reduce(0.0) { $0 + $1.span.duration * (parts[$1.id] ?? 0) }
+                        let grace = min(overlap, 600)
+                        let keep = unshared > 0 ? max(0, (unshared - grace) / unshared) : 0
+                        for item in mode[first..<i] {
+                            creditParts[item.id] = (parts[item.id] ?? 0) * keep
+                        }
                     }
                 }
             }
         }
-        return (parts, mirrors)
+        return (parts, creditParts, mirrors)
     }
 
     /// The days a recording of this workout can be dated: the day it is filed under, and the local days it began and ended.

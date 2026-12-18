@@ -22,20 +22,24 @@ struct SyncStatus<Idle: View>: View {
     @State private var delayed = false
 
     var body: some View {
-        ZStack {
-            if pending && delayed {
-                Label(language.text("Sync pending"), systemImage: "icloud.and.arrow.up")
-                    .font(APEXFont.body(11, weight: .semibold))
-                    .foregroundStyle(APEXColor.amberDeep)
-            } else {
-                idle()
+        if pending {
+            ZStack {
+                if delayed {
+                    Label(language.text("Sync pending"), systemImage: "icloud.and.arrow.up")
+                        .font(APEXFont.body(11, weight: .semibold))
+                        .foregroundStyle(APEXColor.amberDeep)
+                } else {
+                    idle()
+                }
             }
-        }
-        .task(id: pending) {
-            delayed = false
-            guard pending else { return }
-            do { try await Task.sleep(for: .seconds(3)) } catch { return }
-            delayed = true
+            .task(id: pending) {
+                delayed = false
+                do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                delayed = true
+            }
+            .onDisappear { delayed = false }
+        } else {
+            idle()
         }
     }
 }

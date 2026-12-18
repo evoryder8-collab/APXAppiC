@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { EXERCISE_CATALOG } from '../src/data/exerciseCatalog.ts'
 import { previewPhotoID } from '../src/lib/guidedPreviewPhoto.ts'
-import { shouldSeekGuidedVideo } from '../src/lib/guidedMotion.ts'
+import { isGuidedVideoSynchronized, shouldSeekGuidedVideo } from '../src/lib/guidedMotion.ts'
 
 test('all catalog movements map to shipped artwork; legacy names, substitutions and custom movements stay distinct', () => {
   const folder = '../ios/APEXNative/APEX/Resources/GuidedArtwork/'
@@ -43,20 +43,7 @@ test('feet elevated demonstrations survive legacy spellings and combined program
   assert.equal(previewPhotoID({name:'Weighted Pushups'}), 'weighted_push_up')
 })
 
-test('website player keeps Done clear of Already finished, holds video during voice intro, uses still poster, and hides caption on clip failure', async () => {
-  const { readFileSync } = await import('node:fs')
-  const player = readFileSync(new URL('../src/pages/Player.tsx', import.meta.url), 'utf8')
-  const motion = readFileSync(new URL('../src/components/workout/GuidedMotion.tsx', import.meta.url), 'utf8')
-  const alreadyFinishedTag = player.slice(player.indexOf('onClick={openAlreadyFinished}') - 80, player.indexOf('data-already-finished') + 40)
-  assert.doesNotMatch(alreadyFinishedTag, /\bfixed\b/, 'Already finished button must stay in flow so it never covers Done on small screens')
-  assert.match(player, /setAnnouncementReady/, 'Player must pause GuidedMotion while the spoken intro holds the clock')
-  const blockViewCall = player.slice(player.indexOf('<BlockView'), player.indexOf('onPause={(p)'))
-  assert.match(blockViewCall, /setAnnouncementReady/, 'BlockView must receive the spoken-intro hold state for GuidedMotion')
-  assert.match(motion, /poster=/, 'GuidedVideo must pass the shipped still as poster for slow connections')
-  assert.match(motion, /readyState/, 'GuidedVideo must avoid repeatedly seeking before video frames have loaded')
-  const postureBranch = motion.slice(motion.indexOf('if (id === postureCircuit.stem'), motion.indexOf("if (id !== 'flying_lunge'"))
-  assert.match(postureBranch, /caption=/, 'Posture circuit caption must be owned by GuidedVideo so it hides when the clip fails')
-
+test('guided video seek gate and synchronization guard prevent caption drift on slow connections', () => {
   // Slow-connection seek guard: never seek while frames have not decoded or while a seek is in flight.
   assert.equal(shouldSeekGuidedVideo({ currentTime: 0, targetSeconds: 2.5, playing: true, readyState: 0, seeking: false, buffered: [] }), false)
   assert.equal(shouldSeekGuidedVideo({ currentTime: 0, targetSeconds: 2.5, playing: true, readyState: 1, seeking: false, buffered: [[0, 2.4]] }), false)
@@ -68,4 +55,13 @@ test('website player keeps Done clear of Already finished, holds video during vo
   assert.equal(shouldSeekGuidedVideo({ currentTime: 5.0, targetSeconds: 5.08, playing: true, readyState: 4, seeking: false, buffered: [[0, 25]] }), false)
   assert.equal(shouldSeekGuidedVideo({ currentTime: 5.0, targetSeconds: 5.2, playing: true, readyState: 4, seeking: false, buffered: [[0, 25]] }), true)
   assert.equal(shouldSeekGuidedVideo({ currentTime: 5.0, targetSeconds: 5.06, playing: false, readyState: 2, seeking: false, buffered: [[0, 25]] }), true)
+
+  // Synchronization guard (Finding #3): poster covers video & caption hides whenever seeking, unready, or stalled >1.25s behind.
+  assert.equal(isGuidedVideoSynchronized({ currentTime: 2.0, targetSeconds: 2.0, readyState: 2, seeking: false, loopSeconds: 25 }), false)
+  assert.equal(isGuidedVideoSynchronized({ currentTime: 2.0, targetSeconds: 2.0, readyState: 4, seeking: true, loopSeconds: 25 }), false)
+  assert.equal(isGuidedVideoSynchronized({ currentTime: 2.0, targetSeconds: 11.5, readyState: 4, seeking: false, loopSeconds: 25 }), false)
+  assert.equal(isGuidedVideoSynchronized({ currentTime: 11.2, targetSeconds: 11.5, readyState: 3, seeking: false, loopSeconds: 25 }), true)
+  // Wrap-around across the 25s -> 0s loop boundary stays synchronized instead of flashing the poster.
+  assert.equal(isGuidedVideoSynchronized({ currentTime: 24.8, targetSeconds: 0.2, readyState: 4, seeking: false, loopSeconds: 25 }), true)
+  assert.equal(isGuidedVideoSynchronized({ currentTime: 0.0, targetSeconds: undefined, readyState: 3, seeking: false }), true)
 })

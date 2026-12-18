@@ -52,7 +52,7 @@ test('speech announcements always have a bounded Safari fail-safe', () => {
   assert.equal(speechAnnouncementFallbackMs('x'), 2_500)
   assert.equal(speechAnnouncementFallbackMs('x'.repeat(200)), 9_000)
   const player = readFileSync(new URL('../src/pages/Player.tsx', import.meta.url), 'utf8')
-  assert.match(player, /fallbackTimer = window\.setTimeout\(releaseAnnouncement, speechAnnouncementFallbackMs\(announcement\)\)/)
+  assert.match(player, /window\.setTimeout\(releaseAnnouncement, speechAnnouncementFallbackMs\(announcement\)\)/)
   assert.match(player, /onEnd: releaseAnnouncement/)
   assert.match(player, /type: 'recordReps'/)
 })

@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type ReactElement } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { postureCircuit, previewPhotoID } from '../../lib/guidedPreviewPhoto'
-import { flyingLungePlayback, guidedFrame, shouldSeekGuidedVideo, showsExamplePace } from '../../lib/guidedMotion'
+import { flyingLungePlayback, guidedFrame, isGuidedVideoSynchronized, shouldSeekGuidedVideo, showsExamplePace } from '../../lib/guidedMotion'
 import postureClip from '../../../ios/APEXNative/APEX/Resources/GuidedArtwork/posture_wrist_circuit.mp4?url'
 import flyingLungeClip from '../../../ios/APEXNative/APEX/Resources/GuidedArtwork/flying_lunge.mp4?url'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
@@ -24,12 +24,13 @@ export function challengePose(id: string): string {
 
 const motionPreference = typeof window === 'undefined' ? null : window.matchMedia('(prefers-reduced-motion: reduce)')
 
-function GuidedVideo({ clip, poster, running, rate, seconds, fallback, caption, name }: {
-  clip: string; poster?: string; running: boolean; rate: number; seconds?: number; fallback: ReactElement; caption?: ReactElement | null; name: string
+function GuidedVideo({ clip, poster, running, rate, seconds, loopSeconds, fallback, caption, name }: {
+  clip: string; poster?: string; running: boolean; rate: number; seconds?: number; loopSeconds?: number; fallback: ReactElement; caption?: ReactElement | null; name: string
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [failed, setFailed] = useState(false)
   const [readyTick, setReadyTick] = useState(0)
+  const [synchronized, setSynchronized] = useState(false)
   useEffect(() => {
     const video = ref.current
     if (!video) return
@@ -55,14 +56,33 @@ function GuidedVideo({ clip, poster, running, rate, seconds, fallback, caption, 
         if (error.name !== 'AbortError') setFailed(true)
       })
     }
-  }, [running, seconds, rate, readyTick])
+    setSynchronized(isGuidedVideoSynchronized({
+      currentTime: video.currentTime,
+      targetSeconds: seconds,
+      readyState: video.readyState,
+      seeking: video.seeking,
+      loopSeconds,
+    }))
+  }, [running, seconds, rate, loopSeconds, readyTick])
   if (failed) return fallback
+  const bump = () => setReadyTick(n => n + 1)
+  const showPoster = !synchronized && Boolean(poster)
   return <>
-    <video ref={ref} muted playsInline loop disablePictureInPicture aria-label={name} src={clip} poster={poster}
-      onLoadedData={() => setReadyTick(n => n + 1)}
-      onCanPlay={() => setReadyTick(n => n + 1)}
-      onError={() => setFailed(true)} className="mx-auto mt-3 aspect-[4/3] h-[clamp(100px,23svh,240px)] max-w-full rounded-2xl object-contain" />
-    {caption}
+    <div className="relative mx-auto mt-3 aspect-[4/3] h-[clamp(100px,23svh,240px)] max-w-full overflow-hidden rounded-2xl">
+      <video ref={ref} muted playsInline loop disablePictureInPicture aria-label={name} src={clip} poster={poster}
+        onLoadedData={bump}
+        onCanPlay={bump}
+        onCanPlayThrough={bump}
+        onWaiting={bump}
+        onStalled={bump}
+        onSeeking={bump}
+        onSeeked={bump}
+        onTimeUpdate={bump}
+        onError={() => setFailed(true)}
+        className={`h-full w-full object-cover ${showPoster ? 'opacity-0' : ''}`} />
+      {showPoster && <img src={poster} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
+    </div>
+    {synchronized ? caption : null}
   </>
 }
 
@@ -86,13 +106,13 @@ export function GuidedMotion({ block, elapsed, paused }: { block: Extract<Block,
     const { steps, secondsPerExample } = postureCircuit
     const seconds = (Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0) % (steps.length * secondsPerExample)
     const index = Math.floor(seconds / secondsPerExample)
-    return <GuidedVideo key={id} clip={postureClip} poster={poster} seconds={seconds} rate={1} running={!paused}
+    return <GuidedVideo key={id} clip={postureClip} poster={poster} seconds={seconds} loopSeconds={steps.length * secondsPerExample} rate={1} running={!paused}
       name={block.exercise.name} fallback={still}
       caption={<p className="mt-1 text-sm font-semibold text-ink-soft">{index + 1}/{steps.length} · {translateInterfaceText(steps[index], language)}</p>} />
   }
   if (id !== 'flying_lunge' || reduced || frame == null) return pose
   const playback = caption ? { rate: 1, seconds: elapsed % 3.4 } : flyingLungePlayback(block, elapsed)
-  return <GuidedVideo clip={flyingLungeClip} poster={poster} {...playback} running={!paused} name={block.exercise.name}
+  return <GuidedVideo clip={flyingLungeClip} poster={poster} {...playback} loopSeconds={3.4} running={!paused} name={block.exercise.name}
     fallback={pose} caption={caption ? <p className="text-center text-xs text-ink-soft">{caption}</p> : null} />
 }
 

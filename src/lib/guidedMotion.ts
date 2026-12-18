@@ -23,6 +23,24 @@ export function shouldSeekGuidedVideo(state: {
   return targetBuffered && drift > 0.5
 }
 
+export function isGuidedVideoSynchronized(state: {
+  currentTime: number
+  targetSeconds: number | undefined
+  readyState: number
+  seeking: boolean
+  loopSeconds?: number
+}): boolean {
+  // While the browser is seeking or lacks playable frames, keep the still poster visible
+  // and suppress step captions so a stalled frame can never sit under the wrong exercise label.
+  if (state.seeking || state.readyState < 3) return false
+  if (state.targetSeconds == null) return true
+  let drift = Math.abs(state.currentTime - state.targetSeconds)
+  if (state.loopSeconds && state.loopSeconds > 0) {
+    drift = Math.min(drift, Math.abs(state.loopSeconds - drift))
+  }
+  return drift <= 1.25
+}
+
 // The bundled film travels down for 2 seconds, rises for 1 and settles for 0.4.
 export function flyingLungePlayback(block: SetBlock, elapsed: number) {
   const { tempo_down_s: down, tempo_up_s: up, tempo_pause_s: hold } = block.exercise

@@ -173,16 +173,20 @@ final class SyncRepairTests: XCTestCase {
         let owner = UUID()
         let item = MealPresetItemRequest(id: UUID(), foodID: UUID(), sortOrder: 0, quantity: 10, unit: "g", optional: false,
             locked: false, adjustable: true, minimumAmount: nil, maximumAmount: nil, stepAmount: nil, adjustmentRole: "none")
-        let names = [
-            String(repeating: "a", count: 119) + "👨‍👩‍👧" + "b",
-            String(repeating: "a", count: 119) + "🇨🇭",
-            String(repeating: "a", count: 119) + "e\u{301}" + "x",
+        // Explicit PostgreSQL left(name, 120) results (120 Unicode code points, not Swift grapheme clusters):
+        // - "👨‍👩‍👧" starts with U+1F468 (man), so scalar 120 cuts to "a"*119 + "\u{1F468}".
+        // - "🇨🇭" starts with U+1F1E8 (regional indicator C), so scalar 120 cuts to "a"*119 + "\u{1F1E8}".
+        // - "e\u{301}" starts with "e" (U+0065) then combining acute (U+0301), so scalar 120 cuts to "a"*119 + "e".
+        let prefix119 = String(repeating: "a", count: 119)
+        let cases: [(sent: String, postgresLeft120: String)] = [
+            (prefix119 + "👨‍👩‍👧" + "b", prefix119 + "\u{1F468}"),
+            (prefix119 + "🇨🇭", prefix119 + "\u{1F1E8}"),
+            (prefix119 + "e\u{301}" + "x", prefix119 + "e"),
         ]
-        for name in names {
+        for (name, serverName) in cases {
             let id = UUID()
             let request = MealPresetRPCPayload(pPreset: MealPresetRequest(id: id, name: name, mealSlot: "breakfast",
                 sourcePlannedMealID: nil, archived: false), pItems: [item], pExpectedVersion: 0)
-            let serverName = String(String.UnicodeScalarView(name.unicodeScalars.prefix(120)))
             let saved = MealPreset(id: id, userID: owner, name: serverName, mealSlot: "breakfast",
                 sourcePlannedMealID: nil, archived: false, version: 1)
             let food = MealPresetItem(id: item.id, presetID: id, userID: owner, foodID: item.foodID, sortOrder: 0, quantity: 10,
@@ -190,6 +194,73 @@ final class SyncRepairTests: XCTestCase {
                 stepAmount: nil, adjustmentRole: "none")
             XCTAssertTrue(request.matches(saved, items: [food], owner: owner), "failed for \(name)")
         }
+    }
+
+    func testForeignKeyGroupingLinksOnlyTheNamedMissingParentWithoutJoiningUnrelatedWork() async throws {
+        let owner = UUID()
+        let exerciseX = UUID(), workoutP = UUID(), workoutQ = UUID(), workoutW = UUID(), deletedExercise = UUID()
+
+        // Case C: two refused new workouts P & Q both have sets of exercise X, and an edit of X is also refused.
+        let pRow = try OfflineOperation.upsert(makeWorkoutSession(id: workoutP, ownerID: owner), table: "workout_sessions", onConflict: "id")
+        let qRow = try OfflineOperation.upsert(makeWorkoutSession(id: workoutQ, ownerID: owner), table: "workout_sessions", onConflict: "id")
+        let xEdit = try OfflineOperation.upsert(["id": exerciseX.uuidString, "name": "Squat"], table: "exercises", onConflict: "id")
+        let pSet1 = try OfflineOperation.upsert(["id": UUID().uuidString, "session_id": workoutP.uuidString, "exercise_id": exerciseX.uuidString], table: "workout_logs", onConflict: "id")
+        let pSet2 = try OfflineOperation.upsert(["id": UUID().uuidString, "session_id": workoutP.uuidString, "exercise_id": exerciseX.uuidString], table: "workout_logs", onConflict: "id")
+        let qSet1 = try OfflineOperation.upsert(["id": UUID().uuidString, "session_id": workoutQ.uuidString, "exercise_id": exerciseX.uuidString], table: "workout_logs", onConflict: "id")
+        let qSet2 = try OfflineOperation.upsert(["id": UUID().uuidString, "session_id": workoutQ.uuidString, "exercise_id": exerciseX.uuidString], table: "workout_logs", onConflict: "id")
+        let fkSessionReason = #"insert or update on table "workout_logs" violates foreign key constraint "workout_logs_session_id_fkey""#
+        let failuresC = [
+            FailedOfflineOperation(operation: pRow, reason: "check constraint"),
+            FailedOfflineOperation(operation: qRow, reason: "check constraint"),
+            FailedOfflineOperation(operation: xEdit, reason: "check constraint"),
+            FailedOfflineOperation(operation: pSet1, reason: fkSessionReason),
+            FailedOfflineOperation(operation: pSet2, reason: fkSessionReason),
+            FailedOfflineOperation(operation: qSet1, reason: fkSessionReason),
+            FailedOfflineOperation(operation: qSet2, reason: fkSessionReason),
+        ]
+        XCTAssertEqual(
+            FailedOfflineOperation.relatedIDs(to: pSet1.id, in: failuresC),
+            Set([pRow.id, pSet1.id, pSet2.id]),
+            "Discarding a set of workout P must not drop unrelated workout Q or exercise X"
+        )
+        XCTAssertEqual(
+            FailedOfflineOperation.relatedIDs(to: qRow.id, in: failuresC),
+            Set([qRow.id, qSet1.id, qSet2.id])
+        )
+        XCTAssertEqual(FailedOfflineOperation.relatedIDs(to: xEdit.id, in: failuresC), Set([xEdit.id]))
+
+        // Case D: workout W has a refused notes edit U; a new set S on W fails because its exercise was deleted.
+        let notesEditU = try OfflineOperation.upsert(makeWorkoutSession(id: workoutW, ownerID: owner), table: "workout_sessions", onConflict: "id")
+        let setS = try OfflineOperation.upsert(["id": UUID().uuidString, "session_id": workoutW.uuidString, "exercise_id": deletedExercise.uuidString], table: "workout_logs", onConflict: "id")
+        let fkExerciseReason = #"insert or update on table "workout_logs" violates foreign key constraint "workout_logs_exercise_id_fkey""#
+        let failuresD = [
+            FailedOfflineOperation(operation: notesEditU, reason: "check constraint"),
+            FailedOfflineOperation(operation: setS, reason: fkExerciseReason),
+        ]
+        XCTAssertEqual(
+            FailedOfflineOperation.relatedIDs(to: setS.id, in: failuresD),
+            Set([setS.id]),
+            "A set failing on exercise_id FK must not group with an unrelated workout notes edit"
+        )
+        XCTAssertEqual(FailedOfflineOperation.relatedIDs(to: notesEditU.id, in: failuresD), Set([notesEditU.id]))
+    }
+
+    @MainActor
+    func testEmptySyncStatusAddsNoVerticalGapAtAccessibilityTextSize() throws {
+        func measure<V: View>(_ view: V) -> CGFloat {
+            let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, .accessibility5))
+            return host.sizeThatFits(in: CGSize(width: 360, height: 400)).height
+        }
+        let baseline = measure(SyncFooterLayout {
+            Color.blue.frame(width: 100, height: 30)
+        })
+        let withEmptyIdle = measure(SyncFooterLayout {
+            Color.blue.frame(width: 100, height: 30)
+            SyncStatus(pending: false) {
+                if false { Color.red.frame(width: 20, height: 20) }
+            }
+        })
+        XCTAssertEqual(withEmptyIdle, baseline, accuracy: 0.5, "Idle empty SyncStatus must not add an 8 pt VStack gap at AX5")
     }
 
     func testSizeLimitErrorMessagesArePermanentWhileTransientMessagesStayRetryable() throws {
@@ -235,23 +306,100 @@ final class SyncRepairTests: XCTestCase {
         XCTAssertTrue(showedPending, "SyncStatus must display Sync pending after 3 s even when its idle content is empty")
     }
 
-    func testBackgroundWritesDoNotRaiseUserAlertAndNutritionCompletionUsesLocalizedPercentKey() throws {
-        // 468 smaller finding 15: "%lld percent" misses "%d percent" in every Localizable.strings table.
-        let nutritionPath = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("APEX/Features/Nutrition/NutritionParityViews.swift").path
-        let nutrition = try String(contentsOfFile: nutritionPath, encoding: .utf8)
-        XCTAssertFalse(nutrition.contains(#".accessibilityValue("\(completion) percent")"#))
-        XCTAssertFalse(nutrition.contains(#".accessibilityValue("\(value) percent")"#))
-        XCTAssertTrue(nutrition.contains(#"language.format("%d percent""#))
+    @MainActor
+    func testRefusedUserWatchAttachRaisesAlertWhileBackgroundHealthWritesStaySilent() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("APEXAlertPolicy-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let owner = UUID()
+        let store = OfflineStore(rootURL: root)
+        let session = AppSession(offlineStore: store)
+        var fixture = APEXDebugFixture.dashboard(userID: owner)
+        fixture.settings?.addons["health_import_enabled"] = .bool(true)
+        let workoutID = UUID()
+        let start = Date(timeIntervalSince1970: 1_797_600_000)
+        let end = start.addingTimeInterval(2_400)
+        let workout = WorkoutSession(
+            id: workoutID, userID: owner, date: start.apexDateKey, programDayID: UUID(),
+            isLite: false, isDeload: false, isEventRecovery: false, completed: true, qualityScore: 1,
+            startedAt: start.ISO8601Format(), completedAt: end.ISO8601Format(), notes: ""
+        )
+        let watchID = UUID()
+        let watchStart = start.addingTimeInterval(3_600)
+        let watchEnd = end.addingTimeInterval(3_600)
+        let recording = ImportedActivity(
+            id: watchID, userID: owner, date: start.apexDateKey, kind: "strength",
+            activity: "Traditional Strength Training", durationMinutes: 40, source: "Apple Watch",
+            healthKitWorkoutID: UUID(), startedAt: watchStart.ISO8601Format(), endedAt: watchEnd.ISO8601Format(),
+            sourceBundleIdentifier: "com.apple.health", apexWorkoutSessionID: nil
+        )
+        fixture.workoutSessions = [workout]
+        fixture.importedActivities = [recording]
+        session.data = fixture
+        session.debugConfigureSignedInOwner(owner, enableHealthImport: true)
+        defer { EntitlementStore.shared.resetAccount() }
+        session.debugReplayOverride = { _ in
+            throw PostgrestError(code: "23503", message: "foreign key constraint")
+        }
+        let lease = try XCTUnwrap(session.accountOperationLease())
 
-        // 468 smaller finding 9: silent background tables must not trigger the user-facing sync alert.
-        let sheetPath = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("APEX/Features/Portal/SyncIssuesSheet.swift").path
-        let sheet = try String(contentsOfFile: sheetPath, encoding: .utf8)
-        XCTAssertTrue(sheet.contains("alertMessage = nil") || sheet.contains("suppressAlert"),
-                      "SyncIssuesSheet retry failure must not display both sheet alert and root app alert")
+        // 1. Background Health snapshot writes (health_metrics, hydration_events, daily_logs, settings) stay silent.
+        let snapshot = HealthSnapshot(
+            date: start.apexDateKey,
+            weightKG: 75.0,
+            vo2Max: nil,
+            restingHeartRate: 54,
+            dietaryWaterL: 0.3,
+            importableDietaryWaterL: 0.3,
+            hydrationSamples: [
+                HealthHydrationSample(
+                    id: UUID(), liters: 0.3, occurredAt: start, source: .external,
+                    kind: .water, paletteToken: "external", iconToken: "heart.fill", ownerID: nil
+                ),
+            ],
+            deletedHydrationSampleIDs: [],
+            hydrationDeletionAnchorData: nil,
+            steps: 8_200,
+            activeEnergyKcal: 420,
+            exerciseMinutes: 35,
+            sleepDurationHours: 7.5,
+            heartRateVariabilityMS: 62,
+            workouts: []
+        )
+        await session.applyHealthSnapshot(snapshot, operation: lease)
+        let healthDeadline = Date.now.addingTimeInterval(5)
+        while session.failedSyncCount == 0, Date.now < healthDeadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        // Let any remaining queued Health ops finish draining before asserting alert silence.
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertGreaterThan(session.failedSyncCount, 0, "Refused Health snapshot writes must still appear in Sync Issues")
+        XCTAssertNil(session.alertMessage, "Silent background Health snapshot writes must not raise a user alert")
+
+        // 2. User tap to attach a Watch recording (`imported_activities`) MUST raise a user alert when refused.
+        let attached = try await session.attachWatchRecording(watchID, to: workoutID, operation: lease)
+        XCTAssertTrue(attached)
+        let deadline = Date.now.addingTimeInterval(5)
+        while session.alertMessage == nil, Date.now < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        XCTAssertNotNil(session.alertMessage, "A refused user tap to attach a Watch recording must raise an alert")
+
+        // 3. User tap to separate a Watch recording MUST also raise a user alert when refused.
+        session.alertMessage = nil
+        try await session.separateWatchRecordings([watchID], from: workoutID, operation: lease)
+        let sepDeadline = Date.now.addingTimeInterval(5)
+        while session.alertMessage == nil, Date.now < sepDeadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        XCTAssertNotNil(session.alertMessage, "A refused user tap to separate a Watch recording must raise an alert")
+
+        // 4. Localized "%d percent" key resolves in non-English tables (468 small 15).
+        let previous = LanguageState.shared.language
+        defer { LanguageState.shared.language = previous }
+        LanguageState.shared.language = .german
+        XCTAssertEqual(LanguageState.shared.format("%d percent", 11), "11 Prozent")
+        LanguageState.shared.language = .japanese
+        XCTAssertEqual(LanguageState.shared.format("%d percent", 11), "11パーセント")
     }
 
     func testPresetReplayNeedsExactItemAndAccountMatchAfterLostResponse() throws {

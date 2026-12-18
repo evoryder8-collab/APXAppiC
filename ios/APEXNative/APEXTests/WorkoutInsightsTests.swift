@@ -1149,6 +1149,98 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertGreaterThan(try hikeEnding(hour: 10, minute: 0), baseline.endurance)
     }
 
+    func testLinkedRecordingsHaveNoOneThirdOverlapCliffAndTreatUnloggedStaleTimersAsOneWorkout() throws {
+        var base = APEXDebugFixture.dashboard(userID: ownerID)
+        base.profile?.baselineDate = "2026-11-01"
+        base.orbitRuns = []
+        let days = 3...7
+        func score(
+            startHour: Int = 8, startMinute: Int = 0,
+            endHour: Int, endMinute: Int,
+            makeLogs: (UUID) -> [WorkoutLog],
+            makeRecordings: (Int, UUID) -> [ImportedActivity]
+        ) throws -> FBSnapshot {
+            var data = base
+            var sessions: [WorkoutSession] = []
+            var logs: [WorkoutLog] = []
+            var rows: [ImportedActivity] = []
+            for day in days {
+                let start = local(day: day, hour: startHour, minute: startMinute)
+                let end = local(day: day, hour: endHour, minute: endMinute)
+                let id = UUID(uuidString: String(format: "00000000-0000-4000-8000-%06d000002", day))!
+                sessions.append(session(id: id, date: start.apexDateKey, startedAt: start.ISO8601Format(), completedAt: end.ISO8601Format()))
+                logs += makeLogs(id)
+                rows += makeRecordings(day, id)
+            }
+            data.workoutSessions = sessions
+            data.workoutLogs = logs
+            data.importedActivities = rows
+            var input = try XCTUnwrap(FitnessBrainService.engineInput(from: data))
+            input.rulesFrom = "2026-11-01"
+            return try XCTUnwrap(FitnessBrainEngine.compute(input, throughDate: "2026-11-08").snapshots.last)
+        }
+        func runLog(_ id: UUID) -> WorkoutLog {
+            var r = log(sessionID: id, set: 1, weight: nil, reps: nil, duration: 1_800)
+            r.exerciseName = "Outdoor Run"; r.movementID = "run_outdoor"; r.distanceMeters = 5_000
+            return r
+        }
+
+        // No 1/3 cliff: 20 min vs 19 min (and 1,200 s vs 1,199 s) shared on a 60-min run keeps the 40 uncovered minutes.
+        func runOverlap(_ seconds: TimeInterval) throws -> Double {
+            try score(endHour: 9, endMinute: 0, makeLogs: { [runLog($0)] }, makeRecordings: { day, id in
+                let s = local(day: day, hour: 9).addingTimeInterval(-seconds)
+                let e = s.addingTimeInterval(3_600)
+                return [watch("running", "Outdoor Run", kind: "endurance", from: s, to: e).linkingToAPEXSession(id)]
+            }).endurance
+        }
+        let e19 = try runOverlap(1_140)
+        let e20 = try runOverlap(1_200)
+        let e1199 = try runOverlap(1_199)
+        XCTAssertLessThanOrEqual(abs(e20 - e19), 0.25, "20 vs 19 min shared must be smooth, not drop 40 uncovered minutes to 50")
+        XCTAssertEqual(e20, e1199, "1 second across 1/3 must not flip endurance")
+        XCTAssertGreaterThan(e20, 54)
+
+        // A 3 h 52 min run sharing 31 min with a 79-min mixed session keeps its uncovered minutes.
+        let longRun = try score(startHour: 9, startMinute: 6, endHour: 10, endMinute: 25,
+                                makeLogs: { [log(sessionID: $0), runLog($0)] },
+                                makeRecordings: { day, id in
+            let s = local(day: day, hour: 9, minute: 54), e = local(day: day, hour: 13, minute: 46)
+            return [watch("running", "Outdoor Run", kind: "endurance", from: s, to: e).linkingToAPEXSession(id)]
+        })
+        XCTAssertGreaterThan(longRun.endurance, 55)
+
+        // Logged sets vs no sets on the same 08:00-08:30 clock with a late Watch lift 08:10-08:45 agree and match no-Watch.
+        let noWatchHealth = try score(endHour: 8, endMinute: 30, makeLogs: { _ in [] }, makeRecordings: { _, _ in [] }).health
+        func lateLift(_ logs: (UUID) -> [WorkoutLog]) throws -> Double {
+            try score(endHour: 8, endMinute: 30, makeLogs: logs, makeRecordings: { day, id in
+                [recording(ownerID, from: local(day: day, hour: 8, minute: 10),
+                           to: local(day: day, hour: 8, minute: 45), energy: 210, linkedTo: id)]
+            }).health
+        }
+        XCTAssertEqual(try lateLift { _ in [] }, try lateLift { [log(sessionID: $0)] })
+        XCTAssertEqual(try lateLift { _ in [] }, noWatchHealth, "Watch copy overhang must not pay extra Health over no Watch")
+
+        // Abandoned (>6 h) timer without logged sets: no 60 s cliff for run, no extra Health for 2-min late lift.
+        func staleRun(_ offsetSeconds: TimeInterval) throws -> Double {
+            try score(endHour: 15, endMinute: 10, makeLogs: { _ in [] }, makeRecordings: { day, id in
+                let s = local(day: day, hour: 8).addingTimeInterval(offsetSeconds)
+                let e = local(day: day, hour: 9, minute: 5)
+                return [watch("running", "Outdoor Run", kind: "endurance", from: s, to: e).linkingToAPEXSession(id)]
+            }).endurance
+        }
+        XCTAssertEqual(try staleRun(61), try staleRun(59))
+        XCTAssertEqual(try staleRun(61), 50)
+
+        func staleLift(_ offsetSeconds: TimeInterval) throws -> Double {
+            try score(endHour: 15, endMinute: 10, makeLogs: { _ in [] }, makeRecordings: { day, id in
+                let s = local(day: day, hour: 8).addingTimeInterval(offsetSeconds)
+                let e = s.addingTimeInterval(3_600)
+                return [recording(ownerID, from: s, to: e, energy: 360, linkedTo: id)]
+            }).health
+        }
+        XCTAssertEqual(try staleLift(120), try staleLift(30))
+    }
+
     func testAttachingEarlierWatchRestartsPreservesAvatarHealth() throws {
         var data = APEXDebugFixture.dashboard(userID: ownerID)
         data.profile?.baselineDate = "2026-11-01"
