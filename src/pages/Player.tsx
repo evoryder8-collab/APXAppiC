@@ -812,6 +812,7 @@ export function Player() {
                 accent={accent}
                 elapsed={state.elapsed}
                 paused={state.paused}
+                motionPaused={state.paused || (block.kind === 'set' && !setAnnouncementReady)}
                 counted={state.countedReps}
                 onPause={(p) => dispatch({ type: 'pause', paused: p })}
                 onSkipRest={advance}
@@ -897,16 +898,18 @@ export function Player() {
         </div>
       </div>
       {!finished && (
-        <button
-          type="button"
-          onClick={openAlreadyFinished}
-          className="fixed right-4 bottom-[calc(6.6rem+env(safe-area-inset-bottom))] z-40 rounded-full px-4 py-3 text-[11px] font-black text-white shadow-xl"
-          style={{ background: accent.gradient }}
-          aria-label={voiceText('Already finished?')}
-          data-already-finished
-        >
-          ✓ {voiceText('Already finished?')}
-        </button>
+        <div className="mt-3 flex justify-end">
+          <button
+            type="button"
+            onClick={openAlreadyFinished}
+            className="rounded-full px-4 py-3 text-[11px] font-black text-white shadow-xl"
+            style={{ background: accent.gradient }}
+            aria-label={voiceText('Already finished?')}
+            data-already-finished
+          >
+            ✓ {voiceText('Already finished?')}
+          </button>
+        </div>
       )}
       <AnimatePresence>
         {showAlreadyFinished && (
@@ -1085,6 +1088,7 @@ function BlockView(props: {
   accent: Accent
   elapsed: number
   paused: boolean
+  motionPaused: boolean
   counted: Record<string, number>
   onPause: (p: boolean) => void
   onSkipRest: () => void
@@ -1183,7 +1187,7 @@ function BlockView(props: {
             {block.groupLabel ? `${block.groupLabel} · ` : ''}{t(e.name)} · {block.groupLabel ? `${t('Round')} ` : ''}{block.setNo}/{block.totalSets}
             {block.side ? ` · ${t(block.side === 'left' ? 'Left side' : 'Right side')}` : ''}
           </p>
-          <GuidedMotion block={block} elapsed={props.elapsed} paused={props.paused} />
+          <GuidedMotion block={block} elapsed={props.elapsed} paused={props.motionPaused} />
           {timed != null ? (
             <RestRing accent={accent} remaining={Math.max(0, timed - props.elapsed)} total={timed} label={t('Remaining')} />
           ) : (
@@ -1220,7 +1224,7 @@ function BlockView(props: {
         )}
         <h2 className="mt-1 font-display text-2xl leading-tight font-bold text-ink">{t(e.name)}</h2>
         {e.tempo_note && <p className="mt-1 text-xs font-semibold text-ink-soft">{e.tempo_note}</p>}
-        <GuidedMotion block={block} elapsed={props.elapsed} paused={props.paused} />
+        <GuidedMotion block={block} elapsed={props.elapsed} paused={props.motionPaused} />
         <div className="my-5">
           <motion.p
             key={rep}

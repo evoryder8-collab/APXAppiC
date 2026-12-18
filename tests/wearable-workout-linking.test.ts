@@ -210,6 +210,90 @@ test('an abandoned clock cannot turn a simultaneous recording into a second spor
   for (const offset of [-60, 60]) assert.ok(scoreLift('T15:10:00Z', copy(offset)).endurance > closed.endurance)
 })
 
+test('briefly overlapping same-sport recordings and surrounding other sports keep their uncovered minutes', () => {
+  const days = ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']
+  const scoreWith = (
+    end: string,
+    makeLogs: (sessionId: string) => WorkoutLog[],
+    makeRecordings: (date: string) => ImportedActivity[],
+  ) => {
+    const sessions = days.map(date => session({ id: date, date, started_at: date + 'T08:00:00Z', completed_at: date + end }))
+    const data = pairing(sessions, days.flatMap(makeRecordings), sessions.flatMap(s => makeLogs(s.id)))
+    data.profile = { ...data.profile!, baseline_date: '2026-12-01' }
+    return computeEngine(data, days.at(-1)!, { rulesFrom: '2026-12-11' }).snapshots.at(-1)!
+  }
+  const baseline = scoreLift('T08:30:00Z', () => [])
+
+  // Same sport sharing 1 minute: Watch run (08:29-09:29) on a logged run (08:00-08:30) keeps its 59 uncovered minutes.
+  const runLog = (id: string): WorkoutLog[] => [{
+    id: `run-${id}`, user_id: 'owner', session_id: id, exercise_id: null, exercise_name: 'Outdoor Run',
+    movement_id: 'run_outdoor', set_no: 1, weight_kg: null, reps: null, duration_seconds: 1800,
+    distance_meters: 5000, rir: null, skipped: false, override_flag: false, created_at: '',
+  }]
+  const yogaLog = (id: string): WorkoutLog[] => [{
+    id: `yoga-${id}`, user_id: 'owner', session_id: id, exercise_id: null, exercise_name: 'Pigeon Pose',
+    movement_id: 'pigeon_pose', set_no: 1, weight_kg: null, reps: null, duration_seconds: 60,
+    rir: null, skipped: false, override_flag: false, created_at: '',
+  }]
+  const mixedLog = (id: string): WorkoutLog[] => [squat(id), ...runLog(id)]
+  const touchingRun = scoreWith('T08:30:00Z', mixedLog, date => [activity('run-' + date, {
+    date, kind: 'endurance', activity: 'Outdoor Run', workout_name_key: 'health.workout.running',
+    started_at: date + 'T07:30:00Z', ended_at: date + 'T08:01:00Z', duration_min: 31, active_energy_kcal: 310,
+    apex_workout_session_id: date,
+  })])
+  assert.ok(touchingRun.endurance > baseline.endurance, 'a run sharing 1 min with a mixed session keeps its 30 uncovered minutes')
+
+  // Same sport strength sharing 1 minute (08:24-09:24 on 08:00-08:25) keeps its uncovered minutes, matching loose/touching.
+  const liftOverlap1 = scoreLift('T08:25:00Z', date => [activity('lift-' + date, {
+    date, started_at: date + 'T08:24:00Z', ended_at: date + 'T09:24:00Z', duration_min: 60,
+    active_energy_kcal: 360, apex_workout_session_id: date,
+  })])
+  const liftTouching = scoreLift('T08:25:00Z', date => [activity('lift-' + date, {
+    date, started_at: date + 'T08:25:00Z', ended_at: date + 'T09:25:00Z', duration_min: 60,
+    active_energy_kcal: 360, apex_workout_session_id: date,
+  })])
+  assert.equal(liftOverlap1.health, liftTouching.health, 'a Watch lift sharing 1 min keeps its 59 uncovered minutes')
+
+  // Workout without logged sets: a Watch yoga or run sharing 1 min still keeps its uncovered minutes.
+  const noSetsRun = scoreWith('T08:30:00Z', () => [], date => [activity('run-' + date, {
+    date, kind: 'endurance', activity: 'Outdoor Run', workout_name_key: 'health.workout.running',
+    started_at: date + 'T07:30:00Z', ended_at: date + 'T08:01:00Z', duration_min: 31, active_energy_kcal: 310,
+    apex_workout_session_id: date,
+  })])
+  assert.ok(noSetsRun.endurance > baseline.endurance, 'a run sharing 1 min with a no-sets session keeps its uncovered minutes')
+  const noSetsYoga = scoreWith('T08:30:00Z', () => [], date => [activity('yoga-' + date, {
+    date, kind: 'mobility', activity: 'Yoga', workout_name_key: 'health.workout.yoga',
+    started_at: date + 'T08:29:00Z', ended_at: date + 'T09:29:00Z', duration_min: 60, active_energy_kcal: 180,
+    apex_workout_session_id: date,
+  })])
+  assert.ok(noSetsYoga.flexibility > baseline.flexibility, 'a yoga session sharing 1 min keeps its uncovered minutes')
+  const yogaTouching = scoreWith('T08:30:00Z', yogaLog, date => [activity('yoga-' + date, {
+    date, kind: 'mobility', activity: 'Yoga', workout_name_key: 'health.workout.yoga',
+    started_at: date + 'T08:29:00Z', ended_at: date + 'T09:29:00Z', duration_min: 60, active_energy_kcal: 180,
+    apex_workout_session_id: date,
+  })])
+  assert.ok(yogaTouching.flexibility > baseline.flexibility)
+
+  // Other sport starting 59 s vs 61 s after the lift has no 60-second cliff.
+  const hikeAt = (sec: string) => scoreLift('T08:33:00Z', date => [activity('hike-' + date, {
+    date, kind: 'endurance', activity: 'Hiking', workout_name_key: 'health.workout.hiking',
+    started_at: date + 'T' + sec + 'Z', ended_at: date + 'T09:10:00Z', duration_min: 69, active_energy_kcal: 414,
+    apex_workout_session_id: date,
+  })]).endurance
+  assert.ok(hikeAt('08:00:59') > baseline.endurance, 'a hike starting 59 s after a lift keeps its minutes after the lift')
+  assert.equal(hikeAt('08:00:59'), hikeAt('08:01:01'), 'no 60-second step discontinuity for another sport')
+
+  // Other sport ending with the lift vs 1 min early, and a 3-hour hike enclosing a 20-min lift.
+  const hikeEndsAt = (endTime: string, minutes: number) => scoreLift('T08:20:00Z', date => [activity('hike-' + date, {
+    date, kind: 'endurance', activity: 'Hiking', workout_name_key: 'health.workout.hiking',
+    started_at: date + 'T07:00:00Z', ended_at: date + 'T' + endTime + 'Z', duration_min: minutes,
+    active_energy_kcal: minutes * 6, apex_workout_session_id: date,
+  })]).endurance
+  assert.ok(hikeEndsAt('08:20:00', 80) > baseline.endurance, 'a hike ending with the lift keeps its 60 min before the lift')
+  assert.equal(hikeEndsAt('08:20:00', 80), hikeEndsAt('08:19:00', 79))
+  assert.ok(hikeEndsAt('10:00:00', 180) > baseline.endurance, 'a 3-hour hike enclosing a 20-min lift keeps its 160 uncovered minutes')
+})
+
 test('leaving the lift timer open past six hours uses its Watch clock without a second workout bonus', () => {
   const mirror = (date: string) => [activity(date, { date, started_at: date + 'T08:00:00Z', ended_at: date + 'T09:05:00Z',
     duration_min: 65, active_energy_kcal: 700, apex_workout_session_id: date })]

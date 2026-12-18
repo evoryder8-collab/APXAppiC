@@ -141,7 +141,7 @@ struct NutritionGlanceCard: View {
                                     .font(APEXFont.mono(10))
                                     .fixedSize()
                                     .accessibilityLabel("Daily completion")
-                                    .accessibilityValue("\(completion) percent")
+                                    .accessibilityValue(language.format("%d percent", completion))
                             }
                         }
                         if canEditTargets {
@@ -312,6 +312,7 @@ struct NutritionGlanceCard: View {
 
 private struct CompletionRing: View {
     let value: Int
+    @State private var language = LanguageState.shared
 
     var body: some View {
         ZStack {
@@ -328,7 +329,7 @@ private struct CompletionRing: View {
         }
         .frame(width: 63, height: 63)
         .accessibilityLabel("Daily completion")
-        .accessibilityValue("\(value) percent")
+        .accessibilityValue(language.format("%d percent", value))
     }
 }
 

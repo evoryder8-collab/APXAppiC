@@ -242,11 +242,31 @@ enum WatchMealCompanion {
         )
     }
 
-    // Keep mutation.day as the meal's filing date. The block time belongs to the wearer's day.
-    static func finishedAt(_ mutation: WatchMealMutation, blockTime: String) -> Date {
+    // Keep mutation.day as the meal's filing date. Resolve the block clock on the wearer's zone so
+    // post-midnight confirmations never jump ahead and travel saves stay on their filing day.
+    static func finishedAt(
+        _ mutation: WatchMealMutation,
+        blockTime: String,
+        accountClock: CompanionDayClock? = nil
+    ) -> Date {
         let wearer = CompanionDayClock(zoneID: mutation.wearerZoneID)
-        return finishedAt(addedAt: mutation.addedAt, day: wearer.day(at: mutation.addedAt),
-                          blockTime: blockTime, calendar: wearer.calendar)
+        let clock = blockTime.split(separator: ":").compactMap { Int($0) }
+        guard clock.count == 2 else { return mutation.addedAt }
+        if let accountClock {
+            let scheduled = [-1, 0, 1]
+                .compactMap { wearer.time(on: APEXDateMath.adding(days: $0, to: mutation.day),
+                                          hour: clock[0], minute: clock[1]) }
+                .first { accountClock.day(at: $0) == mutation.day }
+                ?? wearer.time(on: mutation.day, hour: clock[0], minute: clock[1])
+            guard let scheduled else { return mutation.addedAt }
+            guard accountClock.day(at: mutation.addedAt) == mutation.day else { return scheduled }
+            return abs(mutation.addedAt.timeIntervalSince(scheduled)) <= 3 * 3_600 ? mutation.addedAt : scheduled
+        }
+        if let onWearerDay = wearer.time(on: wearer.day(at: mutation.addedAt), hour: clock[0], minute: clock[1]),
+           abs(mutation.addedAt.timeIntervalSince(onWearerDay)) <= 3 * 3_600 {
+            return mutation.addedAt
+        }
+        return wearer.time(on: mutation.day, hour: clock[0], minute: clock[1]) ?? mutation.addedAt
     }
 
     /// When the food was added, if that is near the block's own time on the day; otherwise the block's time,

@@ -289,7 +289,8 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
       coveredUntil = Math.max(coveredUntil, recording.end)
     }
   }
-  // A late start does not make a linked lift another sport. Keep a separate run's uncovered minutes.
+  // For normal workouts, shares already exclude the workout's clock; only substantial
+  // same-sport overlap is a copy. For abandoned (>6h) clocks, a matching start also is.
   if (clock) for (const { mode, spans: group } of byMode.values()) {
     group.sort(earlier)
     for (let i = 0; i < group.length;) {
@@ -298,10 +299,13 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
       let end = group[i++].end
       while (i < group.length && group[i].start <= end) end = Math.max(end, group[i++].end)
       const overlap = Math.min(end, clock.end) - Math.max(start, clock.start)
-      const sameSport = !performed?.size || !mode || performed.has(mode)
-      // The two start taps may be seconds apart. Scores use whole workout minutes.
-      const sameStart = Math.abs(start - clock.start) < 60_000
-      if (overlap > 0 && (sameSport || sameStart || (start < clock.start && end >= clock.end))) {
+      if (overlap <= 0) continue
+      const sameSport = Boolean(mode && performed?.has(mode))
+      const significantOverlap = overlap * 3 >= Math.min(end - start, clock.end - clock.start)
+      const isMirror = excludeTime
+        ? sameSport && significantOverlap
+        : Math.abs(start - clock.start) < 60_000 || (sameSport && significantOverlap)
+      if (isMirror) {
         for (let j = first; j < i; j++) mirrors.add(group[j].id)
       }
     }

@@ -80,3 +80,59 @@ test('identical Health values share one guarded write per value and account', as
   assert.deepEqual(writes, [28, ...Array(7).fill(4)])
   assert.deepEqual(guard, Array(7).fill(['kcal', 'protein_g']).flat())
 })
+
+test('storage object uploads are not aborted at the 40-second write limit while signed URLs and DB writes remain bounded', async t => {
+  t.mock.method(globalThis, 'fetch', async (_: RequestInfo | URL, init?: RequestInit) => {
+    const signal = init?.signal
+    return new Promise<Response>((resolve, reject) => {
+      const timer = setTimeout(() => resolve(new Response('{"Key":"apex-progress/x/photo.webp"}', { status: 200 })), 45)
+      signal?.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason) }, { once: true })
+    })
+  })
+  const uploaded = await boundedRead('https://example.test/storage/v1/object/apex-progress/x/photo.webp', {
+    method: 'POST', body: new Uint8Array(64),
+  }, 15)
+  assert.equal(uploaded.status, 200, 'a slow storage object upload finishes past 2 * timeoutMs')
+  await assert.rejects(
+    boundedRead('https://example.test/storage/v1/object/sign/apex-progress/x/photo.webp', { method: 'POST' }, 15),
+    { name: 'AbortError' },
+    'signed URL creation stays bounded',
+  )
+  await assert.rejects(
+    boundedRead('https://example.test/rest/v1/daily_logs', { method: 'POST' }, 15),
+    { name: 'AbortError' },
+    'database writes stay bounded',
+  )
+})
+
+test('boundedRead composes caller aborts without AbortSignal.any (Safari < 17.4 compatibility)', async t => {
+  const originalAny = AbortSignal.any
+  Object.defineProperty(AbortSignal, 'any', { value: undefined, configurable: true })
+  try {
+    t.mock.method(globalThis, 'fetch', async (_: RequestInfo | URL, init?: RequestInit) => {
+      const signal = init?.signal
+      return new Response(new ReadableStream({
+        start(controller) {
+          signal?.addEventListener('abort', () => controller.error(signal.reason), { once: true })
+          controller.enqueue(new Uint8Array([91]))
+        },
+      }))
+    })
+    const caller = new AbortController()
+    const response = await boundedRead('https://example.test/rest/v1/daily_logs', { signal: caller.signal }, 500)
+    setTimeout(() => caller.abort(new DOMException('Caller aborted', 'AbortError')), 15)
+    await assert.rejects(response.text(), { name: 'AbortError' })
+  } finally {
+    Object.defineProperty(AbortSignal, 'any', { value: originalAny, configurable: true })
+  }
+})
+
+test('AppStore schedules retry after a failed Health import, throttles its toast, and retries once after an initial load outage', async () => {
+  const { readFileSync } = await import('node:fs')
+  const store = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
+  const importBlock = store.slice(store.indexOf('const importDays ='), store.indexOf('while (queue.length > 0)'))
+  assert.match(importBlock, /setTimeout/, 'failed Health import must schedule a delayed flush retry instead of stalling later daily_logs writes')
+  assert.match(importBlock, /importErrorToasted|lastImport/, 'Health import failure toast must be deduplicated instead of firing on every attempt')
+  const fetchCatch = store.slice(store.indexOf("toast('Could not reach Supabase, running from local cache')"), store.indexOf('const refreshCoachContext ='))
+  assert.match(fetchCatch, /setTimeout/, 'failed initial load must schedule a delayed recovery retry after an outage')
+})

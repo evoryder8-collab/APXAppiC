@@ -42,10 +42,14 @@ struct HealthHydrationSample: Sendable {
     var watchZoneID: String? = nil
 
     // The same Watch drink may arrive via Health before the companion transfer.
-    func hydrationDay(fallback: String, accountClock: CompanionDayClock = .init(zoneID: nil)) -> String {
-        if source == .external { return accountClock.day(at: occurredAt) }
-        guard source == .apexWatch, let watchZoneID, TimeZone(identifier: watchZoneID) != nil else { return fallback }
-        return CompanionDayClock(zoneID: watchZoneID).day(at: occurredAt)
+    func hydrationDay(fallback: String, accountClock: CompanionDayClock? = nil) -> String {
+        if source == .apexWatch, let watchZoneID, TimeZone(identifier: watchZoneID) != nil {
+            return CompanionDayClock(zoneID: watchZoneID).day(at: occurredAt)
+        }
+        if let accountClock, source == .external || source == .apexWatch {
+            return accountClock.day(at: occurredAt)
+        }
+        return fallback
     }
 }
 

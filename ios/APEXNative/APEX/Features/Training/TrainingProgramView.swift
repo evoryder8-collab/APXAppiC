@@ -1766,6 +1766,7 @@ struct WorkoutPlayerView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var restRingDiameter: CGFloat = 116
     @State private var language = LanguageState.shared
     let day: ProgramDay
@@ -2657,8 +2658,9 @@ struct WorkoutPlayerView: View {
     }
 
     private var activeSetCard: some View {
-        GlassCard(radius: 34, padding: 22) {
-            VStack(spacing: 17) {
+        let compact = dynamicTypeSize.isAccessibilitySize
+        return GlassCard(radius: 34, padding: compact ? 14 : 22) {
+            VStack(spacing: compact ? 8 : 17) {
                 if let current {
                     if let counter = setCounterLine(current) {
                         Text(counter)
@@ -2667,7 +2669,7 @@ struct WorkoutPlayerView: View {
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
                     Text(language.text(current.name))
-                        .font(APEXFont.display(32))
+                        .font(APEXFont.display(compact ? 20 : 32))
                         .multilineTextAlignment(.center)
 
                     if let getReady = roomLeadInLeft {
@@ -2702,14 +2704,15 @@ struct WorkoutPlayerView: View {
                     }
 
                     if let artwork = GuidedArtwork.movement(current) {
+                        let isCircuit = ExerciseCatalog.postureCircuit?.stem == artwork.stem
                         GuidedArtworkView(
                             artwork: artwork, exercise: current, elapsed: repElapsed,
-                            advancing: cadenceGate.allowsTick(paused: paused, foreground: scenePhase == .active),
+                            advancing: cadenceGate.allowsTick(paused: paused, foreground: scenePhase == .active) && roomLeadInLeft == nil,
                             side: setExecution.side.flatMap { PlayerTimeline.Side(rawValue: $0.rawValue) },
                             strides: alternatingLeg == nil ? nil : PlayerTimeline.repTarget(current).map { $0 * 2 }
                         )
                         .id(current.id)
-                        .frame(height: 174)
+                        .frame(height: compact ? (isCircuit ? nil : 108) : 174)
                     }
 
                     if let hold = timedSeconds(current) {
@@ -2720,17 +2723,17 @@ struct WorkoutPlayerView: View {
                                 .stroke(accent.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                                 .rotationEffect(.degrees(-90))
                             Text("\(Int(max(0, hold - repElapsed).rounded(.up)))")
-                                .font(APEXFont.mono(48))
+                                .font(APEXFont.mono(compact ? 34 : 48))
                                 .foregroundStyle(accent)
                                 .contentTransition(.numericText())
                         }
-                        .frame(width: 170, height: 170)
+                        .frame(width: compact ? 124 : 170, height: compact ? 124 : 170)
                         Text(language.text("Remaining"))
                             .font(APEXFont.mono(13))
                             .foregroundStyle(APEXColor.secondaryInk)
                     } else if !PlayerTimeline.usesAutomaticCadence(for: current) {
                         Text("\(actualReps)")
-                            .font(APEXFont.mono(72))
+                            .font(APEXFont.mono(compact ? 32 : 72))
                             .foregroundStyle(accent)
                         Text(language.format(
                             "%@ target · tap Done when completed",
@@ -2742,7 +2745,7 @@ struct WorkoutPlayerView: View {
                     } else {
                         /* Auto-paced rep counter */
                         Text("\(alternatingLeg?.rep ?? actualReps)")
-                            .font(APEXFont.mono(84))
+                            .font(APEXFont.mono(compact ? 36 : 84))
                             .foregroundStyle(accent)
                             .contentTransition(.numericText())
                         if let target = targetReps(current) {
@@ -2757,21 +2760,44 @@ struct WorkoutPlayerView: View {
                     }
 
                     if canPress {
-                    HStack(spacing: 12) {
-                        Button(language.text(paused ? "Resume" : "Pause")) { press(paused ? .resume : .pause) { paused.toggle() } }
-                            .buttonStyle(.bordered)
-                            .accessibilityIdentifier("workout-pause-set")
+                        if compact {
+                            VStack(spacing: 8) {
+                                Button {
+                                    press(.advance) { endCurrentSet(skipped: false) }
+                                } label: {
+                                    Label(language.text("Done"), systemImage: "checkmark")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(accent)
+                                .accessibilityIdentifier("workout-end-set")
 
-                        Button {
-                            press(.advance) { endCurrentSet(skipped: false) }
-                        } label: {
-                            Label(language.text("Done"), systemImage: "checkmark")
-                                .frame(maxWidth: .infinity)
+                                Button {
+                                    press(paused ? .resume : .pause) { paused.toggle() }
+                                } label: {
+                                    Text(language.text(paused ? "Resume" : "Pause"))
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                                .accessibilityIdentifier("workout-pause-set")
+                            }
+                        } else {
+                            HStack(spacing: 12) {
+                                Button(language.text(paused ? "Resume" : "Pause")) { press(paused ? .resume : .pause) { paused.toggle() } }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityIdentifier("workout-pause-set")
+
+                                Button {
+                                    press(.advance) { endCurrentSet(skipped: false) }
+                                } label: {
+                                    Label(language.text("Done"), systemImage: "checkmark")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(accent)
+                                .accessibilityIdentifier("workout-end-set")
+                            }
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(accent)
-                        .accessibilityIdentifier("workout-end-set")
-                    }
                     }
 
                     HStack {

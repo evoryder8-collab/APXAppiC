@@ -56,7 +56,8 @@ enum SyncFailurePolicy {
 
         // The SDK decodes message-only JSON into PostgrestError without its HTTP status.
         if databaseCode == nil, let message = databaseMessage?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-           ["payload too large", "request entity too large", "413 request entity too large", "content too large"].contains(message) {
+           ["payload too large", "request entity too large", "content too large",
+            "request body too large", "request size limit exceeded"].contains(where: message.contains) {
             return .permanent
         }
         if let databaseCode = databaseCode?.uppercased() {
@@ -231,19 +232,35 @@ struct FailedOfflineOperation: Codable, Identifiable, Sendable, LocalizedError {
 
     // A refused bundle is one decision, whether opened on the edit or on a dependent removal.
     static func relatedIDs(to id: UUID, in failures: [Self]) -> Set<UUID> {
-        let available = Set(failures.map(\.id))
-        guard available.contains(id) else { return [] }
+        let byID = Dictionary(uniqueKeysWithValues: failures.map { ($0.id, $0) })
+        guard let target = byID[id] else { return [] }
+        // A superseded row stands alone: discarding it must not drop retryable removals,
+        // and retrying it must stay blocked without blocking those removals.
+        if target.superseded == true { return [id] }
+        let writesByID = Dictionary(uniqueKeysWithValues: failures.map { ($0.id, ReplayScope($0.operation).writes) })
         var ids: Set<UUID> = [id]
         var previousCount = 0
         while ids.count != previousCount {
             previousCount = ids.count
-            for failure in failures where failure.reason == SyncFailurePolicy.relatedEdit {
-                guard let keys = failure.operation.parentKeys else { continue }
-                let group = available.intersection(keys.keys).union([failure.id])
-                if !group.isDisjoint(with: ids) { ids.formUnion(group) }
+            for failure in failures {
+                if failure.reason == SyncFailurePolicy.relatedEdit, let keys = failure.operation.parentKeys {
+                    let group = Set(keys.keys).union([failure.id])
+                    if !group.isDisjoint(with: ids) { ids.formUnion(group) }
+                } else if SyncFailurePolicy.category(persistedReason: failure.reason) == .missingDependency {
+                    let parents = ReplayScope(failure.operation).parents
+                    guard !parents.isEmpty else { continue }
+                    let matchingParents = failures.filter {
+                        $0.id != failure.id && $0.superseded != true
+                            && ReplayScope.overlaps(parents, writesByID[$0.id] ?? [])
+                    }.map(\.id)
+                    if !matchingParents.isEmpty {
+                        let group = Set(matchingParents).union([failure.id])
+                        if !group.isDisjoint(with: ids) { ids.formUnion(group) }
+                    }
+                }
             }
         }
-        return ids
+        return ids.filter { byID[$0] != nil && byID[$0]?.superseded != true }
     }
 
     init(operation: OfflineOperation, reason: String, failedAt: Date = .now) {
@@ -322,7 +339,8 @@ extension MealPresetRPCPayload {
     // A response can be lost after the server commits the RPC. A version alone cannot prove success.
     func matches(_ preset: MealPreset, items: [MealPresetItem], owner: UUID) -> Bool {
         guard preset.userID == owner, preset.id == pPreset.id, preset.version > 0,
-              preset.version - 1 == pExpectedVersion, preset.name == String(pPreset.name.prefix(120)),
+              preset.version - 1 == pExpectedVersion,
+              preset.name == String(String.UnicodeScalarView(pPreset.name.unicodeScalars.prefix(120))),
               preset.mealSlot == MealBlocks.storageSlot(pPreset.mealSlot),
               preset.sourcePlannedMealID == pPreset.sourcePlannedMealID, preset.archived == pPreset.archived,
               !pItems.isEmpty, items.count == pItems.count else { return false }

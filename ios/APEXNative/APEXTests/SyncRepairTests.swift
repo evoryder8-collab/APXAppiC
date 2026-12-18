@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 import Supabase
 @testable import APEX
 
@@ -96,12 +97,161 @@ final class SyncRepairTests: XCTestCase {
         let newer = try OfflineOperation.upsert(["id": session], table: "workout_sessions", onConflict: nil)
         try await store.enqueue(newer, for: owner)
         try await store.acknowledge(newer, for: owner)
-        try await store.resolveFailure(removal.id, retry: true, for: owner)
-        let pending = try await store.pendingOperations(for: owner)
-        let failed = try await store.failedOperations(for: owner)
+        // The superseded workout edit itself cannot replay, while the set removal stays retryable.
+        try await store.resolveFailure(edit.id, retry: true, for: owner)
+        var pending = try await store.pendingOperations(for: owner)
+        var failed = try await store.failedOperations(for: owner)
         XCTAssertTrue(pending.isEmpty)
         XCTAssertEqual(failed.count, 2)
         XCTAssertEqual(failed.first { $0.id == edit.id }?.superseded, true)
+        try await store.resolveFailure(removal.id, retry: true, for: owner)
+        pending = try await store.pendingOperations(for: owner)
+        failed = try await store.failedOperations(for: owner)
+        XCTAssertEqual(pending.map(\.id), [removal.id])
+        XCTAssertEqual(failed.map(\.id), [edit.id])
+    }
+
+    func testRemovedSetsStayRetryableAfterNewerSessionEditSyncs() async throws {
+        let owner = UUID(), session = UUID(), root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let edit = try OfflineOperation.upsert(["id": session], table: "workout_sessions", onConflict: nil)
+        let r1 = OfflineOperation.delete(table: "workout_logs", id: UUID(), links: ["session_id": session])
+        let r2 = OfflineOperation.delete(table: "workout_logs", id: UUID(), links: ["session_id": session])
+        try await store.enqueue(parent: edit, dependents: [r1, r2], for: owner)
+        let queued = try await store.pendingOperations(for: owner)
+        for dep in queued.dropFirst() {
+            try await store.quarantine(dep, reason: SyncFailurePolicy.relatedEdit, for: owner)
+        }
+        try await store.quarantine(edit, reason: "violates check constraint", for: owner)
+
+        let newer = try OfflineOperation.upsert(["id": session], table: "workout_sessions", onConflict: nil)
+        try await store.enqueue(newer, for: owner)
+        try await store.acknowledge(newer, for: owner)
+
+        let failedBefore = try await store.failedOperations(for: owner)
+        XCTAssertEqual(FailedOfflineOperation.relatedIDs(to: edit.id, in: failedBefore), [edit.id])
+        XCTAssertEqual(FailedOfflineOperation.relatedIDs(to: r1.id, in: failedBefore), [r1.id, r2.id])
+
+        // Retrying the superseded parent still refuses to overwrite the newer edit.
+        try await store.resolveFailure(edit.id, retry: true, for: owner)
+        var pending = try await store.pendingOperations(for: owner)
+        XCTAssertTrue(pending.isEmpty)
+
+        // Discarding the superseded parent must NOT discard the pending set removals.
+        try await store.resolveFailure(edit.id, retry: false, for: owner)
+        var failedAfterDiscard = try await store.failedOperations(for: owner)
+        XCTAssertEqual(Set(failedAfterDiscard.map(\.id)), [r1.id, r2.id])
+
+        // Retrying either removal requeues both removals so they delete the sets on the server.
+        try await store.resolveFailure(r1.id, retry: true, for: owner)
+        pending = try await store.pendingOperations(for: owner)
+        failedAfterDiscard = try await store.failedOperations(for: owner)
+        XCTAssertEqual(Set(pending.map(\.id)), [r1.id, r2.id])
+        XCTAssertTrue(failedAfterDiscard.isEmpty)
+    }
+
+    func testDiscardingRefusedNewWorkoutAlsoClearsItsForeignKeyFailedSets() async throws {
+        let owner = UUID(), session = UUID(), root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let parent = try OfflineOperation.upsert(["id": session], table: "workout_sessions", onConflict: nil)
+        let sets = try (0..<3).map { _ in
+            try OfflineOperation.upsert(["id": UUID(), "session_id": session], table: "workout_logs", onConflict: nil)
+        }
+        try await store.enqueue(parent: parent, dependents: sets, for: owner)
+        try await store.quarantine(parent, reason: "new row for relation \"workout_sessions\" violates check constraint", for: owner)
+        for row in sets {
+            try await store.quarantine(row, reason: "insert or update on table \"workout_logs\" violates foreign key constraint \"workout_logs_session_id_fkey\"", for: owner)
+        }
+        try await store.resolveFailure(parent.id, retry: false, for: owner)
+        let remaining = try await store.failedOperations(for: owner)
+        XCTAssertTrue(remaining.isEmpty, "Discarding a refused new workout clears its FK-blocked sets too")
+    }
+
+    func testMealPresetMatchUsesUnicodeScalarTruncationLikePostgres() throws {
+        let owner = UUID()
+        let item = MealPresetItemRequest(id: UUID(), foodID: UUID(), sortOrder: 0, quantity: 10, unit: "g", optional: false,
+            locked: false, adjustable: true, minimumAmount: nil, maximumAmount: nil, stepAmount: nil, adjustmentRole: "none")
+        let names = [
+            String(repeating: "a", count: 119) + "👨‍👩‍👧" + "b",
+            String(repeating: "a", count: 119) + "🇨🇭",
+            String(repeating: "a", count: 119) + "e\u{301}" + "x",
+        ]
+        for name in names {
+            let id = UUID()
+            let request = MealPresetRPCPayload(pPreset: MealPresetRequest(id: id, name: name, mealSlot: "breakfast",
+                sourcePlannedMealID: nil, archived: false), pItems: [item], pExpectedVersion: 0)
+            let serverName = String(String.UnicodeScalarView(name.unicodeScalars.prefix(120)))
+            let saved = MealPreset(id: id, userID: owner, name: serverName, mealSlot: "breakfast",
+                sourcePlannedMealID: nil, archived: false, version: 1)
+            let food = MealPresetItem(id: item.id, presetID: id, userID: owner, foodID: item.foodID, sortOrder: 0, quantity: 10,
+                unit: "g", optional: false, locked: false, adjustable: true, minimumAmount: nil, maximumAmount: nil,
+                stepAmount: nil, adjustmentRole: "none")
+            XCTAssertTrue(request.matches(saved, items: [food], owner: owner), "failed for \(name)")
+        }
+    }
+
+    func testSizeLimitErrorMessagesArePermanentWhileTransientMessagesStayRetryable() throws {
+        for message in [
+            "Payload too large", "Request Entity Too Large", "413 Request Entity Too Large", "Content Too Large",
+            "Request size limit exceeded", "Request body too large", "request entity too large: limit is 1048576",
+        ] {
+            let error = PostgrestError(message: message)
+            XCTAssertEqual(SyncFailurePolicy.classify(error), .permanent, message)
+        }
+        for message in [
+            "upstream request timeout", "Service Unavailable", "API rate limit exceeded",
+            "name resolution failed", "The upstream server is timing out",
+        ] {
+            let error = PostgrestError(message: message)
+            XCTAssertEqual(SyncFailurePolicy.classify(error), .transient, message)
+        }
+    }
+
+    @MainActor
+    func testSyncStatusShowsPendingWhenIdleContentIsEmpty() async throws {
+        let row = HStack(spacing: 8) {
+            Color.blue.frame(width: 100, height: 20)
+            SyncStatus(pending: true) {
+                if false { Color.red.frame(width: 20, height: 20) }
+            }
+        }
+        let host = UIHostingController(rootView: row)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 360, height: 120)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var showedPending = false
+        for _ in 0..<80 {
+            try await Task.sleep(for: .milliseconds(50))
+            if host.sizeThatFits(in: CGSize(width: 360, height: 120)).width > 160 {
+                showedPending = true
+                break
+            }
+        }
+        XCTAssertTrue(showedPending, "SyncStatus must display Sync pending after 3 s even when its idle content is empty")
+    }
+
+    func testBackgroundWritesDoNotRaiseUserAlertAndNutritionCompletionUsesLocalizedPercentKey() throws {
+        // 468 smaller finding 15: "%lld percent" misses "%d percent" in every Localizable.strings table.
+        let nutritionPath = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("APEX/Features/Nutrition/NutritionParityViews.swift").path
+        let nutrition = try String(contentsOfFile: nutritionPath, encoding: .utf8)
+        XCTAssertFalse(nutrition.contains(#".accessibilityValue("\(completion) percent")"#))
+        XCTAssertFalse(nutrition.contains(#".accessibilityValue("\(value) percent")"#))
+        XCTAssertTrue(nutrition.contains(#"language.format("%d percent""#))
+
+        // 468 smaller finding 9: silent background tables must not trigger the user-facing sync alert.
+        let sheetPath = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("APEX/Features/Portal/SyncIssuesSheet.swift").path
+        let sheet = try String(contentsOfFile: sheetPath, encoding: .utf8)
+        XCTAssertTrue(sheet.contains("alertMessage = nil") || sheet.contains("suppressAlert"),
+                      "SyncIssuesSheet retry failure must not display both sheet alert and root app alert")
     }
 
     func testPresetReplayNeedsExactItemAndAccountMatchAfterLostResponse() throws {
@@ -125,7 +275,7 @@ final class SyncRepairTests: XCTestCase {
         let independent: Set<String> = [
             "profile", "meals", "supplements", "programs", "deload_marks", "activity_logs", "daily_logs", "hydration_events",
             "hydration_presets", "hydration_preferences", "events", "rpg_snapshots", "health_metrics", "fitness_evidence",
-            "progress_photos", "orbit_routes", "orbit_shoes", "orbit_inductions"
+            "orbit_routes", "orbit_shoes", "orbit_inductions"
         ]
         let links = [
             ("settings", "program_days", "main_day_ids"), ("meal_logs", "meals", "meal_id"),
@@ -135,6 +285,7 @@ final class SyncRepairTests: XCTestCase {
             ("food_preferences", "foods", "food_id"), ("meal_presets", "meals", "source_planned_meal_id"),
             ("meal_preset_items", "meal_presets", "preset_id"), ("logged_meals", "meal_presets", "source_preset_id"),
             ("logged_food_entries", "logged_meals", "meal_id"), ("imported_activities", "workout_sessions", "apex_workout_session_id"),
+            ("progress_photos", "progress_photos", "reference_photo_id"),
             ("orbit_runs", "orbit_routes", "route_id"), ("orbit_runs", "orbit_shoes", "shoe_id"),
             ("orbit_runs", "orbit_campaign_sessions", "campaign_session_id"), ("orbit_segments", "orbit_routes", "route_id"),
             ("orbit_posters", "orbit_runs", "run_id"), ("orbit_campaigns", "orbit_inductions", "induction_id"),

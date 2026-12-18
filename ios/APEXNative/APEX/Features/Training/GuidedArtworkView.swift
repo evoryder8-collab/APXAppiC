@@ -280,6 +280,7 @@ struct GuidedArtworkView: View {
     /// Strides in the set when it is not the planned reps: an alternating lunge runs both legs in one go.
     var strides: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var language = LanguageState.shared
 
     var body: some View {
@@ -301,11 +302,14 @@ struct GuidedArtworkView: View {
                 VStack(spacing: 4) {
                     GuidedVideo(url: url, seconds: circuit.position(at: elapsed).seconds, speed: advancing ? 1 : 0)
                         .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                        .frame(maxHeight: dynamicTypeSize.isAccessibilitySize ? 96 : nil)
                         .clipShape(.rect(cornerRadius: 18))
                     Text(step)
                         .font(APEXFont.body(13, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             } else if artwork.stem == "flying_lunge", let url = FlyingLungePlayback.url, let exercise,
                !reduceMotion, (advancing || elapsed > 0), cue != nil || loopFrame != nil {

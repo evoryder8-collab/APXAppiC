@@ -694,10 +694,11 @@ enum WearableWorkoutLinking {
                 parts[recording.id] = (suffix.duration - overlap) / recording.span.duration
                 coveredUntil = max(coveredUntil, recording.span.end)
             }
-            // A late start does not make a linked lift another sport. Keep a separate run's uncovered minutes.
+            // For normal workouts, shares already exclude the workout's clock; only substantial
+            // same-sport overlap is a copy. For abandoned (>6h) clocks, a matching start also is.
             guard let clock else { continue }
             for (kind, mode) in Dictionary(grouping: group, by: \.mode) {
-                let sameSport = performed.isEmpty || (kind.map { performed.contains($0) } ?? true)
+                let sameSport = kind.map { performed.contains($0) } ?? false
                 var i = 0
                 while i < mode.count {
                     let first = i, start = mode[i].span.start
@@ -707,10 +708,14 @@ enum WearableWorkoutLinking {
                         end = max(end, mode[i].span.end)
                         i += 1
                     }
-                    // The two start taps may be seconds apart. Scores use whole workout minutes.
-                    let sameStart = abs(start.timeIntervalSince(clock.start)) < 60
-                    if start < clock.end, end > clock.start,
-                       sameSport || sameStart || (start < clock.start && end >= clock.end) {
+                    let overlap = min(end, clock.end).timeIntervalSince(max(start, clock.start))
+                    guard overlap > 0 else { continue }
+                    let shorter = min(end.timeIntervalSince(start), clock.duration)
+                    let significantOverlap = overlap * 3 >= shorter
+                    let isMirror = excludeTime
+                        ? sameSport && significantOverlap
+                        : abs(start.timeIntervalSince(clock.start)) < 60 || (sameSport && significantOverlap)
+                    if isMirror {
                         mirrors.formUnion(mode[first..<i].map(\.id))
                     }
                 }

@@ -81,6 +81,60 @@ final class HydrationDayTests: XCTestCase {
         XCTAssertEqual(drink.hydrationDay(fallback: bangkok.day(at: night), accountClock: zurich), "2026-12-16")
     }
 
+    func testWatchMealConfirmedJustAfterMidnightStaysOnFilingDayAndSupportsTravel() throws {
+        let owner = UUID()
+        let zurich = CompanionDayClock(zoneID: "Europe/Zurich")
+        let confirmed = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-16T23:00:30Z")) // 00:00:30 Zurich on Dec 17
+        let mutation = WatchMealMutation(ownerID: owner, day: "2026-12-16", block: "dinner",
+                                         addedAt: confirmed, items: [], wearerZoneID: "Europe/Zurich")
+        let stamped = WatchMealCompanion.finishedAt(mutation, blockTime: "19:00")
+        XCTAssertLessThanOrEqual(stamped, confirmed, "a Watch meal confirmed after midnight must not be stamped 18 h in the future")
+        XCTAssertEqual(zurich.day(at: stamped), "2026-12-16")
+        XCTAssertEqual(zurich.calendar.component(.hour, from: stamped), 19)
+
+        let workout = WorkoutSession(
+            id: UUID(), userID: owner, date: "2026-12-16", programDayID: UUID(), isLite: false, isDeload: false,
+            isEventRecovery: false, completed: true, qualityScore: 1,
+            startedAt: "2026-12-16T16:30:00Z", completedAt: "2026-12-16T17:15:00Z", notes: ""
+        )
+        let meal = LoggedMeal(
+            id: UUID(), userID: owner, localDate: "2026-12-16", mealSlot: "dinner", displayName: "Dinner",
+            sourcePresetID: nil, sourcePlannedMealID: nil, loggedAt: stamped.ISO8601Format(),
+            clientIdempotencyKey: "k", loggedAs: "custom", totalKcal: 600, totalProteinG: 40, totalCarbsG: 60, totalFatG: 20
+        )
+        let post = MealTimingEngine.postWorkoutNutrition(sessions: [workout], meals: [meal], timeZone: "Europe/Zurich")
+        XCTAssertEqual(post.first?.mealID, meal.id, "recovery meal must still be matched after midnight confirmation")
+
+        // Traveller: Settings Zurich, New York wearer logs 16:00 snack at 20:00 NY (02:00 Zurich next day).
+        let late = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-17T01:00:00Z"))
+        let travel = WatchMealMutation(ownerID: owner, day: zurich.day(at: late), block: "snack",
+                                       addedAt: late, items: [], wearerZoneID: "America/New_York")
+        let travelStamped = WatchMealCompanion.finishedAt(travel, blockTime: "16:00")
+        XCTAssertEqual(zurich.day(at: travelStamped), travel.day, "traveller meal time stays on its Settings filing day")
+        let travelWithAccount = WatchMealCompanion.finishedAt(travel, blockTime: "16:00", accountClock: zurich)
+        XCTAssertEqual(zurich.day(at: travelWithAccount), travel.day)
+        let bangkok = CompanionDayClock(zoneID: "Asia/Bangkok")
+        let night = try XCTUnwrap(bangkok.time(on: "2026-12-17", hour: 2))
+        let bkkSnack = WatchMealMutation(ownerID: owner, day: zurich.day(at: night), block: "snack",
+                                         addedAt: night, items: [], wearerZoneID: bangkok.zoneID)
+        XCTAssertEqual(WatchMealCompanion.finishedAt(bkkSnack, blockTime: "02:00", accountClock: zurich), night)
+        // Yesterday's breakfast logged at 08:00 today stays on yesterday when accountClock is provided.
+        let todayMorning = try XCTUnwrap(zurich.time(on: "2026-12-17", hour: 8))
+        let yesterdayBreakfast = WatchMealMutation(ownerID: owner, day: "2026-12-16", block: "breakfast",
+                                                   addedAt: todayMorning, items: [], wearerZoneID: "Europe/Zurich")
+        let yesterdayStamped = WatchMealCompanion.finishedAt(yesterdayBreakfast, blockTime: "07:00", accountClock: zurich)
+        XCTAssertEqual(zurich.day(at: yesterdayStamped), "2026-12-16")
+        XCTAssertEqual(zurich.calendar.component(.hour, from: yesterdayStamped), 7)
+    }
+
+    func testZonelessWatchDrinkInAccountWindowFilesOnAccountDay() throws {
+        let zurich = CompanionDayClock(zoneID: "Europe/Zurich")
+        let at = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-16T19:00:00Z")) // 02:00 Bangkok Dec 17, 20:00 Zurich Dec 16
+        let sample = HealthHydrationSample(id: UUID(), liters: 0.25, occurredAt: at, source: .apexWatch,
+                                           kind: .water, paletteToken: "water", iconToken: "drop.fill", ownerID: nil)
+        XCTAssertEqual(sample.hydrationDay(fallback: "2026-12-17", accountClock: zurich), "2026-12-16")
+    }
+
     func testWatchPaceSkipsAChangedAccountDayEvenWhenTheReminderWasPlannedEarlier() throws {
         let zurich = CompanionDayClock(zoneID: "Europe/Zurich")
         let local = CompanionDayClock(zoneID: "America/New_York")

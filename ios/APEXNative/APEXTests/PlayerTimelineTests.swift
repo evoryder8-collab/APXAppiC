@@ -1040,4 +1040,39 @@ final class PlayerTimelineTests: XCTestCase {
             "optional work is offered, not planned, so it is not counted"
         )
     }
+
+    @MainActor
+    func testRoomLeadInHoldsVideoPlaybackAndAdvancesOnceLeadInEnds() async throws {
+        // Check that WorkoutPlayerView pauses GuidedArtworkView during room lead-in,
+        // and verify GuidedVideo stays paused at 0 when held and advances playback time when running.
+        let source = try String(contentsOfFile: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("APEX/Features/Training/TrainingProgramView.swift").path, encoding: .utf8)
+        let artworkBlock = source.range(of: "GuidedArtworkView(").map { String(source[$0.lowerBound...].prefix(360)) } ?? ""
+        XCTAssertTrue(artworkBlock.contains("roomLeadInLeft"), "room lead-in must hold GuidedArtworkView playback")
+        let circuit = try XCTUnwrap(ExerciseCatalog.postureCircuit)
+        let url = try XCTUnwrap(circuit.url)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 320, height: 240)
+        let host = UIHostingController(rootView: GuidedVideo(url: url, seconds: 0, speed: 0))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        func findSurface(_ view: UIView) -> GuidedVideo.Surface? {
+            if let s = view as? GuidedVideo.Surface { return s }
+            for child in view.subviews { if let s = findSurface(child) { return s } }
+            return nil
+        }
+        let surface = try XCTUnwrap(findSurface(host.view))
+        XCTAssertEqual(surface.player.rate, 0, "held video must not advance during lead-in")
+        host.rootView = GuidedVideo(url: url, seconds: 0, speed: 1)
+        var advanced = false
+        for _ in 0..<40 {
+            try await Task.sleep(for: .milliseconds(100))
+            if surface.player.currentTime().seconds > 0.2 { advanced = true; break }
+        }
+        XCTAssertTrue(advanced, "running posture circuit video must actually advance playback time")
+    }
 }

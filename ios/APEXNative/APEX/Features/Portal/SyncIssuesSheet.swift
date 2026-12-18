@@ -22,7 +22,7 @@ struct SyncStatus<Idle: View>: View {
     @State private var delayed = false
 
     var body: some View {
-        Group {
+        ZStack {
             if pending && delayed {
                 Label(language.text("Sync pending"), systemImage: "icloud.and.arrow.up")
                     .font(APEXFont.body(11, weight: .semibold))
@@ -137,7 +137,9 @@ struct SyncIssuesSheet: View {
                 guard session.accountOperationIsCurrent(lease) else { return }
                 if session.failedSyncOperations.isEmpty { dismiss() }
                 else if retry, session.failedSyncOperations.contains(where: { $0.id == failure.id }) {
-                    errorMessage = language.text("FITR MAX could not sync that change. Please try again after refreshing your account.")
+                    let retryFailed = "FITR MAX could not sync that change. Please try again after refreshing your account."
+                    if session.alertMessage == retryFailed { session.alertMessage = nil }
+                    errorMessage = language.text(retryFailed)
                 }
             } catch {
                 if session.accountOperationIsCurrent(lease) { errorMessage = language.text(error.localizedDescription) }

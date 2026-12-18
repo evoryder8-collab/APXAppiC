@@ -1,12 +1,12 @@
 import { useEffect, useState, useRef, type ReactElement } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { postureCircuit, previewPhotoID } from '../../lib/guidedPreviewPhoto'
-import { flyingLungePlayback, guidedFrame, showsExamplePace } from '../../lib/guidedMotion'
+import { flyingLungePlayback, guidedFrame, shouldSeekGuidedVideo, showsExamplePace } from '../../lib/guidedMotion'
 import postureClip from '../../../ios/APEXNative/APEX/Resources/GuidedArtwork/posture_wrist_circuit.mp4?url'
 import flyingLungeClip from '../../../ios/APEXNative/APEX/Resources/GuidedArtwork/flying_lunge.mp4?url'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import type { Block } from '../../lib/playerTimeline'
-import { ExercisePreviewPhoto } from './ExercisePreviewPhoto'
+import { ExercisePreviewPhoto, previewPhotoURL } from './ExercisePreviewPhoto'
 
 const sheets = import.meta.glob<string>(
   '../../../ios/APEXNative/APEX/Resources/GuidedArtwork/*-motion.webp',
@@ -24,18 +24,30 @@ export function challengePose(id: string): string {
 
 const motionPreference = typeof window === 'undefined' ? null : window.matchMedia('(prefers-reduced-motion: reduce)')
 
-function GuidedVideo({ clip, running, rate, seconds, fallback, name }: {
-  clip: string; running: boolean; rate: number; seconds?: number; fallback: ReactElement; name: string
+function GuidedVideo({ clip, poster, running, rate, seconds, fallback, caption, name }: {
+  clip: string; poster?: string; running: boolean; rate: number; seconds?: number; fallback: ReactElement; caption?: ReactElement | null; name: string
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [failed, setFailed] = useState(false)
+  const [readyTick, setReadyTick] = useState(0)
   useEffect(() => {
     const video = ref.current
     if (!video) return
     const play = running && rate > 0
     if (!play) video.pause()
-    if (seconds != null && Math.abs(video.currentTime - seconds) > (play ? 0.13 : 0.04)) {
-      video.currentTime = seconds
+    if (seconds != null) {
+      const buffered: Array<[number, number]> = []
+      for (let i = 0; i < video.buffered.length; i++) buffered.push([video.buffered.start(i), video.buffered.end(i)])
+      if (shouldSeekGuidedVideo({
+        currentTime: video.currentTime,
+        targetSeconds: seconds,
+        playing: play,
+        readyState: video.readyState,
+        seeking: video.seeking,
+        buffered,
+      })) {
+        video.currentTime = seconds
+      }
     }
     if (play) {
       video.playbackRate = Math.min(4, Math.max(0.25, rate))
@@ -43,10 +55,15 @@ function GuidedVideo({ clip, running, rate, seconds, fallback, name }: {
         if (error.name !== 'AbortError') setFailed(true)
       })
     }
-  }, [running, seconds, rate])
+  }, [running, seconds, rate, readyTick])
   if (failed) return fallback
-  return <video ref={ref} muted playsInline loop disablePictureInPicture aria-label={name} src={clip}
-    onError={() => setFailed(true)} className="mx-auto mt-3 aspect-[4/3] h-[clamp(100px,23svh,240px)] max-w-full rounded-2xl object-contain" />
+  return <>
+    <video ref={ref} muted playsInline loop disablePictureInPicture aria-label={name} src={clip} poster={poster}
+      onLoadedData={() => setReadyTick(n => n + 1)}
+      onCanPlay={() => setReadyTick(n => n + 1)}
+      onError={() => setFailed(true)} className="mx-auto mt-3 aspect-[4/3] h-[clamp(100px,23svh,240px)] max-w-full rounded-2xl object-contain" />
+    {caption}
+  </>
 }
 
 export function GuidedMotion({ block, elapsed, paused }: { block: Extract<Block, { kind: 'set' }>; elapsed: number; paused: boolean }) {
@@ -59,6 +76,7 @@ export function GuidedMotion({ block, elapsed, paused }: { block: Extract<Block,
   }, [])
   const { language } = useLanguage()
   const id = previewPhotoID(block.exercise)
+  const poster = previewPhotoURL(block.exercise)
   const src = sheets[`../../../ios/APEXNative/APEX/Resources/GuidedArtwork/${id}-motion.webp`]
   const frame = id && src ? guidedFrame(id, block, reduced ? 0 : elapsed) : null
   const still = <ExercisePreviewPhoto exercise={block.exercise} className="mx-auto mt-3 h-[clamp(100px,23svh,240px)] max-w-full" />
@@ -68,17 +86,14 @@ export function GuidedMotion({ block, elapsed, paused }: { block: Extract<Block,
     const { steps, secondsPerExample } = postureCircuit
     const seconds = (Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0) % (steps.length * secondsPerExample)
     const index = Math.floor(seconds / secondsPerExample)
-    return <>
-      <GuidedVideo key={id} clip={postureClip} seconds={seconds} rate={1} running={!paused} name={block.exercise.name} fallback={still} />
-      <p className="mt-1 text-sm font-semibold text-ink-soft">{index + 1}/{steps.length} · {translateInterfaceText(steps[index], language)}</p>
-    </>
+    return <GuidedVideo key={id} clip={postureClip} poster={poster} seconds={seconds} rate={1} running={!paused}
+      name={block.exercise.name} fallback={still}
+      caption={<p className="mt-1 text-sm font-semibold text-ink-soft">{index + 1}/{steps.length} · {translateInterfaceText(steps[index], language)}</p>} />
   }
   if (id !== 'flying_lunge' || reduced || frame == null) return pose
   const playback = caption ? { rate: 1, seconds: elapsed % 3.4 } : flyingLungePlayback(block, elapsed)
-  return <>
-    <GuidedVideo clip={flyingLungeClip} {...playback} running={!paused} name={block.exercise.name} fallback={pose} />
-    {caption && <p className="text-center text-xs text-ink-soft">{caption}</p>}
-  </>
+  return <GuidedVideo clip={flyingLungeClip} poster={poster} {...playback} running={!paused} name={block.exercise.name}
+    fallback={pose} caption={caption ? <p className="text-center text-xs text-ink-soft">{caption}</p> : null} />
 }
 
 function Pose({ src, frame, still, caption }: { src: string; frame: number; still: ReactElement; caption: string | null }) {

@@ -372,9 +372,8 @@ final class APEXSmokeUITests: XCTestCase {
             nutritionCard.waitForExistence(timeout: 3),
             "an installed plan must never leave a new account with blank Simple or Nutrition surfaces"
         )
-        app.swipeUp()
         XCTAssertTrue(
-            app.buttons["simple-training-metric"].waitForExistence(timeout: 3),
+            scrollUntilVisible(app.buttons["simple-training-metric"], in: app, attempts: 8),
             "Open my plan must expose the daily training tile below the nutrition dayline"
         )
         XCTAssertFalse(app.buttons["induction-rebuild"].exists)
@@ -986,7 +985,8 @@ final class APEXSmokeUITests: XCTestCase {
         let lineup = app.descendants(matching: .any)["training-lineup-list"].firstMatch
         let exercises = lineup.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "simple-training-exercise-"))
         XCTAssertTrue(scrollUntilVisible(exercises.firstMatch, in: app, attempts: 35))
-        XCTAssertGreaterThanOrEqual(exercises.count, 3)
+        // Monday and Friday sessions in the v85 schedule list 2 exercises; the rest list 3–5.
+        XCTAssertGreaterThanOrEqual(exercises.count, 2)
         let first = exercises.element(boundBy: 0)
         let second = exercises.element(boundBy: 1)
         XCTAssertGreaterThan(second.frame.minY, first.frame.maxY)
@@ -2217,6 +2217,41 @@ final class APEXSmokeUITests: XCTestCase {
         }
         app.buttons["workout-end-set"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
+    }
+
+    func testPostureCircuitKeepsCaptionAndDoneVisibleAtLargestTextSize() {
+        let app = configuredApp()
+        app.launchArguments += [
+            "-fitr-ui-test-posture",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        XCTAssertTrue(expandFitnessPlan(in: app))
+        let transition = app.buttons["portal.transition"]
+        XCTAssertTrue(scrollUntilVisible(transition, in: app, attempts: 6))
+        tapClearOfDock(transition)
+        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")).firstMatch
+        XCTAssertTrue(scrollUntilVisible(day, in: app))
+        day.tap()
+        let start = app.buttons["workout-start-session"]
+        XCTAssertTrue(scrollUntilVisible(start, in: app))
+        tapClearOfDock(start)
+        let skip = app.buttons["workout-skip-warmup"]
+        XCTAssertTrue(scrollUntilVisible(skip, in: app, attempts: 6))
+        skip.tap()
+
+        let image = app.descendants(matching: .any)["workout-movement-artwork"]
+        let done = app.buttons["workout-end-set"]
+        XCTAssertTrue(image.waitForExistence(timeout: 5))
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        let screen = app.windows.firstMatch.frame
+        if !done.isHittable || done.frame.maxY > screen.maxY {
+            _ = scrollUntilVisible(done, in: app, attempts: 4)
+        }
+        XCTAssertTrue(done.isHittable, "Done must be tappable at AX XXXL")
+        XCTAssertLessThanOrEqual(done.frame.maxY, screen.maxY, "Done must fit on screen at AX XXXL")
+        XCTAssertGreaterThanOrEqual(image.frame.maxY, screen.minY + 40, "Example artwork must remain visible alongside Done at AX XXXL")
+        capture("circuit-ax-xxxl")
     }
 
     func testElevatedPushUpInGuidedWorkout() {

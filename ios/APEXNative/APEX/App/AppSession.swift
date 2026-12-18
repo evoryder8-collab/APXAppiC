@@ -4566,7 +4566,11 @@ final class AppSession {
             APEXStableID.scopedUUID(namespace: namespace, date: mutationKey, userID: ownerID)
         }
         let block = MealBlocks.normalized(data.settings?.addons["meal_blocks"]).first { $0.kind == mutation.block }
-        let finishedAt = WatchMealCompanion.finishedAt(mutation, blockTime: block?.time ?? "12:00")
+        let finishedAt = WatchMealCompanion.finishedAt(
+            mutation,
+            blockTime: block?.time ?? "12:00",
+            accountClock: data.companionDayClock(supportsAccountDay: true)
+        )
         if try await appendToBlockMeal(
             items, mutation: mutation, operationID: stableID("watch-meal-append"),
             fallbackTime: finishedAt, operation: operation
@@ -9180,6 +9184,7 @@ final class AppSession {
         }
 
         guard let operations = try? await offlineStore.pendingOperations(for: userID) else { return }
+        let failuresBefore = Set(((try? await offlineStore.failedOperations(for: userID)) ?? []).map(\.id))
         guard accountGeneration.accepts(accountToken),
               verifiedPersistenceOwnerID(userID) == userID else { return }
         pendingSyncCount = operations.count
@@ -9233,7 +9238,13 @@ final class AppSession {
             failedSyncOperations = failures
             failedSyncCount = failures.count
         }
-        if report.quarantined > 0, alertMessage == nil {
+        let silentBackgroundTables: Set<String> = ["health_metrics", "rpg_snapshots", "imported_activities"]
+        let newlyQuarantinedUserChange = (failures ?? []).contains { failure in
+            !failuresBefore.contains(failure.id)
+                && !silentBackgroundTables.contains(failure.operation.table)
+                && failure.operation.rpcFunction != "record_fitness_brain_shadow_observation"
+        }
+        if report.quarantined > 0, newlyQuarantinedUserChange, alertMessage == nil {
             alertMessage = "FITR MAX could not sync that change. Please try again after refreshing your account."
         }
         if report.succeeded > 0 { lastSyncAt = .now }

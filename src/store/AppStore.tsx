@@ -495,6 +495,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   dataRef.current = data
   const flushing = useRef(false)
   const importingDays = useRef(new Set<string>())
+  const importRetryTimer = useRef<number | null>(null)
+  const importRetryAfter = useRef(new Map<string, number>())
+  const importFailureCount = useRef(new Map<string, number>())
+  const importErrorToasted = useRef(new Set<string>())
+  const fetchRetryTimer = useRef<number | null>(null)
+  const fetchRetryScheduled = useRef(false)
   const flushRequested = useRef(false)
   const inFlightOperationId = useRef<string | null>(null)
   const mutationRevision = useRef(0)
@@ -589,6 +595,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', flushWhenHidden)
       flushPendingCache()
       checkpointAccountAccess()
+      if (importRetryTimer.current !== null) {
+        window.clearTimeout(importRetryTimer.current)
+        importRetryTimer.current = null
+      }
+      if (fetchRetryTimer.current !== null) {
+        window.clearTimeout(fetchRetryTimer.current)
+        fetchRetryTimer.current = null
+      }
     }
   }, [checkpointAccountAccess, flushPendingCache])
 
@@ -631,13 +645,33 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           }
           if (!active()) return
           if (result.error) throw new Error(result.error.message)
+          importRetryAfter.current.delete(id)
+          importFailureCount.current.delete(id)
           const remaining = acknowledge(id)
           setQueueLen(remaining.length)
           if (!remaining.some(op => op.table === 'daily_logs' && Array.isArray(op.payload))) {
+            importErrorToasted.current.delete(scope)
             setHydrationRetry(value => value + 1)
           }
         } catch (error) {
-          if (active()) toast(`Health import remains queued: ${error instanceof Error ? error.message : 'Network error'}`)
+          if (active()) {
+            if (!importErrorToasted.current.has(scope)) {
+              importErrorToasted.current.add(scope)
+              toast(`Health import remains queued: ${error instanceof Error ? error.message : 'Network error'}`)
+            }
+            const attempts = (importFailureCount.current.get(id) ?? 0) + 1
+            importFailureCount.current.set(id, attempts)
+            const delayMs = attempts === 1 ? 5_000 : attempts === 2 ? 15_000 : 30_000
+            importRetryAfter.current.set(id, Date.now() + delayMs)
+            if (importRetryTimer.current !== null) window.clearTimeout(importRetryTimer.current)
+            importRetryTimer.current = window.setTimeout(() => {
+              importRetryTimer.current = null
+              importRetryAfter.current.delete(id)
+              if (scopeRef.current === scope && accountAccessHasAppAccess(appAccessRef.current) && navigator.onLine) {
+                void flush()
+              }
+            }, delayMs)
+          }
           return
         } finally {
           importingDays.current.delete(scope)
@@ -660,7 +694,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (op.table === 'daily_logs' && op.type === 'upsert' && Array.isArray(syncPayload)
           && !op.sync_group && !op.dedupe_key && queue.find(item => item.table === 'daily_logs') === op) {
           blockedKeys.add('daily_logs:*')
-          void importDays(op.id, syncPayload)
+          if (Date.now() >= (importRetryAfter.current.get(op.id) ?? 0)) {
+            void importDays(op.id, syncPayload)
+          }
           continue
         }
         let error: { code?: string; message: string } | null = null
@@ -886,6 +922,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }
       for (const group of groups.values()) {
         for (let i = 0; i < group.length; i += 400) {
+          if (table === 'daily_logs') {
+            importErrorToasted.current.delete(scopeRef.current)
+            importRetryAfter.current.clear()
+          }
           enqueue({ table, type: 'upsert', payload: group.slice(i, i + 400), sync_group: options?.syncGroup })
         }
       }
@@ -1058,6 +1098,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     fetchGeneration.current += 1
     accessFetchGeneration.current += 1
     coachContextFetchGeneration.current += 1
+    if (importRetryTimer.current !== null) {
+      window.clearTimeout(importRetryTimer.current)
+      importRetryTimer.current = null
+    }
+    importRetryAfter.current.clear()
+    importFailureCount.current.clear()
+    importErrorToasted.current.clear()
+    if (fetchRetryTimer.current !== null) {
+      window.clearTimeout(fetchRetryTimer.current)
+      fetchRetryTimer.current = null
+    }
+    fetchRetryScheduled.current = false
     coachContextRef.current = EMPTY_COACH_ACCOUNT_CONTEXT
     setCoachContext(EMPTY_COACH_ACCOUNT_CONTEXT)
     queuePersistenceDurable.current = true
@@ -1337,9 +1389,30 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             addon_keys: settingsAddonChanges(fetchedAddons, next.settings.addons) })
         }
       }
+      if (fetchRetryTimer.current !== null) {
+        window.clearTimeout(fetchRetryTimer.current)
+        fetchRetryTimer.current = null
+      }
+      fetchRetryScheduled.current = false
       setServerOwner(sessionUserId)
     } catch {
+      if (scopeRef.current !== sessionUserId || fetchGeneration.current !== generation) return
       toast('Could not reach Supabase, running from local cache')
+      if (!fetchRetryScheduled.current && navigator.onLine) {
+        fetchRetryScheduled.current = true
+        if (fetchRetryTimer.current !== null) window.clearTimeout(fetchRetryTimer.current)
+        fetchRetryTimer.current = window.setTimeout(() => {
+          fetchRetryTimer.current = null
+          if (
+            scopeRef.current === sessionUserId
+            && fetchGeneration.current === generation
+            && accountAccessHasAppAccess(appAccessRef.current)
+            && navigator.onLine
+          ) {
+            setHydrationRetry((value) => value + 1)
+          }
+        }, 15_000)
+      }
     } finally {
       if (activeRead.current === generation) activeRead.current = null
     }
@@ -1586,6 +1659,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const on = (): void => {
       setOnline(true)
+      importRetryAfter.current.clear()
+      fetchRetryScheduled.current = false
       void flush()
       void refreshAppAccess()
       void refreshCoachContext()

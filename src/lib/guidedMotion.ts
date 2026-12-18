@@ -5,6 +5,24 @@ import demoSeconds from '../../ios/APEXNative/APEX/Resources/GuidedArtwork/demo-
 
 type SetBlock = Extract<Block, { kind: 'set' }>
 
+export function shouldSeekGuidedVideo(state: {
+  currentTime: number
+  targetSeconds: number
+  playing: boolean
+  readyState: number
+  seeking: boolean
+  buffered: ReadonlyArray<readonly [number, number]>
+}): boolean {
+  // Never seek before a frame is decoded or while a seek is already in flight:
+  // repeated seeks on a slow connection abort HTTP range requests and starve playback.
+  if (state.seeking || state.readyState < 2) return false
+  const drift = Math.abs(state.currentTime - state.targetSeconds)
+  if (!state.playing) return drift > 0.04
+  if (state.readyState >= 3) return drift > 0.13
+  const targetBuffered = state.buffered.some(([start, end]) => state.targetSeconds >= start && state.targetSeconds <= end)
+  return targetBuffered && drift > 0.5
+}
+
 // The bundled film travels down for 2 seconds, rises for 1 and settles for 0.4.
 export function flyingLungePlayback(block: SetBlock, elapsed: number) {
   const { tempo_down_s: down, tempo_up_s: up, tempo_pause_s: hold } = block.exercise

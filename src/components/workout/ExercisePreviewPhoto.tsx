@@ -8,8 +8,12 @@ const files = import.meta.glob<string>([
 ], { eager: true, import: 'default', query: '?url&no-inline' })
 const photos = new Map(Object.entries(files).map(([path, url]) => [path.split('/').pop()!.replace(/(?:-1)?\.webp$/, ''), url]))
 
-export function ExercisePreviewPhoto({ exercise, className }: { exercise: { name: string; movement_id?: string | null }; className: string }) {
+export function previewPhotoURL(exercise: { name: string; movement_id?: string | null }): string | undefined {
   const id = previewPhotoID(exercise)
-  const src = id && photos.get(id)
+  return id ? photos.get(id) : undefined
+}
+
+export function ExercisePreviewPhoto({ exercise, className }: { exercise: { name: string; movement_id?: string | null }; className: string }) {
+  const src = previewPhotoURL(exercise)
   return src ? <img src={src} alt="" loading="lazy" decoding="async" className={className + ' object-contain'} /> : null
 }
