@@ -14,6 +14,7 @@ import {
   separateWatchRecordings,
   watchRecordingPairs,
   wearableCandidatesForDay,
+  recordingCoverage,
   keptWatchRecording,
   wearableSuggestions,
 } from '../src/lib/wearableWorkoutLinking.ts'
@@ -206,8 +207,8 @@ test('an abandoned clock cannot turn a simultaneous recording into a second spor
     ended_at: new Date(Date.parse(date + 'T09:00:00Z') + offset * 1000).toISOString(),
     duration_min: 60, active_energy_kcal: 600, apex_workout_session_id: date })]
   const closed = scoreLift('T09:00:00Z', copy(0))
-  for (const offset of [-59, -1, 0, 1, 59]) assert.deepEqual(scoreLift('T15:10:00Z', copy(offset)), closed)
-  for (const offset of [-60, 60]) assert.ok(scoreLift('T15:10:00Z', copy(offset)).endurance > closed.endurance)
+  for (const offset of [-600, -60, -59, -1, 0, 1, 59, 60, 600]) assert.deepEqual(scoreLift('T15:10:00Z', copy(offset)), closed)
+  for (const offset of [-601, 601]) assert.ok(scoreLift('T15:10:00Z', copy(offset)).endurance > closed.endurance)
 })
 
 test('briefly overlapping same-sport recordings and surrounding other sports keep their uncovered minutes', () => {
@@ -294,6 +295,42 @@ test('briefly overlapping same-sport recordings and surrounding other sports kee
   assert.ok(hikeEndsAt('10:00:00', 180) > baseline.endurance, 'a 3-hour hike enclosing a 20-min lift keeps its 160 uncovered minutes')
 })
 
+test('normal workout credit changes smoothly at every second of overlap', () => {
+  const start = Date.parse('2026-08-29T08:00:00Z'), end = start + 3_600_000
+  let last = 60, largest = 0
+  for (let seconds = 0; seconds <= 3600; seconds++) {
+    const from = end - seconds * 1000
+    const row = activity('watch', { started_at: new Date(from).toISOString(), ended_at: new Date(from + 3_600_000).toISOString(),
+      apex_workout_session_id: 'one' })
+    const credit = 60 * recordingCoverage([row], { start, end }).creditParts.get(row.id)!
+    largest = Math.max(largest, Math.abs(credit - last))
+    last = credit
+  }
+  assert.ok(Math.abs(largest - 2 / 60) < 1e-6, String(largest))
+})
+
+test('restarted Watch shares one allowance and a stale timer takes only the nearest start', () => {
+  const start = Date.parse('2026-08-29T08:00:00Z')
+  const stamp = (minutes: number) => new Date(start + minutes * 60_000).toISOString()
+  const row = (from: number, to: number, walk = false) => activity(String(from), {
+    started_at: stamp(from), ended_at: stamp(to), duration_min: to - from, apex_workout_session_id: 'one',
+    ...(walk ? { kind: 'endurance', activity: 'Outdoor Walk', workout_name_key: 'health.workout.outdoor_walk' } : {}),
+  })
+  function credit(...rows: ImportedActivity[]) {
+    const { creditParts } = recordingCoverage(rows, { start, end: start + 3_600_000 })
+    return rows.reduce((sum, r) => sum + r.duration_min * creditParts.get(r.id)!, 0)
+  }
+  function mirrors(...rows: ImportedActivity[]) {
+    return [...recordingCoverage(rows, { start, end: start + 12 * 3_600_000 }, false).mirrors]
+  }
+  const nearest = row(1, 25), edge = row(-10, 2, true), late = row(420, 480, true)
+  assert.deepEqual([credit(row(-15, 75)), credit(row(31, 75), row(-15, 30)), credit(row(-30, 10), row(50, 90)),
+    credit(row(-15, 5), row(2, 8)), credit(row(-15, 30), row(90, 110))].map(n => +n.toFixed(3)), [20, 20, 50, 7, 25])
+  assert.deepEqual(mirrors(late, nearest, edge), [nearest.id])
+  assert.deepEqual(mirrors(edge, late), [edge.id])
+  assert.deepEqual(mirrors(row(11, 45), late), [])
+})
+
 test('linked recordings credit unshared minutes without a one-third cliff and treat unlogged stale timers as one workout', () => {
   const days = ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']
   const runLog = (id: string): WorkoutLog[] => [{
@@ -350,6 +387,11 @@ test('linked recordings credit unshared minutes without a one-third cliff and tr
     watchRec('strength', 'Traditional Strength Training', 'health.workout.traditional_strength_training', '08:10:00', '08:45:00'))
   assert.equal(noSetsLateLift.health, squatLateLift.health, 'unlogged workout must not diverge from logged workout for same Watch copy')
   assert.equal(noSetsLateLift.health, noWatch.health, 'Watch copy overhang must not pay extra Health over no Watch')
+
+  const lateWalk = scoreWith('08:00:00', '20:00:00', () => [],
+    watchRec('endurance', 'Outdoor Walk', 'health.workout.outdoor_walk', '15:00:00', '16:00:00'))
+  assert.deepEqual([run19.endurance, run20.endurance, run1199.endurance, longRun.endurance], [55.2, 55.1, 55.1, 56.5])
+  assert.equal(lateWalk.endurance, 56.5)
 
   // Abandoned (>6 h) workout without logged sets: unknown sport is treated as a copy regardless of 60 s or 2 min offset.
   const staleRun59 = scoreWith('08:00:00', '15:10:00', () => [], watchRec('endurance', 'Outdoor Run', 'health.workout.running', '08:00:59', '09:05:00'))

@@ -56,12 +56,12 @@ test('guided video seek gate and synchronization guard prevent caption drift on 
   assert.equal(shouldSeekGuidedVideo({ currentTime: 5.0, targetSeconds: 5.2, playing: true, readyState: 4, seeking: false, buffered: [[0, 25]] }), true)
   assert.equal(shouldSeekGuidedVideo({ currentTime: 5.0, targetSeconds: 5.06, playing: false, readyState: 2, seeking: false, buffered: [[0, 25]] }), true)
 
-  // Synchronization guard (Finding #3): poster covers video & caption hides whenever seeking, unready, or stalled >1.25s behind.
+  // Hide the caption whenever seeking, unready, or stalled >1.25s behind.
   assert.equal(isGuidedVideoSynchronized({ currentTime: 2.0, targetSeconds: 2.0, readyState: 2, seeking: false, loopSeconds: 25 }), false)
   assert.equal(isGuidedVideoSynchronized({ currentTime: 2.0, targetSeconds: 2.0, readyState: 4, seeking: true, loopSeconds: 25 }), false)
   assert.equal(isGuidedVideoSynchronized({ currentTime: 2.0, targetSeconds: 11.5, readyState: 4, seeking: false, loopSeconds: 25 }), false)
   assert.equal(isGuidedVideoSynchronized({ currentTime: 11.2, targetSeconds: 11.5, readyState: 3, seeking: false, loopSeconds: 25 }), true)
-  // Wrap-around across the 25s -> 0s loop boundary stays synchronized instead of flashing the poster.
+  // Wrap-around across the 25s -> 0s loop boundary stays synchronized.
   assert.equal(isGuidedVideoSynchronized({ currentTime: 24.8, targetSeconds: 0.2, readyState: 4, seeking: false, loopSeconds: 25 }), true)
   assert.equal(isGuidedVideoSynchronized({ currentTime: 0.0, targetSeconds: undefined, readyState: 3, seeking: false }), true)
 })

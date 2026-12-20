@@ -85,6 +85,36 @@ final class ProgressionEngineTests: XCTestCase {
         return data
     }
 
+    func testIncrementRequiresEveryPrescribedSetInItsOwnSession() {
+        let move = exercise()
+        for (name, reps, expected) in [
+            ("complete", [12, 12, 12], 22.5), ("skipped", [12, 12, 0], 20),
+            ("missing one", [12, 12], 20), ("missing two", [12], 20), ("short", [12, 12, 9], 20),
+            ("duplicate", [12, 12, 12], 20), ("extra", [12, 12, 0, 12], 20)
+        ] {
+            var history = data(move, sets: reps.map { ("2026-01-05", 20, $0, 2) })
+            history.exercises = [move]
+            for index in reps.indices where reps[index] == 0 { history.workoutLogs[index].skipped = true }
+            if name == "duplicate" { history.workoutLogs[2].setNumber = 2 }
+            let result = ProgressionEngine.recommend(history, exercise: move)
+            XCTAssertEqual(result.weight, expected, name)
+            XCTAssertEqual(result.reason.hasPrefix("Repeat last load"), expected == 20, name)
+        }
+    }
+
+    func testLightSessionUsesItsOwnShorterPrescription() {
+        let full = exercise()
+        var light = exercise()
+        light.isLite = true
+        light.sets = 2
+        for count in [1, 2] {
+            var history = data(light, sets: Array(repeating: ("2026-01-05", 20, 12, 2), count: count))
+            history.exercises = [full, light]
+            history.workoutSessions[0].isLite = true
+            XCTAssertEqual(ProgressionEngine.recommend(history, exercise: full).weight, count == 2 ? 22.5 : 20)
+        }
+    }
+
     func testFirstSessionHasNoNumberToRepeat() {
         let move = exercise()
         let recommendation = ProgressionEngine.recommend(DashboardData(), exercise: move)
@@ -95,7 +125,8 @@ final class ProgressionEngineTests: XCTestCase {
     }
 
     func testTopOfRangeOnEverySetEarnsTheIncrement() {
-        let move = exercise()
+        var move = exercise()
+        move.sets = 2
         let history = data(move, sets: [
             (date: "2026-01-05", weight: 60, reps: 12, rir: 2),
             (date: "2026-01-05", weight: 60, reps: 12, rir: 2),
@@ -107,6 +138,7 @@ final class ProgressionEngineTests: XCTestCase {
 
     func testADumbbellPressSuggestsTheNextLoadOfOneDumbbell() {
         var move = exercise()
+        move.sets = 2
         move.name = "Flat Dumbbell Press"
         move.movementID = "dumbbell_bench_press"
         let history = data(move, sets: [
@@ -120,7 +152,8 @@ final class ProgressionEngineTests: XCTestCase {
     }
 
     func testMissingReserveDoesNotEarnTheIncrement() {
-        let move = exercise()
+        var move = exercise()
+        move.sets = 1
         let history = data(move, sets: [
             (date: "2026-01-05", weight: 60, reps: 12, rir: nil),
         ])
@@ -130,7 +163,8 @@ final class ProgressionEngineTests: XCTestCase {
 
     func testZeroOrOneReserveDoesNotEarnTheIncrement() {
         for rir in [0, 1] {
-            let move = exercise()
+            var move = exercise()
+            move.sets = 1
             let history = data(move, sets: [
                 (date: "2026-01-05", weight: 60, reps: 12, rir: rir),
             ])
@@ -140,7 +174,8 @@ final class ProgressionEngineTests: XCTestCase {
     }
 
     func testReserveAtOrAboveTheTargetEarnsTheIncrement() {
-        let move = exercise()
+        var move = exercise()
+        move.sets = 1
         let history = data(move, sets: [
             (date: "2026-01-05", weight: 60, reps: 12, rir: 3),
         ])
@@ -149,7 +184,8 @@ final class ProgressionEngineTests: XCTestCase {
     }
 
     func testFallingShortOfTheRangeRepeatsTheLoad() {
-        let move = exercise()
+        var move = exercise()
+        move.sets = 2
         let history = data(move, sets: [
             (date: "2026-01-05", weight: 60, reps: 12, rir: 1),
             (date: "2026-01-05", weight: 60, reps: 10, rir: 1),
@@ -158,7 +194,8 @@ final class ProgressionEngineTests: XCTestCase {
     }
 
     func testReserveAboveTheTargetEarnsAJump() {
-        let move = exercise()
+        var move = exercise()
+        move.sets = 1
         let history = data(move, sets: [
             (date: "2026-01-05", weight: 60, reps: 12, rir: 3),
         ])

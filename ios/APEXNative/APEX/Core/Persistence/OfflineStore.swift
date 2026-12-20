@@ -629,7 +629,20 @@ private struct ReplayScope {
         let lower = reason.lowercased()
         let tokens = lower.split { !($0.isLetter || $0.isNumber || $0 == "_") }.map(String.init)
         let columnsByLength = parentsByColumn.keys.sorted { $0.count > $1.count }
-        for token in tokens where token.hasSuffix("_fkey") {
+        for token in tokens {
+            // Orbit names its composite owner constraints by relationship, not by column.
+            let orbitColumn: String? = switch token {
+            case "orbit_session_completion_run_fk", "orbit_session_run_owner_fk": "completion_run_id"
+            case "orbit_run_session_owner_fk": "campaign_session_id"
+            case "orbit_run_route_owner_fk", "orbit_segment_route_owner_fk": "route_id"
+            case "orbit_run_shoe_owner_fk": "shoe_id"
+            case "orbit_session_campaign_owner_fk": "campaign_id"
+            case "orbit_campaign_induction_owner_fk": "induction_id"
+            case "orbit_poster_run_owner_fk": "run_id"
+            default: nil
+            }
+            if let orbitColumn { return parentsByColumn[orbitColumn] ?? [] }
+            guard token.hasSuffix("_fkey") else { continue }
             let base = String(token.dropLast(5))
             if let column = columnsByLength.first(where: { base == $0 || base.hasSuffix("_\($0)") }) {
                 return parentsByColumn[column] ?? []
@@ -864,9 +877,7 @@ actor OfflineStore {
 
     func enqueue(_ operation: OfflineOperation, for userID: UUID) throws {
         var operations = try pendingOperations(for: userID)
-        var silentOperation = operation
-        silentOperation.surfacePermanentFailure = false
-        operations.append(silentOperation)
+        operations.append(operation)
         try saveOperations(operations, for: userID)
     }
 

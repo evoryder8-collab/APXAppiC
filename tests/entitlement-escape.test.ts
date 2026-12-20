@@ -69,8 +69,9 @@ test('a profileless account unlocks only from a complete envelope owned by the a
   const resolved = resolveAccountAccess([envelope()], OWNER_ID, 'server', '2026-09-01T12:00:00Z')
 
   assert.equal(resolved?.status, 'resolved')
-  assert.equal(accountAccessHasIndividualAccess(resolved, NOW), true)
-  assert.equal(accountAccessHasAppAccess(resolved, NOW), true)
+  // NOW is fixed at resolution. Sample the elapsed clock at that same instant.
+  assert.equal(accountAccessHasIndividualAccess(resolved, NOW, resolved.monotonic_anchor_ms), true)
+  assert.equal(accountAccessHasAppAccess(resolved, NOW, resolved.monotonic_anchor_ms), true)
   assert.equal(resolveAccountAccess([envelope({ user_id: OTHER_OWNER_ID })], OWNER_ID, 'server'), null)
   assert.equal(resolveAccountAccess([], OWNER_ID, 'server'), null)
   assert.equal(resolveAccountAccess([envelope(), envelope()], OWNER_ID, 'server'), null)
@@ -406,9 +407,10 @@ test('coach restrictions trust sponsored access from the access envelope, never 
 
   assert.ok(contextOnly)
   assert.ok(envelopeSponsored)
-  assert.equal(clientPolicyForAccount(contextOnly, activeContext, NOW).can_use_sponsored_app, false)
-  assert.equal(clientPolicyForAccount(envelopeSponsored, EMPTY_COACH_ACCOUNT_CONTEXT, NOW).can_use_sponsored_app, true)
-  assert.equal(clientPolicyForAccount(envelopeSponsored, EMPTY_COACH_ACCOUNT_CONTEXT, NOW).can_create_custom_workouts, false)
+  assert.equal(clientPolicyForAccount(contextOnly, activeContext, NOW, contextOnly.monotonic_anchor_ms).can_use_sponsored_app, false)
+  const policy = clientPolicyForAccount(envelopeSponsored, EMPTY_COACH_ACCOUNT_CONTEXT, NOW, envelopeSponsored.monotonic_anchor_ms)
+  assert.equal(policy.can_use_sponsored_app, true)
+  assert.equal(policy.can_create_custom_workouts, false)
 })
 
 test('coach grace remains read-only policy context without becoming sponsored app access', () => {

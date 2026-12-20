@@ -207,12 +207,31 @@ enum ProgressionEngine {
         let sessionsByID = Dictionary(
             data.workoutSessions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }
         )
+        struct Prescription: Hashable {
+            let sessionID: UUID
+            let exerciseID: UUID?
+        }
+        struct Attempt {
+            let planned: Int
+            var performed: Set<Int> = []
+        }
         struct Bucket {
             var weights: [Double] = []
             var reps: [(reps: Int?, rir: Int?)] = []
+            var attempts: [Prescription: Attempt] = [:]
         }
         var byDate: [String: Bucket] = [:]
         let targetMovement = movementKey(exercise.name)
+        // Use the logged exercise's prescription, including a shorter Light row, even
+        // when recommending for a different version of this movement today.
+        func prescribedSets(_ log: WorkoutLog, _ session: WorkoutSession) -> Int {
+            let original = data.exercises.first { $0.id == log.exerciseID && $0.userID == log.userID }
+            let row = original ?? data.exercises.first {
+                $0.userID == log.userID && $0.programDayID == session.programDayID &&
+                $0.isLite == session.isLite && movementKey($0.name) == targetMovement
+            }
+            return max(1, row?.sets ?? exercise.sets)
+        }
         for log in data.workoutLogs {
             guard (StrengthProgress.oneDumbbellBase(log.exerciseName) == nil) ==
                   (StrengthProgress.oneDumbbellBase(exercise.name) == nil) else { continue }
@@ -223,6 +242,10 @@ enum ProgressionEngine {
             guard isSameMovement, !log.skipped else { continue }
             guard let session = sessionsByID[log.sessionID] else { continue }
             var bucket = byDate[session.date] ?? Bucket()
+            let key = Prescription(sessionID: log.sessionID, exerciseID: log.exerciseID)
+            var attempt = bucket.attempts[key] ?? Attempt(planned: prescribedSets(log, session))
+            if (1...attempt.planned).contains(log.setNumber) { attempt.performed.insert(log.setNumber) }
+            bucket.attempts[key] = attempt
             if let weight = log.weightKG { bucket.weights.append(weight) }
             bucket.reps.append((log.reps, log.rir))
             byDate[session.date] = bucket
@@ -234,7 +257,7 @@ enum ProgressionEngine {
                 return ExerciseHistoryPoint(
                     date: date,
                     topWeight: topWeight,
-                    allTopReps: !bucket.reps.isEmpty && bucket.reps.allSatisfy {
+                    allTopReps: bucket.attempts.values.allSatisfy { $0.performed.count == $0.planned } && bucket.reps.allSatisfy {
                         guard let reps = $0.reps else { return false }
                         return reps >= exercise.repMax && exercise.repMax > 0
                     },

@@ -1,4 +1,5 @@
 import XCTest
+import Vision
 
 @MainActor
 final class APEXSmokeUITests: XCTestCase {
@@ -2219,84 +2220,114 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
     }
 
-    func testPostureCircuitKeepsCaptionAndDoneVisibleAtLargestTextSize() {
+    private func openPlayer(_ flags: [String] = ["-fitr-ui-test-posture"], role: String = "solo",
+                            language: String = "en", size: String = "L") -> XCUIApplication {
         let app = configuredApp()
-        app.launchArguments += [
-            "-fitr-ui-test-posture",
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        app.launchArguments += flags + [
+            "-fitr-ui-test-player", role, "-apex.ui-test-language", language,
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size
         ]
         app.launch()
-        XCTAssertTrue(expandFitnessPlan(in: app))
-        let transition = app.buttons["portal.transition"]
-        XCTAssertTrue(scrollUntilVisible(transition, in: app, attempts: 6))
-        tapClearOfDock(transition)
-        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")).firstMatch
-        XCTAssertTrue(scrollUntilVisible(day, in: app))
-        day.tap()
-        let start = app.buttons["workout-start-session"]
-        XCTAssertTrue(scrollUntilVisible(start, in: app))
-        tapClearOfDock(start)
-        let skip = app.buttons["workout-skip-warmup"]
-        XCTAssertTrue(scrollUntilVisible(skip, in: app, attempts: 6))
-        skip.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 8))
+        return app
+    }
 
+    func testGermanRoomHostAtAX5KeepsPlayerAndSoundButtonsOnScreen() throws {
+        let app = openPlayer(role: "host", language: "de", size: "AccessibilityXXXL")
+        let exit = app.buttons["Beenden"]
+        let voice = app.buttons["Stimme für alle einschalten"]
+        let sounds = app.buttons["Töne für alle ausschalten"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 5))
+        XCTAssertTrue(sounds.exists)
+        XCTAssertTrue(exit.exists)
+        let screen = app.frame
+        var outside: [String] = []
+        func check(_ element: any XCUIElementSnapshot) {
+            let frame = element.frame
+            if !frame.isEmpty, frame.minX < screen.minX || frame.maxX > screen.maxX {
+                outside.append("\(element.identifier) \(element.label) \(frame)")
+            }
+            for child in element.children { check(child) }
+        }
+        check(try app.snapshot())
+        capture("room-de-ax5")
+        print("Player \(screen) outside \(outside.count), Exit \(exit.frame) voice \(voice.frame) sounds \(sounds.frame)")
+        XCTAssertTrue(outside.isEmpty, outside.joined(separator: "\n"))
+        XCTAssertLessThanOrEqual(exit.frame.height, 70, "Beenden must stay on one line")
+        XCTAssertLessThanOrEqual(exit.frame.maxY, voice.frame.minY)
+        XCTAssertFalse(voice.frame.intersects(sounds.frame))
+        XCTAssertTrue(app.buttons["workout-end-set"].isHittable)
+    }
+
+    func testSkipSetStaysClearOfTheFormerPauseTarget() {
+        let oldPause = CGRect(x: 40, y: 701, width: 70, height: 34)
+        for flags in [["-fitr-ui-test-posture"], [], ["-fitr-ui-test-unilateral", "-fitr-ui-test-lunge"]] {
+            let app = openPlayer(flags)
+            let skip = app.buttons["workout-skip-active-set"]
+            XCTAssertTrue(skip.waitForExistence(timeout: 4))
+            print("Skip \(flags): \(skip.frame)")
+            XCTAssertFalse(skip.frame.intersects(oldPause), "\(flags) moved Skip into the old Pause target")
+            XCTAssertGreaterThan(skip.frame.minX, app.frame.midX, "\(flags) must put Skip on the trailing side")
+            app.terminate()
+        }
+    }
+
+    func testPostureCircuitKeepsCaptionAndDoneVisibleAtLargestTextSize() throws {
+        let app = openPlayer(size: "AccessibilityXXXL")
         let image = app.descendants(matching: .any)["workout-movement-artwork"]
         let done = app.buttons["workout-end-set"]
         XCTAssertTrue(image.waitForExistence(timeout: 5))
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
-        let screen = app.windows.firstMatch.frame
-        // Done is pinned in the bottom inset and must be tappable right at the top of the scroll without scrolling.
-        XCTAssertTrue(done.isHittable, "Done must be tappable at AX XXXL without scrolling")
-        XCTAssertLessThanOrEqual(done.frame.maxY, screen.maxY, "Done must fit on screen at AX XXXL")
-        // Both the still and the playing video stay height-capped at accessibility sizes so Done never shifts.
-        XCTAssertLessThanOrEqual(image.frame.height, 260, "Circuit artwork + caption must stay height-capped at AX XXXL")
-        XCTAssertGreaterThanOrEqual(image.frame.maxY, screen.minY + 40, "Example artwork must remain visible alongside Done at AX XXXL")
-        let matchesStep = NSPredicate(format: "value BEGINSWITH %@", "1/5")
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: matchesStep, object: image)], timeout: 10), .completed,
-                       "Circuit step 1 accessibility value must be present at AX XXXL")
+        XCTAssertTrue(done.isHittable, "Done must be reachable without scrolling")
+        XCTAssertTrue(app.frame.contains(done.frame))
+        app.buttons["workout-pause-set"].tap()
+        XCTAssertLessThanOrEqual(image.frame.height, 175, "108 pt clip plus a single-line AX5 caption")
+        if image.frame.maxY > done.frame.minY { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertLessThanOrEqual(image.frame.maxY, done.frame.minY)
+        XCTAssertGreaterThanOrEqual(image.frame.minY, app.frame.minY)
+        XCTAssertTrue(done.isHittable)
         capture("circuit-ax-xxxl")
+        let request = VNRecognizeTextRequest()
+        request.recognitionLanguages = ["en-US"]
+        request.usesLanguageCorrection = false
+        let screen = try XCTUnwrap(image.screenshot().image.cgImage)
+        try VNImageRequestHandler(cgImage: screen).perform([request])
+        let caption = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined()
+        print("Circuit \(image.frame), Done \(done.frame), drawn caption \(caption)")
+        XCTAssertTrue(caption.contains("1/5") && caption.contains("Bird-Dog"), caption)
     }
 
-    func testWorkoutPlayerTextGrowsMonotonicallyFromXXXLToAX1() {
-        func measureTitleHeight(category: String) -> CGFloat {
-            let app = configuredApp()
-            app.launchArguments += [
-                "-fitr-ui-test-posture",
-                "-UIPreferredContentSizeCategoryName", category,
-            ]
-            app.launch()
-            XCTAssertTrue(expandFitnessPlan(in: app))
-            let transition = app.buttons["portal.transition"]
-            XCTAssertTrue(scrollUntilVisible(transition, in: app, attempts: 6))
-            tapClearOfDock(transition)
-            let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")).firstMatch
-            XCTAssertTrue(scrollUntilVisible(day, in: app))
-            day.tap()
-            let start = app.buttons["workout-start-session"]
-            XCTAssertTrue(scrollUntilVisible(start, in: app))
-            tapClearOfDock(start)
-            let skip = app.buttons["workout-skip-warmup"]
-            XCTAssertTrue(scrollUntilVisible(skip, in: app, attempts: 6))
-            skip.tap()
+    func testCircuitBreakOnlyAnnouncesTheFinishedSet() {
+        let app = openPlayer()
+        let active = app.descendants(matching: .any)["workout-movement-artwork"]
+        XCTAssertTrue(active.waitForExistence(timeout: 5))
+        XCTAssertTrue((active.value as? String)?.contains("1/5") == true)
+        app.buttons["workout-end-set"].tap()
+        let logged = app.descendants(matching: .any)["workout-rest-logged-set"]
+        XCTAssertTrue(logged.waitForExistence(timeout: 5))
+        let announcement = logged.label + " " + (logged.value as? String ?? "")
+        print("Finished set: \(announcement)")
+        XCTAssertTrue(announcement.contains("Posture and Wrist Circuit"))
+        XCTAssertFalse(announcement.contains("1/5") || announcement.contains("Bird-Dog"), announcement)
+    }
 
-            let title = app.descendants(matching: .any)["workout-phase-active"].staticTexts["Posture and Wrist Circuit"].firstMatch
-            XCTAssertTrue(title.waitForExistence(timeout: 5), "Exercise title must appear at \(category)")
-            let done = app.buttons["workout-end-set"]
-            XCTAssertTrue(done.waitForExistence(timeout: 5))
-            XCTAssertTrue(done.isHittable, "Done must remain hittable without scrolling at \(category)")
-            let height = title.frame.height
+    func testWorkoutPlayerTitleAndRepCountGrowFromXXXLThroughAX5() throws {
+        var previousTitle: CGFloat = 0
+        var previousRep: CGFloat = 0
+        for size in ["XXXL", "AccessibilityM", "AccessibilityXXXL"] {
+            let app = openPlayer([], size: size)
+            let set = app.descendants(matching: .any)["workout-phase-active"]
+            let title = set.staticTexts["Push-ups"].firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 5))
+            let count = set.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+$")).firstMatch
+            XCTAssertTrue(count.exists)
+            XCTAssertTrue(app.buttons["workout-end-set"].isHittable)
+            print("\(size) title \(title.frame.height) rep \(count.frame.height)")
+            XCTAssertGreaterThan(title.frame.height, previousTitle, size)
+            XCTAssertGreaterThan(count.frame.height, previousRep, size)
+            previousTitle = title.frame.height
+            previousRep = count.frame.height
             app.terminate()
-            return height
         }
-
-        let xxxlHeight = measureTitleHeight(category: "UICTContentSizeCategoryXXXL")
-        let ax1Height = measureTitleHeight(category: "UICTContentSizeCategoryAccessibilityM")
-        XCTAssertGreaterThan(xxxlHeight, 0)
-        XCTAssertGreaterThanOrEqual(
-            ax1Height,
-            xxxlHeight,
-            "Exercise title must not shrink when moving from XXXL (\(xxxlHeight) pt) to AX1 (\(ax1Height) pt)"
-        )
     }
 
     func testElevatedPushUpInGuidedWorkout() {

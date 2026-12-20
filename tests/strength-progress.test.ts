@@ -49,6 +49,36 @@ function progressionData(rir: number | null): { data: AppData; exercise: Exercis
   }
 }
 
+for (const [scenario, reps, expected] of [
+  ['complete', [12, 12, 12], 22.5], ['skipped', [12, 12, 0], 20],
+  ['missing one', [12, 12], 20], ['missing two', [12], 20], ['short', [12, 12, 9], 20],
+  ['duplicate', [12, 12, 12], 20], ['extra', [12, 12, 0, 12], 20],
+] as const) {
+  test('progression requires every prescribed set in its session – ' + scenario, () => {
+    const { data, exercise } = progressionData(2)
+    exercise.sets = 3
+    data.exercises = [exercise]
+    data.workout_logs = reps.map((value, i) => ({ ...data.workout_logs[0], weight_kg: 20, reps: value,
+      id: String(i), set_no: scenario === 'duplicate' && i === 2 ? 2 : i + 1, skipped: !value }))
+    const result = recommendLoad(data, exercise)
+    assert.equal(result.weight, expected)
+    assert.equal(result.reason.startsWith('Repeat last load'), expected === 20)
+  })
+}
+
+test('a Light session uses its own shorter prescription', () => {
+  const { data, exercise } = progressionData(2)
+  exercise.sets = 3
+  const light = { ...exercise, is_lite: true, id: 'light', sets: 2 }
+  data.exercises = [exercise, light]
+  data.workout_sessions[0].is_lite = true
+  for (const count of [2, 1]) {
+    data.workout_logs = Array.from({ length: count }, (_, i) => ({ ...data.workout_logs[0],
+      exercise_id: light.id, id: String(i), set_no: i + 1, weight_kg: 20 }))
+    assert.equal(recommendLoad(data, exercise).weight, count === 2 ? 22.5 : 20)
+  }
+})
+
 test('progression requires explicit reserve at or above the two-RIR target', () => {
   for (const [rir, expected] of [[null, 60], [0, 60], [1, 60], [2, 62.5], [5, 62.5]] as const) {
     const { data, exercise } = progressionData(rir)

@@ -2458,12 +2458,15 @@ final class TrainingInductionTests: XCTestCase {
             completedAt: "2026-08-22T11:00:00Z", notes: "Completed"
         )
         data.workoutSessions = [session]
-        data.workoutLogs = [WorkoutLog(
-            id: UUID(), userID: owner, sessionID: session.id,
-            exerciseID: originalExercise.id, exerciseName: originalExercise.name,
-            setNumber: 1, weightKG: 40, reps: originalExercise.repMax, rir: 2,
-            skipped: false, overrideFlag: false, createdAt: "2026-08-22T11:00:00Z"
-        )]
+        data.exercises = original.exercises
+        data.workoutLogs = (1...originalExercise.sets).map { number in
+            WorkoutLog(
+                id: UUID(), userID: owner, sessionID: session.id,
+                exerciseID: originalExercise.id, exerciseName: originalExercise.name,
+                setNumber: number, weightKG: 40, reps: originalExercise.repMax, rir: 2,
+                skipped: false, overrideFlag: false, createdAt: "2026-08-22T11:00:00Z"
+            )
+        }
         let rebuilt = TrainingInduction.generate(
             userID: owner,
             input: answers,

@@ -580,7 +580,7 @@ struct TrainTogetherHeaderButtons: View {
     private func circle(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(width: 35, height: 35)
+                .frame(minWidth: 35, minHeight: 35)
                 .background(.white.opacity(0.7), in: Circle())
         }
         .buttonStyle(.plain)

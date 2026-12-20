@@ -57,6 +57,33 @@ export function speak(text: string, language: IntroLanguage = 'en', options: Spe
   }
 }
 
+/** Each player owns one gate. Revisiting the same set still starts a new intro. */
+export function createSetAnnouncementGate() {
+  type Intro = { timer?: number }
+  let pending: Intro | null = null
+
+  function cancel() {
+    if (pending?.timer != null) window.clearTimeout(pending.timer)
+    pending = null
+  }
+
+  function begin(text: string, language: IntroLanguage, fallbackMs: number, onReady: () => void) {
+    cancel()
+    const intro: Intro = {}
+    pending = intro
+    const release = () => {
+      // A cancelled utterance can report an error after its replacement starts.
+      if (pending !== intro) return
+      cancel()
+      onReady()
+    }
+    if (!speak(text, language, { onEnd: release })) release()
+    else if (pending === intro) intro.timer = window.setTimeout(release, fallbackMs)
+  }
+
+  return { begin, cancel }
+}
+
 export function stopSpeech(): void {
   try {
     window.speechSynthesis.cancel()

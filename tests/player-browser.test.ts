@@ -1,0 +1,292 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer as createViteServer } from 'vite'
+import { launchChrome } from './fixtures/browser.ts'
+import type { player } from './fixtures/player.tsx'
+
+declare global { interface Window { player: typeof player } }
+
+test('guided player in local mode', async t => {
+  const vite = await createViteServer({
+    envDir: false, publicDir: false, cacheDir: 'node_modules/.vite-player',
+    resolve: { preserveSymlinks: true },
+    define: { 'import.meta.env.VITE_SUPABASE_URL': 'undefined', 'import.meta.env.VITE_SUPABASE_ANON_KEY': 'undefined' },
+    server: { hmr: false, watch: null },
+    plugins: [{ name: 'player-fixture', transformIndexHtml: {
+      order: 'pre', handler: html => html.replace('/src/main.tsx', '/tests/fixtures/player.tsx'),
+    } }],
+  })
+  t.after(() => vite.close())
+  const server = vite.httpServer!
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  const browser = await launchChrome()
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  const errors: Error[] = []
+  page.on('pageerror', error => errors.push(error))
+  await page.clock.install({ time: new Date('2026-12-17T10:00:00Z') })
+  await page.goto('http://127.0.0.1:' + address.port)
+  await page.waitForFunction(() => !!window.player)
+  const mount = (changes = {}, mode = '', language = 'en') => page.evaluate(
+    options => window.player.mount(options.changes, options.mode, options.language), { changes, mode, language })
+  const unmount = () => page.evaluate(() => window.player.unmount())
+  const run = (ms: number) => page.clock.runFor(ms)
+  const click = (name: string) => page.getByRole('button', {name, exact: true}).evaluate(button => button.click())
+  const snap = () => page.evaluate(() => window.player.snapshot())
+  const event = (i: number, event: 'end' | 'error') =>
+    page.evaluate(({i, event}) => window.player.event(i, event), {i, event})
+  const lunge = {name: 'Reverse Lunge', movement_id: 'reverse_lunge', per_side: true}
+  const circuit = {name: 'Posture and Wrist Circuit', movement_id: null, rep_unit: 'rounds', sets: 2, rep_min: 1, rep_max: 1}
+  const plank = {name: 'Side Plank', movement_id: 'side_plank', rep_unit: 'seconds'}
+
+  // Warm the lazy route, then start each mount on the first set at a known time.
+  await mount()
+  await page.locator('[aria-label="Session checkpoints"]').waitFor()
+  await unmount()
+  await t.test('the log card offers the same session recovery dialog', async () => {
+    await mount(circuit)
+    await click('Checkpoint 4')
+    await page.getByText('Save & continue').waitFor({timeout: 5000})
+    const button = page.getByRole('button', { name: 'Already finished?' })
+    assert.equal(await button.count(), 1)
+    await button.click()
+    assert.equal(await page.getByRole('dialog').count(), 1)
+  })
+
+  await t.test('a loop seek hides the caption without covering the decoded clip', async () => {
+    await mount(circuit)
+    const caption = page.getByText('1/5 · Bird-Dog')
+    await caption.waitFor()
+    const clip = page.locator('video')
+    await clip.evaluate(video => {
+      Object.defineProperty(video, 'seeking', { configurable: true, value: true })
+      video.dispatchEvent(new Event('seeking'))
+    })
+    await caption.waitFor({ state: 'hidden' })
+    assert.equal(await page.locator('video + img').count(), 0)
+    assert.equal(await clip.evaluate(video => getComputedStyle(video).opacity), '1')
+  })
+
+  await page.setViewportSize({width: 320, height: 568})
+  for (const lang of ['en', 'ro']) {
+    await t.test('side plank keeps both controls in view at 320×568 in ' + lang, async () => {
+      await mount({...plank, sets: 2, rep_min: 30, rep_max: 30}, '', lang)
+      await page.evaluate(() => document.fonts.ready)
+      const done = page.getByRole('button', {name: lang === 'en' ? 'Done' : 'Gata', exact: true})
+      await done.waitFor()
+      await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))))
+      for (const button of [done, page.locator('[data-already-finished]')]) {
+        const box = await button.evaluate(el => {
+          const {left, right, top, bottom} = el.getBoundingClientRect()
+          const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+          return { left, right, top, bottom, hit: el.contains(hit) }
+        })
+        assert.ok(box.left >= 0 && box.top >= 0 && box.bottom <= 568 && box.right <= 320 && box.hit, JSON.stringify(box))
+      }
+    })
+  }
+  await unmount()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.clock.pauseAt(new Date('2026-12-17T10:01:00Z'))
+
+  for (const outcome of ['end', 'error'] as const) {
+    await t.test('late first ' + outcome + ' cannot freeze a silent second set', async () => {
+      await mount()
+      await run(100)
+      await click('Checkpoint 3')
+      await run(50)
+      await event(0, outcome)
+      await run(2649)
+      const held = await snap()
+      assert.deepEqual(held.spoken, ['Push-Up. Set 1 of 3.', 'Push-Up. Set 2 of 3.'])
+      assert.equal(held.elapsed, 0)
+      await run(1)
+      const deadline = await snap()
+      await run(7100)
+      const rest = await snap()
+      assert.deepEqual(rest.countedReps, {'0-2': 2})
+      assert.equal(deadline.elapsed, 0)
+      assert.equal(rest.idx, 3)
+      assert.ok(rest.elapsed > 0)
+    })
+
+    await t.test('a new visit to set 1 ignores the original ' + outcome, async () => {
+      await mount()
+      await click('Checkpoint 3')
+      await click('Checkpoint 1')
+      await event(0, outcome)
+      await run(2600)
+      assert.equal((await snap()).elapsed, 0)
+      await event(2, 'end')
+      await run(500)
+      assert.ok((await snap()).elapsed > 0)
+    })
+  }
+
+  await t.test('the clip holds its first frame until a current error releases it once', async () => {
+    await mount(circuit)
+    await run(600)
+    assert.equal((await snap()).plays, 0)
+    assert.equal(await page.locator('video').evaluate(v => v.currentTime), 0)
+    await event(0, 'error')
+    await run(600)
+    assert.ok((await snap()).plays > 0)
+    await event(0, 'end')
+    await run(100)
+    assert.ok((await snap()).elapsed > 0.5)
+  })
+
+  await t.test('synchronous cancellation during navigation starts only the new set', async () => {
+    await mount({}, 'cancel')
+    await click('Checkpoint 3')
+    await run(2500)
+    assert.equal((await snap()).elapsed, 0)
+    await run(700)
+    const state = await snap()
+    assert.ok(state.idx === 2 && state.elapsed > 0)
+  })
+
+  await t.test('an obsolete timer forced after three jumps cannot release a new visit', async () => {
+    await mount()
+    await click('Checkpoint 3')
+    await click('Checkpoint 5')
+    await click('Checkpoint 1')
+    await page.evaluate(() => window.player.obsolete())
+    await run(1000)
+    assert.equal((await snap()).elapsed, 0)
+  })
+
+  await t.test('an end after the fallback cannot restart counting', async () => {
+    await mount()
+    await click('Checkpoint 3')
+    await run(3200)
+    await event(1, 'end')
+    await run(200)
+    assert.ok((await snap()).elapsed > 0.5)
+  })
+
+  await t.test('set 2 starts by its own deadline even if its end arrives later', async () => {
+    await mount()
+    await click('Checkpoint 3')
+    await event(0, 'error')
+    await run(3300)
+    await event(1, 'end')
+    await run(100)
+    assert.ok((await snap()).elapsed > 0.5)
+  })
+
+  for (const [mode, reason] of [['sync', 'synchronous speech completion'], ['throws', 'speech startup failure'], ['missing', 'an unavailable speech API']]) {
+    await t.test('no hold after ' + reason, async () => {
+      await mount({}, mode)
+      await run(500)
+      assert.ok((await snap()).elapsed > 0)
+    })
+  }
+
+  await t.test('muting releases the clock and a delayed error cannot reset it', async () => {
+    await mount()
+    await click('VOICE')
+    await run(900)
+    const muted = await snap()
+    assert.ok(muted.elapsed > 0)
+    await event(0, 'error')
+    await run(200)
+    assert.ok((await snap()).elapsed > muted.elapsed)
+  })
+
+  await t.test('pausing through the deadline waits for resume', async () => {
+    await mount()
+    await click('Checkpoint 3')
+    await run(500)
+    await click('Pause')
+    await run(3500)
+    assert.equal((await snap()).elapsed, 0)
+    await click('Resume')
+    await run(500)
+    assert.ok((await snap()).elapsed > 0)
+  })
+
+  await t.test('unmount during an intro leaves no running draft', async () => {
+    await mount()
+    const before = await snap()
+    await unmount()
+    await event(0, 'end')
+    await run(4000)
+    assert.deepEqual(await snap(), before)
+  })
+
+  await t.test('a timed hold uses only time after the intro', async () => {
+    await mount(plank)
+    await run(2200)
+    assert.equal((await snap()).elapsed, 0)
+    await event(0, 'end')
+    await run(1600)
+    assert.deepEqual((await snap()).countedReps, {})
+    await run(600)
+    assert.deepEqual((await snap()).countedReps, {'0-1': 2})
+  })
+
+  await t.test('alternating lunges count both sides after a stale error', async () => {
+    await mount(lunge)
+    await click('Checkpoint 3')
+    await event(0, 'error')
+    await run(9500)
+    assert.deepEqual((await snap()).countedReps, {})
+    await run(5000)
+    const state = await snap()
+    assert.deepEqual(state.countedReps, {'0-2': 2})
+    assert.deepEqual(state.spoken.filter(s => /^\d+$/.test(s)), ['1', '2'])
+  })
+
+  await t.test('manual completion during the intro starts rest immediately', async () => {
+    await mount()
+    await page.evaluate(() => window.player.finishAtNextCheckpoint())
+    await click('End set at 1')
+    await run(500)
+    const state = await snap()
+    assert.deepEqual(state.countedReps, {'0-1': 1})
+    assert.ok(state.idx === 1 && state.elapsed > 0)
+  })
+
+  await t.test('switching leg order at the same index preserves the deadline', async () => {
+    await mount(lunge)
+    await run(1000)
+    await page.getByRole('checkbox', { name: 'Alternate legs' }).evaluate(el => el.click())
+    await run(2000)
+    assert.equal((await snap()).elapsed, 0)
+    await run(600)
+    assert.ok((await snap()).elapsed > 0)
+  })
+
+  await t.test('long announcements retain the nine-second cap', async () => {
+    await mount({name: 'Lengthy exercise name '.repeat(6)})
+    await click('Checkpoint 3')
+    await run(8900)
+    assert.equal((await snap()).elapsed, 0)
+    await run(400)
+    assert.ok((await snap()).elapsed > 0)
+  })
+
+  await t.test('a late callback while hidden waits for an explicit resume', async () => {
+    const hide = (hidden: boolean) => page.evaluate(value => {
+      Object.defineProperty(document, 'hidden', { value, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+    await mount()
+    await hide(true)
+    await event(0, 'error')
+    await run(3600)
+    await hide(false)
+    const paused = await snap()
+    assert.ok(paused.paused && paused.elapsed === 0)
+    await click('Resume')
+    await run(500)
+    assert.ok((await snap()).elapsed > 0)
+  })
+
+  assert.deepEqual(errors, [])
+})

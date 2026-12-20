@@ -268,7 +268,7 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
     if (!workout || start == null || end == null || end <= start) continue
     const span = { id: recording.id, start, end }
     groups.set(workout, [...(groups.get(workout) ?? []), span])
-    if (clock) {
+    if (clock && excludeTime) {
       const mode = recordingMode(recording)
       const key = workout + ':' + mode
       const bucket = byMode.get(key) ?? { mode, spans: [] as Span[] }
@@ -280,6 +280,7 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
   const creditParts = new Map<string, number>()
   const mirrors = new Set<string>()
   const earlier = (left: Span, right: Span) => left.start - right.start || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+  const allowance = 600_000
   for (const group of groups.values()) {
     let coveredUntil = -Infinity
     for (const recording of group.sort(earlier)) {
@@ -291,11 +292,23 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
       creditParts.set(recording.id, share)
       coveredUntil = Math.max(coveredUntil, recording.end)
     }
+    if (clock && !excludeTime) {
+      // Only the nearest start can replace a forgotten timer, across all sports.
+      let candidate: Span | undefined
+      for (const row of group) {
+        if (row.start >= clock.end || row.end <= clock.start) continue
+        if (!candidate || Math.abs(row.start - clock.start) < Math.abs(candidate.start - clock.start)) candidate = row
+      }
+      if (candidate && Math.abs(candidate.start - clock.start) <= allowance) mirrors.add(candidate.id)
+    }
   }
   if (clock) for (const { mode, spans: group } of byMode.values()) {
+    if (performed?.size && (!mode || !performed.has(mode))) continue
     group.sort(earlier)
-    // Empty performed sets mean unknown workout sport, not a different sport.
-    const sameSport = !performed?.size || Boolean(mode && performed.has(mode))
+    // Merge touching files, then share one allowance across the runs that intersect the workout.
+    // Gaps between restarts and time recorded twice do not add to the overlap.
+    let shared = 0
+    const joined: Span[] = []
     for (let i = 0; i < group.length;) {
       const first = i
       const start = group[i].start
@@ -303,21 +316,13 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
       while (i < group.length && group[i].start <= end) end = Math.max(end, group[i++].end)
       const overlap = Math.min(end, clock.end) - Math.max(start, clock.start)
       if (overlap <= 0) continue
-      if (!excludeTime) {
-        // Abandoned (>6 h) clocks: identify which recording replaces the stale timer.
-        if (sameSport || Math.abs(start - clock.start) < 60_000) {
-          for (let j = first; j < i; j++) mirrors.add(group[j].id)
-        }
-      } else if (sameSport) {
-        // Normal workouts absorb up to 10 min of Watch start/stop overhang smoothly
-        // (min(overlap, 600 s)) and credit all remaining unshared minutes with no cliff.
-        let unshared = 0
-        for (let j = first; j < i; j++) unshared += (group[j].end - group[j].start) * (parts.get(group[j].id) ?? 0)
-        const grace = Math.min(overlap, 600_000)
-        const keep = unshared > 0 ? Math.max(0, (unshared - grace) / unshared) : 0
-        for (let j = first; j < i; j++) creditParts.set(group[j].id, (parts.get(group[j].id) ?? 0) * keep)
-      }
+      shared += overlap
+      for (let j = first; j < i; j++) joined.push(group[j])
     }
+    const unshared = joined.reduce((sum, row) => sum + (row.end - row.start) * (parts.get(row.id) ?? 0), 0)
+    if (unshared <= 0) continue
+    const keep = Math.max(0, (unshared - Math.min(shared, allowance)) / unshared)
+    for (const row of joined) creditParts.set(row.id, (parts.get(row.id) ?? 0) * keep)
   }
   return { parts, creditParts, mirrors }
 }

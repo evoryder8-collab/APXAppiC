@@ -150,7 +150,8 @@ function movementKey(name: string): string {
 
 export function exerciseHistory(data: AppData, exercise: Exercise): ExerciseHistoryPoint[] {
   const sessionsById = new Map(data.workout_sessions.map((s) => [s.id, s]))
-  const byDate = new Map<string, { weights: number[]; reps: Array<{ reps: number | null; rir: number | null; skipped: boolean }> }>()
+  type Attempt = { planned: number; performed: Set<number> }
+  const byDate = new Map<string, { weights: number[]; reps: Array<{ reps: number | null; rir: number | null }>; attempts: Map<string, Attempt> }>()
   const targetMovement = movementKey(exercise.name)
   for (const log of data.workout_logs) {
     if (!!oneDumbbellBase(log.exercise_name) !== !!oneDumbbellBase(exercise.name)) continue
@@ -160,9 +161,20 @@ export function exerciseHistory(data: AppData, exercise: Exercise): ExerciseHist
     if (!sameMovement || log.skipped) continue
     const session = sessionsById.get(log.session_id)
     if (!session) continue
-    const entry = byDate.get(session.date) ?? { weights: [], reps: [] }
+    const entry = byDate.get(session.date) ?? { weights: [], reps: [], attempts: new Map<string, Attempt>() }
+    const key = session.id + ':' + log.exercise_id
+    let attempt = entry.attempts.get(key)
+    if (!attempt) {
+      // Match the original prescription, including a shorter Light row, before falling back to today's.
+      const row = data.exercises.find(e => e.id === log.exercise_id && e.user_id === log.user_id)
+        ?? data.exercises.find(e => e.user_id === log.user_id && e.program_day_id === session.program_day_id
+          && e.is_lite === session.is_lite && movementKey(e.name) === targetMovement)
+      attempt = { planned: Math.max(1, row?.sets ?? exercise.sets), performed: new Set() }
+      entry.attempts.set(key, attempt)
+    }
+    if (log.set_no >= 1 && log.set_no <= attempt.planned) attempt.performed.add(log.set_no)
     if (log.weight_kg != null) entry.weights.push(log.weight_kg)
-    entry.reps.push({ reps: log.reps, rir: log.rir_defaulted ? null : log.rir, skipped: log.skipped })
+    entry.reps.push({ reps: log.reps, rir: log.rir_defaulted ? null : log.rir })
     byDate.set(session.date, entry)
   }
   return [...byDate.entries()]
@@ -172,7 +184,7 @@ export function exerciseHistory(data: AppData, exercise: Exercise): ExerciseHist
       date,
       topWeight: Math.max(...e.weights),
       allTopReps:
-        e.reps.length > 0 &&
+        [...e.attempts.values()].every(a => a.performed.size === a.planned) &&
         e.reps.every((r) => r.reps != null && r.reps >= exercise.rep_max && exercise.rep_max > 0),
       atTargetRir: e.reps.length > 0 && e.reps.every((r) => r.rir != null && r.rir >= 2),
     }))

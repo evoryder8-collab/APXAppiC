@@ -248,6 +248,27 @@ final class TrainTogetherRoom {
 
     // MARK: - Opening a room
 
+    #if DEBUG
+    /// A local room snapshot for UI tests. No sign-in, room RPC or realtime connection.
+    static func uiTestRoom(day: ProgramDay, exercise: Exercise) -> TrainTogetherRoom? {
+        let role = UserDefaults.standard.string(forKey: "fitr-ui-test-player")
+        guard role == "host" || role == "guest" else { return nil }
+        let now = Date()
+        var state = TrainTogether.State.lobby(at: now.addingTimeInterval(-TrainTogether.leadInSeconds))
+        state.phase = .work
+        let plan = TrainTogether.Plan(name: day.name, warmupText: "", warmupDuration: 0, exercises: [.init(exercise)])
+        let info = TrainTogetherRoomInfo(
+            id: UUID(), code: "ABCDEF", kind: .friends, title: day.name,
+            hostUserID: role == "host" ? day.userID : UUID(), hostName: "Host", isHost: role == "host",
+            startsAt: state.anchor, plan: plan, state: state, version: 1, sharedControl: false,
+            status: "active", memberCount: 1, serverNow: now, accepted: nil
+        )
+        let client = SupabaseClient(supabaseURL: URL(string: "https://room.invalid")!, supabaseKey: "test",
+                                    options: .init(auth: .init(accessToken: { "test" })))
+        return TrainTogetherRoom(client: client, myUserID: day.userID, info: info)
+    }
+    #endif
+
     static func create(
         client: SupabaseClient, kind: TrainTogether.Kind, title: String, startsAt: Date, plan: TrainTogether.Plan
     ) async throws -> TrainTogetherRoom {

@@ -632,6 +632,18 @@ struct TrainingProgramView: View {
         }
         .navigationTitle(language.text(program?.name ?? "Training"))
         .navigationBarTitleDisplayMode(.inline)
+        #if DEBUG
+        .fullScreenCover(isPresented: .constant(APEXRuntimeEnvironment.usesLocalUITestFixture()
+            && ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-player"))) {
+            if let day = days.first, let exercise = session.data.exercises.first(where: { $0.programDayID == day.id }) {
+                WorkoutPlayerView(
+                    day: day, exercises: [exercise], accent: accent, lite: false, date: selectedDate,
+                    warmupText: "", warmupDuration: 0,
+                    room: TrainTogetherRoom.uiTestRoom(day: day, exercise: exercise)
+                )
+            }
+        }
+        #endif
         .fullScreenCover(
             isPresented: Binding(
                 get: { installedPlanBriefing != nil },
@@ -2475,20 +2487,28 @@ struct WorkoutPlayerView: View {
         }
     }
 
-    private var playerHeader: some View {
-        VStack(spacing: 13) {
-            HStack(spacing: 10) {
-                Button {
-                    showExit = true
-                } label: {
-                    Label(language.text("Exit"), systemImage: "arrow.left")
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-                .buttonStyle(.plain)
+    private var exitButton: some View {
+        Button {
+            showExit = true
+        } label: {
+            Label(language.text("Exit"), systemImage: "arrow.left")
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .buttonStyle(.plain)
+    }
 
-                Spacer()
-                if !dynamicTypeSize.isAccessibilitySize {
+    private var playerHeader: some View {
+        let accessible = dynamicTypeSize.isAccessibilitySize
+        let controls = accessible ? AnyLayout(FlowLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return VStack(spacing: 13) {
+            if accessible {
+                exitButton.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            controls {
+                if !accessible {
+                    exitButton
+                    Spacer()
                     Text(language.text(day.name))
                         .font(APEXFont.display(17))
                         .lineLimit(1)
@@ -2502,7 +2522,7 @@ struct WorkoutPlayerView: View {
                         updateSettings { $0.voiceOn.toggle() }
                     } label: {
                         Image(systemName: voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                            .frame(width: 35, height: 35)
+                            .frame(minWidth: 35, minHeight: 35)
                             .background(.white.opacity(0.7), in: Circle())
                     }
                     .buttonStyle(.plain)
@@ -2511,14 +2531,14 @@ struct WorkoutPlayerView: View {
                         updateSettings { $0.ticksOn.toggle() }
                     } label: {
                         Image(systemName: ticksOn ? "metronome.fill" : "metronome")
-                            .frame(width: 35, height: 35)
+                            .frame(minWidth: 35, minHeight: 35)
                             .background(.white.opacity(0.7), in: Circle())
                     }
                     .buttonStyle(.plain)
                 }
             }
 
-            if dynamicTypeSize.isAccessibilitySize {
+            if accessible {
                 Text(language.text(day.name))
                     .font(APEXFont.display(17))
                     .lineLimit(2)
@@ -2556,7 +2576,7 @@ struct WorkoutPlayerView: View {
                 }
                 Toggle(isOn: $showElapsed) {
                     Image(systemName: showElapsed ? "clock.fill" : "clock")
-                        .frame(width: 35, height: 35)
+                        .frame(minWidth: 35, minHeight: 35)
                         .background(.white.opacity(0.7), in: Circle())
                 }
                 .toggleStyle(.button)
@@ -2794,6 +2814,7 @@ struct WorkoutPlayerView: View {
                             artwork: artwork, exercise: current, elapsed: repElapsed,
                             advancing: cadenceGate.allowsTick(paused: paused, foreground: scenePhase == .active) && roomLeadInLeft == nil,
                             inLeadIn: roomLeadInLeft != nil,
+                            mediaMaxHeight: compact ? 108 : nil,
                             side: setExecution.side.flatMap { PlayerTimeline.Side(rawValue: $0.rawValue) },
                             strides: alternatingLeg == nil ? nil : PlayerTimeline.repTarget(current).map { $0 * 2 }
                         )
@@ -2846,6 +2867,12 @@ struct WorkoutPlayerView: View {
                     }
 
                     HStack {
+                        if let line = tempoLine(current) {
+                            Text(line)
+                                .font(APEXFont.body(10, weight: .medium))
+                                .foregroundStyle(APEXColor.secondaryInk)
+                        }
+                        Spacer()
                         /* "Skip set" is wrong on a stretch flow you hold once
                            and on a carry you walk once. The movement says what
                            its unit of work is called. */
@@ -2855,12 +2882,6 @@ struct WorkoutPlayerView: View {
                             .buttonStyle(.plain)
                             .foregroundStyle(APEXColor.secondaryInk)
                             .accessibilityIdentifier("workout-skip-active-set")
-                        Spacer()
-                        if let line = tempoLine(current) {
-                            Text(line)
-                                .font(APEXFont.body(10, weight: .medium))
-                                .foregroundStyle(APEXColor.secondaryInk)
-                        }
                     }
                 }
             }

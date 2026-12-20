@@ -70,6 +70,7 @@ import {
   dailyActivityUpdate,
   dedupeUpsertRows,
   isRetryableSyncError,
+  isSchemaCacheError,
   isUnsendableUpsertBatch,
   enqueuePendingSyncOperation,
   hasPendingSyncForRecord,
@@ -80,6 +81,7 @@ import {
   normalizeDailyLogIntegers,
   normalizeSyncPayload,
   normalizeSyncRecord,
+  remainingHealthDays,
   replayPendingList,
   replayPendingSingleton,
   syncBackoffDelayMs,
@@ -397,14 +399,6 @@ function loadScopedPrivateState(activeSession: Session): { data: AppData; queueL
   }
 }
 
-function isSchemaCacheError(error: { code?: string; message: string }): boolean {
-  return (
-    error.code === 'PGRST205' ||
-    error.message.includes('schema cache') ||
-    error.message.includes('Could not find the table')
-  )
-}
-
 function recordsEqual(a: object, b: object): boolean {
   const left = a as Record<string, unknown>
   const right = b as Record<string, unknown>
@@ -499,6 +493,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const dataRef = useRef(data)
   dataRef.current = data
   const flushing = useRef(false)
+  // Keep date locks across token refreshes until the owning request settles.
   const importingDayKeys = useRef(new Map<string, Set<string>>())
   const importRetryTimer = useRef<number | null>(null)
   const importRetryAfter = useRef(new Map<string, number>())
@@ -682,12 +677,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
                   void flush()
                 }
               }, delayMs)
-            } else {
-              // Permanent client/schema refusal: stop hammering the server every 30 s.
-              importRetryAfter.current.set(id, Number.POSITIVE_INFINITY)
+              return
             }
+            // Park the batch, then release any edits already waiting on these dates.
+            importRetryAfter.current.set(id, Number.POSITIVE_INFINITY)
           }
-          return
         } finally {
           const activeKeys = importingDayKeys.current.get(scope)
           if (activeKeys) {
@@ -695,7 +689,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             if (activeKeys.size === 0) importingDayKeys.current.delete(scope)
           }
         }
-        if (queuePersistenceDurable.current) void flush()
+        if (active() && queuePersistenceDurable.current) void flush()
       }
       while (queue.length > 0) {
         if (!active()) break
@@ -712,9 +706,28 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           : op.payload
         if (op.table === 'daily_logs' && op.type === 'upsert' && Array.isArray(syncPayload)
           && !op.sync_group && !op.dedupe_key) {
+          const retryAt = importRetryAfter.current.get(op.id) ?? 0
+          if (retryAt === Number.POSITIVE_INFINITY) {
+            // Other writes can finish while this flush awaits a response.
+            queue = loadQueue(scope)
+            const index = queue.findIndex(item => item.id === op.id)
+            const parked = queue[index]
+            if (!parked || !Array.isArray(parked.payload)) continue
+            const remaining = remainingHealthDays(parked.payload, queue.slice(index + 1))
+            if (remaining !== parked.payload) {
+              if (remaining.length) parked.payload = remaining
+              else {
+                queue.splice(index, 1)
+                importRetryAfter.current.delete(op.id)
+              }
+              queuePersistenceDurable.current = saveQueue(queue, scope)
+              if (!queuePersistenceDurable.current) break
+            }
+            continue
+          }
           const ownedKeys = syncOperationKeys(op)
           for (const key of ownedKeys) blockedKeys.add(key)
-          if (Date.now() >= (importRetryAfter.current.get(op.id) ?? 0)) {
+          if (Date.now() >= retryAt) {
             void importDays(op.id, syncPayload, ownedKeys)
           }
           continue
@@ -1131,7 +1144,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     fetchFailureCount.current = 0
     fetchErrorToasted.current = false
-    importingDayKeys.current.clear()
     coachContextRef.current = EMPTY_COACH_ACCOUNT_CONTEXT
     setCoachContext(EMPTY_COACH_ACCOUNT_CONTEXT)
     queuePersistenceDurable.current = true

@@ -167,6 +167,33 @@ export function healthDayPatch(existing: Record<string, unknown>, incoming: Reco
   return patch
 }
 
+// An edit that overtakes a parked import must stay newer on reconnect or reload.
+// Retire only the fields it replaces, keeping food and unrelated dates retryable.
+export function remainingHealthDays(days: Record<string, unknown>[], later: readonly PendingSyncOperation[]) {
+  const edits = later.filter(op => op.table === 'daily_logs' && op.type !== 'rpc')
+  if (!edits.length) return days
+  const remaining = days.flatMap(day => {
+    let kept = day
+    for (const op of edits) {
+      for (const row of operationRows(op)) {
+        if (row.user_id != null && row.user_id !== day.user_id) continue
+        const sameID = typeof row.id === 'string' && row.id === day.id
+        const sameDate = typeof row.date === 'string' && row.date === day.date
+        if (!sameID && !sameDate) continue
+        if (op.type === 'delete') return []
+        const fields = Array.isArray(op.payload) ? healthDayPatch({}, row) : row
+        for (const key of Object.keys(healthDayPatch({}, kept))) {
+          if (!(key in fields)) continue
+          if (kept === day) kept = { ...day }
+          delete kept[key]
+        }
+      }
+    }
+    return kept === day || Object.keys(healthDayPatch({}, kept)).length ? [kept] : []
+  })
+  return remaining.length === days.length && remaining.every((day, i) => day === days[i]) ? days : remaining
+}
+
 export async function syncHealthDays(
   client: SupabaseClient, owner: string, incoming: Record<string, unknown>[], stillActive = () => true,
 ) {
@@ -350,33 +377,18 @@ export function syncBackoffDelayMs(attempt: number): number {
   return attempt <= 1 ? 5_000 : attempt === 2 ? 15_000 : 30_000
 }
 
+export function isSchemaCacheError(error: { code?: string; message?: string }): boolean {
+  return (
+    error.code === 'PGRST205' ||
+    (error.message ?? '').includes('schema cache') ||
+    (error.message ?? '').includes('Could not find the table')
+  )
+}
+
 export function isRetryableSyncError(
   error: { code?: string; status?: number; message?: string } | null | undefined,
 ): boolean {
-  if (!error) return true
-  const code = (error.code ?? '').toUpperCase()
-  if (code) {
-    if (code === '57014' || code.startsWith('08') || code.startsWith('53') || code.startsWith('57') || code === 'PGRST003') {
-      return true
-    }
-    if (code.startsWith('22') || code.startsWith('23') || code.startsWith('42') || code.startsWith('PGRST') || code === 'PT409') {
-      return false
-    }
-  }
-  if (typeof error.status === 'number' && [400, 403, 404, 413, 422].includes(error.status)) {
-    return false
-  }
-  const message = (error.message ?? '').toLowerCase()
-  if (
-    message.includes('row-level security')
-    || message.includes('permission denied')
-    || message.includes('violates check constraint')
-    || message.includes('foreign key constraint')
-    || message.includes('invalid input syntax')
-  ) {
-    return false
-  }
-  return true
+  return !error || isSchemaCacheError(error) || !/^(22|23|42)/.test(error.code ?? '')
 }
 
 /** A failed batch is an ordered transaction boundary. Later deletes from the

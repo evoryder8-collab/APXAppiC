@@ -1075,8 +1075,8 @@ final class PlayerTimelineTests: XCTestCase {
         XCTAssertEqual(surface.player.rate, 0, "held video must not advance during lead-in")
         XCTAssertTrue(leadInView.accessibilityValueText(reduceMotion: false).hasPrefix("1/5 ·"),
                       "room lead-in must expose step 1 caption to VoiceOver at elapsed 0")
-        XCTAssertTrue(leadInView.accessibilityValueText(reduceMotion: true).hasPrefix("1/5 ·"),
-                      "Reduce Motion must also keep step 1 caption available to VoiceOver")
+        XCTAssertEqual(leadInView.accessibilityValueText(reduceMotion: true), "",
+                       "A Reduce Motion still has no clip or step caption")
 
         // Finding #10c: flying lunge also keeps its video surface mounted at frame 0 during room lead-in (no size jump).
         var lunge = Exercise(
@@ -1112,57 +1112,49 @@ final class PlayerTimelineTests: XCTestCase {
     }
 
     @MainActor
-    func testGuidedArtworkCapsStillHeightAtAX5AndPlayerTextGrowsMonotonically() async throws {
-        let circuit = try XCTUnwrap(ExerciseCatalog.postureCircuit)
-        let exercise = Exercise(
-            id: UUID(), userID: UUID(), programDayID: UUID(),
-            name: "Posture and Wrist Circuit", sets: 2, repMin: 1, repMax: 1, repUnit: "rounds",
-            perSide: false, restSeconds: 45, tempoUp: 1, tempoDown: 1, tempoPause: 0,
-            tempoNote: "", notes: "", incrementKG: 0, isLite: false, optional: false, sortOrder: 0
-        )
-        let artwork = try XCTUnwrap(GuidedArtwork.movement(exercise))
-        XCTAssertEqual(artwork.stem, circuit.stem)
-
-        // Finding #7: still state (elapsed == 0, advancing == false) must be height-capped at AX5 like the video.
-        let stillView = GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: 0, advancing: false)
-        let stillHost = UIHostingController(rootView: stillView.environment(\.dynamicTypeSize, .accessibility5))
-        let stillHeight = stillHost.sizeThatFits(in: CGSize(width: 374, height: 600)).height
-        XCTAssertLessThanOrEqual(stillHeight, 130, "Circuit still at AX5 must be capped instead of expanding to ~203 pt")
-
-        // Finding #9 / 469 small 9: VoiceOver keeps step 1 even when showing the still before advancing or under Reduce Motion.
-        XCTAssertTrue(stillView.accessibilityValueText(reduceMotion: false).hasPrefix("1/5 ·"),
-                      "VoiceOver must announce step 1 even during intro/still state")
-        XCTAssertTrue(stillView.accessibilityValueText(reduceMotion: true).hasPrefix("1/5 ·"),
-                      "VoiceOver must announce step 1 even under Reduce Motion")
-
-        // Finding #7 (flying lunge still cap too):
-        var lunge = exercise
-        lunge.name = "Flying Lunge"
-        lunge.movementID = "flying_lunge"
-        lunge.repUnit = "reps"
-        let lungeArt = try XCTUnwrap(GuidedArtwork.movement(lunge))
-        let lungeStillHost = UIHostingController(
-            rootView: GuidedArtworkView(artwork: lungeArt, exercise: lunge, elapsed: 0, advancing: false)
-                .environment(\.dynamicTypeSize, .accessibility5)
-        )
-        XCTAssertLessThanOrEqual(lungeStillHost.sizeThatFits(in: CGSize(width: 374, height: 600)).height, 130,
-                                 "Flying lunge still at AX5 must also be height-capped")
-
-        // Finding #2: active set card text must never shrink when increasing text size from XXXL to AX1 to AX5.
-        func measureTitleAndCounterSize(category: UIContentSizeCategory) -> (title: CGFloat, counter: CGFloat) {
-            let traits = UITraitCollection(preferredContentSizeCategory: category)
-            return (
-                title: UIFontMetrics(forTextStyle: .title2).scaledValue(for: 32, compatibleWith: traits),
-                counter: UIFontMetrics(forTextStyle: .caption1).scaledValue(for: 84, compatibleWith: traits)
-            )
+    func testGuidedPreviewAndBreakPhotosKeepTheirFramesAtAccessibilitySizes() throws {
+        let circuit = exercise("Posture and Wrist Circuit", repUnit: "rounds")
+        let pushUp = exercise("Push-ups")
+        let movement = try XCTUnwrap(GuidedArtwork.movement(pushUp))
+        let water = try XCTUnwrap(GuidedArtwork.waterBreak)
+        func check(_ photo: some View, _ name: String) throws {
+            func pixels(_ size: DynamicTypeSize) throws -> Data {
+                let rendered = ImageRenderer(content: photo.environment(\.dynamicTypeSize, size))
+                return try XCTUnwrap(rendered.uiImage?.pngData())
+            }
+            let normal = try pixels(.large)
+            for size in [DynamicTypeSize.accessibility1, .accessibility2, .accessibility3, .accessibility4, .accessibility5] {
+                XCTAssertEqual(try pixels(size), normal, "\(name) must fill its own frame at \(size)")
+            }
         }
-        let xxxlMetrics = measureTitleAndCounterSize(category: .extraExtraExtraLarge)
-        let ax1Metrics = measureTitleAndCounterSize(category: .accessibilityMedium)
-        let ax5Metrics = measureTitleAndCounterSize(category: .accessibilityExtraExtraExtraLarge)
-        XCTAssertGreaterThan(ax1Metrics.title, xxxlMetrics.title)
-        XCTAssertGreaterThan(ax1Metrics.counter, xxxlMetrics.counter)
-        XCTAssertGreaterThan(ax5Metrics.title, ax1Metrics.title)
-        XCTAssertGreaterThan(ax5Metrics.counter, ax1Metrics.counter)
+        try check(GuidedPreviewPhoto(exercise: circuit, height: 190).frame(width: 338), "Lobby")
+        try check(GuidedPreviewPhoto(exercise: circuit, height: 150).frame(width: 334), "Day sheet")
+        try check(GuidedArtworkView(artwork: movement, exercise: pushUp, advancing: true)
+            .frame(width: 338, height: 190), "Lobby motion")
+        try check(GuidedArtworkView(artwork: water).frame(width: 170, height: 124), "Water break")
+    }
+
+    @MainActor
+    func testCircuitThumbnailDoesNotAnnounceAnInvisibleStep() throws {
+        let circuit = exercise("Posture and Wrist Circuit", repUnit: "rounds")
+        let artwork = try XCTUnwrap(GuidedArtwork.movement(circuit))
+        let thumbnail = GuidedArtworkView(artwork: artwork, exercise: circuit)
+        XCTAssertEqual(thumbnail.accessibilityValueText(reduceMotion: false), "")
+        XCTAssertEqual(thumbnail.accessibilityValueText(reduceMotion: true), "")
+        let paused = GuidedArtworkView(artwork: artwork, exercise: circuit, elapsed: 6)
+        XCTAssertTrue(paused.accessibilityValueText(reduceMotion: false).hasPrefix("2/5 ·"))
+        XCTAssertEqual(paused.accessibilityValueText(reduceMotion: true), "")
+    }
+
+    @MainActor
+    func testActiveSetStillsStayCappedAtAX5() throws {
+        for row in [exercise("Posture and Wrist Circuit", repUnit: "rounds"), exercise("Flying Lunge")] {
+            let artwork = try XCTUnwrap(GuidedArtwork.movement(row))
+            let still = GuidedArtworkView(artwork: artwork, exercise: row, mediaMaxHeight: 108)
+            let host = UIHostingController(rootView: still.environment(\.dynamicTypeSize, .accessibility5))
+            let height = host.sizeThatFits(in: CGSize(width: 334, height: 600)).height
+            XCTAssertLessThanOrEqual(height, 108, "\(row.name) still at AX5")
+        }
     }
 
     @MainActor
@@ -1187,11 +1179,12 @@ final class PlayerTimelineTests: XCTestCase {
             var fullTextHeight: CGFloat = 0
             ax5.performAsCurrent {
                 let host = UIHostingController(
-                    rootView: GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: step5Elapsed, advancing: true)
+                    rootView: GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: step5Elapsed,
+                                                advancing: true, mediaMaxHeight: 108)
                         .environment(\.dynamicTypeSize, .accessibility5)
                 )
                 host.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
-                viewHeight = host.sizeThatFits(in: CGSize(width: 374, height: 1000)).height
+                viewHeight = host.sizeThatFits(in: CGSize(width: 334, height: 1000)).height
 
                 let textHost = UIHostingController(
                     rootView: Text(expected)
@@ -1201,12 +1194,11 @@ final class PlayerTimelineTests: XCTestCase {
                         .environment(\.dynamicTypeSize, .accessibility5)
                 )
                 textHost.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
-                fullTextHeight = textHost.sizeThatFits(in: CGSize(width: 374, height: 1000)).height
+                fullTextHeight = textHost.sizeThatFits(in: CGSize(width: 334, height: 1000)).height
             }
             // Media is capped at 108 pt + 4 pt VStack spacing + full unwrapped caption height.
-            XCTAssertGreaterThanOrEqual(
-                viewHeight + 2,
-                108 + 4 + fullTextHeight,
+            XCTAssertEqual(
+                viewHeight, 108 + 4 + fullTextHeight, accuracy: 2,
                 "Step 5 caption in \(lang.rawValue) (\(expected)) must expand to full height (\(fullTextHeight)) instead of truncating"
             )
         }

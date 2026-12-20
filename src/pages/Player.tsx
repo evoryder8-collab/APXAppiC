@@ -34,7 +34,7 @@ import {
 import { buildSessionRecords, guidedSessionId, restoredPlayerCompletedAt, serializeExerciseSets, type SetEntry } from '../lib/workoutSession'
 import { defaultsRirToZero, descriptorForExercise, isValidExerciseFacts, normalizeExerciseFacts } from '../lib/exerciseLogging'
 import { guardianCheck, recommendLoad, type Recommendation } from '../lib/progression'
-import { speak, stopSpeech, tick } from '../lib/audio'
+import { createSetAnnouncementGate, speak, stopSpeech, tick } from '../lib/audio'
 import { currentStreak } from '../lib/streak'
 import { AccentChip, GradientButton, GhostButton, Sheet, EASE } from '../components/ui'
 import { activityCatalogMap, activityLogFromBlock, emptyActivityBlock } from '../lib/activity'
@@ -345,24 +345,20 @@ export function Player() {
     }
   }, [ownerId, persistKey, draftIdentity])
 
-  const announcementFallbackRef = useRef<number | null>(null)
+  const [announcementGate] = useState(createSetAnnouncementGate)
 
   useEffect(() => () => {
-    if (announcementFallbackRef.current !== null) {
-      window.clearTimeout(announcementFallbackRef.current)
-      announcementFallbackRef.current = null
-    }
-  }, [])
+    announcementGate.cancel()
+    // A replayed mount effect must re-arm the intro it just cancelled.
+    announcedBlock.current = -1
+    stopSpeech()
+  }, [announcementGate])
 
   /* block entry announcements */
   useEffect(() => {
     if (!block || announcedBlock.current === state.idx) return
     announcedBlock.current = state.idx
     lastRep.current = 0
-    if (announcementFallbackRef.current !== null) {
-      window.clearTimeout(announcementFallbackRef.current)
-      announcementFallbackRef.current = null
-    }
     if (block.kind === 'set' && voice && !runtimeRef.current.state.paused) {
       setSetAnnouncementReady(false)
       const entryIndex = state.idx
@@ -371,33 +367,13 @@ export function Player() {
         ? `${block.groupLabel}. ${voiceText('Round')} ${block.setNo} ${voiceText('of')} ${block.totalSets}.`
         : `${voiceText('Set')} ${block.setNo} ${voiceText('of')} ${block.totalSets}.`
       const announcement = `${voiceText(block.exercise.name)}.${side} ${work}`
-      let released = false
-      const releaseAnnouncement = () => {
-        if (released) return
-        released = true
-        if (announcementFallbackRef.current !== null) {
-          window.clearTimeout(announcementFallbackRef.current)
-          announcementFallbackRef.current = null
-        }
+      announcementGate.begin(announcement, language, speechAnnouncementFallbackMs(announcement), () => {
         if (stateIdxRef.current !== entryIndex) return
         if (!runtimeRef.current.state.paused) dispatch({ type: 'jump', idx: entryIndex })
         setSetAnnouncementReady(true)
-      }
-      const started = speak(
-        announcement,
-        language,
-        {
-          onEnd: releaseAnnouncement,
-        },
-      )
-      if (started && !released) {
-        announcementFallbackRef.current = window.setTimeout(releaseAnnouncement, speechAnnouncementFallbackMs(announcement))
-      } else if (!started) {
-        releaseAnnouncement()
-      }
-    } else if (block.kind === 'set') {
-      setSetAnnouncementReady(true)
+      })
     } else {
+      announcementGate.cancel()
       setSetAnnouncementReady(true)
       if (block.kind === 'warmup' && voice) {
         speak(voiceText('Warm up. Get ready for the first exercise.'), language)
@@ -414,17 +390,14 @@ export function Player() {
         stopSpeech()
       }
     }
-  }, [state.idx, block, voice, voiceText, language])
+  }, [state.idx, block, voice, voiceText, language, announcementGate])
 
   useEffect(() => {
     if (voice) return
-    if (announcementFallbackRef.current !== null) {
-      window.clearTimeout(announcementFallbackRef.current)
-      announcementFallbackRef.current = null
-    }
+    announcementGate.cancel()
     stopSpeech()
     setSetAnnouncementReady(true)
-  }, [voice])
+  }, [voice, announcementGate])
 
   /* cadence + auto-advance */
   useEffect(() => {
@@ -494,9 +467,6 @@ export function Player() {
       }
     }
   }, [state.elapsed, state.paused, state.idx, state.results, block, advance, voice, ticks, voiceText, language, setAnnouncementReady])
-
-  /* stop speech on unmount */
-  useEffect(() => () => stopSpeech(), [])
 
   /* -------- logging -------- */
   const [guardian, setGuardian] = useState<{ entered: number; safe: number; exIdx: number } | null>(null)
@@ -1219,7 +1189,7 @@ function BlockView(props: {
               {t('Target')} · {amount} {e.rep_unit === 'metres' ? 'm' : t(e.rep_unit === 'steps' ? 'Steps' : 'Rounds')}
             </p>
           )}
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 max-[360px]:gap-1 max-[360px]:*:px-2">
             <PauseButton paused={props.paused} onPause={props.onPause} accent={accent} />
             <GhostButton onClick={() => props.onEndSet(amount)}>{t('Done')}</GhostButton>
             {props.alreadyFinished}
@@ -1630,6 +1600,7 @@ function LogCard(props: {
   setGuardian: (g: { entered: number; safe: number; exIdx: number } | null) => void
   guardianFactor: number
   embedded?: boolean
+  alreadyFinished?: ReactNode
 }) {
   const { exIdx, exercise: e, accent } = props
   const { data } = useStore()
@@ -1721,6 +1692,7 @@ function LogCard(props: {
           Save & continue
         </GradientButton>
       </div>
+      {!props.embedded && props.alreadyFinished && <div className="mt-3 flex justify-center">{props.alreadyFinished}</div>}
 
       {/* Overload Guardian */}
       <Sheet open={props.guardian?.exIdx === exIdx && !!props.guardian} onClose={() => props.setGuardian(null)}>

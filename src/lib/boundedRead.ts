@@ -48,7 +48,8 @@ async function uploadWithIdleTimeout(
         reject(caller?.reason ?? new DOMException('Aborted', 'AbortError'))
       }
       const detachCaller = () => caller?.removeEventListener('abort', onCallerAbort)
-      const resetIdle = () => {
+      const armTimeout = (duration: number) => {
+        if (settled) return
         clearTimer()
         timer = setTimeout(() => {
           if (settled) return
@@ -56,7 +57,7 @@ async function uploadWithIdleTimeout(
           detachCaller()
           xhr.abort()
           reject(new DOMException('The server stopped responding.', 'AbortError'))
-        }, idleMs)
+        }, duration)
       }
       if (caller?.aborted) {
         onCallerAbort()
@@ -70,9 +71,19 @@ async function uploadWithIdleTimeout(
       headers.forEach((value, key) => {
         if (key.toLowerCase() !== 'content-length') xhr.setRequestHeader(key, value)
       })
-      xhr.upload.onprogress = resetIdle
-      xhr.upload.onload = resetIdle
-      xhr.onprogress = resetIdle
+      // XHR can finish buffering before the server has read the body. Give
+      // the answer one longer deadline, even if response bytes keep trickling in.
+      let sent = false
+      const waitForAnswer = () => {
+        if (sent) return
+        sent = true
+        armTimeout(idleMs * 3)
+      }
+      xhr.upload.onprogress = event => {
+        if (event.lengthComputable && event.loaded === event.total) waitForAnswer()
+        else if (!sent) armTimeout(idleMs)
+      }
+      xhr.upload.onload = waitForAnswer
       xhr.onload = () => {
         if (settled) return
         settled = true
@@ -100,7 +111,7 @@ async function uploadWithIdleTimeout(
         detachCaller()
         reject(new DOMException('The server stopped responding.', 'AbortError'))
       }
-      resetIdle()
+      armTimeout(idleMs)
       xhr.send(body as XMLHttpRequestBodyInit | null)
     })
   }

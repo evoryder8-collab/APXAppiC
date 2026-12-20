@@ -430,6 +430,11 @@ final class AppSession {
     @ObservationIgnored private var authenticatedOwnerID: UUID?
     #if DEBUG
     @ObservationIgnored var debugReplayOverride: (@Sendable (OfflineOperation) async throws -> Void)?
+    @ObservationIgnored var debugOfflineDirectWrites = false
+    func debugDrainQueue(for ownerID: UUID) async {
+        await flushPendingChanges(for: ownerID, waitForActiveDrain: true)
+    }
+
     func debugConfigureSignedInOwner(_ ownerID: UUID, enableHealthImport: Bool = false) {
         authenticatedOwnerID = ownerID
         EntitlementStore.shared.resolveDebugFixture(userID: ownerID)
@@ -927,6 +932,10 @@ final class AppSession {
                 browsingDate = APEXDateMath.date(from: "2026-11-08")!
             } else {
                 data = APEXDebugFixture.dashboard()
+            }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-player") {
+                navigationPath = [.transition]
+                data.settings?.voiceOn = false
             }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-health-week") {
                 // Health starts lowest, so the needs card explains it and names this week's habit.
@@ -4376,7 +4385,7 @@ final class AppSession {
         func day(_ sample: HealthHydrationSample) -> String {
             sample.hydrationDay(fallback: snapshot.date, accountClock: clock)
         }
-        let days = Set(samples.map(day)).union([clock.day()])
+        var days = Set(samples.map(day)).union([clock.day()])
         let dates = days.sorted().compactMap { ISO8601DateFormatter.apexDateOnly.date(from: $0) }
         guard dates.count == days.count else { return }
         do {
@@ -4438,6 +4447,9 @@ final class AppSession {
                 createdAt: existing?.createdAt ?? now,
                 updatedAt: now
             )
+            // A legacy Watch drink may move across midnight. Clear its old mirror before
+            // the next import can turn the leftover water into a separate legacy drink.
+            if let previous = existing?.localDate { days.insert(previous) }
             upsertHydrationEventLocally(event)
             await persistUpsert(
                 event,
@@ -4450,7 +4462,8 @@ final class AppSession {
             guard accountOperationIsCurrent(operation) else { return }
         }
         do {
-            for date in dates {
+            for day in days.sorted() {
+                guard let date = ISO8601DateFormatter.apexDateOnly.date(from: day) else { continue }
                 try await mirrorHydrationAggregate(
                     ownerID: ownerID,
                     on: date,
@@ -4872,7 +4885,9 @@ final class AppSession {
                 )
                 guard !Task.isCancelled, accountOperationIsCurrent(operation) else { return }
             }
-            if let date = ISO8601DateFormatter.apexDateOnly.date(from: event.localDate) {
+            let affectedDays = Set([event.localDate, existing?.localDate ?? event.localDate])
+            for day in affectedDays.sorted() {
+                guard let date = ISO8601DateFormatter.apexDateOnly.date(from: day) else { continue }
                 do {
                     try await mirrorHydrationAggregate(
                         ownerID: ownerID,
@@ -5964,6 +5979,9 @@ final class AppSession {
 
         let savedID: UUID
         do {
+            #if DEBUG
+            if debugOfflineDirectWrites { throw URLError(.notConnectedToInternet) }
+            #endif
             savedID = try await service.saveMealPreset(
                 preset: preset,
                 items: itemRequests,
@@ -6024,6 +6042,9 @@ final class AppSession {
             return
         }
         do {
+            #if DEBUG
+            if debugOfflineDirectWrites { throw URLError(.notConnectedToInternet) }
+            #endif
             try await service.deleteMealPreset(preset.id)
             try requireCurrentAccountOperation(operation)
             try await refreshDashboard(expectedUserID: operation.ownerID)
@@ -8755,6 +8776,9 @@ final class AppSession {
         #endif
 
         do {
+            #if DEBUG
+            if debugOfflineDirectWrites { throw URLError(.notConnectedToInternet) }
+            #endif
             let record = try await service.recordUserFitnessEvidence(evidence)
             try requireCurrentAccountOperation(operation)
             guard record.userID == ownerID else {

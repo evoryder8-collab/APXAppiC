@@ -279,5 +279,9 @@ test('outage backoff keeps retrying across long outages while permanent DB refus
   assert.equal(isRetryableSyncError({ status: 503, message: 'Service Unavailable' }), true)
   assert.equal(isRetryableSyncError({ code: '23503', message: 'foreign key constraint' }), false)
   assert.equal(isRetryableSyncError({ code: '42501', message: 'row-level security policy' }), false)
-  assert.equal(isRetryableSyncError({ status: 400, message: 'Bad Request' }), false)
+  assert.equal(isRetryableSyncError({ status: 400, message: 'Bad Request' }), true)
+  for (const code of ['PGRST000', 'PGRST001', 'PGRST002', 'PGRST301', 'PGRST303', 'PGRST204', 'PGRST205']) {
+    assert.equal(isRetryableSyncError({ code }), true, code)
+  }
+  assert.equal(isRetryableSyncError({ code: '22P02' }), false)
 })

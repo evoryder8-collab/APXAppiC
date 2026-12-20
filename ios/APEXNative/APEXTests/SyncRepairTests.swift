@@ -18,6 +18,105 @@ private struct WorkoutLogFailureFixture: Codable, Sendable {
 }
 
 final class SyncRepairTests: XCTestCase {
+    @MainActor
+    private func checkRefusal(_ target: String, action: (AppSession, AccountOperationLease) async throws -> Void) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let session = AppSession(offlineStore: store)
+        let owner = UUID()
+        session.data = APEXDebugFixture.dashboard(userID: owner)
+        session.debugConfigureSignedInOwner(owner)
+        defer { EntitlementStore.shared.resetAccount() }
+        session.debugOfflineDirectWrites = true
+        session.debugReplayOverride = { op in
+            if (op.rpcFunction ?? op.table) == target {
+                throw PostgrestError(code: "23514", message: "check constraint")
+            }
+        }
+        let lease = try XCTUnwrap(session.accountOperationLease())
+        try await action(session, lease)
+        await session.debugDrainQueue(for: owner)
+        let failures = try await store.failedOperations(for: owner)
+        XCTAssertEqual(failures.map { $0.operation.rpcFunction ?? $0.operation.table }, [target])
+        XCTAssertTrue(session.alertMessage?.contains("could not sync") == true, "No refusal alert for \(target)")
+    }
+
+    @MainActor func testRefusedSupplementTickAlerts() async throws {
+        try await checkRefusal("supplement_logs") { session, lease in
+            session.data.supplementLogs = []
+            try await session.toggleSupplement(session.data.supplements[0], on: .now, operation: lease)
+        }
+    }
+
+    @MainActor func testRefusedSupplementUntickAlerts() async throws {
+        try await checkRefusal("supplement_logs") { session, lease in
+            let item = session.data.supplements[0], today = Date()
+            session.data.supplementLogs = [SupplementLog(id: UUID(), userID: lease.ownerID, date: today.apexDateKey,
+                                                         supplementID: item.id, checkedAt: today.ISO8601Format())]
+            try await session.toggleSupplement(item, on: today, operation: lease)
+        }
+    }
+
+    @MainActor func testRefusedOfflinePresetSaveAlerts() async throws {
+        try await checkRefusal("save_meal_preset") { session, lease in
+            let item = MealComposerItem(food: session.data.foods[0], quantity: 50, unit: "g")
+            _ = try await session.saveMealPreset(name: "Oats", mealSlot: "breakfast", items: [item], operation: lease)
+        }
+    }
+
+    @MainActor func testRefusedOfflinePresetDeleteAlerts() async throws {
+        try await checkRefusal("delete_meal_preset") { session, lease in
+            try await session.deleteMealPreset(session.data.mealPresets[0], operation: lease)
+        }
+    }
+
+    @MainActor func testRefusedSetRemovalAlerts() async throws {
+        try await checkRefusal("workout_logs") { session, lease in
+            let last = try XCTUnwrap(session.data.workoutLogs.last)
+            let removed = try await session.removeWorkoutSet(id: last.id, operation: lease)
+            XCTAssertTrue(removed)
+        }
+    }
+
+    @MainActor func testRefusedCustomWorkoutArchiveAlerts() async throws {
+        try await checkRefusal("program_days") { session, lease in
+            let program = try XCTUnwrap(session.data.programs.first { $0.slug == "custom" })
+            let day = ProgramDay(id: UUID(), userID: lease.ownerID, programID: program.id, weekday: 2,
+                                 name: "Arms", dayType: "upper", estimatedMinutes: 20, warmupNote: "", sortOrder: 0)
+            session.data.programDays.append(day)
+            let archived = try await session.archiveCustomWorkout(dayID: day.id, operation: lease)
+            XCTAssertTrue(archived)
+        }
+    }
+
+    @MainActor func testRefusedOfflineEvidenceAlerts() async throws {
+        try await checkRefusal("record_user_fitness_evidence") { session, lease in
+            let stamp = Date().ISO8601Format()
+            let evidence = NormalizedFitnessEvidence(userID: lease.ownerID.uuidString, metric: .upperBodyStrengthScore,
+                value: 30, unit: "score_0_100", source: .structuredSelfReport, protocol: "apex_baseline_calibration_v1",
+                device: nil, measuredAt: stamp, importedAt: stamp, confidence: .low, metadata: [:],
+                supersedesID: nil, clientIdempotencyKey: UUID().uuidString)
+            try await session.recordFitnessEvidence(evidence, operation: lease)
+        }
+    }
+
+    func testOrbitRefusalSelectsOnlyNamedParent() throws {
+        for (child, column, parent, otherColumn, otherTable, constraint) in [
+            ("orbit_campaign_sessions", "completion_run_id", "orbit_runs", "campaign_id", "orbit_campaigns", "orbit_session_completion_run_fk"),
+            ("orbit_runs", "campaign_session_id", "orbit_campaign_sessions", "shoe_id", "orbit_shoes", "orbit_run_session_owner_fk")
+        ] {
+            let id = UUID(), unrelated = UUID()
+            let target = try OfflineOperation.upsert(["id": id], table: parent, onConflict: nil)
+            let other = try OfflineOperation.upsert(["id": unrelated], table: otherTable, onConflict: nil)
+            let row = try OfflineOperation.upsert(["id": UUID(), column: id, otherColumn: unrelated], table: child, onConflict: nil)
+            let failures = [FailedOfflineOperation(operation: target, reason: "check constraint"),
+                            FailedOfflineOperation(operation: other, reason: "check constraint"),
+                            FailedOfflineOperation(operation: row, reason: "violates foreign key constraint \"\(constraint)\"")]
+            XCTAssertEqual(FailedOfflineOperation.relatedIDs(to: row.id, in: failures), [row.id, target.id], constraint)
+        }
+    }
+
     func testStandaloneRemovalWaitsOnlyForItsOwnWorkoutAndDoesNotSplitLaterDeletion() async throws {
         let monday = UUID(), tuesday = UUID(), wednesday = UUID(), owner = UUID()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

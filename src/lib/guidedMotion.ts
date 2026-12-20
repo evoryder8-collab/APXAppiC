@@ -30,8 +30,7 @@ export function isGuidedVideoSynchronized(state: {
   seeking: boolean
   loopSeconds?: number
 }): boolean {
-  // While the browser is seeking or lacks playable frames, keep the still poster visible
-  // and suppress step captions so a stalled frame can never sit under the wrong exercise label.
+  // A seek can leave the last decoded frame visible. Hide its caption until playback catches up.
   if (state.seeking || state.readyState < 3) return false
   if (state.targetSeconds == null) return true
   let drift = Math.abs(state.currentTime - state.targetSeconds)

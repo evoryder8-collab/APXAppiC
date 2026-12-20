@@ -698,9 +698,23 @@ enum WearableWorkoutLinking {
                 coveredUntil = max(coveredUntil, recording.span.end)
             }
             guard let clock else { continue }
+            let allowance: TimeInterval = 600
+            if !excludeTime {
+                // Only the nearest start can replace a forgotten timer, across all sports.
+                let candidate = group.filter {
+                    $0.span.start < clock.end && $0.span.end > clock.start
+                }.min { abs($0.span.start.timeIntervalSince(clock.start)) < abs($1.span.start.timeIntervalSince(clock.start)) }
+                if let candidate, abs(candidate.span.start.timeIntervalSince(clock.start)) <= allowance {
+                    mirrors.insert(candidate.id)
+                }
+                continue
+            }
             for (kind, mode) in Dictionary(grouping: group, by: \.mode) {
-                // Empty performed sets mean unknown workout sport, not a different sport.
-                let sameSport = performed.isEmpty || (kind.map { performed.contains($0) } ?? false)
+                guard performed.isEmpty || (kind.map { performed.contains($0) } ?? false) else { continue }
+                // Merge touching files, then share one allowance across the runs that intersect the workout.
+                // Gaps between restarts and time recorded twice do not add to the overlap.
+                var shared = 0.0
+                var joined: [Timed] = []
                 var i = 0
                 while i < mode.count {
                     let first = i, start = mode[i].span.start
@@ -712,22 +726,13 @@ enum WearableWorkoutLinking {
                     }
                     let overlap = min(end, clock.end).timeIntervalSince(max(start, clock.start))
                     guard overlap > 0 else { continue }
-                    if !excludeTime {
-                        // Abandoned (>6 h) clocks: identify which recording replaces the stale timer.
-                        if sameSport || abs(start.timeIntervalSince(clock.start)) < 60 {
-                            mirrors.formUnion(mode[first..<i].map(\.id))
-                        }
-                    } else if sameSport {
-                        // Normal workouts absorb up to 10 min of Watch start/stop overhang smoothly
-                        // (min(overlap, 600 s)) and credit all remaining unshared minutes with no cliff.
-                        let unshared = mode[first..<i].reduce(0.0) { $0 + $1.span.duration * (parts[$1.id] ?? 0) }
-                        let grace = min(overlap, 600)
-                        let keep = unshared > 0 ? max(0, (unshared - grace) / unshared) : 0
-                        for item in mode[first..<i] {
-                            creditParts[item.id] = (parts[item.id] ?? 0) * keep
-                        }
-                    }
+                    shared += overlap
+                    joined.append(contentsOf: mode[first..<i])
                 }
+                let unshared = joined.reduce(0.0) { $0 + $1.span.duration * (parts[$1.id] ?? 0) }
+                guard unshared > 0 else { continue }
+                let keep = max(0, (unshared - min(shared, allowance)) / unshared)
+                for item in joined { creditParts[item.id] = (parts[item.id] ?? 0) * keep }
             }
         }
         return (parts, creditParts, mirrors)

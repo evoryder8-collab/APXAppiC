@@ -1038,12 +1038,12 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(try score(end, [mirror, run.linkingToAPEXSession(id)]).endurance, expected)
         let longer = watch("running", "Running", kind: "endurance", from: before, to: start.addingTimeInterval(120))
         XCTAssertEqual(try score(end, [mirror, longer.linkingToAPEXSession(id)]).endurance, expected)
-        for offset in [-60, -59, -1, 0, 1, 59, 60] {
+        for offset in [-601, -600, -60, -59, -1, 0, 1, 59, 60, 600, 601] {
             let shifted = watch("running", "Running", kind: "endurance",
                                 from: start.addingTimeInterval(Double(offset)),
                                 to: end.addingTimeInterval(Double(offset))).linkingToAPEXSession(id)
             let result = try score(stale, [shifted])
-            if abs(offset) < 60 { XCTAssertEqual(result, baseline) }
+            if abs(offset) <= 600 { XCTAssertEqual(result, baseline) }
             else { XCTAssertGreaterThan(result.endurance, baseline.endurance) }
         }
         let shortEnd = start.addingTimeInterval(33 * 60)
@@ -1149,6 +1149,46 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertGreaterThan(try hikeEnding(hour: 10, minute: 0), baseline.endurance)
     }
 
+    func testNormalWorkoutCreditChangesSmoothlyAtEverySecondOfOverlap() {
+        let start = local(day: 3, hour: 8), id = UUID()
+        let clock = DateInterval(start: start, duration: 3_600)
+        var last = 60.0, largest = 0.0
+        for seconds in 0...3_600 {
+            let from = clock.end.addingTimeInterval(-Double(seconds))
+            let row = recording(ownerID, from: from, to: from.addingTimeInterval(3_600), linkedTo: id)
+            let coverage = WearableWorkoutLinking.coverage(of: [row], clock: clock)
+            let credit = 60 * (coverage.creditParts[row.id] ?? -1)
+            largest = max(largest, abs(credit - last))
+            last = credit
+        }
+        XCTAssertEqual(largest, 2.0 / 60, accuracy: 0.000_001)
+    }
+
+    func testRestartedWatchSharesOneAllowanceAndStaleTimerTakesOnlyNearestStart() {
+        let start = local(day: 3, hour: 8), id = UUID()
+        func row(_ from: Int, _ to: Int, walk: Bool = false) -> ImportedActivity {
+            recording(ownerID, from: start.addingTimeInterval(Double(from * 60)),
+                      to: start.addingTimeInterval(Double(to * 60)), walk: walk, linkedTo: id)
+        }
+        func credit(_ rows: [ImportedActivity]) -> Double {
+            let result = WearableWorkoutLinking.coverage(of: rows, clock: DateInterval(start: start, duration: 3600))
+            return rows.reduce(0) { $0 + Double($1.durationMinutes) * (result.creditParts[$1.id] ?? 0) }
+        }
+        XCTAssertEqual(credit([row(-15, 75)]), 20, accuracy: 0.001)
+        XCTAssertEqual(credit([row(31, 75), row(-15, 30)]), 20, accuracy: 0.001)
+        XCTAssertEqual(credit([row(-30, 10), row(50, 90)]), 50, accuracy: 0.001)
+        XCTAssertEqual(credit([row(-15, 5), row(2, 8)]), 7, accuracy: 0.001)
+        XCTAssertEqual(credit([row(-15, 30), row(90, 110)]), 25, accuracy: 0.001)
+        func mirrors(_ rows: [ImportedActivity]) -> Set<UUID> {
+            WearableWorkoutLinking.coverage(of: rows, clock: DateInterval(start: start, duration: 12 * 3600),
+                                            excludeTime: false).mirrors
+        }
+        let nearest = row(1, 25), edge = row(-10, 2, walk: true), late = row(420, 480, walk: true)
+        XCTAssertEqual(mirrors([late, nearest, edge]), [nearest.id])
+        XCTAssertEqual(mirrors([edge, late]), [edge.id])
+        XCTAssertTrue(mirrors([row(11, 45), late]).isEmpty)
+    }
+
     func testLinkedRecordingsHaveNoOneThirdOverlapCliffAndTreatUnloggedStaleTimersAsOneWorkout() throws {
         var base = APEXDebugFixture.dashboard(userID: ownerID)
         base.profile?.baselineDate = "2026-11-01"
@@ -1230,6 +1270,13 @@ final class WorkoutInsightsTests: XCTestCase {
         }
         XCTAssertEqual(try staleRun(61), try staleRun(59))
         XCTAssertEqual(try staleRun(61), 50)
+
+        let lateWalk = try score(endHour: 20, endMinute: 0, makeLogs: { _ in [] }, makeRecordings: { day, id in
+            [recording(ownerID, from: local(day: day, hour: 15), to: local(day: day, hour: 16),
+                       walk: true, energy: 360, linkedTo: id)]
+        }).endurance
+        XCTAssertEqual([e19, e20, e1199, longRun.endurance], [55.2, 55.1, 55.1, 56.5])
+        XCTAssertEqual(lateWalk, 56.5)
 
         func staleLift(_ offsetSeconds: TimeInterval) throws -> Double {
             try score(endHour: 15, endMinute: 10, makeLogs: { _ in [] }, makeRecordings: { day, id in

@@ -278,15 +278,16 @@ struct GuidedArtworkView: View {
     var advancing = false
     /// Room lead-in holds playback at frame 0 while still showing the exercise clip and step 1.
     var inLeadIn = false
+    var mediaMaxHeight: CGFloat?
     var side: PlayerTimeline.Side?
     /// Strides in the set when it is not the planned reps: an alternating lunge runs both legs in one go.
     var strides: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var language = LanguageState.shared
 
     func accessibilityValueText(reduceMotion: Bool) -> String {
         if let circuitItem = ExerciseCatalog.postureCircuit, artwork.stem == circuitItem.stem {
+            guard !reduceMotion, advancing || elapsed > 0 || inLeadIn, circuitItem.url != nil else { return "" }
             let index = circuitItem.position(at: elapsed).index
             return "\(index + 1)/\(circuitItem.steps.count) · \(language.text(circuitItem.steps[index]))"
         }
@@ -311,7 +312,6 @@ struct GuidedArtworkView: View {
             let index = item.position(at: elapsed).index
             return "\(index + 1)/\(item.steps.count) · \(language.text(item.steps[index]))"
         }
-        let mediaMaxHeight: CGFloat? = dynamicTypeSize.isAccessibilitySize ? 108 : nil
         let loopFrame = exercise.flatMap { artwork.demonstrationFrame(for: $0, elapsed: elapsed, reduceMotion: reduceMotion, side: side) }
         let frames = exercise == nil ? nil : artwork.motionFrames()
         let cue = exercise.flatMap {

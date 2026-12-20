@@ -30,10 +30,12 @@ function GuidedVideo({ clip, poster, running, rate, seconds, loopSeconds, fallba
   const ref = useRef<HTMLVideoElement>(null)
   const [failed, setFailed] = useState(false)
   const [readyTick, setReadyTick] = useState(0)
+  const [hasFrame, setHasFrame] = useState(false)
   const [synchronized, setSynchronized] = useState(false)
   useEffect(() => {
     const video = ref.current
     if (!video) return
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) setHasFrame(true)
     const play = running && rate > 0
     if (!play) video.pause()
     if (seconds != null) {
@@ -66,7 +68,7 @@ function GuidedVideo({ clip, poster, running, rate, seconds, loopSeconds, fallba
   }, [running, seconds, rate, loopSeconds, readyTick])
   if (failed) return fallback
   const bump = () => setReadyTick(n => n + 1)
-  const showPoster = !synchronized && Boolean(poster)
+  const showPoster = !hasFrame && Boolean(poster)
   return <>
     <div className="relative mx-auto mt-3 aspect-[4/3] h-[clamp(100px,23svh,240px)] max-w-full overflow-hidden rounded-2xl">
       <video ref={ref} muted playsInline loop disablePictureInPicture aria-label={name} src={clip} poster={poster}
