@@ -256,6 +256,7 @@ final class TrainTogetherRoom {
         let now = Date()
         var state = TrainTogether.State.lobby(at: now.addingTimeInterval(-TrainTogether.leadInSeconds))
         state.phase = .work
+        if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-freeze-clock") { state.pausedAt = now }
         state.voice = ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-voice-on")
         let plan = TrainTogether.Plan(name: day.name, warmupText: "", warmupDuration: 0, exercises: [.init(exercise)])
         let info = TrainTogetherRoomInfo(

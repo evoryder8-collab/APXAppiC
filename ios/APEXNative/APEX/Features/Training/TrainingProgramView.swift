@@ -2032,8 +2032,12 @@ struct WorkoutPlayerView: View {
         room == nil && !exercises.isEmpty && phase != .complete && completedSession == nil && !keyboardUp
     }
 
+    private var showingActiveSet: Bool {
+        phase == .active && room?.state.phase != .lobby
+    }
+
     private var showsActiveSetControls: Bool {
-        phase == .active && canPress && room?.state.phase != .lobby && current != nil && !keyboardUp
+        showingActiveSet && canPress && current != nil && !keyboardUp
     }
 
     @ViewBuilder
@@ -2100,7 +2104,7 @@ struct WorkoutPlayerView: View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(spacing: phase == .active && dynamicTypeSize.isAccessibilitySize ? 6 : 16) {
+                    VStack(spacing: showingActiveSet && dynamicTypeSize.isAccessibilitySize ? 6 : 16) {
                         playerHeader
                         if let room, room.state.phase == .lobby {
                             TrainTogetherLobby(room: room, exercises: exercises, accent: accent, shareMySets: $shareMySets)
@@ -2109,7 +2113,7 @@ struct WorkoutPlayerView: View {
                             if let room {
                                 TrainTogetherBanner(room: room, accent: accent) { detachFromRoom(leaving: false) }
                             }
-                            phaseContent
+                            phaseContent(proxy)
                         }
                     }
                     .padding(.horizontal, 18)
@@ -2500,7 +2504,7 @@ struct WorkoutPlayerView: View {
 
     // Leave room for one full line of the exercise above the pinned controls.
     private var tightSetHeader: Bool {
-        phase == .active && dynamicTypeSize == .accessibility5
+        showingActiveSet && dynamicTypeSize == .accessibility5
     }
 
     private var playerHeader: some View {
@@ -2645,6 +2649,7 @@ struct WorkoutPlayerView: View {
                                     "\($0), \(language.text(exercise.name)), \(language.text("Round")) \(set)"
                                 } ?? language.format("%@, %@ %d", language.text(exercise.name), noun, set)
                             ) { press(.jump(position: offset)) { jump(toExercise: exerciseIndex, set: set) } }
+                                .accessibilityIdentifier(done ? "workout-position-recorded" : "workout-position-open")
                                 .id("\(exerciseIndex)-\(set)")
                     }
                 }
@@ -2695,12 +2700,12 @@ struct WorkoutPlayerView: View {
     }
 
     @ViewBuilder
-    private var phaseContent: some View {
+    private func phaseContent(_ proxy: ScrollViewProxy) -> some View {
         switch phase {
         case .warmup:
             warmupCard
         case .active:
-            activeSetCard
+            activeSetCard(proxy)
         case .sideSwitch:
             sideSwitchCard
         case .rest:
@@ -2770,7 +2775,48 @@ struct WorkoutPlayerView: View {
         .accessibilityIdentifier("workout-phase-warmup")
     }
 
-    private var activeSetCard: some View {
+    private struct SetSkipButton: View {
+        let title: String
+        let proxy: ScrollViewProxy
+        let skip: () -> Void
+        @Environment(\.dynamicTypeSize) private var typeSize
+        @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+        @State private var clearBounds: CGRect?
+        private let id = "workout-skip-active-set"
+
+        var body: some View {
+            Group {
+                if typeSize.isAccessibilitySize && !voiceOver {
+                    Text(title)
+                        .contentShape(Rectangle())
+                        .onGeometryChange(for: CGRect?.self) { geometry in
+                            guard let viewport = geometry.bounds(of: .scrollView) else { return nil }
+                            let frame = geometry.frame(in: .scrollView)
+                            guard CGRect(origin: .zero, size: viewport.size).contains(frame),
+                                  frame.maxY + 24 <= viewport.height else { return nil }
+                            return CGRect(origin: .zero, size: geometry.size)
+                        } action: { clearBounds = $0 }
+                        .onTapGesture { point in
+                            // iOS can deliver touches from beyond the label, just above Done.
+                            guard let clearBounds else {
+                                proxy.scrollTo(id, anchor: .center)
+                                return
+                            }
+                            if clearBounds.contains(point) { skip() }
+                        }
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { skip() }
+                        .id(id)
+                } else {
+                    Button(title, action: skip).buttonStyle(.plain)
+                }
+            }
+            .foregroundStyle(APEXColor.secondaryInk)
+            .accessibilityIdentifier(id)
+        }
+    }
+
+    private func activeSetCard(_ proxy: ScrollViewProxy) -> some View {
         let compact = dynamicTypeSize.isAccessibilitySize
         let setHeader = compact ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout())
         return GlassCard(radius: 34, padding: compact ? 16 : 22) {
@@ -2794,12 +2840,9 @@ struct WorkoutPlayerView: View {
                         /* "Skip set" is wrong on a stretch flow you hold once
                            and on a carry you walk once. The movement says what
                            its unit of work is called. */
-                        Button(language.format("Skip %@", skipNoun(current))) {
+                        SetSkipButton(title: language.format("Skip %@", skipNoun(current)), proxy: proxy) {
                             if room != nil { skipMyRoomSet() } else { endCurrentSet(skipped: true) }
                         }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(APEXColor.secondaryInk)
-                            .accessibilityIdentifier("workout-skip-active-set")
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     if !compact { name }

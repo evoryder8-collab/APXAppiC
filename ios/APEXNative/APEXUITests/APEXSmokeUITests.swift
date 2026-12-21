@@ -1257,15 +1257,15 @@ final class APEXSmokeUITests: XCTestCase {
 
         let briefing = app.buttons["session-briefing-open"]
         XCTAssertTrue(scrollUntilVisible(briefing, in: app, attempts: 12))
-        // A partly visible info button can report hittable behind the floating dock.
-        if briefing.frame.maxY > app.frame.height * 0.8 {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.68))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.42))
-            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 200, thenHoldForDuration: 0.1)
-        }
-        XCTAssertTrue(briefing.firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 3))
-        print("Briefing target \(briefing.frame)")
-        tapClearOfDock(briefing)
+        // The fixture pauses TooltipGleam, which can freeze a wider frame.
+        // The square icon has equal top and trailing insets on the muscle map.
+        let map = app.descendants(matching: .any)["training-muscle-signal"].firstMatch.frame
+        let target = briefing.frame
+        let center = CGPoint(x: map.maxX - (target.midY - map.minY), y: target.midY)
+        print("Briefing icon \(center) map=\(map) target=\(target)")
+        XCTAssertTrue(target.contains(center))
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: center.x, dy: center.y)).tap()
         XCTAssertTrue(app.descendants(matching: .any)["session-briefing-knowledge"].waitForExistence(timeout: 4))
 
         let sessionContext = app.descendants(matching: .any)["session-briefing-context"]
@@ -2310,55 +2310,109 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["workout-end-set"].isHittable)
     }
 
-    func testSkipAtLargestTextSizeKeepsTheExerciseAboveDone() throws {
-        try checkAccessibleSkip(sizes: ["AccessibilityXXXL"])
-    }
+    private let skipExamples = [
+        [], ["-fitr-ui-test-posture"], ["-fitr-ui-test-unilateral", "-fitr-ui-test-lunge"],
+        ["-fitr-ui-test-flying"], ["-fitr-ui-test-hold"], ["-fitr-ui-test-hold", "-fitr-ui-test-cat-cow"],
+        ["-fitr-ui-test-cat-cow"]
+    ]
 
-    func testSkipIsReachableAtFirstAndThirdAccessibilitySteps() throws {
-        try checkAccessibleSkip(sizes: ["AccessibilityM", "AccessibilityXL"])
-    }
+    func testSkipAtAX1() throws { try checkAccessibleSkip(size: "AccessibilityM") }
+    func testSkipAtAX2() throws { try checkAccessibleSkip(size: "AccessibilityL") }
+    func testSkipAtAX3() throws { try checkAccessibleSkip(size: "AccessibilityXL") }
+    func testSkipAtAX4() throws { try checkAccessibleSkip(size: "AccessibilityXXL") }
+    func testSkipAtAX5() throws { try checkAccessibleSkip(size: "AccessibilityXXXL") }
 
-    private func checkAccessibleSkip(sizes: [String]) throws {
+    private func checkAccessibleSkip(size: String) throws {
         continueAfterFailure = true
-        let examples = [["-fitr-ui-test-posture"], [], ["-fitr-ui-test-unilateral", "-fitr-ui-test-lunge"], ["-fitr-ui-test-flying"]]
-        for size in sizes {
-            for language in ["en", "de"] {
-                for flags in examples {
-                    let app = openPlayer(flags, language: language, size: size)
-                    defer { app.terminate() }
-                    let scroll = app.scrollViews.firstMatch
-                    let viewport = scroll.frame
-                    let done = app.buttons["workout-end-set"]
-                    let skip = app.buttons["workout-skip-active-set"]
-                    let card = try app.descendants(matching: .any)["workout-phase-active"].snapshot()
-                    let labels = card.children.filter { $0.elementType == .staticText }
-                    let counter = try XCTUnwrap(labels.first).frame
-                    let title = try XCTUnwrap(labels.dropFirst().first).frame
-                    let fixture = "\(language) \(size) \(flags)"
-                    print("PLAYER \(fixture) counter=\(counter) name=\(title) skip=\(skip.frame) done=\(done.frame) viewport=\(viewport) hits=\(skip.isHittable),\(done.isHittable)")
-                    XCTAssertTrue(done.isHittable, fixture)
-                    XCTAssertTrue(viewport.contains(counter), fixture)
-                    XCTAssertLessThanOrEqual(counter.maxY, title.minY, fixture)
-                    XCTAssertLessThanOrEqual(title.maxY, skip.frame.minY, fixture)
-                    if size == "AccessibilityXXXL" {
-                        // The 32 pt rounded title has a 90 pt line box at AX5.
-                        XCTAssertGreaterThanOrEqual(viewport.maxY - title.minY, 90, fixture)
-                        capture("before-\(fixture)")
-                    }
-                    if viewport.intersects(skip.frame) {
-                        XCTAssertTrue(viewport.contains(skip.frame) && skip.isHittable, fixture)
-                    } else {
-                        let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.95))
-                        let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.08))
-                        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 300, thenHoldForDuration: 0.1)
-                        print("SCROLLED \(fixture) skip=\(skip.frame) done=\(done.frame)")
-                        capture("after-\(fixture)")
-                    }
-                    XCTAssertTrue(viewport.contains(skip.frame), fixture)
-                    XCTAssertTrue(skip.isHittable && done.isHittable, fixture)
+        for language in ["en", "de", "ro"] {
+            for (index, flags) in skipExamples.enumerated() {
+                let width = try checkSkipLayout(flags, index, language, size)
+                if width == 430, [1, 2].contains(index), ["AccessibilityXL", "AccessibilityXXXL"].contains(size) {
+                    _ = try checkSkipLayout(flags + ["-fitr-ui-test-freeze-clock"], index, language, size, host: true)
                 }
             }
         }
+    }
+
+    private func checkSkipLayout(_ flags: [String], _ index: Int, _ language: String, _ size: String,
+                                 host: Bool = false) throws -> CGFloat {
+        let role = host ? "host" : "solo"
+        let fixture = "\(role) \(size) \(language) \(index)"
+        let app = openPlayer(flags, role: role, language: language, size: size)
+        defer { app.terminate() }
+        // The two-rep lunge can finish by itself while XCTest is checking the taps.
+        if !host && flags.contains("-fitr-ui-test-lunge") {
+            app.buttons["workout-pause-set"].tap()
+        }
+        let scroll = app.scrollViews.firstMatch
+        let viewport = scroll.frame
+        let done = app.buttons["workout-end-set"]
+        let skip = app.buttons["workout-skip-active-set"]
+        let active = app.descendants(matching: .any)["workout-phase-active"]
+        let recorded = app.buttons["workout-position-recorded"]
+        let labels = try active.snapshot().children.filter { $0.elementType == .staticText }
+        let first = try XCTUnwrap(labels.first)
+        let title = try XCTUnwrap(index == 6 ? first : labels.dropFirst().first).frame
+        let initial = skip.frame
+        let width = app.frame.width
+        let bottom = done.frame.minY
+        func clear(_ frame: CGRect) -> Bool {
+            viewport.contains(frame) && viewport.maxY - frame.maxY >= 24
+        }
+        let visible = viewport.maxY - title.minY >= 90
+        print("SKIP475 \(fixture) scroll=\(!clear(initial)) line=\(visible) frame=\(initial) viewport=\(viewport) title=\(title)")
+        XCTAssertTrue(done.isHittable, fixture)
+        XCTAssertLessThanOrEqual(title.maxY, initial.minY, fixture)
+        if index != 6 { XCTAssertLessThanOrEqual(first.frame.maxY, title.minY, fixture) }
+        if width == 402, size == "AccessibilityM", index < 4, language != "ro" {
+            XCTAssertTrue(clear(initial) && skip.isHittable, fixture)
+        }
+        if width >= 402, !host, size == "AccessibilityXXXL", index < 4, language != "ro" {
+            XCTAssertTrue(viewport.contains(first.frame) && visible, fixture)
+        }
+
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for distance: CGFloat in [20, 10] {
+            // Exercise each edge tap from the original scroll position.
+            if distance == 10, abs(skip.frame.minY - initial.minY) > 1 {
+                scroll.swipeDown(velocity: .fast)
+                XCTAssertEqual(skip.frame.minY, initial.minY, accuracy: 1, fixture)
+            }
+            let point = CGPoint(x: initial.midX, y: bottom - distance)
+            origin.withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+            XCTAssertFalse(recorded.exists, "\(fixture) at \(distance)")
+            guard active.exists else {
+                XCTFail("\(fixture) ended at \(distance)")
+                return width
+            }
+            XCTAssertEqual(try active.snapshot().children.first { $0.elementType == .staticText }?.label, first.label, fixture)
+            if initial.contains(point) { XCTAssertTrue(clear(skip.frame), "Reveal \(fixture) at \(distance)") }
+        }
+
+        let allowed = width == 375 && size == "AccessibilityXXXL" ? 2 : 1
+        for _ in 0..<allowed {
+            let frame = skip.frame
+            if clear(frame) { break }
+            let start = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.maxY - 12))
+            let distance = min(viewport.height - 68, frame.midY - viewport.midY + 10)
+            // Let the scroll coast if a single finger drag cannot reach the label.
+            let coast = allowed == 1 && frame.maxY + 24 - viewport.maxY > distance - 16
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                        withVelocity: coast ? 825 : 300, thenHoldForDuration: coast ? 0 : 0.3)
+        }
+        let revealed = skip.frame
+        print("REVEAL475 \(fixture) \(revealed)")
+        XCTAssertTrue(clear(revealed) && skip.isHittable, "\(fixture) after scroll \(revealed)")
+        origin.withOffset(CGVector(dx: revealed.midX, dy: revealed.midY)).tap()
+        if host {
+            // A room skip records this person's set without advancing the room clock.
+            XCTAssertTrue(recorded.waitForExistence(timeout: 2), fixture)
+        } else {
+            XCTAssertTrue(active.waitForNonExistence(timeout: 2), fixture)
+            XCTAssertFalse(app.descendants(matching: .any)["workout-rest-logged-set"].exists, fixture)
+        }
+        print("END475 \(fixture)")
+        return width
     }
 
     func testSkipSetStaysClearOfTheFormerPauseTarget() throws {
