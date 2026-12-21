@@ -12,7 +12,9 @@ Base build 473, commit `fbe97dbd`. The shipping changes are limited to the guide
 | Targeted iPhone UI tests, distinct methods | 6/9 | 9/9 |
 | Targeted iPhone UI executions, including ten briefings | 13/18 | 18/18 |
 
-The first pass counts each initial 474 run, including failures during development. The final column uses the same unit and web suite runs and fresh on-screen runs. UI counts cover the selected player and briefing tests on three iOS 26.5 simulators. The deliberately failing 473 reproductions, the separate score probe and the standalone browser trials below are outside these counts.
+The counts above are local. The first pass counts each initial 474 run, including failures during development. The final column uses the same unit and web suite runs and fresh on-screen runs. UI counts cover the selected player and briefing tests on three iOS 26.5 simulators. The deliberately failing 473 reproductions, the separate score probe and the standalone browser trials below are outside these counts.
+
+The first Pages workflow passed 1,394/1,396. The five-second assertion and its parent failed. That check assumed the set started on the first browser tick. The revised test waits for the first step, reads the actual running set clock and verifies Bird-Dog at 4,900 ms and Wall Slide at 5,000 ms. The hosted test file passed 29/29 with the additional assertions. No shipping code changed in this follow-up.
 
 ## 1. Active set on iPhone
 
