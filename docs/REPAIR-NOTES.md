@@ -3842,3 +3842,11 @@ Forgotten timers now distinguish other sports and follow Watch restarts. The run
 Skip moved above the active artwork. Large-text sound glyphs fit their circles, and Reduce Motion keeps the circuit caption and accessibility value synchronized. The website covers stalled video and avoids dropping valid cached grants on millisecond clock differences. Repeated background refusals keep the newest issue for a known row. Existing 471 silent flags remain unchanged.
 
 The website passed 1,394 tests and iPhone passed 1,585 XCTest and 10 Swift Testing cases. The on-screen run passed 74 of 75 first time. The session briefing case passed on retries, including the original simulator. The cause remains open. At AX5 the fixed bar can obscure Skip until a vertical scroll.
+
+## 2026-12-21 — FITR MAX 1.0.1 (474) · Build 473 audit
+
+The active set places the exercise name before Skip at accessibility sizes. Default Skip remained at y249–269.33 in all 21 layouts. At AX5, 8/8 showed the first title line with no clipped Skip. At AX3 the two circuit titles push Skip one scroll down.
+
+The website names the current circuit step under the still when Reduce Motion is on. During stalled playback, Pause keeps the still until the video catches up. No earlier step was visible in 71 Chrome or 22 WebKit samples on 474.
+
+The full website and iPhone unit suites passed 1,396/1,396 and 1,595/1,595. All eight score fields were identical to 473 across 2,400 pairs per platform. Targeted UI executions went from 13/18 to 18/18, including ten consecutive briefings. See [measurements and limitations](BUILD-474-VERIFICATION.md).

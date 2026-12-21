@@ -93,6 +93,57 @@ test('guided player in local mode', async t => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.clock.pauseAt(new Date('2026-12-17T10:01:00Z'))
 
+  await t.test('reduced motion names the current circuit step under a still without adding captions to other exercises', async t => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    t.after(() => page.emulateMedia({ reducedMotion: 'no-preference' }))
+    const step = page.getByText(/^\d\/5 · /)
+    for (const exercise of [{}, { name: 'Flying Lunge', movement_id: 'flying_lunge', per_side: true }]) {
+      await mount(exercise, 'sync')
+      await run(100)
+      assert.equal(await step.count(), 0)
+    }
+    await mount(circuit, 'sync')
+    await run(100)
+    const still = page.locator('img[src*="posture_wrist_circuit"]')
+    assert.equal(await still.isVisible(), true)
+    assert.equal(await page.locator('video').count(), 0)
+    assert.equal(await page.getByText('1/5 · Bird-Dog').isVisible(), true)
+    await run(4900)
+    const second = page.getByText('2/5 · Wall Slide')
+    assert.equal(await second.isVisible(), true)
+    assert.equal(await page.locator('video').count(), 0)
+    const picture = await still.boundingBox()
+    const label = await second.boundingBox()
+    assert.ok(picture && label && label.y >= picture.y + picture.height)
+  })
+
+  await t.test('pausing a stalled circuit keeps the poster until the seek finishes', async () => {
+    await mount(circuit, 'sync')
+    const clip = page.locator('video')
+    const poster = page.locator('video + img')
+    await page.getByText('1/5 · Bird-Dog').waitFor()
+    await clip.evaluate(video => {
+      Object.defineProperty(video, 'seeking', { configurable: true, value: true })
+      video.dispatchEvent(new Event('seeking'))
+    })
+    await run(5600)
+    assert.equal(await poster.isVisible(), true)
+    await click('Pause')
+    await run(1100)
+    assert.equal(await clip.evaluate(video => video.paused), true)
+    assert.equal(await poster.isVisible(), true)
+    assert.equal(await clip.evaluate(video => getComputedStyle(video).opacity), '0')
+    assert.equal(await page.getByText(/^\d\/5 · /).count(), 0)
+    await clip.evaluate(video => {
+      Reflect.deleteProperty(video, 'seeking')
+      video.dispatchEvent(new Event('seeked'))
+    })
+    await page.getByText('2/5 · Wall Slide').waitFor({ timeout: 3000 })
+    assert.equal(await poster.count(), 0)
+    assert.equal(await clip.evaluate(video => getComputedStyle(video).opacity), '1')
+    assert.ok(await clip.evaluate(video => video.paused && !video.seeking && Math.abs(video.currentTime - 5.6) < 0.1))
+  })
+
   await t.test('a sustained stall covers the decoded frame until playback catches up', async () => {
     await mount(circuit, 'sync')
     const clip = page.locator('video')

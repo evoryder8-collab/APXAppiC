@@ -1257,7 +1257,16 @@ final class APEXSmokeUITests: XCTestCase {
 
         let briefing = app.buttons["session-briefing-open"]
         XCTAssertTrue(scrollUntilVisible(briefing, in: app, attempts: 12))
-        briefing.tap()
+        // A partly visible info button can report hittable behind the floating dock.
+        if briefing.frame.maxY > app.frame.height * 0.8 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.68))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.42))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 200, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(briefing.firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        print("Briefing target \(briefing.frame)")
+        tapClearOfDock(briefing)
+        XCTAssertTrue(app.descendants(matching: .any)["session-briefing-knowledge"].waitForExistence(timeout: 4))
 
         let sessionContext = app.descendants(matching: .any)["session-briefing-context"]
         XCTAssertTrue(
@@ -2241,8 +2250,7 @@ final class APEXSmokeUITests: XCTestCase {
                 let labels = role == "solo" ? ["Mute", "metronome.fill"]
                     : role == "host" ? ["Turn the voice on for everyone", "Turn sounds off for everyone"]
                     : ["Mute this phone"]
-                for label in labels {
-                    let button = app.buttons[label]
+                func checkMargin(_ button: XCUIElement) throws {
                     XCTAssertTrue(button.isHittable)
                     let image = try XCTUnwrap(button.screenshot().image.cgImage)
                     let w = image.width, h = image.height
@@ -2260,7 +2268,16 @@ final class APEXSmokeUITests: XCTestCase {
                     XCTAssertGreaterThan(radius, 0)
                     let inset = (Double(min(w,h))/2 - radius) * button.frame.width / Double(w)
                     print("Glyph margin \(size) \(role) \(button.label) \(inset)")
-                    XCTAssertGreaterThan(inset, 1, "\(size) \(role) \(button.label)")
+                    XCTAssertGreaterThanOrEqual(inset, 3, "\(size) \(role) \(button.label)")
+                }
+                for label in labels { try checkMargin(app.buttons[label]) }
+                if role == "host" {
+                    app.terminate()
+                    let voiced = openPlayer(["-fitr-ui-test-posture", "-fitr-ui-test-voice-on"], role: role, size: size)
+                    defer { voiced.terminate() }
+                    let speaking = voiced.buttons["Turn the voice off for everyone"]
+                    XCTAssertTrue(speaking.waitForExistence(timeout: 3))
+                    try checkMargin(speaking)
                 }
             }
         }
@@ -2293,7 +2310,58 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["workout-end-set"].isHittable)
     }
 
-    func testSkipSetStaysClearOfTheFormerPauseTarget() {
+    func testSkipAtLargestTextSizeKeepsTheExerciseAboveDone() throws {
+        try checkAccessibleSkip(sizes: ["AccessibilityXXXL"])
+    }
+
+    func testSkipIsReachableAtFirstAndThirdAccessibilitySteps() throws {
+        try checkAccessibleSkip(sizes: ["AccessibilityM", "AccessibilityXL"])
+    }
+
+    private func checkAccessibleSkip(sizes: [String]) throws {
+        continueAfterFailure = true
+        let examples = [["-fitr-ui-test-posture"], [], ["-fitr-ui-test-unilateral", "-fitr-ui-test-lunge"], ["-fitr-ui-test-flying"]]
+        for size in sizes {
+            for language in ["en", "de"] {
+                for flags in examples {
+                    let app = openPlayer(flags, language: language, size: size)
+                    defer { app.terminate() }
+                    let scroll = app.scrollViews.firstMatch
+                    let viewport = scroll.frame
+                    let done = app.buttons["workout-end-set"]
+                    let skip = app.buttons["workout-skip-active-set"]
+                    let card = try app.descendants(matching: .any)["workout-phase-active"].snapshot()
+                    let labels = card.children.filter { $0.elementType == .staticText }
+                    let counter = try XCTUnwrap(labels.first).frame
+                    let title = try XCTUnwrap(labels.dropFirst().first).frame
+                    let fixture = "\(language) \(size) \(flags)"
+                    print("PLAYER \(fixture) counter=\(counter) name=\(title) skip=\(skip.frame) done=\(done.frame) viewport=\(viewport) hits=\(skip.isHittable),\(done.isHittable)")
+                    XCTAssertTrue(done.isHittable, fixture)
+                    XCTAssertTrue(viewport.contains(counter), fixture)
+                    XCTAssertLessThanOrEqual(counter.maxY, title.minY, fixture)
+                    XCTAssertLessThanOrEqual(title.maxY, skip.frame.minY, fixture)
+                    if size == "AccessibilityXXXL" {
+                        // The 32 pt rounded title has a 90 pt line box at AX5.
+                        XCTAssertGreaterThanOrEqual(viewport.maxY - title.minY, 90, fixture)
+                        capture("before-\(fixture)")
+                    }
+                    if viewport.intersects(skip.frame) {
+                        XCTAssertTrue(viewport.contains(skip.frame) && skip.isHittable, fixture)
+                    } else {
+                        let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.95))
+                        let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.08))
+                        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 300, thenHoldForDuration: 0.1)
+                        print("SCROLLED \(fixture) skip=\(skip.frame) done=\(done.frame)")
+                        capture("after-\(fixture)")
+                    }
+                    XCTAssertTrue(viewport.contains(skip.frame), fixture)
+                    XCTAssertTrue(skip.isHittable && done.isHittable, fixture)
+                }
+            }
+        }
+    }
+
+    func testSkipSetStaysClearOfTheFormerPauseTarget() throws {
         let examples: [([String], CGFloat)] = [
             ([], 677),
             (["-fitr-ui-test-posture"], 701),
@@ -2303,28 +2371,40 @@ final class APEXSmokeUITests: XCTestCase {
             (["-fitr-ui-test-hold", "-fitr-ui-test-cat-cow"], 746),
             (["-fitr-ui-test-cat-cow"], 746)
         ]
-        for (flags, row) in examples {
-            let app = openPlayer(flags)
-            let skip = app.buttons["workout-skip-active-set"]
-            let image = app.descendants(matching: .any)["workout-movement-artwork"]
-            XCTAssertTrue(skip.waitForExistence(timeout: 4))
-            XCTAssertTrue(image.exists)
-            if flags == ["-fitr-ui-test-cat-cow"] {
-                XCTAssertEqual(image.label, "Cat-Cow")
-                XCTAssertEqual(skip.label, "Skip exercise")
-                XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 OF 1")).firstMatch.exists)
+        for language in ["en", "de", "pt"] {
+            for (flags, row) in examples {
+                let app = openPlayer(flags, language: language)
+                let skip = app.buttons["workout-skip-active-set"]
+                let image = app.descendants(matching: .any)["workout-movement-artwork"]
+                XCTAssertTrue(skip.waitForExistence(timeout: 4))
+                XCTAssertTrue(image.exists)
+                if language == "en", flags == ["-fitr-ui-test-cat-cow"] {
+                    XCTAssertEqual(image.label, "Cat-Cow")
+                    XCTAssertEqual(skip.label, "Skip exercise")
+                    XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 OF 1")).firstMatch.exists)
+                }
+                let frame = skip.frame
+                // Build 470 on the 402 pt display. Both controls occupied the same row.
+                let oldPause = CGRect(x: 40, y: row, width: 70, height: 34)
+                let oldDone = CGRect(x: 122, y: row, width: 240, height: 34)
+                let card = try app.descendants(matching: .any)["workout-phase-active"].snapshot()
+                let labels = card.children.filter { $0.elementType == .staticText }
+                let done = app.buttons["workout-end-set"]
+                let counter = labels.first?.frame ?? .zero
+                let title = labels.dropFirst().first?.frame ?? .zero
+                print("PLAYER \(language) L \(flags) counter=\(counter) name=\(title) skip=\(frame) done=\(done.frame)")
+                if app.frame.width == 402 {
+                    XCTAssertEqual(frame.minY, 249, accuracy: 0.5)
+                    XCTAssertEqual(frame.maxY, 269.33, accuracy: 0.5)
+                }
+                XCTAssertTrue(done.isHittable)
+                XCTAssertFalse(frame.intersects(oldPause), "\(flags) moved Skip into the old Pause target")
+                XCTAssertFalse(frame.intersects(oldDone), "\(flags) moved Skip into the old Done target")
+                XCTAssertGreaterThan(frame.minX, app.frame.midX, "\(flags) must put Skip on the trailing side")
+                XCTAssertLessThanOrEqual(frame.maxY, image.frame.minY)
+                XCTAssertTrue(skip.isHittable)
+                app.terminate()
             }
-            let frame = skip.frame
-            // Build 470 on the 402 pt display. Both controls occupied the same row.
-            let oldPause = CGRect(x: 40, y: row, width: 70, height: 34)
-            let oldDone = CGRect(x: 122, y: row, width: 240, height: 34)
-            print("Skip \(flags): \(frame), artwork \(image.frame)")
-            XCTAssertFalse(frame.intersects(oldPause), "\(flags) moved Skip into the old Pause target")
-            XCTAssertFalse(frame.intersects(oldDone), "\(flags) moved Skip into the old Done target")
-            XCTAssertGreaterThan(frame.minX, app.frame.midX, "\(flags) must put Skip on the trailing side")
-            XCTAssertLessThanOrEqual(frame.maxY, image.frame.minY)
-            XCTAssertTrue(skip.isHittable)
-            app.terminate()
         }
     }
 

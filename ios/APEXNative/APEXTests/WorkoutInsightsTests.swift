@@ -1223,7 +1223,7 @@ final class WorkoutInsightsTests: XCTestCase {
         XCTAssertEqual(run.overall, 51.6)
         let lift = try scores(run: false, end: 430), closed = try scores(run: false, end: 65)
         XCTAssertEqual(lift.health, 51.7)
-        XCTAssertEqual(lift.health, closed.health)
+        XCTAssertEqual(lift, closed)
     }
 
     func testRestartedWatchSharesOneAllowanceAndStaleTimerTakesOnlyNearestStart() {

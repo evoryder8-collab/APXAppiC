@@ -42,7 +42,7 @@ function GuidedVideo({ clip, poster, running, rate, seconds, loopSeconds, fallba
       const timer = window.setTimeout(() => setStalled(true), 1250)
       return () => window.clearTimeout(timer)
     }
-    if (!stalled) return
+    if (!stalled || !synchronized) return
     // After a stall, currentTime can jump before the new frame reaches the screen.
     if (playing && video.requestVideoFrameCallback) {
       const frame = video.requestVideoFrameCallback(() => setStalled(false))
@@ -121,13 +121,16 @@ export function GuidedMotion({ block, elapsed, paused }: { block: Extract<Block,
   const still = <ExercisePreviewPhoto exercise={block.exercise} className="mx-auto mt-3 h-[clamp(100px,23svh,240px)] max-w-full" />
   const caption = id && showsExamplePace(id, block) ? translateInterfaceText('Example pace', language) : null
   const pose = frame == null ? still : <Pose key={src} src={src} frame={frame} still={still} caption={caption} />
-  if (id === postureCircuit.stem && !reduced) {
+  if (id === postureCircuit.stem) {
     const { steps, secondsPerExample } = postureCircuit
-    const seconds = (Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0) % (steps.length * secondsPerExample)
+    // Fifty 100 ms ticks can add up to just under five seconds.
+    const clock = reduced ? Math.round(elapsed * 1000) / 1000 : elapsed
+    const seconds = (Number.isFinite(clock) ? Math.max(0, clock) : 0) % (steps.length * secondsPerExample)
     const index = Math.floor(seconds / secondsPerExample)
+    const step = <p className="mt-1 text-sm font-semibold text-ink-soft">{index + 1}/{steps.length} · {translateInterfaceText(steps[index], language)}</p>
+    if (reduced) return <>{still}{step}</>
     return <GuidedVideo key={id} clip={postureClip} poster={poster} seconds={seconds} loopSeconds={steps.length * secondsPerExample} rate={1} running={!paused}
-      name={block.exercise.name} fallback={still}
-      caption={<p className="mt-1 text-sm font-semibold text-ink-soft">{index + 1}/{steps.length} · {translateInterfaceText(steps[index], language)}</p>} />
+      name={block.exercise.name} fallback={still} caption={step} />
   }
   if (id !== 'flying_lunge' || reduced || frame == null) return pose
   const playback = caption ? { rate: 1, seconds: elapsed % 3.4 } : flyingLungePlayback(block, elapsed)

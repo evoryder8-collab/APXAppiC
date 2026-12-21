@@ -2100,7 +2100,7 @@ struct WorkoutPlayerView: View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(spacing: 16) {
+                    VStack(spacing: phase == .active && dynamicTypeSize.isAccessibilitySize ? 6 : 16) {
                         playerHeader
                         if let room, room.state.phase == .lobby {
                             TrainTogetherLobby(room: room, exercises: exercises, accent: accent, shareMySets: $shareMySets)
@@ -2498,10 +2498,15 @@ struct WorkoutPlayerView: View {
         .buttonStyle(.plain)
     }
 
+    // Leave room for one full line of the exercise above the pinned controls.
+    private var tightSetHeader: Bool {
+        phase == .active && dynamicTypeSize == .accessibility5
+    }
+
     private var playerHeader: some View {
         let accessible = dynamicTypeSize.isAccessibilitySize
         let controls = accessible ? AnyLayout(FlowLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        return VStack(spacing: 13) {
+        return VStack(spacing: tightSetHeader ? 5 : 13) {
             if accessible {
                 exitButton.frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -2771,6 +2776,9 @@ struct WorkoutPlayerView: View {
         return GlassCard(radius: 34, padding: compact ? 16 : 22) {
             VStack(spacing: compact ? 10 : 17) {
                 if let current {
+                    let name = Text(language.text(current.name))
+                        .font(APEXFont.display(32))
+                        .multilineTextAlignment(.center)
                     setHeader {
                         if let counter = setCounterLine(current) {
                             Text(counter)
@@ -2778,7 +2786,11 @@ struct WorkoutPlayerView: View {
                                 .tracking(2)
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
-                        if !compact { Spacer() }
+                        if compact {
+                            name.frame(maxWidth: .infinity)
+                        } else {
+                            Spacer()
+                        }
                         /* "Skip set" is wrong on a stretch flow you hold once
                            and on a carry you walk once. The movement says what
                            its unit of work is called. */
@@ -2790,9 +2802,7 @@ struct WorkoutPlayerView: View {
                             .accessibilityIdentifier("workout-skip-active-set")
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    Text(language.text(current.name))
-                        .font(APEXFont.display(32))
-                        .multilineTextAlignment(.center)
+                    if !compact { name }
 
                     if let getReady = roomLeadInLeft {
                         Text(language.format("Get ready · %d", getReady))
