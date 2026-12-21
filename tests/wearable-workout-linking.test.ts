@@ -207,8 +207,8 @@ test('an abandoned clock cannot turn a simultaneous recording into a second spor
     ended_at: new Date(Date.parse(date + 'T09:00:00Z') + offset * 1000).toISOString(),
     duration_min: 60, active_energy_kcal: 600, apex_workout_session_id: date })]
   const closed = scoreLift('T09:00:00Z', copy(0))
-  for (const offset of [-600, -60, -59, -1, 0, 1, 59, 60, 600]) assert.deepEqual(scoreLift('T15:10:00Z', copy(offset)), closed)
-  for (const offset of [-601, 601]) assert.ok(scoreLift('T15:10:00Z', copy(offset)).endurance > closed.endurance)
+  for (const offset of [-59, -1, 0, 1, 59]) assert.deepEqual(scoreLift('T15:10:00Z', copy(offset)), closed)
+  for (const offset of [-60, 60]) assert.ok(scoreLift('T15:10:00Z', copy(offset)).endurance > closed.endurance)
 })
 
 test('briefly overlapping same-sport recordings and surrounding other sports keep their uncovered minutes', () => {

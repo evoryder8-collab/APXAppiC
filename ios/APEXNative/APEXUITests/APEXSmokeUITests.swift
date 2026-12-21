@@ -2232,6 +2232,40 @@ final class APEXSmokeUITests: XCTestCase {
         return app
     }
 
+    func testPlayerSoundGlyphsFitInsideAccessibilityCircles() throws {
+        continueAfterFailure = true
+        for size in ["AccessibilityXL", "AccessibilityXXXL"] {
+            for role in ["solo", "host", "guest"] {
+                let app = openPlayer(role: role, size: size)
+                defer { app.terminate() }
+                let labels = role == "solo" ? ["Mute", "metronome.fill"]
+                    : role == "host" ? ["Turn the voice on for everyone", "Turn sounds off for everyone"]
+                    : ["Mute this phone"]
+                for label in labels {
+                    let button = app.buttons[label]
+                    XCTAssertTrue(button.isHittable)
+                    let image = try XCTUnwrap(button.screenshot().image.cgImage)
+                    let w = image.width, h = image.height
+                    // Check the actual ink, including the diagonal stroke of the muted speaker.
+                    let ctx = try XCTUnwrap(CGContext(data: nil, width: w, height: h, bitsPerComponent: 8,
+                        bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+                    ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+                    let bytes = try XCTUnwrap(ctx.data).assumingMemoryBound(to: UInt8.self)
+                    var radius = 0.0
+                    for y in 0..<h {
+                        for x in 0..<w where bytes[y * w + x] < 105 {
+                            radius = max(radius, hypot(Double(x) + 0.5 - Double(w)/2, Double(y) + 0.5 - Double(h)/2))
+                        }
+                    }
+                    XCTAssertGreaterThan(radius, 0)
+                    let inset = (Double(min(w,h))/2 - radius) * button.frame.width / Double(w)
+                    print("Glyph margin \(size) \(role) \(button.label) \(inset)")
+                    XCTAssertGreaterThan(inset, 1, "\(size) \(role) \(button.label)")
+                }
+            }
+        }
+    }
+
     func testGermanRoomHostAtAX5KeepsPlayerAndSoundButtonsOnScreen() throws {
         let app = openPlayer(role: "host", language: "de", size: "AccessibilityXXXL")
         let exit = app.buttons["Beenden"]
@@ -2260,16 +2294,49 @@ final class APEXSmokeUITests: XCTestCase {
     }
 
     func testSkipSetStaysClearOfTheFormerPauseTarget() {
-        let oldPause = CGRect(x: 40, y: 701, width: 70, height: 34)
-        for flags in [["-fitr-ui-test-posture"], [], ["-fitr-ui-test-unilateral", "-fitr-ui-test-lunge"]] {
+        let examples: [([String], CGFloat)] = [
+            ([], 677),
+            (["-fitr-ui-test-posture"], 701),
+            (["-fitr-ui-test-unilateral", "-fitr-ui-test-lunge"], 722),
+            (["-fitr-ui-test-flying"], 722),
+            (["-fitr-ui-test-hold"], 746),
+            (["-fitr-ui-test-hold", "-fitr-ui-test-cat-cow"], 746),
+            (["-fitr-ui-test-cat-cow"], 746)
+        ]
+        for (flags, row) in examples {
             let app = openPlayer(flags)
             let skip = app.buttons["workout-skip-active-set"]
+            let image = app.descendants(matching: .any)["workout-movement-artwork"]
             XCTAssertTrue(skip.waitForExistence(timeout: 4))
-            print("Skip \(flags): \(skip.frame)")
-            XCTAssertFalse(skip.frame.intersects(oldPause), "\(flags) moved Skip into the old Pause target")
-            XCTAssertGreaterThan(skip.frame.minX, app.frame.midX, "\(flags) must put Skip on the trailing side")
+            XCTAssertTrue(image.exists)
+            if flags == ["-fitr-ui-test-cat-cow"] {
+                XCTAssertEqual(image.label, "Cat-Cow")
+                XCTAssertEqual(skip.label, "Skip exercise")
+                XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 OF 1")).firstMatch.exists)
+            }
+            let frame = skip.frame
+            // Build 470 on the 402 pt display. Both controls occupied the same row.
+            let oldPause = CGRect(x: 40, y: row, width: 70, height: 34)
+            let oldDone = CGRect(x: 122, y: row, width: 240, height: 34)
+            print("Skip \(flags): \(frame), artwork \(image.frame)")
+            XCTAssertFalse(frame.intersects(oldPause), "\(flags) moved Skip into the old Pause target")
+            XCTAssertFalse(frame.intersects(oldDone), "\(flags) moved Skip into the old Done target")
+            XCTAssertGreaterThan(frame.minX, app.frame.midX, "\(flags) must put Skip on the trailing side")
+            XCTAssertLessThanOrEqual(frame.maxY, image.frame.minY)
+            XCTAssertTrue(skip.isHittable)
             app.terminate()
         }
+    }
+
+    func testSkipFromPlanStartsTheBreakWithoutLoggingASet() {
+        let app = openGuidedExample("posture")
+        let skip = app.buttons["workout-skip-active-set"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        XCTAssertTrue(skip.isHittable)
+        XCTAssertLessThanOrEqual(skip.frame.maxY, app.descendants(matching: .any)["workout-movement-artwork"].frame.minY)
+        skip.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["workout-rest-logged-set"].exists)
     }
 
     func testPostureCircuitKeepsCaptionAndDoneVisibleAtLargestTextSize() throws {

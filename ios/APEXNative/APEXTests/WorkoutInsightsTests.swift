@@ -1043,7 +1043,7 @@ final class WorkoutInsightsTests: XCTestCase {
                                 from: start.addingTimeInterval(Double(offset)),
                                 to: end.addingTimeInterval(Double(offset))).linkingToAPEXSession(id)
             let result = try score(stale, [shifted])
-            if abs(offset) <= 600 { XCTAssertEqual(result, baseline) }
+            if abs(offset) < 60 { XCTAssertEqual(result, baseline) }
             else { XCTAssertGreaterThan(result.endurance, baseline.endurance) }
         }
         let shortEnd = start.addingTimeInterval(33 * 60)
@@ -1162,6 +1162,68 @@ final class WorkoutInsightsTests: XCTestCase {
             last = credit
         }
         XCTAssertEqual(largest, 2.0 / 60, accuracy: 0.000_001)
+    }
+
+    func testForgottenTimerSelectsSportAndJoinsRestartedPieces() {
+        let start = local(day: 3, hour: 8), id = UUID()
+        func row(_ from: Int, _ to: Int, _ name: String = "lift") -> ImportedActivity {
+            let s = start.addingTimeInterval(Double(from)), e = start.addingTimeInterval(Double(to))
+            if name == "run" { return watch("running", "Outdoor Run", kind: "endurance", from: s, to: e).linkingToAPEXSession(id) }
+            return recording(ownerID, from: s, to: e, walk: name == "walk", linkedTo: id)
+        }
+        func check(_ rows: [ImportedActivity], _ expected: [Int], logged: Bool = true, line: UInt = #line) {
+            let result = WearableWorkoutLinking.coverage(of: rows, clock: DateInterval(start: start, duration: 430 * 60),
+                excludeTime: false, performed: logged ? [.resistance] : [])
+            XCTAssertEqual(rows.indices.filter { result.mirrors.contains(rows[$0].id) }, expected, line: line)
+        }
+        check([row(540, 3600, "run")], [])
+        check([row(-300, 2400, "run"), row(300, 3600)], [1])
+        check([row(-240, 300, "walk"), row(420, 3900)], [1])
+        check([row(60, 1800), row(1920, 3900)], [0, 1])
+        check([row(0, 1800), row(1800, 3600)], [0, 1])
+        check([row(30, 300, "run"), row(330, 3600)], [0, 1])
+        check([row(-600, 30), row(120, 3600)], [0, 1])
+        check([row(59, 3600, "run")], [0])
+        check([row(540, 3600, "run")], [0], logged: false)
+        check([row(25200, 28800, "walk")], [], logged: false)
+        check([row(0, 3600), row(21600, 25200)], [0])
+        check([row(1800, 2100), row(0, 300), row(900, 1200), row(2701, 3000)], [0, 1, 2])
+    }
+
+    func testForgottenTimerFiveDayScoresForSeparateRunAndRestartedLift() throws {
+        func scores(run: Bool, end: Int) throws -> FBSnapshot {
+            let fixture = APEXDebugFixture.dashboard(userID: ownerID)
+            var data = DashboardData()
+            data.profile = fixture.profile
+            data.settings = fixture.settings
+            data.profile?.baselineDate = "2026-12-01"
+            for day in 12...16 {
+                let date = "2026-12-\(day)", id = UUID()
+                let start = try XCTUnwrap(ISO8601DateFormatter().date(from: date + "T08:00:00Z"))
+                func at(_ minute: Int) -> Date { start.addingTimeInterval(Double(minute * 60)) }
+                data.workoutSessions.append(session(id: id, date: date, startedAt: start.ISO8601Format(), completedAt: at(end).ISO8601Format()))
+                data.workoutLogs.append(log(sessionID: id))
+                if run {
+                    data.importedActivities.append(ImportedActivity(id: UUID(), userID: ownerID, date: date,
+                        kind: "endurance", activity: "Outdoor Run", durationMinutes: 51, source: "Apple Watch",
+                        healthKitWorkoutID: UUID(), startedAt: at(9).ISO8601Format(), endedAt: at(60).ISO8601Format(),
+                        workoutNameKey: "health.workout.running", distanceKM: 8.5, activeEnergyKcal: 510,
+                        sourceBundleIdentifier: "com.apple.health", apexWorkoutSessionID: id))
+                } else {
+                    data.importedActivities += [recording(ownerID, from: at(1), to: at(30), energy: 174, linkedTo: id),
+                                                recording(ownerID, from: at(32), to: at(65), energy: 198, linkedTo: id)]
+                }
+            }
+            var input = try XCTUnwrap(FitnessBrainService.engineInput(from: data))
+            input.rulesFrom = "2026-12-11"
+            return try XCTUnwrap(FitnessBrainEngine.compute(input, throughDate: "2026-12-16").snapshots.last)
+        }
+        let run = try scores(run: true, end: 430)
+        XCTAssertEqual(run.endurance, 56.5)
+        XCTAssertEqual(run.overall, 51.6)
+        let lift = try scores(run: false, end: 430), closed = try scores(run: false, end: 65)
+        XCTAssertEqual(lift.health, 51.7)
+        XCTAssertEqual(lift.health, closed.health)
     }
 
     func testRestartedWatchSharesOneAllowanceAndStaleTimerTakesOnlyNearestStart() {

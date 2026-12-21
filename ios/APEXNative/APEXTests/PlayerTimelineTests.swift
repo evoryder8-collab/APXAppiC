@@ -4,6 +4,7 @@
  */
 import XCTest
 import AVFoundation
+import Vision
 import SwiftUI
 @testable import APEX
 
@@ -1075,8 +1076,7 @@ final class PlayerTimelineTests: XCTestCase {
         XCTAssertEqual(surface.player.rate, 0, "held video must not advance during lead-in")
         XCTAssertTrue(leadInView.accessibilityValueText(reduceMotion: false).hasPrefix("1/5 ·"),
                       "room lead-in must expose step 1 caption to VoiceOver at elapsed 0")
-        XCTAssertEqual(leadInView.accessibilityValueText(reduceMotion: true), "",
-                       "A Reduce Motion still has no clip or step caption")
+        XCTAssertEqual(leadInView.accessibilityValueText(reduceMotion: true), leadInView.accessibilityValueText(reduceMotion: false))
 
         // Finding #10c: flying lunge also keeps its video surface mounted at frame 0 during room lead-in (no size jump).
         var lunge = Exercise(
@@ -1143,7 +1143,40 @@ final class PlayerTimelineTests: XCTestCase {
         XCTAssertEqual(thumbnail.accessibilityValueText(reduceMotion: true), "")
         let paused = GuidedArtworkView(artwork: artwork, exercise: circuit, elapsed: 6)
         XCTAssertTrue(paused.accessibilityValueText(reduceMotion: false).hasPrefix("2/5 ·"))
-        XCTAssertEqual(paused.accessibilityValueText(reduceMotion: true), "")
+        XCTAssertEqual(paused.accessibilityValueText(reduceMotion: true), paused.accessibilityValueText(reduceMotion: false))
+    }
+
+    @MainActor
+    func testReducedMotionStillShowsAndAnnouncesTheCurrentCircuitStep() throws {
+        let exercise = exercise("Posture and Wrist Circuit", repUnit: "rounds")
+        let artwork = try XCTUnwrap(GuidedArtwork.movement(exercise))
+        let circuit = try XCTUnwrap(ExerciseCatalog.postureCircuit)
+        var gate = GuidedCadenceGate()
+        let token = try XCTUnwrap(gate.begin(voiceEnabled: true))
+        func sample(_ second: Double, running: Bool, index: Int?) throws {
+            let view = GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: second, advancing: running)
+            let expected = index.map { "\($0 + 1)/5 · \(LanguageState.shared.text(circuit.steps[$0]))" } ?? ""
+            XCTAssertEqual(view.accessibilityValueText(reduceMotion: true), expected)
+            let rendered = ImageRenderer(content: view.content(reduceMotion: true)
+                .frame(width: 320, height: 174).background(.white))
+            rendered.scale = 3
+            let picture = try XCTUnwrap(rendered.cgImage)
+            let request = VNRecognizeTextRequest()
+            request.usesLanguageCorrection = false
+            request.recognitionLanguages = ["en-US"]
+            try VNImageRequestHandler(cgImage: picture).perform([request])
+            let words = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+            if let index {
+                XCTAssertTrue(words.contains(LanguageState.shared.text(circuit.steps[index])), "At \(second) s the still read \(words)")
+            } else {
+                XCTAssertTrue(words.isEmpty, "During the spoken intro the still read \(words)")
+            }
+        }
+        try sample(0, running: gate.allowsTick(paused: false, foreground: true), index: nil)
+        XCTAssertTrue(gate.finish(token))
+        for (second, index) in [(0.0, 0), (circuit.secondsPerExample - 0.01, 0), (circuit.secondsPerExample, 1), (14.0, 2)] {
+            try sample(second, running: gate.allowsTick(paused: false, foreground: true), index: index)
+        }
     }
 
     @MainActor

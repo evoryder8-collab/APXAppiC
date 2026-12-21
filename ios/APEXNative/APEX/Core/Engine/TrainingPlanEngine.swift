@@ -255,6 +255,10 @@ enum TrainingPlanEngine {
         ]
     }
 
+    static func deloadSets(_ sets: Int, scheduled: Bool) -> Int {
+        scheduled ? min(2, sets) : max(1, sets - 1)
+    }
+
     /// A day inside a scheduled deload week of the main protocol. The plan, the saved
     /// receipt and the Avatar all read this one rule.
     static func isScheduledDeload(_ data: DashboardData, programID: UUID, date: String) -> Bool {
@@ -556,7 +560,7 @@ enum TrainingPlanEngine {
             var sets = updated.plannedSets
             if taper < 1 { sets = max(1, Int((Double(sets) * taper).rounded())) }
             if (markedDeload || layoffDeload) && !isRecoveryMicro && updated.exercise.repUnit != "check" {
-                sets = scheduledDeload ? min(2, sets) : max(1, sets - 1)
+                sets = deloadSets(sets, scheduled: scheduledDeload)
             }
             updated.plannedSets = sets
             return updated

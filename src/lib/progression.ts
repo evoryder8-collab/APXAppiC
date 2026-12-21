@@ -1,6 +1,7 @@
 /* Smart progression: next-load recommendation + Overload Guardian. */
 import type { AppData, Exercise } from './types'
 import type { WorkoutLog } from './types'
+import { deloadSets } from './plan.ts'
 import { oneDumbbellBase, pairedHingeName } from '../data/exerciseCatalog.ts'
 import {
   derivePaceSecondsPerKilometre,
@@ -169,7 +170,12 @@ export function exerciseHistory(data: AppData, exercise: Exercise): ExerciseHist
       const row = data.exercises.find(e => e.id === log.exercise_id && e.user_id === log.user_id)
         ?? data.exercises.find(e => e.user_id === log.user_id && e.program_day_id === session.program_day_id
           && e.is_lite === session.is_lite && movementKey(e.name) === targetMovement)
-      attempt = { planned: Math.max(1, row?.sets ?? exercise.sets), performed: new Set() }
+      const prescription = row ?? exercise
+      const sets = Math.max(1, prescription.sets)
+      // Sessions record the deload flag but not which reduction was prescribed.
+      const planned = session.is_deload && prescription.rep_unit !== 'check'
+        ? Math.min(deloadSets(sets, true), deloadSets(sets, false)) : sets
+      attempt = { planned, performed: new Set() }
       entry.attempts.set(key, attempt)
     }
     if (log.set_no >= 1 && log.set_no <= attempt.planned) attempt.performed.add(log.set_no)

@@ -700,13 +700,24 @@ enum WearableWorkoutLinking {
             guard let clock else { continue }
             let allowance: TimeInterval = 600
             if !excludeTime {
-                // Only the nearest start can replace a forgotten timer, across all sports.
-                let candidate = group.filter {
-                    $0.span.start < clock.end && $0.span.end > clock.start
+                let first = group.filter { row in
+                    let offset = abs(row.span.start.timeIntervalSince(clock.start))
+                    guard row.span.start < clock.end, row.span.end > clock.start, offset <= allowance else { return false }
+                    return performed.isEmpty || offset < 60 || (row.mode.map(performed.contains) ?? true)
                 }.min { abs($0.span.start.timeIntervalSince(clock.start)) < abs($1.span.start.timeIntervalSince(clock.start)) }
-                if let candidate, abs(candidate.span.start.timeIntervalSince(clock.start)) <= allowance {
-                    mirrors.insert(candidate.id)
+                guard let first else { continue }
+                // Sorted starts let us find the whole cluster, even when the nearest piece was a restart.
+                var pieces: Set<UUID> = []
+                var end = Date.distantPast
+                for row in group where row.mode == first.mode || row.mode.map(performed.contains) == true {
+                    if row.span.start.timeIntervalSince(end) > allowance {
+                        if pieces.contains(first.id) { break }
+                        pieces.removeAll()
+                    }
+                    pieces.insert(row.id)
+                    end = max(end, row.span.end)
                 }
+                mirrors.formUnion(pieces)
                 continue
             }
             for (kind, mode) in Dictionary(grouping: group, by: \.mode) {

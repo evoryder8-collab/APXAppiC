@@ -3832,3 +3832,13 @@ Verified with 1,546 XCTest cases, 10 Swift Testing checks, two simulator scenari
 **Workout history.** A timer over six hours can absorb one overlapping recording starting within ten minutes. Split same-sport recordings share one allowance. Of 2,400 synthetic pairs, 98 changed against 471 and 289 against 470. All 2,400 matched across platforms. Load recommendations now require all prescribed set positions for the logged exercise, including shorter Light plans. The five 20 kg cases gave one increase and four repeats on each platform.
 
 **Verification.** The full runs passed 1,374 website tests, 1,578 XCTest cases, 10 Swift Testing cases and 73 on-screen tests. The website production build and signed iPhone archive succeeded. The 21 browser scenarios exercised the real player with simulated speech. Real-device voice and live multi-user rooms were outside these runs.
+
+## 2026-12-21 — FITR MAX 1.0.1 (473) · Build 472 audit
+
+[Build 473 verification](BUILD-473-VERIFICATION.md) records the failing baselines, platform comparisons and remaining limits.
+
+Forgotten timers now distinguish other sports and follow Watch restarts. The run after squats earned 56.5 endurance and the restarted lift earned 51.7 Health. All 2,400 iPhone and web pairs agreed. The shared deload rule restored the 18 kg recommendation for completing two prescribed sets. Moving a 350 mL Watch drink off a 1.35 L day preserved the separate litre.
+
+Skip moved above the active artwork. Large-text sound glyphs fit their circles, and Reduce Motion keeps the circuit caption and accessibility value synchronized. The website covers stalled video and avoids dropping valid cached grants on millisecond clock differences. Repeated background refusals keep the newest issue for a known row. Existing 471 silent flags remain unchanged.
+
+The website passed 1,394 tests and iPhone passed 1,585 XCTest and 10 Swift Testing cases. The on-screen run passed 74 of 75 first time. The session briefing case passed on retries, including the original simulator. The cause remains open. At AX5 the fixed bar can obscure Skip until a vertical scroll.

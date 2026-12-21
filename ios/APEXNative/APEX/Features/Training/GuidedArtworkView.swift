@@ -287,7 +287,7 @@ struct GuidedArtworkView: View {
 
     func accessibilityValueText(reduceMotion: Bool) -> String {
         if let circuitItem = ExerciseCatalog.postureCircuit, artwork.stem == circuitItem.stem {
-            guard !reduceMotion, advancing || elapsed > 0 || inLeadIn, circuitItem.url != nil else { return "" }
+            guard advancing || elapsed > 0 || inLeadIn, circuitItem.url != nil else { return "" }
             let index = circuitItem.position(at: elapsed).index
             return "\(index + 1)/\(circuitItem.steps.count) · \(language.text(circuitItem.steps[index]))"
         }
@@ -301,12 +301,15 @@ struct GuidedArtworkView: View {
         return cue.map { language.text($0.label) } ?? ""
     }
 
-    var body: some View {
+    var body: some View { content(reduceMotion: reduceMotion) }
+
+    @ViewBuilder
+    func content(reduceMotion: Bool) -> some View {
         let circuitItem = ExerciseCatalog.postureCircuit.flatMap { item in
             artwork.stem == item.stem ? item : nil
         }
         let circuit = circuitItem.flatMap { item in
-            (advancing || elapsed > 0 || inLeadIn) && !reduceMotion ? item : nil
+            (advancing || elapsed > 0 || inLeadIn) ? item : nil
         }
         let step = circuit.map { item in
             let index = item.position(at: elapsed).index
@@ -321,10 +324,15 @@ struct GuidedArtworkView: View {
         Group {
             if let circuit, let url = circuit.url, let step {
                 VStack(spacing: 4) {
-                    GuidedVideo(url: url, seconds: circuit.position(at: elapsed).seconds, speed: advancing ? 1 : 0)
-                        .aspectRatio(4.0 / 3.0, contentMode: .fit)
-                        .frame(maxHeight: mediaMaxHeight)
-                        .clipShape(.rect(cornerRadius: 18))
+                    if reduceMotion {
+                        originalArtwork(cue)
+                            .frame(maxHeight: mediaMaxHeight)
+                    } else {
+                        GuidedVideo(url: url, seconds: circuit.position(at: elapsed).seconds, speed: advancing ? 1 : 0)
+                            .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                            .frame(maxHeight: mediaMaxHeight)
+                            .clipShape(.rect(cornerRadius: 18))
+                    }
                     Text(step)
                         .font(APEXFont.body(13, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)

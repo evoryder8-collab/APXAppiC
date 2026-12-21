@@ -264,7 +264,50 @@ test('the next access change maps server deadlines onto one local elapsed-time d
   )
 })
 
-test('the access cache is owner-scoped and independent from the app-data cache', () => {
+test('loading a grant survives a two-millisecond tick during cache validation', t => {
+  const storage = new MemoryStorage()
+  let tick = 100
+  t.mock.method(performance, 'now', () => tick += 2)
+  const access = resolveAccountAccess([envelope()], OWNER_ID, 'server', new Date(NOW).toISOString())
+  assert.equal(saveCachedAccountAccess(access, OWNER_ID, storage, NOW + 2), true)
+  assert.equal(loadCachedAccountAccess(OWNER_ID, storage, NOW + 4)?.status, 'resolved')
+  assert.equal(storage.values.size, 1)
+})
+
+test('saving a grant survives a two-millisecond tick during cache validation', t => {
+  const storage = new MemoryStorage()
+  let tick = 0
+  t.mock.method(performance, 'now', () => tick)
+  t.mock.method(Date, 'now', () => {
+    const now = NOW + tick
+    tick += 2
+    return now
+  })
+  const access = resolveAccountAccess([envelope()], OWNER_ID, 'server', new Date(NOW).toISOString())
+  assert.equal(saveCachedAccountAccess(access, OWNER_ID, storage), true)
+  assert.equal(storage.values.size, 1)
+})
+
+test('a one-millisecond difference between clock ticks cannot extend a saved grant', t => {
+  const storage = new MemoryStorage()
+  const stamp = new Date(NOW).toISOString()
+  const valid = resolveAccountAccess([envelope()], OWNER_ID, 'server', stamp, stamp, 100)
+  const expiring = resolveAccountAccess([envelope({ expires_at: new Date(NOW + 1).toISOString() })],
+    OWNER_ID, 'server', stamp, stamp, 100)
+  let elapsed = 101
+  t.mock.method(performance, 'now', () => elapsed)
+  assert.equal(saveCachedAccountAccess(valid, OWNER_ID, storage, NOW), true)
+  assert.equal(saveCachedAccountAccess(expiring, OWNER_ID, storage, NOW), false)
+  assert.equal(saveCachedAccountAccess(valid, OWNER_ID, storage, NOW + 1), true)
+  assert.equal(saveCachedAccountAccess(valid, OWNER_ID, storage, NOW), false)
+  elapsed = 102
+  const fresh = resolveAccountAccess([envelope()], OWNER_ID, 'server', stamp, stamp, 100)
+  assert.equal(saveCachedAccountAccess(fresh, OWNER_ID, storage, NOW), false)
+  assert.equal(storage.values.size, 0)
+})
+
+test('the access cache is owner-scoped and independent from the app-data cache', t => {
+  t.mock.method(performance, 'now', () => 100)
   const storage = new MemoryStorage()
   storage.setItem(`apex.cache.v2.${OWNER_ID}`, JSON.stringify({ profile: { user_id: OTHER_OWNER_ID } }))
   const resolved = resolveAccountAccess([envelope()], OWNER_ID, 'server', '2026-09-01T12:00:00Z')

@@ -460,6 +460,14 @@ final class HydrationDayTests: XCTestCase {
     }
 
     func testRefiledWatchDrinkClearsPreviousDayAndAcceptsNextDrink() async throws {
+        try await checkRefiledWatchDrink(extra: 0)
+    }
+
+    func testRefiledWatchDrinkPreservesWebsiteWaterOnPreviousDay() async throws {
+        try await checkRefiledWatchDrink(extra: 1)
+    }
+
+    private func checkRefiledWatchDrink(extra: Double) async throws {
         for (oldDay, stamp) in [("2026-12-15", "2026-12-16T02:00:00Z"), ("2026-12-17", "2026-12-16T19:00:00Z")] {
             for viaHealth in [true, false] {
                 let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -473,7 +481,7 @@ final class HydrationDayTests: XCTestCase {
                     iconToken: "drop.fill", source: .watch, healthKitSampleID: id, createdAt: stamp, updatedAt: stamp)
                 fixture.hydrationEvents = [event]
                 fixture.dailyLogs = [DailyLog(id: UUID(), userID: owner, date: oldDay, kcal: nil, proteinG: nil,
-                    fatG: nil, carbsG: nil, waterL: 0.35, estimatedTDEE: nil, computedPAL: nil, activityMode: "quick", weightKG: nil)]
+                    fatG: nil, carbsG: nil, waterL: extra + 0.35, estimatedTDEE: nil, computedPAL: nil, activityMode: "quick", weightKG: nil)]
                 session.data = fixture
                 session.debugConfigureSignedInOwner(owner, enableHealthImport: true)
                 let writes = WaterWrites()
@@ -496,18 +504,21 @@ final class HydrationDayTests: XCTestCase {
                         exerciseMinutes: nil, sleepDurationHours: nil, heartRateVariabilityMS: nil, workouts: [])
                     await session.applyHealthSnapshot(health, operation: operation)
                 }
+                let original = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: oldDay))
+                XCTAssertEqual(session.hydrationResolution(on: original).drinkML, 350)
                 for _ in 0..<2 {
                     if viaHealth { try await ingest(id, stamp, 0.35) }
                     else { await session.debugHandleWatchHydrationMutation(.upserting(event)) }
                 }
                 func liters(_ day: String) -> Double? { session.data.dailyLogs.first { $0.date == day }?.waterL }
                 let context = "from \(oldDay), Health \(viaHealth)"
-                XCTAssertEqual(liters(oldDay), 0, context)
+                XCTAssertEqual(liters(oldDay), extra, context)
                 XCTAssertEqual(liters("2026-12-16"), 0.35, context)
                 await session.debugDrainQueue(for: owner)
                 let sent = await writes.rows
-                XCTAssertTrue(sent.contains { $0.date == oldDay && $0.waterL == 0 }, context)
+                XCTAssertTrue(sent.contains { $0.date == oldDay && $0.waterL == extra }, context)
                 XCTAssertTrue(sent.contains { $0.date == "2026-12-16" && $0.waterL == 0.35 }, context)
+                if extra > 0 { continue }
                 let next = UUID()
                 try await ingest(next, oldDay + "T11:00:00Z", 0.25)
                 XCTAssertEqual(liters(oldDay), 0.25, context)

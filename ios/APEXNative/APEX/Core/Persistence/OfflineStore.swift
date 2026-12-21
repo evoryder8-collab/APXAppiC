@@ -963,12 +963,36 @@ actor OfflineStore {
         try removeOperation(operation.id, for: userID)
     }
 
+    private func backgroundRows(_ operation: OfflineOperation) -> Set<String> {
+        guard !operation.surfacesPermanentFailure, operation.parentKeys == nil else { return [] }
+        if operation.rpcFunction == "record_fitness_brain_shadow_observation",
+           let payload = operation.payload,
+           let parameters = try? JSONDecoder.apex.decode(FitnessBrainShadowRPCParameters.self, from: payload) {
+            return [parameters.outboxKey]
+        }
+        // Build 471 also marked some user actions silent. Only combine known background rows,
+        // never a whole-table replay barrier such as a batch with no single row ID.
+        guard ["health_metrics", "daily_logs", "settings", "rpg_snapshots", "hydration_events",
+               "hydration_preferences", "hydration_presets", "imported_activities", "activity_logs"]
+            .contains(operation.table) else { return [] }
+        return ReplayScope(operation).writes.filter { !$0.hasSuffix(":*") }
+    }
+
     /// Preserve diagnostics for a permanently rejected write without adding
     /// it to the retry queue that carries valid offline work.
     func recordFailure(_ operation: OfflineOperation, reason: String, for userID: UUID) throws {
         var failures = try failedOperations(for: userID)
-        failures.removeAll { $0.id == operation.id }
-        failures.append(FailedOfflineOperation(operation: operation, reason: reason))
+        let rows = backgroundRows(operation)
+        var latest = FailedOfflineOperation(operation: operation, reason: reason)
+        failures.removeAll { failure in
+            if failure.id == operation.id { return true }
+            guard !rows.isEmpty, failure.operation.kind == operation.kind,
+                  failure.operation.table == operation.table,
+                  !rows.isDisjoint(with: backgroundRows(failure.operation)) else { return false }
+            if latest.operation.precedes(failure.operation) { latest = failure }
+            return true
+        }
+        failures.append(latest)
         try saveFailures(failures, for: userID)
     }
 

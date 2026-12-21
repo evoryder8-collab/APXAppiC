@@ -32,19 +32,36 @@ function GuidedVideo({ clip, poster, running, rate, seconds, loopSeconds, fallba
   const [readyTick, setReadyTick] = useState(0)
   const [hasFrame, setHasFrame] = useState(false)
   const [synchronized, setSynchronized] = useState(false)
+  const [stalled, setStalled] = useState(false)
+  const playing = running && rate > 0
+  useEffect(() => {
+    const video = ref.current
+    if (!poster || !hasFrame || !video) return
+    // A normal loop seek finishes before the poster is needed.
+    if (playing && !synchronized) {
+      const timer = window.setTimeout(() => setStalled(true), 1250)
+      return () => window.clearTimeout(timer)
+    }
+    if (!stalled) return
+    // After a stall, currentTime can jump before the new frame reaches the screen.
+    if (playing && video.requestVideoFrameCallback) {
+      const frame = video.requestVideoFrameCallback(() => setStalled(false))
+      return () => video.cancelVideoFrameCallback(frame)
+    }
+    setStalled(false)
+  }, [playing, synchronized, stalled, hasFrame, poster])
   useEffect(() => {
     const video = ref.current
     if (!video) return
     if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) setHasFrame(true)
-    const play = running && rate > 0
-    if (!play) video.pause()
+    if (!playing) video.pause()
     if (seconds != null) {
       const buffered: Array<[number, number]> = []
       for (let i = 0; i < video.buffered.length; i++) buffered.push([video.buffered.start(i), video.buffered.end(i)])
       if (shouldSeekGuidedVideo({
         currentTime: video.currentTime,
         targetSeconds: seconds,
-        playing: play,
+        playing,
         readyState: video.readyState,
         seeking: video.seeking,
         buffered,
@@ -52,7 +69,7 @@ function GuidedVideo({ clip, poster, running, rate, seconds, loopSeconds, fallba
         video.currentTime = seconds
       }
     }
-    if (play) {
+    if (playing) {
       video.playbackRate = Math.min(4, Math.max(0.25, rate))
       if (video.paused) void video.play().catch(error => {
         if (error.name !== 'AbortError') setFailed(true)
@@ -65,10 +82,10 @@ function GuidedVideo({ clip, poster, running, rate, seconds, loopSeconds, fallba
       seeking: video.seeking,
       loopSeconds,
     }))
-  }, [running, seconds, rate, loopSeconds, readyTick])
+  }, [playing, seconds, rate, loopSeconds, readyTick])
   if (failed) return fallback
   const bump = () => setReadyTick(n => n + 1)
-  const showPoster = !hasFrame && Boolean(poster)
+  const showPoster = (!hasFrame || stalled) && Boolean(poster)
   return <>
     <div className="relative mx-auto mt-3 aspect-[4/3] h-[clamp(100px,23svh,240px)] max-w-full overflow-hidden rounded-2xl">
       <video ref={ref} muted playsInline loop disablePictureInPicture aria-label={name} src={clip} poster={poster}
@@ -84,7 +101,7 @@ function GuidedVideo({ clip, poster, running, rate, seconds, loopSeconds, fallba
         className={`h-full w-full object-cover ${showPoster ? 'opacity-0' : ''}`} />
       {showPoster && <img src={poster} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
     </div>
-    {synchronized ? caption : null}
+    {synchronized && !showPoster ? caption : null}
   </>
 }
 

@@ -93,6 +93,33 @@ test('guided player in local mode', async t => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.clock.pauseAt(new Date('2026-12-17T10:01:00Z'))
 
+  await t.test('a sustained stall covers the decoded frame until playback catches up', async () => {
+    await mount(circuit, 'sync')
+    const clip = page.locator('video')
+    const poster = page.locator('video + img')
+    const first = page.getByText('1/5 · Bird-Dog')
+    await first.waitFor()
+    await clip.evaluate(video => {
+      Object.defineProperty(video, 'readyState', { configurable: true, value: video.HAVE_CURRENT_DATA })
+      video.dispatchEvent(new Event('waiting'))
+    })
+    await run(1200)
+    assert.equal(await first.count(), 0)
+    assert.equal(await poster.count(), 0)
+    await run(200)
+    assert.equal(await poster.isVisible(), true)
+    assert.equal(await clip.evaluate(video => getComputedStyle(video).opacity), '0')
+    await run(4200)
+    assert.equal(await poster.isVisible(), true)
+    await clip.evaluate(video => {
+      Reflect.deleteProperty(video, 'readyState')
+      video.dispatchEvent(new Event('canplay'))
+    })
+    await page.getByText('2/5 · Wall Slide').waitFor({ timeout: 3000 })
+    assert.equal(await poster.count(), 0)
+    assert.equal(await clip.evaluate(video => getComputedStyle(video).opacity), '1')
+  })
+
   for (const outcome of ['end', 'error'] as const) {
     await t.test('late first ' + outcome + ' cannot freeze a silent second set', async () => {
       await mount()

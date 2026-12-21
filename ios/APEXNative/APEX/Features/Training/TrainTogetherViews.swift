@@ -550,6 +550,7 @@ struct TrainTogetherLobby: View {
 /// The room's people count and sound switches in the player's header. Whoever
 /// controls the room switches them for everyone; anyone else mutes their phone.
 struct TrainTogetherHeaderButtons: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var language = LanguageState.shared
     let room: TrainTogetherRoom
     @Binding var muted: Bool
@@ -580,6 +581,7 @@ struct TrainTogetherHeaderButtons: View {
     private func circle(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
+                .padding(dynamicTypeSize.isAccessibilitySize ? 12 : 0)
                 .frame(minWidth: 35, minHeight: 35)
                 .background(.white.opacity(0.7), in: Circle())
         }

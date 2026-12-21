@@ -258,7 +258,7 @@ export function unsharedRecordingParts(recordings: readonly ImportedActivity[]):
 
 export function recordingCoverage(recordings: readonly ImportedActivity[], clock: ReturnType<typeof ownTime>, excludeTime = true,
   performed?: ReadonlySet<TrainingType>) {
-  type Span = { id: string, start: number, end: number }
+  type Span = { id: string, start: number, end: number, mode: TrainingType | null }
   const groups = new Map<string, Span[]>()
   const byMode = new Map<string, { mode: TrainingType | null, spans: Span[] }>()
   for (const recording of recordings) {
@@ -266,10 +266,10 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
     const end = validTime(recording.ended_at)
     const workout = recording.apex_workout_session_id
     if (!workout || start == null || end == null || end <= start) continue
-    const span = { id: recording.id, start, end }
+    const mode = clock ? recordingMode(recording) : null
+    const span = { id: recording.id, start, end, mode }
     groups.set(workout, [...(groups.get(workout) ?? []), span])
     if (clock && excludeTime) {
-      const mode = recordingMode(recording)
       const key = workout + ':' + mode
       const bucket = byMode.get(key) ?? { mode, spans: [] as Span[] }
       bucket.spans.push(span)
@@ -293,13 +293,27 @@ export function recordingCoverage(recordings: readonly ImportedActivity[], clock
       coveredUntil = Math.max(coveredUntil, recording.end)
     }
     if (clock && !excludeTime) {
-      // Only the nearest start can replace a forgotten timer, across all sports.
-      let candidate: Span | undefined
+      let first: Span | undefined
       for (const row of group) {
-        if (row.start >= clock.end || row.end <= clock.start) continue
-        if (!candidate || Math.abs(row.start - clock.start) < Math.abs(candidate.start - clock.start)) candidate = row
+        const offset = Math.abs(row.start - clock.start)
+        if (row.start >= clock.end || row.end <= clock.start || offset > allowance) continue
+        if (performed?.size && row.mode && !performed.has(row.mode) && offset >= 60_000) continue
+        if (!first || offset < Math.abs(first.start - clock.start)) first = row
       }
-      if (candidate && Math.abs(candidate.start - clock.start) <= allowance) mirrors.add(candidate.id)
+      if (!first) continue
+      // Sorted starts let us find the whole cluster, even when the nearest piece was a restart.
+      const pieces = new Set<string>()
+      let end = -Infinity
+      for (const row of group) {
+        if (row.mode !== first.mode && !(row.mode && performed?.has(row.mode))) continue
+        if (row.start - end > allowance) {
+          if (pieces.has(first.id)) break
+          pieces.clear()
+        }
+        pieces.add(row.id)
+        end = Math.max(end, row.end)
+      }
+      for (const id of pieces) mirrors.add(id)
     }
   }
   if (clock) for (const { mode, spans: group } of byMode.values()) {

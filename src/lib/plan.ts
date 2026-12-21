@@ -166,6 +166,10 @@ export function layoffActive(data: AppData, date: string): boolean {
   return gap >= 21
 }
 
+export function deloadSets(sets: number, scheduled: boolean): number {
+  return scheduled ? Math.min(2, sets) : Math.max(1, sets - 1)
+}
+
 export function planForDate(
   data: AppData,
   slug: ProgramSlug,
@@ -400,7 +404,7 @@ export function planForDate(
     let sets = e.planned_sets
     if (taperFactor < 1) sets = Math.max(1, Math.round(sets * taperFactor))
     if ((isDeload || layoffDeload) && !isRecoveryMicro && e.rep_unit !== 'check') {
-      sets = scheduledDeload ? Math.min(2, sets) : Math.max(1, sets - 1)
+      sets = deloadSets(sets, scheduledDeload)
     }
     return { ...e, planned_sets: sets }
   })

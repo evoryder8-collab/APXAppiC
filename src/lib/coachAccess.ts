@@ -281,7 +281,8 @@ function estimatedServerTime(
     const monotonicDelta = Math.floor(monotonicNow - access.monotonic_anchor_ms)
     if (monotonicDelta < 0) return null
     const monotonicElapsed = access.elapsed_anchor_ms + monotonicDelta
-    if (!Number.isFinite(monotonicElapsed) || wallElapsed < monotonicElapsed) return null
+    // Whole-millisecond browser clocks can tick out of phase. Expiry still uses the later one.
+    if (!Number.isFinite(monotonicElapsed) || wallElapsed + 1 < monotonicElapsed) return null
     elapsed = Math.max(wallElapsed, monotonicElapsed)
   }
   if (now > clockObservedAt) access.clock_observed_at = new Date(now).toISOString()
@@ -475,13 +476,15 @@ export function saveCachedAccountAccess(
   access: AccountAccessResolution | null,
   expectedUserID: string,
   storage?: AccountAccessStorage,
-  now = Date.now(),
+  now?: number,
 ): boolean {
+  // Sample elapsed time first so validation cannot run ahead of the wall clock.
+  const monotonicNow = currentMonotonicTime()
   if (
     access?.status !== 'resolved'
     || access.owner_user_id !== expectedUserID
     || access.envelope.user_id !== expectedUserID
-    || !accountAccessHasAppAccess(access, now)
+    || !accountAccessHasAppAccess(access, now ?? Date.now(), monotonicNow)
   ) {
     clearCachedAccountAccess(expectedUserID, storage)
     return false
@@ -526,13 +529,14 @@ export function loadCachedAccountAccess(
       clearCachedAccountAccess(expectedUserID, target)
       return null
     }
+    const monotonicNow = currentMonotonicTime()
     const access = resolveAccountAccess(
       [record.envelope],
       expectedUserID,
       'cache',
       record.cached_at,
       record.clock_observed_at,
-      currentMonotonicTime(),
+      monotonicNow,
       clientBuild,
     )
     if (access) access.elapsed_anchor_ms = now - Date.parse(record.cached_at)
@@ -541,7 +545,7 @@ export function loadCachedAccountAccess(
       return null
     }
     if (access.envelope.update_required) return access
-    if (!accountAccessHasAppAccess(access, now)) {
+    if (!accountAccessHasAppAccess(access, now, monotonicNow)) {
       clearCachedAccountAccess(expectedUserID, target)
       return null
     }

@@ -101,10 +101,93 @@ final class SyncRepairTests: XCTestCase {
         }
     }
 
+    func testRepeatedRefusedHealthAndWatchPassesKeepOneIssuePerRow() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let owner = UUID(), data = APEXDebugFixture.dashboard(userID: owner)
+        let settings = try XCTUnwrap(data.settings)
+        let avatar = try XCTUnwrap(data.snapshots.last)
+        var daily = try XCTUnwrap(data.dailyLogs.first)
+        let shadow = FitnessBrainShadowRPCParameters(observation: FitnessBrainShadowValidator.runtimeObservation(
+            ownerID: owner, observedOn: daily.date, platform: .ios, profileKind: .standard, birthdate: nil,
+            sex: nil, legacySnapshots: data.snapshots, evidence: []))
+        let rpc = "record_fitness_brain_shadow_observation"
+        // The three background passes each add two distinct drinks but update the same five other rows.
+        for pass in 1...3 {
+            let metric = HealthMetric(id: UUID(), userID: owner, date: daily.date, weightKG: 75 + Double(pass),
+                                      vo2Max: nil, restingHeartRate: 54)
+            var writes: [OfflineOperation] = [
+                try .upsert(metric, table: "health_metrics", onConflict: "user_id,date", surfacePermanentFailure: false)
+            ]
+            for source in ["healthkit", "watch"] {
+                let drink = ["id": UUID().uuidString, "user_id": owner.uuidString, "client_idempotency_key": "\(source):\(UUID())"]
+                writes.append(try .upsert(drink, table: "hydration_events", onConflict: "user_id,client_idempotency_key",
+                                          surfacePermanentFailure: false))
+                daily.waterL = 0.5 * Double(pass) - (source == "watch" ? 0 : 0.2)
+                writes.append(try .upsert(DailyLogWrite(daily, fields: .water), table: "daily_logs",
+                                          onConflict: "user_id,date", surfacePermanentFailure: false))
+            }
+            for _ in 0..<4 {
+                writes.append(try .upsert(settings, table: "settings", onConflict: "user_id", surfacePermanentFailure: false))
+            }
+            for _ in 0..<3 { writes.append(try .rpc(rpc, params: shadow, surfacePermanentFailure: false)) }
+            for _ in 0..<(pass == 1 ? 2 : 1) {
+                writes.append(try .upsert(avatar, table: "rpg_snapshots", onConflict: nil, surfacePermanentFailure: false))
+            }
+            for write in writes { try await store.enqueue(write, for: owner) }
+            let queued = try await store.pendingOperations(for: owner)
+            let report = await OfflineQueueDrainer.drain(queued, replay: { _ in
+                throw PostgrestError(code: "23514", message: "check constraint")
+            }, remove: { _ in XCTFail() }, quarantine: { try await store.quarantine($0, reason: $1, for: owner) },
+               refreshAuthentication: {}, classify: SyncFailurePolicy.classify)
+            XCTAssertEqual(report.quarantined, writes.count)
+            let refused = try await store.failedOperations(for: owner).map(\.operation)
+            XCTAssertEqual(refused.count, 5 + 2 * pass, "Pass \(pass)")
+            XCTAssertEqual(refused.filter { $0.table == "hydration_events" }.count, pass * 2)
+            for name in ["health_metrics", "daily_logs", "settings", "rpg_snapshots", rpc] {
+                let latest = try XCTUnwrap(writes.last { ($0.rpcFunction ?? $0.table) == name })
+                XCTAssertEqual(refused.filter { ($0.rpcFunction ?? $0.table) == name }.map(\.id), [latest.id], name)
+            }
+        }
+    }
+
+    func testRejectedBackgroundRowsPreserveUserEditsDistinctDaysAndAccounts() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        let owner = UUID(), other = UUID()
+        func write(_ user: UUID, day: String = "2026-12-01", background: Bool = true) throws -> OfflineOperation {
+            let metric = HealthMetric(id: UUID(), userID: user, date: day, weightKG: 75, vo2Max: nil, restingHeartRate: nil)
+            return try .upsert(metric, table: "health_metrics", onConflict: "user_id,date", surfacePermanentFailure: !background)
+        }
+        let first = try write(owner), latest = try write(owner), anotherDay = try write(owner, day: "2026-12-02")
+        let userEdits = try [write(owner, background: false), write(owner, background: false)]
+        let separate = try write(other)
+        try await store.recordFailure(separate, reason: "refused", for: other)
+        try await store.enqueue(first, for: owner)
+        let pending = try await store.pendingOperations(for: owner)
+        let olderRetry = try XCTUnwrap(pending.first)
+        for operation in userEdits + [first, anotherDay, latest, olderRetry] {
+            try await store.recordFailure(operation, reason: "refused", for: owner)
+        }
+        let ids = try await store.failedOperations(for: owner).map(\.id)
+        let otherIDs = try await store.failedOperations(for: other).map(\.id)
+        XCTAssertEqual(Set(ids), Set(userEdits.map(\.id) + [latest.id, anotherDay.id]))
+        XCTAssertEqual(otherIDs, [separate.id])
+    }
+
     func testOrbitRefusalSelectsOnlyNamedParent() throws {
         for (child, column, parent, otherColumn, otherTable, constraint) in [
             ("orbit_campaign_sessions", "completion_run_id", "orbit_runs", "campaign_id", "orbit_campaigns", "orbit_session_completion_run_fk"),
-            ("orbit_runs", "campaign_session_id", "orbit_campaign_sessions", "shoe_id", "orbit_shoes", "orbit_run_session_owner_fk")
+            ("orbit_runs", "campaign_session_id", "orbit_campaign_sessions", "shoe_id", "orbit_shoes", "orbit_run_session_owner_fk"),
+            ("orbit_campaign_sessions", "completion_run_id", "orbit_runs", "campaign_id", "orbit_campaigns", "orbit_session_run_owner_fk"),
+            ("orbit_campaign_sessions", "campaign_id", "orbit_campaigns", "completion_run_id", "orbit_runs", "orbit_session_campaign_owner_fk"),
+            ("orbit_runs", "route_id", "orbit_routes", "shoe_id", "orbit_shoes", "orbit_run_route_owner_fk"),
+            ("orbit_runs", "shoe_id", "orbit_shoes", "route_id", "orbit_routes", "orbit_run_shoe_owner_fk"),
+            ("orbit_segments", "route_id", "orbit_routes", "shoe_id", "orbit_shoes", "orbit_segment_route_owner_fk"),
+            ("orbit_campaigns", "induction_id", "orbit_inductions", "route_id", "orbit_routes", "orbit_campaign_induction_owner_fk"),
+            ("orbit_posters", "run_id", "orbit_runs", "route_id", "orbit_routes", "orbit_poster_run_owner_fk")
         ] {
             let id = UUID(), unrelated = UUID()
             let target = try OfflineOperation.upsert(["id": id], table: parent, onConflict: nil)

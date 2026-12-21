@@ -2522,6 +2522,7 @@ struct WorkoutPlayerView: View {
                         updateSettings { $0.voiceOn.toggle() }
                     } label: {
                         Image(systemName: voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                            .padding(accessible ? 12 : 0)
                             .frame(minWidth: 35, minHeight: 35)
                             .background(.white.opacity(0.7), in: Circle())
                     }
@@ -2531,6 +2532,7 @@ struct WorkoutPlayerView: View {
                         updateSettings { $0.ticksOn.toggle() }
                     } label: {
                         Image(systemName: ticksOn ? "metronome.fill" : "metronome")
+                            .padding(accessible ? 12 : 0)
                             .frame(minWidth: 35, minHeight: 35)
                             .background(.white.opacity(0.7), in: Circle())
                     }
@@ -2765,15 +2767,29 @@ struct WorkoutPlayerView: View {
 
     private var activeSetCard: some View {
         let compact = dynamicTypeSize.isAccessibilitySize
+        let setHeader = compact ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout())
         return GlassCard(radius: 34, padding: compact ? 16 : 22) {
             VStack(spacing: compact ? 10 : 17) {
                 if let current {
-                    if let counter = setCounterLine(current) {
-                        Text(counter)
-                            .font(APEXFont.mono(12))
-                            .tracking(2)
+                    setHeader {
+                        if let counter = setCounterLine(current) {
+                            Text(counter)
+                                .font(APEXFont.mono(12))
+                                .tracking(2)
+                                .foregroundStyle(APEXColor.secondaryInk)
+                        }
+                        if !compact { Spacer() }
+                        /* "Skip set" is wrong on a stretch flow you hold once
+                           and on a carry you walk once. The movement says what
+                           its unit of work is called. */
+                        Button(language.format("Skip %@", skipNoun(current))) {
+                            if room != nil { skipMyRoomSet() } else { endCurrentSet(skipped: true) }
+                        }
+                            .buttonStyle(.plain)
                             .foregroundStyle(APEXColor.secondaryInk)
+                            .accessibilityIdentifier("workout-skip-active-set")
                     }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                     Text(language.text(current.name))
                         .font(APEXFont.display(32))
                         .multilineTextAlignment(.center)
@@ -2866,22 +2882,11 @@ struct WorkoutPlayerView: View {
                         }
                     }
 
-                    HStack {
-                        if let line = tempoLine(current) {
-                            Text(line)
-                                .font(APEXFont.body(10, weight: .medium))
-                                .foregroundStyle(APEXColor.secondaryInk)
-                        }
-                        Spacer()
-                        /* "Skip set" is wrong on a stretch flow you hold once
-                           and on a carry you walk once. The movement says what
-                           its unit of work is called. */
-                        Button(language.format("Skip %@", skipNoun(current))) {
-                            if room != nil { skipMyRoomSet() } else { endCurrentSet(skipped: true) }
-                        }
-                            .buttonStyle(.plain)
+                    if let line = tempoLine(current) {
+                        Text(line)
+                            .font(APEXFont.body(10, weight: .medium))
                             .foregroundStyle(APEXColor.secondaryInk)
-                            .accessibilityIdentifier("workout-skip-active-set")
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }

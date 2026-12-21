@@ -230,7 +230,12 @@ enum ProgressionEngine {
                 $0.userID == log.userID && $0.programDayID == session.programDayID &&
                 $0.isLite == session.isLite && movementKey($0.name) == targetMovement
             }
-            return max(1, row?.sets ?? exercise.sets)
+            let prescription = row ?? exercise
+            let sets = max(1, prescription.sets)
+            guard session.isDeload, prescription.repUnit != "check" else { return sets }
+            // Sessions record the deload flag but not which reduction was prescribed.
+            return min(TrainingPlanEngine.deloadSets(sets, scheduled: true),
+                       TrainingPlanEngine.deloadSets(sets, scheduled: false))
         }
         for log in data.workoutLogs {
             guard (StrengthProgress.oneDumbbellBase(log.exerciseName) == nil) ==

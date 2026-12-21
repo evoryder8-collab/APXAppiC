@@ -85,6 +85,26 @@ final class ProgressionEngineTests: XCTestCase {
         return data
     }
 
+    func testDeloadUsesReducedSetCountOnlyForEligibleRows() {
+        func next(_ planned: Int, _ count: Int, deload: Bool = true, unit: String = "reps") -> Double? {
+            var move = exercise(increment: 2)
+            move.sets = planned
+            move.repUnit = unit
+            move.name = "Goblet Squat"
+            var history = data(move, sets: Array(repeating: ("2026-12-15", 16, 12, 3), count: count))
+            history.exercises = [move]
+            history.workoutSessions[0].isDeload = deload
+            return ProgressionEngine.recommend(history, exercise: move).weight
+        }
+        XCTAssertEqual(next(3, 3, deload: false), 18)
+        XCTAssertEqual(next(3, 2, deload: false), 16)
+        XCTAssertEqual(next(3, 2), 18)
+        XCTAssertEqual(next(4, 2), 18)
+        XCTAssertEqual(next(4, 1), 16)
+        XCTAssertEqual(next(2, 1), 18)
+        XCTAssertEqual(next(3, 2, unit: "check"), 16)
+    }
+
     func testIncrementRequiresEveryPrescribedSetInItsOwnSession() {
         let move = exercise()
         for (name, reps, expected) in [

@@ -1071,6 +1071,17 @@ final class AppSession {
                 data.exercises[0].repUnit = "seconds"
                 data.exercises[0].restSeconds = 120
             }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-flying"), !data.exercises.isEmpty {
+                data.exercises[0].name = "Flying Lunge"
+                data.exercises[0].movementID = "flying_lunge"
+                data.exercises[0].perSide = true
+                data.exercises[0].sets = 2
+            }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-cat-cow"), !data.exercises.isEmpty {
+                data.exercises[0].name = "Cat-Cow"
+                data.exercises[0].movementID = "cat_cow"
+                data.exercises[0].sets = ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-hold") ? 2 : 1
+            }
             if ProcessInfo.processInfo.arguments.contains("-apex-ui-test-bespoke-v85") {
                 let owner = UUID(uuidString: "9a0fffbc-bb02-40ac-834a-d4e339b32574")!
                 data = APEXDebugFixture.dashboard(userID: owner)
@@ -4113,21 +4124,23 @@ final class AppSession {
         ownerID: UUID,
         on date: Date,
         persistStagedReduction: Bool = false,
+        movedAwayML: Int = 0,
         surfacePermanentFailure: Bool = true,
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
         guard ownerID == operation.ownerID else { throw CancellationError() }
         let day = date.apexDateKey
-        // The mirror follows the ledger alone. Falling back to its own old value would keep a removed drink.
         let resolved = HydrationLedger.resolve(
             ownerID: ownerID,
             date: day,
             events: data.hydrationEvents ?? [],
             legacyDrinkLiters: 0
         )
-        let liters = Double(resolved.drinkML) / 1_000
         let existing = data.dailyLogs.first { $0.userID == ownerID && $0.date == day }
+        // Only a refile can leave a website-only balance on the previous day.
+        let remainingML = movedAwayML > 0 ? ((existing?.waterL ?? 0) * 1_000).rounded() - Double(movedAwayML) : 0
+        let liters = max(Double(resolved.drinkML), remainingML) / 1_000
         guard persistStagedReduction || abs((existing?.waterL ?? 0) - liters) > 0.000_5 || existing == nil else { return }
         var row = existing ?? DailyLog(
             id: APEXStableID.scopedUUID(namespace: "daily-log", date: day, userID: ownerID),
@@ -4414,6 +4427,7 @@ final class AppSession {
             guard accountOperationIsCurrent(operation) else { return }
         }
 
+        var movedAwayML: [String: Int] = [:]
         for sample in imported {
             let source: HydrationSource = sample.source == .apexWatch ? .watch : .healthKitExternal
             let key = "healthkit:\(sample.id.uuidString.lowercased())"
@@ -4449,7 +4463,10 @@ final class AppSession {
             )
             // A legacy Watch drink may move across midnight. Clear its old mirror before
             // the next import can turn the leftover water into a separate legacy drink.
-            if let previous = existing?.localDate { days.insert(previous) }
+            if let existing, existing.localDate != sampleDay {
+                days.insert(existing.localDate)
+                movedAwayML[existing.localDate, default: 0] += existing.amountML
+            }
             upsertHydrationEventLocally(event)
             await persistUpsert(
                 event,
@@ -4467,6 +4484,7 @@ final class AppSession {
                 try await mirrorHydrationAggregate(
                     ownerID: ownerID,
                     on: date,
+                    movedAwayML: movedAwayML[day] ?? 0,
                     surfacePermanentFailure: false,
                     operation: operation
                 )
@@ -4892,6 +4910,7 @@ final class AppSession {
                     try await mirrorHydrationAggregate(
                         ownerID: ownerID,
                         on: date,
+                        movedAwayML: day == event.localDate ? 0 : (existing?.amountML ?? 0),
                         surfacePermanentFailure: false,
                         operation: operation
                     )
