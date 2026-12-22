@@ -343,7 +343,7 @@ describe('the website for a stranger', () => {
     const returning = newAccount(SECOND)
     const own = { ...returning.rows.program_days[0], id: '00000000-0000-4000-8000-0000000000b1', title: 'My own day', is_active: true }
     returning.rows.program_days.push(own)
-    const backend = new Backend({ [first]: newAccount(FIRST), [second]: returning })
+    const backend = new Backend({ [first]: newAccount(FIRST, { addons: { newbie_mode: false } }), [second]: returning })
     const plan = (id: string) => (backend.rows('settings').find(row => row.user_id === id)!.addons as Record<string, unknown>)
     const answers: string[] = []
     let accept = true
@@ -360,10 +360,13 @@ describe('the website for a stranger', () => {
     const starter = page.getByRole('button', { name: /newbie/ })
     assert.equal(await page.getByRole('button', restore).count(), 0)
     // Trying the starter switch must not take the only plan away.
+    assert.equal(await starter.getAttribute('aria-pressed'), 'false')
     await starter.click()
     await waitFor(() => plan(FIRST).newbie_mode === true)
+    assert.equal(await starter.getAttribute('aria-pressed'), 'true')
     await starter.click()
     await waitFor(() => plan(FIRST).newbie_mode === false)
+    assert.equal(answers.length, 1)
     assert.ok(plan(FIRST).training_induction)
     await page.context().close()
 
