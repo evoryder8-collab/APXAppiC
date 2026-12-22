@@ -10,6 +10,7 @@ import {
   externalWorkoutHidePlan,
   finishedWorkoutHistoryForDate,
 } from '../../lib/completedWorkoutHistory'
+import { dayLabel } from '../../lib/dayLabel'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { timeZoneFromSettings } from '../../lib/mealTiming'
 import type { Accent } from '../../lib/theme'
@@ -261,7 +262,7 @@ export function CompletedWorkoutHistoryCards({
                 <span className="min-w-0 flex-1">
                   <span className="block font-mono text-[8px] font-black tracking-[.14em] text-emerald-800 uppercase">{t(isQuickLog ? 'Quick Log complete' : 'Tracked workout complete')}</span>
                   <span className="mt-1 block break-words font-display text-base font-black leading-tight text-ink">{t(title)}</span>
-                  <span className="mt-1 block font-mono text-[9px] font-bold text-ink-faint">{[session.date, time, `${summary.sets} ${t('working sets')}`, `${movements} ${t(movements === 1 ? 'movement' : 'movements')}`, linkedWearable ? t('Wearable linked') : null].filter(Boolean).join(' · ')}</span>
+                  <span className="mt-1 block font-mono text-[9px] font-bold text-ink-faint">{[dayLabel(session.date, language), time, t(`${summary.sets} ${summary.sets === 1 ? 'working set' : 'working sets'}`), t(`${movements} ${movements === 1 ? 'movement' : 'movements'}`), linkedWearable ? t('Wearable linked') : null].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span aria-hidden className={`mt-1 text-lg font-black text-emerald-800 transition ${open ? 'rotate-180' : ''}`}>⌄</span>
               </button>

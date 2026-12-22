@@ -113,7 +113,7 @@ export function QuickWorkoutLauncher({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-black text-ink">{presetTitle(preset, language, t('Workout'))}</span>
                   <span className="mt-0.5 block truncate text-[9px] font-semibold text-ink-faint">
-                    {preset.exercises.length} {t('exercises')} · {index === 0
+                    {t(`${preset.exercises.length} ${preset.exercises.length === 1 ? 'exercise' : 'exercises'}`)} · {index === 0
                       ? t('Best match today')
                       : preset.reason === 'sequence'
                         ? t('Follows your last workout')

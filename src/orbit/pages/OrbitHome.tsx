@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { addDays, differenceInCalendarDays, format, parseISO, subDays } from 'date-fns'
 import { motion } from 'framer-motion'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
+import { readableError } from '../../lib/i18n.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { todayIso } from '../../lib/plan.ts'
 import { useStore } from '../../store/AppStore.tsx'
@@ -96,7 +97,7 @@ export function OrbitHome() {
             <div className="relative p-5 pb-4 sm:p-7 sm:pb-5">
               <div className="flex items-center justify-between gap-3">
                 <OrbitPill tone={todaySession ? 'amber' : 'ice'}>{t(missionLabel(effectiveMission)).toUpperCase()}</OrbitPill>
-                <span className="font-mono text-[9px] font-bold tracking-wide text-slate-400">{format(new Date(), 'EEE · d MMM').toUpperCase()}</span>
+                <span className="font-mono text-[9px] font-bold tracking-wide text-slate-400 uppercase">{format(new Date(), 'EEE · d MMM')}</span>
               </div>
               <div className="mt-4 flex items-end justify-between gap-4">
                 <div className="min-w-0">
@@ -124,7 +125,7 @@ export function OrbitHome() {
             <div className="relative p-4 sm:p-5">
               <details className="mb-4 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
                 <summary className="cursor-pointer text-xs font-bold text-sky-200">{t('Why this run?')}</summary>
-                <p className="mt-2 text-xs leading-relaxed text-slate-300">{t(todaySession?.adapted.why ?? recommendation.reason)}{todayEvent ? ` ${t('Calendar context')}: ${todayEvent.name} ${t('is scheduled today')}.` : ''}{comparable ? ` ${t('Last comparable run')}: ${comparable.local_date} · ${formatDistance(comparable.metrics.distance_m)}.` : ''}</p>
+                <p className="mt-2 text-xs leading-relaxed text-slate-300">{t(todaySession?.adapted.why ?? recommendation.reason)}{todayEvent ? ` ${t('Calendar context')}: ${todayEvent.name} ${t('is scheduled today')}.` : ''}{comparable ? ` ${t('Last comparable run')}: ${t(comparable.local_date)} · ${t(formatDistance(comparable.metrics.distance_m))}.` : ''}</p>
               </details>
               <GradientButton accent={ACCENTS.ice} onClick={start} className="min-h-16 w-full text-base" breathe>{state.active_run ? t('CONTINUE RUN') : t('START RUN')}</GradientButton>
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -144,19 +145,19 @@ export function OrbitHome() {
 
         <details className="glass group rounded-[26px] border border-white/80 p-4">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3"><div><p className="font-display text-base font-bold text-ink">{t('Today’s context')}</p><p className="mt-0.5 text-xs text-ink-soft">{t('Calendar, strength and nutrition signals')}</p></div><span className="grid h-9 w-9 place-items-center rounded-full bg-white/70 text-lg text-ink transition group-open:rotate-45">+</span></summary>
-          <div className="mt-4 grid gap-3 border-t border-slate-200/70 pt-4 text-xs text-ink-soft sm:grid-cols-3"><p><strong className="text-ink">{t('Calendar:')}</strong> {todayEvent ? `${todayEvent.name} · ${todayEvent.type.replaceAll('_', ' ')}` : t('No demanding event recorded')}</p><p><strong className="text-ink">{t('Strength')}:</strong> {t(lowerDates.has(today) ? 'Lower-body work is scheduled' : 'No lower-body session recorded today')}</p><p><strong className="text-ink">{t('Nutrition:')}</strong> {t(todayNutrition?.kcal == null ? 'No intake logged yet' : `${todayNutrition.kcal} kcal logged so far`)}</p></div>
+          <div className="mt-4 grid gap-3 border-t border-slate-200/70 pt-4 text-xs text-ink-soft sm:grid-cols-3"><p><strong className="text-ink">{t('Calendar:')}</strong> {todayEvent ? `${todayEvent.name} · ${t(todayEvent.type.replaceAll('_', ' '))}` : t('No demanding event recorded')}</p><p><strong className="text-ink">{t('Strength')}:</strong> {t(lowerDates.has(today) ? 'Lower-body work is scheduled' : 'No lower-body session recorded today')}</p><p><strong className="text-ink">{t('Nutrition:')}</strong> {t(todayNutrition?.kcal == null ? 'No intake logged yet' : `${todayNutrition.kcal} kcal logged so far`)}</p></div>
         </details>
 
         {currentCampaign && (
           <GlassCard accent={ACCENTS.violet} className="p-5">
-            <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="font-mono text-[9px] font-bold tracking-widest text-violet uppercase">{t('Marathon Campaign')}</p><h3 className="mt-1 truncate font-display text-lg font-bold text-ink">{t(campaignFamilyLabel(currentCampaign.family))}</h3><p className="mt-1 text-xs font-medium text-ink-soft">{t(campaignPhaseLabel(currentCampaign.phase))} · {currentCampaign.race_name}{raceDaysRemaining != null ? ` · ${raceDaysRemaining} ${t('days remaining')}` : ''}</p></div><GhostButton onClick={() => navigate('/orbit/campaign')}>{t('Open')}</GhostButton></div>
+            <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="font-mono text-[9px] font-bold tracking-widest text-violet uppercase">{t('Marathon Campaign')}</p><h3 className="mt-1 truncate font-display text-lg font-bold text-ink">{t(campaignFamilyLabel(currentCampaign.family))}</h3><p className="mt-1 text-xs font-medium text-ink-soft">{t(campaignPhaseLabel(currentCampaign.phase))} · {currentCampaign.race_name}{raceDaysRemaining != null ? ` · ${t(`${raceDaysRemaining} ${raceDaysRemaining === 1 ? 'day' : 'days'} remaining`)}` : ''}</p></div><GhostButton onClick={() => navigate('/orbit/campaign')}>{t('Open')}</GhostButton></div>
           </GlassCard>
         )}
 
         <GlassCard className="p-5">
           <div className="flex items-center justify-between"><div><h3 className="font-display text-lg font-bold text-ink">{t('Recent performance')}</h3><p className="mt-0.5 text-xs text-ink-soft">{t('Your private running history')}</p></div>{recentRuns.length > 0 && <button onClick={() => navigate('/orbit/library?view=runs')} className="min-h-10 px-2 text-[10px] font-bold text-sky-700">{t('VIEW ALL')}</button>}</div>
           {recentRuns.length === 0 ? <div className="py-5 text-center"><p className="font-bold text-ink">{t('No run history yet')}</p><p className="mx-auto mt-1 max-w-sm text-xs text-ink-soft">{t('Your first completed run will become a private performance baseline.')}</p></div> : (
-            <div className="mt-3 space-y-2">{recentRuns.map((run) => <button key={run.id} onClick={() => navigate(`/orbit/debrief/${run.id}`)} className="flex w-full items-center justify-between rounded-2xl border border-white/80 bg-white/55 px-3.5 py-3 text-left"><div><p className="text-sm font-bold text-ink">{t(missionLabel(run.mission))}</p><p className="text-[11px] text-ink-soft">{run.local_date} · {formatDuration(run.metrics.moving_s)}</p></div><span className="font-mono text-sm font-bold text-sky-700">{formatDistance(run.metrics.distance_m)}</span></button>)}</div>
+            <div className="mt-3 space-y-2">{recentRuns.map((run) => <button key={run.id} onClick={() => navigate(`/orbit/debrief/${run.id}`)} className="flex w-full items-center justify-between rounded-2xl border border-white/80 bg-white/55 px-3.5 py-3 text-left"><div><p className="text-sm font-bold text-ink">{t(missionLabel(run.mission))}</p><p className="text-[11px] text-ink-soft">{t(run.local_date)} · {formatDuration(run.metrics.moving_s)}</p></div><span className="font-mono text-sm font-bold text-sky-700">{formatDistance(run.metrics.distance_m)}</span></button>)}</div>
           )}
         </GlassCard>
 
@@ -172,7 +173,10 @@ export function OrbitHome() {
           </div>
           <div className="mt-3 rounded-2xl bg-slate-50/70 p-3"><p className="text-xs font-bold text-ink">{t('Private by design')}</p><p className="mt-1 text-[11px] leading-relaxed text-ink-soft">{t('Routes, tracks, readiness answers and campaign notes remain user-scoped. There is no public feed, leaderboard or follower graph.')}</p><div className="mt-3 flex flex-wrap gap-2"><GhostButton onClick={exportPrivateData}>{t('Export Orbit data')}</GhostButton><GhostButton onClick={() => {
             if (!window.confirm(t('Permanently delete all Orbit routes, runs, campaign answers and shoe records for this profile?'))) return
-            void deleteAllPrivateData().then(() => toast(t('Orbit data deleted'), 'ok'))
+            void deleteAllPrivateData().then(
+              () => toast(t('Orbit data deleted'), 'ok'),
+              (error: unknown) => toast(t(readableError(error, 'Orbit data could not be deleted. Try again.')), 'error'),
+            )
           }}>{t('Delete Orbit data')}</GhostButton></div></div>
         </details>
       </div>

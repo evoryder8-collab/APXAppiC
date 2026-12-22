@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { nameText } from '../../components/PersonName.tsx'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
+import { readableError } from '../../lib/i18n.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { dailyLogId } from '../../lib/ids.ts'
 import { useStore } from '../../store/AppStore.tsx'
@@ -151,22 +153,22 @@ export function RunDebrief() {
   }
 
   const savePoster = async (kind: 'svg' | 'png'): Promise<void> => {
-    const profileName = app.data.profile?.display_name ?? 'FITR MAX athlete'
+    const profileName = nameText(app.data.profile?.display_name, t)
     const metadata = posterMetadata(run, posterStyle, profileName, privacyTrim, includeHr)
     if (metadata.visible_points.length < 2) return app.toast(t('Privacy trim leaves too little route to create a poster.'))
-    const svg = posterSvg(metadata, posterNote)
+    const svg = posterSvg(metadata, posterNote, t)
     const created = new Date().toISOString()
     await orbit.savePoster({ id: orbitUuid(run.user_id, `poster:${run.id}:${posterStyle}:${created}`), user_id: run.user_id, run_id: run.id, style: posterStyle, privacy_trim_m: privacyTrim, include_heart_rate: includeHr, note: posterNote, created_at: created, sync_state: 'local' })
     try {
       if (kind === 'svg') downloadText(`apex-orbit-${run.local_date}.svg`, svg, 'image/svg+xml')
       else await downloadPng(`apex-orbit-${run.local_date}.png`, svg)
     } catch (error) {
-      app.toast(t(error instanceof Error ? error.message : 'Route poster failed.'))
+      app.toast(t(readableError(error, 'Route poster failed.')))
     }
   }
 
   return (
-    <OrbitFrame title="Performance Debrief" subtitle={`${t(missionLabel(run.mission))} · ${run.local_date}`} backTo="/orbit">
+    <OrbitFrame title="Performance Debrief" subtitle={`${t(missionLabel(run.mission))} · ${t(run.local_date)}`} backTo="/orbit">
       <div className="space-y-4">
         <div className="relative overflow-hidden rounded-[30px] border border-sky-100/20 bg-[#050b16] p-4 text-white shadow-2xl sm:p-5">
           <div className="orbit-stars pointer-events-none absolute inset-0 opacity-45" aria-hidden />

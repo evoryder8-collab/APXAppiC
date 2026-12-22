@@ -77,6 +77,8 @@ test('privacy trimming removes both exact ends before poster export', () => {
   assert.doesNotMatch(svg, /<private note>/)
   assert.match(svg, /&lt;private note&gt;/)
   assert.match(svg, /TRIMMED 200 M/)
+  const thai = posterSvg(metadata, '', (text) => `<${text}>`)
+  for (const words of ['PACE', 'START AND FINISH TRIMMED', '200 M', 'PRIVATE BY DEFAULT', run.local_date]) assert.ok(thai.includes(`&lt;${words}&gt;`), words)
   assert.match(svg, /cx="55\.0" cy="585\.0" r="11" fill="#34d399"/)
   assert.match(svg, /cx="825\.0" cy="585\.0" r="11" fill="#fbbf24"/)
 })

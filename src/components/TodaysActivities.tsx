@@ -510,13 +510,13 @@ export function TodaysActivities({
                           <p className="font-mono text-[9px] font-semibold text-ink-faint">{localizedBlockAmount(block, type, language)} · {t(block.reconciled ? 'final' : 'planned')}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <button type="button" onClick={() => updateBlock(changeAmount(block, -1, catalog))} aria-label={`Decrease ${type.name}`} className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink/5 font-mono text-sm font-bold text-ink-soft">−</button>
+                          <button type="button" onClick={() => updateBlock(changeAmount(block, -1, catalog))} aria-label={`${t('Decrease')} ${t(type.name)}`} className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink/5 font-mono text-sm font-bold text-ink-soft">−</button>
                           <div className="min-w-12 text-center">
                             <p className="font-mono text-xs font-bold" style={{ color: amber.deep }}>{recommendationOnly ? t('Context') : `+${kcal}`}</p>
                             <p className="font-mono text-[7px] font-semibold text-ink-faint">{recommendationOnly ? t('MODE') : 'KCAL'}</p>
                           </div>
-                          <button type="button" onClick={() => updateBlock(changeAmount(block, 1, catalog))} aria-label={`Increase ${type.name}`} className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink/5 font-mono text-sm font-bold text-ink-soft">+</button>
-                          <button type="button" onClick={() => removeBlock(block.id)} aria-label={`Remove ${type.name}`} className="ml-0.5 flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-ink-faint">×</button>
+                          <button type="button" onClick={() => updateBlock(changeAmount(block, 1, catalog))} aria-label={`${t('Increase')} ${t(type.name)}`} className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink/5 font-mono text-sm font-bold text-ink-soft">+</button>
+                          <button type="button" onClick={() => removeBlock(block.id)} aria-label={`${t('Remove')} ${t(type.name)}`} className="ml-0.5 flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-ink-faint">×</button>
                         </div>
                       </motion.div>
                     )

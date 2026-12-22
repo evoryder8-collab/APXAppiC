@@ -667,7 +667,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             const message = errObj?.message ?? (error instanceof Error ? error.message : 'Network error')
             if (!importErrorToasted.current.has(scope)) {
               importErrorToasted.current.add(scope)
-              toast(`Health import remains queued: ${message}`)
+              toast('The Health import is saved on this device and will be sent later.')
             }
             if (isRetryableSyncError(errObj ?? { message })) {
               const attempts = (importFailureCount.current.get(id) ?? 0) + 1
@@ -798,7 +798,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
              or schema update, so retain the operation for a later replay. */
           if (Date.now() - lastSyncErrorToastAt.current > 15_000) {
             lastSyncErrorToastAt.current = Date.now()
-            toast(`Sync paused on ${op.table}. Your change remains queued: ${error.message}`)
+            toast('Sync is paused. Your changes are saved on this device and will be sent later.')
           }
           if (requestThrew || error.message.toLowerCase().includes('fetch')) break
           for (const key of syncFailureBlockKeys(op)) blockedKeys.add(key)
@@ -1439,7 +1439,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (scopeRef.current !== sessionUserId || fetchGeneration.current !== generation) return
       if (!fetchErrorToasted.current) {
         fetchErrorToasted.current = true
-        toast('Could not reach Supabase, running from local cache')
+        toast('Could not reach FITR MAX. Showing what is saved on this device.')
       }
       if (navigator.onLine) {
         fetchFailureCount.current += 1

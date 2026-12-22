@@ -6,11 +6,12 @@ import {
   processProgressPhoto,
   progressCaptureAspectRatio,
   progressPhotoSaveError,
+  progressPoseLabel,
   type ProcessedProgressPhoto,
   type ProgressFramingMode,
   type ProgressPose,
 } from '../../lib/progressPhoto'
-import { useLanguage } from '../../lib/i18n'
+import { readableError, useLanguage } from '../../lib/i18n'
 import type { JourneyFigure } from '../../lib/progressComparison'
 import { JourneyStrip } from './PhotoComparison'
 
@@ -64,11 +65,6 @@ export function ProgressCamera({
   const [importing, setImporting] = useState(false)
   previewRef.current = preview
   importingRef.current = importing
-  const poseLabel = (value: ProgressPose): string => ({
-    en: { front: 'Front', side: 'Side', back: 'Back' },
-    ro: { front: 'Față', side: 'Profil', back: 'Spate' },
-    th: { front: 'ด้านหน้า', side: 'ด้านข้าง', back: 'ด้านหลัง' },
-  })[language][value]
   const framingLabel = (value: ProgressFramingMode): string => ({
     en: { full: 'Full body', torso: 'Torso', free: 'Free' },
     ro: { full: 'Corp întreg', torso: 'Trunchi', free: 'Liber' },
@@ -289,7 +285,7 @@ export function ProgressCamera({
       processedCaptureRef.current = null
       setCaptured(null)
       setPreview(null)
-      setError(progressPhotoSaveError(cause).message)
+      setError(readableError(progressPhotoSaveError(cause), 'This photo could not be decoded. Try a JPEG, PNG, or WebP image.'))
     } finally {
       if (requestId === libraryRequestRef.current) setImporting(false)
       if (libraryInputRef.current) libraryInputRef.current.value = ''
@@ -319,7 +315,7 @@ export function ProgressCamera({
     try {
       await onSave(captured, pose, framingMode, processedCaptureRef.current ?? undefined)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The photo could not be saved. It remains on this review screen so you can retry.')
+      setError(readableError(cause, 'The photo could not be saved. It remains on this review screen so you can retry.'))
     } finally {
       setSaving(false)
     }
@@ -364,7 +360,7 @@ export function ProgressCamera({
       <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-12">
         <button type="button" onClick={closeCamera} className="rounded-full bg-black/40 px-4 py-2 text-sm font-bold backdrop-blur">Close</button>
         <div className="flex rounded-full bg-black/40 p-1 backdrop-blur">
-          {(['front', 'side', 'back'] as const).map((value) => <button key={value} type="button" onClick={() => setPose(value)} className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase ${pose === value ? 'bg-white text-black' : 'text-white/70'}`}>{poseLabel(value)}</button>)}
+          {(['front', 'side', 'back'] as const).map((value) => <button key={value} type="button" onClick={() => setPose(value)} className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase ${pose === value ? 'bg-white text-black' : 'text-white/70'}`}>{progressPoseLabel(value, language)}</button>)}
         </div>
       </div>
       {!preview && (

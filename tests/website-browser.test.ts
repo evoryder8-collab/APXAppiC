@@ -1,6 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Locator, Page } from '@playwright/test'
+import { EXERCISE_CATALOG } from '../src/data/exerciseCatalog.ts'
 import { COMMON_FOODS } from '../src/data/foodSeeds.ts'
 import { todaysNutrition } from '../src/lib/todaysNutrition.ts'
 import { EMPTY_DATA, type AppData } from '../src/lib/types.ts'
@@ -771,5 +772,76 @@ describe('the website for a stranger', () => {
     await page.getByRole('button', { name: 'Add water' }).waitFor()
     assert.equal(await seen, false)
     await page.context().close()
+  })
+
+  it('the most used pages read as Romanian and as Thai, with a day in words and never a technical text', async () => {
+    const account = newAccount(FIRST, { addons: { uiMode: 'advanced', hybrid_athlete_enabled: true } })
+    const days = account.rows.program_days as unknown as { id: string; weekday: number }[]
+    const session = '00000000-0000-4000-8000-0000000000e1'
+    account.rows.workout_sessions = [{
+      id: session, user_id: FIRST, date: TODAY, program_day_id: days.find(day => day.weekday === 1)!.id, is_lite: false, is_deload: false,
+      is_event_recovery: false, completed: true, quality_score: 1, started_at: `${TODAY}T07:00:00Z`, completed_at: `${TODAY}T07:42:00Z`, notes: '', created_at: NOW,
+    }]
+    account.rows.workout_logs = [['Pull-Up', { reps: 1, weight_kg: 5, rir: 2 }], ['Plank', { duration_seconds: 40 }]].map(([name, facts], index) => ({
+      id: `00000000-0000-4000-8000-0000000000e${index + 2}`, user_id: FIRST, session_id: session, exercise_id: null, exercise_name: name, movement_id: null,
+      set_no: 1, weight_kg: null, reps: null, rir: null, duration_seconds: null, distance_meters: null, contacts: null, rounds: null, work_seconds: null,
+      recovery_seconds: null, skipped: false, override_flag: false, created_at: NOW, ...facts as object,
+    }))
+    account.rows.events = [{ id: '00000000-0000-4000-8000-0000000000e6', user_id: FIRST, name: 'Camp', type: 'travel', start_date: '2026-12-20', end_date: '2026-12-21', notes: '' }]
+    account.rows.daily_logs = [{ id: '00000000-0000-4000-8000-0000000000e7', user_id: FIRST, date: '2026-12-12', weight_kg: 67, water_l: 1.5 }]
+    account.rows.orbit_runs = [{
+      id: '00000000-0000-4000-8000-0000000000e8', user_id: FIRST, client_idempotency_key: 'run', local_date: '2026-12-12', started_at: '2026-12-12T09:00:00Z',
+      ended_at: '2026-12-12T09:30:00Z', mission: 'easy', route_id: null, campaign_session_id: null, shoe_id: null, samples: [], pauses: [], manual_laps_m: [],
+      metrics: { ...calculateRunMetrics([], []), distance_m: 5_000, moving_s: 1_800 }, check_in: { perceived_effort: null, legs: null, discomfort: null, note: '' },
+      status: 'completed', created_at: NOW, updated_at: NOW,
+    }]
+    account.rows.orbit_shoes = [{
+      id: '00000000-0000-4000-8000-0000000000e9', user_id: FIRST, name: 'Glide', brand: 'Swift', first_use_date: '2026-10-01', preferred_surfaces: ['road'], notes: '',
+      archived: false, created_at: NOW, updated_at: NOW,
+    }]
+    const backend = new Backend({ [first]: account })
+    // Words an English sentence can hardly do without. Romanian and Thai have none of them.
+    const english = /(?<!\p{L})(the|your|you|this|that|not|from|when|before|after|today|choose|tap|yet|of|with|for|and|sets|reps|workout|meal|week|athlete)(?!\p{L})/iu
+    const technical = /\d{4}-\d\d-\d\d|\b25[67]\d\b|undefined|\bnull\b|NaN|TypeError|Cannot read|permission denied/
+    const names = new Set(EXERCISE_CATALOG.map(exercise => exercise.name))
+    const said = (page: Page) => page.evaluate(() => {
+      const lines: string[] = []
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) if (!walk.currentNode.parentElement?.closest('[data-no-translate], [lang=en], script, style')) lines.push(walk.currentNode.textContent!.trim())
+      for (const name of ['placeholder', 'aria-label', 'title', 'alt']) {
+        for (const element of document.querySelectorAll(`[${name}]`)) if (!element.closest('[data-no-translate]')) lines.push(element.getAttribute(name)!)
+      }
+      return lines.filter(Boolean)
+    })
+    const left: string[] = []
+    const read = async (page: Page, route: string, heading: string) => {
+      await page.getByRole('heading', { name: heading }).first().waitFor()
+      const wrong = async () => (await said(page)).filter(line => !names.has(line) && (english.test(line) || technical.test(line)))
+      // The words change a moment after the page appears.
+      for (let tries = 0; tries < 50 && (await wrong()).length; tries++) await page.waitForTimeout(100)
+      left.push(...new Set((await wrong()).map(line => `${route}: ${line}`)))
+    }
+    for (const language of ['ro', 'th'] as const) {
+      const page = await open(backend, { email: first, language })
+      for (const [route, ro, th] of [
+        ['/', 'Bună dimineața', 'อรุณสวัสดิ์'],
+        ['/nutrition', 'Mese și antrenament', 'มื้ออาหารและการฝึก'],
+        ['/transition', 'Evenimente și călătorii', 'งานและการเดินทาง'],
+        ['/avatar', 'Ritm metabolic', 'จังหวะเมตาบอลิซึม'],
+        ['/progress', 'Fă progresul mic vizibil.', 'ทำให้เห็นความก้าวหน้าเล็กๆ'],
+        ['/orbit', 'Performanță recentă', 'ผลงานล่าสุด'],
+        ['/orbit/library', 'Alergări recente', 'การวิ่งล่าสุด'],
+        ['/orbit/library?view=shoes', 'Pantofi de alergare', 'รองเท้าวิ่ง'],
+        ['/orbit/plan', 'Planificator de traseu', 'วางแผนเส้นทาง'],
+        ['/settings', 'Profil corporal', 'โปรไฟล์ร่างกาย'],
+        ['/coach/invite/gone', 'Acceptă invitația antrenorului', 'ยอมรับคำเชิญจากโค้ช'],
+      ]) {
+        await go(page, route)
+        await read(page, `${language} ${route}`, language === 'ro' ? ro : th)
+      }
+      assert.deepEqual(page.errors, [])
+      await page.context().close()
+    }
+    assert.deepEqual(left, [])
   })
 })

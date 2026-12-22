@@ -53,7 +53,7 @@ import {
   type MealSlot,
 } from '../lib/food'
 import { dailyActivityUpdate, normalizeDailyLogIntegers } from '../lib/sync'
-import { translateInterfaceText, useLanguage } from '../lib/i18n'
+import { readableError, translateInterfaceText, useLanguage } from '../lib/i18n'
 import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, isDaySwipeInteractiveTarget, simpleDaySwipeOffset, weightUnitFromSettings } from '../lib/simpleMode'
 import { mealBlockIdempotencyKey, mealSlotForBlock, normalizeMealBlockSettings, resolveMealBlockStatuses, type MealBlockIdentity, type MealBlockKind } from '../lib/mealBlocks'
 import { loggedMealEditorState } from '../lib/mealExperience'
@@ -360,7 +360,7 @@ export function Nutrition() {
       setWaterDraft(String(total / 1_000))
     } catch (error) {
       setWaterDraft(String(drinkL))
-      toast(tx(error instanceof Error ? error.message : 'Could not save water.'), 'error')
+      toast(tx(readableError(error, 'Could not save water.')), 'error')
     }
   }
 
@@ -833,7 +833,7 @@ export function Nutrition() {
       setLogMonth(startOfMonth(parseISO(targetDate)))
       resetCalendarCopy()
     } catch (error) {
-      toast(error instanceof Error ? error.message : tx('Could not paste this day.'), 'error')
+      toast(readableError(error, 'Could not paste this day.'), 'error')
     } finally {
       setCalendarBusy(false)
     }
@@ -849,7 +849,7 @@ export function Nutrition() {
       setCalendarContextDate(null)
       if (copiedDay === date) resetCalendarCopy()
     } catch (error) {
-      toast(error instanceof Error ? error.message : tx('Could not clear this day.'), 'error')
+      toast(readableError(error, 'Could not clear this day.'), 'error')
     } finally {
       setCalendarBusy(false)
     }

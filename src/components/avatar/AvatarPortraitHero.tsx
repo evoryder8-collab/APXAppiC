@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import type { Profile } from '../../lib/types'
-import { PersonName } from '../PersonName'
+import { nameText, PersonName } from '../PersonName'
 import { useAccountPortrait } from '../../lib/useAccountPortrait'
 import { bespokeProtocolFor } from '../../lib/profilePolicy'
 import { personaBySlug } from '../../lib/persona'
@@ -20,7 +20,7 @@ export function AvatarPortraitHero({ profile }: { profile: Profile }) {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.7 }}
       className="relative isolate -mx-2 min-h-[370px] overflow-visible sm:min-h-[430px]"
-      aria-label={`${profile.display_name} ${t('living profile')}`}
+      aria-label={`${nameText(profile.display_name, t)} ${t('living profile')}`}
       style={{
         '--portrait-halo': persona.halo,
         '--portrait-color': persona.color,
@@ -61,13 +61,13 @@ export function AvatarPortraitHero({ profile }: { profile: Profile }) {
       <div className="pointer-events-none absolute inset-x-0 top-9 z-10 flex justify-center">
         {portrait ? <motion.img
           src={portrait}
-          alt={profile.display_name}
+          alt={nameText(profile.display_name, t)}
           initial={reducedMotion ? false : { opacity: 0, y: 34, scale: 0.9, filter: 'blur(14px) saturate(.55)' }}
           animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px) saturate(1.06)' }}
           transition={{ delay: 0.08, duration: 1.05, ease: [0.16, 1, 0.3, 1] }}
           className="avatar-portrait-subject h-[300px] w-[88%] max-w-[390px] object-contain object-bottom sm:h-[360px] sm:max-w-[455px]"
           style={{ filter: `drop-shadow(0 28px 34px rgba(0,0,0,.48)) drop-shadow(0 0 25px ${persona.halo})` }}
-        /> : <span className="pt-16 text-8xl font-bold text-white/75">{profile.display_name.charAt(0)}</span>}
+        /> : <span className="pt-16 text-8xl font-bold text-white/75">{nameText(profile.display_name, t).charAt(0)}</span>}
       </div>
 
       <motion.div

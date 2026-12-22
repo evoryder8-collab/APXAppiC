@@ -5,7 +5,8 @@ import { coachAPI } from '../lib/coachApi'
 import { clientPolicyForAccount } from '../lib/coachAccess'
 import { coachText } from '../lib/coachCopy'
 import type { CoachConsentScope } from '../lib/coachPlatform'
-import { useLanguage } from '../lib/i18n'
+import { dayLabel } from '../lib/dayLabel'
+import { readableError, useLanguage } from '../lib/i18n'
 import { useStore } from '../store/AppStore'
 
 const WEEKDAYS: Record<'en' | 'ro' | 'th', string[]> = {
@@ -39,7 +40,7 @@ export function CoachPlan() {
       toast(t(success), 'ok')
       return true
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'Could not update your coach plan.', 'error')
+      toast(readableError(error, 'Could not update your coach plan.'), 'error')
       return false
     } finally {
       setBusy(null)
@@ -64,7 +65,7 @@ export function CoachPlan() {
       <section className="rounded-[1.75rem] border border-white/85 bg-white/76 p-5 shadow-[0_24px_60px_-36px_rgba(72,49,128,.45)] backdrop-blur-xl sm:p-7">
         {!plan ? <p className="py-12 text-center text-sm font-bold text-ink-soft">{t('Nothing has been published yet.')}</p> : (
           <>
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-mono text-[9px] font-black tracking-[0.16em] text-violet-700 uppercase">Version {plan.version}</p><h2 className="mt-1 font-display text-3xl font-black text-ink">{plan.title}</h2><p className="mt-2 text-sm font-semibold leading-relaxed text-ink-soft">{plan.objective}</p></div>{plan.review_date && <span className="rounded-full bg-violet-100 px-3 py-2 text-[10px] font-black text-violet-800">{t('Review date')} · {plan.review_date}</span>}</div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-mono text-[9px] font-black tracking-[0.16em] text-violet-700 uppercase">Version {plan.version}</p><h2 className="mt-1 font-display text-3xl font-black text-ink">{plan.title}</h2><p className="mt-2 text-sm font-semibold leading-relaxed text-ink-soft">{plan.objective}</p></div>{plan.review_date && <span className="rounded-full bg-violet-100 px-3 py-2 text-[10px] font-black text-violet-800">{t('Review date')} · {dayLabel(plan.review_date, language)}</span>}</div>
             {plan.coach_note && <div className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-semibold leading-relaxed text-amber-950">{plan.coach_note}</div>}
             <div className="mt-5 space-y-3">
               {plan.plan.sessions.map((session) => (

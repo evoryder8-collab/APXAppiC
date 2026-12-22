@@ -402,7 +402,7 @@ export function CustomWorkoutBuilder({
           ))}
         </div>
         <p className="mb-2 font-mono text-[9px] font-black text-ink-faint">
-          {results.length} {t('movements')}
+          {t(`${results.length} ${results.length === 1 ? 'movement' : 'movements'}`)}
         </p>
         <div className="grid max-h-[270px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
           {results.map((item) => {

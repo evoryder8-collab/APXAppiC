@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from 'react'
 import {
   getIntroLanguage,
+  isConnectionError,
   isSelectableIntroLanguage,
   LANGUAGE_CHANGE_EVENT,
   setIntroLanguage,
   type IntroLanguage,
 } from './introLanguage'
-import { ACTIVITY_TRANSLATIONS, DATE_WORDS, UI_TRANSLATIONS, translatePlanBadge } from './translations'
+import { ACTIVITY_TRANSLATIONS, COUNTED_UNITS, DATE_WORDS, UI_TRANSLATIONS, translatePlanBadge } from './translations'
 import { translateAvatarAssessmentSummary } from './avatarLocalization'
 import { replaceInterfaceSegment } from './translationSegments'
 import { displayBrand } from './brand'
@@ -136,6 +137,17 @@ function translateDates(value: string, language: Exclude<IntroLanguage, 'en'>): 
 function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>): string | null {
   const assessmentSummary = translateAvatarAssessmentSummary(value, language)
   if (assessmentSummary) return assessmentSummary
+  const counted = value.match(/^(?:([~≈+-]?\s?\d[\d.,:×–-]*)\s)?(.+?)(\*?)$/)
+  const unit = counted && COUNTED_UNITS.find(([one, many]) => counted[2] === one || counted[2] === many)
+  if (unit) {
+    const template = unit[language === 'th' ? 4 : (counted[1] ? counted[1] === '1' : counted[2] !== unit[1]) ? 2 : 3]
+    // Romanian says 20 de seturi, but 119 zile and 25 kg. A unit sign has one form, a noun has two.
+    const amount = Number(counted[1]?.replace(/^[~≈+-]?\s?|,/g, '')) || 0
+    const joint = language === 'ro' && unit[2] !== unit[3] && new Intl.PluralRules('ro').select(amount) === 'other' ? ' de' : ''
+    return (counted[1] ? template.replace('#', counted[1] + joint) : template.replace('# ', '')) + counted[3]
+  }
+  const duration = value.match(/^([\d.,]+ h) (\d+ min)$/)
+  if (duration) return `${translateInterfaceText(duration[1], language)} ${translateInterfaceText(duration[2], language)}`
 
   const mealAction = value.match(/^(Replace meal|Log meal) · ([\d,.]+) kcal$/)
   if (mealAction) {
@@ -177,13 +189,6 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   if (checkedToday) return language === 'ro'
     ? `${checkedToday[1]}/${checkedToday[2]} bifate azi`
     : `เช็กวันนี้ ${checkedToday[1]}/${checkedToday[2]}`
-  const calendarRecord = value.match(/^(.+): (\d+) meals, (\d+) supplements, ([\d.]+) litres water$/)
-  if (calendarRecord) {
-    const date = translateDates(calendarRecord[1], language)
-    return language === 'ro'
-      ? `${date}: ${calendarRecord[2]} mese, ${calendarRecord[3]} suplimente, ${calendarRecord[4]} litri de apă`
-      : `${date}: ${calendarRecord[2]} มื้อ, ${calendarRecord[3]} รายการอาหารเสริม, น้ำ ${calendarRecord[4]} ลิตร`
-  }
   const measuredBmr = value.match(/^Measured BMR active(?: · TDEE now uses)? ·?\s*(\d+)?\s*kcal$/)
   if (measuredBmr) {
     const amount = measuredBmr[1] ? ` · ${measuredBmr[1]} ${language === 'ro' ? 'kcal' : 'แคลอรี'}` : ''
@@ -195,10 +200,8 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
     const durationUnit = language === 'ro' ? 'min' : 'นาที'
     return `${durationMission[1]} ${durationUnit} · ${translateInterfaceText(durationMission[3], language)}`
   }
-  const daysRemaining = value.match(/^(\d+) days remaining$/)
-  if (daysRemaining) return language === 'ro' ? `${daysRemaining[1]} zile rămase` : `เหลือ ${daysRemaining[1]} วัน`
-  const namedDaysRemaining = value.match(/^(.+) · (\d+) days remaining$/)
-  if (namedDaysRemaining) return language === 'ro' ? `${namedDaysRemaining[1]} · ${namedDaysRemaining[2]} zile rămase` : `${namedDaysRemaining[1]} · เหลือ ${namedDaysRemaining[2]} วัน`
+  const namedDaysRemaining = value.match(/^(.+) · (\d+ days? remaining)$/)
+  if (namedDaysRemaining) return `${namedDaysRemaining[1]} · ${translateInterfaceText(namedDaysRemaining[2], language)}`
   const questionProgress = value.match(/^QUESTION (\d+) OF (\d+)$/)
   if (questionProgress) return language === 'ro' ? `ÎNTREBAREA ${questionProgress[1]} DIN ${questionProgress[2]}` : `คำถาม ${questionProgress[1]} จาก ${questionProgress[2]}`
   const knownProfile = value.match(/^FITR MAX already knows: (age unavailable|age \d+) · (weight unavailable|[\d.]+ kg) · (\d+) strength days in the Main Phase\.$/)
@@ -297,10 +300,6 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
     : `Orbit เพิ่มข้อมูลความทนทานที่บันทึกไว้ ${avatarMinutes[1]} นาที ระบบ Avatar จะรับข้อมูลความทนทานที่เชื่อถือได้เพียงรายการเดียว ไม่ใช่จุด GPS ดิบ`
   const kcalLogged = value.match(/^(\d[\d,.]*) kcal logged so far$/)
   if (kcalLogged) return language === 'ro' ? `${kcalLogged[1]} kcal înregistrate până acum` : `บันทึกแล้ว ${kcalLogged[1]} แคลอรี`
-  const pointsCount = value.match(/^(\d+) points$/)
-  if (pointsCount) return language === 'ro' ? `${pointsCount[1]} puncte` : `${pointsCount[1]} จุด`
-  const completionsCount = value.match(/^(\d+) completions$/)
-  if (completionsCount) return language === 'ro' ? `${completionsCount[1]} finalizări` : `ทำครบ ${completionsCount[1]} ครั้ง`
 
   const nameGreeting = value.match(/^Good (morning|afternoon|evening), (.+)\.$/)
   if (nameGreeting) {
@@ -318,10 +317,6 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   if (todayName) return language === 'ro' ? `Astăzi, ${todayName[1]}.` : `วันนี้ ${todayName[1]}`
   const essentials = value.match(/^(\d+) of (\d+) essentials complete$/)
   if (essentials) return language === 'ro' ? `${essentials[1]} din ${essentials[2]} lucruri esențiale completate` : `เสร็จแล้ว ${essentials[1]} จาก ${essentials[2]} รายการสำคัญ`
-  const itemCount = value.match(/^(\d+) (items|supplements)$/)
-  if (itemCount) return language === 'ro'
-    ? `${itemCount[1]} ${itemCount[2] === 'items' ? 'elemente' : 'suplimente'}`
-    : `${itemCount[1]} ${itemCount[2] === 'items' ? 'รายการ' : 'อาหารเสริม'}`
   const bodyMomentum = value.match(/^([+-]?[\d.]+) over 14 days · tap for the full story$/)
   if (bodyMomentum) return language === 'ro'
     ? `${bodyMomentum[1]} în 14 zile · atinge pentru toate detaliile`
@@ -338,21 +333,8 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
     ? `Mai ai ${remaining[1]} kcal și ${remaining[2]} g de proteine pentru azi.`
     : `วันนี้เหลือ ${remaining[1]} แคลอรี และโปรตีน ${remaining[2]} กรัม`
 
-  const photos = value.match(/^(\d+) photos? · newest first$/)
-  if (photos) return language === 'ro' ? `${photos[1]} fotografii · cele mai noi primele` : `${photos[1]} ภาพ · ล่าสุดก่อน`
-  const days = value.match(/^(\d+) days? · (\d+) completed workouts between$/)
-  if (days) return language === 'ro' ? `${days[1]} zile · ${days[2]} antrenamente finalizate` : `${days[1]} วัน · ฝึกเสร็จ ${days[2]} ครั้ง`
   const age = value.match(/^Age (\d+)$/)
   if (age) return language === 'ro' ? `Vârstă ${age[1]}` : `อายุ ${age[1]} ปี`
-  const count = value.match(/^(\d+) (meals|supplements|workouts|photos|days)$/)
-  if (count) {
-    if (language === 'ro') {
-      const nouns = { meals: 'mese', supplements: 'suplimente', workouts: 'antrenamente', photos: 'fotografii', days: 'zile' }
-      return `${count[1]} ${nouns[count[2] as keyof typeof nouns]}`
-    }
-    const nouns = { meals: 'มื้อ', supplements: 'รายการอาหารเสริม', workouts: 'ครั้ง', photos: 'ภาพ', days: 'วัน' }
-    return count[2] === 'workouts' ? `ฝึก ${count[1]} ครั้ง` : `${count[1]} ${nouns[count[2] as keyof typeof nouns]}`
-  }
   const dayStreak = value.match(/^🔥?\s*(\d+) DAY STREAK$/i)
   if (dayStreak) return language === 'ro' ? `🔥 SERIE DE ${dayStreak[1]} ZILE` : `🔥 ต่อเนื่อง ${dayStreak[1]} วัน`
   const nextLabel = value.match(/^next:\s*(.+)$/i)
@@ -361,10 +343,6 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
     : `ถัดไป: ${translateInterfaceText(nextLabel[1], language)}`
   const checkpoint = value.match(/^Checkpoint (\d+)$/)
   if (checkpoint) return language === 'ro' ? `Reper ${checkpoint[1]}` : `จุดตรวจ ${checkpoint[1]}`
-  const exerciseCount = value.match(/^~?(\d+) min · (\d+) exercises$/)
-  if (exerciseCount) return language === 'ro'
-    ? `~${exerciseCount[1]} min · ${exerciseCount[2]} exerciții`
-    : `~${exerciseCount[1]} นาที · ${exerciseCount[2]} ท่า`
   const foundationWeek = value.match(/^Foundation week (\d+) of 12: (restore movement quality|build repeatable volume|progress controlled load)$/i)
   if (foundationWeek) {
     const phase = foundationWeek[2].toLocaleLowerCase('en')
@@ -383,14 +361,14 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
         : 'เพิ่มน้ำหนักอย่างควบคุม'
     return `สัปดาห์ ${foundationWeek[1]} จาก 12: ${detail}`
   }
-  const planBadge = translatePlanBadge(value, language)
+  const planBadge = translatePlanBadge(value, language, (part) => exactTranslation(part, language) ?? part)
   if (planBadge) return planBadge
   const levelProgress = value.match(/^(\d+)% to level (\d+)$/)
   if (levelProgress) return language === 'ro' ? `${levelProgress[1]}% până la nivelul ${levelProgress[2]}` : `อีก ${levelProgress[1]}% ถึงระดับ ${levelProgress[2]}`
-  const calibrated = value.match(/^Calibrated for (.+): age (\d+), ([\d.]+) kg, ([\d.]+)% body fat and ([\d.]+) cm\. (.+)$/)
+  const calibrated = value.match(/^Calibrated for (.+): age (\d+), ([\d.]+) kg(?:, ([\d.]+)% body fat)? and ([\d.]+) cm\.(?: (.+))?$/)
   if (calibrated) return language === 'ro'
-    ? `Calibrat pentru ${calibrated[1]}: ${calibrated[2]} ani, ${calibrated[3]} kg, ${calibrated[4]}% grăsime corporală și ${calibrated[5]} cm. ${translateInterfaceText(calibrated[6], language)}`
-    : `ปรับเทียบสำหรับ ${calibrated[1]}: อายุ ${calibrated[2]} ปี น้ำหนัก ${calibrated[3]} กก. ไขมัน ${calibrated[4]}% และส่วนสูง ${calibrated[5]} ซม. ${translateInterfaceText(calibrated[6], language)}`
+    ? `Calibrat pentru ${calibrated[1]}: ${calibrated[2]} ani, ${calibrated[3]} kg${calibrated[4] ? `, ${calibrated[4]}% grăsime corporală` : ''} și ${calibrated[5]} cm. ${translateInterfaceText(calibrated[6] ?? '', language)}`
+    : `ปรับเทียบสำหรับ ${calibrated[1]}: อายุ ${calibrated[2]} ปี น้ำหนัก ${calibrated[3]} กก.${calibrated[4] ? ` ไขมัน ${calibrated[4]}%` : ''} และส่วนสูง ${calibrated[5]} ซม. ${translateInterfaceText(calibrated[6] ?? '', language)}`
   const baselineLabel = value.match(/^(Strength-Upper|Strength-Lower|Endurance|Flexibility|Joint Health|Health) ([\d.]+)$/)
   if (baselineLabel) return `${translateInterfaceText(baselineLabel[1], language)} ${baselineLabel[2]}`
   const overallWeights = value.match(/^Overall computes from the weights \(Strength 25%, Endurance 20%, Joint 20%, Health 20%,\s*Flexibility 15%\), starting at ([\d.]+)\.$/)
@@ -476,16 +454,31 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   return null
 }
 
+function exactTranslation(value: string, language: Exclude<IntroLanguage, 'en'>): string | undefined {
+  return (exactTranslations[value] ?? foldedTranslations.get(value.toLocaleLowerCase('en')))?.[language]
+}
+
+/** What a person may read after a failure: a sentence from our own tables, never the technical text behind it. */
+export function readableError(error: unknown, fallback: string): string {
+  const message = displayBrand(String((error as { message?: unknown } | null)?.message ?? ''))
+  if (exactTranslation(message, 'ro')) return message
+  return isConnectionError(message) ? 'The connection is unavailable. Check your internet and try again.' : fallback
+}
+
 export function translateInterfaceText(source: string, language: IntroLanguage): string {
   const value = displayBrand(source)
   if (language === 'en' || !value.trim()) return value
   const leading = value.match(/^\s*/)?.[0] ?? ''
   const trailing = value.match(/\s*$/)?.[0] ?? ''
   const core = value.trim()
-  const exact = (exactTranslations[core] ?? foldedTranslations.get(core.toLocaleLowerCase('en')))?.[language]
+  const exact = exactTranslation(core, language)
   if (exact) return `${leading}${exact}${trailing}`
   const dynamic = translateDynamic(core, language)
   if (dynamic) return `${leading}${dynamic}${trailing}`
+  if (core.includes('·') && core !== '·') return `${leading}${core.split('·').map((part) => translateInterfaceText(part, language)).join('·')}${trailing}`
+  const list = core.split(/(, | or )/)
+  const known = list.map((part, index) => index % 2 ? (part === ', ' ? part : language === 'ro' ? ' sau ' : ' หรือ ') : exactTranslation(part, language))
+  if (list.length > 1 && known.every((part) => part != null)) return `${leading}${known.join('')}${trailing}`
 
   /* June is a person's immutable name throughout FITR MAX. Mask it from the
      generic month translator unless it is clearly adjacent to a day number. */
@@ -505,7 +498,7 @@ interface AttributeState { source: string; last: string }
 
 const textStates = new WeakMap<Text, TextState>()
 const attributeStates = new WeakMap<Element, Map<string, AttributeState>>()
-const translatedAttributes = ['placeholder', 'aria-label', 'title'] as const
+const translatedAttributes = ['placeholder', 'aria-label', 'title', 'alt'] as const
 
 function shouldSkip(node: Node): boolean {
   const parent = node instanceof Element ? node : node.parentElement

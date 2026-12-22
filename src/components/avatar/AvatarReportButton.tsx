@@ -2,7 +2,9 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { useOrbitStore } from '../../orbit/store/OrbitStore'
 import { joinedDay, trainingProfile } from '../../lib/trainingProfile'
 import { useStore } from '../../store/AppStore'
+import { dayLabel } from '../../lib/dayLabel'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
+import { nameText } from '../PersonName'
 import { accountDay } from '../../lib/mealTiming'
 import { buildExerciseFamilies } from '../../lib/strengthProgress'
 import { downloadableAvatarReport, reportAwards, reportBodyweight, reportExerciseRecords, reportSessionBodyweights } from '../../lib/avatarReport'
@@ -31,7 +33,7 @@ export function AvatarReportButton() {
     setExporting(true)
     try {
       const html = await downloadableAvatarReport({
-        name: profile.display_name, locale: language, today, range, currentBodyweight: reportBodyweight(data, today),
+        name: nameText(profile.display_name, t), locale: language, today, range, currentBodyweight: reportBodyweight(data, today),
         joined: joined && joined <= range.to ? joined : undefined, exerciseRecords: reportExerciseRecords(data, range),
         sessionBodyweights: reportSessionBodyweights(data, range.to), families: buildExerciseFamilies(data, range),
         training: trainingProfile(data, runs, range.to, range.allTime ? undefined : range.from, accountCreatedAt),
@@ -73,7 +75,7 @@ export function AvatarReportButton() {
             onChange={event => setCustomFrom(event.target.value)} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-ink/25 px-2" /></label>
           <label className="text-sm font-semibold">{t('To')}<input type="date" required min={customFrom} max={today} value={customTo}
             onChange={event => setCustomTo(event.target.value)} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-ink/25 px-2" /></label>
-        </div> : range && <p className="text-sm text-ink-soft">{range.from} – {range.to}</p>}
+        </div> : range && <p className="text-sm text-ink-soft">{dayLabel(range.from, language)} – {dayLabel(range.to, language)}</p>}
         <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-violet-50 px-3 text-sm font-semibold">
           <input type="checkbox" className="size-5 accent-violet-800" checked={includeAwards}
             onChange={event => setIncludeAwards(event.target.checked)} />

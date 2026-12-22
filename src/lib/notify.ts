@@ -51,6 +51,7 @@ function minutesOf(hm: string): number {
 
 export function startReminderLoop(
   getState: () => { meals: Meal[]; supplements: Supplement[]; trainingTime: string; enabled: boolean },
+  translate = (text: string): string => text,
 ): () => void {
   const check = (): void => {
     const { meals, supplements, trainingTime, enabled } = getState()
@@ -61,8 +62,8 @@ export function startReminderLoop(
       const t = minutesOf(meal.time)
       if (now >= t && now < t + 2 && !firedToday(`meal-${meal.id}`)) {
         markFired(`meal-${meal.id}`)
-        new Notification(`${meal.name} time`, {
-          body: meal.foods,
+        new Notification(translate(`${meal.name} time`), {
+          body: translate(meal.foods),
           tag: `meal-${meal.id}`,
         })
       }
@@ -74,8 +75,8 @@ export function startReminderLoop(
           : minutesOf(trainingTime) + (sup.offset_min ?? 0)
       if (now >= t && now < t + 2 && !firedToday(`sup-${sup.group_label}`)) {
         markFired(`sup-${sup.group_label}`)
-        new Notification(`Supplements: ${sup.group_label}`, {
-          body: 'Open FITR MAX to check off the window.',
+        new Notification(`${translate('Supplements')}: ${translate(sup.group_label)}`, {
+          body: translate('Open FITR MAX to check off the window.'),
           tag: `sup-${sup.group_label}`,
         })
       }

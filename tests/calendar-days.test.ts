@@ -58,10 +58,10 @@ test('a reminder rings once, also when the day changes in London', (t) => {
     }
   })
   const breakfast = { id: 'breakfast', name: 'Breakfast', time: '06:59', foods: '' } as Meal
-  const stop = startReminderLoop(() => ({ meals: [breakfast], supplements: [], trainingTime: '18:00', enabled: true }))
+  const stop = startReminderLoop(() => ({ meals: [breakfast], supplements: [], trainingTime: '18:00', enabled: true }), (text) => `[${text}]`)
   const wait = (minutes: number) => { for (let i = 0; i < minutes * 2; i++) t.mock.timers.tick(30_000) }
   wait(3)
-  assert.deepEqual(rung, ['Breakfast time'])
+  assert.deepEqual(rung, ['[Breakfast time]'], 'in the language of the person')
   wait(24 * 60)
   stop()
   assert.equal(rung.length, 2, 'and again the next morning')

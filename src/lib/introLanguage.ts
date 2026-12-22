@@ -161,6 +161,11 @@ export const LOGIN_COPY = {
   },
 } as const
 
+/** The words browsers and the server client use when nothing could be sent. Safari says "Load failed". */
+export function isConnectionError(message: string): boolean {
+  return /failed to fetch|load failed|network|failed to send a request|timed? ?out/i.test(message)
+}
+
 export function localizedLoginError(message: string, language: IntroLanguage): string {
   const normalized = message.trim().toLocaleLowerCase('en')
   const profileMismatch = /^Those credentials belong to .+\. Choose that profile to continue\.$/.test(message)
@@ -176,7 +181,7 @@ export function localizedLoginError(message: string, language: IntroLanguage): s
     if (language === 'th') return 'มีการลองเข้าสู่ระบบมากเกินไป โปรดรอสักครู่แล้วลองอีกครั้ง'
     return 'Too many attempts. Wait a moment, then try again.'
   }
-  if (normalized.includes('failed to fetch') || normalized.includes('network')) {
+  if (isConnectionError(normalized)) {
     if (language === 'ro') return 'Conexiunea nu este disponibilă. Verifică internetul și încearcă din nou.'
     if (language === 'th') return 'ไม่สามารถเชื่อมต่อได้ โปรดตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง'
     return 'The connection is unavailable. Check your internet and try again.'

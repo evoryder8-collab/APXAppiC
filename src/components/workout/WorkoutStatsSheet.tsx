@@ -167,7 +167,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinish
           <section key={name} className="rounded-[1.5rem] border border-white/80 bg-white/55 p-3 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <h3 className="min-w-0 truncate text-sm font-black text-ink">{t(name)}</h3>
-              <AccentChip accent={focusT25 ? ACCENTS.teal : ACCENTS.violet}>{focusT25 ? copy.secondary : `${exerciseLogs.length} ${t('sets')}`}</AccentChip>
+              <AccentChip accent={focusT25 ? ACCENTS.teal : ACCENTS.violet}>{focusT25 ? copy.secondary : t(`${exerciseLogs.length} ${exerciseLogs.length === 1 ? 'set' : 'sets'}`)}</AccentChip>
             </div>
             {focusT25 && focusLog ? (
               <div className="mt-3 grid gap-2 sm:grid-cols-3">
