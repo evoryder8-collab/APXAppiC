@@ -165,4 +165,62 @@ describe('the website for a stranger', () => {
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })
+
+  it('one password opens the app, and only a founder account sees a founder', async () => {
+    const founder = 'founder@example.test'
+    const accounts = {
+      [first]: newAccount(FIRST), [second]: newAccount(SECOND),
+      [founder]: newAccount('00000000-0000-4000-8000-000000000003', { metadata: { persona: 'june' } }),
+    }
+    accounts[first].rows.logged_meals = [{
+      id: '00000000-0000-4000-8000-0000000000b1', user_id: FIRST, local_date: TODAY, meal_slot: 'breakfast',
+      display_name: 'Breakfast of the first person', source_preset_id: null, source_planned_meal_id: null, logged_at: NOW,
+      client_idempotency_key: 'seed', logged_as: 'custom', total_kcal: 321, total_protein_g: 20, total_carbs_g: 30, total_fat_g: 9,
+      created_at: NOW, updated_at: NOW,
+    }]
+    const signIn = async (page: Page, email: string) => {
+      await page.getByText('Enter APEX').click()
+      await page.locator('input[type=email]').fill(email)
+      await page.locator('input[type=password]').fill(PASSWORD)
+      await page.keyboard.press('Enter')
+      const reveal = await page.waitForFunction(() => {
+        const greeting = document.querySelector<HTMLElement>('[data-testid="authenticated-persona-reveal"]')
+        return greeting && { text: greeting.innerText, pictures: greeting.querySelectorAll('img').length }
+      })
+      const seen = (await reveal.jsonValue())!
+      await page.getByRole('link', { name: 'Settings' }).waitFor()
+      return seen
+    }
+    for (const latency of [50, 300, 1_000, 2_500]) {
+      const backend = new Backend(accounts)
+      backend.latency = latency
+      const page = await open(backend, {})
+      const seen = await signIn(page, first)
+      assert.equal(seen.pictures, 0)
+      assert.doesNotMatch(seen.text, /Constantine|Welcome/)
+      assert.equal(backend.signIns, 1, `${latency} ms`)
+      await page.context().close()
+    }
+
+    const backend = new Backend(accounts)
+    const page = await open(backend, {})
+    await signIn(page, first)
+    await go(page, '/nutrition')
+    await page.getByText('321').first().waitFor()
+    for (const [email, name] of [[first, null], [second, null], [founder, 'June']] as const) {
+      await page.getByTestId('profile-switcher').click()
+      await page.getByRole('button', { name: 'Yes' }).click()
+      const seen = await signIn(page, email)
+      assert.equal(seen.pictures, name ? 1 : 0)
+      assert.equal(seen.text.includes('Welcome'), name != null)
+      if (name) assert.match(seen.text, new RegExp(name))
+      await go(page, '/nutrition')
+      await page.getByRole('button', { name: /^Breakfast/ }).first().waitFor()
+      if (email === first) await page.getByText('321').first().waitFor()
+      else assert.equal(await page.getByText('321').count(), 0)
+    }
+    assert.equal(backend.signIns, 4)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
 })

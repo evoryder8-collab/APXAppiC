@@ -197,7 +197,8 @@ interface StoreValue {
   avatarRunsPending: boolean
   setScoringRuns: (history: ScoringRunHistory | null) => void
   synergies: SynergyEvent[]
-  signIn: (email: string, password: string) => Promise<{ error: string | null; persona: PersonaSlug | null }>
+  /** `neutral` marks an account without a persona of its own: it is greeted without a founder's name or picture. */
+  signIn: (email: string, password: string) => Promise<{ error: string | null; persona: PersonaSlug | null; neutral?: boolean }>
   signOut: () => Promise<void>
   upsert: <T extends { id: string }>(table: ListTable, row: T) => void
   currentImportData: (owner: string | undefined) => AppData | null
@@ -1830,7 +1831,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     })
   }, [data.fitness_evidence, data.profile, data.settings, engine, enqueue, session, snapshots])
 
-  const signIn = useCallback(async (email: string, password: string): Promise<{ error: string | null; persona: PersonaSlug | null }> => {
+  const signIn = useCallback<StoreValue['signIn']>(async (email, password) => {
     const cachedPersona = isPersonaSlug(dataRef.current.profile?.persona) ? dataRef.current.profile.persona : null
     const selectedPersona = getSelectedPersona() ?? cachedPersona ?? 'constantine'
     if (!supabase) {
@@ -1852,7 +1853,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
     const accountPersona = personaFromUserMetadata(authData.user?.user_metadata)
     setSelectedPersona(accountPersona)
-    return { error: null, persona: accountPersona }
+    return { error: null, persona: accountPersona, neutral: !isPersonaSlug(authData.user?.user_metadata?.persona) }
   }, [persist])
 
   const signOut = useCallback(async () => {

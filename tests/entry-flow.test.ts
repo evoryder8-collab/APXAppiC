@@ -29,7 +29,7 @@ test('login reveals the authenticated persona only after successful authenticati
 
 test('authentication resolves account persona without exposing a profile mismatch', () => {
   assert.match(store, /setSelectedPersona\(accountPersona\)/)
-  assert.match(store, /return \{ error: null, persona: accountPersona \}/)
+  assert.match(store, /return \{ error: null, persona: accountPersona, neutral:/)
   assert.doesNotMatch(store, /Those credentials belong to/)
   for (const language of ['en', 'ro', 'th'] as const) {
     const message = localizedLoginError('Those credentials belong to June. Choose that profile to continue.', language)

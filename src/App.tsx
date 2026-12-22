@@ -274,7 +274,7 @@ function Shell() {
     </main>
   }
   return (
-    <>
+    <PrivateStoreScope>
       <TopBar />
       <Suspense fallback={<LoadingSurface page />}>
         <AnimatedRoutes />
@@ -288,7 +288,7 @@ function Shell() {
       )}
       <Reminders />
       <Toasts items={toasts} />
-    </>
+    </PrivateStoreScope>
   )
 }
 
@@ -312,12 +312,10 @@ export default function App() {
   return (
     <LanguageProvider>
       <AppStoreProvider>
-        <PrivateStoreScope>
-          <HashRouter>
-            <AmbientBackground />
-            <PublicJoinOrShell />
-          </HashRouter>
-        </PrivateStoreScope>
+        <HashRouter>
+          <AmbientBackground />
+          <PublicJoinOrShell />
+        </HashRouter>
       </AppStoreProvider>
     </LanguageProvider>
   )

@@ -18,6 +18,7 @@ export function Login({ onBack, onSuccess }: { onBack: () => void; onSuccess: (p
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [revealedPersona, setRevealedPersona] = useState<PersonaSlug | null>(null)
+  const [neutral, setNeutral] = useState(false)
   const persona = revealedPersona ? personaBySlug(revealedPersona) : null
   const onSuccessRef = useRef(onSuccess)
 
@@ -42,6 +43,7 @@ export function Login({ onBack, onSuccess }: { onBack: () => void; onSuccess: (p
       setBusy(false)
       return
     }
+    setNeutral(result.neutral === true)
     setRevealedPersona(result.persona)
     setBusy(false)
   }
@@ -129,11 +131,11 @@ export function Login({ onBack, onSuccess }: { onBack: () => void; onSuccess: (p
             transition={reduceMotion ? { duration: 0 } : { duration: 0.35 }}
             className="relative z-10 flex min-h-dvh flex-col items-center justify-center overflow-hidden px-5 pt-20 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center"
           >
-            <div className="entry-reveal-stage" style={{ '--entry-halo': persona.halo, '--entry-color': persona.color } as CSSProperties}>
+            <div className={`entry-reveal-stage ${neutral ? 'grid place-items-center' : ''}`} style={{ '--entry-halo': persona.halo, '--entry-color': persona.color } as CSSProperties}>
               <span className="entry-reveal-aura" aria-hidden />
               <motion.span className="entry-reveal-ring entry-reveal-ring-one" aria-hidden animate={reduceMotion ? undefined : { rotate: 360 }} transition={{ duration: 18, repeat: Infinity, ease: 'linear' }} />
               <motion.span className="entry-reveal-ring entry-reveal-ring-two" aria-hidden animate={reduceMotion ? undefined : { rotate: -360 }} transition={{ duration: 24, repeat: Infinity, ease: 'linear' }} />
-              <motion.img
+              {neutral ? <ApexMark className="relative z-[2] h-28 w-28" /> : <motion.img
                 src={persona.portrait}
                 alt=""
                 draggable={false}
@@ -141,12 +143,16 @@ export function Login({ onBack, onSuccess }: { onBack: () => void; onSuccess: (p
                 animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px) saturate(1.08)' }}
                 transition={reduceMotion ? { duration: 0 } : { duration: 0.9, delay: 0.1, ease: EASE }}
                 className="entry-reveal-portrait"
-              />
+              />}
             </div>
             <motion.div initial={reduceMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={reduceMotion ? { duration: 0 } : { duration: 0.5, delay: 0.62, ease: EASE }} className="relative z-20 -mt-5">
               <p className="font-mono text-[9px] font-black tracking-[0.28em] uppercase" style={{ color: persona.colorSoft }}>{copy.verified}</p>
-              <h1 className="mt-2 text-[clamp(2.2rem,10vw,4.8rem)] leading-none font-semibold tracking-[-0.065em]">{copy.welcome(persona.firstName)}</h1>
-              <p className="mt-3 text-sm font-semibold text-white/48">{copy.ready}</p>
+              {neutral
+                ? <h1 className="mx-auto mt-3 max-w-sm text-3xl leading-tight font-semibold tracking-[-0.03em]">{copy.ready}</h1>
+                : <>
+                  <h1 className="mt-2 text-[clamp(2.2rem,10vw,4.8rem)] leading-none font-semibold tracking-[-0.065em]">{copy.welcome(persona.firstName)}</h1>
+                  <p className="mt-3 text-sm font-semibold text-white/48">{copy.ready}</p>
+                </>}
             </motion.div>
           </motion.main>
         )}

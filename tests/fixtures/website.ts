@@ -183,8 +183,11 @@ export async function startWebsite(): Promise<Website> {
     browser,
     async open(backend, { email, hash = '/', language = 'en', storage = {}, timezone = 'Europe/Zurich' } = {}) {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: timezone, locale: 'en-GB' })
-      await context.route(url => url.origin !== origin, route => route.request().url().startsWith(HOST)
-        ? backend.answer(route) : route.abort())
+      await context.route(url => url.origin !== origin, async route => {
+        if (!route.request().url().startsWith(HOST)) return route.abort()
+        // A slow answer may arrive after its page has closed.
+        await backend.answer(route).catch(error => { if (!/closed/.test(String(error))) throw error })
+      })
       await context.routeWebSocket(url => url.host === new URL(HOST).host, () => {})
       await context.addInitScript(saved => {
         if (localStorage.getItem('test.ready')) return
