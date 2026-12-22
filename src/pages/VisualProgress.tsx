@@ -263,7 +263,7 @@ export function VisualProgress() {
         <div className="fixed inset-0 z-[110] grid place-items-center bg-black/45 p-5 backdrop-blur-md" role="alertdialog" aria-modal="true" aria-label={t('Delete selected photos?')}>
           <div className="w-full max-w-xs rounded-[26px] border border-white/90 bg-white p-5 text-ink shadow-2xl">
             <h2 className="font-display text-lg font-black">{t('Delete selected photos?')}</h2>
-            <p className="mt-2 text-xs leading-relaxed font-medium text-ink-soft">{compareIds.length} {t('private photos will be permanently removed.')}</p>
+            <p className="mt-2 text-xs leading-relaxed font-medium text-ink-soft">{t(`${compareIds.length} ${compareIds.length === 1 ? 'private photo' : 'private photos'} will be permanently removed.`)}</p>
             <div className="mt-5 flex gap-2"><button type="button" onClick={() => setDeleteSelectionConfirm(false)} className="flex-1 rounded-2xl bg-ink/5 px-4 py-3 text-xs font-bold">{t('Cancel')}</button><button type="button" onClick={() => void deleteSelectedPhotos()} className="flex-1 rounded-2xl bg-rose-600 px-4 py-3 text-xs font-bold text-white">{t('Delete')}</button></div>
           </div>
         </div>

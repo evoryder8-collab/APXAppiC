@@ -32,7 +32,7 @@ export function DailyTrainingSessionPreview({ session, lightPlan, completedLite,
         <div className="min-w-0 flex-1">
           <h3 className="break-words font-display text-sm font-black leading-snug text-ink">{title}</h3>
           <p className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] font-semibold text-ink-soft">
-            <span>{preview.exerciseCount} {t(preview.exerciseCount === 1 ? 'exercise' : 'exercises')}</span>
+            <span>{t(`${preview.exerciseCount} ${preview.exerciseCount === 1 ? 'exercise' : 'exercises'}`)}</span>
             <span aria-hidden="true">·</span><span>{t('sets')}: {preview.plannedSets}</span>
           </p>
         </div>

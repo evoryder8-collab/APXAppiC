@@ -150,7 +150,7 @@ export function OrbitHome() {
 
         {currentCampaign && (
           <GlassCard accent={ACCENTS.violet} className="p-5">
-            <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="font-mono text-[9px] font-bold tracking-widest text-violet uppercase">{t('Marathon Campaign')}</p><h3 className="mt-1 truncate font-display text-lg font-bold text-ink">{t(campaignFamilyLabel(currentCampaign.family))}</h3><p className="mt-1 text-xs font-medium text-ink-soft">{t(campaignPhaseLabel(currentCampaign.phase))} · {currentCampaign.race_name}{raceDaysRemaining != null ? ` · ${raceDaysRemaining} ${t('days remaining')}` : ''}</p></div><GhostButton onClick={() => navigate('/orbit/campaign')}>{t('Open')}</GhostButton></div>
+            <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="font-mono text-[9px] font-bold tracking-widest text-violet uppercase">{t('Marathon Campaign')}</p><h3 className="mt-1 truncate font-display text-lg font-bold text-ink">{t(campaignFamilyLabel(currentCampaign.family))}</h3><p className="mt-1 text-xs font-medium text-ink-soft">{t(campaignPhaseLabel(currentCampaign.phase))} · {currentCampaign.race_name}{raceDaysRemaining != null ? ` · ${t(`${raceDaysRemaining} ${raceDaysRemaining === 1 ? 'day' : 'days'} remaining`)}` : ''}</p></div><GhostButton onClick={() => navigate('/orbit/campaign')}>{t('Open')}</GhostButton></div>
           </GlassCard>
         )}
 

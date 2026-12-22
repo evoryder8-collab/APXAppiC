@@ -141,7 +141,10 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   const unit = counted && COUNTED_UNITS.find(([one, many]) => counted[2] === one || counted[2] === many)
   if (unit) {
     const template = unit[language === 'th' ? 4 : (counted[1] ? counted[1] === '1' : counted[2] !== unit[1]) ? 2 : 3]
-    return (counted[1] ? template.replace('#', counted[1]) : template.replace('# ', '')) + counted[3]
+    // Romanian says 20 de seturi, but 119 zile and 25 kg. A unit sign has one form, a noun has two.
+    const amount = Number(counted[1]?.replace(/^[~≈+-]?\s?|,/g, '')) || 0
+    const joint = language === 'ro' && unit[2] !== unit[3] && new Intl.PluralRules('ro').select(amount) === 'other' ? ' de' : ''
+    return (counted[1] ? template.replace('#', counted[1] + joint) : template.replace('# ', '')) + counted[3]
   }
   const duration = value.match(/^([\d.,]+ h) (\d+ min)$/)
   if (duration) return `${translateInterfaceText(duration[1], language)} ${translateInterfaceText(duration[2], language)}`
@@ -186,13 +189,6 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   if (checkedToday) return language === 'ro'
     ? `${checkedToday[1]}/${checkedToday[2]} bifate azi`
     : `เช็กวันนี้ ${checkedToday[1]}/${checkedToday[2]}`
-  const calendarRecord = value.match(/^(.+): (\d+) meals, (\d+) supplements, ([\d.]+) litres water$/)
-  if (calendarRecord) {
-    const date = translateDates(calendarRecord[1], language)
-    return language === 'ro'
-      ? `${date}: ${calendarRecord[2]} mese, ${calendarRecord[3]} suplimente, ${calendarRecord[4]} litri de apă`
-      : `${date}: ${calendarRecord[2]} มื้อ, ${calendarRecord[3]} รายการอาหารเสริม, น้ำ ${calendarRecord[4]} ลิตร`
-  }
   const measuredBmr = value.match(/^Measured BMR active(?: · TDEE now uses)? ·?\s*(\d+)?\s*kcal$/)
   if (measuredBmr) {
     const amount = measuredBmr[1] ? ` · ${measuredBmr[1]} ${language === 'ro' ? 'kcal' : 'แคลอรี'}` : ''
@@ -204,10 +200,8 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
     const durationUnit = language === 'ro' ? 'min' : 'นาที'
     return `${durationMission[1]} ${durationUnit} · ${translateInterfaceText(durationMission[3], language)}`
   }
-  const daysRemaining = value.match(/^(\d+) days remaining$/)
-  if (daysRemaining) return language === 'ro' ? `${daysRemaining[1]} zile rămase` : `เหลือ ${daysRemaining[1]} วัน`
-  const namedDaysRemaining = value.match(/^(.+) · (\d+) days remaining$/)
-  if (namedDaysRemaining) return language === 'ro' ? `${namedDaysRemaining[1]} · ${namedDaysRemaining[2]} zile rămase` : `${namedDaysRemaining[1]} · เหลือ ${namedDaysRemaining[2]} วัน`
+  const namedDaysRemaining = value.match(/^(.+) · (\d+ days? remaining)$/)
+  if (namedDaysRemaining) return `${namedDaysRemaining[1]} · ${translateInterfaceText(namedDaysRemaining[2], language)}`
   const questionProgress = value.match(/^QUESTION (\d+) OF (\d+)$/)
   if (questionProgress) return language === 'ro' ? `ÎNTREBAREA ${questionProgress[1]} DIN ${questionProgress[2]}` : `คำถาม ${questionProgress[1]} จาก ${questionProgress[2]}`
   const knownProfile = value.match(/^FITR MAX already knows: (age unavailable|age \d+) · (weight unavailable|[\d.]+ kg) · (\d+) strength days in the Main Phase\.$/)

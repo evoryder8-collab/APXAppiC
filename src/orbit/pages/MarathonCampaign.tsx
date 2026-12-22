@@ -115,7 +115,7 @@ export function MarathonCampaignPage() {
   }
 
   return (
-    <OrbitFrame title="Marathon Campaign" subtitle={`${campaign.race_name} · ${Math.max(0, daysUntil(campaign.race_date))} days remaining`} backTo="/orbit" action={<OrbitPill tone={campaign.outcome === 'foundation' ? 'violet' : 'emerald'}>{t(campaign.outcome === 'foundation' ? 'FOUNDATION FIRST' : 'SPECIFIC CAMPAIGN')}</OrbitPill>}>
+    <OrbitFrame title="Marathon Campaign" subtitle={`${campaign.race_name} · ${Math.max(0, daysUntil(campaign.race_date))} ${daysUntil(campaign.race_date) === 1 ? 'day' : 'days'} remaining`} backTo="/orbit" action={<OrbitPill tone={campaign.outcome === 'foundation' ? 'violet' : 'emerald'}>{t(campaign.outcome === 'foundation' ? 'FOUNDATION FIRST' : 'SPECIFIC CAMPAIGN')}</OrbitPill>}>
       <div className="space-y-4">
         {justCompleted && <GlassCard accent={campaign.outcome === 'foundation' ? ACCENTS.violet : ACCENTS.emerald} className="p-5"><p className="font-mono text-[10px] font-bold tracking-widest text-ink-faint">{t('INDUCTION OUTCOME')}</p><h2 className="mt-2 font-display text-xl font-bold text-ink">{campaign.outcome === 'foundation' ? t('Foundation Phase recommended first') : t('Ready for a marathon-specific campaign')}</h2><p className="mt-2 text-sm leading-relaxed text-ink-soft">{t(campaign.assignment_reason)}</p>{campaign.timeline_warning && <p className="mt-3 rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{t(campaign.timeline_warning)}</p>}</GlassCard>}
 

@@ -1423,7 +1423,7 @@ export function SimpleHome() {
                               <div className="min-w-0 flex-1">
                                 <p className="truncate font-display text-sm font-black text-ink">{t(programDay?.name ?? 'Completed workout')}</p>
                                 <p className="mt-0.5 font-mono text-[8px] font-bold text-ink-faint">
-                                  {[watch ? `${t('Watch')} · ${watch.duration}` : completedTime, watch?.energy, durationMinutes ? `${durationMinutes} min` : null, t(`${workingSets} ${workingSets === 1 ? 'working set' : 'working sets'}`), `${movements} ${t(movements === 1 ? 'movement' : 'movements')}`].filter(Boolean).join(' · ')}
+                                  {[watch ? `${t('Watch')} · ${watch.duration}` : completedTime, watch?.energy, durationMinutes ? `${durationMinutes} min` : null, t(`${workingSets} ${workingSets === 1 ? 'working set' : 'working sets'}`), t(`${movements} ${movements === 1 ? 'movement' : 'movements'}`)].filter(Boolean).join(' · ')}
                                 </p>
                               </div>
                               {completedTime && (
