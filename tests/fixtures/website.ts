@@ -55,6 +55,7 @@ export class Backend {
   tables: Record<string, Row[]> = {}
   writes: { table: string; method: string; body: Row | Row[] }[] = []
   latency = 0
+  signIns = 0
   accounts: Record<string, Account>
 
   constructor(accounts: Record<string, Account>) {
@@ -89,6 +90,7 @@ export class Backend {
     const body = request.postData() ? request.postDataJSON() : null
     if (url.pathname.startsWith('/auth/v1/token')) {
       const email = String(body.email ?? body.refresh_token)
+      if (body.email) this.signIns += 1
       const known = this.accounts[email] && (body.refresh_token || body.password === PASSWORD)
       return known ? send(200, this.session(email)) : send(400, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' })
     }

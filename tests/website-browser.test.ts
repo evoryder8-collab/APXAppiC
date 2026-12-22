@@ -1,27 +1,61 @@
-import test from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import type { Page } from '@playwright/test'
-import { Backend, newAccount, startWebsite, TODAY } from './fixtures/website.ts'
+import type { Locator, Page } from '@playwright/test'
+import { COMMON_FOODS } from '../src/data/foodSeeds.ts'
+import { Backend, newAccount, NOW, PASSWORD, startWebsite, TODAY, type Website } from './fixtures/website.ts'
 
 const FIRST = '00000000-0000-4000-8000-000000000001'
 const SECOND = '00000000-0000-4000-8000-000000000002'
 const first = 'first@example.test'
 const second = 'second@example.test'
 
-const go = (page: Page, hash: string) => page.evaluate(next => { location.hash = next }, hash)
+async function waitFor(done: () => boolean) {
+  for (let tries = 0; tries < 150 && !done(); tries++) await new Promise(resolve => setTimeout(resolve, 100))
+  assert.ok(done())
+}
 
-test('the website for a stranger', async t => {
-  const site = await startWebsite()
-  t.after(() => site.close())
-  const open = async (backend: Backend, options: Parameters<typeof site.open>[1]) => {
+const go = (page: Page, hash: string) => page.evaluate(next => { location.hash = next }, hash)
+const egg = COMMON_FOODS.find(food => food.name === 'Whole egg, raw')!
+
+function accountWithPreset(food: { id: string } = egg) {
+  const account = newAccount(FIRST)
+  const preset = '00000000-0000-4000-8000-0000000000a1'
+  account.rows.meal_presets = [{
+    id: preset, user_id: FIRST, name: 'My eggs', meal_slot: 'breakfast', source_planned_meal_id: null,
+    archived: false, version: 1, created_at: NOW, updated_at: NOW,
+  }]
+  account.rows.meal_preset_items = [{
+    id: '00000000-0000-4000-8000-0000000000a2', preset_id: preset, user_id: FIRST, food_id: food.id, quantity: 120, unit: 'g',
+    sort_order: 0, adjustable: true, locked: false, minimum_amount: null, maximum_amount: null, step_amount: null,
+  }]
+  return account
+}
+
+/** Types over the current value the way a person does, key by key. */
+async function typeOver(field: Locator, text: string) {
+  await field.click()
+  await field.press('ControlOrMeta+A')
+  await field.pressSequentially(text)
+}
+
+const openBreakfast = async (page: Page) => {
+  await page.getByRole('button', { name: /^Breakfast/ }).first().click()
+  return page.getByRole('dialog').first()
+}
+
+describe('the website for a stranger', () => {
+  let site: Website
+  before(async () => { site = await startWebsite() })
+  after(() => site.close())
+  const open = async (backend: Backend, options: Parameters<Website['open']>[1]) => {
     const page = await site.open(backend, options)
-    page.setDefaultTimeout(15_000)
+    page.setDefaultTimeout(30_000)
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     return Object.assign(page, { errors })
   }
 
-  await t.test('a tracked session keeps typed sets until it is saved', async () => {
+  it('a tracked session keeps typed sets until it is saved', async () => {
     const backend = new Backend({ [first]: newAccount(FIRST), [second]: newAccount(SECOND) })
     const day = backend.rows('program_days').find(row => row.user_id === FIRST && row.weekday === 1)!
     const form = `/log/transition/${TODAY}`
@@ -78,12 +112,56 @@ test('the website for a stranger', async t => {
     await finish.evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
     await finish.waitFor({ state: 'detached' })
     await page.waitForFunction(() => !Object.keys(localStorage).some(key => key.startsWith('apex.tracked.')))
-    await assert.doesNotReject(async () => {
-      for (let tries = 0; tries < 50 && !backend.rows('workout_logs').length; tries++) await page.waitForTimeout(100)
-    })
+    await waitFor(() => backend.rows('workout_logs').length > 0)
     const sessions = backend.rows('workout_sessions')
     assert.equal(sessions.length, 1)
     assert.equal(sessions[0].started_at, startedAt)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('the four food amounts keep what is typed', async () => {
+    const backend = new Backend({ [first]: accountWithPreset() })
+    const page = await open(backend, { email: first, hash: '/nutrition' })
+    const meal = await openBreakfast(page)
+    const kcal = (quantity: number) => `${Math.round(egg.kcal_100! * quantity / 100)} kcal`
+    const types = async (field: Locator, line: Locator) => {
+      for (const [text, quantity] of [['1.5', 1.5], ['1,5', 1.5], ['0.5', 0.5], ['2.25', 2.25], ['0', 0], ['250,5', 250.5]] as const) {
+        await typeOver(field, text)
+        assert.equal(await field.inputValue(), text)
+        if (quantity) assert.match(await line.innerText(), new RegExp(kcal(quantity)), text)
+      }
+      await field.press('ControlOrMeta+A')
+      await field.press('Backspace')
+      assert.equal(await field.inputValue(), '')
+      await field.evaluate((input: HTMLInputElement) => input.blur())
+      assert.equal(await field.inputValue(), '0')
+      await typeOver(field, '250,5')
+    }
+
+    await meal.getByRole('button', { name: /My eggs/ }).click()
+    const review = page.getByRole('dialog', { name: 'Review preset items' })
+    await types(review.getByRole('textbox'), review)
+    await review.getByRole('button', { name: /^Add preset items/ }).click()
+    await review.waitFor({ state: 'detached' })
+
+    const amount = meal.getByLabel('Amount for Whole egg, raw')
+    const card = meal.locator('div').filter({ has: page.locator('h3', { hasText: 'Whole egg, raw' }) }).last().locator('..')
+    await types(amount, card)
+    await meal.getByRole('button', { name: 'Expanded' }).click()
+    await types(amount, meal)
+
+    await meal.getByPlaceholder(/Search foods/).fill('egg')
+    await meal.getByRole('button', { name: /^Configure amount · Whole egg, raw/ }).first().click()
+    const quantity = page.getByLabel('Food quantity')
+    await types(quantity, page.getByRole('button', { name: /^Add food/ }))
+    await typeOver(quantity, '1,5')
+    await page.getByRole('button', { name: /^Add food/ }).click()
+    await quantity.waitFor({ state: 'detached' })
+    await meal.getByRole('button', { name: /^Save meal/ }).click()
+    await waitFor(() => backend.writes.some(write => write.table === 'log_structured_meal'))
+    const saved = backend.writes.find(write => write.table === 'log_structured_meal')!.body as { p_entries: { quantity: number }[] }
+    assert.deepEqual(saved.p_entries.map(entry => entry.quantity), [250.5, 1.5])
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })

@@ -27,6 +27,7 @@ import {
   type MealSlot,
 } from '../../lib/food'
 import { useFoodStore } from '../../store/FoodStore'
+import { DecimalInput } from '../DecimalInput'
 import { GlassCard } from '../ui'
 import { BarcodeIcon } from '../Icons'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
@@ -1396,11 +1397,10 @@ export function MealComposer({
                         </p>
                       </div>
                       {!itemSelectionMode && favouriteButton}
-                      <input
+                      <DecimalInput
                         aria-label={`Amount for ${item.food.name}`}
-                        inputMode="decimal"
                         value={item.quantity}
-                        onChange={(event) => patchItem(item.id, { quantity: Math.max(0, parseDecimalInput(event.target.value) ?? 0) })}
+                        onValue={(quantity) => patchItem(item.id, { quantity })}
                         className="h-8 w-[3.65rem] rounded-lg border border-white/90 bg-white/82 px-1.5 text-right font-mono text-[12px] font-black text-ink outline-none"
                       />
                       <select
@@ -1445,7 +1445,7 @@ export function MealComposer({
                     </div>
                   </div>
                   <div className="mt-3 flex items-center gap-2">
-                    <input aria-label={`Amount for ${item.food.name}`} inputMode="decimal" value={item.quantity} onChange={(event) => patchItem(item.id, { quantity: Math.max(0, parseDecimalInput(event.target.value) ?? 0) })} className="w-28 rounded-xl border border-white/90 bg-white/80 px-3 py-2.5 font-mono text-base font-bold outline-none" />
+                    <DecimalInput aria-label={`Amount for ${item.food.name}`} value={item.quantity} onValue={(quantity) => patchItem(item.id, { quantity })} className="w-28 rounded-xl border border-white/90 bg-white/80 px-3 py-2.5 font-mono text-base font-bold outline-none" />
                     <select value={item.unit} onChange={(event) => patchItem(item.id, { unit: event.target.value as FoodUnit })} className="rounded-xl border border-white/90 bg-white/80 px-3 py-2.5 text-base font-bold">
                       {units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                     </select>
@@ -1626,13 +1626,12 @@ export function MealComposer({
                           <p className="truncate text-[12px] font-black text-ink">{displayFoodName(item.food, language)}</p>
                           <p className="mt-0.5 truncate font-mono text-[8px] font-bold text-ink-faint">{portion?.kcal ?? 0} kcal · P {portion?.protein_g ?? 0} · C {portion?.carbs_g ?? 0} · F {portion?.fat_g ?? 0}</p>
                         </div>
-                        <input
-                          inputMode="decimal"
+                        <DecimalInput
                           value={item.quantity}
                           aria-label={`${t('Quantity')} · ${displayFoodName(item.food, language)}`}
-                          onChange={(event) => setPresetReview((current) => current ? {
+                          onValue={(quantity) => setPresetReview((current) => current ? {
                             ...current,
-                            items: current.items.map((candidate) => candidate.id === item.id ? { ...candidate, quantity: Math.max(0, parseDecimalInput(event.target.value) ?? 0) } : candidate),
+                            items: current.items.map((candidate) => candidate.id === item.id ? { ...candidate, quantity } : candidate),
                           } : current)}
                           className="h-9 w-[4.25rem] rounded-xl bg-amber-50/75 px-2 text-right font-mono text-sm font-black text-ink outline-none"
                         />
@@ -1812,11 +1811,10 @@ export function MealComposer({
               <div className="mt-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
                 <label className="min-w-0">
                   <span className="mb-1.5 block text-[10px] font-bold tracking-wide text-ink-faint uppercase">{t('Quantity')}</span>
-                  <input
+                  <DecimalInput
                     autoFocus
-                    inputMode="decimal"
                     value={selection.quantity}
-                    onChange={(event) => setSelection((current) => current ? { ...current, quantity: Math.max(0, parseDecimalInput(event.target.value) ?? 0) } : current)}
+                    onValue={(quantity) => setSelection((current) => current ? { ...current, quantity } : current)}
                     className="w-full rounded-xl border border-white/90 bg-white/85 px-3 py-3 font-mono text-lg font-black text-ink outline-none ring-amber-400/40 focus:ring-2"
                     aria-label={t('Food quantity')}
                   />
