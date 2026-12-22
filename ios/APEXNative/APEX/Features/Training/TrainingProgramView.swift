@@ -1246,7 +1246,7 @@ struct TrackedWorkoutView: View {
                             .font(APEXFont.mono(10, weight: .bold))
                             .tracking(1.4)
                             .foregroundStyle(accent)
-                        Text(day.name)
+                        Text(language.text(day.name))
                             .font(APEXFont.display(29))
                         Text(language.text("Record actual work for each planned set, or mark it skipped."))
                             .font(APEXFont.body(13, weight: .medium))
@@ -1388,7 +1388,7 @@ struct TrackedWorkoutView: View {
                             .padding(.vertical, 5)
                             .background(accent.opacity(0.1), in: Capsule())
                     }
-                    Text(current.exerciseName)
+                    Text(language.text(current.exerciseName))
                         .font(APEXFont.body(14, weight: .bold))
                     Spacer()
                     Text(language.format(groupLabel == nil ? "SET %d" : "ROUND %d", current.setNumber))
@@ -1677,7 +1677,7 @@ struct WorkoutDayView: View {
                                         .font(APEXFont.mono(11))
                                         .foregroundStyle(accent)
                                     if !exercise.notes.isEmpty {
-                                        Text(language.text(exercise.notes))
+                                        Text(ExerciseCatalog.localizedNote(exercise.notes, language: language))
                                             .font(APEXFont.body(12, weight: .medium))
                                             .foregroundStyle(APEXColor.secondaryInk)
                                     }

@@ -384,10 +384,10 @@ private struct CoachClientStudioView: View {
                         CoachOverviewMetric(title: language.text("Average daily energy"), value: nutrition.averageKcal.map { "\(Int($0)) kcal" } ?? "—")
                     }
                     if let hydration = overview.hydration {
-                        CoachOverviewMetric(title: language.text("Average daily water"), value: hydration.averageLitres.map { String(format: "%.2f L", $0) } ?? "—")
+                        CoachOverviewMetric(title: language.text("Average daily water"), value: hydration.averageLitres.map { language.format("%.2f L", $0) } ?? "—")
                     }
                     if let measurements = overview.measurements {
-                        CoachOverviewMetric(title: language.text("Current weight"), value: String(format: "%.1f kg", measurements.weightKG))
+                        CoachOverviewMetric(title: language.text("Current weight"), value: language.format("%.1f kg", measurements.weightKG))
                     }
                 }
             }
@@ -622,7 +622,7 @@ private struct CoachExerciseEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
-                Text(exercise.name).font(APEXFont.body(13, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+                Text(language.text(exercise.name)).font(APEXFont.body(13, weight: .bold)).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button(role: .destructive, action: remove) { Image(systemName: "trash") }
             }
@@ -656,8 +656,8 @@ private struct CoachMovementPicker: View {
                     select(item)
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.localizedName(language.language)).font(APEXFont.body(14, weight: .bold))
-                        Text(item.equipment).font(APEXFont.body(10, weight: .semibold)).foregroundStyle(APEXColor.secondaryInk)
+                        Text(language.text(item.name)).font(APEXFont.body(14, weight: .bold))
+                        Text(item.equipment(in: language)).font(APEXFont.body(10, weight: .semibold)).foregroundStyle(APEXColor.secondaryInk)
                     }
                 }
                 .buttonStyle(.plain)

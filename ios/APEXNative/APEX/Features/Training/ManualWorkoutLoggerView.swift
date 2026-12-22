@@ -279,7 +279,7 @@ struct ManualWorkoutLoggerView: View {
         GlassCard(radius: 20, padding: 14) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(draft.wrappedValue.name)
+                    Text(language.text(draft.wrappedValue.name))
                         .font(APEXFont.body(15, weight: .bold))
                     Spacer(minLength: 6)
                     Button {
@@ -439,10 +439,10 @@ struct MovementPicker: View {
                     } label: {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(item.localizedName(language.language))
+                                Text(language.text(item.name))
                                     .font(APEXFont.body(14, weight: .bold))
                                     .foregroundStyle(APEXColor.ink)
-                                Text("\(item.equipment) · \(item.muscles.joined(separator: ", "))")
+                                Text(item.detail(in: language))
                                     .font(APEXFont.mono(8))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }
@@ -464,7 +464,7 @@ struct MovementPicker: View {
                 }
                 if results.count == 1, let item = results.first,
                    GuidedArtwork.reference(item.movementID).previewSeconds != nil {
-                    ChallengeDemo(id: item.movementID, name: item.localizedName(language.language),
+                    ChallengeDemo(id: item.movementID, name: language.text(item.name),
                                   onSelect: { onPick(item) })
                         .id(item.id)
                         .foregroundStyle(.white)

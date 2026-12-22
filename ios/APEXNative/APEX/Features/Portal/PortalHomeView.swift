@@ -505,6 +505,7 @@ private struct PortalTile: View {
 private struct ProfilePortalTile: View {
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var language = LanguageState.shared
     @State private var shine = false
 
     var body: some View {
@@ -532,7 +533,7 @@ private struct ProfilePortalTile: View {
                 .frame(width: 70, height: 70)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text((session.profile?.displayName ?? "PROFILE").uppercased())
+                    Text((session.profile?.displayName ?? language.text("Profile")).uppercased())
                         .font(APEXFont.display(20))
                         .tracking(2.3)
                         .foregroundStyle(APEXColor.ink)

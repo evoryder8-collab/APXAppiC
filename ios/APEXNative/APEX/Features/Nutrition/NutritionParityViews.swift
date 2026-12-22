@@ -784,7 +784,7 @@ struct NutritionGoalPresetPicker: View {
             }
             .buttonStyle(.plain)
             .zIndex(1)
-            .accessibilityLabel(language.text("About \(preset.label)"))
+            .accessibilityLabel(language.format("About %@", language.text(preset.label)))
             .accessibilityIdentifier("nutrition-goal-info-\(preset.goal.rawValue)")
             .popover(
                 isPresented: explanationBinding(for: preset.goal),
@@ -2386,7 +2386,7 @@ struct NutritionCalendarSheet: View {
                                         .font(.system(size: 23, weight: .semibold))
                                         .foregroundStyle(selectedMealIDs.contains(meal.id) ? APEXColor.amber : APEXColor.secondaryInk.opacity(0.45))
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(meal.displayName)
+                                        Text(language.text(meal.displayName))
                                             .font(APEXFont.display(16))
                                         Text(language.format("%d kcal", Int(meal.totalKcal.rounded())))
                                             .font(APEXFont.mono(9))
@@ -2579,7 +2579,7 @@ struct LoggedMealsCard: View {
                                     .frame(width: 38, height: 38)
                                     .background(APEXColor.amber.opacity(0.1), in: Circle())
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(meal.displayName)
+                                    Text(language.text(meal.displayName))
                                         .font(APEXFont.display(16))
                                         .foregroundStyle(APEXColor.ink)
                                     Text(language.format(

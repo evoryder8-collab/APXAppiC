@@ -1736,7 +1736,7 @@ private struct HydrationManagementSheet: View {
                     }
                     Picker("Units", selection: $draft.unit) {
                         ForEach(WatchHydrationPreferences.Unit.allCases) { unit in
-                            Text(unit.label).tag(unit)
+                            Text(language.text(unit.label)).tag(unit)
                         }
                     }
                 }
@@ -1806,7 +1806,7 @@ private struct HydrationManagementSheet: View {
                     Toggle("Confirmation haptics", isOn: $draft.confirmationHaptics)
                     Picker("Motion", selection: $draft.motionIntensity) {
                         ForEach(WatchHydrationPreferences.MotionIntensity.allCases) { value in
-                            Text(value.label).tag(value)
+                            Text(language.text(value.label)).tag(value)
                         }
                     }
                 }
@@ -1827,7 +1827,7 @@ private struct HydrationManagementSheet: View {
                                     Text(language.text(event.kind.rawValue.capitalized))
                                 }
                                     .font(APEXFont.body(13, weight: .bold))
-                                Text(event.source.rawValue.replacingOccurrences(of: "_", with: " ").capitalized)
+                                Text(language.text(event.source.label))
                                     .font(APEXFont.mono(9))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }
@@ -2110,7 +2110,7 @@ private struct HydrationFigureGauge: View {
                             Spacer(minLength: 0)
                             if labelled {
                                 Text(isTarget || value == 0
-                                     ? language.format("%.2fL", value)
+                                     ? language.format("%.2f L", value).replacing(" ", with: "")
                                      : language.format("%.1f", value))
                                     .font(APEXFont.mono(isTarget ? 11 : 10, weight: isTarget ? .bold : .medium))
                                     .foregroundStyle(isTarget ? APEXColor.cyan : APEXColor.secondaryInk)
@@ -2240,10 +2240,10 @@ struct SupplementStackEditor: View {
                                 .font(.system(size: 19))
                                 .foregroundStyle(done ? APEXColor.green : APEXColor.secondaryInk)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(supplement.name)
+                                Text(language.text(supplement.name))
                                     .font(APEXFont.body(14, weight: .bold))
                                     .fixedSize(horizontal: false, vertical: true)
-                                Text("\(supplement.dose) · \(language.text(supplement.groupLabel))")
+                                Text("\(SupplementCatalogue.localizedDose(supplement.dose, language: language)) · \(language.text(supplement.groupLabel))")
                                     .font(APEXFont.body(10))
                                     .foregroundStyle(APEXColor.secondaryInk)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -2266,7 +2266,7 @@ struct SupplementStackEditor: View {
                         }
                         .buttonStyle(.bordered)
                         .tint(.red)
-                        .accessibilityLabel(Text(language.text("Remove")) + Text(" ") + Text(supplement.name))
+                        .accessibilityLabel(Text(language.text("Remove")) + Text(" ") + Text(language.text(supplement.name)))
                         .accessibilityIdentifier("supplement-remove-\(supplement.id.uuidString.lowercased())")
                     }
                     }
@@ -3260,7 +3260,7 @@ private struct SupplementPickerRow: View {
         HStack(spacing: 7) {
             ForEach(entry.presetDoses, id: \.self) { value in
                 dosePill(
-                    label: entry.formattedDose(value),
+                    label: SupplementCatalogue.localizedDose(entry.formattedDose(value), language: language),
                     selected: !typingCustom && (chosen ?? entry.presetDoses.first) == value
                 ) {
                     chosen = value
@@ -3271,7 +3271,7 @@ private struct SupplementPickerRow: View {
                enough that a fixed list is always wrong for somebody, and
                asking for the brand name to get a number would be worse. */
             dosePill(
-                label: typingCustom && !custom.isEmpty ? "\(custom) \(entry.unit)" : language.text("Yours"),
+                label: typingCustom && !custom.isEmpty ? "\(custom) \(language.text(entry.unit))" : language.text("Yours"),
                 selected: typingCustom
             ) {
                 typingCustom = true
@@ -3295,7 +3295,7 @@ private struct SupplementPickerRow: View {
 
     private var customField: some View {
         HStack(spacing: 8) {
-            TextField(language.format("Amount in %@", entry.unit), text: $custom)
+            TextField(language.format("Amount in %@", language.text(entry.unit)), text: $custom)
                 .keyboardType(.decimalPad)
                 .focused($customFocused)
                 .font(APEXFont.mono(13))

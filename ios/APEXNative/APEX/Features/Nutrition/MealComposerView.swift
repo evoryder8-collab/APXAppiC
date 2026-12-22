@@ -374,6 +374,15 @@ struct MealComposerView: View {
         }
     }
 
+    /// Reads the app's own meal names in the person's language and keeps the stored name until they change it.
+    private var name: Binding<String> {
+        let suggested = language.text(request.displayName)
+        return Binding(
+            get: { draft.displayName == request.displayName ? suggested : draft.displayName },
+            set: { draft.displayName = $0 == suggested ? request.displayName : $0 }
+        )
+    }
+
     private var mealSummary: some View {
         GlassCard(radius: 30, padding: 20) {
             VStack(alignment: .leading, spacing: 17) {
@@ -382,7 +391,7 @@ struct MealComposerView: View {
                         Text(language.text("Meal name"))
                             .font(APEXFont.body(12, weight: .bold))
                             .foregroundStyle(APEXColor.secondaryInk)
-                        TextField(language.text("Meal name"), text: $draft.displayName)
+                        TextField(language.text("Meal name"), text: name)
                             .font(APEXFont.display(26))
                             .textInputAutocapitalization(.words)
                             .accessibilityIdentifier("meal-composer-name")
@@ -1176,7 +1185,7 @@ private struct MealComposerItemCard: View {
                             .accessibilityIdentifier("meal-item-select-\(item.name)")
                         }
 
-                        Text(item.personalLabel.isEmpty ? item.name : item.personalLabel)
+                        Text(item.personalLabel.isEmpty ? language.text(item.name) : item.personalLabel)
                             .font(APEXFont.display(15))
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1252,7 +1261,7 @@ private struct MealComposerItemCard: View {
                         .accessibilityIdentifier("meal-item-select-\(item.name)")
                     }
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.personalLabel.isEmpty ? item.name : item.personalLabel)
+                        Text(item.personalLabel.isEmpty ? language.text(item.name) : item.personalLabel)
                             .font(APEXFont.display(density == .compact ? 16 : 21))
                             .lineLimit(1)
                         if density == .expanded, let brand = item.brand, !brand.isEmpty {

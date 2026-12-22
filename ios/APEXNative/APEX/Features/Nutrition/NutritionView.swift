@@ -971,7 +971,7 @@ private struct FoodLoggingCard: View {
                                     .frame(width: 34, height: 34)
                                     .background(APEXColor.amber.opacity(0.12), in: Circle())
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(meal.displayName)
+                                    Text(language.text(meal.displayName))
                                         .font(APEXFont.body(14, weight: .bold))
                                     Text(language.format(
                                         "%d kcal · P %d · C %d · F %d",

@@ -89,6 +89,15 @@ enum SupplementCatalogue {
     }
     static var categories: [String] { payload.categories }
 
+    /// "5000 IU" as the stack keeps it, with its figure and its unit as the person writes them.
+    @MainActor
+    static func localizedDose(_ dose: String, language: LanguageState) -> String {
+        let parts = dose.split(separator: " ", maxSplits: 1).map(String.init)
+        guard parts.count == 2, Double(parts[0]) != nil else { return language.text(dose) }
+        let amount = parts[0].replacing(".", with: language.language.locale.decimalSeparator ?? ".")
+        return "\(amount) \(language.text(parts[1]))"
+    }
+
     private static func normalise(_ value: String) -> String {
         value.lowercased()
             .folding(options: .diacriticInsensitive, locale: .current)

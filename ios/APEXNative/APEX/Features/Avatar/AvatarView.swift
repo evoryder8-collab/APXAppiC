@@ -251,7 +251,7 @@ struct AvatarView: View {
             }
             Divider().overlay(.white.opacity(0.14))
             HStack(spacing: 8) {
-                darkMetric("\(comparison?.days ?? trendDays)-DAY CHANGE", delta.map(signed) ?? "—", delta.map { $0 >= 0 ? APEXColor.green : APEXColor.amber } ?? .white)
+                darkMetric(changeTitle(comparison?.days ?? trendDays), delta.map(signed) ?? "—", delta.map { $0 >= 0 ? APEXColor.green : APEXColor.amber } ?? .white)
                 darkMetric("PERSONAL BEST", "\(Int(best.rounded()))", APEXColor.amber)
                 darkMetric("NEXT UNLOCK", "\(nextUnlock)", APEXColor.green)
             }
@@ -722,6 +722,10 @@ struct AvatarView: View {
                 }.buttonStyle(.plain)
             }
         }.padding(3).background(dark ? .white.opacity(0.08) : APEXColor.ink.opacity(0.05), in: Capsule())
+    }
+
+    private func changeTitle(_ days: Int) -> String {
+        days == 1 ? language.text("1-DAY CHANGE") : language.format("%d-DAY CHANGE", days)
     }
 
     private func darkMetric(_ title: String, _ value: String, _ color: Color) -> some View {

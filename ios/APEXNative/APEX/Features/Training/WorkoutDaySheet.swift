@@ -377,7 +377,7 @@ struct WorkoutDaySheet: View {
                 .font(APEXFont.body(10, weight: .semibold))
                 .foregroundStyle(APEXColor.secondaryInk)
                 if !exercise.notes.isEmpty {
-                    Text(language.text(exercise.notes))
+                    Text(ExerciseCatalog.localizedNote(exercise.notes, language: language))
                         .font(APEXFont.body(10, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
@@ -453,7 +453,7 @@ struct WorkoutDaySheet: View {
     }
 
     private func logLine(_ log: WorkoutLog) -> String {
-        let prefix = "\(log.exerciseName) · \(language.text("set")) \(log.setNumber): "
+        let prefix = "\(language.text(log.exerciseName)) · \(language.text("set")) \(log.setNumber): "
         if log.skipped { return prefix + language.text("skipped") }
         guard let reps = log.reps else {
             return prefix + ExerciseLogging.factSummary(log)

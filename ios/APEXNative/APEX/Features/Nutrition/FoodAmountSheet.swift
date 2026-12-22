@@ -481,24 +481,24 @@ struct FoodAmountSheet: View {
         metrics.append(contentsOf: [
             FoodPortionMetric(
                 id: "protein",
-                text: "P \(metricText(portion?.proteinG, unit: "g"))",
+                text: language.format("P %@", metricText(portion?.proteinG, unit: "g")),
                 color: APEXColor.ink
             ),
             FoodPortionMetric(
                 id: "carbs",
-                text: "C \(metricText(portion?.carbsG, unit: "g"))",
+                text: language.format("C %@", metricText(portion?.carbsG, unit: "g")),
                 color: APEXColor.ink
             ),
             FoodPortionMetric(
                 id: "fat",
-                text: "F \(metricText(portion?.fatG, unit: "g"))",
+                text: language.format("F %@", metricText(portion?.fatG, unit: "g")),
                 color: APEXColor.ink
             )
         ])
         if let water = portion?.waterML, water > 0 {
             metrics.append(FoodPortionMetric(
                 id: "water",
-                text: "\(language.text("W")) \(waterDisclosure.prefix)\(formatted(water))ml",
+                text: "\(language.text("Water")) \(waterDisclosure.prefix)\(formatted(water))ml",
                 color: APEXColor.cyan
             ))
         }

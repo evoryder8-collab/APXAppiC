@@ -64,6 +64,18 @@ final class LocalizationTests: XCTestCase {
             ("17 minutes at comfortably hard, controlled effort.", ["17"]),
             ("3 controlled blocks of 6 minutes with easy recovery.", ["3", "6"]),
             ("race week phase · first finish campaign · placed to preserve recovery around demanding work.", []),
+            ("Baseline calibrated: VO2max 41.5 from your watch pulled Endurance toward 62", ["41", "62"]),
+            ("Baseline credit: 12 Apple Health workouts in the 60 days before APEX", ["12"]),
+            ("VO2max measured at 41.5. Endurance anchored toward 62", ["41", "62"]),
+            ("Wearable cardio (35 min) fed Endurance", ["35"]),
+            ("Wearable strength work (40 min) fed Strength", ["40"]),
+            ("Imported mobility session (25 min) fed Flexibility", ["25"]),
+            ("Apple Sleep Score 84 supported the planned training day", ["84"]),
+            ("Recovery score 71 supported the planned training day", ["71"]),
+            ("Meal schedule completed with a 88/100 rhythm signal. Health consistency gained context", ["88/100"]),
+            ("All planned meals were logged, but their timing rhythm was 54/100", ["54/100"]),
+            ("APEX will keep all 6 training days while changing how stress is placed across the week.", ["6"]),
+            ("Bench Press · planned prescription", []),
             ("Long run moved from 2027-01-14 to 2027-01-15 because Camp Alpha occupies the original date. The original prescription remains visible.", ["14", "15", "Camp Alpha"]),
         ]
         for (sentence, values) in sentences {
@@ -89,8 +101,45 @@ final class LocalizationTests: XCTestCase {
             state.text("There are 61 days until the race, which is shorter than Orbit’s 12-week marathon-specific block. Choose a later event or change the objective rather than compressing the progression."),
             "Bis zum Wettkampf sind es noch 61 Tage – weniger als Orbits 12-wöchiger marathonspezifischer Block. Wähle ein späteres Event oder ändere das Ziel, statt die Steigerung zu stauchen."
         )
+        XCTAssertEqual(state.text("VO2max measured at 41.5. Endurance anchored toward 62"),
+                       "VO2max gemessen: 41,5. Ausdauer ausgerichtet auf 62")
+        XCTAssertEqual(state.text("Wearable cardio (35 min) fed Endurance"), "Wearable-Cardio (35 min) hat Ausdauer gestärkt")
         state.language = .spanish
         XCTAssertEqual(state.text("3 campaign sessions are recorded as completed."), "3 sesiones de la campaña registradas como completadas.")
+    }
+
+    /// Thai letters show at once whether an English word is left, and every table holds the same keys.
+    func testMovementAndSupplementLibrariesReadInThePersonsLanguage() throws {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        state.language = .thai
+
+        for item in ExerciseCatalog.all {
+            let line = ExerciseCatalog.localizedNote(item.note, language: state)
+            XCTAssertNil(line.firstMatch(of: #/[A-Za-z]{3,}/#), line)
+        }
+        for entry in SupplementCatalogue.all {
+            let line = SupplementCatalogue.localizedDose(entry.formattedDose(2.5), language: state)
+                + state.text(entry.timing) + state.text(entry.name)
+            XCTAssertNotEqual(state.text(entry.timing), entry.timing)
+            if !["IU", "billion CFU"].contains(entry.unit) { XCTAssertFalse(line.contains(entry.unit), line) }
+        }
+        for source in HydrationSource.allCases where ![.iPhone, .healthKitExternal].contains(source) {
+            XCTAssertNotEqual(state.text(source.label), source.label)
+        }
+
+        // A name only the library knows, and one the programme's own table knows better.
+        state.language = .japanese
+        XCTAssertEqual(state.text("Trap Bar Deadlift"), "トラップバーデッドリフト")
+        state.language = .german
+        XCTAssertEqual(state.text("Glute Bridge"), "Gesäßbrücke")
+        XCTAssertEqual(ExerciseCatalog.search("Gesäßbr", category: "all", language: .german).first?.name, "Glute Bridge")
+        XCTAssertEqual(SupplementCatalogue.localizedDose("2.5 g", language: state), "2,5 g")
+        XCTAssertEqual(SupplementCatalogue.localizedDose("5000 IU", language: state), "5000 IE")
+        state.language = .english
+        XCTAssertEqual(ExerciseCatalog.localizedNote("Bench or Plyo Box or Step · chest, triceps, frontDelts", language: state),
+                       "Bench / Plyo Box / Step · Chest, Triceps, Front delts")
     }
 
     func testHydrationPresetNamesAreNaturalInEveryOfferedLanguage() {
