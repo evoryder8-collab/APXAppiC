@@ -432,6 +432,30 @@ describe('the website for a stranger', () => {
     await calendar.context().close()
   })
 
+  it('the numbers of a custom workout are the numbers that were typed', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST, { addons: { uiMode: 'advanced' } }) })
+    const page = await open(backend, { email: first, hash: '/custom-workouts' })
+    await page.getByRole('button', { name: /Build a workout/ }).click()
+    await page.getByPlaceholder('e.g. Full-body power').fill('Arms')
+    await page.getByLabel('Search by movement, muscle or equipment').fill('Goblet squat')
+    await page.getByRole('button', { name: /Goblet squat/i }).first().click()
+    const field = (name: string) => page.getByLabel(name, { exact: true })
+    for (const [name, text, stays] of [['Sets', '4', '4'], ['Repetitions', '25', '25'], ['Rest seconds', '45', '45'], ['Sets', '40', '12'], ['Sets', '', '1'], ['Sets', '3', '3']]) {
+      await field(name).click()
+      await field(name).press('ControlOrMeta+A')
+      await field(name).press('Backspace')
+      assert.equal(await field(name).inputValue(), '', name)
+      await field(name).pressSequentially(text)
+      assert.equal(await field(name).inputValue(), text, name)
+      await field(name).blur()
+      assert.equal(await field(name).inputValue(), stays, name)
+    }
+    await page.getByRole('button', { name: /^Save/ }).last().click()
+    await waitFor(() => backend.rows('exercises').some(row => row.sets === 3 && row.rep_min === 25 && row.rest_sec === 45))
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('one password opens the app, and only a founder account sees a founder', async () => {
     const founder = 'founder@example.test'
     const accounts = {
