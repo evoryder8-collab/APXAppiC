@@ -48,7 +48,7 @@ export interface ExternalWorkoutReceiptPresentation {
 const WORKOUT_RECEIPT_LOCALE: Record<IntroLanguage, string> = {
   en: 'en-GB',
   ro: 'ro-RO',
-  th: 'th-TH',
+  th: 'th-TH-u-ca-gregory',
 }
 
 export function receiptDuration(minutes: number, translate: (value: string) => string): string {

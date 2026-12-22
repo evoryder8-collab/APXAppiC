@@ -406,4 +406,16 @@ final class TrainingCalendarDayTests: XCTestCase {
             XCTAssertEqual(app.data.deloadMarks, [], zone)
         }
     }
+
+    func testThaiCountsTheYearsOfTheOtherLanguagesOnEveryPhone() throws {
+        let thai = AppLanguage.thai.locale
+        XCTAssertEqual(WorkoutReceipt.externalDateText("2026-12-22", locale: thai, timeZone: .gmt),
+                       "22 ธ.ค. 2026")
+        let day = try XCTUnwrap(APEXDateMath.date(from: "2026-12-22"))
+        let phone = Date.FormatStyle(calendar: Calendar(identifier: .buddhist), timeZone: .gmt).year()
+        XCTAssertTrue(day.formatted(phone.locale(thai)).contains("2569"), "a phone from Thailand counts from Buddha")
+        XCTAssertFalse(day.formatted(phone.gregorian(thai)).contains("2569"))
+        XCTAssertEqual(AppLanguage.allCases.map(\.speechCode).filter { $0.contains("-u-") }, [])
+        XCTAssertEqual(AppLanguage.thai.speechCode, "th-TH")
+    }
 }

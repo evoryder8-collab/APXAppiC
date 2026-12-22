@@ -493,7 +493,7 @@ struct AvatarReport: Transferable {
             section = nil
             drawAurora()
             label(AppBrand.name, left, 34, 200, size: 12, weight: .heavy, color: green, kern: 2.2)
-            let exported = Date.now.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))
+            let exported = Date.now.formatted(.dateTime.day().month(.abbreviated).year().gregorian(locale))
             label(language.text("Avatar report").uppercased(with: locale) + "  ·  " + exported, right - 260, 35, 260, size: 9,
                   weight: .semibold, color: muted, alignment: .right, kern: 1.2)
             fill(CGRect(x: left, y: 56, width: 34, height: 3), green, radius: 1.5)
@@ -1057,7 +1057,7 @@ struct AvatarReport: Transferable {
             func endpoint(_ title: String, _ index: Int) -> String {
                 language.text(title) + " · #" + String(index + 1) + " · " + calendar.label(points[index].date, locale: locale)
             }
-            let bestDate = best.date.formatted(Date.FormatStyle(locale: locale, timeZone: .gmt).year().month(.abbreviated).day())
+            let bestDate = best.date.formatted(Date.FormatStyle(locale: locale, calendar: APEXDateMath.calendar, timeZone: .gmt).year().month(.abbreviated).day())
             let tiles: [(String, String, UIColor, UIColor)] = [
                 (endpoint("First", 0), display(first), .white, ink),
                 (endpoint("Latest", points.count - 1), display(last), .white, ink),

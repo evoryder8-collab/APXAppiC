@@ -63,7 +63,7 @@ function SavedRouteCard({
   const shape = inferRouteShape(route.points)
   const navigation = inferNavigationComplexity(route.points)
   const created = new Date(route.created_at)
-  const createdLabel = Number.isNaN(created.getTime()) ? '' : new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(created)
+  const createdLabel = Number.isNaN(created.getTime()) ? '' : new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', calendar: 'gregory' }).format(created)
 
   return (
     <GlassCard accent={route.favourite ? ACCENTS.amber : ACCENTS.ice} className="p-3 sm:p-4">

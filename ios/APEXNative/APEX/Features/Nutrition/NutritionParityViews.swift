@@ -389,7 +389,7 @@ struct APEXDateNavigator: View {
                     Text(date.formatted(.dateTime
                         .weekday(textSize.isAccessibilitySize ? .abbreviated : .wide)
                         .day().month(textSize.isAccessibilitySize ? .abbreviated : .wide)
-                        .locale(language.language.locale)).uppercased(with: language.language.locale))
+                        .gregorian(language.language.locale)).uppercased(with: language.language.locale))
                         .font(APEXFont.mono(10))
                         .tracking(1.25)
                         .lineLimit(textSize.isAccessibilitySize ? nil : 2)
@@ -2073,7 +2073,7 @@ struct NutritionCalendarSheet: View {
                             .buttonStyle(CalendarArrowStyle())
                         Spacer()
                         VStack(spacing: 4) {
-                            Text(month.formatted(.dateTime.month(.wide).year().locale(language.language.locale)))
+                            Text(month.formatted(.dateTime.month(.wide).year().gregorian(language.language.locale)))
                                 .font(APEXFont.display(22))
                             if copiedSource == nil {
                                 Button(language.text("Jump to today")) {
@@ -2119,7 +2119,7 @@ struct NutritionCalendarSheet: View {
                             Image(systemName: "doc.on.doc.fill")
                             Text(language.format(
                                 "Copied %@. Tap a different day to continue.",
-                                copiedSource.formatted(.dateTime.day().month(.abbreviated).locale(language.language.locale))
+                                copiedSource.formatted(.dateTime.day().month(.abbreviated).gregorian(language.language.locale))
                             ))
                             Spacer()
                             Button(language.text("Cancel")) { self.copiedSource = nil }
@@ -2217,9 +2217,8 @@ struct NutritionCalendarSheet: View {
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityLabel(
-            dayState.isToday
-                ? "\(date.formatted(date: .long, time: .omitted)), \(language.text("Today"))"
-                : date.formatted(date: .long, time: .omitted)
+            date.formatted(Date.FormatStyle(date: .long, time: .omitted).gregorian(language.language.locale))
+                + (dayState.isToday ? ", " + language.text("Today") : "")
         )
         .accessibilityIdentifier(dayState.isToday ? "nutrition-calendar-today" : "nutrition-calendar-day-\(date.apexDateKey)")
     }
@@ -2242,7 +2241,7 @@ struct NutritionCalendarSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(language.language.locale)))
+                    Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).gregorian(language.language.locale)))
                         .font(APEXFont.display(23))
                     Text(language.text("Copy or clear this day’s meals and snacks."))
                         .font(APEXFont.body(12, weight: .medium))
@@ -2440,7 +2439,7 @@ struct NutritionCalendarSheet: View {
     }
 
     private func shortDate(_ date: Date) -> String {
-        date.formatted(.dateTime.day().month(.abbreviated).locale(language.language.locale))
+        date.formatted(.dateTime.day().month(.abbreviated).gregorian(language.language.locale))
     }
 
     private var weekdaySymbols: [String] {

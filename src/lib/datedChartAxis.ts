@@ -7,7 +7,7 @@ export function datedChartAxis(dates: string[], locale: string, maxTicks = 4) {
   const first = times[0]
   const spanDays = (times[times.length - 1] - first) / dayMilliseconds
   const formatter = new Intl.DateTimeFormat(locale, {
-    day: 'numeric', month: 'short', year: spanDays > 365 ? '2-digit' : undefined, timeZone: 'UTC',
+    day: 'numeric', month: 'short', year: spanDays > 365 ? '2-digit' : undefined, timeZone: 'UTC', calendar: 'gregory',
   })
   const count = Math.min(maxTicks, spanDays + 1)
   const ticks = Array.from({ length: count }, (_, i) => {

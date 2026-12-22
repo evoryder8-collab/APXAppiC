@@ -972,7 +972,7 @@ export function SimpleHome() {
   const previous = snapshots.filter(row => row.date <= format(addDays(selectedDateObject, -14), 'yyyy-MM-dd')).at(-1)
   const momentum = current && previous ? current.overall - previous.overall : 0
   const orbitSession = orbit.state.sessions.find((session) => session.date === selectedDate && session.status === 'planned')
-  const dateLocale = language === 'ro' ? 'ro-RO' : language === 'th' ? 'th-TH' : 'en-GB'
+  const dateLocale = language === 'ro' ? 'ro-RO' : language === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB'
   const selectedDateLabel = new Intl.DateTimeFormat(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(selectedDateObject)
   const calendarMonthLabel = new Intl.DateTimeFormat(dateLocale, { month: 'long', year: 'numeric' }).format(calendarMonth)
   const calendarDays = eachDayOfInterval({

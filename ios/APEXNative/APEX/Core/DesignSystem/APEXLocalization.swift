@@ -1,6 +1,27 @@
 import Foundation
 import SwiftUI
 
+extension Calendar {
+    /// Dates read the way the stored day keys count them, also on a phone set to the Buddhist or Islamic calendar.
+    static var apexGregorian: Calendar {
+        let phone = Calendar.autoupdatingCurrent
+        guard phone.identifier != .gregorian else { return phone }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = phone.locale
+        calendar.timeZone = phone.timeZone
+        calendar.firstWeekday = phone.firstWeekday
+        return calendar
+    }
+}
+
+extension Date.FormatStyle {
+    func gregorian(_ locale: Locale) -> Self {
+        var style = self.locale(locale)
+        style.calendar = .apexGregorian
+        return style
+    }
+}
+
 enum AppLanguage: String, CaseIterable, Identifiable {
     case english = "en"
     case thai = "th"
@@ -45,10 +66,12 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         }
     }
 
+    var speechCode: String { locale.identifier(.bcp47).replacing("-u-ca-gregory", with: "") }
+
     var locale: Locale {
         switch self {
         case .english: Locale(identifier: "en_GB")
-        case .thai: Locale(identifier: "th_TH")
+        case .thai: Locale(identifier: "th_TH@calendar=gregorian")
         case .romanian: Locale(identifier: "ro_RO")
         case .german: Locale(identifier: "de_DE")
         case .swissGerman: Locale(identifier: "de_CH")
@@ -163,7 +186,7 @@ final class LanguageState {
 
     func dateKey(_ value: String) -> String {
         guard let date = ISO8601DateFormatter.apexDateOnly.date(from: value) else { return value }
-        return date.formatted(.dateTime.day().month(.abbreviated).year().locale(language.locale))
+        return date.formatted(.dateTime.day().month(.abbreviated).year().gregorian(language.locale))
     }
 
     /// Campaigns and debriefs intentionally persist canonical English copy so

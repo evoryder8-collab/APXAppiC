@@ -147,7 +147,7 @@ export function SkillMedalsCard({ standings: history, week, saveQuest }: {
           <summary className="cursor-pointer py-3 font-bold text-amber-200">{t('Weekly trophies')} · {week.trophies.length}</summary>
           <ul className="grid max-h-72 gap-3 overflow-auto pb-4">
             {week.trophies.map(win => <li key={win.date} className="grid gap-1">
-              <strong className="text-amber-200">✦ {new Intl.DateTimeFormat(language, {dateStyle:'medium',timeZone:'UTC'}).format(new Date(win.date))}</strong>
+              <strong className="text-amber-200">✦ {new Intl.DateTimeFormat(language, {dateStyle:'medium',timeZone:'UTC',calendar:'gregory'}).format(new Date(win.date))}</strong>
               <span>{win.names.map(t).join(' · ')}</span>
             </li>)}
           </ul>

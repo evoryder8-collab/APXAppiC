@@ -901,7 +901,7 @@ export function Nutrition() {
 
   const num = 'font-mono font-bold text-ink'
   const selectedIsFuture = selectedLogDate > today
-  const dateLocale = language === 'ro' ? 'ro-RO' : language === 'th' ? 'th-TH' : 'en-GB'
+  const dateLocale = language === 'ro' ? 'ro-RO' : language === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB'
   const selectedDateLabel = new Intl.DateTimeFormat(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(selectedDateObject)
 
   const moveNutritionDay = (offset: number): void => {

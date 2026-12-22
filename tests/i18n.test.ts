@@ -4,6 +4,15 @@ import { isSelectableIntroLanguage, LANGUAGE_OPTIONS, localizedLoginError } from
 import { ACTIVITY_TRANSLATIONS, UI_TRANSLATIONS } from '../src/lib/translations.ts'
 import { translateAvatarAssessmentSummary } from '../src/lib/avatarLocalization.ts'
 import { replaceInterfaceSegment } from '../src/lib/translationSegments.ts'
+import { datedChartAxis } from '../src/lib/datedChartAxis.ts'
+import { nutritionDayLabel } from '../src/lib/nutritionBalance.ts'
+import { formatProgressPhotoMoment } from '../src/lib/progressPhoto.ts'
+
+test('Thai dates count the same year as every other screen', () => {
+  assert.equal(nutritionDayLabel('2026-12-21', '2026-12-22', 'th'), '21 ธ.ค. 2026')
+  assert.match(formatProgressPhotoMoment({ captured_at: '2026-12-21T09:00:00Z', local_date: '2026-12-21' }, 'th', 'UTC'), /2026/)
+  assert.match(datedChartAxis(['2025-01-01', '2026-12-21'], 'th').ticks.at(-1)!.label, /26$/)
+})
 
 test('language selector always exposes English, Thai, and Romanian', () => {
   assert.deepEqual(LANGUAGE_OPTIONS.map((option) => option.value), ['en', 'th', 'ro'])

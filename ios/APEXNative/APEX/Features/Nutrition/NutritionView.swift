@@ -1058,7 +1058,7 @@ private struct DailyLogCard: View {
             VStack(alignment: .leading, spacing: 19) {
                 Text(language.text("Daily log"))
                     .font(APEXFont.display(27))
-                Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(language.language.locale)))
+                Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().gregorian(language.language.locale)))
                     .font(APEXFont.mono(12))
                     .foregroundStyle(APEXColor.secondaryInk)
 

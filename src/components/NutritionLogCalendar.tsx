@@ -36,7 +36,7 @@ export function NutritionLogCalendar({
 }: NutritionLogCalendarProps) {
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
-  const dateLocale = language === 'ro' ? 'ro-RO' : language === 'th' ? 'th-TH' : 'en-GB'
+  const dateLocale = language === 'ro' ? 'ro-RO' : language === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB'
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pressStart = useRef<{ date: string; x: number; y: number } | null>(null)
   const suppressClickDate = useRef<string | null>(null)
