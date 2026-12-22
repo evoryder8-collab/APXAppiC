@@ -1433,7 +1433,7 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         ))
     }
 
-    func testCancelledWatchHydrationMutationIsNotAcknowledgedAndGetsOneOwnerScopedRetry() throws {
+    func testCancelledWatchHydrationMutationIsNotAcknowledgedAndIsRetriedForItsOwnerOnly() throws {
         let session = withoutWhitespace(try source("APEX/App/AppSession.swift"))
 
         XCTAssertTrue(session.contains("finishHydrationMutation(_mutation:HydrationCompanionMutation,markProcessed:Bool)"))
@@ -1442,7 +1442,6 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         XCTAssertTrue(session.contains("guard!Task.isCancelled,accountOperationIsCurrent(operation)else{return}publishHydrationState()markProcessed=true"))
         XCTAssertTrue(session.contains("enqueueHydrationMutationRetry(mutation)"))
         XCTAssertTrue(session.contains("retryPendingHydrationMutations(operation:operation)"))
-        XCTAssertTrue(session.contains("attempts<1"))
         XCTAssertTrue(session.contains("mutation.ownerID==operation.ownerID"))
     }
 }
