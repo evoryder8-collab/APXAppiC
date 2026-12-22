@@ -24,6 +24,9 @@ struct AppRootView: View {
             case .induction:
                 accessProtected { InductionView() }
                     .transition(.move(edge: .trailing).combined(with: .opacity))
+            case .loadFailed:
+                accessProtected { LoadFailedView() }
+                    .transition(.opacity)
             case .consent:
                 accessProtected { ConsentView() }
                     .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -103,7 +106,7 @@ struct AppRootView: View {
 
     private var protectedRoute: Bool {
         switch session.route {
-        case .induction, .consent, .portal: return true
+        case .induction, .loadFailed, .consent, .portal: return true
         default: return false
         }
     }
@@ -119,6 +122,47 @@ struct AppRootView: View {
             APEXLaunchView()
         } else {
             Color.clear
+        }
+    }
+}
+
+private struct LoadFailedView: View {
+    @Environment(AppSession.self) private var session
+    @State private var language = LanguageState.shared
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 22) {
+                    APEXMark(size: 74)
+                    Text(language.text("Could not reach FITR MAX. Try again when you are online."))
+                        .font(APEXFont.body(17, weight: .semibold))
+                        .foregroundStyle(APEXColor.ink)
+                    Button { Task { await session.retryFirstLoad() } } label: {
+                        Text(language.text("Try again"))
+                            .font(APEXFont.body(17, weight: .bold))
+                            .foregroundStyle(APEXColor.ink)
+                            .padding(.vertical, 16)
+                            .frame(maxWidth: .infinity)
+                            .background(APEXColor.teal.gradient, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    Button { Task { await session.signOut() } } label: {
+                        Text(language.text("Sign out"))
+                            .font(APEXFont.body(15, weight: .bold))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                            .padding(.vertical, 14)
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(24)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 }

@@ -782,8 +782,22 @@ final class AppSession {
                 await service.stopRealtime()
             }
         }
-        route = TrainingInduction.shouldEnterPortal(profile: data.profile, settings: data.settings)
-            ? .portal : .induction
+        if data.profile == nil && data.settings == nil {
+            route = .loadFailed
+        } else {
+            route = TrainingInduction.shouldEnterPortal(profile: data.profile, settings: data.settings)
+                ? .portal : .induction
+        }
+    }
+
+    /// Opens the account again after nothing of it could be read.
+    func retryFirstLoad() async {
+        guard route == .loadFailed else { return }
+        beginAccountBoundary()
+        completeAccountBoundary()
+        route = .launching
+        bootstrapped = false
+        await bootstrap()
     }
 
     var interfaceMode: PortalUIMode { PortalUIMode.current(from: data.settings) }
@@ -907,6 +921,7 @@ final class AppSession {
             switch ProcessInfo.processInfo.arguments[index + 1] {
             case "welcome": route = .welcome
             case "induction": route = .induction
+            case "load-failed": route = .loadFailed
             case "consent": route = .consent
             case "persona": route = .persona
             case "access-recovery":
@@ -1310,7 +1325,7 @@ final class AppSession {
                     await importHealthQuietly(operation: operation)
                     return
                 }
-                route = .induction
+                route = .loadFailed
                 return
             }
         }
@@ -2785,6 +2800,7 @@ final class AppSession {
             routeToAccessRecoveryBoundary(for: ownerID)
             return
         }
+        await retryFirstLoad()
         guard route == .portal else { return }
         guard let operation = accountOperationLease() else { return }
         // The bell is about today. Re-read it from what is on the phone before the slower sync,

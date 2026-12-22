@@ -2166,4 +2166,54 @@ final class SignedInStartTests: XCTestCase {
         let left = try await phone.store.pendingOperations(for: phone.owner)
         XCTAssertTrue(left.isEmpty)
     }
+
+    // MARK: A first load that fails
+
+    func testAFailedFirstLoadNeverOpensTheSetupQuestions() async throws {
+        let phone = try await StubPhone(signInAge: 60, saved: false)
+        let account = APEXDebugFixture.dashboard(userID: phone.owner)
+        try phone.serverAnswers { path, _ in
+            path.hasPrefix("/rest/v1/") && !path.contains("/rpc/") ? .json(503, #"{"message":"busy"}"#) : nil
+        }
+        let app = phone.app()
+        await app.bootstrap()
+        XCTAssertEqual(app.route, .loadFailed)
+
+        // The server answers again and the person returns: their own account opens.
+        try phone.serverAnswers(account)
+        let returned = Task { await app.onAppBecameActive() }
+        let opened = await eventually { app.route == .portal }
+        XCTAssertTrue(opened, "Route: \(app.route)")
+        XCTAssertEqual(app.data.profile?.userID, phone.owner)
+        returned.cancel()
+        await app.signOut()
+    }
+
+    func testAnAccountWhoseAccessReturnsOpensInsteadOfAskingTheSetupQuestions() async throws {
+        let phone = try await StubPhone(signInAge: 60, saved: false)
+        let account = APEXDebugFixture.dashboard(userID: phone.owner)
+        try phone.serverAnswers(account, access: phone.access(state: .locked))
+        let app = phone.app()
+        await app.bootstrap()
+        XCTAssertFalse(EntitlementStore.shared.isUnlocked)
+        XCTAssertNotEqual(app.route, .induction)
+
+        try phone.serverAnswers(account)
+        let returned = Task { await app.onAppBecameActive() }
+        let opened = await eventually { app.route == .portal }
+        XCTAssertTrue(opened, "Route: \(app.route)")
+        returned.cancel()
+        await app.signOut()
+    }
+
+    func testARealNewAccountStillGetsTheSetupQuestions() async throws {
+        let phone = try await StubPhone(signInAge: 60, saved: false)
+        try phone.serverAnswers()
+        let app = phone.app()
+        let start = Task { await app.bootstrap() }
+        let asked = await eventually { app.route == .induction }
+        XCTAssertTrue(asked, "Route: \(app.route)")
+        start.cancel()
+        await app.signOut()
+    }
 }
