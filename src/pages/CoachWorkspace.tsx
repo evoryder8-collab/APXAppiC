@@ -16,6 +16,7 @@ import {
   type CoachRosterEntry,
   type CoachSessionTemplate,
 } from '../lib/coachPlatform'
+import { copyReport } from '../lib/exportReport'
 import { readableError, useLanguage } from '../lib/i18n'
 import { useStore } from '../store/AppStore'
 
@@ -156,7 +157,7 @@ export function CoachWorkspace() {
       const base = `${window.location.origin}${window.location.pathname}`
       setInviteLink(`${base}#/coach/invite/${receipt.token}`)
       setInviteEmail('')
-      toast(t('Invite copied'), 'ok')
+      toast(t('Invite ready'), 'ok')
     } catch (error) {
       toast(readableError(error, 'Could not create invitation.'), 'error')
     } finally {
@@ -165,8 +166,8 @@ export function CoachWorkspace() {
   }
 
   const copyInvite = async () => {
-    await navigator.clipboard.writeText(inviteLink)
-    toast(t('Invite copied'), 'ok')
+    if (await copyReport(inviteLink)) toast(t('Invite copied'), 'ok')
+    else toast(t('Clipboard blocked'), 'error')
   }
 
   const updateSession = (sessionID: string, patch: Partial<CoachSessionTemplate>) => {

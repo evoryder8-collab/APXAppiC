@@ -12,6 +12,8 @@ const COPY: Record<string, Record<IntroLanguage, string>> = {
   'Request visual progress': { en: 'Request visual progress', ro: 'Solicită progresul vizual', th: 'ขอสิทธิ์ดูภาพความคืบหน้า' },
   'Create private invite': { en: 'Create private invite', ro: 'Creează invitație privată', th: 'สร้างคำเชิญส่วนตัว' },
   'Copy invite link': { en: 'Copy invite link', ro: 'Copiază linkul', th: 'คัดลอกลิงก์คำเชิญ' },
+  'Invite ready': { en: 'Invite ready', ro: 'Invitația este gata', th: 'คำเชิญพร้อมแล้ว' },
+  'Clipboard blocked': { en: 'Clipboard blocked', ro: 'Copierea este blocată', th: 'คัดลอกไม่ได้' },
   'Invite copied': { en: 'Invite copied', ro: 'Invitație copiată', th: 'คัดลอกคำเชิญแล้ว' },
   'Search clients': { en: 'Search clients', ro: 'Caută clienți', th: 'ค้นหาลูกค้า' },
   'No clients yet': { en: 'No clients yet', ro: 'Încă nu ai clienți', th: 'ยังไม่มีลูกค้า' },
