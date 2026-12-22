@@ -343,7 +343,8 @@ struct SimpleHomeView: View {
                    AttributeGraph layout cycle. This screen has only a handful
                    of cards, so eager layout is both bounded and stable. */
                 VStack(spacing: 15) {
-                    RecoveryMorningCard(date: selectedDate)
+                    // A card for each day, so nothing typed or loaded for one day is saved on another.
+                    RecoveryMorningCard(date: selectedDate).id(today)
 
                     if let targets {
                         NutritionGlanceCard(
@@ -2753,6 +2754,8 @@ private struct RecoveryMorningCard: View {
     @State private var recovery = ""
     @State private var weight = ""
     @State private var expanded = false
+    @State private var refused: Set<MorningCheckLogic.Field> = []
+    @State private var saving = false
     @FocusState private var morningFieldFocused: Bool
     let date: Date
     private var source: String { session.data.settings?.addons["recovery_data_source"]?.stringValue ?? "apple" }
@@ -2904,16 +2907,18 @@ private struct RecoveryMorningCard: View {
                 .foregroundStyle(statusTint)
                 .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
+            HStack(alignment: .bottom) {
                 scoreField(
                     language.text(source == "other" ? "Sleep" : "Watch Sleep Score"),
                     text: $sleep,
+                    field: .sleep,
                     identifier: "morning-sleep-score"
                 )
                 if source == "other" {
-                    scoreField("Recovery", text: $recovery, identifier: "morning-recovery-score")
+                    scoreField(language.text("Recovery"), text: $recovery, field: .recovery, identifier: "morning-recovery-score")
                 }
             }
+            if !refused.isDisjoint(with: [.sleep, .recovery]) { refusal("Enter a score from 0 to 100.") }
             VStack(alignment: .leading, spacing: 5) {
                 Text(language.text("Morning weight"))
                     .font(APEXFont.body(9, weight: .bold))
@@ -2931,14 +2936,16 @@ private struct RecoveryMorningCard: View {
                 }
                 .padding(11)
                 .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
+                .overlay { refusedOutline(.weight) }
+                if refused.contains(.weight) { refusal(MorningCheckLogic.weightRefusal(weightUnit)) }
             }
             Text(language.text(source == "other" ? "Enter the 0 to 100 score your own watch or app gives you. Apple Health context is still imported automatically." : "HealthKit exposes measured sleep duration and stages, but not Apple's Sleep Score to third-party apps. Enter the score shown in the Sleep app to use it in FITR MAX."))
                 .font(APEXFont.body(9)).foregroundStyle(APEXColor.secondaryInk)
             Button(language.text("Save morning check")) {
                 morningFieldFocused = false
                 save()
-                expanded = false
             }
+                .disabled(saving)
                 .accessibilityIdentifier("morning-save")
                 .buttonStyle(.borderedProminent)
                 .tint(APEXColor.green)
@@ -2952,8 +2959,32 @@ private struct RecoveryMorningCard: View {
             }
         }
     }
-    private func scoreField(_ title: String, text: Binding<String>, identifier: String) -> some View {
-        VStack(alignment: .leading) { Text(title).font(APEXFont.body(9, weight: .bold)); TextField("%", text: text).keyboardType(.numberPad).focused($morningFieldFocused).accessibilityIdentifier(identifier).font(APEXFont.mono(15)).multilineTextAlignment(.center).padding(11).background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14)) }
+    private func scoreField(_ title: String, text: Binding<String>, field: MorningCheckLogic.Field, identifier: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(title).font(APEXFont.body(9, weight: .bold))
+            TextField("%", text: text)
+                .keyboardType(.numberPad)
+                .focused($morningFieldFocused)
+                .accessibilityLabel(title)
+                .accessibilityIdentifier(identifier)
+                .font(APEXFont.mono(15))
+                .multilineTextAlignment(.center)
+                .padding(11)
+                .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
+                .overlay { refusedOutline(field) }
+        }
+    }
+    @ViewBuilder
+    private func refusedOutline(_ field: MorningCheckLogic.Field) -> some View {
+        if refused.contains(field) {
+            RoundedRectangle(cornerRadius: 14).stroke(APEXColor.danger, lineWidth: 1.5)
+        }
+    }
+    private func refusal(_ message: String) -> some View {
+        Label(language.text(message), systemImage: "exclamationmark.triangle.fill")
+            .font(APEXFont.body(11, weight: .semibold))
+            .foregroundStyle(APEXColor.danger)
+            .fixedSize(horizontal: false, vertical: true)
     }
     private func load() {
         if let kilograms = session.data.dailyLogs.last(where: { $0.date == date.apexDateKey })?.weightKG {
@@ -2974,14 +3005,19 @@ private struct RecoveryMorningCard: View {
         recovery = row["recovery_pct"]?.numberValue.map { String(Int($0)) } ?? ""
     }
     private func save() {
-        guard let entry = MorningCheckLogic.entry(
+        let entry = MorningCheckLogic.entry(
             sleep: sleep,
             recovery: recovery,
             weight: weight,
             source: source,
             weightUnit: weightUnit
-        ), let operation = session.accountOperationLease() else { return }
+        )
+        refused = entry.refused
+        guard entry.sleepScore != nil || entry.weightKG != nil,
+              let operation = session.accountOperationLease() else { return }
+        saving = true
         Task {
+            defer { saving = false }
             do {
                 if let weightKG = entry.weightKG {
                     try await session.saveMorningWeight(
@@ -2990,20 +3026,22 @@ private struct RecoveryMorningCard: View {
                         operation: operation
                     )
                 }
-                guard let sleepValue = entry.sleepScore else { return }
-                try await session.updateSettings({ settings in
-                    var rows = settings.addons["recovery_history"]?.arrayValue ?? []
-                    rows.removeAll { $0.objectValue?["date"]?.stringValue == date.apexDateKey }
-                    rows.append(.object([
-                        "date": .string(date.apexDateKey),
-                        "source": .string(source),
-                        "sleep_score": source == "apple" ? .number(sleepValue) : .null,
-                        "sleep_pct": source == "other" ? .number(sleepValue) : .null,
-                        "recovery_pct": source == "other" ? (entry.recoveryScore.map(JSONValue.number) ?? .null) : .null,
-                        "updated_at": .string(Date().ISO8601Format()),
-                    ]))
-                    settings.addons["recovery_history"] = .array(Array(rows.suffix(730)))
-                }, operation: operation)
+                if let sleepValue = entry.sleepScore {
+                    try await session.updateSettings({ settings in
+                        var rows = settings.addons["recovery_history"]?.arrayValue ?? []
+                        rows.removeAll { $0.objectValue?["date"]?.stringValue == date.apexDateKey }
+                        rows.append(.object([
+                            "date": .string(date.apexDateKey),
+                            "source": .string(source),
+                            "sleep_score": source == "apple" ? .number(sleepValue) : .null,
+                            "sleep_pct": source == "other" ? .number(sleepValue) : .null,
+                            "recovery_pct": source == "other" ? (entry.recoveryScore.map(JSONValue.number) ?? .null) : .null,
+                            "updated_at": .string(Date().ISO8601Format()),
+                        ]))
+                        settings.addons["recovery_history"] = .array(Array(rows.suffix(730)))
+                    }, operation: operation)
+                }
+                expanded = !entry.refused.isEmpty
             } catch is CancellationError {
                 return
             } catch {

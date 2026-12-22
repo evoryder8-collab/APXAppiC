@@ -637,7 +637,7 @@ final class NutritionDayTests: XCTestCase {
         // What the field shows is what it saves: 172 lb goes back in as 78 kg, not as 172 kg.
         let saved = try XCTUnwrap(MorningCheckLogic.entry(
             sleep: "", recovery: "", weight: "172.0", source: "apple", weightUnit: .pounds
-        )?.weightKG)
+        ).weightKG)
         XCTAssertEqual(saved, 78, accuracy: 0.05)
         XCTAssertEqual(MorningCheckLogic.weightText(kilograms: 78.4, unit: .kilograms, locale: Locale(identifier: "de_DE")), "78,4")
     }
