@@ -1657,7 +1657,7 @@ private struct MealFoodPicker: View {
     }
 
     private func describeAmount(_ food: Food, _ quantity: Double, _ unit: FoodUnitKind) -> String {
-        let number = FoodQuantity.formatQuantity(quantity)
+        let number = language.decimal(FoodQuantity.formatQuantity(quantity))
         switch unit {
         case .serving, .piece:
             let equivalent = FoodPortionMath.equivalentAmount(food, quantity: quantity, unit: unit)
