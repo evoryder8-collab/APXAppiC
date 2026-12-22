@@ -169,7 +169,7 @@ struct ManualWorkoutLoggerView: View {
                     showSearch = false
                 }
             }
-            .alert(problem ?? "", isPresented: Binding(
+            .alert(language.text(problem ?? ""), isPresented: Binding(
                 get: { problem != nil }, set: { if !$0 { problem = nil } }
             )) {
                 Button(language.text("OK"), role: .cancel) {}
@@ -279,7 +279,7 @@ struct ManualWorkoutLoggerView: View {
         GlassCard(radius: 20, padding: 14) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(draft.wrappedValue.name)
+                    Text(language.text(draft.wrappedValue.name))
                         .font(APEXFont.body(15, weight: .bold))
                     Spacer(minLength: 6)
                     Button {
@@ -408,13 +408,13 @@ struct ManualWorkoutLoggerView: View {
                     onSaved()
                     dismiss()
                 } else {
-                    problem = language.text("Add reps or cardio time before saving.")
+                    problem = "Add reps or cardio time before saving."
                 }
             } catch is CancellationError {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                problem = error.localizedDescription
+                problem = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -439,10 +439,10 @@ struct MovementPicker: View {
                     } label: {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(item.localizedName(language.language))
+                                Text(language.text(item.name))
                                     .font(APEXFont.body(14, weight: .bold))
                                     .foregroundStyle(APEXColor.ink)
-                                Text("\(item.equipment) · \(item.muscles.joined(separator: ", "))")
+                                Text(item.detail(in: language))
                                     .font(APEXFont.mono(8))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }
@@ -464,7 +464,7 @@ struct MovementPicker: View {
                 }
                 if results.count == 1, let item = results.first,
                    GuidedArtwork.reference(item.movementID).previewSeconds != nil {
-                    ChallengeDemo(id: item.movementID, name: item.localizedName(language.language),
+                    ChallengeDemo(id: item.movementID, name: language.text(item.name),
                                   onSelect: { onPick(item) })
                         .id(item.id)
                         .foregroundStyle(.white)

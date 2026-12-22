@@ -69,6 +69,7 @@ struct LiveRunView: View {
                     } label: {
                         Image(systemName: "xmark").frame(width: 45, height: 45).background(.black.opacity(0.5), in: Circle())
                     }
+                    .accessibilityLabel(language.text("Close"))
                     Spacer()
                     VStack(spacing: 2) {
                         Text(language.text(effectiveMission).uppercased(with: language.language.locale)).font(APEXFont.mono(11)).tracking(1.4)
@@ -82,6 +83,7 @@ struct LiveRunView: View {
                     Button { position = .userLocation(followsHeading: true, fallback: .automatic) } label: {
                         Image(systemName: "location.fill").frame(width: 45, height: 45).background(.black.opacity(0.5), in: Circle())
                     }
+                    .accessibilityLabel(language.text("Show my location"))
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 18)
@@ -141,7 +143,7 @@ struct LiveRunView: View {
                                     .font(APEXFont.body(11, weight: .bold))
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 14)
-                                    .frame(height: 38)
+                                    .frame(minHeight: 38)
                                     .background(.white.opacity(0.12), in: Capsule())
                             }
                         }
@@ -163,6 +165,7 @@ struct LiveRunView: View {
                                         .frame(width: 78, height: 78)
                                 }
                                 .buttonStyle(OrbitControlStyle(color: APEXColor.cyan))
+                                .accessibilityLabel(language.text("Start run"))
                             } else {
                                 Button {
                                     location.state == .paused ? location.resume() : location.pause()
@@ -172,6 +175,7 @@ struct LiveRunView: View {
                                         .frame(width: 66, height: 66)
                                 }
                                 .buttonStyle(OrbitControlStyle(color: APEXColor.amber))
+                                .accessibilityLabel(language.text(location.state == .paused ? "Resume" : "Pause"))
 
                                 Button { location.markManualLap() } label: {
                                     Image(systemName: "flag.fill")
@@ -179,6 +183,7 @@ struct LiveRunView: View {
                                         .frame(width: 58, height: 58)
                                 }
                                 .buttonStyle(OrbitControlStyle(color: APEXColor.violet))
+                                .accessibilityLabel(language.text("Mark lap"))
 
                                 Button { showFinish = true } label: {
                                     Image(systemName: "stop.fill")
@@ -186,6 +191,7 @@ struct LiveRunView: View {
                                         .frame(width: 66, height: 66)
                                 }
                                 .buttonStyle(OrbitControlStyle(color: APEXColor.danger))
+                                .accessibilityLabel(language.text("Finish"))
                             }
                         }
                     }
@@ -244,7 +250,7 @@ struct LiveRunView: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 }

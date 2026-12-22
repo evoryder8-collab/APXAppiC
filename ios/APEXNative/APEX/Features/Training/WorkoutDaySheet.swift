@@ -377,7 +377,7 @@ struct WorkoutDaySheet: View {
                 .font(APEXFont.body(10, weight: .semibold))
                 .foregroundStyle(APEXColor.secondaryInk)
                 if !exercise.notes.isEmpty {
-                    Text(language.text(exercise.notes))
+                    Text(ExerciseCatalog.localizedNote(exercise.notes, language: language))
                         .font(APEXFont.body(10, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
@@ -404,7 +404,7 @@ struct WorkoutDaySheet: View {
     }
 
     private func number(_ value: Double) -> String {
-        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+        value == value.rounded() ? String(Int(value)) : language.decimal(String(format: "%.1f", value))
     }
 
     private func prescription(_ planned: PlannedExercise) -> String {
@@ -453,7 +453,7 @@ struct WorkoutDaySheet: View {
     }
 
     private func logLine(_ log: WorkoutLog) -> String {
-        let prefix = "\(log.exerciseName) · \(language.text("set")) \(log.setNumber): "
+        let prefix = "\(language.text(log.exerciseName)) · \(language.text("set")) \(log.setNumber): "
         if log.skipped { return prefix + language.text("skipped") }
         guard let reps = log.reps else {
             return prefix + ExerciseLogging.factSummary(log)
@@ -482,7 +482,7 @@ struct WorkoutDaySheet: View {
                         stepButton("minus") {
                             adjust(-0.25)
                         }
-                        Text(String(format: "%.2f L", water))
+                        Text(language.format("%.2f L", water))
                             .font(APEXFont.mono(13, weight: .bold))
                             .frame(minWidth: 62)
                         stepButton("plus") {
@@ -537,7 +537,7 @@ struct WorkoutDaySheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -551,7 +551,7 @@ struct WorkoutDaySheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }

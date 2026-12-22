@@ -2283,6 +2283,24 @@ final class SignedInStartTests: XCTestCase {
         }
     }
 
+    func testAccessRenewedOnTheServerOpensOnTheFirstStartAndEndedAccessStaysShut() async throws {
+        for boot in [SystemBootSession.identifier(), "earlier-start"] {
+            for (state, opens) in [(AccountAccessEnvelope.State.granted, true), (.revoked, false)] {
+                let name = "\(state), \(boot == "earlier-start" ? "after a phone restart" : "same phone start")"
+                let phone = try await StubPhone(signInAge: 60, expiresAt: "2020-01-01T00:00:00Z", boot: boot)
+                try phone.serverAnswers(APEXDebugFixture.dashboard(userID: phone.owner),
+                                        access: phone.access(state: state, expiresAt: "2099-12-31T23:59:59Z"))
+                let app = phone.app()
+                await app.bootstrap()
+                XCTAssertTrue(phone.server.seen.contains { $0.contains("get_my_app_access") }, name)
+                XCTAssertEqual(EntitlementStore.shared.isUnlocked, opens, name)
+                XCTAssertEqual(app.data.workoutSessions.isEmpty, !opens, name)
+                XCTAssertEqual(app.route, opens ? .portal : .loadFailed, name)
+                await app.signOut()
+            }
+        }
+    }
+
     // MARK: A refresh
 
     /// The app open on this account, with these rows on screen.

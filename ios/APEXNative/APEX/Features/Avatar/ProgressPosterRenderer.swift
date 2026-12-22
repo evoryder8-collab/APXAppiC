@@ -46,6 +46,7 @@ enum ProgressPosterRenderer {
         let bodyWeight: String
         let kilograms: String
         let footer: String
+        let locale: Locale
 
         @MainActor init(_ language: LanguageState) {
             kicker = language.text("PRIVATE PROGRESS")
@@ -54,6 +55,7 @@ enum ProgressPosterRenderer {
             bodyWeight = language.text("BODY WEIGHT")
             kilograms = language.text("KG")
             footer = language.text("CREATED PRIVATELY ON DEVICE")
+            locale = language.language.locale
         }
     }
 
@@ -321,8 +323,8 @@ enum ProgressPosterRenderer {
 
     private static func drawWeight(before: Double, after: Double, words: Words) {
         let delta = ((after - before) * 10).rounded() / 10
-        let change = (delta > 0 ? "+" : "") + formatted(delta)
-        let line = "\(words.bodyWeight)  \(formatted(before)) → \(formatted(after)) \(words.kilograms)  (\(change) \(words.kilograms))"
+        let change = (delta > 0 ? "+" : "") + formatted(delta, words.locale)
+        let line = "\(words.bodyWeight)  \(formatted(before, words.locale)) → \(formatted(after, words.locale)) \(words.kilograms)  (\(change) \(words.kilograms))"
         UIColor(red: 0.722, green: 0.655, blue: 1, alpha: 0.18).setFill()
         UIBezierPath(roundedRect: CGRect(x: 72, y: 1210, width: 560, height: 50), cornerRadius: 25).fill()
         text(line, at: CGPoint(x: 94, y: 1242 - 16), width: 520,
@@ -357,8 +359,8 @@ enum ProgressPosterRenderer {
         UIFont.systemFont(ofSize: size, weight: weight)
     }
 
-    private static func formatted(_ value: Double) -> String {
-        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+    private static func formatted(_ value: Double, _ locale: Locale) -> String {
+        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", locale: locale, value)
     }
 
     /// Written to a temporary file so it can be shared, never uploaded.

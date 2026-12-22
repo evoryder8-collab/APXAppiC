@@ -175,4 +175,24 @@ final class MealProtocolGuideTests: XCTestCase {
         let saved = sections([key: .array([.string("200 g rice"), .string("2 eggs")])])
         XCTAssertEqual(saved, [MealProtocolGuide.Section(title: nil, foods: ["200 g rice", "2 eggs"])])
     }
+    /// The switch "Adapt late post-workout meals to dinner" in Settings, with the website's rule.
+    func testAMealAfterTrainingShowsDinnerFoodsInTheEveningAndSnacksBefore() {
+        func titles(_ clock: String, _ addons: [String: JSONValue]?, saved: [String: JSONValue]? = nil) -> [String?] {
+            MealProtocolGuide.sections(
+                persona: "constantine", protocolOwner: nil,
+                slot: MealProtocolGuide.guideSlot(for: "post_workout", finishedAt: clock, addons: addons),
+                savedSlot: "post_workout", goal: "recomp", language: "en", overrides: saved
+            ).map(\.title)
+        }
+        let dinner = ["CARBOHYDRATES", "PROTEIN SOURCES", "FATS"]
+        XCTAssertEqual(titles("19:00", nil), dinner)
+        XCTAssertEqual(titles("18:59", nil), ["QUICK PICKS"])
+        XCTAssertEqual(titles("21:00", ["adaptive_post_workout_dinner": .bool(false)]), ["QUICK PICKS"])
+        XCTAssertEqual(titles("21:00", ["adaptive_post_workout_dinner": .bool(true)]), dinner)
+        XCTAssertEqual(MealProtocolGuide.guideSlot(for: "lunch", finishedAt: "21:00", addons: nil), "lunch")
+        // A list the person wrote for this meal stays theirs at any hour.
+        let own: [String: JSONValue] = ["constantine:post_workout:recomp:en": .array([.string("2 eggs")])]
+        XCTAssertEqual(titles("21:00", nil, saved: own), [nil])
+        XCTAssertEqual(titles("12:00", nil, saved: own), [nil])
+    }
 }

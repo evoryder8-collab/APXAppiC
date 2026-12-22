@@ -374,6 +374,15 @@ struct MealComposerView: View {
         }
     }
 
+    /// Reads the app's own meal names in the person's language and keeps the stored name until they change it.
+    private var name: Binding<String> {
+        let suggested = language.text(request.displayName)
+        return Binding(
+            get: { draft.displayName == request.displayName ? suggested : draft.displayName },
+            set: { draft.displayName = $0 == suggested ? request.displayName : $0 }
+        )
+    }
+
     private var mealSummary: some View {
         GlassCard(radius: 30, padding: 20) {
             VStack(alignment: .leading, spacing: 17) {
@@ -382,7 +391,7 @@ struct MealComposerView: View {
                         Text(language.text("Meal name"))
                             .font(APEXFont.body(12, weight: .bold))
                             .foregroundStyle(APEXColor.secondaryInk)
-                        TextField(language.text("Meal name"), text: $draft.displayName)
+                        TextField(language.text("Meal name"), text: name)
                             .font(APEXFont.display(26))
                             .textInputAutocapitalization(.words)
                             .accessibilityIdentifier("meal-composer-name")
@@ -450,11 +459,18 @@ struct MealComposerView: View {
     private var guidePersona: String { session.data.profile?.persona.rawValue ?? "constantine" }
     private var guideGoal: String { session.data.profile?.goal.rawValue ?? "recomp" }
 
+    private var guideSlot: String {
+        MealProtocolGuide.guideSlot(
+            for: draft.mealSlot, finishedAt: memoryTargetTime, addons: session.data.settings?.addons
+        )
+    }
+
     private var guideSections: [MealProtocolGuide.Section] {
         MealProtocolGuide.sections(
             persona: guidePersona,
             protocolOwner: session.data.profile?.bespokePersona,
-            slot: draft.mealSlot,
+            slot: guideSlot,
+            savedSlot: draft.mealSlot,
             goal: guideGoal,
             language: language.language.rawValue,
             overrides: session.data.settings?.addons["meal_protocol_overrides"]?.objectValue
@@ -634,7 +650,7 @@ struct MealComposerView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                errorMessage = error.localizedDescription
+                errorMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -708,7 +724,7 @@ struct MealComposerView: View {
                                                 return
                                             } catch {
                                                 guard session.accountOperationIsCurrent(operation) else { return }
-                                                errorMessage = error.localizedDescription
+                                                errorMessage = AuthFailureCopy.key(for: error)
                                             }
                                         }
                                     }
@@ -944,7 +960,7 @@ struct MealComposerView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                errorMessage = error.localizedDescription
+                errorMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -1051,7 +1067,7 @@ struct MealComposerView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            errorMessage = error.localizedDescription
+            errorMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -1073,7 +1089,7 @@ struct MealComposerView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            errorMessage = error.localizedDescription
+            errorMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -1176,7 +1192,7 @@ private struct MealComposerItemCard: View {
                             .accessibilityIdentifier("meal-item-select-\(item.name)")
                         }
 
-                        Text(item.personalLabel.isEmpty ? item.name : item.personalLabel)
+                        Text(item.personalLabel.isEmpty ? language.text(item.name) : item.personalLabel)
                             .font(APEXFont.display(15))
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1252,7 +1268,7 @@ private struct MealComposerItemCard: View {
                         .accessibilityIdentifier("meal-item-select-\(item.name)")
                     }
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.personalLabel.isEmpty ? item.name : item.personalLabel)
+                        Text(item.personalLabel.isEmpty ? language.text(item.name) : item.personalLabel)
                             .font(APEXFont.display(density == .compact ? 16 : 21))
                             .lineLimit(1)
                         if density == .expanded, let brand = item.brand, !brand.isEmpty {
@@ -1599,7 +1615,7 @@ private struct MealFoodPicker: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                message = error.localizedDescription
+                message = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -1648,7 +1664,7 @@ private struct MealFoodPicker: View {
     }
 
     private func describeAmount(_ food: Food, _ quantity: Double, _ unit: FoodUnitKind) -> String {
-        let number = FoodQuantity.formatQuantity(quantity)
+        let number = language.decimal(FoodQuantity.formatQuantity(quantity))
         switch unit {
         case .serving, .piece:
             let equivalent = FoodPortionMath.equivalentAmount(food, quantity: quantity, unit: unit)
@@ -1821,7 +1837,7 @@ private struct PresetCreationSheet: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            errorMessage = error.localizedDescription
+            errorMessage = AuthFailureCopy.key(for: error)
         }
     }
 }

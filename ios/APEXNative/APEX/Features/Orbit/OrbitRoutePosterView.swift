@@ -35,7 +35,7 @@ struct OrbitRoutePosterSheet: View {
 
                     Picker(language.text("Style"), selection: $style) {
                         Text(language.text("Map")).tag("map")
-                        Text(language.text("Constellation")).tag("constellation")
+                        Text(language.text("Stars")).tag("constellation")
                         Text(language.text("Elevation")).tag("elevation")
                         Text(language.text("Minimal")).tag("minimal")
                     }
@@ -119,7 +119,7 @@ struct OrbitRoutePosterSheet: View {
             )
             message = nil
         } catch {
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -158,7 +158,7 @@ struct OrbitRoutePosterSheet: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
         }
     }
 }

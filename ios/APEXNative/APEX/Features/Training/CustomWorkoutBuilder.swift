@@ -560,7 +560,7 @@ struct CustomWorkoutBuilder: View {
                 tempoDown: 2,
                 tempoPause: 0,
                 tempoNote: "",
-                notes: "\(pick.item.equipment) · \(pick.item.muscles.joined(separator: ", "))",
+                notes: pick.item.note,
                 incrementKG: pick.item.incrementKG,
                 isLite: false,
                 optional: false,
@@ -710,11 +710,11 @@ struct CustomWorkoutBuilder: View {
                                 } label: {
                                     HStack(spacing: 11) {
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(item.localizedName(language.language))
+                                            Text(language.text(item.name))
                                                 .font(APEXFont.body(14, weight: .bold))
                                                 .foregroundStyle(APEXColor.ink)
                                                 .fixedSize(horizontal: false, vertical: true)
-                                            Text("\(item.equipment) · \(item.muscles.joined(separator: ", "))")
+                                            Text(item.detail(in: language))
                                                 .font(APEXFont.mono(8))
                                                 .foregroundStyle(APEXColor.secondaryInk)
                                                 .lineLimit(1)
@@ -788,7 +788,7 @@ struct CustomWorkoutBuilder: View {
                             .frame(height: 24)
                             .background(APEXColor.violet, in: Capsule())
                     }
-                    Text(pick.wrappedValue.item.localizedName(language.language))
+                    Text(language.text(pick.wrappedValue.item.name))
                         .font(APEXFont.body(14, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 6)
@@ -935,7 +935,7 @@ struct CustomWorkoutBuilder: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }

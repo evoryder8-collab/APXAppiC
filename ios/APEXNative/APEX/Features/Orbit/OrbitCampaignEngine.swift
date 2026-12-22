@@ -364,22 +364,23 @@ enum OrbitCampaignEngine {
             OrbitReadinessComponent(
                 id: "consistency", label: "Consistency",
                 state: completed.count >= 10 ? "strong" : completed.count >= 5 ? "on_track" : "developing",
-                reason: "\(completed.count) campaign sessions are recorded as completed."
+                reason: completed.count == 1 ? "1 campaign session is recorded as completed." : "\(completed.count) campaign sessions are recorded as completed."
             ),
             OrbitReadinessComponent(
                 id: "long_run", label: "Long-run progression",
                 state: longRuns.count >= 4 ? "on_track" : longRuns.count >= 2 ? "developing" : "needs_attention",
-                reason: "\(longRuns.count) recent long runs are available for comparison."
+                reason: longRuns.count == 1 ? "1 recent long run is available for comparison." : "\(longRuns.count) recent long runs are available for comparison."
             ),
             OrbitReadinessComponent(
                 id: "aerobic_control", label: "Aerobic control",
                 state: controlled.count >= max(3, Int(Double(recent.count) * 0.7)) ? "strong" : controlled.count >= 2 ? "moderate" : "developing",
-                reason: "\(controlled.count) recent runs were completed at controlled perceived effort."
+                reason: controlled.count == 1 ? "1 recent run was completed at controlled perceived effort." : "\(controlled.count) recent runs were completed at controlled perceived effort."
             ),
             OrbitReadinessComponent(
                 id: "fueling", label: "Fueling practice",
                 state: fueling.count >= 3 ? "on_track" : fueling.isEmpty ? "needs_attention" : "developing",
-                reason: fueling.isEmpty ? "No completed fueling rehearsal is recorded yet." : "\(fueling.count) long-run notes mention fueling practice."
+                reason: fueling.isEmpty ? "No completed fueling rehearsal is recorded yet."
+                    : fueling.count == 1 ? "1 long-run note mentions fueling practice." : "\(fueling.count) long-run notes mention fueling practice."
             ),
             OrbitReadinessComponent(
                 id: "strength", label: "Strength coordination",

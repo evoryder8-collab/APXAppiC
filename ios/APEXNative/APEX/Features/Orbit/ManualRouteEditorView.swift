@@ -47,7 +47,7 @@ struct ManualRouteEditorView: View {
                     .font(APEXFont.body(11, weight: .bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
-                    .frame(height: 38)
+                    .frame(minHeight: 38)
                     .background(.black.opacity(0.66), in: Capsule())
                     .padding(12)
             }
@@ -119,7 +119,7 @@ struct ManualRouteEditorView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 }

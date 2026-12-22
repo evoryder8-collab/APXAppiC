@@ -672,7 +672,7 @@ struct TrainTogetherRestLines: View {
         var parts = [language.text(set.exercise)]
         if let reps = set.reps {
             // The figure and its unit stay on one line.
-            let load = set.kg.map { "\($0.formatted(.number.precision(.fractionLength(0...1))))\u{00A0}kg" }
+            let load = set.kg.map { "\($0.formatted(.number.precision(.fractionLength(0...1)).locale(language.language.locale)))\u{00A0}kg" }
             parts.append(load.map { "\(reps) × \($0)" } ?? (reps == 1 ? language.text("1 rep") : language.format("%d reps", reps)))
         }
         if let rir = set.rir { parts.append(language.text("RIR") + "\u{00A0}\(rir)") }

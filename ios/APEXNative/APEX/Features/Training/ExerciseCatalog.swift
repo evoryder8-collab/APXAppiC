@@ -32,12 +32,35 @@ struct ExerciseCatalogItem: Codable, Identifiable, Hashable, Sendable {
         names[language.rawValue] ?? name
     }
 
+    /// The note a custom workout keeps of a movement.
+    var note: String { "\(equipment) · \(muscles.joined(separator: ", "))" }
+
+    @MainActor
+    func equipment(in language: LanguageState) -> String {
+        equipment.components(separatedBy: " · ").map { place in
+            place.components(separatedBy: " or ").map { language.text($0) }.joined(separator: " / ")
+        }.joined(separator: " · ")
+    }
+
+    /// The note as the person reads it, in their language.
+    @MainActor
+    func detail(in language: LanguageState) -> String {
+        let worked = muscles.map { code in
+            // "frontDelts" reads "Front delts".
+            let words = code.replacing(#/[A-Z]/#) { " " + $0.output.lowercased() }
+            return language.text(words.prefix(1).uppercased() + words.dropFirst())
+        }
+        return "\(equipment(in: language)) · \(worked.joined(separator: ", "))"
+    }
+
     /// Matches on the display name and on every alias in every language, so
     /// "flotari" finds push-ups whichever language the app is set to.
+    @MainActor
     func matches(_ query: String, language: AppLanguage) -> Bool {
         let needle = query.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
         guard !needle.isEmpty else { return true }
         var haystack = [id, movementID, name, equipment, localizedName(language)]
+        haystack.append(LanguageState.shared.text(name))
         haystack.append(contentsOf: names.values)
         haystack.append(contentsOf: aliases.values.flatMap { $0 })
         haystack.append(contentsOf: muscles)
@@ -77,6 +100,18 @@ enum ExerciseCatalog {
     static var categories: [ExerciseCatalogCategory] { payload.categories }
     static let choices = all.flatMap { item in
         item.id == "single_leg_romanian_deadlift" ? payload.hingeOptions : [item]
+    }
+
+    private static let itemsByName = Dictionary(
+        (all + payload.hingeOptions).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first }
+    )
+    private static let itemsByNote = Dictionary(all.map { ($0.note, $0) }, uniquingKeysWith: { first, _ in first })
+
+    static func item(named name: String) -> ExerciseCatalogItem? { itemsByName[name] }
+
+    @MainActor
+    static func localizedNote(_ note: String, language: LanguageState) -> String {
+        itemsByNote[note]?.detail(in: language) ?? language.text(note)
     }
 
     static func hingeOption(named name: String) -> ExerciseCatalogItem? {
@@ -221,6 +256,7 @@ enum ExerciseCatalog {
         return matches?.count == 1 ? matches?.first : nil
     }
 
+    @MainActor
     static func search(_ query: String, category: String, language: AppLanguage) -> [ExerciseCatalogItem] {
         let matches = choices.filter { item in
             (category == "all" || item.categories.contains(category)) && item.matches(query, language: language)

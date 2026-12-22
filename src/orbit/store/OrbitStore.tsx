@@ -462,14 +462,16 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
     if (activeRun?.campaign_session_id && sessionIds.has(activeRun.campaign_session_id)) await setActiveRun({ ...activeRun, campaign_session_id: null })
     for (const session of campaignSessions) await removeEntity('sessions', session.id)
     await removeEntity('campaigns', campaignId)
-    // The server unlinks finished runs itself. Here too, or it would refuse the next note on one of them.
-    const linked = stateRef.current.runs.filter((run) => run.campaign_session_id && sessionIds.has(run.campaign_session_id)).map((run) => ({ ...run, campaign_session_id: null }))
-    for (const run of linked) await orbitPut('runs', run)
-    const unlinked = new Map(linked.map((run) => [run.id, run]))
-    const next = { ...stateRef.current, runs: stateRef.current.runs.map((run) => unlinked.get(run.id) ?? run) }
+    // The server unlinks finished runs itself. Here too, or it would refuse the next note on one of them, and the
+    // first upload of a run that still waits. That one is queued again.
+    const unlink = (run: OrbitRun) => run.campaign_session_id && sessionIds.has(run.campaign_session_id) ? { ...run, campaign_session_id: null } : run
+    for (const run of stateRef.current.runs.map(unlink).filter((run, index) => run !== stateRef.current.runs[index])) {
+      await (run.sync_state === 'synced' ? orbitPut('runs', run) : saveEntity('runs', run))
+    }
+    const next = { ...stateRef.current, runs: stateRef.current.runs.map(unlink) }
     stateRef.current = next
     setState(next)
-  }, [removeEntity, setActiveRun])
+  }, [removeEntity, saveEntity, setActiveRun])
 
   const exportPrivateData = useCallback(() => {
     if (!userId) return

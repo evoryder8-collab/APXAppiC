@@ -48,7 +48,7 @@ final class RecoveryPlannerTests: XCTestCase {
         ))
         XCTAssertTrue(compact.contains("catchisCancellationError{return}"))
         XCTAssertTrue(compact.contains(
-            "catch{guardsession.accountOperationIsCurrent(operation)else{return}installing=falsesession.alertMessage=error.localizedDescription}"
+            "catch{guardsession.accountOperationIsCurrent(operation)else{return}installing=falsesession.showAlert(for:error)}"
         ))
     }
 

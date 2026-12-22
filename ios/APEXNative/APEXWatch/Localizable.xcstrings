@@ -2845,13 +2845,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ L aus deinem Profil und der heutigen iPhone-Aktivität"
+            "value": "%@ l aus deinem Profil und der heutigen iPhone-Aktivität"
           }
         },
         "de-CH": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ L us dim Profil und de hütige iPhone-Aktivität"
+            "value": "%@ l us dim Profil und de hütige iPhone-Aktivität"
           }
         },
         "es": {
@@ -5071,6 +5071,65 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld%% ของเป้า"
+          }
+        }
+      }
+    },
+    "That did not work. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That did not work. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das hat nicht geklappt. Versuch es noch einmal."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das hät nöd klappet. Probier's nomal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No ha funcionado. Inténtalo de nuevo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non ha funzionato. Riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "うまくいきませんでした。もう一度お試しください。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não funcionou. Tenta novamente."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu a funcționat. Încearcă din nou."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่สำเร็จ โปรดลองอีกครั้ง"
           }
         }
       }

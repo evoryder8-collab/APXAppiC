@@ -268,11 +268,8 @@ final class ProfileIntegrityTests: XCTestCase {
             .contains("protocolOwner: session.data.profile?.bespokePersona"))
     }
 
-    /// São Paulo put its clocks forward at midnight on 21 October 1990, so that day has no midnight to read an age from.
-    func testAgeCountsGregorianYearsEvenForABirthdayWithoutAMidnight() throws {
-        let original = NSTimeZone.default
-        defer { NSTimeZone.default = original }
-        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/Sao_Paulo"))
+    /// On a phone set to the Islamic calendar the shorter years made this person a year older (`-testRegion SA`).
+    func testAgeCountsGregorianYearsOnEveryPhoneCalendar() throws {
         let gregorian = Calendar(identifier: .gregorian)
         let born = try XCTUnwrap(gregorian.date(from: DateComponents(year: 1990, month: 10, day: 21, hour: 12)))
         let years = try XCTUnwrap(gregorian.dateComponents([.year], from: born, to: .now).year)

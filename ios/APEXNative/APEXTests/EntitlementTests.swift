@@ -912,7 +912,7 @@ final class AccountAccessEnvelopeTests: XCTestCase {
 
         let expired = EntitlementStore()
         expired.prepareForAccount(ownerID)
-        XCTAssertTrue(expired.resolve(
+        XCTAssertFalse(expired.resolve(
             cached: cached,
             expectedUserID: ownerID,
             currentBuild: 100,
@@ -921,6 +921,7 @@ final class AccountAccessEnvelopeTests: XCTestCase {
         ))
         XCTAssertEqual(expired.access, .locked)
         XCTAssertFalse(expired.isUnlocked)
+        XCTAssertEqual(expired.resolution, .resolving, "The server may have renewed it, so its answer decides")
     }
 
     @MainActor
@@ -1127,7 +1128,7 @@ final class AccountAccessEnvelopeTests: XCTestCase {
 
         let stale = EntitlementStore()
         stale.prepareForAccount(ownerID)
-        XCTAssertTrue(stale.resolve(
+        XCTAssertFalse(stale.resolve(
             cached: cached,
             expectedUserID: ownerID,
             currentBuild: 100,

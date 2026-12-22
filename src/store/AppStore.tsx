@@ -1559,6 +1559,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [dailyLogsReady, data.activity_logs, data.activity_types, data.events, data.profile, data.settings, upsert])
 
+  // The last energy result this page saved. A page of another version may count the day differently, and the two
+  // would otherwise correct each other without end.
+  const savedEnergy = useRef('')
   useEffect(() => {
     const profile = data.profile
     if (!profile || !dailyLogsReady || profile.user_id !== scopeRef.current) return
@@ -1589,6 +1592,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       existing.estimated_tdee === estimatedTdee &&
       (existing.computed_pal ?? null) === computedPal
     ) return
+    const result = [profile.user_id, date, mode, estimatedTdee, computedPal].join()
+    if (savedEnergy.current === result) return
+    savedEnergy.current = result
     upsert('daily_logs', dailyActivityUpdate(profile.user_id, date, existing, {
       estimated_tdee: estimatedTdee,
       computed_pal: computedPal,

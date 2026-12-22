@@ -144,7 +144,8 @@ final class LanguageState {
         else { return value }
         let exact = bundle.localizedString(forKey: value, value: value, table: "Localizable")
         if exact != value { return AppBrand.displayText(exact) }
-        return AppBrand.displayText(translatedPlanBadge(value) ?? translatedRuntimePattern(value) ?? value)
+        return AppBrand.displayText(translatedPlanBadge(value) ?? translatedRuntimePattern(value)
+            ?? ExerciseCatalog.item(named: value)?.localizedName(language) ?? value)
     }
 
     /// Plan badges carry a number or an event's name. The tables keep the sentence with a wider gap in its place.
@@ -198,6 +199,19 @@ final class LanguageState {
         )
     }
 
+    /// "1 rep" or "12 reps". One has a sentence of its own, because in most languages more changes than the noun.
+    func count(_ value: Int, one: String, many: String) -> String {
+        guard value != 1 else { return text(one) }
+        // Romanian says "19 zile", but "20 de zile" and "120 de zile".
+        guard language == .romanian, value >= 20, !(1...19).contains(value % 100) else { return format(many, value) }
+        return String(format: text(many).replacingOccurrences(of: "%d ", with: "%d de "), locale: language.locale, value)
+    }
+
+    /// "22.5" as the app keeps it, with the decimal sign of the person's language.
+    func decimal(_ number: String) -> String {
+        number.replacing(".", with: language.locale.decimalSeparator ?? ".")
+    }
+
     func lowercased(_ value: String) -> String {
         text(value).lowercased(with: language.locale)
     }
@@ -211,8 +225,9 @@ final class LanguageState {
     }
 
     func dateKey(_ value: String) -> String {
-        guard let date = ISO8601DateFormatter.apexDateOnly.date(from: value) else { return value }
-        return date.formatted(.dateTime.day().month(.abbreviated).year().gregorian(language.locale))
+        guard let date = APEXDateMath.date(from: value) else { return value }
+        return date.formatted(Date.FormatStyle(locale: language.locale, calendar: APEXDateMath.calendar, timeZone: .gmt)
+            .day().month(.abbreviated).year())
     }
 
     /// Campaigns and debriefs intentionally persist canonical English copy so
@@ -330,11 +345,13 @@ final class LanguageState {
                 ? "ย้าย \(title) จาก \(dateKey(values[1])) ไป \(dateKey(values[2])) เพราะ \(values[3]) อยู่ในวันเดิม แผนเดิมยังมองเห็นได้"
                 : "\(title) a fost mutată din \(dateKey(values[1])) în \(dateKey(values[2])) deoarece \(values[3]) ocupă data inițială. Planul original rămâne vizibil."
         }
-        return nil
+        return translatedRuntimeSentence(value)
     }
 
     /// The same sentences as the tables keep them: a wider gap stands where the source has a number, name or date.
     private static let runtimeSentences = [
+        "  Start with 3-4 reps in reserve and keep every movement pain-free.",
+        "  · planned prescription",
         "  campaign sessions are recorded as completed.",
         "  day: carbohydrate portions move first; protein moves last.",
         "  day: casein remains protein-led at   g.",
@@ -350,13 +367,25 @@ final class LanguageState {
         "  recent long runs are available for comparison.",
         "  recent runs were completed at controlled perceived effort.",
         "3 controlled blocks of   minutes with easy recovery.",
+        "All planned meals were logged, but their timing rhythm was  /100",
+        "Apple Sleep Score   supported the planned training day",
+        "Baseline calibrated: VO2max   from your watch pulled Endurance toward  ",
+        "Baseline credit:   Apple Health workouts in the 60 days before FITR MAX",
+        "FITR MAX will keep all   training days while changing how stress is placed across the week.",
+        "Focus T25 confirmation |   min |   |  ",
         "Foundation to First Marathon was selected because the recent base is below the marathon-specific gate:   run days per week, approximately   km per week and a longest recent run near   km.",
+        "Imported mobility session (  min) fed Flexibility",
         "Long-run rehearsal:   g carbohydrate across familiar pre-run, during-run and recovery foods, plus   g recovery protein. Nothing changes until you apply it.",
+        "Meal schedule completed with a  /100 rhythm signal. Health consistency gained context",
         "Optional   g carbohydrate adjustment around the run. Review the exact change before applying it.",
         "Orbit contributes   recorded endurance minutes. The Avatar receives one authoritative endurance record, not raw GPS points.",
+        "Recovery score   supported the planned training day",
         "The race is   days away, but a credible Foundation plus marathon-specific journey needs approximately   days. A later race is recommended.",
         "The run carried high recovery cost and the next lower-body session is  . Orbit proposes protecting that session rather than silently moving it.",
         "There are   days until the race, which is shorter than Orbit’s 12-week marathon-specific block. Choose a later event or change the objective rather than compressing the progression.",
+        "VO2max measured at  . Endurance anchored toward  ",
+        "Wearable cardio (  min) fed Endurance",
+        "Wearable strength work (  min) fed Strength",
     ].map { sentence in
         (sentence, "^" + filled(NSRegularExpression.escapedPattern(for: sentence), with: Array(repeating: "(.+?)", count: 4)) + "$")
     }
@@ -368,6 +397,7 @@ final class LanguageState {
         for (sentence, pattern) in Self.runtimeSentences {
             guard let values = captures(pattern, in: value) else { continue }
             return Self.filled(text(sentence), with: values.map { value in
+                if Double(value) != nil { return decimal(value) }
                 let label = value.capitalized
                 return [text(value), text(label)].first { $0 != value && $0 != label } ?? dateKey(value)
             })
@@ -379,7 +409,7 @@ final class LanguageState {
         var values = values[...]
         return sentence.replacing(#/ {2,}/#) { gap in
             let value = values.popFirst() ?? ""
-            if gap.range.lowerBound == sentence.startIndex { return value + " " }
+            if sentence[..<gap.range.lowerBound].last.map("(（".contains) ?? true { return value + " " }
             return " " + value + (gap.output.count > 2 ? " " : "")
         }
     }

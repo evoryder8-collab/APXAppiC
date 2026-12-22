@@ -436,7 +436,7 @@ enum ProgressPhotoEngine {
                 count(sets, .sets, one: "set", many: "sets"),
                 count(reps, .reps, one: "rep", many: "reps"),
                 figure(.water, units.gallons ? quantity(Double(waterML) / 3_785.411_784, "gal", UnitVolume.gallons)
-                                             : quantity(Double(waterML) / 1_000, "L", UnitVolume.liters), caption: language.text("water")),
+                                             : quantity(Double(waterML) / 1_000, locale.litre, UnitVolume.liters), caption: language.text("water")),
             ].compactMap { $0 }
         }
     }

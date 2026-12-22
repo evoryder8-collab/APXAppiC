@@ -509,6 +509,17 @@ enum HydrationSource: String, Codable, CaseIterable, Hashable, Sendable {
     case food
     case healthKitExternal = "healthkit_external"
     case legacy
+
+    var label: String {
+        switch self {
+        case .iPhone: "iPhone"
+        case .watch: "Watch"
+        case .web: "Website"
+        case .food: "Food"
+        case .healthKitExternal: "Apple Health"
+        case .legacy: "Earlier version"
+        }
+    }
 }
 
 struct HydrationEvent: Codable, Identifiable, Hashable, Sendable {

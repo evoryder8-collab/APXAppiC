@@ -808,7 +808,9 @@ struct SimpleHomeView: View {
         for group in supplementGroups where !groupDone(group) {
             candidates.append(.init(
                 time: group.timeMinutes, kind: .supplements(group.id), eyebrow: "Next supplements",
-                title: language.text(group.label), meta: language.format("%@ · %d items", clock(group.timeMinutes), group.supplements.count),
+                title: language.text(group.label), meta: group.supplements.count == 1
+                    ? language.format("%@ · 1 item", clock(group.timeMinutes))
+                    : language.format("%@ · %d items", clock(group.timeMinutes), group.supplements.count),
                 button: "Mark group done", color: APEXColor.cyan
             ))
         }
@@ -817,7 +819,9 @@ struct SimpleHomeView: View {
            let planned = workoutPlans.first(where: { $0.programDay?.id == next.id })?.exercises, !planned.isEmpty {
             candidates.append(.init(
                 time: minutes(profile?.trainingTime ?? "19:00"), kind: .workout, eyebrow: "Today’s movement",
-                title: language.text(next.day.name), meta: language.format("~%d min · %d exercises", next.day.estimatedMinutes, planned.count),
+                title: language.text(next.day.name), meta: planned.count == 1
+                    ? language.format("~%d min · 1 exercise", next.day.estimatedMinutes)
+                    : language.format("~%d min · %d exercises", next.day.estimatedMinutes, planned.count),
                 button: "Start session", color: APEXColor.teal
             ))
         }
@@ -895,7 +899,7 @@ struct SimpleHomeView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -915,7 +919,7 @@ struct SimpleHomeView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -1384,7 +1388,7 @@ private struct WaterQuickAddSheet: View {
                         HStack(spacing: 8) {
                             ForEach(Array(composition.enumerated()), id: \.offset) { _, band in
                                 Label {
-                                    Text("\(hydrationBandName(band.kind)) · \(band.milliliters) mL")
+                                    Text("\(hydrationBandName(band.kind)) · \(band.milliliters) m\(language.language.locale.litre)")
                                 } icon: {
                                     Image(systemName: band.iconToken)
                                 }
@@ -1439,7 +1443,7 @@ private struct WaterQuickAddSheet: View {
                                     .submitLabel(.done)
                                     .focused($customIsFocused)
                                     .accessibilityIdentifier("hydration-custom-ml")
-                                Text("mL")
+                                Text("m\(language.language.locale.litre)")
                                     .font(APEXFont.mono(12, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
                                     .allowsHitTesting(false)
@@ -1574,7 +1578,7 @@ private struct WaterQuickAddSheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -1594,7 +1598,7 @@ private struct WaterQuickAddSheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -1617,7 +1621,7 @@ private struct WaterQuickAddSheet: View {
             VStack(spacing: 3) {
                 Image(systemName: preset.iconToken)
                 Text(displayName).lineLimit(1)
-                Text("\(preset.amountML) mL")
+                Text("\(preset.amountML) m\(language.language.locale.litre)")
                     .font(APEXFont.mono(9, weight: .medium))
             }
             .font(APEXFont.body(11, weight: .bold))
@@ -1709,7 +1713,7 @@ private struct HydrationManagementSheet: View {
                     .pickerStyle(.segmented)
 
                     if draft.effectiveTargetMode == .automatic {
-                        Text(draft.formattedAmount(liters: Double(automaticTarget.targetML) / 1_000))
+                        Text(draft.formattedAmount(liters: Double(automaticTarget.targetML) / 1_000, locale: language.language.locale))
                             .font(APEXFont.display(20))
                         Text(
                             language.format("Body baseline %d mL", automaticTarget.baselineML)
@@ -1736,7 +1740,7 @@ private struct HydrationManagementSheet: View {
                     }
                     Picker("Units", selection: $draft.unit) {
                         ForEach(WatchHydrationPreferences.Unit.allCases) { unit in
-                            Text(unit.label).tag(unit)
+                            Text(language.text(unit.label)).tag(unit)
                         }
                     }
                 }
@@ -1768,7 +1772,7 @@ private struct HydrationManagementSheet: View {
                                     Text(language.hydrationPresetName(preset.name))
                                         .font(APEXFont.body(14, weight: .bold))
                                     HStack(spacing: 0) {
-                                        Text("\(preset.amountML) mL")
+                                        Text("\(preset.amountML) m\(language.language.locale.litre)")
                                         Text(" · ")
                                         Text(language.text(preset.kind.rawValue.capitalized))
                                     }
@@ -1790,7 +1794,7 @@ private struct HydrationManagementSheet: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = AuthFailureCopy.key(for: error)
+                                        session.showAlert(for: error)
                                     }
                                 }
                             }
@@ -1806,7 +1810,7 @@ private struct HydrationManagementSheet: View {
                     Toggle("Confirmation haptics", isOn: $draft.confirmationHaptics)
                     Picker("Motion", selection: $draft.motionIntensity) {
                         ForEach(WatchHydrationPreferences.MotionIntensity.allCases) { value in
-                            Text(value.label).tag(value)
+                            Text(language.text(value.label)).tag(value)
                         }
                     }
                 }
@@ -1822,12 +1826,12 @@ private struct HydrationManagementSheet: View {
                                 .foregroundStyle(hydrationColor(event.paletteToken))
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 0) {
-                                    Text("\(event.amountML) mL")
+                                    Text("\(event.amountML) m\(language.language.locale.litre)")
                                     Text(" · ")
                                     Text(language.text(event.kind.rawValue.capitalized))
                                 }
                                     .font(APEXFont.body(13, weight: .bold))
-                                Text(event.source.rawValue.replacingOccurrences(of: "_", with: " ").capitalized)
+                                Text(language.text(event.source.label))
                                     .font(APEXFont.mono(9))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }
@@ -1850,7 +1854,7 @@ private struct HydrationManagementSheet: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = AuthFailureCopy.key(for: error)
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 }
@@ -1954,7 +1958,7 @@ private struct HydrationPresetEditor: View {
         NavigationStack {
             Form {
                 TextField("Preset name", text: $name)
-                Stepper("\(amountML) mL", value: $amountML, in: 10...5_000, step: 10)
+                Stepper("\(amountML) m\(language.language.locale.litre)", value: $amountML, in: 10...5_000, step: 10)
                 Picker("Drink type", selection: $kind) {
                     ForEach(kinds, id: \.self) { value in
                         Text(language.text(value.rawValue.capitalized)).tag(value)
@@ -2025,7 +2029,7 @@ private struct HydrationPresetEditor: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -2110,7 +2114,7 @@ private struct HydrationFigureGauge: View {
                             Spacer(minLength: 0)
                             if labelled {
                                 Text(isTarget || value == 0
-                                     ? language.format("%.2fL", value)
+                                     ? language.format("%.2f L", value).replacing(" ", with: "")
                                      : language.format("%.1f", value))
                                     .font(APEXFont.mono(isTarget ? 11 : 10, weight: isTarget ? .bold : .medium))
                                     .foregroundStyle(isTarget ? APEXColor.cyan : APEXColor.secondaryInk)
@@ -2231,7 +2235,7 @@ struct SupplementStackEditor: View {
                                 return
                             } catch {
                                 guard session.accountOperationIsCurrent(operation) else { return }
-                                session.alertMessage = AuthFailureCopy.key(for: error)
+                                session.showAlert(for: error)
                             }
                         }
                     } label: {
@@ -2240,10 +2244,10 @@ struct SupplementStackEditor: View {
                                 .font(.system(size: 19))
                                 .foregroundStyle(done ? APEXColor.green : APEXColor.secondaryInk)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(supplement.name)
+                                Text(language.text(supplement.name))
                                     .font(APEXFont.body(14, weight: .bold))
                                     .fixedSize(horizontal: false, vertical: true)
-                                Text("\(supplement.dose) · \(language.text(supplement.groupLabel))")
+                                Text("\(SupplementCatalogue.localizedDose(supplement.dose, language: language)) · \(language.text(supplement.groupLabel))")
                                     .font(APEXFont.body(10))
                                     .foregroundStyle(APEXColor.secondaryInk)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -2266,7 +2270,7 @@ struct SupplementStackEditor: View {
                         }
                         .buttonStyle(.bordered)
                         .tint(.red)
-                        .accessibilityLabel(Text(language.text("Remove")) + Text(" ") + Text(supplement.name))
+                        .accessibilityLabel(Text(language.text("Remove")) + Text(" ") + Text(language.text(supplement.name)))
                         .accessibilityIdentifier("supplement-remove-\(supplement.id.uuidString.lowercased())")
                     }
                     }
@@ -2321,7 +2325,7 @@ struct SupplementStackEditor: View {
                         return
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = AuthFailureCopy.key(for: error)
+                        session.showAlert(for: error)
                     }
                 }
             }
@@ -2347,7 +2351,7 @@ struct SupplementStackEditor: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = AuthFailureCopy.key(for: error)
+                            session.showAlert(for: error)
                         }
                     }
                 }
@@ -2428,6 +2432,9 @@ private struct TrainingQuickSheet: View {
     }
     private var liteMinutes: Int { max(8, SimpleHomeLogic.estimatedMinutes(liteExercises)) }
     private var shownMinutes: Int { lite ? liteMinutes : fullMinutes }
+    private var shownExercises: String {
+        language.count(shown.count, one: "1 exercise", many: "%d exercises")
+    }
 
     private func prescription(_ exercise: Exercise) -> String {
         let reps: String
@@ -2449,7 +2456,7 @@ private struct TrainingQuickSheet: View {
                     Text(language.text(completed ? "Completed training" : "Training preview"))
                         .font(APEXFont.display(20))
                     if !shown.isEmpty {
-                        Text(language.format("%d exercises · %d min", shown.count, shownMinutes))
+                        Text("\(shownExercises) · \(language.format("%d min", shownMinutes))")
                             .font(APEXFont.body(12, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
@@ -2504,7 +2511,7 @@ private struct TrainingQuickSheet: View {
                                 .background(APEXColor.teal.gradient, in: Circle())
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(language.text(day.name)).font(APEXFont.display(16))
-                                Text(language.format("%d min · %d exercises", shownMinutes, shown.count))
+                                Text("\(language.format("%d min", shownMinutes)) · \(shownExercises)")
                                     .font(APEXFont.mono(10))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }
@@ -3046,7 +3053,7 @@ private struct RecoveryMorningCard: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -3260,7 +3267,7 @@ private struct SupplementPickerRow: View {
         HStack(spacing: 7) {
             ForEach(entry.presetDoses, id: \.self) { value in
                 dosePill(
-                    label: entry.formattedDose(value),
+                    label: SupplementCatalogue.localizedDose(entry.formattedDose(value), language: language),
                     selected: !typingCustom && (chosen ?? entry.presetDoses.first) == value
                 ) {
                     chosen = value
@@ -3271,7 +3278,7 @@ private struct SupplementPickerRow: View {
                enough that a fixed list is always wrong for somebody, and
                asking for the brand name to get a number would be worse. */
             dosePill(
-                label: typingCustom && !custom.isEmpty ? "\(custom) \(entry.unit)" : language.text("Yours"),
+                label: typingCustom && !custom.isEmpty ? "\(custom) \(language.text(entry.unit))" : language.text("Yours"),
                 selected: typingCustom
             ) {
                 typingCustom = true
@@ -3295,7 +3302,7 @@ private struct SupplementPickerRow: View {
 
     private var customField: some View {
         HStack(spacing: 8) {
-            TextField(language.format("Amount in %@", entry.unit), text: $custom)
+            TextField(language.format("Amount in %@", language.text(entry.unit)), text: $custom)
                 .keyboardType(.decimalPad)
                 .focused($customFocused)
                 .font(APEXFont.mono(13))

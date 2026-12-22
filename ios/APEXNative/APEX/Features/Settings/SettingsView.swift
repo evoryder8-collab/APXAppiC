@@ -32,6 +32,9 @@ struct SettingsView: View {
     @State private var measuredBMRDraft = ""
     @State private var measuredBMRStatus = ""
     @State private var measuredBMRStatusIsError = false
+    @State private var nameDraft = ""
+    @State private var nameIsRefused = false
+    @FocusState private var nameFocused: Bool
 
     private var settings: UserSettings? { session.data.settings }
     private var profile: Profile? { session.profile }
@@ -88,7 +91,9 @@ struct SettingsView: View {
                 .map { String(Int($0.rounded())) } ?? ""
             measuredBMRStatus = ""
             measuredBMRStatusIsError = false
+            showStoredName()
         }
+        .onChange(of: profile?.displayName) { if !nameFocused { showStoredName() } }
         .confirmationDialog(language.text(.logoutWarning), isPresented: $showLogout, titleVisibility: .visible) {
             Button(language.text(.yesLogout), role: .destructive) { Task { await session.signOut() } }
             Button(language.text(.cancel), role: .cancel) {}
@@ -182,6 +187,7 @@ struct SettingsView: View {
     private var identityCard: some View {
         let displayName = profile?.displayName ?? "FITR MAX"
         let personaName = profile?.persona.displayName ?? "FITR MAX"
+        let metrics = targetMetrics
         return GlassCard(radius: 31, padding: 21) {
             VStack(alignment: .leading, spacing: 17) {
                 HStack(alignment: .top, spacing: 14) {
@@ -219,14 +225,70 @@ struct SettingsView: View {
                 Text(language.text(profile?.profileNote ?? "Your private performance system."))
                     .font(APEXFont.body(14, weight: .medium))
                     .foregroundStyle(APEXColor.secondaryInk).lineSpacing(4)
-                HStack(spacing: 8) {
-                    identityMetric("KCAL", profile?.targetKcal.map(String.init) ?? "—")
-                    identityMetric("PROTEIN", profile?.targetProteinG.map { "\($0)g" } ?? "—")
-                    identityMetric("FAT", profile?.targetFatG.map { "\($0)g" } ?? "—")
-                    identityMetric("CARBS", profile?.targetCarbsG.map { "\($0)g" } ?? "—")
+                nameField
+                ViewThatFits(in: .horizontal) {
+                    metricRow(metrics)
+                    VStack(spacing: 12) { metricRow(metrics.prefix(2)); metricRow(metrics.suffix(2)) }
+                    VStack(spacing: 12) { ForEach(metrics, id: \.title) { identityMetric($0.title, $0.value) } }
                 }
             }
         }
+    }
+
+    /// Today's targets as Nutrition shows them.
+    private var targetMetrics: [(title: String, value: String?)] {
+        let targets = session.data.nutritionTargets(on: session.data.accountDay()).flatMap { $0.isPublishable ? $0 : nil }
+        return [
+            ("KCAL", targets.map { String($0.targetCalories) }),
+            ("PROTEIN", targets.map { language.format("%d g", $0.proteinG) }),
+            ("FAT", targets.map { language.format("%d g", $0.fatG) }),
+            ("CARBS", targets.map { language.format("%d g", $0.carbsG) }),
+        ]
+    }
+
+    private func metricRow(_ metrics: some RandomAccessCollection<(title: String, value: String?)>) -> some View {
+        HStack(spacing: 8) {
+            ForEach(Array(metrics), id: \.title) { identityMetric($0.title, $0.value) }
+        }
+    }
+
+    private var nameField: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(language.text("Name")).font(APEXFont.display(16))
+            TextField(profile?.displayName ?? "", text: $nameDraft)
+                .textContentType(.name)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .focused($nameFocused)
+                .font(APEXFont.body(15, weight: .semibold))
+                .padding(13)
+                .background(.white.opacity(0.65), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .accessibilityLabel(language.text("Name"))
+                .accessibilityIdentifier("settings-name")
+                .onChange(of: nameFocused) { _, editing in if !editing { saveName() } }
+                .onDisappear(perform: saveName)
+            if nameIsRefused {
+                Label(language.text("Use 1 to 40 characters for your name."), systemImage: "exclamationmark.triangle.fill")
+                    .font(APEXFont.body(11, weight: .semibold))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func showStoredName() {
+        nameDraft = profile.map { $0.hasDefaultName ? "" : $0.displayName } ?? ""
+        nameIsRefused = false
+    }
+
+    private func saveName() {
+        guard let profile else { return }
+        let typed = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if typed == profile.displayName || (typed.isEmpty && profile.hasDefaultName) { return showStoredName() }
+        let name = Profile.acceptedName(typed)
+        nameIsRefused = name == nil
+        guard let name else { return }
+        mutateProfile { $0.displayName = name }
     }
 
     private var simpleModeCard: some View {
@@ -257,7 +319,7 @@ struct SettingsView: View {
                     Divider(); simpleToggle("Show next action card", key: "simple_show_next_action", default: false)
                 }
                 settingGroup(title: "ADHD mode", subtitle: "Only nutrition, four quick actions and your editable workout stay visible. Everything else is hidden from Simple Mode.", tint: APEXColor.violet) {
-                    Toggle("", isOn: addonBinding("adhd_mode", default: false))
+                    Toggle(language.text("ADHD mode"), isOn: addonBinding("adhd_mode", default: false))
                         .labelsHidden().tint(APEXColor.teal)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
@@ -371,11 +433,15 @@ struct SettingsView: View {
                                     Image(systemName: block.enabled ? "checkmark.square.fill" : "square")
                                         .foregroundStyle(block.enabled ? APEXColor.amber : APEXColor.secondaryInk)
                                 }.buttonStyle(.plain)
+                                .accessibilityLabel(language.text(block.label))
+                                .accessibilityAddTraits(block.enabled ? .isSelected : [])
                                 Text(language.text(block.label)).font(APEXFont.body(13, weight: .bold))
                                 Spacer()
                                 Button { moveMealBlock(block.id, minutes: -15) } label: { Image(systemName: "minus") }.buttonStyle(.bordered)
+                                    .accessibilityLabel(language.stepLabel(block.label, up: false))
                                 Text(block.time).font(APEXFont.mono(12)).frame(width: 52)
                                 Button { moveMealBlock(block.id, minutes: 15) } label: { Image(systemName: "plus") }.buttonStyle(.bordered)
+                                    .accessibilityLabel(language.stepLabel(block.label, up: true))
                             }
                             .padding(11)
                             .background(.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
@@ -555,12 +621,14 @@ struct SettingsView: View {
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
-                profileTextRow("Birthdate", value: profile?.birthdate ?? "") { next in
+                StoredDateRow(title: "Birthdate", kind: .birthdate, stored: profile?.birthdate ?? "", identifier: "settings-birthdate") { next in
                     mutateProfile { $0.birthdate = next }
                 }
-                profileTextRow("Default training time", value: profile?.trainingTime ?? "19:00") { next in
+                .font(APEXFont.display(16))
+                StoredDateRow(title: "Default training time", kind: .clockTime, stored: profile?.trainingTime ?? "19:00", identifier: "settings-training-time") { next in
                     mutateProfile { $0.trainingTime = next }
                 }
+                .font(APEXFont.display(16))
             }
         }
     }
@@ -626,7 +694,7 @@ struct SettingsView: View {
                 .buttonStyle(APEXPrimaryButtonStyle(color: .red))
                 if let snapshot = health.lastSnapshot {
                     HStack(spacing: 12) {
-                        healthMetric("WATER", snapshot.dietaryWaterL, "L")
+                        healthMetric("WATER", snapshot.dietaryWaterL, language.language.locale.litre)
                         healthMetric("STEPS", snapshot.steps, "")
                         healthMetric("ACTIVE", snapshot.activeEnergyKcal, "kcal")
                     }
@@ -764,6 +832,7 @@ struct SettingsView: View {
                         .background(selected == option.1 ? .white : .clear, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                         .shadow(color: selected == option.1 ? .black.opacity(0.07) : .clear, radius: 7, y: 3)
                 }.buttonStyle(.plain)
+                    .accessibilityAddTraits(selected == option.1 ? .isSelected : [])
             }
         }
         .padding(3).background(APEXColor.ink.opacity(0.055), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -783,7 +852,7 @@ struct SettingsView: View {
                 }
             }
             Spacer(minLength: 8)
-            Toggle("", isOn: Binding(get: { value }, set: onChange)).labelsHidden().tint(APEXColor.teal)
+            Toggle(language.text(title), isOn: Binding(get: { value }, set: onChange)).labelsHidden().tint(APEXColor.teal)
         }.padding(.vertical, 10)
     }
 
@@ -792,33 +861,30 @@ struct SettingsView: View {
             Image(systemName: icon).foregroundStyle(APEXColor.violet).frame(width: 34)
             Text(language.text(title)).font(APEXFont.body(14, weight: .semibold))
             Spacer()
-            Toggle("", isOn: Binding(get: { value }, set: onChange)).labelsHidden().tint(APEXColor.violet)
+            Toggle(language.text(title), isOn: Binding(get: { value }, set: onChange)).labelsHidden().tint(APEXColor.violet)
         }.frame(minHeight: 56)
     }
 
-    private func identityMetric(_ title: String, _ value: String) -> some View {
+    private func identityMetric(_ title: String, _ value: String?) -> some View {
         VStack(spacing: 5) {
-            Text(title).font(APEXFont.mono(8)).foregroundStyle(APEXColor.secondaryInk)
-            Text(value).font(APEXFont.mono(13))
-        }.frame(maxWidth: .infinity)
+            Text(language.text(title)).font(APEXFont.mono(8)).foregroundStyle(APEXColor.secondaryInk)
+            Text(value ?? "—").font(APEXFont.mono(13))
+        }
+        .fixedSize()
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("settings-target-\(title.lowercased())")
     }
 
     private func profileStepper(_ title: String, value: Double, unit: String, step: Double, adjust: @escaping (Double) -> Void) -> some View {
         HStack {
             Text(language.text(title)).font(APEXFont.display(17)); Spacer()
             Button { adjust(-step) } label: { Image(systemName: "minus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
-            Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)))) \(language.text(unit))")
+                .accessibilityLabel(language.stepLabel(title, up: false))
+            Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")
                 .font(APEXFont.mono(16)).frame(minWidth: 82)
             Button { adjust(step) } label: { Image(systemName: "plus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
-        }
-    }
-
-    private func profileTextRow(_ title: String, value: String, save: @escaping @MainActor @Sendable (String) -> Void) -> some View {
-        HStack {
-            Text(language.text(title)).font(APEXFont.display(16)); Spacer()
-            TextField("", text: Binding(get: { value }, set: save))
-                .font(APEXFont.mono(13)).multilineTextAlignment(.trailing).padding(12).frame(maxWidth: 150)
-                .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .accessibilityLabel(language.stepLabel(title, up: true))
         }
     }
 
@@ -860,7 +926,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -881,7 +947,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -894,7 +960,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -908,7 +974,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -922,7 +988,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -1012,7 +1078,7 @@ struct DeleteAccountButton: View {
                 Task {
                     defer { deleting = false }
                     do { try await session.deleteMyAccount(operation: owner) }
-                    catch { if session.accountOperationIsCurrent(owner) { session.alertMessage = AuthFailureCopy.key(for: error) } }
+                    catch { if session.accountOperationIsCurrent(owner) { session.showAlert(for: error) } }
                 }
             }
             Button(language.text("Cancel"), role: .cancel) {}

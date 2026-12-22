@@ -368,9 +368,9 @@ private struct NumericFactField: View {
                 .frame(height: 36)
                 .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 10))
         }
-        .onAppear { text = NumericFactDraft.display(value) }
+        .onAppear { text = shown(value) }
         .onChange(of: value) { _, next in
-            if !focused { text = NumericFactDraft.display(next) }
+            if !focused { text = shown(next) }
         }
         .onChange(of: focused) { _, next in
             focusChanged?(next)
@@ -382,13 +382,17 @@ private struct NumericFactField: View {
                 commit(text)
                 edited = false
             } else {
-                text = NumericFactDraft.display(value)
+                text = shown(value)
             }
         }
         .onDisappear {
             pendingCommit?.cancel()
             if focused, edited { commit(text) }
         }
+    }
+
+    private func shown(_ number: Double?) -> String {
+        LanguageState.shared.decimal(NumericFactDraft.display(number))
     }
 
     private func queueCommit(_ draft: String) {

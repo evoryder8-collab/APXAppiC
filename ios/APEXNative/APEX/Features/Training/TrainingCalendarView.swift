@@ -111,9 +111,10 @@ struct TrainingCalendarView: View {
                 Button {
                     shiftMonth(-1)
                 } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold))
+                    monthArrow("chevron.left", edge: .leading)
                 }
                 .buttonStyle(.plain)
+                .padding(.vertical, -14)
                 .accessibilityLabel(language.text("Previous month"))
                 .accessibilityIdentifier("calendar-previous-month")
                 Spacer()
@@ -124,9 +125,10 @@ struct TrainingCalendarView: View {
                 Button {
                     shiftMonth(1)
                 } label: {
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold))
+                    monthArrow("chevron.right", edge: .trailing)
                 }
                 .buttonStyle(.plain)
+                .padding(.vertical, -14)
                 .accessibilityLabel(language.text("Next month"))
                 .accessibilityIdentifier("calendar-next-month")
             }
@@ -155,6 +157,14 @@ struct TrainingCalendarView: View {
         }
         .accessibilityIdentifier("training-calendar")
         .onAppear { month = APEXDateMath.date(from: session.browsingDate.apexDateKey) ?? month }
+    }
+
+    /// 44 points to touch. The negative padding on the button keeps the row as low as the arrow itself.
+    private func monthArrow(_ symbol: String, edge: Alignment) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 13, weight: .bold))
+            .frame(width: 44, height: 44, alignment: edge)
+            .contentShape(.rect)
     }
 
     private func shiftMonth(_ delta: Int) {
@@ -258,7 +268,7 @@ struct TrainingCalendarView: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 }

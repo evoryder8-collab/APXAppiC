@@ -489,7 +489,7 @@ final class WatchHydrationStore: ObservableObject {
         } catch {
             healthMutationsInFlight.remove(sample.uuid)
             refreshAuthorizationStatus(waterType)
-            message = isAuthorized ? error.localizedDescription : permissionMessage
+            message = isAuthorized ? failureMessage : permissionMessage
         }
     }
 
@@ -558,7 +558,7 @@ final class WatchHydrationStore: ObservableObject {
             message = String(localized: "Entry removed")
         } catch {
             healthMutationsInFlight.remove(entry.id)
-            message = error.localizedDescription
+            message = failureMessage
         }
     }
 
@@ -1285,6 +1285,11 @@ final class WatchHydrationStore: ObservableObject {
 
     private var permissionMessage: String {
         String(localized: "Water is off. Allow it on iPhone: Health > profile > Apps and Services > FITR MAX.")
+    }
+
+    /// HealthKit's own sentence is for developers and follows no table of the Watch.
+    private var failureMessage: String {
+        String(localized: "That did not work. Try again.")
     }
 
     private func refreshAuthorizationStatus(_ waterType: HKQuantityType) {

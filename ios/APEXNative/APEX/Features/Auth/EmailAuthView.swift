@@ -112,7 +112,6 @@ struct EmailAuthView: View {
                         }
                         .buttonStyle(APEXPrimaryButtonStyle())
                         .disabled(!canSubmit)
-                        .opacity(canSubmit ? 1 : 0.5)
                     }
                 }
 
@@ -207,7 +206,7 @@ struct PasswordResetCompletionView: View {
                 Task {
                     defer { busy = false }
                     do { try await session.finishPasswordReset(password) }
-                    catch { session.alertMessage = AuthFailureCopy.key(for: error) }
+                    catch { session.showAlert(for: error) }
                 }
             }.buttonStyle(APEXPrimaryButtonStyle()).disabled(password.count < 6 || busy)
             Button(language.text("Cancel")) { Task { await session.signOut() } }.disabled(busy)
