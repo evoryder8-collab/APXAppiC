@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
+import type { Page } from '@playwright/test'
+import { launchChrome } from './fixtures/browser.ts'
 
 const audit = 'ios/APEXNative/Tools/audit-translation-coverage.mjs'
 const auditSource = readFileSync(audit, 'utf8')
@@ -153,5 +155,25 @@ test('every permission question is translated into every offered language', () =
     assert.ok(asked.length > 0)
     assert.deepEqual(Object.keys(texts).sort(), asked.sort())
     for (const key of asked) assert.deepEqual(Object.keys(texts[key]).sort(), [...watchLanguages].sort(), `${plist} ${key}`)
+  }
+})
+
+test('the muscle map shows no English words while it loads', async () => {
+  const folder = `${native}/APEX/Resources/MuscleMap`
+  const browser = await launchChrome()
+  try {
+    const page: Page = await browser.newPage()
+    const steps = new Set<string>()
+    await page.exposeFunction('step', (text: string) => { steps.add(text) })
+    await page.route('**/*', route => route.fulfill({ path: `${folder}/${new URL(route.request().url()).pathname.slice(1)}` }))
+    await page.addInitScript(() => {
+      const report = () => (window as unknown as { step: (text: string) => void }).step(document.body?.innerText.trim() ?? '')
+      new MutationObserver(report).observe(document, { subtree: true, childList: true, characterData: true })
+    })
+    await page.goto('https://musclemap.test/musclemap.html?labels=0&controls=0&interactive=0')
+    await page.waitForFunction(() => 'MuscleMap' in window)
+    assert.deepEqual([...steps], [''])
+  } finally {
+    await browser.close()
   }
 })
