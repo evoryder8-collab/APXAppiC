@@ -180,6 +180,8 @@ function hasTranslation(language, text) {
 
 // These literals are matched or concatenated solely as internal identifiers.
 const internalLiterals = {
+  // The stored name of an account without one. Screens show their own words for it.
+  'APEXModels.swift': ['APEX Athlete'],
   'GuidedArtworkView.swift': ['GuidedArtwork'],
   'BespokeProgrammeUpgrade.swift': ['day: : ', 'exercise: : : '],
   'MealBlocks.swift': ['post workout', 'after training'],

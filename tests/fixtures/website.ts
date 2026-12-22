@@ -170,6 +170,8 @@ export interface Website {
 }
 
 export async function startWebsite(): Promise<Website> {
+  // All test files share one process, and a Vite dev server in another file leaves it in development mode.
+  process.env.NODE_ENV = 'production'
   const outDir = await mkdtemp(join(tmpdir(), 'website-'))
   await build({
     configFile: false, envDir: false, publicDir: false, base: '/', logLevel: 'error',
