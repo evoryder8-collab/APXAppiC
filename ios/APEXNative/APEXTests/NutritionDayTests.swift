@@ -667,7 +667,11 @@ final class NutritionDayTests: XCTestCase {
     /// A recalculation at noon on `date`, as the app runs one: a goal history it changed is kept with the settings.
     @discardableResult
     private func recalculate(_ data: inout DashboardData, on date: String) throws -> FBEngineInput {
-        let noon = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: date)).addingTimeInterval(12 * 3_600)
+        // The account can live on another clock than the phone the tests run on.
+        var clock = Calendar(identifier: .gregorian)
+        clock.timeZone = data.accountTimeZone
+        let parts = date.split(separator: "-").compactMap { Int($0) }
+        let noon = try XCTUnwrap(clock.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)))
         let waterTargets = DailyWaterTargets(data: data, coachManaged: false, followsCoach: false, includeCustom: true)
         let scored = try XCTUnwrap(FitnessBrainService.scoredInput(from: data, waterTargets: waterTargets, now: noon))
         if scored.historyChanged {

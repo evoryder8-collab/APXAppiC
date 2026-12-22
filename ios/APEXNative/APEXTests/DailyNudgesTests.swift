@@ -645,7 +645,7 @@ extension DailyNudgesTests {
 
     private func moment(_ day: String, hour: Int, minute: Int = 0) -> Date {
         let parts = day.split(separator: "-").compactMap { Int($0) }
-        return Calendar.current.date(from: DateComponents(
+        return Calendar(identifier: .gregorian).date(from: DateComponents(
             year: parts[0], month: parts[1], day: parts[2], hour: hour, minute: minute
         ))!
     }

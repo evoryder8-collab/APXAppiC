@@ -212,7 +212,7 @@ final class ProgressDepthTests: XCTestCase {
     }
 
     private func joined(_ day: String) throws -> DashboardData.AccountCreation {
-        .init(userID: journeyOwner, date: try XCTUnwrap(APEXDateMath.date(from: day)))
+        .init(userID: journeyOwner, date: try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: day)))
     }
 
     /// Apple Health hands over every walk it holds on the first sync, years before the account existed.
