@@ -165,8 +165,8 @@ struct VisualProgressView: View {
                                 .accessibilityIdentifier("progress-take-photo")
                                 .buttonStyle(.borderedProminent)
                                 .tint(APEXColor.violet)
-                                PhotosPicker(selection: $selectedItem, matching: .images) {
-                                    Label(language.text("Library"), systemImage: "photo")
+                                PhotosPicker(selection: $selectedItem, matching: .images) { [title = language.text("Library")] in
+                                    Label(title, systemImage: "photo")
                                 }
                                 .buttonStyle(.bordered)
                             }

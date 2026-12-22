@@ -24,8 +24,8 @@ final class ProgressCameraController: NSObject {
     nonisolated(unsafe) private let output = AVCapturePhotoOutput()
     nonisolated(unsafe) private let videoOutput = AVCaptureVideoDataOutput()
     nonisolated(unsafe) private let depthOutput = AVCaptureDepthDataOutput()
-    nonisolated(unsafe) private var synchronizer: AVCaptureDataOutputSynchronizer?
-    nonisolated(unsafe) private var input: AVCaptureDeviceInput?
+    @ObservationIgnored nonisolated(unsafe) private var synchronizer: AVCaptureDataOutputSynchronizer?
+    @ObservationIgnored nonisolated(unsafe) private var input: AVCaptureDeviceInput?
     nonisolated private let analyzer = ProgressFrameAnalyzer()
     private(set) var position: AVCaptureDevice.Position = .front
     private(set) var isReady = false
@@ -35,7 +35,7 @@ final class ProgressCameraController: NSObject {
     let reading = ProgressDepthAnalyzer()
     private var captured: ((UIImage?) -> Void)?
     /// How the photo being taken is to be cut. Session queue only.
-    nonisolated(unsafe) private var cut: (framing: ProgressPhotoEngine.FramingMode, previewAspectRatio: Double)?
+    @ObservationIgnored nonisolated(unsafe) private var cut: (framing: ProgressPhotoEngine.FramingMode, previewAspectRatio: Double)?
     private var lifecycleGeneration: UInt64 = 0
     /* Stands in for the system prompt where there is no camera and nobody to
        answer it, so the screen can be laid out and checked without one. */

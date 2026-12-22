@@ -18,9 +18,10 @@ struct ProfileAvatarPicker: View {
     private var profile: Profile? { session.profile }
 
     var body: some View {
-        PhotosPicker(selection: $picked, matching: .images, photoLibrary: .shared()) {
+        // The picker builds its label off the main actor, so it gets the values and not this view.
+        PhotosPicker(selection: $picked, matching: .images, photoLibrary: .shared()) { [profile, preview, uploading] in
             ZStack {
-                avatar
+                Self.avatar(preview, profile)
                     .frame(width: 76, height: 76)
                     .clipShape(Circle())
                     .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 1.5))
@@ -68,7 +69,7 @@ struct ProfileAvatarPicker: View {
     }
 
     @ViewBuilder
-    private var avatar: some View {
+    nonisolated private static func avatar(_ preview: UIImage?, _ profile: Profile?) -> some View {
         if let preview {
             Image(uiImage: preview).resizable().scaledToFill()
         } else {

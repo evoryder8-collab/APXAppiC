@@ -480,7 +480,7 @@ struct CustomWorkoutBuilder: View {
         return moved
     }
 
-    static func workGroupAssignments(
+    nonisolated static func workGroupAssignments(
         for picks: [Pick],
         makeID: () -> UUID = { UUID() }
     ) -> [WorkGroupAssignment] {
@@ -533,7 +533,7 @@ struct CustomWorkoutBuilder: View {
         return labels
     }
 
-    static func exerciseRows(
+    nonisolated static func exerciseRows(
         userID: UUID,
         programDayID: UUID,
         picks: [Pick],
@@ -578,7 +578,7 @@ struct CustomWorkoutBuilder: View {
 
     // Same arithmetic as the web builder so a session reads the same length
     // on either platform.
-    static func estimatedMinutes(for picks: [Pick]) -> Int {
+    nonisolated static func estimatedMinutes(for picks: [Pick]) -> Int {
         let seconds = picks.reduce(0.0) { total, pick in
             let work: Double
             switch pick.item.unit {
