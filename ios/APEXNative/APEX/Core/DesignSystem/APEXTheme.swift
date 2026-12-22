@@ -29,8 +29,10 @@ enum APEXFont {
     }
 
     /// `cap` is the size at which the longest single word of a title still fits its line on a 375 point phone.
-    static func display(_ size: CGFloat, weight: Font.Weight = .bold, cap: CGFloat = .infinity) -> Font {
-        .system(size: min(scaled(size, .title2), cap), weight: weight, design: .rounded)
+    /// 40 holds 13 letters inside a card; a longer word, or a title beside a button, gives its own. The numbers and names
+    /// of a running workout or run are read from a distance and stay uncapped.
+    static func display(_ size: CGFloat, weight: Font.Weight = .bold, cap: CGFloat = 40) -> Font {
+        .system(size: min(scaled(size, .title2), max(cap, size)), weight: weight, design: .rounded)
     }
 
     /* Monospaced text is mostly numbers in tight columns, so it scales against

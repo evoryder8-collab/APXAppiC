@@ -2314,7 +2314,7 @@ struct WorkoutPlayerView: View {
                         .tracking(1.5)
                         .foregroundStyle(accent)
                     Text(language.text("Did you finish this planned workout on your own?"))
-                        .font(APEXFont.display(24))
+                        .font(APEXFont.display(24, cap: .infinity))
                     Text(language.text("FITR MAX has paused the follow-along. Keep only the facts you already recorded here, then optionally attach the wearable effort that belongs to this session."))
                         .font(APEXFont.body(13, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
@@ -2587,7 +2587,7 @@ struct WorkoutPlayerView: View {
                     exitButton
                     Spacer()
                     Text(language.text(day.name))
-                        .font(APEXFont.display(17))
+                        .font(APEXFont.display(17, cap: .infinity))
                         .lineLimit(1)
                     Spacer()
                 }
@@ -2606,7 +2606,7 @@ struct WorkoutPlayerView: View {
 
             if accessible {
                 Text(language.text(day.name))
-                    .font(APEXFont.display(17))
+                    .font(APEXFont.display(17, cap: .infinity))
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -2780,7 +2780,7 @@ struct WorkoutPlayerView: View {
                     .tracking(2)
                     .foregroundStyle(APEXColor.secondaryInk)
                 Text(language.text(warmupText))
-                    .font(APEXFont.display(23))
+                    .font(APEXFont.display(23, cap: .infinity))
                     .multilineTextAlignment(.center)
                     .lineSpacing(4)
                 Text(clock(timerRemaining))
@@ -2875,7 +2875,7 @@ struct WorkoutPlayerView: View {
             VStack(spacing: compact ? 10 : 17) {
                 if let current {
                     let name = Text(language.text(current.name))
-                        .font(APEXFont.display(32))
+                        .font(APEXFont.display(32, cap: .infinity))
                         .multilineTextAlignment(.center)
                     setHeader {
                         if let counter = setCounterLine(current) {
@@ -2998,7 +2998,7 @@ struct WorkoutPlayerView: View {
                     .foregroundStyle(accent)
                     .accessibilityHidden(true)
                 Text(language.text("Right side"))
-                    .font(APEXFont.display(28))
+                    .font(APEXFont.display(28, cap: .infinity))
                     .multilineTextAlignment(.center)
                 if let current {
                     Text(language.text(current.name))
@@ -3155,7 +3155,7 @@ struct WorkoutPlayerView: View {
                             }
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(language.text(last.exerciseName))
-                                    .font(APEXFont.display(23))
+                                    .font(APEXFont.display(23, cap: .infinity))
                                 Text("\(language.text(noun).capitalized) \(last.setNumber)")
                                     .font(APEXFont.body(14, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
@@ -3203,7 +3203,7 @@ struct WorkoutPlayerView: View {
                         language.text(last.exerciseName),
                         last.setNumber
                     ))
-                        .font(APEXFont.display(21))
+                        .font(APEXFont.display(21, cap: .infinity))
                     if last.skipped {
                         Text(language.text("This set is explicitly skipped and will store no measurements."))
                             .font(APEXFont.body(11, weight: .semibold))
@@ -3240,7 +3240,7 @@ struct WorkoutPlayerView: View {
                     .font(.system(size: 58))
                     .foregroundStyle(accent)
                 Text(language.text(exercises.isEmpty ? (warmupOnly?.title ?? "Rest") : "Session complete"))
-                    .font(APEXFont.display(31))
+                    .font(APEXFont.display(31, cap: .infinity))
                 if !exercises.isEmpty || warmupOnly != nil {
                     Text(completionSummary)
                         .font(APEXFont.body(13, weight: .semibold))

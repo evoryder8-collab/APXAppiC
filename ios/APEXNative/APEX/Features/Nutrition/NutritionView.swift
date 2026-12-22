@@ -241,6 +241,7 @@ struct NutritionView: View {
 }
 
 private struct TodaysActivitiesPanel: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
     let date: Date
@@ -292,7 +293,7 @@ private struct TodaysActivitiesPanel: View {
                 }
 
                 if let targets, targets.isPublishable {
-                    HStack(alignment: .firstTextBaseline) {
+                    StackingRow(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(resolvedActivity.activeCalories)")
                                 .font(APEXFont.display(44))
@@ -302,8 +303,8 @@ private struct TodaysActivitiesPanel: View {
                                 .tracking(1.4)
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 5) {
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: textSize.isAccessibilitySize ? .leading : .trailing, spacing: 5) {
                             Text(language.text(targets.estimatedLevel.title).uppercased(with: language.language.locale))
                                 .font(APEXFont.mono(11))
                                 .tracking(1.1)
@@ -320,7 +321,7 @@ private struct TodaysActivitiesPanel: View {
                 if !logs.isEmpty {
                     VStack(spacing: 9) {
                         ForEach(logs) { log in
-                            HStack(spacing: 11) {
+                            StackingRow(spacing: 11) {
                                 Image(systemName: systemIcon(catalog[log.typeID]?.icon ?? "figure.walk"))
                                     .foregroundStyle(APEXColor.amberDeep)
                                     .frame(width: 32, height: 32)
@@ -332,7 +333,7 @@ private struct TodaysActivitiesPanel: View {
                                         .font(APEXFont.body(11, weight: .medium))
                                         .foregroundStyle(APEXColor.secondaryInk)
                                 }
-                                Spacer()
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 Text(language.format("%d kcal", Int(log.computedKcal.rounded())))
                                     .font(APEXFont.mono(11))
                                 Button(role: .destructive) {
@@ -887,14 +888,13 @@ private struct NutrientPatternsCard: View {
             .max() ?? row.averagePerObservedDay
         let fraction = maximum > 0 ? min(1, max(0.04, row.averagePerObservedDay / maximum)) : 0
         return VStack(spacing: 7) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            StackingRow(alignment: .firstTextBaseline, spacing: 10) {
                 Text(language.text(row.name))
                     .font(APEXFont.body(12, weight: .bold))
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(formatted(row.averagePerObservedDay)) \(row.unit) / \(language.text("observed day"))")
                     .font(APEXFont.mono(10))
-                    .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
             }
             GeometryReader { proxy in
@@ -937,37 +937,15 @@ private struct FoodLoggingCard: View {
     var body: some View {
         GlassCard(radius: 30, padding: 20) {
             VStack(alignment: .leading, spacing: 15) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(language.text("Food log"))
-                            .font(APEXFont.display(25))
-                        Text(language.text("Log what you actually ate"))
-                            .font(APEXFont.body(13, weight: .medium))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                    }
-                    Spacer()
-                    Button {
-                        showBarcode = true
-                    } label: {
-                        VStack(spacing: 5) {
-                            Image(systemName: "barcode.viewfinder")
-                                .font(.system(size: 30, weight: .semibold))
-                            Text(language.text("SCAN"))
-                                .font(APEXFont.mono(8))
-                                .tracking(1)
-                        }
-                        .foregroundStyle(.white)
-                        .padding(6)
-                        .frame(minWidth: 76, minHeight: 72)
-                        .background(APEXColor.ink, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
+                ViewThatFits(in: .horizontal) {
+                    HStack { title; scanButton }
+                    VStack(alignment: .leading) { title; scanButton }
                 }
 
                 if !meals.isEmpty {
                     VStack(spacing: 9) {
                         ForEach(meals) { meal in
-                            HStack(spacing: 11) {
+                            StackingRow(spacing: 11) {
                                 Image(systemName: "fork.knife")
                                     .foregroundStyle(APEXColor.amberDeep)
                                     .frame(width: 34, height: 34)
@@ -985,7 +963,7 @@ private struct FoodLoggingCard: View {
                                         .font(APEXFont.mono(9))
                                         .foregroundStyle(APEXColor.secondaryInk)
                                 }
-                                Spacer()
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 Button(role: .destructive) {
                                     guard let operation = session.accountOperationLease() else { return }
                                     Task {
@@ -1024,6 +1002,38 @@ private struct FoodLoggingCard: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            WholeWordText(text: language.text("Food log"))
+                .font(APEXFont.display(25, cap: 33))
+            Text(language.text("Log what you actually ate"))
+                .font(APEXFont.body(13, weight: .medium))
+                .foregroundStyle(APEXColor.secondaryInk)
+                // The longest word of the title alone decides whether the button fits beside it.
+                .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var scanButton: some View {
+        Button {
+            showBarcode = true
+        } label: {
+            VStack(spacing: 5) {
+                Image(systemName: "barcode.viewfinder")
+                    .font(.system(size: 30, weight: .semibold))
+                Text(language.text("SCAN"))
+                    .font(APEXFont.mono(8))
+                    .tracking(1)
+            }
+            .foregroundStyle(.white)
+            .padding(6)
+            .frame(minWidth: 76, minHeight: 72)
+            .background(APEXColor.ink, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 }
 
