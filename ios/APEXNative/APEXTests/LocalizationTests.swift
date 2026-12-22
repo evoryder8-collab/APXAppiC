@@ -207,7 +207,7 @@ final class LocalizationTests: XCTestCase {
 
         XCTAssertEqual([1, 2, 19, 20, 21, 99, 100, 101, 119, 120, 1_015, 1_234].map { state.format("%d days", $0) },
                        ["1 zile", "2 zile", "19 zile", "20 de zile", "21 de zile", "99 de zile", "100 de zile", "101 zile", "119 zile",
-                        "120 de zile", "1015 zile", "1234 de zile"])
+                        "120 de zile", "1.015 zile", "1.234 de zile"])
         let sentences: [(String, [CVarArg], String)] = [
             ("Taken on %d of %d days · longest streak %d days", [20, 30, 21], "Luată în 20 din 30 de zile · cea mai lungă serie 21 de zile"),
             ("Taken on %d of %d days · longest streak %d days", [25, 119, 3], "Luată în 25 din 119 zile · cea mai lungă serie 3 zile"),
