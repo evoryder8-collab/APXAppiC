@@ -18,6 +18,7 @@ import {
   foodPreferenceUsageUpdates,
   mealTotals,
   mergeExtendedFoodResults,
+  savedFoodIds,
   snapshotEntry,
   type ComposerFoodItem,
   type FoodPreference,
@@ -238,7 +239,7 @@ async function fetchAllOwnedFoodRows(
 }
 
 /** One answer of the server holds 1,000 rows, fewer than there are shared foods. Foods that saved rows point to are read by id. */
-async function fetchFoods(client: SupabaseClient, userId: string, referencedIds: Set<string>): Promise<FoodRecord[]> {
+async function fetchFoods(client: SupabaseClient, userId: string, referencedIds: string[]): Promise<FoodRecord[]> {
   const [shared, own] = await Promise.all([
     client.from('foods').select('*').is('owner_user_id', null).order('updated_at', { ascending: false }).order('id'),
     fetchAllOwnedFoodRows(client, 'foods', userId, 'owner_user_id'),
@@ -246,7 +247,7 @@ async function fetchFoods(client: SupabaseClient, userId: string, referencedIds:
   if (shared.error) throw shared.error
   const rows: Record<string, unknown>[] = [...shared.data, ...own]
   const known = new Set(rows.map((row) => row.id))
-  const missing = [...referencedIds].filter((id) => !known.has(id))
+  const missing = referencedIds.filter((id) => !known.has(id))
   for (let offset = 0; offset < missing.length; offset += 50) {
     const { data, error } = await client.from('foods').select('*')
       .in('id', missing.slice(offset, offset + 50))
@@ -375,9 +376,9 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
           fetchAllOwnedFoodRows(hydrationClient, 'logged_food_entries', expectedUserId),
         ])
         if (!current()) return
-        const remoteFoods = await fetchFoods(hydrationClient, expectedUserId, new Set([
+        const remoteFoods = await fetchFoods(hydrationClient, expectedUserId, savedFoodIds([
           ...remotePreferences, ...remotePresetItems, ...remoteEntries, ...localPreferences, ...localPresetItems, ...localEntries,
-        ].flatMap((row) => typeof row.food_id === 'string' ? [row.food_id] : [])))
+        ]))
         if (!current()) return
         const latestPending = (await privateGetAllForUser<PrivateOutboxOp>('private_outbox', expectedUserId))
           .filter((operation) => operation.domain === 'food')

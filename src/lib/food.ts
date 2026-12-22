@@ -774,6 +774,14 @@ export function foodNeedsPrivateMaterialization(food: FoodRecord): boolean {
   )
 }
 
+/** The ids that rows of the food table can have. A browser may still hold rows of a search result (`off:...`),
+    and one such id would make the server refuse the whole request. */
+export function savedFoodIds(rows: { food_id?: unknown }[]): string[] {
+  return [...new Set(rows.map((row) => row.food_id).filter((id): id is string => (
+    typeof id === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
+  )))]
+}
+
 export function parseDecimalInput(value: string | number): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null
   let normalized = value.trim().replace(/[\s']/g, '')
