@@ -27,7 +27,7 @@ function moveYears(isoDate: string, amount: number): string {
 }
 
 function localizedRange(from: string, to: string, locale: string): string {
-  const format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  const format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC', calendar: 'gregory' })
   const start = format.format(new Date(`${from}T12:00:00.000Z`))
   const end = format.format(new Date(`${to}T12:00:00.000Z`))
   return from === to ? start : `${start} - ${end}`

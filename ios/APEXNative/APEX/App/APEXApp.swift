@@ -12,6 +12,7 @@ struct APEXApp: App {
             AppRootView()
                 .environment(session)
                 .environment(\.locale, language.language.locale)
+                .environment(\.calendar, .apexGregorian)
                 .preferredColorScheme(.light)
                 .task { await session.bootstrap() }
                 // The phone's midnight notification can be hours away from midnight in Settings.

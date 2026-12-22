@@ -730,7 +730,7 @@ struct TrainingProgramView: View {
         guard let operation = session.accountOperationLease() else { return }
         Task {
             do {
-                try await session.toggleDeload(operation: operation)
+                try await session.toggleDeload(on: selectedDate, operation: operation)
             } catch is CancellationError {
                 return
             } catch {

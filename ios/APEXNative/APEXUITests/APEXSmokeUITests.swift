@@ -369,6 +369,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertEqual(rebuild.label, "Build a new plan")
         let planGuide = app.buttons["induction-briefing-open"]
         XCTAssertTrue(scrollUntilReachableSettled(planGuide, in: app, attempts: 6))
+        XCTAssertFalse(app.buttons["induction-restore"].exists, "a first plan has no original programme behind it")
         let installedState = app.staticTexts["induction-installed-state"]
         XCTAssertTrue(
             installedState.waitForExistence(timeout: 3),
@@ -457,6 +458,15 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(rebuild.isHittable, "the installed-plan builder must not clutter the top")
         XCTAssertTrue(scrollUntilReachableSettled(rebuild, in: app, attempts: 16))
         XCTAssertEqual(rebuild.label, "Build a new plan")
+
+        let restore = app.buttons["induction-restore"]
+        XCTAssertTrue(scrollUntilReachableSettled(restore, in: app, attempts: 6))
+        tapClearOfDock(restore)
+        let question = app.alerts["Restore your original programme?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 3), "one tap must not take the plan away")
+        capture("plan-restore-question")
+        question.buttons["Cancel"].tap()
+        XCTAssertTrue(rebuild.waitForExistence(timeout: 3))
     }
 
     func testWorkoutInsightsRangesAndExportsRoundedPNG() {

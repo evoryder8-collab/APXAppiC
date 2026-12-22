@@ -1000,7 +1000,7 @@ struct InductionView: View {
                 label: language.text("No equipment"),
                 selected: input.equipment.isEmpty
             ) { input.equipment.removeAll() }
-            ForEach(Array(TrainingInduction.equipmentCatalog.enumerated()), id: \.element.id) { position, option in
+            ForEach(Array(TrainingInduction.equipmentCatalog(offeredWith: input.equipment).enumerated()), id: \.element.id) { position, option in
                 selectRow(
                     label: language.text(option.label),
                     selected: input.equipment.contains(option.id),

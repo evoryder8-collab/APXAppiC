@@ -204,7 +204,7 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
   const { name, locale, snapshots, observed, families, training, today, translate } = options
   const t = (s: string) => escape(translate(s))
   const fmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
-  const dates = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+  const dates = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC', calendar: 'gregory' })
   const stamp = (d: string) => dates.format(new Date(d + 'T12:00:00Z'))
   const repCount = (n: number) => fmt.format(n) + ' ' + t(n === 1 ? 'rep' : 'reps')
   const metric = (p: ReportPoint, unit: string) => (p.reps != null && p.reps > 0 ? repCount(p.reps) + ' × ' : '') + fmt.format(p.value) + unit

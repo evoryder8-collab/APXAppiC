@@ -24,7 +24,20 @@
     "Weighted Pushups": "weighted_push_up",
     "Thoracic Extension over chair edge": "thoracic_extension",
     "One-Arm Supported Dumbbell Row": "one_arm_dumbbell_row",
-    "Front Lunge": "forward_lunge"
+    "Front Lunge": "forward_lunge",
+    "Chest-Supported Row": "chest_supported_row",
+    "Farmer Carry": "farmers_carry",
+    "Lat Pulldown": "lat_pulldown",
+    "Easy Walk": "walk",
+    "March in Place": "marching_in_place",
+    "Weighted Vest March": "marching_in_place",
+    "Pain-Free Joint Circles": "joint_circles",
+    "Supported Sit-to-Stand": "sit_to_stand",
+    "Controlled Chair Squat": "sit_to_stand",
+    "Wall Shoulder Slide": "wall_slide",
+    "Band Hip Hinge": "band_good_morning",
+    "Weighted Vest Squat": "bodyweight_squat",
+    "Weighted Vest Push-Up": "weighted_push_up"
   },
   "excluded": [
     "Band Abduction",
@@ -45,7 +58,17 @@
     "Pull-Ups (different grip than Wed)",
     "Walking Lunges (backpack)",
     "Weighted Pushups (handles, backpack)",
-    "Sliding Leg Curl (towel)"
+    "Sliding Leg Curl (towel)",
+    "Assisted Pull-Up",
+    "Backpack Front Squat",
+    "Gentle Mobility Flow",
+    "Hip Thrust",
+    "Incline Pike Press",
+    "Prone Lat Sweep",
+    "Supported Calf Raise",
+    "Supported Reverse Lunge",
+    "Supported Split Squat",
+    "Towel Isometric Row"
   ],
   "pushUpEndings": ["push up", "push ups", "pushup", "pushups"],
   "elevatedPushUps": [

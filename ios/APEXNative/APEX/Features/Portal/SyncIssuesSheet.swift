@@ -165,7 +165,7 @@ private struct SyncIssueRow: View {
                 Spacer(minLength: 12)
                 Text(failure.failedAt.formatted(
                     .dateTime
-                        .locale(language.language.locale)
+                        .gregorian(language.language.locale)
                         .day()
                         .month(.abbreviated)
                         .hour()

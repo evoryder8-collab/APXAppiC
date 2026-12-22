@@ -140,6 +140,14 @@ export interface FollowAlongFields {
   increment_kg: number
 }
 
+/** Tempo and rest of one movement for one goal. generate-movement-timing.mts exports these for the iPhone. */
+export function movementPacing(movement: Movement, intent: TrainingIntent) {
+  return {
+    ...tempoFieldsFor(movement, intent),
+    rest_sec: holdFor(movement, intent)?.restSeconds ?? restSecondsFor(movement, intent),
+  }
+}
+
 export function followAlongFields(
   name: string,
   intent: TrainingIntent,
@@ -161,14 +169,13 @@ export function followAlongFields(
       increment_kg: authored.increment_kg ?? 0,
     }
   }
-  const tempo = tempoFieldsFor(movement, intent)
-  const hold = holdFor(movement, intent)
+  const pacing = movementPacing(movement, intent)
   return {
     movement_id: movement.id,
-    ...tempo,
+    ...pacing,
     rest_sec: options.keepAuthoredRest && authored.rest_sec != null
       ? authored.rest_sec
-      : hold ? hold.restSeconds : restSecondsFor(movement, intent),
+      : pacing.rest_sec,
     // A movement the library knows to be single-sided is single-sided even
     // when whoever typed the row did not tick the box.
     per_side: authored.per_side || movement.unilateral,
@@ -181,9 +188,7 @@ export function followAlongFields(
 /** What the rest picker should start on when an exercise is added by hand. */
 export function suggestedRestSeconds(name: string, intent: TrainingIntent): number | null {
   const movement = resolveMovement(name, MOVEMENTS, MOVEMENT_ALIASES)
-  if (!movement) return null
-  const hold = holdFor(movement, intent)
-  return hold ? hold.restSeconds : restSecondsFor(movement, intent)
+  return movement ? movementPacing(movement, intent).rest_sec : null
 }
 
 /**

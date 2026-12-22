@@ -2080,7 +2080,7 @@ final class SkillMedalTests: XCTestCase {
                     drill("scapular_pull_up", in: first, reps: 40), drill("knee_push_up", in: first, reps: 50),
                     drill("diamond_push_up", in: second, reps: 19), drill("feet_elevated_push_up", in: third, reps: 20),
                     drill("band_pull_apart", in: first, reps: 10)] + sessions.map { drill("band_pull_apart", in: $0, reps: 10) }
-        let today = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-28T12:00:00Z"))
+        let today = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: "2026-12-28"))
         var data = DashboardData.empty
         data.workoutSessions = sessions
         data.workoutLogs = logs
@@ -2151,13 +2151,13 @@ final class SkillMedalTests: XCTestCase {
         let rows = SkillMedals.standings(ownerID: owner, sessions: data.workoutSessions, logs: data.workoutLogs, exercises: [])
         let ranks = ExerciseRanks.summary(ownerID: owner, data: data).ranks
         func week(_ day: Int) -> Set<String> {
-            let today = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: day))!
+            let today = Calendar.apexGregorian.date(from: DateComponents(year: 2026, month: 12, day: day))!
             return MedalQuest.history(rows, ranks, today: today).current
         }
         XCTAssertEqual(week(11), ["heel_toe_walk"])
         XCTAssertEqual(week(13), ["single_leg_stand", "push_up", "heel_toe_walk"])
         XCTAssertTrue(week(14).isEmpty)
-        let nextMonday = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 14))!
+        let nextMonday = Calendar.apexGregorian.date(from: DateComponents(year: 2026, month: 12, day: 14))!
         let wins = MedalQuest.history(rows, ranks, today: nextMonday).trophies
         let sunday = Calendar.current.date(byAdding: .day, value: -1, to: nextMonday)!
         XCTAssertEqual(MedalQuest.history(rows, ranks, today: sunday).currentNames, wins.first?.names)

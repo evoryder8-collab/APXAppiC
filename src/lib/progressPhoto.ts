@@ -71,7 +71,7 @@ export function formatProgressPhotoMoment(
   language: IntroLanguage,
   timeZone?: string,
 ): string {
-  const locale = language === 'ro' ? 'ro-RO' : language === 'th' ? 'th-TH' : 'en-GB'
+  const locale = language === 'ro' ? 'ro-RO' : language === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB'
   const captured = new Date(photo.captured_at)
   const value = Number.isNaN(captured.getTime()) ? new Date(`${photo.local_date}T12:00:00`) : captured
   return new Intl.DateTimeFormat(locale, {

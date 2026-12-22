@@ -808,7 +808,7 @@ struct AvatarView: View {
 
     private func shortDate(_ value: String) -> String {
         guard let date = ISO8601DateFormatter.apexDateOnly.date(from: value) else { return value }
-        return date.formatted(.dateTime.day().month(.abbreviated))
+        return date.formatted(.dateTime.day().month(.abbreviated).gregorian(language.language.locale))
     }
 
     private func signed(_ value: Double) -> String { String(format: "%@%.1f", value >= 0 ? "+" : "", value) }

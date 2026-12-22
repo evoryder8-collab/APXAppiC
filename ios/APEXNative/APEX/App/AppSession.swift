@@ -7219,12 +7219,11 @@ final class AppSession {
     }
 
     func toggleDeload(
-        on date: Date = .now,
+        on day: String,
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
         let ownerID = operation.ownerID
-        let day = date.apexDateKey
         if let existing = (data.deloadMarks ?? []).first(where: {
             $0.userID == ownerID && $0.date == day
         }) {
@@ -8718,6 +8717,7 @@ final class AppSession {
         }
         guard let userID = profile?.userID ?? data.settings?.userID,
               userID == operation.ownerID,
+              TrainingInduction.canRestoreOriginalProgramme(in: data),
               let restoration = TrainingInduction.restoration(in: data, userID: userID),
               let restoredSettings = restoration.dashboard.settings else { return }
         do {

@@ -113,7 +113,7 @@ export function DaySheet({ open, onClose, dateIso, slug, accent, initialLite = f
             {format(d, 'EEEE, d MMMM')}
           </p>
           <h2 className="font-display text-2xl font-bold text-ink">
-            {plan.isRecoveryMicro ? 'Recovery micro-session' : (plan.programDay?.name ?? 'Rest')}
+            {plan.isRecoveryMicro ? 'Recovery micro-session' : (plan.programDay?.name ?? 'Rest day')}
           </h2>
           {plan.programDay && !plan.isRecoveryMicro && (
             <p className="text-xs font-semibold text-ink-soft">~{plan.programDay.est_minutes} min</p>
@@ -140,7 +140,7 @@ export function DaySheet({ open, onClose, dateIso, slug, accent, initialLite = f
                 onClick={() => setSelectedProgramDayId(candidate.programDay?.id)}
                 className={`rounded-2xl border px-3.5 py-3 text-left transition ${active ? 'border-white/90 bg-white/85 shadow-sm' : 'border-white/45 bg-white/45'}`}
               >
-                <span className="block break-words text-sm font-black text-ink">{t(candidate.programDay?.name ?? 'Rest')}</span>
+                <span className="block break-words text-sm font-black text-ink">{t(candidate.programDay?.name ?? 'Rest day')}</span>
                 <span className="mt-0.5 block text-[10px] font-semibold text-ink-soft">
                   {t(`~${candidate.programDay?.est_minutes ?? 0} min · ${candidate.exercises.length} exercises`)}
                 </span>

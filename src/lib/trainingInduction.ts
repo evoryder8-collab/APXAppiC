@@ -43,7 +43,7 @@ export const EQUIPMENT_CATALOG: EquipmentOption[] = [
   { id: 'pullup_bar', en: 'Pull-up bar', ro: 'Bară de tracțiuni', th: 'บาร์โหน', aliases: ['pull up', 'pullup', 'bar', 'bara', 'bară'] },
   { id: 'kettlebell', en: 'Kettlebell', ro: 'Kettlebell', th: 'เคตเทิลเบล', aliases: ['kettle', 'kb'] },
   { id: 'suspension_trainer', en: 'Suspension trainer', ro: 'Sistem de suspensie', th: 'สายฝึกแบบแขวน', aliases: ['trx', 'suspension', 'rings', 'inele'] },
-  { id: 'barbell_plates', en: 'Barbell and plates', ro: 'Haltere și discuri', th: 'บาร์เบลและแผ่นน้ำหนัก', aliases: ['barbell', 'plates', 'haltera', 'discuri'] },
+  { id: 'barbell_plates', en: 'Barbell and plates', ro: 'Haltere și discuri', th: 'บาร์เบลและแผ่นน้ำหนัก', aliases: ['barbell', 'plates', 'rack', 'haltera', 'discuri'] },
   { id: 'rack', en: 'Squat rack', ro: 'Cadru pentru genuflexiuni', th: 'แร็คสควอต', aliases: ['rack', 'cage', 'power rack'] },
   { id: 'cable_machine', en: 'Cable machine', ro: 'Aparat cu cabluri', th: 'เครื่องเคเบิล', aliases: ['cable', 'pulley', 'cablu'] },
   { id: 'cardio_machine', en: 'Cardio machine', ro: 'Aparat cardio', th: 'เครื่องคาร์ดิโอ', aliases: ['bike', 'treadmill', 'rower', 'skierg', 'bicicleta', 'banda'] },
@@ -54,10 +54,16 @@ function fold(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim()
 }
 
-export function searchEquipment(query: string, language: 'en' | 'ro' | 'th' = 'en'): EquipmentOption[] {
+/** What the equipment step offers. A mat or a cardio machine changes no plan, a rack only one with a barbell. Saved choices stay. */
+export function offeredEquipment(chosen: string[]): EquipmentOption[] {
+  return EQUIPMENT_CATALOG.filter(({ id }) => chosen.includes(id)
+    || (id === 'rack' ? chosen.includes('barbell_plates') : id !== 'mat' && id !== 'cardio_machine'))
+}
+
+export function searchEquipment(query: string, language: 'en' | 'ro' | 'th' = 'en', chosen: string[] = []): EquipmentOption[] {
   const needle = fold(query)
-  if (!needle) return EQUIPMENT_CATALOG.slice(0, 6)
-  return EQUIPMENT_CATALOG
+  if (!needle) return offeredEquipment(chosen)
+  return offeredEquipment(chosen)
     .map((item) => {
       const values = [item[language], item.en, item.ro, item.th, ...item.aliases].map(fold)
       const starts = values.some((value) => value.startsWith(needle))
@@ -430,28 +436,37 @@ function recoverySession(prefix = ''): SessionSpec {
   }
 }
 
-function homeExerciseNames(equipment: string[]): {
-  squat: string
-  hinge: string
-  push: string
-  row: string
-  press: string
-  pull: string
-  carry: string
-} {
-  const dumbbells = equipment.includes('adjustable_dumbbells') || equipment.includes('fixed_dumbbells')
-  const bands = equipment.includes('resistance_bands')
-  const pullup = equipment.includes('pullup_bar')
-  const weightedVest = equipment.includes('weighted_vest')
-  const weightedBackpack = equipment.includes('weighted_backpack')
+/* Each chosen item gets a row in the first two sessions, so a two-day week uses it too. Only movements the library
+ * gives a beginner alone, without a spotter or safeties: no bench press or squat with a barbell. */
+function homeExerciseNames(equipment: string[]) {
+  const has = (id: string) => equipment.includes(id)
+  const dumbbells = has('adjustable_dumbbells') || has('fixed_dumbbells')
+  const bands = has('resistance_bands')
+  const vest = has('weighted_vest')
+  const backpack = has('weighted_backpack')
+  const bench = has('bench')
+  const kettlebell = has('kettlebell')
+  const suspension = has('suspension_trainer')
+  const barbell = has('barbell_plates')
+  const cable = has('cable_machine')
+  const hinge = dumbbells ? 'Dumbbell Romanian Deadlift' : backpack ? 'Backpack Romanian Deadlift'
+    : kettlebell ? 'Kettlebell Romanian Deadlift' : bands ? 'Band Hip Hinge' : 'Bodyweight Hip Hinge'
+  const floorBridge = barbell && !has('rack')
   return {
-    squat: dumbbells ? 'Goblet Squat' : weightedVest ? 'Weighted Vest Squat' : weightedBackpack ? 'Backpack Front Squat' : 'Controlled Chair Squat',
-    hinge: dumbbells ? 'Dumbbell Romanian Deadlift' : weightedBackpack ? 'Backpack Romanian Deadlift' : bands ? 'Band Hip Hinge' : 'Bodyweight Hip Hinge',
-    push: dumbbells ? 'Dumbbell Floor Press' : weightedVest ? 'Weighted Vest Push-Up' : 'Incline Push-Up',
-    row: dumbbells ? 'One-Arm Dumbbell Row' : weightedBackpack ? 'Backpack Row' : bands ? 'Band Row' : 'Towel Isometric Row',
-    press: dumbbells ? 'Seated Dumbbell Press' : bands ? 'Band Overhead Press' : 'Incline Pike Press',
-    pull: pullup ? 'Assisted Pull-Up' : bands ? 'Band Lat Pulldown' : 'Prone Lat Sweep',
-    carry: dumbbells ? 'Suitcase Carry' : weightedBackpack ? 'Loaded Backpack Carry' : weightedVest ? 'Weighted Vest March' : 'March in Place',
+    squat: vest ? 'Weighted Vest Squat' : dumbbells || kettlebell ? 'Goblet Squat' : backpack ? 'Backpack Front Squat' : 'Controlled Chair Squat',
+    hinge: floorBridge ? 'Barbell Glute Bridge' : barbell ? 'Barbell Rack Pull' : hinge,
+    push: dumbbells ? (bench ? 'Flat Dumbbell Press' : 'Dumbbell Floor Press') : bench ? 'Incline Push-Up' : vest ? 'Weighted Vest Push-Up' : 'Knee Push-Up',
+    row: suspension ? 'Ring Row (Supinated)' : kettlebell ? 'Kettlebell Row' : cable ? 'Seated Cable Row'
+      : dumbbells ? (bench ? 'One-Arm Dumbbell Row' : 'Bent-Over Dumbbell Row')
+      : backpack ? 'Backpack Row' : bands ? 'Band Row' : 'Towel Isometric Row',
+    press: dumbbells ? (bench ? 'Seated Dumbbell Press' : 'Single-Arm Dumbbell Press') : bands ? 'Band Overhead Press' : 'Incline Pike Press',
+    pull: has('pullup_bar') ? (bands ? 'Band-Assisted Pull-Up' : 'Assisted Pull-Up') : bands ? 'Band Lat Pulldown' : cable ? 'Straight-Arm Pulldown' : 'Prone Floor Row',
+    core: cable ? 'Pallof Press' : 'Dead Bug',
+    carry: backpack && !(kettlebell && suspension) ? 'Loaded Backpack Carry' : kettlebell ? 'Suitcase Hold' : dumbbells ? 'Suitcase Carry'
+      : vest ? 'Weighted Vest March' : 'March in Place',
+    stepUp: dumbbells ? 'Step-Up' : 'Chair Step-Up',
+    // The barbell bridge already trains the hips that day, so this row hinges instead.
+    hips: floorBridge ? hinge : bench ? (dumbbells ? 'Dumbbell Hip Thrust' : 'Hip Thrust (Bodyweight)') : 'Glute Bridge',
   }
 }
 
@@ -564,14 +579,14 @@ function homeSessions(
         { name: names.squat, sets, reps: [8, 12], rest: 90, increment: 2 },
         { name: names.push, sets, reps: [8, 15], rest: 75, increment: 2, workGroupKey: main ? undefined : 'upper-pair', workGroupPosition: 1 },
         { name: names.row, sets, reps: [8, 15], perSide: names.row.includes('One-Arm'), rest: 75, increment: 2, workGroupKey: main ? undefined : 'upper-pair', workGroupPosition: 2 },
-        { name: 'Dead Bug', sets: 2, reps: [8, 12], perSide: true, rest: 30 },
+        { name: names.core, sets: 2, reps: [8, 12], perSide: true, rest: 30 },
         { name: names.carry, sets: 3, reps: [30, 45], unit: 'seconds', perSide: true, rest: 45, increment: 2 },
       ],
     },
     {
       name: `${venueLabel} Full Body B`, type: 'legs_b', minutes: main ? 46 : 32, warmup,
       exercises: [
-        { name: names.hinge, sets, reps: [8, 12], rest: 90, increment: 2 },
+        { name: names.hinge, sets, reps: [8, 12], rest: 90, increment: names.hinge.startsWith('Barbell') ? 2.5 : 2 },
         { name: names.press, sets, reps: [8, 12], rest: 75, increment: 2, workGroupKey: main ? undefined : 'upper-pair', workGroupPosition: 1 },
         { name: names.pull, sets, reps: [6, 12], rest: 90, increment: 1, workGroupKey: main ? undefined : 'upper-pair', workGroupPosition: 2 },
         { name: 'Supported Reverse Lunge', sets: 2, reps: [8, 10], perSide: true, rest: 75 },
@@ -581,10 +596,10 @@ function homeSessions(
     {
       name: `${venueLabel} Full Body C`, type: 'upper', minutes: main ? 44 : 30, warmup,
       exercises: [
-        { name: 'Step-Up', sets, reps: [8, 12], perSide: true, rest: 75, increment: 2 },
+        { name: names.stepUp, sets, reps: [8, 12], perSide: true, rest: 75, increment: 2 },
         { name: names.push, sets, reps: [8, 15], rest: 75, increment: 2, workGroupKey: main ? undefined : 'upper-pair', workGroupPosition: 1 },
         { name: names.row, sets, reps: [8, 15], perSide: names.row.includes('One-Arm'), rest: 75, increment: 2, workGroupKey: main ? undefined : 'upper-pair', workGroupPosition: 2 },
-        { name: 'Hip Thrust', sets, reps: [10, 15], rest: 75, increment: 2 },
+        { name: names.hips, sets, reps: [10, 15], rest: 75, increment: 2 },
         { name: 'Bird-Dog', sets: 2, reps: [6, 10], perSide: true, rest: 30 },
       ],
     },
@@ -593,7 +608,7 @@ function homeSessions(
   const split: SessionSpec[] = [
     { ...fullBody[0], name: `${venueLabel} Upper A`, type: 'upper', exercises: fullBody[0].exercises.slice(1) },
     { ...fullBody[0], name: `${venueLabel} Lower A`, type: 'legs_a', exercises: [fullBody[0].exercises[0], fullBody[1].exercises[0], fullBody[1].exercises[3], fullBody[0].exercises[3]] },
-    { ...fullBody[2], name: `${venueLabel} Upper B`, type: 'upper', exercises: [fullBody[2].exercises[1], fullBody[2].exercises[2], withoutWorkGroup(fullBody[1].exercises[1]), fullBody[2].exercises[4]] },
+    { ...fullBody[2], name: `${venueLabel} Upper B`, type: 'upper', exercises: [fullBody[2].exercises[1], fullBody[1].exercises[2], withoutWorkGroup(fullBody[1].exercises[1]), fullBody[2].exercises[4]] },
     { ...fullBody[1], name: `${venueLabel} Lower B`, type: 'legs_b', exercises: [fullBody[2].exercises[0], fullBody[2].exercises[3], fullBody[1].exercises[0], fullBody[1].exercises[4]] },
   ]
   const capacity: SessionSpec = {
@@ -728,7 +743,7 @@ function generatedDayIdCandidates(userId: string, throughRevision: number): Set<
 
 export function protectedOriginalDayIds(data: AppData, userId: string): Set<string> {
   const presentOwnedIds = new Set(data.program_days
-    .filter((day) => day.user_id === userId)
+    .filter((day) => day.user_id === userId && isPhaseDay(data, day))
     .map((day) => day.id))
   const protectedIds = new Set([...storedProtectedOriginalDayIds(data.settings?.addons)]
     .filter((id) => presentOwnedIds.has(id)))
@@ -792,13 +807,14 @@ export function repairProtectedOriginalTrainingProgrammeAddons(data: AppData): T
   return repaired
 }
 
+/** Only for an account whose phases hold days no generator wrote. For anyone else
+ * the way back would lead to an empty week. */
 export function canRestoreOriginalTrainingProgramme(data: AppData): boolean {
   const settings = data.settings
   const userId = data.profile?.user_id ?? settings?.user_id
   if (!settings || !userId) return false
-  return protectedOriginalDayIds(data, userId).size > 0
-    || claimedDayIds(settings.addons.training_induction).length > 0
-    || pendingTrainingDayIds(settings.addons).size > 0
+  const addons = protectOriginalTrainingProgrammeAddons(data) ?? settings.addons
+  return protectedOriginalDayIds({ ...data, settings: { ...settings, addons } }, userId).size > 0
 }
 
 export function trainingGenerationRevision(addons: TrainingAddons | null | undefined): number {
@@ -923,6 +939,16 @@ export function activeTrainingProgramDays(data: AppData): ProgramDay[] {
       && !pending.has(day.id))
 }
 
+/** Coach and custom workouts live in programmes of their own. */
+function isPhaseDay(data: AppData, day: ProgramDay): boolean {
+  return data.programs.some((program) => program.id === day.program_id
+    && (program.slug === 'transition' || program.slug === 'main'))
+}
+
+export function hasTrainingPhaseDays(data: AppData): boolean {
+  return activeTrainingProgramDays(data).some((day) => isPhaseDay(data, day))
+}
+
 /** Trim newly generated prescriptions, never stored plans. Keep rest/tempo and
  * paired movements intact; spare time is not a reason to add more work. */
 function fitGeneratedSession(exercises: Exercise[], minutes: number | undefined): Exercise[] {
@@ -1042,12 +1068,14 @@ export function generateTrainingPlan(
           per_side: spec.perSide ?? false,
           increment_kg: spec.increment ?? 0,
         })
+        // A drill without a counted tempo still gets a calm pace: the player turns no tempo into 1.6 s per rep.
+        const uncounted = (spec.unit ?? 'reps') === 'reps' && fields.tempo_down_s === 0
         return {
           movement_id: fields.movement_id,
           per_side: fields.per_side,
           rest_sec: fields.rest_sec,
-          tempo_up_s: fields.tempo_up_s,
-          tempo_down_s: fields.tempo_down_s,
+          tempo_up_s: uncounted ? 1 : fields.tempo_up_s,
+          tempo_down_s: uncounted ? 2 : fields.tempo_down_s,
           tempo_pause_s: fields.tempo_pause_s,
           tempo_note: fields.tempo_note,
         }

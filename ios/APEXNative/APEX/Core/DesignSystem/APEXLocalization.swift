@@ -1,6 +1,27 @@
 import Foundation
 import SwiftUI
 
+extension Calendar {
+    /// Dates read the way the stored day keys count them, also on a phone set to the Buddhist or Islamic calendar.
+    static var apexGregorian: Calendar {
+        let phone = Calendar.autoupdatingCurrent
+        guard phone.identifier != .gregorian else { return phone }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = phone.locale
+        calendar.timeZone = phone.timeZone
+        calendar.firstWeekday = phone.firstWeekday
+        return calendar
+    }
+}
+
+extension Date.FormatStyle {
+    func gregorian(_ locale: Locale) -> Self {
+        var style = self.locale(locale)
+        style.calendar = .apexGregorian
+        return style
+    }
+}
+
 enum AppLanguage: String, CaseIterable, Identifiable {
     case english = "en"
     case thai = "th"
@@ -45,10 +66,12 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         }
     }
 
+    var speechCode: String { locale.identifier(.bcp47).replacing("-u-ca-gregory", with: "") }
+
     var locale: Locale {
         switch self {
         case .english: Locale(identifier: "en_GB")
-        case .thai: Locale(identifier: "th_TH")
+        case .thai: Locale(identifier: "th_TH@calendar=gregorian")
         case .romanian: Locale(identifier: "ro_RO")
         case .german: Locale(identifier: "de_DE")
         case .swissGerman: Locale(identifier: "de_CH")
@@ -121,7 +144,33 @@ final class LanguageState {
         else { return value }
         let exact = bundle.localizedString(forKey: value, value: value, table: "Localizable")
         if exact != value { return AppBrand.displayText(exact) }
-        return AppBrand.displayText(translatedRuntimePattern(value) ?? value)
+        return AppBrand.displayText(translatedPlanBadge(value) ?? translatedRuntimePattern(value) ?? value)
+    }
+
+    /// Plan badges carry a number or an event's name. The tables keep the sentence with a wider gap in its place.
+    private func translatedPlanBadge(_ value: String) -> String? {
+        func filled(_ key: String, _ values: [String]) -> String {
+            values.reduce(into: text(key)) { sentence, value in
+                if let gap = sentence.range(of: "  ") { sentence.replaceSubrange(gap, with: " " + value) }
+            }
+        }
+        if let part = captures(#"^((?:Foundation|Scheduled deload|Push-up benchmark) week )([0-9]+)( of 12: .+|: .+)$"#, in: value) {
+            return filled(part[0] + " " + part[2], [part[1]])
+        }
+        if let part = captures(#"^(V[0-9.]+) · week ([0-9]+)$"#, in: value) {
+            return part[0] + filled("  · week  ", ["", part[1]])
+        }
+        if let part = captures(#"^Rebound day ([0-9]+) of 2 after (.+): reduced load$"#, in: value) {
+            return filled("Rebound day   of 2 after  : reduced load", part)
+        }
+        if let part = captures(#"^(.*\S): recovery micro-session$"#, in: value) {
+            return part[0] + text(" : recovery micro-session").dropFirst()
+        }
+        if let part = captures(#"^Taper: ([0-9]+)% fewer sets, ([0-9]+) days? to (.+)$"#, in: value) {
+            let days = part[1] == "1" ? text("1 day") : text("%d days").replacingOccurrences(of: "%d", with: part[1])
+            return filled("Taper:  % fewer sets,     to  ", [part[0], days, part[2]])
+        }
+        return nil
     }
 
     /// Returns an authored compact label for controls with a hard width.
@@ -163,7 +212,7 @@ final class LanguageState {
 
     func dateKey(_ value: String) -> String {
         guard let date = ISO8601DateFormatter.apexDateOnly.date(from: value) else { return value }
-        return date.formatted(.dateTime.day().month(.abbreviated).year().locale(language.locale))
+        return date.formatted(.dateTime.day().month(.abbreviated).year().gregorian(language.locale))
     }
 
     /// Campaigns and debriefs intentionally persist canonical English copy so

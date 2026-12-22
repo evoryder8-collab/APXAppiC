@@ -757,6 +757,10 @@ enum PlayerTimeline {
     // MARK: - Estimates
 
     static func estimatedMinutes(_ plan: PlannedDay) -> Int {
+        max(1, Int((estimatedSeconds(plan) / 60).rounded()))
+    }
+
+    static func estimatedSeconds(_ plan: PlannedDay) -> Double {
         var seconds = 0.0
         for block in build(plan) {
             switch block {
@@ -790,7 +794,7 @@ enum PlayerTimeline {
                 break
             }
         }
-        return max(1, Int((seconds / 60).rounded()))
+        return seconds
     }
 
     struct DurationBreakdown: Hashable, Sendable {

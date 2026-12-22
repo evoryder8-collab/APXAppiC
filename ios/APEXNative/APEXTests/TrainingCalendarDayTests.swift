@@ -385,4 +385,95 @@ final class TrainingCalendarDayTests: XCTestCase {
         XCTAssertFalse(selectedPastDay.isToday)
         XCTAssertTrue(selectedPastDay.isSelected)
     }
+
+    @MainActor
+    func testTheCalendarFollowsTheDayKeyInEveryTimeZone() async throws {
+        let home = NSTimeZone.default
+        defer { NSTimeZone.default = home }
+        for zone in ["Pacific/Auckland", "Pacific/Kiritimati", "Pacific/Pago_Pago"] {
+            NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: zone))
+            let english = AppLanguage.english.locale
+            let lastDay = try XCTUnwrap(APEXDateMath.date(from: "2026-10-31"))
+            XCTAssertEqual(TrainingCalendarDay.monthTitle(lastDay, locale: english), "October 2026", zone)
+            XCTAssertEqual(TrainingCalendarDay.spokenDate("2026-12-22", locale: english), "22 December 2026", zone)
+
+            let app = AppSession(developerSandboxRole: .coach)
+            let operation = try XCTUnwrap(app.accountOperationLease())
+            app.data.deloadMarks = []
+            try await app.toggleDeload(on: "2026-12-22", operation: operation)
+            XCTAssertEqual(app.data.deloadMarks?.map(\.date), ["2026-12-22"], zone)
+            try await app.toggleDeload(on: "2026-12-22", operation: operation)
+            XCTAssertEqual(app.data.deloadMarks, [], zone)
+        }
+    }
+
+    func testThaiCountsTheYearsOfTheOtherLanguagesOnEveryPhone() throws {
+        let thai = AppLanguage.thai.locale
+        XCTAssertEqual(WorkoutReceipt.externalDateText("2026-12-22", locale: thai, timeZone: .gmt),
+                       "22 ธ.ค. 2026")
+        let day = try XCTUnwrap(APEXDateMath.date(from: "2026-12-22"))
+        let phone = Date.FormatStyle(calendar: Calendar(identifier: .buddhist), timeZone: .gmt).year()
+        XCTAssertTrue(day.formatted(phone.locale(thai)).contains("2569"), "a phone from Thailand counts from Buddha")
+        XCTAssertFalse(day.formatted(phone.gregorian(thai)).contains("2569"))
+        XCTAssertEqual(AppLanguage.allCases.map(\.speechCode).filter { $0.contains("-u-") }, [])
+        XCTAssertEqual(AppLanguage.thai.speechCode, "th-TH")
+    }
+
+    /// The day sheet and the training page show these lines above the exercises.
+    @MainActor
+    func testEveryBadgeOfAPlanIsTranslatedWithItsNumbersAndNames() {
+        let language = LanguageState.shared
+        let previous = language.language
+        defer { language.language = previous }
+        let badges: [(String, [String])] = [
+            ("Foundation week 3 of 12: restore movement quality", ["3", "12"]),
+            ("Foundation week 7 of 12: build repeatable volume", ["7", "12"]),
+            ("Foundation week 11 of 12: progress controlled load", ["11", "12"]),
+            ("Personal main phase: progress only from clean logged sets", []),
+            ("Scheduled deload week 5: two controlled sets and about 3 RIR", ["5", "RIR"]),
+            ("Push-up benchmark week 4: one fresh strict max set", ["4"]),
+            ("V8.5 · week 6", ["V8.5", "6"]),
+            ("Spring Cup: recovery micro-session", ["Spring Cup"]),
+            ("Rebound day 1 of 2 after Spring Cup: reduced load", ["1", "2", "Spring Cup"]),
+            ("Taper: 40% fewer sets, 5 days to Spring Cup", ["40", "%", "5", "Spring Cup"]),
+            ("Taper: 60% fewer sets, 1 day to Spring Cup", ["60", "%", "1", "Spring Cup"]),
+        ]
+        language.language = .german
+        XCTAssertEqual(language.text(badges[0].0), "Basiswoche 3 von 12: Bewegungsqualität wiederherstellen")
+        XCTAssertEqual(language.text(badges[6].0), "V8.5 · Woche 6")
+        XCTAssertEqual(language.text(badges[8].0), "Rebound-Tag 1 von 2 nach Spring Cup: reduzierte Last")
+        XCTAssertEqual(language.text(badges[9].0), "Tapering: 40% weniger Sätze, noch 5 Tage bis Spring Cup")
+        for other in AppLanguage.allCases where other != .english {
+            language.language = other
+            for (badge, kept) in badges {
+                let shown = language.text(badge)
+                XCTAssertNotEqual(shown, badge, "\(other)")
+                XCTAssertFalse(shown.contains("  "), "\(other): \(shown)")
+                XCTAssertEqual(kept.filter { !shown.contains($0) }, [], "\(other): \(shown)")
+            }
+        }
+    }
+
+    @MainActor
+    func testTheCalendarSpeaksThePersonsLanguage() throws {
+        let language = LanguageState.shared
+        let previous = language.language
+        defer { language.language = previous }
+        var data = baseData(day: monday())
+        data.workoutSessions = [session(completed: true, isDeload: true)]
+
+        language.language = .german
+        XCTAssertEqual(resolve(data).statusLabels.map { language.text($0) }, ["Abgeschlossen", "Entlastung"])
+        XCTAssertEqual(
+            TrainingCalendarDay.State.allCases.map { language.shortText($0.shortLabel) },
+            ["PLAN", "RUHE", "LEICHT", "FERTIG", "TEILW.", "VERP.", "LOG", "EIGEN", "KEINE"]
+        )
+        for other in AppLanguage.allCases where other != .english {
+            language.language = other
+            let labels = TrainingCalendarDay.State.allCases.map(\.label) + ["Previous month", "Next month"]
+            XCTAssertEqual(labels.filter { language.text($0) == $0 }, other == .romanian ? ["Deload"] : [], "\(other)")
+            let codes = TrainingCalendarDay.State.allCases.map(\.shortLabel).filter { !["PLAN", "LOG"].contains($0) }
+            XCTAssertEqual(codes.filter { language.shortText($0) == $0 }, [], "\(other)")
+        }
+    }
 }

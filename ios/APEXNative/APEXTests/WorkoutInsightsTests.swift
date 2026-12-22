@@ -820,6 +820,8 @@ final class WorkoutInsightsTests: XCTestCase {
         let app = AppSession(developerSandboxRole: .coach)
         let owner = try XCTUnwrap(app.profile?.userID)
         app.data = APEXDebugFixture.dashboard(userID: owner)
+        // The recordings follow the phone's clock, so the account has to live on it too.
+        app.data.settings?.addons["time_zone"] = .string(TimeZone.current.identifier)
         app.data.workoutSessions = []
         app.data.workoutLogs = []
         app.data.orbitRuns = []

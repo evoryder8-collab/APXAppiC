@@ -207,6 +207,32 @@ final class PlayerTimelineTests: XCTestCase {
     }
 
     @MainActor
+    func testAGeneratedExerciseShowsAPictureOnlyWhenItIsTheSameMovement() throws {
+        let same = [
+            "Band Hip Hinge": "band_good_morning", "Chest-Supported Row": "chest_supported_row", "Controlled Chair Squat": "sit_to_stand",
+            "Easy Walk": "walk", "Farmer Carry": "farmers_carry", "Lat Pulldown": "lat_pulldown", "March in Place": "marching_in_place",
+            "Pain-Free Joint Circles": "joint_circles", "Supported Sit-to-Stand": "sit_to_stand", "Wall Shoulder Slide": "wall_slide",
+            "Weighted Vest March": "marching_in_place", "Weighted Vest Push-Up": "weighted_push_up", "Weighted Vest Squat": "bodyweight_squat",
+        ]
+        for (name, id) in same {
+            XCTAssertEqual(ExerciseCatalog.artworkMovementID(for: exercise(name)), id, name)
+            XCTAssertNotNil(GuidedArtwork.movement(exercise(name)), name)
+        }
+        let other = [
+            "Assisted Pull-Up": "band_assisted_pull_up", "Backpack Front Squat": "goblet_squat", "Gentle Mobility Flow": "mobility_flow",
+            "Hip Thrust": "hip_thrust_barbell", "Incline Pike Press": "pike_push_up", "Prone Lat Sweep": "band_lat_pulldown",
+            "Supported Calf Raise": "standing_calf_raise", "Supported Reverse Lunge": "reverse_lunge",
+            "Supported Split Squat": "split_squat", "Towel Isometric Row": "towel_door_row",
+        ]
+        for (name, id) in other {
+            var row = exercise(name)
+            XCTAssertNil(GuidedArtwork.movement(row), name)
+            row.movementID = id
+            XCTAssertNil(GuidedArtwork.movement(row), name)
+        }
+    }
+
+    @MainActor
     func testEveryLibraryExerciseResolvesToItsOwnDecodablePlayerArtwork() throws {
         let items = ExerciseCatalog.all
         XCTAssertEqual(items.count, 550, "Update the art inventory when changing the exercise library.")

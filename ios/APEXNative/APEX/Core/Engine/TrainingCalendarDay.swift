@@ -21,7 +21,7 @@ struct TrainingCalendarDay: Equatable, Identifiable, Sendable {
         var label: String {
             switch self {
             case .scheduled: "Scheduled"
-            case .rest: "Rest"
+            case .rest: "Rest day"
             case .deload: "Deload"
             case .completed: "Completed"
             case .partiallyCompleted: "Partially completed"
@@ -71,8 +71,19 @@ struct TrainingCalendarDay: Equatable, Identifiable, Sendable {
 
     var id: String { date }
 
-    var accessibilityStatus: String {
-        isDeload && state != .deload ? "\(state.label), deload" : state.label
+    var statusLabels: [String] {
+        isDeload && state != .deload ? [state.label, State.deload.label] : [state.label]
+    }
+
+    /// Month and day names follow the day key, so the phone's clock zone cannot move them to the next day.
+    static func monthTitle(_ month: Date, locale: Locale) -> String {
+        month.formatted(Date.FormatStyle(locale: locale, calendar: APEXDateMath.calendar, timeZone: .gmt).month(.wide).year())
+    }
+
+    static func spokenDate(_ key: String, locale: Locale) -> String {
+        APEXDateMath.date(from: key)?.formatted(Date.FormatStyle(
+            date: .long, time: .omitted, locale: locale, calendar: APEXDateMath.calendar, timeZone: .gmt
+        )) ?? key
     }
 
     static func resolve(
@@ -227,7 +238,7 @@ struct TrainingCalendarDay: Equatable, Identifiable, Sendable {
             return TrainingCalendarDay(
                 date: date,
                 state: .deload,
-                title: prescribedDay.map { "Deload · \($0.name)" } ?? "Deload",
+                title: prescribedDay?.name ?? State.deload.label,
                 dayType: prescribedDay?.dayType,
                 programDayID: prescribedDay?.id,
                 sessionID: nil,
@@ -256,7 +267,7 @@ struct TrainingCalendarDay: Equatable, Identifiable, Sendable {
             return TrainingCalendarDay(
                 date: date,
                 state: .rest,
-                title: "Rest",
+                title: State.rest.label,
                 dayType: "rest",
                 programDayID: nil,
                 sessionID: nil,

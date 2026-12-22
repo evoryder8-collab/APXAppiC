@@ -209,7 +209,7 @@ struct RecoveryPlannerView: View {
         guard let date = ISO8601DateFormatter.apexDateOnly.date(from: key) else { return key }
         return date.formatted(
             Date.FormatStyle(date: .abbreviated, time: .omitted)
-                .locale(language.language.locale)
+                .gregorian(language.language.locale)
         )
     }
 }

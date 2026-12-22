@@ -6,7 +6,7 @@ import {
   setIntroLanguage,
   type IntroLanguage,
 } from './introLanguage'
-import { ACTIVITY_TRANSLATIONS, DATE_WORDS, UI_TRANSLATIONS } from './translations'
+import { ACTIVITY_TRANSLATIONS, DATE_WORDS, UI_TRANSLATIONS, translatePlanBadge } from './translations'
 import { translateAvatarAssessmentSummary } from './avatarLocalization'
 import { replaceInterfaceSegment } from './translationSegments'
 import { displayBrand } from './brand'
@@ -383,6 +383,8 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
         : 'เพิ่มน้ำหนักอย่างควบคุม'
     return `สัปดาห์ ${foundationWeek[1]} จาก 12: ${detail}`
   }
+  const planBadge = translatePlanBadge(value, language)
+  if (planBadge) return planBadge
   const levelProgress = value.match(/^(\d+)% to level (\d+)$/)
   if (levelProgress) return language === 'ro' ? `${levelProgress[1]}% până la nivelul ${levelProgress[2]}` : `อีก ${levelProgress[1]}% ถึงระดับ ${levelProgress[2]}`
   const calibrated = value.match(/^Calibrated for (.+): age (\d+), ([\d.]+) kg, ([\d.]+)% body fat and ([\d.]+) cm\. (.+)$/)

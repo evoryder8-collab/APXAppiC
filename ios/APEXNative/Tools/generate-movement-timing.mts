@@ -15,7 +15,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { transitionAliases } from '../../../src/lib/sessionShape.ts'
+import { movementPacing, transitionAliases } from '../../../src/lib/sessionShape.ts'
 import {
   CARDIO_MODALITIES,
   CARDIO_ALIASES,
@@ -33,6 +33,18 @@ const REPOSITIONING = new Set([
   'bench', 'adjustable_bench', 'plyo_box', 'step', 'cable_stack', 'rack',
   'smith_machine', 'landmine', 'reformer', 'chair', 'anchor_point',
 ])
+
+/* Tempo and rest by goal, decided once on the website. Many movements share
+ * one row, so each names its row in `pacings` instead of repeating it. */
+const pacings: string[] = []
+const pacingRow = (row: string) => {
+  if (!pacings.includes(row)) pacings.push(row)
+  return pacings.indexOf(row)
+}
+const pacing = (m: typeof MOVEMENTS[number]) => Object.fromEntries(
+  (['rebuild', 'hypertrophy', 'strength', 'endurance'] as const)
+    .map((intent) => [intent, pacingRow(JSON.stringify(movementPacing(m, intent)))]),
+)
 
 const movements = MOVEMENTS.map((m) => ({
   id: m.id,
@@ -53,6 +65,7 @@ const movements = MOVEMENTS.map((m) => ({
   /* Decided once, on the website, from fields this file does not carry. */
   core_credit: coreCredit(m.id),
   prescription: m.prescription,
+  pacing: pacing(m),
 })).concat(CARDIO_MODALITIES.map((modality) => ({
   id: modality.id,
   name: modality.name,
@@ -67,6 +80,7 @@ const movements = MOVEMENTS.map((m) => ({
   primary_muscles: [],
   core_credit: 'none' as const,
   prescription: 'duration_distance',
+  pacing: {},
 })))
 
 const aliases = {
@@ -76,6 +90,7 @@ const aliases = {
 
 writeFileSync(out, JSON.stringify({
   generated_note: 'Generated from src/data/movements.ts. Do not edit by hand.',
+  pacings: pacings.map((row) => JSON.parse(row)),
   movements,
   aliases,
   transitionAliases,
