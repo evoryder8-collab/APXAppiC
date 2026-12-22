@@ -291,8 +291,6 @@ enum APEXDebugFixture {
         return dashboard
     }
 
-    /// Finished skill and balance drill workouts for an invented person, to look at the Avatar's medals:
-    /// "few" earns a handful, "all" earns every medal, anything else earns none.
     /// A small older woman on a twelve-week cut, whose calorie target is low at any healthy weight.
     static func lowTarget(weightKG: Double, in data: inout DashboardData) {
         let birthYear = Calendar(identifier: .gregorian).component(.year, from: .now) - 75
@@ -334,6 +332,8 @@ enum APEXDebugFixture {
         ]
     }
 
+    /// Finished skill and balance drill workouts for an invented person, to look at the Avatar's medals:
+    /// "few" earns a handful, "all" earns every medal, anything else earns none.
     static func skillMedalHistory(userID: UUID, planDay: UUID, amount: String) -> (sessions: [WorkoutSession], logs: [WorkoutLog]) {
         let few: [(String, Int?, Int)] = [("l_sit", 22, 1), ("crow_pose", 10, 1), ("single_leg_stand", 35, 1), ("turkish_get_up", nil, 3)]
         let plan: [(String, Int?, Int)] = switch amount {
