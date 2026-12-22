@@ -41,7 +41,8 @@ struct SettingsView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 18) {
+            // Not lazy: with guessed card heights the page jumped away from the row under the finger.
+            VStack(spacing: 18) {
                 APEXTopBar(profile: profile)
                 pageHeader
                 identityCard
