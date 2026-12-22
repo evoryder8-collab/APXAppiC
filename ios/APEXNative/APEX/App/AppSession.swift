@@ -452,6 +452,11 @@ final class AppSession {
     func debugHandleWatchHydrationMutation(_ mutation: HydrationCompanionMutation) async {
         await handleHydrationMutation(mutation)
     }
+
+    func debugRetryPendingWatchHydration() async {
+        guard let operation = accountOperationLease() else { return }
+        await retryPendingHydrationMutations(operation: operation)
+    }
     #endif
     private var customWorkoutMutationGate = CustomWorkoutMutationGate()
     @ObservationIgnored private var serverSettings = ServerSettingsGate()
@@ -1292,6 +1297,7 @@ final class AppSession {
                        day's steps unread. */
                     askHealthLinkIfNeeded(ownerID: userID, moment: .launch)
                     guard let operation = accountOperationLease() else { return }
+                    await retryPendingHydrationMutations(operation: operation)
                     await importHealthQuietly(operation: operation)
                     return
                 }
@@ -4814,12 +4820,11 @@ final class AppSession {
     }
 
     private func handleHydrationMutation(_ mutation: HydrationCompanionMutation) async {
-        guard let operation = accountOperationLease() else {
-            enqueueHydrationMutationRetry(mutation)
-            return
-        }
-        guard accountAccessAllowsPrivateWork(for: operation.ownerID) else { return }
-        guard mutation.ownerID == operation.ownerID else {
+        // Kept until this account has access and its own day is loaded: a drink added to an empty day replaces its total.
+        guard let operation = accountOperationLease(),
+              mutation.ownerID == operation.ownerID,
+              accountAccessAllowsPrivateWork(for: operation.ownerID),
+              profile?.userID == operation.ownerID else {
             enqueueHydrationMutationRetry(mutation)
             return
         }
