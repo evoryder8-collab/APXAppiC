@@ -191,8 +191,8 @@ final class WatchHydrationFillStateTests: XCTestCase {
     func testComplicationModesDeriveFromLitersWithoutStoringConvertedValues() {
         let state = WatchHydrationFillState(liters: 1.375, targetLiters: 2.75)
         XCTAssertEqual(WatchHydrationDisplayMode.percent.shortValue(for: state), "50%")
-        XCTAssertEqual(WatchHydrationDisplayMode.liters.shortValue(for: state), "1.38L")
-        XCTAssertEqual(WatchHydrationDisplayMode.gallons.shortValue(for: state), "0.36gal")
+        XCTAssertEqual(WatchHydrationDisplayMode.liters.shortValue(for: state), "1.38L".inThisRegion)
+        XCTAssertEqual(WatchHydrationDisplayMode.gallons.shortValue(for: state), "0.36gal".inThisRegion)
     }
 
     @MainActor
@@ -1540,7 +1540,7 @@ final class WatchHydrationFillStateTests: XCTestCase {
     func testPrimaryWatchAmountKeepsTheUnitBesideTheValueWithoutARedundantDayLabel() {
         let state = WatchHydrationFillState(liters: 1.375, targetLiters: 2.75)
 
-        XCTAssertEqual(state.primaryAmount, "1.38 L")
+        XCTAssertEqual(state.primaryAmount, "1.38 L".inThisRegion)
         XCTAssertFalse(state.primaryAmount.localizedCaseInsensitiveContains("today"))
     }
 
@@ -1784,11 +1784,11 @@ final class WatchHydrationPreferencesTests: XCTestCase {
 
     func testSelectedUnitsDeriveDisplayWithoutChangingStoredLiters() {
         var preferences = WatchHydrationPreferences.default
-        XCTAssertEqual(preferences.formattedAmount(liters: 1), "1.00 L")
+        XCTAssertEqual(preferences.formattedAmount(liters: 1), "1.00 L".inThisRegion)
 
         preferences.unit = .gallons
-        XCTAssertEqual(preferences.formattedAmount(liters: 1), "0.26 gal")
-        XCTAssertEqual(preferences.formattedTarget, "0.73 gal")
+        XCTAssertEqual(preferences.formattedAmount(liters: 1), "0.26 gal".inThisRegion)
+        XCTAssertEqual(preferences.formattedTarget, "0.73 gal".inThisRegion)
         XCTAssertEqual(preferences.targetLiters, 2.75)
     }
 }
@@ -2068,4 +2068,9 @@ final class WatchHydrationReminderPolicyTests: XCTestCase {
     private func date(hour: Int, minute: Int = 0) -> Date {
         calendar.date(from: DateComponents(year: 2026, month: 8, day: 25, hour: hour, minute: minute))!
     }
+}
+
+private extension String {
+    /// "1.38 L" reads "1,38 L" on a phone set to Germany.
+    var inThisRegion: String { replacingOccurrences(of: ".", with: Locale.current.decimalSeparator ?? ".") }
 }
