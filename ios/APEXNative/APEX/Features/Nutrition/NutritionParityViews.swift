@@ -487,6 +487,8 @@ extension View {
 }
 
 struct NutritionTargetSheet: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .body) private var levelWidth: CGFloat = 108
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var language = LanguageState.shared
@@ -537,15 +539,15 @@ struct NutritionTargetSheet: View {
         VStack(alignment: .leading, spacing: 12) {
                     APEXPopoverHeader(title: language.text("Daily calorie target"), onClose: onClose)
                     if let targets, targets.isPublishable {
-                        HStack(alignment: .firstTextBaseline) {
+                        StackingRow(alignment: .firstTextBaseline) {
                             Text("\(targets.targetCalories)")
                                 .font(APEXFont.display(32))
                                 .contentTransition(.numericText())
                             Text("kcal")
                                 .font(APEXFont.body(15, weight: .bold))
                                 .foregroundStyle(APEXColor.secondaryInk)
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 3) {
+                            if !textSize.isAccessibilitySize { Spacer() }
+                            VStack(alignment: textSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
                                 Text(language.text(activeGoalLabel))
                                 Text(language.text(targets.level.title))
                             }
@@ -584,7 +586,7 @@ struct NutritionTargetSheet: View {
 
                     targetGroup(title: "ACTIVITY LEVEL") {
                         VStack(alignment: .leading, spacing: 8) {
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: levelWidth))], spacing: 7) {
                                 ForEach(ActivityLevel.allCases, id: \.self) { level in
                                     Button(language.text(level.title)) {
                                         if logs.isEmpty {
@@ -608,7 +610,8 @@ struct NutritionTargetSheet: View {
                                     }
                                     .buttonStyle(TargetChoiceStyle(
                                         selected: session.profile?.activityLevel == level && logs.isEmpty,
-                                        color: APEXColor.cyan
+                                        color: APEXColor.cyan,
+                                        size: textSize.isAccessibilitySize ? 11 : 12
                                     ))
                                 }
                             }
@@ -713,10 +716,10 @@ struct NutritionGoalPresetPicker: View {
     let selected: Goal?
     let onSelect: (Goal) -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 7), count: 3)
+    @ScaledMetric(relativeTo: .body) private var choiceWidth: CGFloat = 88
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 7) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: choiceWidth), spacing: 7)], spacing: 7) {
             ForEach(presets, id: \.goal) { preset in
                 goalChoice(preset)
             }
@@ -812,12 +815,12 @@ struct NutritionGoalPresetPicker: View {
 private struct TargetChoiceStyle: ButtonStyle {
     let selected: Bool
     let color: Color
+    let size: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(APEXFont.body(12, weight: .bold))
+            .font(APEXFont.body(size, weight: .bold))
             .foregroundStyle(selected ? .white : APEXColor.ink)
-            .lineLimit(2)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)

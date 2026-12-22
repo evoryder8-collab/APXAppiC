@@ -495,10 +495,10 @@ private struct DailyTargetsCard: View {
     var body: some View {
         GlassCard(radius: 32, padding: 20) {
             VStack(alignment: .leading, spacing: 20) {
-                HStack {
+                StackingRow {
                     Text(language.text("Daily targets"))
-                        .font(APEXFont.display(27))
-                    Spacer()
+                        .font(APEXFont.display(27, cap: 44))
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     if namesGoal {
                         Text(language.text(activeGoalLabel).uppercased(with: language.language.locale))
                             .font(APEXFont.mono(10))
@@ -1024,6 +1024,7 @@ private struct FoodLoggingCard: View {
 }
 
 private struct DailyLogCard: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
     @State private var morningWeightText = ""
@@ -1032,6 +1033,8 @@ private struct DailyLogCard: View {
     let onAdjustActivities: () -> Void
 
     private var weightUnit: WeightUnit { .current(session.data.settings) }
+    /// The accessibility sizes, where a field and its button no longer fit beside each other.
+    private var stacks: Bool { textSize.isAccessibilitySize }
 
     private var current: DailyLog? {
         session.data.dailyLogs.first { $0.date == date.apexDateKey }
@@ -1041,7 +1044,7 @@ private struct DailyLogCard: View {
         GlassCard(radius: 32, padding: 21) {
             VStack(alignment: .leading, spacing: 19) {
                 Text(language.text("Daily log"))
-                    .font(APEXFont.display(27))
+                    .font(APEXFont.display(27, cap: 44))
                 Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().gregorian(language.language.locale)))
                     .font(APEXFont.mono(12))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -1069,7 +1072,7 @@ private struct DailyLogCard: View {
                                     .foregroundStyle(APEXColor.green)
                             }
                         }
-                        HStack(spacing: 10) {
+                        StackingRow(spacing: 10) {
                             Button(language.text("Adjust blocks"), action: onAdjustActivities)
                                 .buttonStyle(.bordered)
                             if allReconciled == false {
@@ -1112,23 +1115,26 @@ private struct DailyLogCard: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text(language.text("Morning weight"))
-                        .font(APEXFont.display(19))
+                        .font(APEXFont.display(19, cap: 40))
                     Text(language.text("Optional · your latest weigh-in sets your targets"))
                         .font(APEXFont.body(11, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
-                    HStack(spacing: 10) {
-                        TextField(language.text("Weight"), text: $morningWeightText)
-                            .keyboardType(.decimalPad)
-                            .font(APEXFont.mono(17))
-                            .multilineTextAlignment(.trailing)
-                            .padding(.horizontal, 16)
-                            .frame(height: 52)
-                            .background(.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(APEXColor.ink.opacity(0.08)))
-                            .onSubmit(saveMorningWeight)
-                        Text(weightUnit == .kilograms ? language.text("kg") : weightUnit.suffix)
-                            .font(APEXFont.mono(12))
-                            .foregroundStyle(APEXColor.secondaryInk)
+                    StackingRow(spacing: 10) {
+                        HStack(spacing: 10) {
+                            TextField(language.text("Weight"), text: $morningWeightText)
+                                .keyboardType(.decimalPad)
+                                .font(APEXFont.mono(stacks ? 14 : 17))
+                                .multilineTextAlignment(.trailing)
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 52)
+                                .background(.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(APEXColor.ink.opacity(0.08)))
+                                .onSubmit(saveMorningWeight)
+                            Text(weightUnit == .kilograms ? language.text("kg") : weightUnit.suffix)
+                                .font(APEXFont.mono(12))
+                                .fixedSize()
+                                .foregroundStyle(APEXColor.secondaryInk)
+                        }
                         Button(language.text("Save"), action: saveMorningWeight)
                             .buttonStyle(.borderedProminent)
                             .tint(APEXColor.teal)
@@ -1363,7 +1369,7 @@ struct ChoicePillStyle: ButtonStyle {
             .font(APEXFont.body(12, weight: .bold))
             .foregroundStyle(selected ? .white : APEXColor.secondaryInk)
             .padding(.horizontal, 14)
-            .frame(height: 39)
+            .frame(minHeight: 39)
             .background(selected ? APEXColor.amber : .white.opacity(0.62), in: Capsule())
             .overlay(Capsule().stroke(selected ? APEXColor.amber : .white.opacity(0.92)))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
@@ -1378,6 +1384,21 @@ private struct LogStepperButtonStyle: ButtonStyle {
             .frame(width: 48, height: 44)
             .background(APEXColor.amber, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
+    }
+}
+
+/// Side by side, and one below the other at the accessibility text sizes.
+struct StackingRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat? = nil
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content }
     }
 }
 
@@ -1427,6 +1448,29 @@ struct TileRow: Layout {
             let frame = CGRect(origin: origin, size: row == nil ? size : CGSize(width: size.width, height: sizes.map(\.height).max() ?? 0))
             if row == nil { origin.y += size.height + spacing } else { origin.x += size.width + spacing }
             return frame
+        }
+    }
+}
+
+/// Text that asks for the width of its longest word, so `ViewThatFits` gives it another place before a word breaks.
+struct WholeWordText: View {
+    let text: String
+
+    var body: some View {
+        LongestWordLayout {
+            Text(text)
+            ForEach(Array(text.split(separator: " ").enumerated()), id: \.offset) { Text($0.element).hidden() }
+        }
+    }
+
+    private struct LongestWordLayout: Layout {
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let word = subviews.dropFirst().map { $0.sizeThatFits(.unspecified).width.rounded(.up) }.max()
+            return subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width ?? word, height: proposal.height))
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            for subview in subviews { subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
         }
     }
 }

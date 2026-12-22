@@ -21,15 +21,14 @@ struct ExerciseFactFieldsView: View {
     @Binding var values: ExerciseFactValues
     var guided = false
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var showingLoadTip = false
     @State private var language = LanguageState.shared
     @FocusState private var rirFocused: Bool
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 8),
-        GridItem(.flexible(), spacing: 8),
-        GridItem(.flexible(), spacing: 8),
-    ]
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 8), count: textSize.isAccessibilitySize ? 1 : 3)
+    }
 
     var body: some View {
         if !descriptor.isSupported {
@@ -116,6 +115,7 @@ struct ExerciseFactFieldsView: View {
                 value: $values.signedLoadKG,
                 identifier: "exercise-fact-signed-load",
                 allowsNegative: true,
+                guided: guided,
                 focusChanged: { focused in
                     guard focused, let owner = session.profile?.userID else {
                         showingLoadTip = false
@@ -146,7 +146,8 @@ struct ExerciseFactFieldsView: View {
             NumericFactField(
                 label: language.text("DISTANCE M"),
                 value: $values.distanceMeters,
-                identifier: "exercise-fact-distance"
+                identifier: "exercise-fact-distance",
+                guided: guided
             )
         case .contacts:
             integerField("CONTACTS", identifier: "exercise-fact-contacts", value: $values.contacts)
@@ -301,7 +302,8 @@ struct ExerciseFactFieldsView: View {
                 }
             ),
             identifier: identifier,
-            integer: true
+            integer: true,
+            guided: guided
         )
     }
 }
@@ -339,6 +341,8 @@ private struct NumericFactField: View {
     let identifier: String
     var integer = false
     var allowsNegative = false
+    /// The card of the running set keeps its fixed height; in a form the field grows with the text.
+    var guided = false
     var focusChanged: ((Bool) -> Void)? = nil
 
     @State private var text = ""
@@ -365,7 +369,7 @@ private struct NumericFactField: View {
                 .font(APEXFont.mono(13, weight: .bold))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 7)
-                .frame(height: 36)
+                .frame(minHeight: 36, maxHeight: guided ? 36 : nil)
                 .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 10))
         }
         .onAppear { text = shown(value) }

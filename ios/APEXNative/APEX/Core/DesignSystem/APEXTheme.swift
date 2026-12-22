@@ -28,8 +28,9 @@ enum APEXFont {
         UIFontMetrics(forTextStyle: style).scaledValue(for: size)
     }
 
-    static func display(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
-        .system(size: scaled(size, .title2), weight: weight, design: .rounded)
+    /// `cap` is the size at which the longest single word of a title still fits its line on a 375 point phone.
+    static func display(_ size: CGFloat, weight: Font.Weight = .bold, cap: CGFloat = .infinity) -> Font {
+        .system(size: min(scaled(size, .title2), cap), weight: weight, design: .rounded)
     }
 
     /* Monospaced text is mostly numbers in tight columns, so it scales against
@@ -199,6 +200,9 @@ struct APEXPrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(APEXFont.body(17, weight: .bold))
             .foregroundStyle(color == APEXColor.amber || color == APEXColor.teal || color == APEXColor.green || color == APEXColor.cyan ? APEXColor.ink : .white)
+            .multilineTextAlignment(.center)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: 58)
             .background(color.gradient, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
             .shadow(color: color.opacity(0.3), radius: configuration.isPressed ? 5 : 16, y: 8)

@@ -386,17 +386,17 @@ struct MealComposerView: View {
     private var mealSummary: some View {
         GlassCard(radius: 30, padding: 20) {
             VStack(alignment: .leading, spacing: 17) {
-                HStack(alignment: .top, spacing: 14) {
+                StackingRow(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(language.text("Meal name"))
                             .font(APEXFont.body(12, weight: .bold))
                             .foregroundStyle(APEXColor.secondaryInk)
                         TextField(language.text("Meal name"), text: name)
-                            .font(APEXFont.display(26))
+                            .font(APEXFont.display(26, cap: 44))
                             .textInputAutocapitalization(.words)
                             .accessibilityIdentifier("meal-composer-name")
                     }
-                    Spacer(minLength: 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(language.text("MEAL FINISHED AT"))
                             .font(APEXFont.mono(8))
@@ -411,14 +411,14 @@ struct MealComposerView: View {
 
                 Divider()
 
-                HStack(alignment: .firstTextBaseline) {
+                StackingRow(alignment: .firstTextBaseline) {
                     Text("\(Int(exactly: draft.totals.kcal.rounded()) ?? 0)")
                         .font(APEXFont.display(38))
                         .contentTransition(.numericText())
                     Text("kcal")
                         .font(APEXFont.body(14, weight: .bold))
                         .foregroundStyle(APEXColor.secondaryInk)
-                    Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     if !guideLines.isEmpty {
                         Button {
                             withAnimation(.snappy(duration: 0.26)) { guideOpen.toggle() }
@@ -427,9 +427,10 @@ struct MealComposerView: View {
                                 .font(APEXFont.body(13, weight: .bold))
                                 .foregroundStyle(APEXColor.amberDeep)
                                 .padding(.horizontal, 13)
-                                .frame(height: 38)
-                                .background(APEXColor.amber.opacity(0.14), in: Capsule())
-                                .overlay(Capsule().stroke(APEXColor.amber.opacity(0.45), lineWidth: 1))
+                                .padding(.vertical, 6)
+                                .frame(minHeight: 38)
+                                .background(APEXColor.amber.opacity(0.14), in: RoundedRectangle(cornerRadius: 19))
+                                .overlay(RoundedRectangle(cornerRadius: 19).stroke(APEXColor.amber.opacity(0.45), lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("meal-guide-toggle")
@@ -489,7 +490,7 @@ struct MealComposerView: View {
         if guideOpen, !guideLines.isEmpty {
             GlassCard(radius: 27, padding: 16) {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .top, spacing: 12) {
+                    StackingRow(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(language.text("YOUR MEAL GUIDE"))
                                 .font(APEXFont.mono(10, weight: .bold))
@@ -500,7 +501,7 @@ struct MealComposerView: View {
                                 .foregroundStyle(APEXColor.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Spacer(minLength: 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         Button {
                             if guideEditing {
                                 guideEditing = false
@@ -513,7 +514,7 @@ struct MealComposerView: View {
                                 .font(APEXFont.body(11, weight: .bold))
                                 .foregroundStyle(APEXColor.ink)
                                 .padding(.horizontal, 11)
-                                .frame(height: 32)
+                                .frame(minHeight: 32)
                                 .background(.white.opacity(0.78), in: Capsule())
                         }
                         .buttonStyle(.plain)
@@ -548,7 +549,7 @@ struct MealComposerView: View {
                             .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 16))
                         }
 
-                        HStack(spacing: 10) {
+                        StackingRow(spacing: 10) {
                             Button {
                                 guideDraft.append("")
                             } label: {
@@ -556,7 +557,7 @@ struct MealComposerView: View {
                                     .font(APEXFont.body(13, weight: .bold))
                                     .foregroundStyle(APEXColor.ink)
                                     .padding(.horizontal, 15)
-                                    .frame(height: 44)
+                                    .frame(minHeight: 44)
                                     .background(.white.opacity(0.78), in: RoundedRectangle(cornerRadius: 14))
                             }
                             .buttonStyle(.plain)
@@ -568,8 +569,7 @@ struct MealComposerView: View {
                                 Text(language.text("Save configuration"))
                                     .font(APEXFont.body(13, weight: .bold))
                                     .foregroundStyle(.white)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 44)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
                                     .background(APEXColor.amber.gradient, in: RoundedRectangle(cornerRadius: 14))
                             }
                             .buttonStyle(.plain)
@@ -707,7 +707,7 @@ struct MealComposerView: View {
                                         .font(APEXFont.body(12, weight: .bold))
                                         .foregroundStyle(APEXColor.ink)
                                         .padding(.horizontal, 14)
-                                        .frame(height: 42)
+                                        .frame(minHeight: 42)
                                         .background(.white.opacity(0.72), in: Capsule())
                                 }
                                 .buttonStyle(.plain)
@@ -739,7 +739,7 @@ struct MealComposerView: View {
 
     private var itemsHeader: some View {
         VStack(spacing: 12) {
-            HStack(alignment: .bottom) {
+            StackingRow(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(language.text("IN THIS MEAL"))
                         .font(APEXFont.mono(10))
@@ -751,7 +751,7 @@ struct MealComposerView: View {
                                 ? language.text("1 food")
                                 : language.format("%d foods", draft.items.count)
                         )
-                            .font(APEXFont.display(20))
+                            .font(APEXFont.display(20, cap: 40))
                         if draft.items.isEmpty == false {
                             Label(
                                 displayedWaterLabel,
@@ -768,7 +768,7 @@ struct MealComposerView: View {
                         }
                     }
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if !selectionMode {
                     Button(language.text("Select")) { selectionMode = true }
                         .buttonStyle(.bordered)
@@ -780,13 +780,13 @@ struct MealComposerView: View {
                and a clipped view is no longer readable or reachable. Selection
                gets its own line. */
             if selectionMode {
-                HStack(spacing: 10) {
+                StackingRow(spacing: 10) {
                     Text(language.format("%d selected", selectedItemIDs.count))
                         .font(APEXFont.body(13, weight: .bold))
                         .foregroundStyle(APEXColor.amberDeep)
                         .fixedSize()
                         .accessibilityIdentifier("meal-selection-count")
-                    Spacer(minLength: 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Button(language.text("Cancel")) {
                         selectionMode = false
                         selectedItemIDs.removeAll()
@@ -825,7 +825,6 @@ struct MealComposerView: View {
                         Text(language.format("%@ removed", removedName))
                             .font(APEXFont.body(12, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
-                            .lineLimit(1)
                         Spacer(minLength: 4)
                         Button { undoRemoval() } label: {
                             Text("\(language.text("Undo")) · \(seconds)s")
@@ -833,7 +832,7 @@ struct MealComposerView: View {
                         .font(APEXFont.body(13, weight: .bold))
                         .foregroundStyle(APEXColor.amberDeep)
                         .padding(.horizontal, 14)
-                        .frame(height: 44)
+                        .frame(minHeight: 44)
                         .background(APEXColor.amber.opacity(0.13), in: Capsule())
                         .buttonStyle(.plain)
                         .disabled(seconds == 0)
@@ -1120,6 +1119,7 @@ struct MealComposerView: View {
 }
 
 private struct MealComposerItemCard: View {
+    @ScaledMetric(relativeTo: .caption) private var amountWidth: CGFloat = 52
     @State private var language = LanguageState.shared
     @Binding var item: MealComposerItem
     let food: Food?
@@ -1166,7 +1166,7 @@ private struct MealComposerItemCard: View {
             }
             .font(APEXFont.body(fontSize, weight: .bold))
             .foregroundStyle(APEXColor.amber)
-            .frame(width: width, height: height)
+            .frame(minWidth: width, minHeight: height)
             .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .accessibilityElement(children: .combine)
@@ -1182,65 +1182,13 @@ private struct MealComposerItemCard: View {
                 if density == .compact {
                     // Keep controls together and give the factual nutrient
                     // summary the full card width, even with the star visible.
-                    HStack(spacing: 7) {
-                        if selecting {
-                            Button(action: onToggleSelection) {
-                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 22, weight: .semibold))
-                                    .foregroundStyle(selected ? APEXColor.amber : APEXColor.secondaryInk.opacity(0.35))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("meal-item-select-\(item.name)")
+                    // A name whose longest word would break beside them stands above.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 7) { compactSelection; compactName; compactControls }
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 7) { compactSelection; compactName }
+                            FlowLayout(spacing: 9) { compactControls }
                         }
-
-                        Text(item.personalLabel.isEmpty ? language.text(item.name) : item.personalLabel)
-                            .font(APEXFont.display(15))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                        if !selecting {
-                            FoodFavouriteButton(
-                                id: item.id.uuidString,
-                                foodName: item.personalLabel.isEmpty ? item.name : item.personalLabel,
-                                isFavourite: favourite,
-                                action: onToggleFavourite
-                            )
-                        }
-
-                        TextField(language.text("Amount"), value: Binding(
-                            get: { item.quantity },
-                            set: { item.setQuantity($0, food: food) }
-                        ), format: .number.precision(.fractionLength(0...2)))
-                            .keyboardType(.decimalPad)
-                            .font(APEXFont.mono(16))
-                            .multilineTextAlignment(.center)
-                            .frame(width: 52)
-                            .padding(.vertical, 7)
-                            .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-
-                        unitMenu(
-                            width: MealComposerCompactLayout.unitControlWidth,
-                            height: MealComposerCompactLayout.controlHeight,
-                            fontSize: 12,
-                            radius: 11
-                        )
-
-                        VStack(spacing: 1) {
-                            Button(action: onMoveUp) { Image(systemName: "arrow.up") }.disabled(!canMoveUp)
-                            Button(action: onMoveDown) { Image(systemName: "arrow.down") }.disabled(!canMoveDown)
-                        }
-                        .font(.system(size: 10, weight: .bold))
-                        .buttonStyle(.plain)
-
-                        Button(role: .destructive, action: onDelete) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 11, weight: .bold))
-                                .frame(width: 28, height: 34)
-                                .background(APEXColor.danger.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(language.format("Remove %@", item.name))
-                        .accessibilityIdentifier("meal-item-delete-\(item.id.uuidString)")
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(language.format(
@@ -1270,8 +1218,8 @@ private struct MealComposerItemCard: View {
                     }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.personalLabel.isEmpty ? language.text(item.name) : item.personalLabel)
-                            .font(APEXFont.display(density == .compact ? 16 : 21))
-                            .lineLimit(1)
+                            .font(APEXFont.display(density == .compact ? 16 : 21, cap: 40))
+                            .fixedSize(horizontal: false, vertical: true)
                         if density == .expanded, let brand = item.brand, !brand.isEmpty {
                             Text(brand)
                                 .font(APEXFont.body(11, weight: .medium))
@@ -1297,7 +1245,7 @@ private struct MealComposerItemCard: View {
                     }
                 }
 
-                HStack(spacing: 8) {
+                StackingRow(spacing: 8) {
                     TextField(language.text("Amount"), value: Binding(
                         get: { item.quantity },
                         set: { item.setQuantity($0, food: food) }
@@ -1332,7 +1280,7 @@ private struct MealComposerItemCard: View {
 
                 if density == .expanded {
                     Divider()
-                    HStack(spacing: 12) {
+                    StackingRow(spacing: 12) {
                         Toggle(language.text("Adaptive"), isOn: $item.adjustable)
                         Toggle(language.text("Lock"), isOn: $item.locked)
                     }
@@ -1354,6 +1302,73 @@ private struct MealComposerItemCard: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("meal-item-card-\(item.id.uuidString)")
+    }
+
+    @ViewBuilder
+    private var compactSelection: some View {
+        if selecting {
+            Button(action: onToggleSelection) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(selected ? APEXColor.amber : APEXColor.secondaryInk.opacity(0.35))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("meal-item-select-\(item.name)")
+        }
+    }
+
+    private var compactName: some View {
+        WholeWordText(text: item.personalLabel.isEmpty ? language.text(item.name) : item.personalLabel)
+            .font(APEXFont.display(15))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var compactControls: some View {
+        if !selecting {
+            FoodFavouriteButton(
+                id: item.id.uuidString,
+                foodName: item.personalLabel.isEmpty ? item.name : item.personalLabel,
+                isFavourite: favourite,
+                action: onToggleFavourite
+            )
+        }
+
+        TextField(language.text("Amount"), value: Binding(
+            get: { item.quantity },
+            set: { item.setQuantity($0, food: food) }
+        ), format: .number.precision(.fractionLength(0...2)))
+            .keyboardType(.decimalPad)
+            .font(APEXFont.mono(16))
+            .multilineTextAlignment(.center)
+            .frame(width: amountWidth)
+            .padding(.vertical, 7)
+            .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+        unitMenu(
+            width: MealComposerCompactLayout.unitControlWidth,
+            height: MealComposerCompactLayout.controlHeight,
+            fontSize: 12,
+            radius: 11
+        )
+
+        VStack(spacing: 1) {
+            Button(action: onMoveUp) { Image(systemName: "arrow.up") }.disabled(!canMoveUp)
+            Button(action: onMoveDown) { Image(systemName: "arrow.down") }.disabled(!canMoveDown)
+        }
+        .font(.system(size: 10, weight: .bold))
+        .buttonStyle(.plain)
+
+        Button(role: .destructive, action: onDelete) {
+            Image(systemName: "xmark")
+                .font(.system(size: 11, weight: .bold))
+                .frame(width: 28, height: 34)
+                .background(APEXColor.danger.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(language.format("Remove %@", item.name))
+        .accessibilityIdentifier("meal-item-delete-\(item.id.uuidString)")
     }
 
     private var waterBadge: some View {

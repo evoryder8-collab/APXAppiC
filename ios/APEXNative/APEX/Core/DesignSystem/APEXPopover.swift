@@ -182,7 +182,7 @@ struct APEXPopoverHeader: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(APEXFont.display(20))
+                    .font(APEXFont.display(20, cap: 33))
                     .foregroundStyle(APEXColor.ink)
                 if let subtitle {
                     Text(subtitle)

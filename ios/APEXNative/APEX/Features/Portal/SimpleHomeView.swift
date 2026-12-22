@@ -1388,11 +1388,9 @@ private struct WaterQuickAddSheet: View {
     private var stacks: Bool { textSize.isAccessibilitySize }
 
     private var header: some View {
-        (stacks
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
+        StackingRow(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(language.text("Water quick add")).font(APEXFont.display(stacks ? 20 : 24))
+                Text(language.text("Water quick add")).font(APEXFont.display(24, cap: 55))
                 Text(language.format("Drinks %.2f L · Food %.2f L", drinkLiters, foodLiters))
                     .font(APEXFont.body(10, weight: .medium))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -1514,7 +1512,7 @@ private struct WaterQuickAddSheet: View {
                     .font(APEXFont.body(11, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .accessibilityHidden(true) // the field says it
-                (stacks ? AnyLayout(VStackLayout(spacing: 9)) : AnyLayout(HStackLayout(spacing: 9))) {
+                StackingRow(spacing: 9) {
                     HStack(spacing: 8) {
                         HStack(spacing: 8) {
                             TextField("Custom amount", text: $customML, prompt: Text(verbatim: "0"))
@@ -2237,6 +2235,7 @@ private struct HydrationFigureGauge: View {
 }
 
 struct SupplementStackEditor: View {
+    @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 78
     @State private var language = LanguageState.shared
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -2274,7 +2273,7 @@ struct SupplementStackEditor: View {
                 )
             }
 
-            HStack(alignment: .top, spacing: 12) {
+            StackingRow(alignment: .top, spacing: 12) {
                 if editingDefaults {
                     Text(language.text("Changes apply to every day. Previous doses stay in your history."))
                         .font(APEXFont.body(11))
@@ -2298,7 +2297,7 @@ struct SupplementStackEditor: View {
                     let done = session.data.supplementLogs.contains {
                         $0.date == date.apexDateKey && $0.supplementID == supplement.id
                     }
-                    HStack(spacing: 8) {
+                    StackingRow(spacing: 8) {
                     Button {
                         guard let operation = session.accountOperationLease() else { return }
                         Task {
@@ -2374,7 +2373,7 @@ struct SupplementStackEditor: View {
             /* A definite height, not a maximum: a List has no intrinsic
                height of its own, so maxHeight let it collapse to nothing and
                the sheet rendered empty. Capped so a long stack scrolls. */
-            .frame(height: min(CGFloat(max(1, supplements.count)) * 78, 420))
+            .frame(height: min(CGFloat(max(1, supplements.count)) * rowHeight, 420))
             .scrollDisabled(false)
 
             Button {
@@ -2488,6 +2487,7 @@ private struct StatsQuickSheet: View {
  */
 private struct TrainingQuickSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @State private var lite = false
     let day: ProgramDay?
@@ -2531,7 +2531,7 @@ private struct TrainingQuickSheet: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(language.text(completed ? "Completed training" : "Training preview"))
-                        .font(APEXFont.display(20))
+                        .font(APEXFont.display(20, cap: 33))
                     if !shown.isEmpty {
                         Text("\(shownExercises) · \(language.format("%d min", shownMinutes))")
                             .font(APEXFont.body(12, weight: .semibold))
@@ -2552,7 +2552,7 @@ private struct TrainingQuickSheet: View {
 
             if let day, !fullExercises.isEmpty || !liteExercises.isEmpty {
                 /* Prescription switch */
-                HStack(spacing: 0) {
+                StackingRow(spacing: 0) {
                     ForEach([false, true], id: \.self) { wantsLite in
                         Button {
                             withAnimation(.snappy(duration: 0.2)) { lite = wantsLite }
@@ -2561,13 +2561,14 @@ private struct TrainingQuickSheet: View {
                                 .font(APEXFont.mono(10, weight: .bold))
                                 .tracking(0.8)
                                 .foregroundStyle(lite == wantsLite ? .white : APEXColor.secondaryInk)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 34)
+                                .multilineTextAlignment(.center)
+                                .padding(.vertical, 6)
+                                .frame(maxWidth: .infinity, minHeight: 34)
                                 .background(
                                     lite == wantsLite
                                         ? AnyShapeStyle(APEXColor.green.gradient)
                                         : AnyShapeStyle(Color.clear),
-                                    in: Capsule()
+                                    in: RoundedRectangle(cornerRadius: 17)
                                 )
                         }
                         .buttonStyle(.plain)
@@ -2575,12 +2576,12 @@ private struct TrainingQuickSheet: View {
                     }
                 }
                 .padding(3)
-                .background(.white.opacity(0.6), in: Capsule())
+                .background(.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 20))
                 .padding(.top, 14)
 
                 Group {
                     VStack(alignment: .leading, spacing: 9) {
-                        HStack(spacing: 9) {
+                        StackingRow(spacing: 9) {
                             Image(systemName: "figure.strengthtraining.traditional")
                                 .font(.system(size: 14, weight: .bold))
                                 .foregroundStyle(.white)
@@ -2613,7 +2614,7 @@ private struct TrainingQuickSheet: View {
                         GuidedExerciseLineup(exercises: shown, accent: APEXColor.green,
                                              prescription: prescription)
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, textSize.isAccessibilitySize ? 0 : 20)
                     .padding(.top, 14)
                 }
 
@@ -2759,7 +2760,7 @@ private struct WearableActivityCard: View {
                     Button { showEditor = true } label: { Image(systemName: record == nil ? "plus" : "pencil") }.buttonStyle(.bordered)
                 }
                 if let record {
-                    HStack(spacing: 8) {
+                    TileRow(spacing: 8) {
                         wearableMetric("Steps", record.steps)
                         wearableMetric("Active kcal", record.activeCalories)
                         wearableMetric("Exercise min", record.exerciseMinutes)
@@ -2791,12 +2792,12 @@ private struct WearableActivityCard: View {
                 } // end expanded
             }
         }
-        .sheet(isPresented: $showEditor) { WearableActivityEditor(date: date, existing: record).presentationDetents([.medium]) }
+        .sheet(isPresented: $showEditor) { WearableActivityEditor(date: date, existing: record).presentationDetents([.medium, .large]) }
     }
 
     private func wearableMetric(_ label: String, _ value: Int) -> some View {
         VStack(spacing: 3) { Text(value.formatted(.number.locale(language.language.locale))).font(APEXFont.mono(12)); Text(language.text(label)).font(APEXFont.body(8)).foregroundStyle(APEXColor.secondaryInk) }
-            .frame(maxWidth: .infinity).padding(.vertical, 10).background(.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 13))
+            .padding(.horizontal, 6).frame(maxWidth: .infinity).padding(.vertical, 10).background(.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 13))
     }
 }
 
@@ -2810,9 +2811,9 @@ private struct WearableActivityEditor: View {
     @State private var calories = ""
     @State private var minutes = ""
     var body: some View {
-        VStack(alignment: .leading, spacing: 15) {
+        ScrollView { VStack(alignment: .leading, spacing: 15) {
             Text(language.text("Wearable activity")).font(APEXFont.display(25))
-            HStack { field("Steps", text: $steps); field("Active kcal", text: $calories); field("Exercise min", text: $minutes) }
+            TileRow { field("Steps", text: $steps); field("Active kcal", text: $calories); field("Exercise min", text: $minutes) }
             Button(language.text("Save and use suggested mode")) {
                 let record = WearableActivityRecord(date: date.apexDateKey, steps: Int(steps) ?? 0, activeCalories: Int(calories) ?? 0, exerciseMinutes: Int(minutes) ?? 0, source: "manual", updatedAt: Date().ISO8601Format())
                 guard let operation = session.accountOperationLease() else { return }
@@ -2823,14 +2824,15 @@ private struct WearableActivityEditor: View {
                     dismiss()
                 }
             }.buttonStyle(.borderedProminent).tint(APEXColor.cyan).frame(maxWidth: .infinity)
-        }.padding(22).onAppear { steps = existing.map { String($0.steps) } ?? ""; calories = existing.map { String($0.activeCalories) } ?? ""; minutes = existing.map { String($0.exerciseMinutes) } ?? "" }
+        }.padding(22) }.scrollBounceBehavior(.basedOnSize).onAppear { steps = existing.map { String($0.steps) } ?? ""; calories = existing.map { String($0.activeCalories) } ?? ""; minutes = existing.map { String($0.exerciseMinutes) } ?? "" }
     }
     private func field(_ label: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading) { Text(language.text(label)).font(APEXFont.body(9, weight: .bold)); TextField("0", text: text).accessibilityLabel(language.text(label)).keyboardType(.numberPad).font(APEXFont.mono(14)).padding(11).background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 13)) }
+        VStack(alignment: .leading) { Text(language.text(label)).font(APEXFont.body(9, weight: .bold)); TextField("0", text: text).accessibilityLabel(language.text(label)).keyboardType(.numberPad).font(APEXFont.mono(14)).frame(idealWidth: 0, maxWidth: .infinity).padding(11).background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 13)) }
     }
 }
 
 private struct RecoveryMorningCard: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(AppSession.self) private var session
     @State private var health = HealthKitManager.shared
     @State private var language = LanguageState.shared
@@ -2892,7 +2894,7 @@ private struct RecoveryMorningCard: View {
         Button {
             expanded.toggle()
         } label: {
-            HStack(spacing: 9) {
+            StackingRow(spacing: 9) {
                 Text(language.text("Morning check"))
                     .font(APEXFont.display(expanded ? 17 : 14))
                     .foregroundStyle(APEXColor.ink)
@@ -2906,11 +2908,10 @@ private struct RecoveryMorningCard: View {
                     Text(collapsedSubtitle)
                         .font(APEXFont.body(9, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
-                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Spacer(minLength: 6)
+                if !textSize.isAccessibilitySize { Spacer(minLength: 6) }
 
                 if let headlineScore {
                     Text("\(headlineScore)")
@@ -2951,6 +2952,8 @@ private struct RecoveryMorningCard: View {
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(APEXColor.secondaryInk)
             }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -2991,7 +2994,7 @@ private struct RecoveryMorningCard: View {
                 .foregroundStyle(statusTint)
                 .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(alignment: .bottom) {
+            StackingRow(alignment: .bottom) {
                 scoreField(
                     language.text(source == "other" ? "Sleep" : "Watch Sleep Score"),
                     text: $sleep,
@@ -3007,15 +3010,18 @@ private struct RecoveryMorningCard: View {
                 Text(language.text("Morning weight"))
                     .font(APEXFont.body(9, weight: .bold))
                 HStack(spacing: 8) {
-                    Image(systemName: "scalemass")
-                        .foregroundStyle(APEXColor.cyan)
-                    TextField(language.text("Weight"), text: $weight)
+                    if !textSize.isAccessibilitySize {
+                        Image(systemName: "scalemass")
+                            .foregroundStyle(APEXColor.cyan)
+                    }
+                    TextField(language.text("Weight"), text: $weight, prompt: textSize.isAccessibilitySize ? Text(verbatim: "0") : nil)
                         .keyboardType(.decimalPad)
                         .focused($morningFieldFocused)
                         .accessibilityIdentifier("morning-weight")
                         .font(APEXFont.mono(15))
                     Text(weightUnit.suffix)
                         .font(APEXFont.mono(11, weight: .bold))
+                        .fixedSize()
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
                 .padding(11)
@@ -3232,6 +3238,7 @@ private struct SupplementPickerSheet: View {
  * doses and a third that takes whatever is printed on the tub.
  */
 private struct SupplementPickerRow: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let entry: SupplementCatalogue.Entry
     let isFemale: Bool
@@ -3341,48 +3348,63 @@ private struct SupplementPickerRow: View {
     }
 
     private var doseRow: some View {
-        HStack(spacing: 7) {
-            ForEach(entry.presetDoses, id: \.self) { value in
-                dosePill(
-                    label: SupplementCatalogue.localizedDose(entry.formattedDose(value), language: language),
-                    selected: !typingCustom && (chosen ?? entry.presetDoses.first) == value
-                ) {
-                    chosen = value
-                    typingCustom = false
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 7) {
+                dosePills
+                Spacer(minLength: 0)
+                addButton
             }
-            /* The third pill is a way in rather than a size. Brands differ
-               enough that a fixed list is always wrong for somebody, and
-               asking for the brand name to get a number would be worse. */
-            dosePill(
-                label: typingCustom && !custom.isEmpty ? "\(custom) \(language.text(entry.unit))" : language.text("Yours"),
-                selected: typingCustom
-            ) {
-                typingCustom = true
-                customFocused = true
+            VStack(alignment: .leading, spacing: 9) {
+                FlowLayout(spacing: 7) { dosePills }
+                addButton
             }
-            Spacer(minLength: 0)
-            Button {
-                onAdd(dose)
-            } label: {
-                Text(language.text("Add"))
-                    .font(APEXFont.body(12, weight: .bold))
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 7)
-                    .background(APEXColor.green, in: Capsule())
-                    .foregroundStyle(.white)
-            }
-            .buttonStyle(.plain)
-            .disabled(dose <= 0)
         }
     }
 
+    @ViewBuilder
+    private var dosePills: some View {
+        ForEach(entry.presetDoses, id: \.self) { value in
+            dosePill(
+                label: SupplementCatalogue.localizedDose(entry.formattedDose(value), language: language),
+                selected: !typingCustom && (chosen ?? entry.presetDoses.first) == value
+            ) {
+                chosen = value
+                typingCustom = false
+            }
+        }
+        /* The third pill is a way in rather than a size. Brands differ
+           enough that a fixed list is always wrong for somebody, and
+           asking for the brand name to get a number would be worse. */
+        dosePill(
+            label: typingCustom && !custom.isEmpty ? "\(custom) \(language.text(entry.unit))" : language.text("Yours"),
+            selected: typingCustom
+        ) {
+            typingCustom = true
+            customFocused = true
+        }
+    }
+
+    private var addButton: some View {
+        Button {
+            onAdd(dose)
+        } label: {
+            Text(language.text("Add"))
+                .font(APEXFont.body(12, weight: .bold))
+                .padding(.horizontal, 15)
+                .padding(.vertical, 7)
+                .background(APEXColor.green, in: Capsule())
+                .foregroundStyle(.white)
+        }
+        .buttonStyle(.plain)
+        .disabled(dose <= 0)
+    }
+
     private var customField: some View {
-        HStack(spacing: 8) {
+        StackingRow(spacing: 8) {
             TextField(language.format("Amount in %@", language.text(entry.unit)), text: $custom)
                 .keyboardType(.decimalPad)
                 .focused($customFocused)
-                .font(APEXFont.mono(13))
+                .font(textSize.isAccessibilitySize ? APEXFont.body(11) : APEXFont.mono(13))
                 .padding(10)
                 .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 12))
             Button(language.text("Clear")) {

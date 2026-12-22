@@ -168,6 +168,7 @@ struct FoodAmountSheet: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .caption) private var tileWidth: CGFloat = 82
     @State private var language = LanguageState.shared
 
     let food: Food
@@ -226,11 +227,14 @@ struct FoodAmountSheet: View {
         }
     }
 
+    /// The accessibility sizes, where two things no longer fit beside each other.
+    private var stacks: Bool { dynamicTypeSize.isAccessibilitySize }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center, spacing: 8) {
                 Text(language.text("CONFIGURE AMOUNT"))
-                    .font(APEXFont.mono(10))
+                    .font(APEXFont.mono(stacks ? 9 : 10))
                     .tracking(1.8)
                     .foregroundStyle(APEXColor.amberDeep)
                 Spacer(minLength: 0)
@@ -244,9 +248,9 @@ struct FoodAmountSheet: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(language.text("Close"))
             }
-            HStack(alignment: .top, spacing: 8) {
+            StackingRow(alignment: .top, spacing: 8) {
                 Text(food.localizedName(language.language))
-                    .font(APEXFont.display(20))
+                    .font(APEXFont.display(20, cap: 40))
                     .foregroundStyle(APEXColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(1)
@@ -272,12 +276,12 @@ struct FoodAmountSheet: View {
 
     private var nutritionPanel: some View {
         VStack(spacing: 12) {
-            HStack {
+            StackingRow(spacing: 8) {
                 Text(language.format("NUTRITION PER 100 %@", basisLabel.uppercased()))
                     .font(APEXFont.mono(10))
                     .tracking(1.2)
                     .foregroundStyle(APEXColor.secondaryInk)
-                Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(language.text(food.preparationState.replacingOccurrences(of: "_", with: " ")))
                     .font(APEXFont.mono(9))
                     .foregroundStyle(APEXColor.amberDeep)
@@ -285,15 +289,7 @@ struct FoodAmountSheet: View {
                     .padding(.vertical, 5)
                     .background(APEXColor.amber.opacity(0.12), in: Capsule())
             }
-            LazyVGrid(
-                columns: [
-                    GridItem(
-                        .adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 180 : 82),
-                        spacing: 9
-                    )
-                ],
-                spacing: 9
-            ) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth), spacing: 9)], spacing: 9) {
                 macroTile(value: food.kcal100, label: "KCAL", suffix: "", identifier: "kcal")
                 macroTile(value: food.protein100, label: "PROTEIN", suffix: "g", identifier: "protein")
                 macroTile(value: food.carbs100, label: "CARBS", suffix: "g", identifier: "carbs")
@@ -325,13 +321,12 @@ struct FoodAmountSheet: View {
             Text(displayValue)
                 .font(APEXFont.mono(15, weight: .bold))
                 .foregroundStyle(APEXColor.ink)
-                .lineLimit(1)
                 .frame(maxWidth: .infinity)
             Text(language.text(label))
                 .font(APEXFont.mono(8))
                 .foregroundStyle(APEXColor.secondaryInk)
-                .lineLimit(1)
         }
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 11)
         .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -342,7 +337,7 @@ struct FoodAmountSheet: View {
     }
 
     private var amountControls: some View {
-        HStack(alignment: .top, spacing: 12) {
+        StackingRow(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 7) {
                 Text(language.text("QUANTITY"))
                     .font(APEXFont.mono(10))
@@ -354,7 +349,7 @@ struct FoodAmountSheet: View {
                     .font(APEXFont.mono(18, weight: .bold))
                     .foregroundStyle(APEXColor.ink)
                     .padding(.horizontal, 14)
-                    .frame(height: 46)
+                    .frame(minHeight: 46)
                     .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .onChange(of: quantityText) { _, value in
                         // The text is rounded for reading; only what is typed changes the amount.
@@ -386,14 +381,15 @@ struct FoodAmountSheet: View {
                         Text(unitLabel(unit))
                             .font(APEXFont.body(16, weight: .bold))
                             .foregroundStyle(APEXColor.ink)
-                            .lineLimit(1)
-                        Spacer()
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
                     .padding(.horizontal, 14)
-                    .frame(height: 46)
+                    .frame(minHeight: 46)
                     .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .accessibilityIdentifier("food-amount-unit")
@@ -511,12 +507,12 @@ struct FoodAmountSheet: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 10) {
+        StackingRow(spacing: 10) {
             Button(language.text("Cancel")) { onClose() }
                 .font(APEXFont.body(13, weight: .bold))
                 .foregroundStyle(APEXColor.secondaryInk)
                 .padding(.horizontal, 22)
-                .frame(height: 46)
+                .frame(maxWidth: stacks ? .infinity : nil, minHeight: 46)
                 .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .buttonStyle(.plain)
 
@@ -529,7 +525,6 @@ struct FoodAmountSheet: View {
             } label: {
                 Text(portion.map { language.format("Add food · %d kcal", Int($0.kcal)) } ?? language.text("Add food"))
                     .font(APEXFont.body(17, weight: .bold))
-                    .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(.white)

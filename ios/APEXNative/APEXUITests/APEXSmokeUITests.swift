@@ -2188,6 +2188,79 @@ final class APEXSmokeUITests: XCTestCase {
         }
     }
 
+    func testTheFirstSheetsKeepTheirWordsAndButtonsAtTheLargestText() {
+        let app = configuredApp()
+        app.launchArguments += [
+            "-apex.ui-test-language", "de",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        func check(_ element: XCUIElement, _ name: String) {
+            XCTAssertTrue(scrollUntilVisible(element, in: app), name)
+            XCTAssertTrue(element.isHittable, name)
+            XCTAssertGreaterThanOrEqual(element.frame.minX, app.frame.minX, name)
+            XCTAssertLessThanOrEqual(element.frame.maxX, app.frame.maxX, name)
+        }
+        app.launch()
+        let nutrition = app.buttons["portal.nutrition"]
+        XCTAssertTrue(nutrition.waitForExistence(timeout: 8))
+        check(nutrition, "Food")
+        tapClearOfDock(nutrition)
+        let breakfast = app.staticTexts["meal-dayline-title-breakfast"]
+        XCTAssertTrue(scrollUntilVisible(breakfast, in: app))
+        tapClearOfDock(breakfast)
+        let picker = app.buttons["meal-food-picker-open"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 4))
+        capture("largest-composer")
+        check(picker, "food picker")
+        tapClearOfDock(picker)
+        let search = app.textFields["food-memory-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        search.tap()
+        search.typeText("strawberries")
+        let food = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "food-row-")).firstMatch
+        XCTAssertTrue(food.waitForExistence(timeout: 4))
+        food.tap()
+
+        let quantity = app.textFields["food-amount-quantity"]
+        XCTAssertTrue(quantity.waitForExistence(timeout: 4))
+        capture("largest-food-amount")
+        // The longest word of the tiles, "Kohlenhydrate", needs more than half of a narrow phone.
+        let carbs = app.descendants(matching: .any)["food-amount-macro-carbs-value"].firstMatch
+        XCTAssertTrue(carbs.exists)
+        XCTAssertGreaterThan(carbs.frame.width, 231)
+        for name in ["food-amount-unit", "food-amount-confirm"] { check(app.buttons[name], name) }
+        XCTAssertGreaterThan(app.buttons["food-amount-unit"].frame.width, app.frame.width * 0.6)
+        app.buttons["food-amount-confirm"].tap()
+
+        let remove = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "meal-item-delete-")).firstMatch
+        let unit = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "meal-item-unit-")
+        ).firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 4))
+        check(remove, "remove a food")
+        check(unit, "unit of a food")
+        capture("largest-composer-food")
+        app.terminate()
+
+        app.launch()
+        let simple = app.buttons["EINFACH"]
+        XCTAssertTrue(simple.waitForExistence(timeout: 8))
+        tapClearOfDock(simple)
+        let alert = app.alerts["FITR MAX"]
+        if alert.waitForExistence(timeout: 2) { alert.buttons.firstMatch.tap() }
+        let summary = app.buttons["morning-check-summary"]
+        check(summary, "morning check")
+        summary.tap()
+        for name in ["morning-sleep-score", "morning-weight"] { check(app.textFields[name], name) }
+        capture("largest-morning-check")
+        check(app.buttons["morning-save"], "save the morning check")
+        let quickLog = app.buttons["simple-quick-log"]
+        check(quickLog, "quick log")
+        tapClearOfDock(quickLog)
+        XCTAssertTrue(app.descendants(matching: .any)["manual-workout-date"].firstMatch.waitForExistence(timeout: 5))
+        capture("largest-quick-log")
+    }
+
     func testFoodAmountDecimalPadHasDoneAndCanAddFood() {
         let app = configuredApp()
         app.launch()
