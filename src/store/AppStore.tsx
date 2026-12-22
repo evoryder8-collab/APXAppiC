@@ -64,7 +64,8 @@ import {
   estimateActivityDay,
   normalizeActivityType,
 } from '../lib/activity'
-import { computeTargets, nutritionPlanContext, recommendedGoalForTrainingGoal } from '../lib/nutrition'
+import { recommendedGoalForTrainingGoal } from '../lib/nutrition'
+import { todaysNutrition } from '../lib/todaysNutrition'
 import { missingProfileTrainingGoal, repairProtectedOriginalTrainingProgrammeAddons } from '../lib/trainingInduction'
 import {
   dailyActivityUpdate,
@@ -1570,11 +1571,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const wearableActiveCalories = (data.settings?.addons.watch_activity_history ?? [])
       .filter((record) => record.date === date)
       .at(-1)?.active_calories
-    const estimate = estimateActivityDay(profile, blocks, catalog, undefined, wearableActiveCalories)
-    const quickTargets = computeTargets(profile, nutritionPlanContext(data.settings?.addons.training_induction ?? data.settings?.addons.training_induction_baseline))
+    // The same weighed profile and targets as the Nutrition page, or the two would save different numbers for one day.
+    const nutrition = todaysNutrition(data, date)
+    if (!nutrition) return
+    const estimate = estimateActivityDay(nutrition.profile, blocks, catalog, undefined, wearableActiveCalories)
     const usesWholeDayProtocol = Boolean(personalTargetFor(profile))
     const mode = estimate.hasMeaningfulActivity && !usesWholeDayProtocol ? 'precise' : 'quick'
-    const estimatedTdee = mode === 'precise' ? estimate.tdee : quickTargets.tdee
+    const estimatedTdee = mode === 'precise' ? estimate.tdee : nutrition.targets.tdee
     const computedPal = estimate.bmr > 0
       ? Math.round((estimatedTdee / estimate.bmr) * 100) / 100
       : null
@@ -1591,7 +1594,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       computed_pal: computedPal,
       activity_mode: mode,
     }))
-  }, [dailyLogsReady, data.activity_logs, data.activity_types, data.daily_logs, data.profile, data.settings, upsert])
+  }, [dailyLogsReady, data, upsert])
 
   /* ---------- realtime merge from other devices ---------- */
   useEffect(() => {

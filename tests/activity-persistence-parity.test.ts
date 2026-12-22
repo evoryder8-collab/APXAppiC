@@ -16,9 +16,9 @@ test('automatic daily-log persistence uses the current date wearable total once'
   )
   assert.match(
     automation,
-    /estimateActivityDay\(profile, blocks, catalog, undefined, wearableActiveCalories\)/,
+    /estimateActivityDay\(nutrition\.profile, blocks, catalog, undefined, wearableActiveCalories\)/,
   )
-  assert.match(automation, /data\.settings, upsert\]\)/)
+  assert.match(automation, /\[dailyLogsReady, data, upsert\]\)/)
 })
 
 test('automatic activity persistence reads and updates only the active owner rows', () => {

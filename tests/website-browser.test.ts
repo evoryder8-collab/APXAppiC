@@ -2,6 +2,8 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Locator, Page } from '@playwright/test'
 import { COMMON_FOODS } from '../src/data/foodSeeds.ts'
+import { todaysNutrition } from '../src/lib/todaysNutrition.ts'
+import { EMPTY_DATA, type AppData } from '../src/lib/types.ts'
 import { Backend, newAccount, NOW, PASSWORD, startWebsite, TODAY, type Website } from './fixtures/website.ts'
 
 const FIRST = '00000000-0000-4000-8000-000000000001'
@@ -276,6 +278,21 @@ describe('the website for a stranger', () => {
     await weight.press('Backspace')
     await weight.press('Enter')
     await waitFor(() => saved() === null)
+    await page.context().close()
+  })
+
+  it("the energy of the day follows the last weight on the scale, as the Nutrition page shows it", async () => {
+    const account = newAccount(FIRST)
+    account.rows.daily_logs = [{ id: '00000000-0000-4000-8000-0000000000b1', user_id: FIRST, date: '2026-12-13', weight_kg: 60 }]
+    const backend = new Backend({ [first]: account })
+    const page = await open(backend, { email: first })
+    const saved = () => backend.rows('daily_logs').find(row => row.date === TODAY)?.estimated_tdee
+    await waitFor(() => saved() != null)
+    const { profile: [profile], settings: [settings], daily_logs } = account.rows
+    const expected = todaysNutrition({ ...EMPTY_DATA, profile, settings, daily_logs } as unknown as AppData, TODAY)!
+    assert.equal(expected.profile.weight_kg, 60)
+    assert.equal(saved(), expected.targets.tdee)
+    assert.deepEqual(page.errors, [])
     await page.context().close()
   })
 
