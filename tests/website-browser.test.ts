@@ -251,6 +251,34 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
+  it('the weight on the Nutrition page takes a comma and refuses nonsense', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST) })
+    const saved = () => backend.rows('daily_logs').find(row => row.user_id === FIRST && row.date === TODAY)?.weight_kg
+    const page = await open(backend, { email: first, hash: '/nutrition' })
+    const weight = page.getByLabel('Morning weight in kilograms')
+    await weight.waitFor()
+    for (const [typed, stored] of [['72,4', 72.4], ['81.3', 81.3], ['72.4', 72.4]] as const) {
+      await typeOver(weight, typed)
+      await weight.press('Enter')
+      await waitFor(() => saved() === stored)
+      assert.equal(await weight.inputValue(), String(stored))
+    }
+    for (const typed of ['724', '0', '-70', 'abc']) {
+      await typeOver(weight, typed)
+      await weight.press('Enter')
+      await page.getByText('Enter a weight between 25 and 300 kg.').first().waitFor()
+      assert.equal(await weight.inputValue(), '72.4')
+    }
+    await page.waitForTimeout(1_500)
+    assert.equal(saved(), 72.4)
+    assert.ok(backend.writes.every(({ table, body }) => table !== 'daily_logs' || [72.4, 81.3, null, undefined].includes((body as Record<string, never>).weight_kg)))
+    await typeOver(weight, '')
+    await weight.press('Backspace')
+    await weight.press('Enter')
+    await waitFor(() => saved() === null)
+    await page.context().close()
+  })
+
   it('one password opens the app, and only a founder account sees a founder', async () => {
     const founder = 'founder@example.test'
     const accounts = {
