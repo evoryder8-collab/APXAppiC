@@ -165,7 +165,7 @@ private struct FitnessPlanDisclosure: View {
     var body: some View {
         VStack(spacing: 0) {
             Button(action: toggleDisclosure) {
-                HStack(spacing: 17) {
+                PortalTileRow(title: language.shortText("Fitness Plan").uppercased(with: language.language.locale)) {
                     Image(systemName: "dumbbell.fill")
                         .font(.system(size: 25, weight: .semibold))
                         .foregroundStyle(.white)
@@ -180,11 +180,8 @@ private struct FitnessPlanDisclosure: View {
                         )
                         .shadow(color: APEXColor.violet.opacity(0.2), radius: 14, y: 8)
 
+                } detail: {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(language.shortText("Fitness Plan").uppercased(with: language.language.locale))
-                            .font(APEXFont.display(20))
-                            .tracking(2.3)
-                            .foregroundStyle(APEXColor.ink)
                         Text("\(language.shortText("Transition Phase")) · \(language.shortText("Main Phase"))")
                             .font(APEXFont.body(12, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
@@ -199,7 +196,6 @@ private struct FitnessPlanDisclosure: View {
                         }
                         .accessibilityHidden(true)
                     }
-                    Spacer(minLength: 8)
                 }
                 .padding(16)
                 .frame(minHeight: 112)
@@ -350,7 +346,7 @@ private struct FitnessPlanPhaseCard: View {
     var body: some View {
         HStack(spacing: 12) {
             Button(action: action) {
-                HStack(spacing: 13) {
+                StackingRow(spacing: 13) {
                     Image(systemName: icon)
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(.white)
@@ -359,7 +355,7 @@ private struct FitnessPlanPhaseCard: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title.uppercased())
-                            .font(APEXFont.display(16))
+                            .font(APEXFont.display(16, cap: 28))
                             .tracking(1.6)
                             .foregroundStyle(APEXColor.ink)
                         if showsIntroduction, introductionPresented {
@@ -455,6 +451,35 @@ private struct GleamingPhaseInfoButton: View {
     }
 }
 
+/// The symbol of a tile beside its words. Where the longest word of the title would break, the title gives up its
+/// letter spacing and then the symbol moves above it.
+private struct PortalTileRow<Symbol: View, Detail: View>: View {
+    let title: String
+    @ViewBuilder let symbol: Symbol
+    @ViewBuilder let detail: Detail
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 17) { symbol; words(tracking: 2.3) }
+            HStack(spacing: 17) { symbol; words(tracking: 0) }
+            VStack(alignment: .leading, spacing: 12) { symbol; words(tracking: 0) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func words(tracking: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            WholeWordText(text: title)
+                .font(APEXFont.display(20, cap: 28))
+                .tracking(tracking)
+                .foregroundStyle(APEXColor.ink)
+                .multilineTextAlignment(.leading)
+            // The title alone decides which row fits.
+            detail.frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 private struct PortalTile: View {
     @Environment(AppSession.self) private var session
     let title: String
@@ -469,24 +494,19 @@ private struct PortalTile: View {
             session.openPortalDestination(destination)
         } label: {
             HStack(spacing: 17) {
-                Image(systemName: icon)
-                    .font(.system(size: 27, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 70, height: 70)
-                    .background(color.gradient, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
-                    .shadow(color: color.opacity(0.24), radius: 14, y: 8)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(title.uppercased())
-                        .font(APEXFont.display(20))
-                        .tracking(2.3)
-                        .foregroundStyle(APEXColor.ink)
+                PortalTileRow(title: title.uppercased()) {
+                    Image(systemName: icon)
+                        .font(.system(size: 27, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 70, height: 70)
+                        .background(color.gradient, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
+                        .shadow(color: color.opacity(0.24), radius: 14, y: 8)
+                } detail: {
                     Text(subtitle)
-                        .font(APEXFont.body(15, weight: .medium))
+                        .font(APEXFont.body(15, weight: .medium, cap: 36))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .multilineTextAlignment(.leading)
                 }
-                Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(APEXColor.ink)
@@ -508,8 +528,8 @@ private struct ProfilePortalTile: View {
     @State private var language = LanguageState.shared
     @State private var shine = false
 
-    private var name: Text {
-        Text((session.profile?.displayName ?? language.text("Profile")).uppercased()).font(APEXFont.display(20))
+    private var name: String {
+        (session.profile?.displayName ?? language.text("Profile")).uppercased()
     }
 
     var body: some View {
@@ -517,34 +537,31 @@ private struct ProfilePortalTile: View {
             session.openPortalDestination(.avatar)
         } label: {
             HStack(spacing: 17) {
-                ZStack {
-                    AccountPortrait(profile: session.profile)
-                        .scaledToFill()
-                        .frame(width: 70, height: 70)
-                        .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+                PortalTileRow(title: name) {
+                    ZStack {
+                        AccountPortrait(profile: session.profile)
+                            .scaledToFill()
+                            .frame(width: 70, height: 70)
+                            .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
 
-                    LinearGradient(
-                        colors: [.clear, .white.opacity(0.75), .clear],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .frame(width: 22, height: 110)
-                    .rotationEffect(.degrees(-22))
-                    .offset(x: shine ? 70 : -70)
-                    .blendMode(.screen)
-                    .mask(RoundedRectangle(cornerRadius: 23, style: .continuous).frame(width: 70, height: 70))
-                }
-                .frame(width: 70, height: 70)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    ViewThatFits(in: .horizontal) { name.tracking(2.3); name }
-                        .foregroundStyle(APEXColor.ink)
+                        LinearGradient(
+                            colors: [.clear, .white.opacity(0.75), .clear],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        .frame(width: 22, height: 110)
+                        .rotationEffect(.degrees(-22))
+                        .offset(x: shine ? 70 : -70)
+                        .blendMode(.screen)
+                        .mask(RoundedRectangle(cornerRadius: 23, style: .continuous).frame(width: 70, height: 70))
+                    }
+                    .frame(width: 70, height: 70)
+                } detail: {
                     Text(LanguageState.shared.text(.statsBodyNeeds))
-                        .font(APEXFont.body(15, weight: .medium))
+                        .font(APEXFont.body(15, weight: .medium, cap: 36))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .multilineTextAlignment(.leading)
                 }
-                Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(APEXColor.ink)

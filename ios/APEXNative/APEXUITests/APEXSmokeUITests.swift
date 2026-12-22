@@ -2218,6 +2218,14 @@ final class APEXSmokeUITests: XCTestCase {
             "pt": ["CONSUMIDO", "GASTAS", "Proteína", "Hidratos", "Gordura"],
             "ro": ["CONSUMATE", "ARSE", "Proteine", "Carbohidrați", "Grăsimi"],
         ]
+        // The two longest tile titles of Home, which broke in Spanish and Romanian even at the default size.
+        let tiles = [
+            "de": ["TRAININGSPLAN", "EIGENE WORKOUTS"],
+            "es": ["PLAN DE ENTRENAMIENTO", "ENTRENAMIENTOS PERSONALIZADOS"],
+            "it": ["PIANO DI ALLENAMENTO", "ALLENAMENTI PERSONALIZZATI"],
+            "pt": ["PLANO DE TREINO", "TREINOS PERSONALIZADOS"],
+            "ro": ["PLAN DE ANTRENAMENT", "ANTRENAMENTE PERSONALIZATE"],
+        ]
         for (language, size) in [("de", "L"), ("es", "L"), ("it", "L"), ("pt", "L"), ("ro", "L"), ("de", "XXXL"), ("ro", "XXXL")] {
             let app = configuredApp()
             app.launchArguments += [
@@ -2227,7 +2235,16 @@ final class APEXSmokeUITests: XCTestCase {
             app.launch()
             let nutrition = app.buttons["portal.nutrition"]
             XCTAssertTrue(nutrition.waitForExistence(timeout: 8), language)
-            XCTAssertTrue(scrollUntilVisible(nutrition, in: app), language)
+            for (tile, title) in zip(["portal.fitness-plan", "portal.custom"], tiles[language]!) {
+                XCTAssertTrue(scrollUntilVisible(app.buttons[tile], in: app), "\(language) \(size): \(tile)")
+                let text = app.buttons[tile].staticTexts[title].firstMatch
+                XCTAssertTrue(text.exists, "\(language) \(size): \(title)")
+                // At most one line for every word. The lines of this font are 24 points high, 31 at the larger size.
+                let lines = (text.frame.height / (size == "L" ? 24 : 31)).rounded()
+                XCTAssertLessThanOrEqual(Int(lines), title.split(separator: " ").count, "\(language) \(size): \(title) is broken")
+                capture("home-\(tile)-\(language)-\(size)")
+            }
+            XCTAssertTrue(scrollUpUntilVisible(nutrition, in: app), language)
             tapClearOfDock(nutrition)
             let card = app.otherElements["nutrition-glance-card"]
             XCTAssertTrue(card.waitForExistence(timeout: 5), language)
