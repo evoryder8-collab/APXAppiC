@@ -1,6 +1,17 @@
 import type { LocationSensor } from '../domain/ports.ts'
 import type { TrackSample } from '../domain/types.ts'
 
+export const LOCATION_DENIED = 'Location permission was denied. You can still plan manually or import GPX.'
+
+/** Says so before a run starts, without asking: browsers that cannot tell stay silent until the start. */
+export async function locationIsDenied(): Promise<boolean> {
+  try {
+    return (await navigator.permissions.query({ name: 'geolocation' })).state === 'denied'
+  } catch {
+    return false
+  }
+}
+
 function sampleFromPosition(position: GeolocationPosition): TrackSample {
   return {
     lat: position.coords.latitude,
@@ -14,7 +25,7 @@ function sampleFromPosition(position: GeolocationPosition): TrackSample {
 }
 
 function positionError(error: GeolocationPositionError): Error {
-  if (error.code === error.PERMISSION_DENIED) return new Error('Location permission was denied. You can still plan manually or import GPX.')
+  if (error.code === error.PERMISSION_DENIED) return new Error(LOCATION_DENIED)
   if (error.code === error.POSITION_UNAVAILABLE) return new Error('Location is currently unavailable.')
   return new Error('Location timed out. Move to an open area and try again.')
 }

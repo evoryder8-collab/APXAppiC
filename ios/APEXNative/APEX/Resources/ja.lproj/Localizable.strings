@@ -6272,3 +6272,4 @@
 "Discard together" = "まとめて破棄";
 "A newer edit has synced. Discard this older change." = "新しい変更が同期されました。この古い変更を破棄してください。";
 "Rating: %d / 5" = "評価: %d / 5";
+"Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace." = "設定でFITR MAXの「正確な位置情報」をオンにしてください。おおよその位置情報では距離とペースを記録できません。";

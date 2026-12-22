@@ -6254,3 +6254,4 @@
 "Discard together" = "Renunță la ambele";
 "A newer edit has synced. Discard this older change." = "O modificare mai recentă a fost sincronizată. Renunță la această modificare mai veche.";
 "Rating: %d / 5" = "Evaluare: %d / 5";
+"Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace." = "Activează „Localizare precisă” pentru FITR MAX în Configurări. Cu o localizare aproximativă nu se pot înregistra distanța și ritmul.";

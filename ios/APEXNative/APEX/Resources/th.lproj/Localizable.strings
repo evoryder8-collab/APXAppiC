@@ -6254,3 +6254,4 @@
 "Discard together" = "ทิ้งพร้อมกัน";
 "A newer edit has synced. Discard this older change." = "ซิงค์การแก้ไขที่ใหม่กว่าแล้ว โปรดทิ้งการเปลี่ยนแปลงเก่านี้";
 "Rating: %d / 5" = "คะแนน: %d / 5";
+"Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace." = "เปิด “ตำแหน่งที่ตั้งจริง” ให้ FITR MAX ในการตั้งค่า ตำแหน่งโดยประมาณบันทึกระยะทางและเพซไม่ได้";

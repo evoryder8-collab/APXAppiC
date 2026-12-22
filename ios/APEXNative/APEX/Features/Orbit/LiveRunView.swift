@@ -111,68 +111,82 @@ struct LiveRunView: View {
                 }
 
                 VStack(spacing: 20) {
-                    if location.state == .idle {
-                        Menu {
-                            Button(language.text("No shoe assigned")) {
-                                selectedShoeID = nil
-                                location.assignShoe(nil)
+                    if let notice = location.accessProblem ?? location.errorMessage {
+                        VStack(spacing: 8) {
+                            Text(language.text(notice))
+                                .font(APEXFont.body(13, weight: .semibold))
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if location.accessProblem != nil {
+                                // Without the run controls below it, the link would lie beside the floating log out button.
+                                OrbitLocationSettingsLink().padding(.bottom, canRecord ? 0 : 28)
                             }
-                            ForEach(session.data.orbitShoes.filter { $0.archived == false }) { shoe in
-                                Button(shoe.name) {
-                                    selectedShoeID = shoe.id
-                                    location.assignShoe(shoe.id)
-                                }
-                            }
-                        } label: {
-                            Label(selectedShoeName, systemImage: "shoe.2.fill")
-                                .font(APEXFont.body(11, weight: .bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 14)
-                                .frame(height: 38)
-                                .background(.white.opacity(0.12), in: Capsule())
                         }
                     }
-
-                    HStack(spacing: 0) {
-                        liveMetric(formatTime(location.elapsedSeconds), "TIME")
-                        liveMetric(formatPace(location.paceSecondsPerKM), "PACE /KM")
-                        liveMetric((location.distanceM / 1_000).formatted(.number.precision(.fractionLength(2)).locale(language.language.locale)), "DISTANCE KM")
-                    }
-
-                    HStack(spacing: 18) {
-                        if location.state == .idle || location.state == .finished {
-                            Button {
-                                guard let operation = session.accountOperationLease() else { return }
-                                location.beginCountdown(for: operation.ownerID)
+                    if canRecord {
+                        if location.state == .idle {
+                            Menu {
+                                Button(language.text("No shoe assigned")) {
+                                    selectedShoeID = nil
+                                    location.assignShoe(nil)
+                                }
+                                ForEach(session.data.orbitShoes.filter { $0.archived == false }) { shoe in
+                                    Button(shoe.name) {
+                                        selectedShoeID = shoe.id
+                                        location.assignShoe(shoe.id)
+                                    }
+                                }
                             } label: {
-                                Image(systemName: "play.fill")
-                                    .font(.system(size: 29, weight: .bold))
-                                    .frame(width: 78, height: 78)
+                                Label(selectedShoeName, systemImage: "shoe.2.fill")
+                                    .font(APEXFont.body(11, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 14)
+                                    .frame(height: 38)
+                                    .background(.white.opacity(0.12), in: Capsule())
                             }
-                            .buttonStyle(OrbitControlStyle(color: APEXColor.cyan))
-                        } else {
-                            Button {
-                                location.state == .paused ? location.resume() : location.pause()
-                            } label: {
-                                Image(systemName: location.state == .paused ? "play.fill" : "pause.fill")
-                                    .font(.system(size: 25, weight: .bold))
-                                    .frame(width: 66, height: 66)
-                            }
-                            .buttonStyle(OrbitControlStyle(color: APEXColor.amber))
+                        }
 
-                            Button { location.markManualLap() } label: {
-                                Image(systemName: "flag.fill")
-                                    .font(.system(size: 19, weight: .bold))
-                                    .frame(width: 58, height: 58)
-                            }
-                            .buttonStyle(OrbitControlStyle(color: APEXColor.violet))
+                        HStack(spacing: 0) {
+                            liveMetric(formatTime(location.elapsedSeconds), "TIME")
+                            liveMetric(formatPace(location.paceSecondsPerKM), "PACE /KM")
+                            liveMetric((location.distanceM / 1_000).formatted(.number.precision(.fractionLength(2)).locale(language.language.locale)), "DISTANCE KM")
+                        }
 
-                            Button { showFinish = true } label: {
-                                Image(systemName: "stop.fill")
-                                    .font(.system(size: 23, weight: .bold))
-                                    .frame(width: 66, height: 66)
+                        HStack(spacing: 18) {
+                            if location.state == .idle || location.state == .finished {
+                                Button {
+                                    guard let operation = session.accountOperationLease() else { return }
+                                    location.beginCountdown(for: operation.ownerID)
+                                } label: {
+                                    Image(systemName: "play.fill")
+                                        .font(.system(size: 29, weight: .bold))
+                                        .frame(width: 78, height: 78)
+                                }
+                                .buttonStyle(OrbitControlStyle(color: APEXColor.cyan))
+                            } else {
+                                Button {
+                                    location.state == .paused ? location.resume() : location.pause()
+                                } label: {
+                                    Image(systemName: location.state == .paused ? "play.fill" : "pause.fill")
+                                        .font(.system(size: 25, weight: .bold))
+                                        .frame(width: 66, height: 66)
+                                }
+                                .buttonStyle(OrbitControlStyle(color: APEXColor.amber))
+
+                                Button { location.markManualLap() } label: {
+                                    Image(systemName: "flag.fill")
+                                        .font(.system(size: 19, weight: .bold))
+                                        .frame(width: 58, height: 58)
+                                }
+                                .buttonStyle(OrbitControlStyle(color: APEXColor.violet))
+
+                                Button { showFinish = true } label: {
+                                    Image(systemName: "stop.fill")
+                                        .font(.system(size: 23, weight: .bold))
+                                        .frame(width: 66, height: 66)
+                                }
+                                .buttonStyle(OrbitControlStyle(color: APEXColor.danger))
                             }
-                            .buttonStyle(OrbitControlStyle(color: APEXColor.danger))
                         }
                     }
                 }
@@ -198,41 +212,48 @@ struct LiveRunView: View {
                 shoeID: selectedShoeID
             )
         }
-        .confirmationDialog("Finish this run?", isPresented: $showFinish, titleVisibility: .visible) {
-            Button(language.text("Finish and save")) {
-                guard let operation = session.accountOperationLease(),
-                      let completion = location.finish(for: operation.ownerID) else { return }
-                Task {
-                    do {
-                        let run = try await session.saveOrbitRun(
-                            ownerID: completion.ownerID,
-                            mission: effectiveMission.lowercased().replacingOccurrences(of: " ", with: "_"),
-                            startedAt: completion.startedAt, endedAt: completion.endedAt,
-                            samples: completion.samples, distanceM: completion.distanceM,
-                            movingSeconds: completion.movingSeconds,
-                            pauses: completion.pauses,
-                            manualLapsM: completion.manualLapsM,
-                            routeID: completion.routeID ?? activeRoute?.id,
-                            campaignSessionID: completion.campaignSessionID ?? campaignSessionID,
-                            shoeID: completion.shoeID ?? selectedShoeID,
-                            operation: operation
-                        )
-                        guard session.accountOperationIsCurrent(operation) else { return }
-                        if let run {
-                            location.clearCompletedRun()
-                            debriefRun = run
+        .confirmationDialog(
+            language.text(location.distanceM > 0 ? "Finish this run?" : "No usable GPS track was recorded."),
+            isPresented: $showFinish, titleVisibility: .visible
+        ) {
+            if location.distanceM > 0 {
+                Button(language.text("Finish and save")) {
+                    guard let operation = session.accountOperationLease(),
+                          let completion = location.finish(for: operation.ownerID) else { return }
+                    Task {
+                        do {
+                            let run = try await session.saveOrbitRun(
+                                ownerID: completion.ownerID,
+                                mission: effectiveMission.lowercased().replacingOccurrences(of: " ", with: "_"),
+                                startedAt: completion.startedAt, endedAt: completion.endedAt,
+                                samples: completion.samples, distanceM: completion.distanceM,
+                                movingSeconds: completion.movingSeconds,
+                                pauses: completion.pauses,
+                                manualLapsM: completion.manualLapsM,
+                                routeID: completion.routeID ?? activeRoute?.id,
+                                campaignSessionID: completion.campaignSessionID ?? campaignSessionID,
+                                shoeID: completion.shoeID ?? selectedShoeID,
+                                operation: operation
+                            )
+                            guard session.accountOperationIsCurrent(operation) else { return }
+                            if let run {
+                                location.clearCompletedRun()
+                                debriefRun = run
+                            }
+                        } catch is CancellationError {
+                            return
+                        } catch {
+                            guard session.accountOperationIsCurrent(operation) else { return }
+                            session.alertMessage = error.localizedDescription
                         }
-                    } catch is CancellationError {
-                        return
-                    } catch {
-                        guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
                     }
                 }
+            } else {
+                Button(language.text("Discard run"), role: .destructive) { location.cancel(); dismiss() }
             }
             Button(language.text("Keep running"), role: .cancel) {}
         }
-        .confirmationDialog("Cancel this run?", isPresented: $showCancel, titleVisibility: .visible) {
+        .confirmationDialog(language.text("Cancel this run?"), isPresented: $showCancel, titleVisibility: .visible) {
             Button(language.text("Discard run"), role: .destructive) { location.cancel(); dismiss() }
             Button(language.text("Keep run"), role: .cancel) {}
         }
@@ -244,6 +265,11 @@ struct LiveRunView: View {
                 }
             }
         }
+    }
+
+    /// Before the start a refused location leaves only the way to iOS Settings. A run that is under way keeps its controls.
+    private var canRecord: Bool {
+        location.accessProblem == nil || (location.state != .idle && location.state != .finished)
     }
 
     private var offRouteDistance: Double? {
@@ -299,6 +325,20 @@ struct LiveRunView: View {
     private func formatPace(_ seconds: Double?) -> String {
         guard let seconds, seconds.isFinite else { return "–:––" }
         return String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60)
+    }
+}
+
+struct OrbitLocationSettingsLink: View {
+    @State private var language = LanguageState.shared
+
+    var body: some View {
+        Link(destination: URL(string: UIApplication.openSettingsURLString)!) {
+            Text(language.text("Open Settings"))
+                .font(APEXFont.body(14, weight: .bold))
+                .foregroundStyle(APEXColor.cyan)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
     }
 }
 

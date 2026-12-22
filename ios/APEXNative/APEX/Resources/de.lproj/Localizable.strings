@@ -6272,3 +6272,4 @@
 "Discard together" = "Zusammen verwerfen";
 "A newer edit has synced. Discard this older change." = "Eine neuere Änderung wurde synchronisiert. Verwirf diese ältere Änderung.";
 "Rating: %d / 5" = "Bewertung: %d / 5";
+"Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace." = "Aktiviere „Genauer Standort“ für FITR MAX in den Einstellungen. Mit einem ungefähren Standort lassen sich Distanz und Pace nicht aufzeichnen.";

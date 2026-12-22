@@ -220,6 +220,39 @@ final class OrbitRunMetricsTests: XCTestCase {
         }
     }
 
+    /// No location, no run: the person reads why and nothing starts or is saved.
+    @MainActor
+    func testNoRunStartsOrIsSavedWithoutAUsableLocation() throws {
+        let owner = UUID()
+        let manager = OrbitLocationManager(draftDirectory: FileManager.default.temporaryDirectory.appending(path: "orbit-access-\(owner.uuidString)"))
+        defer { manager.cancel() }
+        manager.prepare(ownerID: owner, mission: "easy", routeID: nil)
+        let cases: [(CLAuthorizationStatus, Bool, Bool)] = [
+            (.denied, false, false), (.restricted, false, false), (.authorizedWhenInUse, true, false), (.authorizedAlways, true, false),
+            (.notDetermined, false, true), (.authorizedWhenInUse, false, true), (.authorizedAlways, false, true),
+        ]
+        for (status, reduced, starts) in cases {
+            manager.authorization = status
+            manager.hasReducedAccuracy = reduced
+            XCTAssertEqual(manager.accessProblem == nil, starts, "\(status.rawValue) \(reduced)")
+            manager.beginCountdown(for: owner)
+            XCTAssertEqual(manager.state, starts ? .countdown(3) : .idle, "\(status.rawValue) \(reduced)")
+            manager.releaseForAccountBoundary()
+            manager.prepare(ownerID: owner, mission: "easy", routeID: nil)
+        }
+
+        // Refused in the middle of a run: the person is told, and what was recorded can still be saved.
+        manager.authorization = .authorizedWhenInUse
+        manager.startedAt = .now - 60
+        manager.state = .running
+        XCTAssertNil(manager.finish(for: owner), "nothing was recorded, so there is no run")
+        XCTAssertEqual(manager.state, .running)
+        manager.distanceM = 180
+        manager.authorization = .denied
+        XCTAssertNotNil(manager.accessProblem)
+        XCTAssertNotNil(manager.finish(for: owner))
+    }
+
     private func record(
         _ samples: [OrbitLocationSample], pauses: [OrbitPauseInterval], metrics: [String: JSONValue],
         routeID: UUID? = nil, startedAt: String = ""

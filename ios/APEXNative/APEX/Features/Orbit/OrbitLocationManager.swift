@@ -87,6 +87,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
     enum RunState: Equatable { case idle, countdown(Int), running, paused, finished }
 
     var authorization: CLAuthorizationStatus = .notDetermined
+    var hasReducedAccuracy = false
     var currentLocation: CLLocation?
     var samples: [OrbitLocationSample] = []
     var state: RunState = .idle
@@ -104,6 +105,19 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
     var draftCampaignSessionID: UUID?
     var draftTargetMinutes: Int?
     var draftShoeID: UUID?
+
+    /// Why no run can be recorded, for the person to read. iOS Settings is the way out of each case.
+    var accessProblem: String? {
+        switch authorization {
+        case .denied, .restricted:
+            "Location permission was denied. You can still plan manually or import GPX."
+        case .authorizedAlways, .authorizedWhenInUse:
+            hasReducedAccuracy
+                ? "Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace."
+                : nil
+        default: nil
+        }
+    }
 
     func hasRecoverableRun(for ownerID: UUID?) -> Bool {
         guard let ownerID else { return false }
@@ -145,6 +159,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
         authorization = manager.authorizationStatus
+        hasReducedAccuracy = manager.accuracyAuthorization == .reducedAccuracy
     }
 
     func restoreDraft(for ownerID: UUID) {
@@ -219,7 +234,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
     }
 
     func beginCountdown(for ownerID: UUID) {
-        guard draftOwnerID == ownerID,
+        guard draftOwnerID == ownerID, accessProblem == nil,
               state == .idle || state == .finished else { return }
         reset()
         state = .countdown(3)
@@ -250,6 +265,10 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
         guard draftOwnerID == ownerID,
               case .countdown = state else { return }
         countdownTask = nil
+        guard accessProblem == nil else {
+            state = .idle
+            return
+        }
         startedAt = .now
         lastTick = .now
         state = .running
@@ -292,7 +311,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
 
     func finish(for ownerID: UUID) -> OrbitRunCompletion? {
         guard draftOwnerID == ownerID,
-              let startedAt,
+              let startedAt, distanceM > 0,
               state == .running || state == .paused else { return nil }
         let endedAt = Date()
         finish()
@@ -393,6 +412,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         authorization = manager.authorizationStatus
+        hasReducedAccuracy = manager.accuracyAuthorization == .reducedAccuracy
         if locationUpdatesRequested,
            authorization == .authorizedAlways || authorization == .authorizedWhenInUse {
             manager.startUpdatingLocation()
@@ -429,7 +449,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        errorMessage = error.localizedDescription
+        weakGPS = true
     }
 
     private func startTimer() {
@@ -483,6 +503,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
                 to: draftURL(for: ownerID),
                 options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
             )
+            errorMessage = nil
         } catch {
             errorMessage = "The active run could not be protected for recovery."
         }

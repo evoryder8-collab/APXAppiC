@@ -290,9 +290,15 @@ struct RoutePlannerView: View {
                 }
 
                 if location.currentLocation == nil {
-                    Label(language.text("Waiting for location permission and a usable GPS fix"), systemImage: "location.circle")
-                        .font(APEXFont.body(11, weight: .semibold))
-                        .foregroundStyle(APEXColor.secondaryInk)
+                    Label(
+                        language.text(location.accessProblem ?? "Waiting for location permission and a usable GPS fix"),
+                        systemImage: "location.circle"
+                    )
+                    .font(APEXFont.body(11, weight: .semibold))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    if location.accessProblem != nil {
+                        OrbitLocationSettingsLink()
+                    }
                 }
             }
         }

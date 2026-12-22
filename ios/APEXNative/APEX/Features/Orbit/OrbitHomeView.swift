@@ -37,7 +37,7 @@ struct OrbitHomeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 8)
 
-                OrbitMapHero(position: $mapPosition, samples: location.samples)
+                OrbitMapHero(position: $mapPosition, samples: location.samples, gpsReady: location.accessProblem == nil)
 
                 GlassCard(radius: 32, padding: 21) {
                     VStack(alignment: .leading, spacing: 15) {
@@ -318,6 +318,7 @@ private struct OrbitMapHero: View {
     @State private var language = LanguageState.shared
     @Binding var position: MapCameraPosition
     let samples: [OrbitLocationSample]
+    let gpsReady: Bool
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -340,7 +341,7 @@ private struct OrbitMapHero: View {
                     .font(APEXFont.mono(9))
                     .tracking(1.2)
                 Spacer()
-                Text(language.text("GPS READY"))
+                Text(language.text(gpsReady ? "GPS READY" : "Location is unavailable."))
                     .font(APEXFont.mono(9))
                     .tracking(1.2)
             }
