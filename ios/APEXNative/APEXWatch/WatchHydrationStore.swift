@@ -314,7 +314,7 @@ final class WatchHydrationStore: ObservableObject {
                 options: [.alert, .sound]
             )) ?? false
             if !granted {
-                message = "Watch notifications are off. Enable FITR MAX in Notification settings."
+                message = String(localized: "Watch notifications are off. Enable FITR MAX in Notification settings.")
             }
         }
         guard operationScope?.matches(
@@ -342,7 +342,7 @@ final class WatchHydrationStore: ObservableObject {
         guard HKHealthStore.isHealthDataAvailable(),
               let waterType = HKObjectType.quantityType(forIdentifier: .dietaryWater)
         else {
-            message = "Apple Health is unavailable."
+            message = String(localized: "Apple Health is unavailable.")
             return
         }
 
@@ -387,7 +387,7 @@ final class WatchHydrationStore: ObservableObject {
               let waterType = HKObjectType.quantityType(forIdentifier: .dietaryWater)
         else { return }
         guard let activeOwnerID else {
-            message = "Open FITR MAX on iPhone once to connect this Watch."
+            message = String(localized: "Open FITR MAX on iPhone once to connect this Watch.")
             return
         }
         let localDate = dayClock.day()
@@ -498,11 +498,11 @@ final class WatchHydrationStore: ObservableObject {
         if isSupplementUITestFixture { return }
         #endif
         guard entry.canDelete else {
-            message = "Only water added by FITR MAX on this Watch can be removed here."
+            message = String(localized: "Only water added by FITR MAX on this Watch can be removed here.")
             return
         }
         guard let activeOwnerID else {
-            message = "Open FITR MAX on iPhone once to connect this Watch."
+            message = String(localized: "Open FITR MAX on iPhone once to connect this Watch.")
             return
         }
         let localDate = dayClock.day()
@@ -555,7 +555,7 @@ final class WatchHydrationStore: ObservableObject {
             if preferences.confirmationHaptics {
                 WKInterfaceDevice.current().play(.click)
             }
-            message = "Entry removed"
+            message = String(localized: "Entry removed")
         } catch {
             healthMutationsInFlight.remove(entry.id)
             message = error.localizedDescription
@@ -572,7 +572,7 @@ final class WatchHydrationStore: ObservableObject {
             liters = 0
             entries = []
             composition = []
-            message = "Open FITR MAX on iPhone once to connect this Watch."
+            message = String(localized: "Open FITR MAX on iPhone once to connect this Watch.")
             return
         }
         defer {
@@ -637,7 +637,7 @@ final class WatchHydrationStore: ObservableObject {
                 )
                 let sourceName: String
                 if isFood {
-                    sourceName = "FITR MAX food"
+                    sourceName = String(localized: "FITR MAX food")
                 } else if canDelete {
                     sourceName = "FITR MAX Watch"
                 } else if bundle == "ch.apexperformance.APEX" {
@@ -715,7 +715,7 @@ final class WatchHydrationStore: ObservableObject {
             await synchronizeReminderSchedule()
         } catch {
             if !(error is CancellationError) {
-                message = "Using the last water total."
+                message = String(localized: "Using the last water total.")
             }
         }
     }
@@ -1224,8 +1224,10 @@ final class WatchHydrationStore: ObservableObject {
         guard [.authorized, .provisional].contains(status) else { return }
 
         let content = UNMutableNotificationContent()
-        content.title = "A gentle hydration check"
-        content.body = "You are behind your current hydration pace. A few sips can close the gap."
+        content.title = String(localized: "A gentle hydration check")
+        content.body = String(
+            localized: "You are behind your current hydration pace. A few sips can close the gap."
+        )
         content.sound = .default
         content.userInfo = ["signature": signature, "kind": "hydration"]
 
@@ -1243,7 +1245,7 @@ final class WatchHydrationStore: ObservableObject {
             try await center.add(request)
             planReminder(reminderDate)
         } catch {
-            message = "Hydration reminder could not be scheduled."
+            message = String(localized: "Hydration reminder could not be scheduled.")
         }
     }
 
@@ -1282,7 +1284,7 @@ final class WatchHydrationStore: ObservableObject {
     }
 
     private var permissionMessage: String {
-        "Water access is off. On iPhone open Health > profile > Apps and Services > FITR MAX, then enable Water."
+        String(localized: "Water is off. Allow it on iPhone: Health > profile > Apps and Services > FITR MAX.")
     }
 
     private func refreshAuthorizationStatus(_ waterType: HKQuantityType) {

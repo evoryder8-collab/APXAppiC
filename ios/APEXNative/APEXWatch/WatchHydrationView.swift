@@ -291,7 +291,19 @@ struct WatchHydrationView: View {
         return celebrating ? .easeOut(duration: 0.15) : .easeInOut(duration: 0.35).delay(0.55)
     }
 
+    /// A long notice needs the room of the two small lines: they give way before anything is pushed off the screen.
     private var readout: some View {
+        ViewThatFits(in: .vertical) {
+            readout(showsDetail: true)
+            readout(showsDetail: false)
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: status)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Hydration")
+        .accessibilityValue(spokenProgress)
+    }
+
+    private func readout(showsDetail: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             ViewThatFits(in: .horizontal) {
                 amount(size: 36)
@@ -301,10 +313,12 @@ struct WatchHydrationView: View {
             .contentTransition(.numericText())
             .animation(reduceMotion ? nil : .snappy, value: displayedLiters)
 
-            Text("\(percent)% of \(hydration.preferences.formattedTarget.joiningUnit)")
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if showsDetail {
+                Text("\(percent)% of \(hydration.preferences.formattedTarget.joiningUnit)")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             HydrationProgressGleam(
                 progress: fillState.progress,
@@ -317,21 +331,20 @@ struct WatchHydrationView: View {
             .padding(.vertical, 2)
             .animation(reduceMotion ? nil : .smooth(duration: 0.7), value: fillState.progress)
 
-            Text(status)
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(fillState.progress >= 1 ? aqua : .white.opacity(0.82))
-                .fixedSize(horizontal: false, vertical: true)
-                .transition(.opacity)
-                .id(status)
+            if showsDetail {
+                Text(status)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(fillState.progress >= 1 ? aqua : .white.opacity(0.82))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+                    .id(status)
+            }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: status)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Hydration")
-        .accessibilityValue(
-            "\(hydration.preferences.formattedAmount(liters: displayedLiters)) of "
-                + "\(hydration.preferences.formattedTarget), "
-                + "\(percent) percent, \(status)"
-        )
+    }
+
+    private var spokenProgress: LocalizedStringKey {
+        let amount = hydration.preferences.formattedAmount(liters: displayedLiters)
+        return "\(amount) of \(hydration.preferences.formattedTarget), \(percent) percent, \(status)"
     }
 
     /// Whole percent that only reads 100 once the goal is really reached, so it never contradicts the line below it.
@@ -347,7 +360,7 @@ struct WatchHydrationView: View {
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .foregroundStyle(aqua)
                 .multilineTextAlignment(.center)
-                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 10)
                 .transition(.opacity)
         } else if workout.isActive {
@@ -372,12 +385,12 @@ struct WatchHydrationView: View {
     }
 
     private var status: String {
-        if fillState.progress >= 1 { return "Goal reached" }
+        if fillState.progress >= 1 { return String(localized: "Goal reached") }
         let remaining = max(0, hydration.targetLiters - displayedLiters)
         let formatted = hydration.preferences.formattedAmount(liters: remaining)
         // A sip short of the goal would otherwise print as nothing left to drink.
-        if formatted == hydration.preferences.formattedAmount(liters: 0) { return "Almost there" }
-        return "\(formatted.joiningUnit) to go"
+        if formatted == hydration.preferences.formattedAmount(liters: 0) { return String(localized: "Almost there") }
+        return String(localized: "\(formatted.joiningUnit) to go")
     }
 
     @ViewBuilder
@@ -391,7 +404,7 @@ struct WatchHydrationView: View {
                     Button {
                         showsCustomAmount = true
                     } label: {
-                        drinkLabel(icon: "slider.horizontal.3", title: "Other", detail: "mL", tint: .white)
+                        drinkLabel(icon: "slider.horizontal.3", title: String(localized: "Other"), detail: "mL", tint: .white)
                     }
                     .buttonStyle(WatchGlassButtonStyle(tint: .white, cornerRadius: 16))
                     .accessibilityLabel("Custom amount")
@@ -408,6 +421,7 @@ struct WatchHydrationView: View {
             } label: {
                 Label("Reconnect Apple Health", systemImage: "heart.fill")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .padding(.horizontal, 10)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(WatchGlassButtonStyle(tint: aqua, cornerRadius: 16))
@@ -578,7 +592,7 @@ struct WatchGlassButtonStyle: ButtonStyle {
 }
 
 private struct WatchMoreRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     let tint: Color
     var showsChevron = true
@@ -594,7 +608,7 @@ private struct WatchMoreRow: View {
                 .font(.system(size: 15, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if showsChevron {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .bold))
@@ -619,9 +633,16 @@ private struct WatchQuickPreset: Identifiable {
     let paletteToken: String
     let iconToken: String
 
+    /// FITR MAX's own drink names follow the language; a name the wearer typed stays as typed.
+    private static func displayName(_ name: String) -> String {
+        HydrationLedger.defaultPresetTemplates.contains { $0.name == name }
+            ? String(localized: String.LocalizationValue(name))
+            : name
+    }
+
     init(_ preset: HydrationPreset) {
         id = preset.id
-        name = preset.name
+        name = Self.displayName(preset.name)
         amountML = preset.amountML
         kind = preset.kind.eventKind
         paletteToken = preset.paletteToken
@@ -630,7 +651,7 @@ private struct WatchQuickPreset: Identifiable {
 
     init(_ preset: HydrationPresetTemplate) {
         id = preset.id
-        name = preset.name
+        name = Self.displayName(preset.name)
         amountML = preset.amountML
         kind = preset.kind.eventKind
         paletteToken = preset.paletteToken
@@ -799,7 +820,7 @@ struct WatchHydrationSettingsView: View {
                 }
                 Picker("Units", selection: $draft.unit) {
                     ForEach(WatchHydrationPreferences.Unit.allCases) { unit in
-                        Text(unit.label).tag(unit)
+                        Text(LocalizedStringKey(unit.label)).tag(unit)
                     }
                 }
             }
@@ -825,7 +846,7 @@ struct WatchHydrationSettingsView: View {
                 Toggle("Confirmation haptics", isOn: $draft.confirmationHaptics)
                 Picker("Motion", selection: $draft.motionIntensity) {
                     ForEach(WatchHydrationPreferences.MotionIntensity.allCases) { intensity in
-                        Text(intensity.label).tag(intensity)
+                        Text(LocalizedStringKey(intensity.label)).tag(intensity)
                     }
                 }
             }
@@ -875,7 +896,7 @@ struct WatchHydrationSettingsView: View {
                 try await hydration.updatePreferences(draft)
                 dismiss()
             } catch {
-                validationMessage = error.localizedDescription
+                validationMessage = String(localized: String.LocalizationValue(error.localizedDescription))
             }
         }
     }

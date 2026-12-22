@@ -48,6 +48,8 @@
 		1A4F0CEDAB20261122000007 /* WatchMealStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000006 /* WatchMealStore.swift */; };
 		1A4F0CEDAB20261122000009 /* WatchMealViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000008 /* WatchMealViews.swift */; };
 		1A4F0CEDAB2026112200000B /* WatchMeals.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB2026112200000A /* WatchMeals.xcstrings */; };
+		1A4F0CEDAB20261222000011 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261222000001 /* Localizable.xcstrings */; };
+		1A4F0CEDAB20261222000012 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261222000001 /* Localizable.xcstrings */; };
 		1A4F0CEDAB2026112200000D /* WatchMealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB2026112200000C /* WatchMealTests.swift */; };
 		1530D9ABBA5ECB476C2ECCA0 /* EntitlementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFFB3F556C6A68B1C18D8141 /* EntitlementTests.swift */; };
 		15D16AA8CE38DAF94FA5158D /* APEXSheetStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ABE36E97F7E7F03805B18A8 /* APEXSheetStyle.swift */; };
@@ -660,6 +662,7 @@
 		1A4F0CEDAB20261122000006 /* WatchMealStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealStore.swift; sourceTree = "<group>"; };
 		1A4F0CEDAB20261122000008 /* WatchMealViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealViews.swift; sourceTree = "<group>"; };
 		1A4F0CEDAB2026112200000A /* WatchMeals.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = WatchMeals.xcstrings; sourceTree = "<group>"; };
+		1A4F0CEDAB20261222000001 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		1A4F0CEDAB2026112200000C /* WatchMealTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealTests.swift; sourceTree = "<group>"; };
 		A6C9F6809B3CFF6AE180DC59 /* onboarding-baseline.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "onboarding-baseline.json"; sourceTree = "<group>"; };
 		A6F726BF795538B01541803E /* bundle.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = bundle.js; sourceTree = "<group>"; };
@@ -1000,6 +1003,7 @@
 				099D94337B0DA86B7416910A /* WatchSupplements.xcstrings */,
 				9A0E64B41BBCF3953C66F5A1 /* WatchSupplementView.swift */,
 				1A4F0CEDAB2026112200000A /* WatchMeals.xcstrings */,
+				1A4F0CEDAB20261222000001 /* Localizable.xcstrings */,
 				1A4F0CEDAB20261122000006 /* WatchMealStore.swift */,
 				1A4F0CEDAB20261122000008 /* WatchMealViews.swift */,
 				1A4F0CEDAB20261112000002 /* WatchBodyVessel.swift */,
@@ -1443,6 +1447,7 @@
 			buildConfigurationList = 3009C781551E1A5ABDD7A855 /* Build configuration list for PBXNativeTarget "APEXWatchWidgets" */;
 			buildPhases = (
 				503F8138CE41F169DF929952 /* Sources */,
+				1A4F0CEDAB20261222000020 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -1542,6 +1547,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1A4F0CEDAB20261222000020 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1A4F0CEDAB20261222000012 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		31464FAB74BFECA3EA229C11 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1550,6 +1563,7 @@
 				7C14EBF159D9800725C5253C /* WatchAssets.xcassets in Resources */,
 				884CC5EAFFF83F218272CE79 /* WatchSupplements.xcstrings in Resources */,
 				1A4F0CEDAB2026112200000B /* WatchMeals.xcstrings in Resources */,
+				1A4F0CEDAB20261222000011 /* Localizable.xcstrings in Resources */,
 				1A4F0CEDAB20261112000003 /* WatchBody.bin in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

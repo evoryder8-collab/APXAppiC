@@ -24,12 +24,13 @@ struct WaterEntry: TimelineEntry {
     private static let gallonsPerLiter = 0.264_172_052
 
     private func amount(_ liters: Double) -> String {
-        displayMode == .gallons
-            ? String(format: "%.2f", liters * Self.gallonsPerLiter)
-            : String(format: "%.2f", liters)
+        (displayMode == .gallons ? liters * Self.gallonsPerLiter : liters)
+            .formatted(.number.precision(.fractionLength(2)))
     }
 
     private var unit: String { displayMode == .gallons ? "gal" : "L" }
+
+    private var goal: String { "\(amount(targetLiters))\u{00A0}\(unit)" }
 
     /// The headline figure and its unit, kept apart so the unit can sit smaller beside it.
     var headline: (value: String, unit: String) {
@@ -48,19 +49,19 @@ struct WaterEntry: TimelineEntry {
     }
 
     var detailText: String {
-        if reachedGoal { return "Goal reached" }
+        if reachedGoal { return String(localized: "Goal reached") }
         switch displayMode {
-        case .percent: return "\(amount(liters)) of \(amount(targetLiters))\u{00A0}\(unit)"
-        case .liters, .gallons: return "\(percent)% of \(amount(targetLiters))\u{00A0}\(unit)"
-        case .progress: return "\(percent)% hydrated"
+        case .percent: return String(localized: "\(amount(liters)) of \(goal)")
+        case .liters, .gallons: return String(localized: "\(percent)% of \(goal)")
+        case .progress: return String(localized: "\(percent)% hydrated")
         }
     }
 
     var inlineText: String {
         switch displayMode {
-        case .percent: "\(percent)%, \(amount(liters)) of \(amount(targetLiters))\u{00A0}\(unit)"
-        case .liters, .gallons: "\(amount(liters)) of \(amount(targetLiters))\u{00A0}\(unit)"
-        case .progress: reachedGoal ? "Goal reached" : "\(percent)% hydrated"
+        case .percent: String(localized: "\(percent)%, \(amount(liters)) of \(goal)")
+        case .liters, .gallons: String(localized: "\(amount(liters)) of \(goal)")
+        case .progress: reachedGoal ? String(localized: "Goal reached") : String(localized: "\(percent)% hydrated")
         }
     }
 }
