@@ -1114,7 +1114,7 @@
 "Science ledger" = "Wüsseschaftsregischter";
 "Running shoes" = "Laufschueh";
 "Camera & comparison" = "Kamera und Verglych";
-"Cadence ticks" = "Schrittfrequänz-Ticks";
+"Cadence ticks" = "Metronom";
 "Calm, rehearsed, decisive." = "Ruehig, iigüebt, entschlosse.";
 "Same room and similar light" = "Gleicher Raum, ähnliches Licht";
 "Runs long enough to require rehearsal" = "Läuf, wo lang gnueg für e Prob sind";
@@ -1455,8 +1455,6 @@
 "%d BPM" = "%d BPM";
 "%d m gain" = "%d m Aastieg";
 "%d m from both ends" = "%d m a beide Ände";
-"%d min · %d exercises" = "%d Min · %d Übige";
-"%d exercises · %d min" = "%d Übige · %d Min";
 "%d minutes · %@" = "%d Minute · %@";
 "%d minutes · campaign session" = "%d Minute · Kampagneneinheit";
 "%d-minute minimum" = "Mindestens %d Minute";
@@ -6474,3 +6472,18 @@
 "You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg." = "Du häsch %1$@ über %3$@ um %2$@ kg gsteigeret. D gschätzti Chraft isch um %4$.1f kg gstige.";
 "%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase." = "%1$@ isch %2$@ kg under dim Verglichswärt gläge (%3$@ vorhär). Vor de nächschte Steigerig zelled Deload, Widerholige und RIR.";
 "%@ held steady across %@. The next increase is earned through clean reps and controlled RIR." = "%1$@ isch über %2$@ stabil blibe. Di nächscht Steigerig verdiensch dir mit suubere Widerholige und kontrolliertem RIR.";
+"%@ · 1 item" = "%@ · 1 Position";
+"1 day remaining · %@" = "No 1 Tag · %@";
+"Training completed with 1 recorded set." = "Training mit 1 erfasste Satz abgschlosse.";
+"1 structured meal recorded · %.0f kcal." = "1 strukturierti Mahlziit erfasst · %.0f kcal.";
+"1 planned session completed in the last 14 days." = "1 planti Einheit i de letzte 14 Täg abgschlosse.";
+"1 day apart" = "1 Tag usenand";
+"1 completed workout between" = "1 abgschlosses Workout dezwüsche";
+"1 completion" = "1 Abschluss";
+"Logged on 1 day" = "A 1 Tag erfasst";
+"Taken on %d of %d days · longest streak 1 day" = "A %d vo %d Täg gno · längschti Serie 1 Tag";
+"One more active minute this week would lift Health the most." = "1 wiiteri aktivi Minute die Wuche würd de Wärt am meischte stiigere.";
+"1 campaign session is recorded as completed." = "1 Kampagne-Einheit isch als abgschlosse erfasst.";
+"1 recent long run is available for comparison." = "1 aktuelle lange Lauf staht zum Vergliich parat.";
+"1 recent run was completed at controlled perceived effort." = "1 aktuelle Lauf isch mit kontrolliertem Belaschtigsgfüehl abgschlosse worde.";
+"1 long-run note mentions fueling practice." = "1 Notiz zunere lange Lauf erwähnt s Üebe vo de Verpflegig.";

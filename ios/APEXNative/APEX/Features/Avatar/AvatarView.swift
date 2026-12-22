@@ -582,11 +582,13 @@ struct AvatarView: View {
             let daily = session.data.dailyLogs.first { $0.date == date }
             if let workout {
                 let setCount = session.data.workoutLogs.filter { $0.sessionID == workout.id && !$0.skipped }.count
-                facts.append(.init(id: "workout-\(workout.id)", text: language.format("Training completed with %d recorded sets.", setCount), date: date, color: APEXColor.teal))
+                facts.append(.init(id: "workout-\(workout.id)", text: language.count(setCount, one: "Training completed with 1 recorded set.", many: "Training completed with %d recorded sets."), date: date, color: APEXColor.teal))
             }
             if !meals.isEmpty {
                 let kcal = meals.reduce(0) { $0 + $1.totalKcal }
-                facts.append(.init(id: "meal-\(date)", text: language.format("%d structured meals recorded · %.0f kcal.", meals.count, kcal), date: date, color: APEXColor.amber))
+                facts.append(.init(id: "meal-\(date)", text: meals.count == 1
+                                       ? language.format("1 structured meal recorded · %.0f kcal.", kcal)
+                                       : language.format("%d structured meals recorded · %.0f kcal.", meals.count, kcal), date: date, color: APEXColor.amber))
             } else if planned.isEmpty, daily != nil {
                 facts.append(.init(id: "missing-\(date)", text: language.text("The day closed with no configured meal recorded. This can still be corrected from the calendar."), date: date, color: APEXColor.amber))
             }
@@ -630,7 +632,7 @@ struct AvatarView: View {
             StrengthProgress.finishedWorkouts(of: account.ownerID, in: session.data.workoutSessions)
                 .filter { isWithinDays($0.date, days: 14) }.count
         } ?? 0
-        if completed > 0 { lines.append(language.format("%d planned sessions completed in the last 14 days.", completed)) }
+        if completed > 0 { lines.append(language.count(completed, one: "1 planned session completed in the last 14 days.", many: "%d planned sessions completed in the last 14 days.")) }
         if let upper = snapshot?.strengthUpper, let lower = snapshot?.strengthLower {
             let leading = upper >= lower ? "Upper-body strength" : "Lower-body strength"
             lines.append(language.format("%@ has retained the stronger base at %d.", language.text(leading), Int(max(upper, lower).rounded())))
@@ -683,6 +685,7 @@ struct AvatarView: View {
         case nil: return language.text("Your week is complete, so Health grows every day, rest days too.")
         case .activeDays(1): return language.text("One more active day this week would lift Health the most.")
         case .activeDays(let days): return kept("%d more active days this week would lift Health the most.", days)
+        case .minutes(1): return language.text("One more active minute this week would lift Health the most.")
         case .minutes(let minutes): return kept("%d more active minutes this week would lift Health the most.", minutes)
         case .strengthDays(1): return language.text("One more strength day this week would lift Health the most.")
         case .strengthDays(let days): return kept("%d more strength days this week would lift Health the most.", days)
@@ -1090,7 +1093,7 @@ private struct TrainingProfileCard: View {
                 if let comparison = profile.matchedLoad {
                     Divider()
                     Text(language.text("Matched working load")).font(APEXFont.body(15, weight: .bold))
-                    Text(language.text(comparison.exercise) + " · " + language.format("%d reps", comparison.reps))
+                    Text(language.text(comparison.exercise) + " · " + language.count(comparison.reps, one: "1 rep", many: "%d reps"))
                         .font(APEXFont.body(14, weight: .semibold))
                     LabeledContent(language.text("Previous 45 days"), value: unit.format(kilograms: comparison.earlierKG))
                     LabeledContent(language.text("Last 45 days"), value: unit.format(kilograms: comparison.recentKG))

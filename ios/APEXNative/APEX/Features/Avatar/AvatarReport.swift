@@ -660,7 +660,7 @@ struct AvatarReport: Transferable {
                 let range = identity.spans.map { span in
                     month(span.from) == month(span.to) ? month(span.from) : month(span.from) + " – " + month(span.to)
                 }.joined(separator: ", ")
-                let full = range + " · " + language.format("%d sessions", identity.workouts)
+                let full = range + " · " + language.count(identity.workouts, one: "1 session", many: "%d sessions")
                 let dates = measure(full, size: 8, weight: .medium) <= chipWidth - 16 ? full : range
                 return StageChip(row: index / 3,
                                  frame: CGRect(x: CGFloat(index % 3) * (chipWidth + gap), y: CGFloat(index / 3) * 38, width: chipWidth, height: 31),
@@ -994,7 +994,7 @@ struct AvatarReport: Transferable {
         }
 
         private func display(_ point: ChartPoint) -> String {
-            let reps = point.reps.map { language.format("%d reps", $0) }
+            let reps = point.reps.map { language.count($0, one: "1 rep", many: "%d reps") }
             guard point.value > 0 else { return ([reps].compactMap { $0 } + [language.text("Bodyweight")]).joined(separator: " · ") }
             return (reps.map { $0 + " × " } ?? "") + weight(point.value)
         }
@@ -1094,7 +1094,7 @@ struct AvatarReport: Transferable {
             let card = CGRect(x: left, y: y + 6, width: width, height: 50 + CGFloat(usedRows) * rowHeight)
             glass(card, radius: 22, opacity: 0.5)
             label(language.text("Recorded loads"), left + 20, card.minY + 14, 200, size: 12, weight: .bold)
-            label(language.text("First") + "  →  " + language.text("Latest") + "   ·   " + language.format("%d sessions", points.count),
+            label(language.text("First") + "  →  " + language.text("Latest") + "   ·   " + language.count(points.count, one: "1 session", many: "%d sessions"),
                   right - 300, card.minY + 15, 280, size: 10, weight: .medium, color: muted, alignment: .right)
             let columnWidth = (width - 40) / CGFloat(columns)
             let latestAt = points.count - 1
@@ -1216,7 +1216,7 @@ struct AvatarReport: Transferable {
                 return frame
             }
             func plottedLabel(_ index: Int) -> String {
-                if repAxis { return language.format("%d reps", reps[index]) }
+                if repAxis { return language.count(reps[index], one: "1 rep", many: "%d reps") }
                 return points[index].value > 0 ? weight(points[index].value) : language.text("Bodyweight")
             }
             let recordText = "★ " + plottedLabel(best)
@@ -1546,7 +1546,7 @@ struct AvatarReport: Transferable {
             }
             if load.bodyweightSets > 0 {
                 let text = language.text("Bodyweight only") + "   ·   " + language.text("Sets") + " · " + number(Double(load.bodyweightSets))
-                    + "   ·   " + language.format("%d reps", load.bodyweightReps)
+                    + "   ·   " + language.count(load.bodyweightReps, one: "1 rep", many: "%d reps")
                 if draw {
                     let chip = min(inner, measure(text, size: 10, weight: .semibold) + 24)
                     glass(CGRect(x: left + pad, y: cursor + 2, width: chip, height: 24), radius: 12, opacity: 0.7)
@@ -1632,14 +1632,14 @@ struct AvatarReport: Transferable {
                 }
                 return .init(date: language.dateKey(row.date), load: row.heaviestSet.map { added($0.kg) } ?? language.text("Not recorded"),
                              loadKG: row.heaviestSet?.kg, combined: total?.text, bodyNote: bodyNote, estimate: estimate,
-                             recordedReps: row.heaviestSet == nil ? row.totals.recordedReps.map { language.format("%d reps", $0) } : nil)
+                             recordedReps: row.heaviestSet == nil ? row.totals.recordedReps.map { language.count($0, one: "1 rep", many: "%d reps") } : nil)
             }
             // A personal record is the heaviest working load (then most reps); bodyweight changes cannot set one.
             let peak = StrengthProgress.recordIndex(eligible.compactMap(\.heaviestSet)).map { eligible[$0] }
             let record = peak.flatMap { row in
                 row.heaviestSet.map { set in
                     LegPanel.Record(added: added(set.kg), combined: combined(row)?.text,
-                                    performance: (set.reps.map { language.format("%d reps", $0) + " · " } ?? "") + language.dateKey(row.date))
+                                    performance: (set.reps.map { language.count($0, one: "1 rep", many: "%d reps") + " · " } ?? "") + language.dateKey(row.date))
                 }
             }
             return LegPanel(movement: id, before: entry(earliest), after: entry(latest),
@@ -2062,8 +2062,10 @@ struct AvatarReport: Transferable {
             let pad: CGFloat = 16, diameter: CGFloat = 50
             let copy = badgeCopy(creatine.badge)
             let inner = card.width - pad * 2
-            let stats = wrapped(language.format("Taken on %d of %d days · longest streak %d days", creatine.takenDays, creatine.trackedDays,
-                                                creatine.longestStreak), width: inner, size: 9.5, weight: .medium)
+            let stats = wrapped(creatine.longestStreak == 1
+                                ? language.format("Taken on %d of %d days · longest streak 1 day", creatine.takenDays, creatine.trackedDays)
+                                : language.format("Taken on %d of %d days · longest streak %d days", creatine.takenDays, creatine.trackedDays,
+                                                  creatine.longestStreak), width: inner, size: 9.5, weight: .medium)
             let fixed = pad + diameter + 8 + CGFloat(stats.count) * 13 + 6 + pad - 4
             let sentence = wrapped(language.text(copy.line), width: inner, size: 10)
             // A sentence is shown whole or not at all; the page edge never cuts one off.
@@ -2111,7 +2113,7 @@ struct AvatarReport: Transferable {
             let textWidth = tankFrame.minX - card.minX - pad - 12
             let caption = wrapped(comparison.caption, width: textWidth, size: 10.5, weight: .semibold)
             let notes = (next.map { [language.format("Next: %@", $0.name.contains(where: \.isNumber) ? $0.name : $0.name + " · " + litres($0.litres))] } ?? [])
-                + [language.format("Logged on %d days", nutrition.waterDays)]
+                + [language.count(nutrition.waterDays, one: "Logged on 1 day", many: "Logged on %d days")]
             let noteLines = notes.flatMap { wrapped($0, width: card.width - pad * 2, size: 9.5, weight: .medium) }
             let fixed = pad + max(tank.height + 8, 50) + 6 + CGFloat(noteLines.count) * 13 + pad - 4
             let textBlock = max(tank.height + 8, 50 + CGFloat(caption.count) * 14.5)

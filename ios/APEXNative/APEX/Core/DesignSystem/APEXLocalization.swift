@@ -199,6 +199,11 @@ final class LanguageState {
         )
     }
 
+    /// "1 rep" or "12 reps". One has a sentence of its own, because in most languages more changes than the noun.
+    func count(_ value: Int, one: String, many: String) -> String {
+        value == 1 ? text(one) : format(many, value)
+    }
+
     func lowercased(_ value: String) -> String {
         text(value).lowercased(with: language.locale)
     }

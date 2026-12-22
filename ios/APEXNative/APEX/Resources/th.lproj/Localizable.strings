@@ -3168,8 +3168,6 @@
 "Continue" = "ดำเนินการต่อ";
 "Restore" = "กู้คืน";
 "Wearable activity" = "กิจกรรมจากอุปกรณ์สวมใส่";
-"%d exercises · %d min" = "%d ท่า · %d นาที";
-"%d min · %d exercises" = "%d นาที · %d ท่า";
 "Start Full · %d min" = "เริ่มแบบเต็ม · %d นาที";
 "Start Light · %d min" = "เริ่มแบบเบา · %d นาที";
 "ADD" = "เพิ่ม";
@@ -6456,3 +6454,18 @@
 "You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg." = "น้ำหนักฝึก %1$@ เพิ่มขึ้น %2$@ กก. ใน %3$@ ความแข็งแรงโดยประมาณเพิ่ม %4$.1f กก.";
 "%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase." = "%1$@ ต่ำกว่าค่าอ้างอิงเมื่อ %3$@ก่อน %2$@ กก. ควรดูช่วงลดโหลด จำนวนครั้ง และ RIR ก่อนเพิ่มครั้งถัดไป";
 "%@ held steady across %@. The next increase is earned through clean reps and controlled RIR." = "%1$@ คงที่ตลอด %2$@ เพิ่มระดับเมื่อทำซ้ำได้คมชัดและควบคุม RIR ได้";
+"%@ · 1 item" = "%@ · 1 รายการ";
+"1 day remaining · %@" = "เหลือ 1 วัน · %@";
+"Training completed with 1 recorded set." = "ฝึกเสร็จพร้อมบันทึก 1 เซต";
+"1 structured meal recorded · %.0f kcal." = "บันทึกมื้อแบบมีโครงสร้าง 1 มื้อ · %.0f kcal";
+"1 planned session completed in the last 14 days." = "ทำเซสชันตามแผนเสร็จ 1 ครั้งใน 14 วันที่ผ่านมา";
+"1 day apart" = "ห่างกัน 1 วัน";
+"1 completed workout between" = "การฝึกที่เสร็จแล้ว 1 ครั้งในระหว่างนั้น";
+"1 completion" = "ทำสำเร็จ 1 ครั้ง";
+"Logged on 1 day" = "บันทึก 1 วัน";
+"Taken on %d of %d days · longest streak 1 day" = "ทาน %d จาก %d วัน · ต่อเนื่องนานสุด 1 วัน";
+"One more active minute this week would lift Health the most." = "ออกกำลังกายเพิ่มอีก 1 นาทีในสัปดาห์นี้ จะช่วยเพิ่มค่าสุขภาพได้มากที่สุด";
+"1 campaign session is recorded as completed." = "บันทึกเซสชันในแคมเปญว่าเสร็จแล้ว 1 ครั้ง";
+"1 recent long run is available for comparison." = "มีการวิ่งยาวล่าสุดให้เปรียบเทียบ 1 ครั้ง";
+"1 recent run was completed at controlled perceived effort." = "วิ่งล่าสุด 1 ครั้งเสร็จด้วยความเหนื่อยที่ควบคุมได้";
+"1 long-run note mentions fueling practice." = "บันทึกการวิ่งยาว 1 รายการกล่าวถึงการฝึกเติมพลังงาน";

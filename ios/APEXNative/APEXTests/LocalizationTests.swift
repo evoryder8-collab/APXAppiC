@@ -142,6 +142,28 @@ final class LocalizationTests: XCTestCase {
                        "Bench / Plyo Box / Step · Chest, Triceps, Front delts")
     }
 
+    func testOneOfSomethingIsCountedInTheSingular() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        state.language = .english
+        let counted = [("1 rep", "%d reps"), ("1 session", "%d sessions"), ("1 exercise", "%d exercises"), ("1 completion", "%d completions"),
+                       ("1 day apart", "%d days apart"), ("1 completed workout between", "%d completed workouts between"),
+                       ("Logged on 1 day", "Logged on %d days")]
+        XCTAssertEqual(state.count(0, one: "1 rep", many: "%d reps"), "0 reps")
+        XCTAssertEqual(state.count(2, one: "1 rep", many: "%d reps"), "2 reps")
+        for (one, many) in counted { XCTAssertEqual(state.count(1, one: one, many: many), one) }
+        for language in [AppLanguage.german, .swissGerman, .italian, .spanish, .portuguese, .romanian] {
+            state.language = language
+            // "rep" is shortened to one form in most languages.
+            for (one, many) in counted.dropFirst() {
+                let shown = state.count(1, one: one, many: many)
+                XCTAssertNotEqual(shown, one, language.rawValue)
+                XCTAssertNotEqual(shown, state.format(many, 1), "\(language.rawValue): \(shown)")
+            }
+        }
+    }
+
     func testHydrationPresetNamesAreNaturalInEveryOfferedLanguage() {
         let state = LanguageState.shared
         let previous = state.language

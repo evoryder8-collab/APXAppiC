@@ -129,7 +129,7 @@ struct RunDebriefView: View {
                                     Text(language.text("Route DNA"))
                                         .font(APEXFont.display(23))
                                     Spacer()
-                                    Text(language.format("%d completions", routeDNA.completions).uppercased(with: language.language.locale))
+                                    Text(language.count(routeDNA.completions, one: "1 completion", many: "%d completions").uppercased(with: language.language.locale))
                                         .font(APEXFont.mono(8))
                                         .foregroundStyle(APEXColor.cyan)
                                 }

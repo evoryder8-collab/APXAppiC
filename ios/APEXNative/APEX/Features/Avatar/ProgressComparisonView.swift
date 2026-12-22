@@ -147,10 +147,10 @@ struct ProgressComparisonView: View {
                     .font(APEXFont.mono(9))
                     .tracking(1.6)
                     .foregroundStyle(Color(red: 0.77, green: 0.71, blue: 0.99))
-                Text(holdingFigures(language.format("%d days apart", daysApart)))
+                Text(holdingFigures(language.count(daysApart, one: "1 day apart", many: "%d days apart")))
                     .font(APEXFont.display(24))
                     .foregroundStyle(.white)
-                Text(holdingFigures(language.format("%d completed workouts between", workouts)))
+                Text(holdingFigures(language.count(workouts, one: "1 completed workout between", many: "%d completed workouts between")))
                     .font(APEXFont.body(11))
                     .foregroundStyle(.white.opacity(0.55))
             }

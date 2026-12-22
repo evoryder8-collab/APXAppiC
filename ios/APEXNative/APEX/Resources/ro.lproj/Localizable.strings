@@ -3168,8 +3168,6 @@
 "Continue" = "Continuă";
 "Restore" = "Restaurează";
 "Wearable activity" = "Activitate de la ceas";
-"%d exercises · %d min" = "%d exerciții · %d min";
-"%d min · %d exercises" = "%d min · %d exerciții";
 "Start Full · %d min" = "Începe complet · %d min";
 "Start Light · %d min" = "Începe scurt · %d min";
 "ADD" = "ADAUGĂ";
@@ -6456,3 +6454,18 @@
 "You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg." = "Ai crescut greutatea de lucru pentru %1$@ cu %2$@ kg în %3$@. Forța estimată a urcat cu %4$.1f kg.";
 "%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase." = "%1$@ a fost cu %2$@ kg sub reperul de acum %3$@. Contextul de deload, repetările și RIR-ul contează înainte de următoarea creștere.";
 "%@ held steady across %@. The next increase is earned through clean reps and controlled RIR." = "%1$@ a rămas stabil timp de %2$@. Următoarea creștere se câștigă prin repetări curate și RIR controlat.";
+"%@ · 1 item" = "%@ · 1 element";
+"1 day remaining · %@" = "A rămas 1 zi · %@";
+"Training completed with 1 recorded set." = "Antrenament finalizat cu 1 set înregistrat.";
+"1 structured meal recorded · %.0f kcal." = "1 masă structurată înregistrată · %.0f kcal.";
+"1 planned session completed in the last 14 days." = "1 sesiune planificată finalizată în ultimele 14 zile.";
+"1 day apart" = "la 1 zi distanță";
+"1 completed workout between" = "1 antrenament finalizat între ele";
+"1 completion" = "1 finalizare";
+"Logged on 1 day" = "Înregistrată într-o zi";
+"Taken on %d of %d days · longest streak 1 day" = "Luată în %d din %d zile · cea mai lungă serie 1 zi";
+"One more active minute this week would lift Health the most." = "Încă 1 min de mișcare săptămâna aceasta ți-ar crește cel mai mult Sănătatea.";
+"1 campaign session is recorded as completed." = "Este înregistrată 1 sesiune de campanie finalizată.";
+"1 recent long run is available for comparison." = "Este disponibilă 1 alergare lungă recentă pentru comparație.";
+"1 recent run was completed at controlled perceived effort." = "1 alergare recentă a fost finalizată cu efort perceput controlat.";
+"1 long-run note mentions fueling practice." = "1 notiță de la alergările lungi menționează exersarea alimentării.";

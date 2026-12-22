@@ -1114,7 +1114,7 @@
 "Science ledger" = "Registro científico";
 "Running shoes" = "Zapatillas de correr";
 "Camera & comparison" = "Cámara y comparación";
-"Cadence ticks" = "Marcas de cadencia";
+"Cadence ticks" = "Metrónomo";
 "Calm, rehearsed, decisive." = "Tranquilo, ensayado, decidido.";
 "Same room and similar light" = "Misma habitación y una luz parecida";
 "Runs long enough to require rehearsal" = "Carreras lo bastante largas para ensayar";
@@ -1455,8 +1455,6 @@
 "%d BPM" = "%d BPM";
 "%d m gain" = "%d m de desnivel";
 "%d m from both ends" = "%d m en ambos extremos";
-"%d min · %d exercises" = "%d min · %d ejercicios";
-"%d exercises · %d min" = "%d ejercicios · %d min";
 "%d minutes · %@" = "%d minutos · %@";
 "%d minutes · campaign session" = "%d minutos · sesión de campaña";
 "%d-minute minimum" = "Mínimo %d minutos";
@@ -6475,3 +6473,18 @@
 "You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg." = "Aumentaste %1$@ %2$@ kg en %3$@. La fuerza estimada subió %4$.1f kg.";
 "%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase." = "%1$@ quedó %2$@ kg por debajo de tu referencia de hace %3$@. La descarga, las repeticiones y el RIR cuentan antes de la próxima subida.";
 "%@ held steady across %@. The next increase is earned through clean reps and controlled RIR." = "%1$@ se ha mantenido estable durante %2$@. La próxima subida se gana con repeticiones limpias y un RIR controlado.";
+"%@ · 1 item" = "%@ · 1 elemento";
+"1 day remaining · %@" = "Queda 1 día · %@";
+"Training completed with 1 recorded set." = "Entrenamiento completado con 1 serie registrada.";
+"1 structured meal recorded · %.0f kcal." = "1 comida estructurada registrada · %.0f kcal.";
+"1 planned session completed in the last 14 days." = "1 sesión prevista completada en los últimos 14 días.";
+"1 day apart" = "1 día de diferencia";
+"1 completed workout between" = "1 entrenamiento completado entre medias";
+"1 completion" = "1 finalización";
+"Logged on 1 day" = "Registrado 1 día";
+"Taken on %d of %d days · longest streak 1 day" = "Tomada %d de %d días · racha más larga 1 día";
+"One more active minute this week would lift Health the most." = "Lo que más subiría tu Salud esta semana es sumar 1 minuto activo más.";
+"1 campaign session is recorded as completed." = "1 sesión de la campaña registrada como completada.";
+"1 recent long run is available for comparison." = "1 tirada larga reciente disponible para comparar.";
+"1 recent run was completed at controlled perceived effort." = "1 carrera reciente completada con un esfuerzo percibido controlado.";
+"1 long-run note mentions fueling practice." = "1 nota de tirada larga menciona la práctica de la nutrición.";

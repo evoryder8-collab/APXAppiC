@@ -808,7 +808,9 @@ struct SimpleHomeView: View {
         for group in supplementGroups where !groupDone(group) {
             candidates.append(.init(
                 time: group.timeMinutes, kind: .supplements(group.id), eyebrow: "Next supplements",
-                title: language.text(group.label), meta: language.format("%@ · %d items", clock(group.timeMinutes), group.supplements.count),
+                title: language.text(group.label), meta: group.supplements.count == 1
+                    ? language.format("%@ · 1 item", clock(group.timeMinutes))
+                    : language.format("%@ · %d items", clock(group.timeMinutes), group.supplements.count),
                 button: "Mark group done", color: APEXColor.cyan
             ))
         }
@@ -817,7 +819,9 @@ struct SimpleHomeView: View {
            let planned = workoutPlans.first(where: { $0.programDay?.id == next.id })?.exercises, !planned.isEmpty {
             candidates.append(.init(
                 time: minutes(profile?.trainingTime ?? "19:00"), kind: .workout, eyebrow: "Today’s movement",
-                title: language.text(next.day.name), meta: language.format("~%d min · %d exercises", next.day.estimatedMinutes, planned.count),
+                title: language.text(next.day.name), meta: planned.count == 1
+                    ? language.format("~%d min · 1 exercise", next.day.estimatedMinutes)
+                    : language.format("~%d min · %d exercises", next.day.estimatedMinutes, planned.count),
                 button: "Start session", color: APEXColor.teal
             ))
         }
@@ -2428,6 +2432,9 @@ private struct TrainingQuickSheet: View {
     }
     private var liteMinutes: Int { max(8, SimpleHomeLogic.estimatedMinutes(liteExercises)) }
     private var shownMinutes: Int { lite ? liteMinutes : fullMinutes }
+    private var shownExercises: String {
+        language.count(shown.count, one: "1 exercise", many: "%d exercises")
+    }
 
     private func prescription(_ exercise: Exercise) -> String {
         let reps: String
@@ -2449,7 +2456,7 @@ private struct TrainingQuickSheet: View {
                     Text(language.text(completed ? "Completed training" : "Training preview"))
                         .font(APEXFont.display(20))
                     if !shown.isEmpty {
-                        Text(language.format("%d exercises · %d min", shown.count, shownMinutes))
+                        Text("\(shownExercises) · \(language.format("%d min", shownMinutes))")
                             .font(APEXFont.body(12, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
@@ -2504,7 +2511,7 @@ private struct TrainingQuickSheet: View {
                                 .background(APEXColor.teal.gradient, in: Circle())
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(language.text(day.name)).font(APEXFont.display(16))
-                                Text(language.format("%d min · %d exercises", shownMinutes, shown.count))
+                                Text("\(language.format("%d min", shownMinutes)) · \(shownExercises)")
                                     .font(APEXFont.mono(10))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }

@@ -128,7 +128,7 @@ struct RecoveryPlannerView: View {
                     Text(language.text("Your proposed dates"))
                         .font(APEXFont.display(20))
                     Spacer()
-                    Text(language.format("%d sessions", proposal?.days.count ?? 0))
+                    Text(language.count(proposal?.days.count ?? 0, one: "1 session", many: "%d sessions"))
                         .font(APEXFont.mono(9, weight: .bold))
                         .foregroundStyle(APEXColor.violet)
                 }

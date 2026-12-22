@@ -1114,7 +1114,7 @@
 "Science ledger" = "科学的根拠の記録";
 "Running shoes" = "ランニングシューズ";
 "Camera & comparison" = "カメラと比較";
-"Cadence ticks" = "ケイデンスの刻み";
+"Cadence ticks" = "メトロノーム";
 "Calm, rehearsed, decisive." = "落ち着いて、練習どおりに、迷わず。";
 "Same room and similar light" = "前回と同じ部屋、近い明るさ";
 "Runs long enough to require rehearsal" = "補給の練習が必要になる長さのラン";
@@ -1455,8 +1455,6 @@
 "%d BPM" = "%d BPM";
 "%d m gain" = "獲得標高 %d m";
 "%d m from both ends" = "両端から %d m";
-"%d min · %d exercises" = "%d 分・%d 種目";
-"%d exercises · %d min" = "%d 種目・%d 分";
 "%d minutes · %@" = "%d 分・%@";
 "%d minutes · campaign session" = "%d 分・キャンペーンのセッション";
 "%d-minute minimum" = "最低 %d 分";
@@ -6474,3 +6472,18 @@
 "You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg." = "%1$@の重量が%3$@で%2$@ kg増えました。推定筋力は%4$.1f kg上がりました。";
 "%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase." = "%1$@は%3$@前の基準より%2$@ kg低めでした。次に増やす前に、ディロードの状況、レップ数、RIRを確認しましょう。";
 "%@ held steady across %@. The next increase is earned through clean reps and controlled RIR." = "%1$@は%2$@間、同じ重量を維持しています。次の増量は、きれいなレップとコントロールしたRIRで達成できます。";
+"%@ · 1 item" = "%@・1 件";
+"1 day remaining · %@" = "残り 1 日・%@";
+"Training completed with 1 recorded set." = "1 セットを記録してトレーニングを完了しました。";
+"1 structured meal recorded · %.0f kcal." = "詳細を記録した食事 1 件・%.0f kcal。";
+"1 planned session completed in the last 14 days." = "過去14日間で、予定していたセッションを 1 件完了しました。";
+"1 day apart" = "1 日の間隔";
+"1 completed workout between" = "期間中に完了したワークアウト 1 件";
+"1 completion" = "1 回完了";
+"Logged on 1 day" = "1日記録";
+"Taken on %d of %d days · longest streak 1 day" = "摂取 %d日 / %d日 · 最長連続 1日";
+"One more active minute this week would lift Health the most." = "今週あと1分活動すると、健康が最も伸びます。";
+"1 campaign session is recorded as completed." = "キャンペーンのセッションが 1 件、完了として記録されています。";
+"1 recent long run is available for comparison." = "比較できる最近のロングランは 1 件です。";
+"1 recent run was completed at controlled perceived effort." = "最近のランのうち 1 件を、抑えた体感強度で完了しました。";
+"1 long-run note mentions fueling practice." = "ロングランのメモ 1 件に補給の練習が書かれています。";
