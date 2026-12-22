@@ -138,8 +138,11 @@ export function buildSessionRecords(
   for (const position of sequence) {
     const exercise = draft.exercises[position.exIdx]
     const setNo = position.setNo
-    const descriptor = descriptorForExercise({ name: exercise.name, movement_id: exercise.movementId })
     const entry = exercise.sets[setNo - 1] ?? { weight: null, reps: null, rir: null }
+    // A count typed before a timed set asked for its time is still that set's record.
+    const descriptor = descriptorForExercise({
+      name: exercise.name, movement_id: exercise.movementId, rep_unit: entry.reps == null ? exercise.repUnit : null,
+    })
     const skipped = exercise.skipped || ('skipped' in entry && entry.skipped === true)
     if (!skipped && !isValidExerciseFacts(entry, descriptor)) {
       throw new Error(`Incomplete ${descriptor.kind} facts for ${exercise.name}, set ${setNo}`)
@@ -181,7 +184,7 @@ export function sessionQuality(exercises: ExerciseEntry[]): number {
   if (planned === 0) return 0
   const done = exercises.reduce((sum, exercise) => {
     if (exercise.skipped) return sum
-    const descriptor = descriptorForExercise({ name: exercise.name, movement_id: exercise.movementId })
+    const descriptor = descriptorForExercise({ name: exercise.name, movement_id: exercise.movementId, rep_unit: exercise.repUnit })
     if (descriptor.fields.includes('completion')) return sum + exercise.plannedSets
     return sum + exercise.sets.filter((entry) => hasLoggedFact(entry, descriptor)).length
   }, 0)

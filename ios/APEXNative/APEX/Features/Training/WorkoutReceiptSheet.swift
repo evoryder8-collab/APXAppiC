@@ -29,6 +29,7 @@ struct WorkoutReceiptSheet: View {
     @State private var pendingSetRemoval: WorkoutLog?
     @State private var beforeSkip: [UUID: WorkoutSetInput] = [:]
     @State private var pendingSetEdits: [UUID: WorkoutSetInput] = [:]
+    @State private var retypedUnits: [UUID: String] = [:]
     @State private var isSavingSetEdits = false
     @State private var plannedSetsAdded = false
     @State private var showMovementPicker = false
@@ -351,10 +352,7 @@ struct WorkoutReceiptSheet: View {
                             }
                             if !(currentLog(log.id)?.skipped ?? log.skipped) {
                                 ExerciseFactFieldsView(
-                                    descriptor: ExerciseLogging.descriptor(
-                                        movementNamed: log.exerciseName,
-                                        movementID: log.movementID
-                                    ),
+                                    descriptor: ExerciseLogging.descriptor(for: log, plannedUnit: plannedUnit(log)),
                                     values: factValues(log)
                                 )
                                 if let current = currentLog(log.id),
@@ -521,6 +519,10 @@ struct WorkoutReceiptSheet: View {
         )
     }
 
+    private func plannedUnit(_ log: WorkoutLog) -> String? {
+        retypedUnits[log.id] ?? session.data.exercises.first { $0.id == log.exerciseID }?.repUnit
+    }
+
     private func factValues(_ log: WorkoutLog) -> Binding<ExerciseFactValues> {
         Binding(
             get: {
@@ -540,7 +542,9 @@ struct WorkoutReceiptSheet: View {
             },
             set: { values in
                 guard let current = currentLog(log.id) else { return }
-                var draft = WorkoutReceipt.editInput(current)
+                var draft = WorkoutReceipt.editInput(current, plannedUnit: plannedUnit(current))
+                // Emptying a time or a count to type a new one keeps its field.
+                retypedUnits[log.id] = draft.repUnit ?? "reps"
                 draft.reps = values.reps
                 draft.weightKG = values.signedLoadKG
                 draft.rir = values.rir

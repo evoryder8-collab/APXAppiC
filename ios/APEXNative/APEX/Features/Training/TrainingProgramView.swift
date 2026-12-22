@@ -959,10 +959,7 @@ enum TrackedWorkout {
 
     static func setInputs(for exercises: [Exercise]) -> [WorkoutSetInput] {
         exercises.flatMap { exercise in
-            let descriptor = ExerciseLogging.descriptor(
-                movementNamed: exercise.name,
-                movementID: exercise.movementID
-            )
+            let descriptor = ExerciseLogging.descriptor(for: exercise)
             return (1...max(exercise.sets, 1)).map { set in
                 WorkoutSetInput(
                     exerciseID: exercise.id,
@@ -1060,13 +1057,7 @@ enum TrackedWorkout {
     }
 
     static func isReadyToFinish(_ inputs: [WorkoutSetInput]) -> Bool {
-        inputs.allSatisfy { input in
-            let descriptor = ExerciseLogging.descriptor(
-                movementNamed: input.exerciseName,
-                movementID: input.movementID
-            )
-            return input.skipped || hasFacts(input, descriptor: descriptor)
-        }
+        inputs.allSatisfy(ExerciseLogging.isResolved)
     }
 
     static func isReadyToFinish(
@@ -1077,22 +1068,11 @@ enum TrackedWorkout {
         inputs.allSatisfy { input in
             guard let exercise = exercises.first(where: { $0.id == input.exerciseID }),
                   workUnit(for: exercise) == .check else {
-                let descriptor = ExerciseLogging.descriptor(
-                    movementNamed: input.exerciseName,
-                    movementID: input.movementID
-                )
-                return input.skipped || hasFacts(input, descriptor: descriptor)
+                return ExerciseLogging.isResolved(input)
             }
             guard let decision = checkDecisions[setKey(for: input)] else { return false }
             return input == applying(decision, to: input)
         }
-    }
-
-    static func hasFacts(
-        _ input: WorkoutSetInput,
-        descriptor: ExerciseLoggingDescriptor
-    ) -> Bool {
-        descriptor.isSupported && ExerciseLogging.isValid(input)
     }
 }
 
@@ -1142,7 +1122,7 @@ enum GuidedWorkout {
     /// Whether a missed set's row saves with the workout's own Save button: only numbers the trainee typed do.
     /// A stretch counts as done with nothing typed, so it keeps needing its own Save or "skipped".
     static func savesWithTheWorkout(_ input: WorkoutSetInput) -> Bool {
-        let descriptor = ExerciseLogging.descriptor(movementNamed: input.exerciseName, movementID: input.movementID)
+        let descriptor = ExerciseLogging.descriptor(for: input)
         return !descriptor.fields.contains(.completion) && ExerciseLogging.isValid(input)
     }
 
@@ -1153,10 +1133,7 @@ enum GuidedWorkout {
         signedLoadKG: Double,
         skipped: Bool
     ) -> WorkoutSetInput {
-        let descriptor = ExerciseLogging.descriptor(
-            movementNamed: exercise.name,
-            movementID: exercise.movementID
-        )
+        let descriptor = ExerciseLogging.descriptor(for: exercise)
         let timed = PlayerTimeline.timedSeconds(exercise) != nil
         // shortcut: a Focus T25 session is no known movement, so its seconds stay in the only count it has and the
         // workout can be saved; upgrade when those rows are planned as a done-check like the newer ones.
@@ -1223,10 +1200,7 @@ struct TrackedWorkoutView: View {
             exercises.map { exercise in
                 (
                     exercise.id,
-                    ExerciseLogging.descriptor(
-                        movementNamed: exercise.name,
-                        movementID: exercise.movementID
-                    )
+                    ExerciseLogging.descriptor(for: exercise)
                 )
             },
             uniquingKeysWith: { first, _ in first }
@@ -1367,10 +1341,7 @@ struct TrackedWorkoutView: View {
                     if !input.wrappedValue.skipped, let exercise {
                         ExerciseFactFieldsView(
                             descriptor: descriptorByExerciseID[exercise.id]
-                                ?? ExerciseLogging.descriptor(
-                                    movementNamed: exercise.name,
-                                    movementID: exercise.movementID
-                                ),
+                                ?? ExerciseLogging.descriptor(for: exercise),
                             values: factValues(input)
                         )
                     }
@@ -3094,10 +3065,7 @@ struct WorkoutPlayerView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("workout-rest-logged-set")
                         ExerciseFactFieldsView(
-                            descriptor: ExerciseLogging.descriptor(
-                                movementNamed: last.exerciseName,
-                                movementID: last.movementID
-                            ),
+                            descriptor: ExerciseLogging.descriptor(for: last),
                             values: guidedFactValues($setInputs, last), guided: true
                         )
                         if !lastSetResolved { skipSetActions }
@@ -3143,10 +3111,7 @@ struct WorkoutPlayerView: View {
                             .foregroundStyle(APEXColor.secondaryInk)
                     } else {
                         ExerciseFactFieldsView(
-                            descriptor: ExerciseLogging.descriptor(
-                                movementNamed: last.exerciseName,
-                                movementID: last.movementID
-                            ),
+                            descriptor: ExerciseLogging.descriptor(for: last),
                             values: guidedFactValues($setInputs, last), guided: true
                         )
                         skipSetActions
@@ -3225,7 +3190,7 @@ struct WorkoutPlayerView: View {
                             setHelp
                         }
                         ExerciseFactFieldsView(
-                            descriptor: ExerciseLogging.descriptor(movementNamed: input.exerciseName, movementID: input.movementID),
+                            descriptor: ExerciseLogging.descriptor(for: input),
                             values: guidedFactValues($completionReviewInputs, input), guided: true
                         )
                         HStack {

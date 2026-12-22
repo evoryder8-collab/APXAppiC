@@ -175,7 +175,7 @@ enum WorkoutReceipt {
         return Array(history.prefix(max(0, limit)))
     }
 
-    static func editInput(_ log: WorkoutLog) -> WorkoutSetInput {
+    static func editInput(_ log: WorkoutLog, plannedUnit: String? = nil) -> WorkoutSetInput {
         WorkoutSetInput(
             exerciseID: log.exerciseID,
             exerciseName: log.exerciseName,
@@ -185,6 +185,7 @@ enum WorkoutReceipt {
             rir: log.rir,
             rirDefaulted: log.rirDefaulted,
             movementID: log.movementID,
+            repUnit: ExerciseLogging.repUnit(of: log, planned: plannedUnit),
             durationSeconds: log.durationSeconds,
             distanceMeters: log.distanceMeters,
             contacts: log.contacts,
