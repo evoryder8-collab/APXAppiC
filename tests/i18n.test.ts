@@ -89,6 +89,23 @@ test('a failure is told in our own words, never in technical text', () => {
   for (const language of ['ro', 'th'] as const) assert.notEqual(translate(readable({ message: 'Failed to fetch' }, said), language), readable({ message: 'Failed to fetch' }, said))
 })
 
+test('a person whose other tab holds the storage is told to close it', async (t) => {
+  t.after(() => { delete (globalThis as Record<string, unknown>).indexedDB })
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { open: () => {
+    const request = {} as IDBOpenDBRequest
+    queueMicrotask(() => request.onblocked!({} as IDBVersionChangeEvent))
+    return request
+  } } })
+  const said = 'Could not save this plan.'
+  for (const [path, open] of [['/src/lib/privateDb.ts', 'openPrivateDb'], ['/src/orbit/data/orbitDb.ts', 'openOrbitDb']]) {
+    const store = await vite.ssrLoadModule(path) as Record<string, () => Promise<unknown>>
+    const cause = await store[open]().then(() => null, (error: unknown) => error)
+    const words = readable(cause, said)
+    assert.match(words, /blocked by another open app tab/, path)
+    for (const language of ['ro', 'th'] as const) assert.ok(!/blocked|retry/.test(translate(words, language)), path)
+  }
+})
+
 test('language selector always exposes English, Thai, and Romanian', () => {
   assert.deepEqual(LANGUAGE_OPTIONS.map((option) => option.value), ['en', 'th', 'ro'])
   assert.equal(isSelectableIntroLanguage('en'), true)

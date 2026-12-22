@@ -3475,6 +3475,8 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['Hammer-Strength Incline Press', 'Împins înclinat la aparat cu discuri', 'เครื่องอินไคลน์เพรสแบบใส่แผ่นน้ำหนัก'],
   ['Sled Push or Drag', 'Sanie împinsă sau trasă', 'ดันหรือลากสเลด'],
   ['{meal} time', 'Este ora pentru: {meal}', 'ได้เวลา{meal}'],
+  ['FITR MAX private storage is blocked by another open app tab. Close the other tab and retry.', 'Spațiul privat FITR MAX este blocat de altă filă deschisă a aplicației. Închide cealaltă filă și încearcă din nou.', 'พื้นที่จัดเก็บส่วนตัวของ FITR MAX ถูกบล็อกโดยแท็บอื่นที่เปิดแอปอยู่ ปิดแท็บนั้นแล้วลองใหม่'],
+  ['Orbit private storage is blocked by another open app tab. Close it and retry.', 'Spațiul privat Orbit este blocat de altă filă deschisă a aplicației. Închide-o și încearcă din nou.', 'พื้นที่จัดเก็บส่วนตัวของ Orbit ถูกบล็อกโดยแท็บอื่นที่เปิดแอปอยู่ ปิดแท็บนั้นแล้วลองใหม่'],
 ]
 
 const romanian = interfaceLocales.indexOf('ro')
