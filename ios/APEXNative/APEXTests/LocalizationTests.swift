@@ -84,12 +84,12 @@ final class LocalizationTests: XCTestCase {
             for language in [AppLanguage.german, .swissGerman, .italian, .spanish, .portuguese, .japanese, .thai, .romanian] {
                 state.language = language
                 let shown = state.text(sentence)
-                XCTAssertNotEqual(shown, sentence, language.rawValue)
+                XCTAssertNotEqual(shown, AppBrand.displayText(sentence), language.rawValue)
                 if language != .romanian { XCTAssertNotEqual(shown, romanian, language.rawValue) }
                 for value in values { XCTAssertTrue(shown.contains(value), "\(language.rawValue): \(shown)") }
             }
             state.language = .english
-            XCTAssertEqual(state.text(sentence), sentence)
+            XCTAssertEqual(state.text(sentence), AppBrand.displayText(sentence))
         }
         state.language = .german
         XCTAssertEqual(state.text("17 minutes at comfortably hard, controlled effort."), "17 Minuten angenehm hart und kontrolliert.")
