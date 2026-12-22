@@ -1388,7 +1388,7 @@ private struct WaterQuickAddSheet: View {
                         HStack(spacing: 8) {
                             ForEach(Array(composition.enumerated()), id: \.offset) { _, band in
                                 Label {
-                                    Text("\(hydrationBandName(band.kind)) · \(band.milliliters) m\(language.language.locale.litre)")
+                                    Text(hydrationBandName(band.kind) + " · " + "\(band.milliliters) m\(language.language.locale.litre)")
                                 } icon: {
                                     Image(systemName: band.iconToken)
                                 }
