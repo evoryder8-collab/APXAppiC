@@ -690,8 +690,9 @@ test('the Avatar reads a recording the rule pairs with a workout as that workout
   assert.deepEqual(fed(pairing([workout], [activity('watch')])), [], 'an unlinked recording of the workout is not a second one')
   assert.deepEqual(fed(pairing([workout], [activity('evening', { started_at: '2026-08-29T18:00:00.000Z', ended_at: '2026-08-29T18:56:00.000Z' })])),
     ['evening'], 'a recording later that day is its own workout')
-  const dayLate = session({ id: 'day-late', date: '2026-08-28', started_at: '2026-08-29T12:00:00.000Z', completed_at: '2026-08-29T12:45:00.000Z' })
-  assert.deepEqual(fed(pairing([dayLate], [activity('next-day', { started_at: '2026-08-29T11:50:00.000Z', ended_at: '2026-08-29T12:45:00.000Z' })])),
+  const nextDay = (time: string) => new Date(`2026-08-29T${time}`).toISOString()
+  const dayLate = session({ id: 'day-late', date: '2026-08-28', started_at: nextDay('12:00'), completed_at: nextDay('12:45') })
+  assert.deepEqual(fed(pairing([dayLate], [activity('next-day', { started_at: nextDay('11:50'), ended_at: nextDay('12:45') })])),
     [], 'a plan day done a day late, the Watch started ten minutes early')
   assert.deepEqual(fed(pairing([workout], [activity('loose', { started_at: '2026-08-29T09:48:00.000Z', ended_at: '2026-08-29T11:06:00.000Z' })])),
     [], 'the Watch started twelve minutes early and stopped six late')

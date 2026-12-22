@@ -710,7 +710,7 @@ test('a new account\'s profile starts at its first evidence and a short span giv
     workout_sessions: dates.map((date, index) => receipt(`new-${index}`, date, null, null, { program_day_id: `day-${index}` })),
     workout_logs: dates.map((_, index) => ({ id: `goblet-${index}`, user_id: 'u', session_id: `new-${index}`, exercise_id: null,
       exercise_name: 'Goblet Squat', set_no: 1, weight_kg: 12, reps: 10, rir: null, skipped: false, override_flag: false, created_at: '' })) }
-  const profile = trainingProfile(data, [], '2026-11-09', undefined, '2026-10-27T08:00:00Z')
+  const profile = trainingProfile(data, [], '2026-11-09', undefined, new Date('2026-10-27T08:00').toISOString())
   assert.equal(profile.from, '2026-10-27')
   assert.equal(profile.days, 14)
   assert.match(trainingProfileLines(profile, 'en', (s) => s).join(' '), /Workouts per week 4\b/)

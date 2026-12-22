@@ -285,6 +285,7 @@ test('a Quick Log uses its selected day, creates no daily prescription and stage
   const { stageManualWorkoutSave } = await import('../src/lib/manualWorkoutSave.ts')
   const { activeTrainingProgramDays } = await import('../src/lib/trainingInduction.ts')
   const { warmupReceipt, performedWorkoutDay } = await import('../src/lib/workoutTimingMetadata.ts')
+  const { accountDay } = await import('../src/lib/mealTiming.ts')
   const owner = '10000000-0000-4000-8000-000000000085'
   const data = buildSeedData(owner, 'constantine')
   const input = {
@@ -296,7 +297,7 @@ test('a Quick Log uses its selected day, creates no daily prescription and stage
   const saved = stageManualWorkoutSave(data, input)
   const row = saved.data.workout_sessions.find((item) => item.id === input.sessionID)!
   assert.equal(row.date, input.date)
-  assert.match(row.completed_at!, /^2026-11-01T/)
+  assert.equal(accountDay(saved.data, new Date(row.completed_at!)), input.date)
   const holder = saved.data.program_days.find((item) => item.id === row.program_day_id)!
   assert.equal(holder.is_active, false)
   assert.equal(saved.data.programs.find((item) => item.id === holder.program_id)?.slug, 'custom')

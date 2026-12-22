@@ -6,7 +6,7 @@ import { exerciseRanks, trainingMix } from '../src/lib/exerciseRanks.ts'
 import { stageQuest, weeklyQuest } from '../src/lib/quests.ts'
 
 const ownerID = 'owner'
-const base = {...EMPTY_DATA, profile:{user_id: ownerID, sex:'female'}} as AppData
+const base = {...EMPTY_DATA, profile:{user_id: ownerID, sex:'female'}, settings:{user_id: ownerID, addons:{time_zone:'UTC'}}} as AppData
 for (const [id, areaID] of [['step_down_control', 'step_down_control'], ['heel_toe_walk', 'single_leg_stand']]) {
   test(`a practice quest on the Training mix's own suggestion ${id} counts as a practice day there`, () => {
     const plan = stageQuest(base, {ownerID, sessionID:'q-' + id, title:'Quest', now:new Date('2026-12-16T12:00Z'), id, chapter:1, value:null})
