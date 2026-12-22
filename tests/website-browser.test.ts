@@ -339,6 +339,47 @@ describe('the website for a stranger', () => {
     await romanian.context().close()
   })
 
+  it('the original programme is offered only to a person who has one', async () => {
+    const returning = newAccount(SECOND)
+    const own = { ...returning.rows.program_days[0], id: '00000000-0000-4000-8000-0000000000b1', title: 'My own day', is_active: true }
+    returning.rows.program_days.push(own)
+    const backend = new Backend({ [first]: newAccount(FIRST), [second]: returning })
+    const plan = (id: string) => (backend.rows('settings').find(row => row.user_id === id)!.addons as Record<string, unknown>)
+    const answers: string[] = []
+    let accept = true
+    const visit = async (email: string) => {
+      const page = await open(backend, { email, hash: '/settings' })
+      page.on('dialog', dialog => { answers.push(dialog.message()); void (accept ? dialog.accept() : dialog.dismiss()) })
+      await page.getByRole('heading', { name: 'Body profile' }).waitFor()
+      await page.waitForTimeout(1_000)
+      return page
+    }
+    const restore = { name: 'Restore my original programme' }
+
+    const page = await visit(first)
+    const starter = page.getByRole('button', { name: /newbie/ })
+    assert.equal(await page.getByRole('button', restore).count(), 0)
+    // Trying the starter switch must not take the only plan away.
+    await starter.click()
+    await waitFor(() => plan(FIRST).newbie_mode === true)
+    await starter.click()
+    await waitFor(() => plan(FIRST).newbie_mode === false)
+    assert.ok(plan(FIRST).training_induction)
+    await page.context().close()
+
+    const other = await visit(second)
+    answers.length = 0
+    accept = false
+    await other.getByRole('button', restore).click()
+    await other.waitForTimeout(1_000)
+    assert.ok(plan(SECOND).training_induction)
+    accept = true
+    await other.getByRole('button', restore).click()
+    await waitFor(() => plan(SECOND).training_induction === null)
+    assert.equal(answers.length, 2)
+    await other.context().close()
+  })
+
   it('one password opens the app, and only a founder account sees a founder', async () => {
     const founder = 'founder@example.test'
     const accounts = {

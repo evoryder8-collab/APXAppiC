@@ -726,7 +726,7 @@ function generatedDayIdCandidates(userId: string, throughRevision: number): Set<
   return candidates
 }
 
-function protectedOriginalDayIds(data: AppData, userId: string): Set<string> {
+export function protectedOriginalDayIds(data: AppData, userId: string): Set<string> {
   const presentOwnedIds = new Set(data.program_days
     .filter((day) => day.user_id === userId)
     .map((day) => day.id))
