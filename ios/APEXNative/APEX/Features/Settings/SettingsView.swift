@@ -555,12 +555,14 @@ struct SettingsView: View {
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
-                profileTextRow("Birthdate", value: profile?.birthdate ?? "") { next in
+                StoredDateRow(title: "Birthdate", kind: .birthdate, stored: profile?.birthdate ?? "", identifier: "settings-birthdate") { next in
                     mutateProfile { $0.birthdate = next }
                 }
-                profileTextRow("Default training time", value: profile?.trainingTime ?? "19:00") { next in
+                .font(APEXFont.display(16))
+                StoredDateRow(title: "Default training time", kind: .clockTime, stored: profile?.trainingTime ?? "19:00", identifier: "settings-training-time") { next in
                     mutateProfile { $0.trainingTime = next }
                 }
+                .font(APEXFont.display(16))
             }
         }
     }
@@ -810,15 +812,7 @@ struct SettingsView: View {
             Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)))) \(language.text(unit))")
                 .font(APEXFont.mono(16)).frame(minWidth: 82)
             Button { adjust(step) } label: { Image(systemName: "plus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
-        }
-    }
-
-    private func profileTextRow(_ title: String, value: String, save: @escaping @MainActor @Sendable (String) -> Void) -> some View {
-        HStack {
-            Text(language.text(title)).font(APEXFont.display(16)); Spacer()
-            TextField("", text: Binding(get: { value }, set: save))
-                .font(APEXFont.mono(13)).multilineTextAlignment(.trailing).padding(12).frame(maxWidth: 150)
-                .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .accessibilityLabel(language.stepLabel(title, up: true))
         }
     }
 
