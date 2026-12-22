@@ -175,7 +175,7 @@ enum WorkoutReceipt {
         return Array(history.prefix(max(0, limit)))
     }
 
-    static func editInput(_ log: WorkoutLog) -> WorkoutSetInput {
+    static func editInput(_ log: WorkoutLog, plannedUnit: String? = nil) -> WorkoutSetInput {
         WorkoutSetInput(
             exerciseID: log.exerciseID,
             exerciseName: log.exerciseName,
@@ -185,6 +185,7 @@ enum WorkoutReceipt {
             rir: log.rir,
             rirDefaulted: log.rirDefaulted,
             movementID: log.movementID,
+            repUnit: ExerciseLogging.repUnit(of: log, planned: plannedUnit),
             durationSeconds: log.durationSeconds,
             distanceMeters: log.distanceMeters,
             contacts: log.contacts,
@@ -277,51 +278,34 @@ enum WorkoutReceipt {
     }
 
     /// One sentence per movement, in the language the app is running in.
+    @MainActor
     static func insightText(
         _ insight: StrengthProgress.SessionInsight,
-        language: AppLanguage
+        language: LanguageState
     ) -> String {
         guard insight.reference != nil,
               let loadDelta = insight.loadDelta,
               let days = insight.daysCompared else {
-            return firstBaseline(language)
+            return language.text("First clean baseline recorded. This becomes the comparison point for your next session.")
         }
-        let delta = formatted(abs(loadDelta))
-        let estimated = String(format: "%.1f", abs(insight.estimated1RMDelta ?? 0))
-        switch language {
-        case .romanian:
-            if loadDelta > 0 {
-                return "Ai crescut greutatea de lucru pentru \(insight.name) cu \(delta) kg în \(days) zile. Forța estimată a urcat cu \(estimated) kg."
-            }
-            if loadDelta < 0 {
-                return "\(insight.name) a fost cu \(delta) kg sub reperul de acum \(days) zile. Contextul de deload, repetările și RIR-ul contează înainte de următoarea creștere."
-            }
-            return "\(insight.name) a rămas stabil timp de \(days) zile. Următoarea creștere se câștigă prin repetări curate și RIR controlat."
-        case .thai:
-            if loadDelta > 0 {
-                return "น้ำหนักฝึก \(insight.name) เพิ่มขึ้น \(delta) กก. ใน \(days) วัน ความแข็งแรงโดยประมาณเพิ่ม \(estimated) กก."
-            }
-            if loadDelta < 0 {
-                return "\(insight.name) ต่ำกว่าค่าอ้างอิงเมื่อ \(days) วันก่อน \(delta) กก. ควรดูช่วงลดโหลด จำนวนครั้ง และ RIR ก่อนเพิ่มครั้งถัดไป"
-            }
-            return "\(insight.name) คงที่ตลอด \(days) วัน เพิ่มระดับเมื่อทำซ้ำได้คมชัดและควบคุม RIR ได้"
-        /* English also serves the languages whose receipts are not written
-           yet: these sentences are interpolated, so they cannot come from a
-           table, and a half-translated sentence is worse than an English one. */
-        default:
-            if loadDelta > 0 {
-                return "You increased \(insight.name) by \(delta) kg across \(days) days. Estimated strength rose \(estimated) kg."
-            }
-            if loadDelta < 0 {
-                return "\(insight.name) was \(delta) kg below the \(days)-day reference. Deload context, reps and RIR matter before the next increase."
-            }
-            return "\(insight.name) held steady across \(days) days. The next increase is earned through clean reps and controlled RIR."
+        let name = language.text(insight.name)
+        let span = days == 1 ? language.text("1 day") : language.format("%d days", days)
+        let delta = abs(loadDelta).formatted(.number.precision(.fractionLength(0...1)).locale(language.language.locale))
+        if loadDelta > 0 {
+            return language.format("You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg.",
+                                   name, delta, span, abs(insight.estimated1RMDelta ?? 0))
         }
+        if loadDelta < 0 {
+            return language.format("%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase.",
+                                   name, delta, span)
+        }
+        return language.format("%@ held steady across %@. The next increase is earned through clean reps and controlled RIR.", name, span)
     }
 
+    @MainActor
     static func distinctInsightTexts(
         _ insights: [StrengthProgress.SessionInsight],
-        language: AppLanguage,
+        language: LanguageState,
         limit: Int = 3
     ) -> [String] {
         guard limit > 0 else { return [] }
@@ -335,19 +319,6 @@ enum WorkoutReceipt {
             }
         }
         return result
-    }
-
-    private static func firstBaseline(_ language: AppLanguage) -> String {
-        switch language {
-        case .romanian: "Primul reper curat a fost înregistrat. Acesta devine comparația pentru următoarea sesiune."
-        case .thai: "บันทึกค่าฐานครั้งแรกแล้ว ค่านี้จะใช้เทียบกับการฝึกครั้งถัดไป"
-        default: "First clean baseline recorded. This becomes the comparison point for your next session."
-        }
-    }
-
-    /// Whole kilograms read better than 2.5000000001.
-    private static func formatted(_ value: Double) -> String {
-        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
     }
 
     /// Grouped in the order the sets were actually performed.

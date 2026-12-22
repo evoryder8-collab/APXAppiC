@@ -578,7 +578,7 @@ test('external workout presentation uses the authored key and selected APEX loca
   })
   assert.deepEqual(present(activity, 'th', 'Europe/Zurich', translator('th')), {
     title: 'วิ่งกลางแจ้ง',
-    moment: '30 ส.ค. 2569 00:05',
+    moment: '30 ส.ค. 2026 00:05',
     duration: '20ชม. 34นาที',
     energy: '1,235 กิโลแคลอรี',
     distance: '1,234.5 กม.',

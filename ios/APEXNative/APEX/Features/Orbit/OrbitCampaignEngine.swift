@@ -226,9 +226,7 @@ enum OrbitCampaignEngine {
                     guard let runDate = dateForWeekday(weekStart, weekday: day), runDate < raceDate else { continue }
                     result.append(session(campaign: campaign, date: runDate, phase: phase, prescription: prescription("easy", 22, phase, campaign.family)))
                 }
-                if Calendar.current.isDate(raceDate, equalTo: weekStart, toGranularity: .weekOfYear) {
-                    result.append(session(campaign: campaign, date: raceDate, phase: phase, prescription: prescription("performance_test", 270, phase, campaign.family)))
-                }
+                result.append(session(campaign: campaign, date: raceDate, phase: phase, prescription: prescription("performance_test", 270, phase, campaign.family)))
                 continue
             }
 
@@ -263,6 +261,20 @@ enum OrbitCampaignEngine {
             }
         }
         return result.sorted { $0.date < $1.date }
+    }
+
+    /// A new plan replaces every planned session of the old one. Completed, missed and skipped sessions
+    /// are history: they stay, and the new plan adds nothing on their days.
+    static func replacePlan(
+        _ existing: [OrbitCampaignSession],
+        with generated: [OrbitCampaignSession]
+    ) -> (history: [OrbitCampaignSession], planned: [OrbitCampaignSession], removed: [OrbitCampaignSession]) {
+        let history = existing.filter { $0.status != "planned" }
+        let takenDays = Set(history.map(\.date))
+        let planned = generated.filter { takenDays.contains($0.date) == false }
+        let plannedIDs = Set(planned.map(\.id))
+        let removed = existing.filter { $0.status == "planned" && plannedIDs.contains($0.id) == false }
+        return (history, planned, removed)
     }
 
     static func adaptAfterMissed(
@@ -352,22 +364,23 @@ enum OrbitCampaignEngine {
             OrbitReadinessComponent(
                 id: "consistency", label: "Consistency",
                 state: completed.count >= 10 ? "strong" : completed.count >= 5 ? "on_track" : "developing",
-                reason: "\(completed.count) campaign sessions are recorded as completed."
+                reason: completed.count == 1 ? "1 campaign session is recorded as completed." : "\(completed.count) campaign sessions are recorded as completed."
             ),
             OrbitReadinessComponent(
                 id: "long_run", label: "Long-run progression",
                 state: longRuns.count >= 4 ? "on_track" : longRuns.count >= 2 ? "developing" : "needs_attention",
-                reason: "\(longRuns.count) recent long runs are available for comparison."
+                reason: longRuns.count == 1 ? "1 recent long run is available for comparison." : "\(longRuns.count) recent long runs are available for comparison."
             ),
             OrbitReadinessComponent(
                 id: "aerobic_control", label: "Aerobic control",
                 state: controlled.count >= max(3, Int(Double(recent.count) * 0.7)) ? "strong" : controlled.count >= 2 ? "moderate" : "developing",
-                reason: "\(controlled.count) recent runs were completed at controlled perceived effort."
+                reason: controlled.count == 1 ? "1 recent run was completed at controlled perceived effort." : "\(controlled.count) recent runs were completed at controlled perceived effort."
             ),
             OrbitReadinessComponent(
                 id: "fueling", label: "Fueling practice",
                 state: fueling.count >= 3 ? "on_track" : fueling.isEmpty ? "needs_attention" : "developing",
-                reason: fueling.isEmpty ? "No completed fueling rehearsal is recorded yet." : "\(fueling.count) long-run notes mention fueling practice."
+                reason: fueling.isEmpty ? "No completed fueling rehearsal is recorded yet."
+                    : fueling.count == 1 ? "1 long-run note mentions fueling practice." : "\(fueling.count) long-run notes mention fueling practice."
             ),
             OrbitReadinessComponent(
                 id: "strength", label: "Strength coordination",

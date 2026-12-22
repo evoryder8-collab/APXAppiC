@@ -22,12 +22,34 @@ export function polylineDistanceM(points: GeoPoint[]): number {
   return total
 }
 
+/* A stretch between two samples with a pause in it belongs to the pause: no distance, no time, no climb. */
+export function crossesPause(pauses: PauseInterval[], previous: TrackSample, current: TrackSample): boolean {
+  return pauses.some((pause) => pause.started_at < current.recorded_at && (pause.ended_at ?? Number.POSITIVE_INFINITY) > previous.recorded_at)
+}
+
+export function trackDistanceM(samples: TrackSample[], pauses: PauseInterval[]): number {
+  let total = 0
+  for (let index = 1; index < samples.length; index += 1) {
+    if (!crossesPause(pauses, samples[index - 1], samples[index])) total += geographicDistanceM(samples[index - 1], samples[index])
+  }
+  return total
+}
+
+export function trackDurationS(samples: TrackSample[], pauses: PauseInterval[]): number {
+  if (samples.length < 2) return 0
+  let total = samples.at(-1)!.recorded_at - samples[0].recorded_at
+  for (let index = 1; index < samples.length; index += 1) {
+    if (crossesPause(pauses, samples[index - 1], samples[index])) total -= samples[index].recorded_at - samples[index - 1].recorded_at
+  }
+  return total / 1000
+}
+
 export interface FilteredTrack {
   accepted: TrackSample[]
   rejected: TrackSample[]
 }
 
-export function filterGpsSamples(samples: TrackSample[]): FilteredTrack {
+export function filterGpsSamples(samples: TrackSample[], pauses: PauseInterval[] = []): FilteredTrack {
   const accepted: TrackSample[] = []
   const rejected: TrackSample[] = []
   for (const sample of [...samples].sort((a, b) => a.recorded_at - b.recorded_at)) {
@@ -45,6 +67,10 @@ export function filterGpsSamples(samples: TrackSample[]): FilteredTrack {
       rejected.push(sample)
       continue
     }
+    if (crossesPause(pauses, previous, sample)) {
+      accepted.push(sample)
+      continue
+    }
     const distanceM = geographicDistanceM(previous, sample)
     const speedMps = distanceM / elapsedS
     const impossibleJump = distanceM > GPS_CONFIG.jumpDistanceM && elapsedS < GPS_CONFIG.jumpWindowS
@@ -57,20 +83,20 @@ export function filterGpsSamples(samples: TrackSample[]): FilteredTrack {
   return { accepted, rejected }
 }
 
-export function pauseDurationS(pauses: PauseInterval[], through: number): number {
+export function pauseDurationS(pauses: PauseInterval[], through: number, from = Number.NEGATIVE_INFINITY): number {
   return pauses.reduce((total, pause) => {
-    const end = pause.ended_at ?? through
-    return total + Math.max(0, end - pause.started_at) / 1000
+    const end = Math.min(pause.ended_at ?? through, through)
+    return total + Math.max(0, end - Math.max(pause.started_at, from)) / 1000
   }, 0)
 }
 
-export function movingTimeS(samples: TrackSample[]): number {
+export function movingTimeS(samples: TrackSample[], pauses: PauseInterval[] = []): number {
   let moving = 0
   for (let index = 1; index < samples.length; index += 1) {
     const previous = samples[index - 1]
     const current = samples[index]
     const elapsedS = (current.recorded_at - previous.recorded_at) / 1000
-    if (elapsedS <= 0 || elapsedS > GPS_CONFIG.maximumMovingGapS) continue
+    if (elapsedS <= 0 || elapsedS > GPS_CONFIG.maximumMovingGapS || crossesPause(pauses, previous, current)) continue
     const speed = geographicDistanceM(previous, current) / elapsedS
     if (speed >= GPS_CONFIG.movingSpeedMps && speed <= GPS_CONFIG.impossibleSpeedMps) moving += elapsedS
   }
@@ -88,21 +114,27 @@ export function smoothElevations(samples: TrackSample[], radius = 2): Array<numb
   })
 }
 
-export function elevationGainM(samples: TrackSample[]): number | null {
-  const elevations = smoothElevations(samples)
-  if (elevations.filter((value) => value != null).length < 3) return null
+export function elevationGainM(samples: TrackSample[], pauses: PauseInterval[] = []): number | null {
+  const legs: TrackSample[][] = []
+  samples.forEach((sample, index) => {
+    if (index === 0 || crossesPause(pauses, samples[index - 1], sample)) legs.push([])
+    legs.at(-1)!.push(sample)
+  })
+  const elevations = legs.map((leg) => smoothElevations(leg).filter((value): value is number => value != null))
+  if (elevations.flat().length < 3) return null
   let gain = 0
   let anchor: number | null = null
-  for (const elevation of elevations) {
-    if (elevation == null) continue
-    if (anchor == null) {
+  let latest = 0
+  for (const leg of elevations) {
+    leg.forEach((elevation, index) => {
+      if (anchor == null) anchor = elevation
+      else if (index === 0) anchor += elevation - latest
+      latest = elevation
+      const delta = elevation - anchor
+      if (Math.abs(delta) < GPS_CONFIG.elevationNoiseM) return
+      if (delta > 0) gain += delta
       anchor = elevation
-      continue
-    }
-    const delta = elevation - anchor
-    if (Math.abs(delta) < GPS_CONFIG.elevationNoiseM) continue
-    if (delta > 0) gain += delta
-    anchor = elevation
+    })
   }
   return Math.round(gain)
 }
@@ -116,7 +148,7 @@ function interpolateNumber(a: number, b: number, ratio: number): number {
   return a + (b - a) * ratio
 }
 
-export function generateKilometreSplits(samples: TrackSample[]): RunSplit[] {
+export function generateKilometreSplits(samples: TrackSample[], pauses: PauseInterval[] = []): RunSplit[] {
   if (samples.length < 2) return []
   const splits: RunSplit[] = []
   let cumulativeM = 0
@@ -128,6 +160,13 @@ export function generateKilometreSplits(samples: TrackSample[]): RunSplit[] {
   for (let index = 1; index < samples.length; index += 1) {
     const previous = samples[index - 1]
     const current = samples[index]
+    if (crossesPause(pauses, previous, current)) {
+      splitStartTime += current.recorded_at - previous.recorded_at
+      splitStartElevation = splitStartElevation != null && previous.elevation_m != null && current.elevation_m != null
+        ? splitStartElevation + current.elevation_m - previous.elevation_m
+        : null
+      continue
+    }
     const segmentM = geographicDistanceM(previous, current)
     if (segmentM <= 0) continue
     if (current.heart_rate_bpm != null) splitHeartRates.push(current.heart_rate_bpm)
@@ -179,17 +218,17 @@ export function calculateRunMetrics(
   pauses: PauseInterval[],
   weightKg?: number | null,
 ): RunMetrics {
-  const { accepted, rejected } = filterGpsSamples(rawSamples)
+  const { accepted, rejected } = filterGpsSamples(rawSamples, pauses)
   const first = accepted[0]
   const last = accepted.at(-1)
-  const distanceM = Math.round(polylineDistanceM(accepted))
+  const distanceM = Math.round(trackDistanceM(accepted, pauses))
   const elapsedS = first && last
-    ? Math.max(0, Math.round((last.recorded_at - first.recorded_at) / 1000 - pauseDurationS(pauses, last.recorded_at)))
+    ? Math.max(0, Math.round((last.recorded_at - first.recorded_at) / 1000 - pauseDurationS(pauses, last.recorded_at, first.recorded_at)))
     : 0
-  const movingS = Math.round(movingTimeS(accepted))
+  const movingS = Math.round(movingTimeS(accepted, pauses))
   const denominatorS = movingS > 0 ? movingS : elapsedS
   const avgPace = distanceM >= 100 && denominatorS > 0 ? Math.round(denominatorS / (distanceM / 1000)) : null
-  const splits = generateKilometreSplits(accepted)
+  const splits = generateKilometreSplits(accepted, pauses)
   const fullSplitPaces = splits.filter((split) => split.distance_m >= 900).map((split) => split.pace_sec_km)
   const bestPace = fullSplitPaces.length > 0 ? Math.min(...fullSplitPaces) : avgPace
   const averageAccuracy = average(accepted.map((sample) => sample.accuracy_m))
@@ -204,7 +243,7 @@ export function calculateRunMetrics(
     moving_s: movingS,
     avg_pace_sec_km: avgPace,
     best_pace_sec_km: bestPace,
-    elevation_gain_m: elevationGainM(accepted),
+    elevation_gain_m: elevationGainM(accepted, pauses),
     heart_rate_avg: average(accepted.map((sample) => sample.heart_rate_bpm)) == null
       ? null
       : Math.round(average(accepted.map((sample) => sample.heart_rate_bpm))!),
@@ -215,6 +254,7 @@ export function calculateRunMetrics(
     splits,
     rejected_samples: rejected.length,
     gps_confidence: gpsConfidence,
+    pauses_excluded: true,
   }
 }
 
@@ -317,11 +357,12 @@ export function trimRoutePrivacy<T extends GeoPoint>(points: T[], trimM: number)
   return startIndex < endIndex ? points.slice(startIndex, endIndex + 1) : []
 }
 
-export function pointAtDistance(points: TrackSample[], targetM: number): TrackSample | null {
+export function pointAtDistance(points: TrackSample[], targetM: number, pauses: PauseInterval[] = []): TrackSample | null {
   if (points.length === 0) return null
   if (targetM <= 0) return points[0]
   let cumulative = 0
   for (let index = 1; index < points.length; index += 1) {
+    if (crossesPause(pauses, points[index - 1], points[index])) continue
     cumulative += geographicDistanceM(points[index - 1], points[index])
     if (cumulative >= targetM) return points[index]
   }

@@ -6,7 +6,8 @@ struct MarathonCampaignView: View {
     @State private var language = LanguageState.shared
 
     private var campaign: OrbitCampaign? {
-        session.data.orbitCampaigns.sorted { $0.createdAt > $1.createdAt }.first
+        // A plan that a newer one replaced is closed, and does not come back when the newer one is cancelled.
+        session.data.orbitCampaigns.filter { $0.status != "completed" }.max { $0.createdAt < $1.createdAt }
     }
 
     var body: some View {
@@ -30,7 +31,7 @@ struct MarathonCampaignView: View {
         .navigationTitle(language.text("Marathon Campaign"))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
-            "Mark this session missed?",
+            language.text("Mark this session missed?"),
             isPresented: Binding(
                 get: { missedCandidate != nil },
                 set: { if $0 == false { missedCandidate = nil } }
@@ -135,7 +136,7 @@ struct MarathonCampaignView: View {
                         .padding(13)
                         .background(APEXColor.amber.opacity(0.11), in: RoundedRectangle(cornerRadius: 17))
                 }
-                NavigationLink("Review induction") { MarathonInductionView() }
+                NavigationLink(language.text("Review induction")) { MarathonInductionView() }
                     .buttonStyle(.bordered)
             }
         }
@@ -159,11 +160,9 @@ struct MarathonCampaignView: View {
                     .foregroundStyle(campaign.outcome == "foundation" ? APEXColor.violet : APEXColor.cyan)
                 Text(campaign.raceName)
                     .font(APEXFont.display(34))
-                Text(language.format(
-                    "%d days remaining · %@",
-                    max(0, daysUntil(campaign.raceDate)),
-                    language.text(OrbitCampaignEngine.campaignFamilyLabel(campaign.family))
-                ))
+                let days = max(0, daysUntil(campaign.raceDate))
+                let family = language.text(OrbitCampaignEngine.campaignFamilyLabel(campaign.family))
+                Text(days == 1 ? language.format("1 day remaining · %@", family) : language.format("%d days remaining · %@", days, family))
                     .font(APEXFont.body(12, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
             }
@@ -218,7 +217,7 @@ struct MarathonCampaignView: View {
 
             CampaignWeekView(sessions: sessions)
 
-            DisclosureGroup("View remaining campaign") {
+            DisclosureGroup(language.text("View remaining campaign")) {
                 VStack(spacing: 7) {
                     ForEach(sessions.filter { $0.date >= Date().apexDateKey }.prefix(80)) { item in
                         HStack {
@@ -254,7 +253,7 @@ struct MarathonCampaignView: View {
                     Text(language.text("Predominantly controlled running, progressive exposure, purposeful quality, long-run development, recovery, strength coordination, fueling rehearsal and tapering. The rules are versioned and their limitations remain visible."))
                         .font(APEXFont.body(11, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
-                    NavigationLink("Open Science Ledger") { OrbitScienceView() }
+                    NavigationLink(language.text("Open Science Ledger")) { OrbitScienceView() }
                         .buttonStyle(.bordered)
                 }
             }
@@ -286,7 +285,7 @@ struct MarathonCampaignView: View {
                 detail("PURPOSE", item.adapted["purpose"]?.stringValue ?? "")
                 detail("ROUTE", item.adapted["route_characteristics"]?.stringValue ?? "")
 
-                DisclosureGroup("Why?") {
+                DisclosureGroup(language.text("Why?")) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(language.text(item.adapted["why"]?.stringValue ?? ""))
                         detail("WARM-UP", item.adapted["warmup"]?.stringValue ?? "")
@@ -400,7 +399,7 @@ struct MarathonCampaignView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 
@@ -421,7 +420,7 @@ struct MarathonCampaignView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 

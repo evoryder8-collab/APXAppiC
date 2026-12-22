@@ -469,8 +469,11 @@ final class ExerciseLoggingTests: XCTestCase {
     }
 
     func testSharedSaveBoundaryRequiresCompleteFactsForEveryKind() {
-        XCTAssertFalse(ExerciseLogging.isValid(input(
+        XCTAssertTrue(ExerciseLogging.isValid(input(
             name: "Stationary Bike", durationSeconds: 600
+        )))
+        XCTAssertFalse(ExerciseLogging.isValid(input(
+            name: "Stationary Bike", distanceMeters: 3_000
         )))
         XCTAssertTrue(ExerciseLogging.isValid(input(
             name: "Stationary Bike", durationSeconds: 600, distanceMeters: 3_000
@@ -559,6 +562,27 @@ final class ExerciseLoggingTests: XCTestCase {
         XCTAssertEqual(input.movementID, "farmers_carry")
     }
 
+    /// 22,5 typed in German came back as 22.5 the next time the set was opened.
+    @MainActor
+    func testANumberComesBackWithTheDecimalSignOfTheLanguage() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        state.language = .german
+        let shown = state.decimal(NumericFactDraft.display(22.5))
+        XCTAssertEqual(shown, "22,5")
+        XCTAssertEqual(NumericFactDraft.resolve(shown, integer: false, allowsNegative: false), .value(22.5))
+        XCTAssertEqual(ExerciseLogging.localized("22.5 kg", language: state), "22,5 kg")
+        state.language = .thai
+        XCTAssertEqual(state.decimal(NumericFactDraft.display(22.5)), "22.5")
+    }
+
+    func testAnUnknownTimedMovementIsAHoldInTheCounterAndOnTheSkipButton() {
+        XCTAssertEqual(MovementTiming.setNoun(of: "Couch balance I made up", repUnit: "seconds"), "hold")
+        XCTAssertEqual(MovementTiming.setNoun(of: "Something with reps", repUnit: "reps"), "set")
+        XCTAssertEqual(MovementTiming.setNoun(of: "Plank", repUnit: "reps"), "hold")
+    }
+
     func testNumericFactDraftSeparatesCommittedValuesFromIncompleteTyping() {
         XCTAssertEqual(NumericFactDraft.resolve("12", integer: true, allowsNegative: false), .value(12))
         XCTAssertEqual(NumericFactDraft.resolve("12,5", integer: false, allowsNegative: false), .value(12.5))
@@ -569,6 +593,99 @@ final class ExerciseLoggingTests: XCTestCase {
         XCTAssertEqual(NumericFactDraft.display(-1.125), "-1.125")
         XCTAssertEqual(NumericFactDraft.resolve("1e20", integer: true, allowsNegative: false), .incomplete)
         XCTAssertEqual(NumericFactDraft.resolve("inf", integer: false, allowsNegative: false), .incomplete)
+    }
+
+    // MARK: - Timed work
+
+    /// Every timed exercise the plan builder can hand out, performed to the end of its timer, needs nothing typed.
+    func testEveryTimedExerciseOfEveryGeneratedPlanSavesOnItsTimeAlone() {
+        let gear = TrainingInduction.equipmentCatalog.map(\.id)
+        var setups: [TrainingInduction.Input] = []
+        func setup(_ change: (inout TrainingInduction.Input) -> Void) {
+            var input = TrainingInduction.Input(startDate: "2026-07-15")
+            input.sessionsPerWeek = 7
+            change(&input)
+            setups.append(input)
+        }
+        setup { $0.recentOperation = true }
+        for venue in ["home", "gym", "outdoors"] {
+            for sessions in 2...7 { setup { $0.venue = venue; $0.sessionsPerWeek = sessions } }
+        }
+        for goal in TrainingInduction.canonicalTrainingGoals { setup { $0.goal = goal } }
+        for equipment in [gear] + gear.map({ [$0] }) {
+            for sessions in [3, 7] { setup { $0.equipment = equipment; $0.sessionsPerWeek = sessions } }
+        }
+        var timed = Set<String>(), unsaved = Set<String>()
+        for input in setups {
+            for var exercise in TrainingInduction.generate(userID: UUID(), input: input).exercises {
+                guard let seconds = PlayerTimeline.timedSeconds(exercise), timed.insert(exercise.name).inserted else { continue }
+                // A plan made before movement IDs were saved carries only the name.
+                for movementID in [exercise.movementID, nil] {
+                    exercise.movementID = movementID
+                    let set = GuidedWorkout.setInput(
+                        for: exercise, setNumber: 1, measuredWork: seconds, signedLoadKG: 0, skipped: false)
+                    if !ExerciseLogging.isResolved(set) { unsaved.insert(exercise.name) }
+                }
+            }
+        }
+        XCTAssertTrue(timed.isSuperset(of: [
+            "March in Place", "Weighted Vest March", "Loaded Backpack Carry", "Walking", "Easy Walk",
+        ]), "\(timed)")
+        XCTAssertEqual(unsaved, [], "holds, carries, walks and mobility: none of them asks for reps")
+    }
+
+    func testATimedNameTheCatalogueDoesNotKnowLogsItsTimeAndAKnownRepMovementStillAsksForReps() {
+        func fields(_ name: String, _ unit: String?) -> [ExerciseLoggingField] {
+            ExerciseLogging.descriptor(movementNamed: name, repUnit: unit).fields
+        }
+        for unit in ["seconds", "minutes"] {
+            XCTAssertEqual(fields("March in Place Unlisted", unit), [.duration, .signedLoad])
+        }
+        for unit in ["reps", "max", "check", nil] {
+            XCTAssertEqual(fields("March in Place Unlisted", unit), [.reps, .signedLoad, .rir])
+        }
+        XCTAssertEqual(fields("Push-Up", "seconds"), [.reps, .signedLoad, .rir])
+        XCTAssertEqual(fields("Focus T25 · Cardio", "minutes"), [.reps, .signedLoad, .rir])
+    }
+
+    func testATimedSetTheCatalogueDoesNotKnowIsShownAndCorrectedByItsTime() {
+        let saved = log(exerciseName: "March in Place Unlisted", weightKG: 10, rir: nil, durationSeconds: 40)
+        XCTAssertEqual(ExerciseLogging.factSummary(saved), ["10 kg", "40 sec"])
+        var edit = WorkoutReceipt.editInput(saved)
+        edit.durationSeconds = 45
+        XCTAssertEqual(WorkoutReceipt.correctedLog(saved, with: edit).durationSeconds, 45)
+
+        // The time was emptied to type a new one: the plan's unit keeps the field.
+        let emptied = log(exerciseName: "March in Place Unlisted", rir: nil)
+        XCTAssertEqual(ExerciseLogging.descriptor(for: emptied, plannedUnit: "seconds").fields, [.duration, .signedLoad])
+        var retyped = WorkoutReceipt.editInput(emptied, plannedUnit: "seconds")
+        retyped.durationSeconds = 50
+        XCTAssertEqual(WorkoutReceipt.correctedLog(emptied, with: retyped).durationSeconds, 50)
+
+        // A count saved before the time was asked for stays a count.
+        let counted = log(exerciseName: "March in Place Unlisted", reps: 38, rir: nil)
+        XCTAssertEqual(ExerciseLogging.factSummary(counted), ["38 reps"])
+        XCTAssertEqual(ExerciseLogging.descriptor(for: counted, plannedUnit: "seconds").fields, [.reps, .signedLoad, .rir])
+        var draft = input(name: "March in Place Unlisted", reps: 38)
+        draft.repUnit = "seconds"
+        XCTAssertEqual(draft.normalizedForPersistence().reps, 38)
+        XCTAssertTrue(ExerciseLogging.isResolved(draft))
+    }
+
+    func testAWalkWithoutADistanceIsSavedAndShownAndEarnsNoCardioCredit() {
+        let owner = UUID(), workout = UUID()
+        let walk = log(userID: owner, sessionID: workout, exerciseName: "Walking", movementID: "walk", rir: nil, durationSeconds: 900)
+        var measured = walk
+        measured.distanceMeters = 1_200
+        XCTAssertEqual(ExerciseLogging.factSummary(walk), ["900 sec"])
+        XCTAssertNil(TrainingProfile90.activityType(walk, units: [:]))
+        XCTAssertEqual(TrainingProfile90.activityType(measured, units: [:])?.mode, .cardio)
+        let sessions = [session(id: workout, userID: owner, date: "2026-08-23")]
+        func history(_ row: WorkoutLog) -> [String] {
+            StrengthProgress.exerciseHistory(ownerID: owner, sessions: sessions, logs: [row]).map(\.name)
+        }
+        XCTAssertEqual(history(walk), [])
+        XCTAssertEqual(history(measured), ["Walking"])
     }
 
     private func log(

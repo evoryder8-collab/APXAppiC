@@ -5,6 +5,7 @@ import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
 import {
   derivePaceSecondsPerKilometre,
   descriptorForExercise,
+  descriptorForWorkoutLog,
   isValidExerciseFacts,
   normalizeExerciseFacts,
   workoutLogFactSummary,
@@ -16,6 +17,10 @@ import { EMPTY_DATA, type WorkoutLog, type WorkoutSession } from '../src/lib/typ
 import { workoutReceiptSummary } from '../src/lib/strengthProgress.ts'
 import { workoutInsights } from '../src/lib/workoutInsights.ts'
 import { seedProfile } from '../src/data/seed.ts'
+import { EQUIPMENT_CATALOG, generateTrainingPlan, type TrainingInductionInput } from '../src/lib/trainingInduction.ts'
+import { performedWorkoutTypes } from '../src/lib/performedWorkoutAttribution.ts'
+import { observationMode } from '../src/lib/trainingModes.ts'
+import { performedWorkoutObservations } from '../src/lib/strengthProgress.ts'
 
 function log(facts: Partial<WorkoutLog>): WorkoutLog {
   return {
@@ -84,7 +89,8 @@ test('the shared save boundary requires a complete fact set for each kind', () =
   const interval = descriptorForExercise({ name: 'Burpee' })
   const flow = descriptorForExercise({ name: 'Sun Salutation A' })
 
-  assert.equal(isValidExerciseFacts({ weight: null, reps: null, rir: null, durationSeconds: 600 }, cardio), false)
+  assert.equal(isValidExerciseFacts({ weight: null, reps: null, rir: null, durationSeconds: 600 }, cardio), true)
+  assert.equal(isValidExerciseFacts({ weight: null, reps: null, rir: null, distanceMeters: 3_000 }, cardio), false)
   assert.equal(isValidExerciseFacts({ weight: null, reps: null, rir: null, durationSeconds: 600, distanceMeters: 3_000 }, cardio), true)
   assert.equal(isValidExerciseFacts({ weight: 24, reps: null, rir: null, distanceMeters: 20 }, carry), true)
   assert.equal(isValidExerciseFacts({ weight: 24, reps: null, rir: null, durationSeconds: 30 }, carry), true)
@@ -100,7 +106,7 @@ test('the shared save boundary requires a complete fact set for each kind', () =
     exercises: [{
       exerciseId: null, movementId: 'cycle_stationary', name: 'Stationary Bike',
       plannedSets: 1, skipped: false, override: false,
-      sets: [{ weight: null, reps: null, rir: null, durationSeconds: 600 }],
+      sets: [{ weight: null, reps: null, rir: null, distanceMeters: 3_000 }],
     }],
   }), /Incomplete cardio facts/)
 })
@@ -545,4 +551,91 @@ test('Pages refuses to publish the client before the measured-fact schema exists
     'movement_id', 'duration_seconds', 'distance_meters', 'contacts',
     'rounds', 'work_seconds', 'recovery_seconds',
   ]) assert.match(workflow, new RegExp(column))
+})
+
+test('every timed exercise of every generated plan saves on its time alone', () => {
+  const gear = EQUIPMENT_CATALOG.map(({ id }) => id)
+  const setups: Partial<TrainingInductionInput>[] = [
+    { recent_operation: true },
+    ...(['home', 'gym', 'outdoors'] as const).flatMap((venue) => ([2, 3, 4, 5, 6, 7] as const)
+      .map((sessions_per_week) => ({ venue, sessions_per_week }))),
+    ...(['rebuild', 'muscle', 'fat_loss', 'strength', 'endurance'] as const).map((goal) => ({ goal })),
+    ...[gear, ...gear.map((id) => [id])].flatMap((equipment) => ([3, 7] as const)
+      .map((sessions_per_week) => ({ equipment, sessions_per_week }))),
+  ]
+  const timed = new Set<string>()
+  const unsaved = new Set<string>()
+  for (const setup of setups) {
+    const plan = generateTrainingPlan('user', {
+      start_date: '2026-07-15', inactivity: 'one_to_three_months', venue: 'home', equipment: [], pain_areas: [],
+      recent_operation: false, chronic_lower_back_pain: false, sessions_per_week: 7, plan_weeks: 12, goal: 'muscle', ...setup,
+    })
+    for (const { name, movement_id, rep_unit } of plan.exercises) {
+      if ((rep_unit !== 'seconds' && rep_unit !== 'minutes') || timed.has(name)) continue
+      timed.add(name)
+      // A plan made before movement ids were saved carries only the name.
+      for (const id of [movement_id, null]) {
+        const measured = { weight: null, reps: null, rir: null, durationSeconds: 40 }
+        if (!isValidExerciseFacts(measured, descriptorForExercise({ name, movement_id: id, rep_unit }))) unsaved.add(name)
+      }
+    }
+  }
+  for (const name of ['March in Place', 'Weighted Vest March', 'Loaded Backpack Carry', 'Walking', 'Easy Walk']) assert.ok(timed.has(name), name)
+  assert.deepEqual([...unsaved], [], 'holds, carries, walks and mobility: none of them asks for reps')
+})
+
+test('a timed name the catalogue does not know logs its time, a known rep movement still asks for reps', () => {
+  for (const rep_unit of ['seconds', 'minutes']) {
+    assert.deepEqual(descriptorForExercise({ name: 'March in Place Unlisted', rep_unit }).fields, ['duration', 'signedLoad'])
+  }
+  for (const rep_unit of ['reps', 'max', 'check', undefined]) {
+    assert.deepEqual(descriptorForExercise({ name: 'March in Place Unlisted', rep_unit }).fields, ['reps', 'signedLoad', 'rir'])
+  }
+  assert.deepEqual(descriptorForExercise({ name: 'Push-Up', rep_unit: 'seconds' }).fields, ['reps', 'signedLoad', 'rir'])
+  assert.deepEqual(descriptorForExercise({ name: 'Focus T25 · Cardio', rep_unit: 'minutes' }).fields, ['reps', 'signedLoad', 'rir'])
+})
+
+test('a timed set the catalogue does not know is saved, shown and compared by its time', () => {
+  const draft = {
+    sessionId: 'march', userId: 'user', date: '2026-08-23', programDayId: 'day',
+    isLite: false, isDeload: false, isEventRecovery: false, qualityScore: 1,
+    startedAt: '2026-08-23T08:00:00Z', completedAt: '2026-08-23T08:10:00Z',
+    exercises: [{
+      exerciseId: 'march', movementId: null, name: 'March in Place Unlisted', repUnit: 'seconds' as const,
+      plannedSets: 1, skipped: false, override: false,
+      sets: [{ weight: 10, reps: null, rir: null, durationSeconds: 40 }],
+    }],
+  }
+  const [saved] = buildSessionRecords(draft).logs
+  assert.deepEqual([saved.duration_seconds, saved.weight_kg, saved.reps], [40, 10, null])
+  assert.deepEqual(workoutLogFactSummary(saved), ['10 kg', '40 sec'])
+  // A draft kept from before the update may hold a count: it saves as that count.
+  const [counted] = buildSessionRecords({
+    ...draft, exercises: [{ ...draft.exercises[0], sets: [{ weight: null, reps: 38, rir: null }] }],
+  }).logs
+  assert.deepEqual([counted.reps, counted.duration_seconds], [38, null])
+  // A count saved before the time was asked for stays a count.
+  assert.deepEqual(workoutLogFactSummary({ ...saved, weight_kg: null, duration_seconds: null, reps: 38 }), ['38 reps'])
+  assert.deepEqual(descriptorForWorkoutLog({ ...saved, reps: 38, duration_seconds: null }, 'seconds').fields, ['reps', 'signedLoad', 'rir'])
+  // The plan's unit keeps the time field while the time is being retyped.
+  assert.deepEqual(descriptorForWorkoutLog({ ...saved, duration_seconds: null }, 'seconds').fields, ['duration', 'signedLoad'])
+})
+
+test('a walk without a distance is saved and shown and earns no cardio credit', () => {
+  const walk = log({ exercise_name: 'Walking', movement_id: 'walk', duration_seconds: 900, rir: null })
+  const descriptor = descriptorForExercise({ name: 'Walking', movement_id: walk.movement_id })
+  assert.equal(descriptor.kind, 'cardio')
+  assert.deepEqual(workoutLogFactSummary(walk), ['900 sec'])
+  const credit = (row: WorkoutLog) => performedWorkoutTypes(row)
+  assert.deepEqual([credit(walk), credit({ ...walk, distance_meters: 1_200 })], [[], ['cardio']])
+  const observed = (row: WorkoutLog) => [...performedWorkoutObservations({
+    ...EMPTY_DATA,
+    profile: { user_id: 'user' },
+    workout_sessions: [{
+      id: 'session', user_id: 'user', date: '2026-08-23', program_day_id: null, is_lite: false, is_deload: false,
+      is_event_recovery: false, completed: true, quality_score: 1, started_at: null, completed_at: null, notes: '',
+    }],
+    workout_logs: [row],
+  })].map((row) => observationMode(row)?.mode)
+  assert.deepEqual([observed(walk), observed({ ...walk, distance_meters: 1_200 })], [[], ['Cardio']])
 })

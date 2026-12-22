@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { addDays, format, isSameMonth, startOfMonth, startOfWeek } from 'date-fns'
+import { addDays, differenceInCalendarDays, format, isSameMonth, parseISO, startOfMonth, startOfWeek } from 'date-fns'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
+import { todayIso } from '../../lib/plan.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { adaptAfterMissedSession, campaignFamilyLabel, campaignPhaseLabel, preserveUserOverride, readinessComponents } from '../domain/campaign.ts'
 import { PHASE_ORDER } from '../domain/config.ts'
@@ -15,7 +16,7 @@ import { useOrbitText } from '../ui/i18n.ts'
 const DAY_MS = 86_400_000
 
 function daysUntil(date: string): number {
-  return Math.ceil((new Date(`${date}T12:00:00`).getTime() - new Date(new Date().toISOString().slice(0, 10) + 'T12:00:00').getTime()) / DAY_MS)
+  return differenceInCalendarDays(parseISO(date), new Date())
 }
 
 function stateTone(state: string): 'ice' | 'amber' | 'emerald' | 'violet' {
@@ -64,9 +65,10 @@ export function MarathonCampaignPage() {
   const orbit = useOrbitStore()
   const [cancelConfirm, setCancelConfirm] = useState(false)
   const [cancelBusy, setCancelBusy] = useState(false)
-  const campaign = [...orbit.state.campaigns].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
+  // A plan that a newer one replaced is closed, and does not come back when the newer one is cancelled.
+  const campaign = orbit.state.campaigns.filter((item) => item.status !== 'completed').sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
   const sessions = useMemo(() => campaign ? orbit.state.sessions.filter((session) => session.campaign_id === campaign.id).sort((a, b) => a.date.localeCompare(b.date)) : [], [campaign, orbit.state.sessions])
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayIso()
   const todaySession = sessions.find((session) => session.date === today && session.status === 'planned')
   const nextSession = todaySession ?? sessions.find((session) => session.date >= today && session.status === 'planned') ?? null
   const currentPhase = nextSession?.phase ?? campaign?.phase ?? 'foundation'

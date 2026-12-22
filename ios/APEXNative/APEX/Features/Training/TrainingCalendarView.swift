@@ -47,7 +47,7 @@ struct TrainingCalendarView: View {
     let accent: Color
     var onSelectDay: (String) -> Void
 
-    @State private var month: Date = Date()
+    @State private var month = APEXDateMath.date(from: Date().apexDateKey) ?? Date()
 
     private static let weekdayCodes = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 
@@ -91,13 +91,6 @@ struct TrainingCalendarView: View {
         }
     }
 
-    private var monthTitle: String {
-        let formatter = DateFormatter()
-        formatter.locale = language.language.locale
-        formatter.dateFormat = "LLLL yyyy"
-        return formatter.string(from: month)
-    }
-
     private func typeLegend(for days: [TrainingCalendarDay]) -> [DayTypeMeta] {
         var seen: [String: DayTypeMeta] = [:]
         for type in days.compactMap(\.dayType) {
@@ -118,21 +111,25 @@ struct TrainingCalendarView: View {
                 Button {
                     shiftMonth(-1)
                 } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold))
+                    monthArrow("chevron.left", edge: .leading)
                 }
                 .buttonStyle(.plain)
+                .padding(.vertical, -14)
+                .accessibilityLabel(language.text("Previous month"))
                 .accessibilityIdentifier("calendar-previous-month")
                 Spacer()
-                Text(monthTitle.uppercased(with: language.language.locale))
+                Text(TrainingCalendarDay.monthTitle(month, locale: language.language.locale).uppercased(with: language.language.locale))
                     .font(APEXFont.mono(11, weight: .bold))
                     .tracking(1.6)
                 Spacer()
                 Button {
                     shiftMonth(1)
                 } label: {
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold))
+                    monthArrow("chevron.right", edge: .trailing)
                 }
                 .buttonStyle(.plain)
+                .padding(.vertical, -14)
+                .accessibilityLabel(language.text("Next month"))
                 .accessibilityIdentifier("calendar-next-month")
             }
             .foregroundStyle(APEXColor.secondaryInk)
@@ -160,6 +157,14 @@ struct TrainingCalendarView: View {
         }
         .accessibilityIdentifier("training-calendar")
         .onAppear { month = APEXDateMath.date(from: session.browsingDate.apexDateKey) ?? month }
+    }
+
+    /// 44 points to touch. The negative padding on the button keeps the row as low as the arrow itself.
+    private func monthArrow(_ symbol: String, edge: Alignment) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 13, weight: .bold))
+            .frame(width: 44, height: 44, alignment: edge)
+            .contentShape(.rect)
     }
 
     private func shiftMonth(_ delta: Int) {
@@ -198,8 +203,14 @@ struct TrainingCalendarView: View {
 
                 VStack(spacing: 0) {
                     HStack(alignment: .top, spacing: 2) {
+                        // Seven columns hold no larger digits: past this size the days read "…".
                         Text(dayNumber(key))
-                            .font(APEXFont.mono(10, weight: .bold))
+                            .font(.system(
+                                size: min(UIFontMetrics(forTextStyle: .caption1).scaledValue(for: 10), 16),
+                                weight: .bold,
+                                design: .monospaced
+                            ))
+                            .fixedSize()
                         Spacer(minLength: 0)
                         if inMonth {
                             Image(systemName: day.state.symbolName)
@@ -218,10 +229,15 @@ struct TrainingCalendarView: View {
                     }
                     Spacer(minLength: 0)
                     if inMonth {
-                        Text(day.state.shortLabel)
-                            .font(APEXFont.mono(7, weight: .bold))
-                            .tracking(0.8)
-                            .foregroundStyle(style.code)
+                        // The icon and the legend carry the state where large text leaves no room for the word.
+                        ViewThatFits(in: .horizontal) {
+                            Text(language.shortText(day.state.shortLabel))
+                                .font(APEXFont.mono(7, weight: .bold))
+                                .tracking(0.8)
+                                .foregroundStyle(style.code)
+                                .fixedSize()
+                            Color.clear.frame(width: 0, height: 0)
+                        }
                     }
                 }
                 .foregroundStyle(style.ink)
@@ -245,15 +261,14 @@ struct TrainingCalendarView: View {
             if inMonth {
                 Button(isDeloadMarked(key) ? language.text("Clear deload") : language.text("Mark deload")) {
                     guard let operation = session.accountOperationLease() else { return }
-                    let date = APEXDateMath.date(from: key) ?? .now
                     Task {
                         do {
-                            try await session.toggleDeload(on: date, operation: operation)
+                            try await session.toggleDeload(on: key, operation: operation)
                         } catch is CancellationError {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 }
@@ -404,20 +419,11 @@ struct TrainingCalendarView: View {
         String(Int(key.split(separator: "-").last.map(String.init) ?? "0") ?? 0)
     }
 
-    private func accessibleDate(_ key: String) -> String {
-        guard let date = APEXDateMath.date(from: key) else { return key }
-        let formatter = DateFormatter()
-        formatter.locale = language.language.locale
-        formatter.dateStyle = .long
-        return formatter.string(from: date)
-    }
-
     private func accessibleLabel(for day: TrainingCalendarDay) -> String {
         var parts = [
-            accessibleDate(day.date),
+            TrainingCalendarDay.spokenDate(day.date, locale: language.language.locale),
             language.text(day.title),
-            language.text(day.accessibilityStatus),
-        ]
+        ] + day.statusLabels.map(language.text)
         if waterDates.contains(day.date) { parts.append(language.text("Water 2.5L+")) }
         if importedDates.contains(day.date) { parts.append(language.text("Imported activity")) }
         return parts.joined(separator: ", ")

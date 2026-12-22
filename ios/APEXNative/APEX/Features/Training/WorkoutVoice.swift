@@ -237,7 +237,8 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
         let utterance = AVSpeechUtterance(string: part.fallback)
         utterance.rate = 0.48
         utterance.volume = 0.82
-        utterance.voice = AVSpeechSynthesisVoice(language: LanguageState.shared.language.locale.identifier(.bcp47))
+        // A voice is found by language and region only, without the calendar part of the Thai locale.
+        utterance.voice = AVSpeechSynthesisVoice(language: LanguageState.shared.language.speechCode)
         speaking = ObjectIdentifier(utterance)
         speaker.speak(utterance)
     }

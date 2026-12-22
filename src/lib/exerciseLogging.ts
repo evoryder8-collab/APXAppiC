@@ -7,6 +7,7 @@ import {
 } from '../data/movements.ts'
 import { resolveMovement } from './liftingTempo.ts'
 import { dumbbellsPerRep, oneDumbbellBase } from '../data/exerciseCatalog.ts'
+import { isFocusT25Name } from './focusT25.ts'
 import type { Settings, WorkoutLog } from './types.ts'
 
 export type ExerciseLoggingKind =
@@ -126,10 +127,12 @@ function fieldsFor(kind: ExerciseLoggingKind, movement: Movement | null): Exerci
 /** Kit a name brings besides dumbbells, whose load is the whole load: a barbell shrug's is the bar's. */
 const OTHER_KIT = /\b(?:barbells?|bbs?|kettlebells?|kbs?|cables?|machines?|backpacks?|smith|bands?|banded)\b/i
 
-/** Resolve on every read. Neither the row nor the database stores a logging kind. */
+/** Resolve on every read. Neither the row nor the database stores a logging kind.
+ *  `rep_unit` is the plan's: a name the catalogue does not know, planned for a time, logs that time. */
 export function descriptorForExercise(exercise: {
   name: string
   movement_id?: string | null
+  rep_unit?: string | null
 }): ExerciseLoggingDescriptor {
   const saved = exercise.movement_id
   const id = saved && (MOVEMENT_BY_ID.has(saved) || CARDIO_BY_ID.has(saved))
@@ -142,7 +145,9 @@ export function descriptorForExercise(exercise: {
   if (resolvedCardio) {
     return { kind: 'cardio', fields: fieldsFor('cardio', null), supported: true, movementId: resolvedCardio.id, loadIsPerDumbbell: false }
   }
-  const kind = resolvedMovement ? kindForMovement(resolvedMovement) : 'strength'
+  // A Focus T25 session is confirmed, not measured, so its minutes are no hold.
+  const timed = (exercise.rep_unit === 'seconds' || exercise.rep_unit === 'minutes') && !isFocusT25Name(exercise.name)
+  const kind = resolvedMovement ? kindForMovement(resolvedMovement) : timed ? 'isometric' : 'strength'
   const loadIsPerDumbbell = resolvedMovement?.equipment.includes('dumbbells') === true && !OTHER_KIT.test(exercise.name)
   const loadTip = resolvedMovement && (loadIsPerDumbbell || (resolvedMovement.id === 'flying_lunge' && !OTHER_KIT.test(exercise.name)))
     ? (dumbbellsPerRep(resolvedMovement.id) === 2 && !oneDumbbellBase(exercise.name) ? 'pair' : 'single')
@@ -157,6 +162,18 @@ export function descriptorForExercise(exercise: {
     loadIsPerDumbbell,
     loadTip,
   }
+}
+
+/** The fields of a saved set. A row keeps no unit: one without a count was timed when it holds a time, or when its plan is. */
+export function descriptorForWorkoutLog(
+  log: Pick<WorkoutLog, 'exercise_name' | 'movement_id' | 'reps' | 'duration_seconds'>,
+  plannedUnit?: string | null,
+): ExerciseLoggingDescriptor {
+  return descriptorForExercise({
+    name: log.exercise_name,
+    movement_id: log.movement_id,
+    rep_unit: log.reps != null ? null : log.duration_seconds != null ? 'seconds' : plannedUnit,
+  })
 }
 
 const emptyFacts = (): Required<ExerciseLoggingFacts> => ({
@@ -234,7 +251,7 @@ export function isValidExerciseFacts(
         : value.reps != null
     case 'isometric': return value.durationSeconds != null
     case 'carry': return (value.durationSeconds != null) !== (value.distanceMeters != null)
-    case 'cardio': return value.durationSeconds != null && value.distanceMeters != null
+    case 'cardio': return value.durationSeconds != null
     case 'mobility': return true
     case 'interval': return value.rounds != null && value.workSeconds != null && value.recoverySeconds != null
     case 'circuit': return false
@@ -250,7 +267,7 @@ export function derivePaceSecondsPerKilometre(
 }
 
 export function workoutLogFactSummary(log: WorkoutLog): string[] {
-  const descriptor = descriptorForExercise({ name: log.exercise_name, movement_id: log.movement_id })
+  const descriptor = descriptorForWorkoutLog(log)
   if (log.skipped) return ['Not completed']
   const facts: string[] = []
   if (descriptor.fields.includes('reps') && log.reps != null) facts.push(`${log.reps} reps`)

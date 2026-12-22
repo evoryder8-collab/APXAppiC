@@ -29,6 +29,7 @@ struct WorkoutReceiptSheet: View {
     @State private var pendingSetRemoval: WorkoutLog?
     @State private var beforeSkip: [UUID: WorkoutSetInput] = [:]
     @State private var pendingSetEdits: [UUID: WorkoutSetInput] = [:]
+    @State private var retypedUnits: [UUID: String] = [:]
     @State private var isSavingSetEdits = false
     @State private var plannedSetsAdded = false
     @State private var showMovementPicker = false
@@ -176,7 +177,7 @@ struct WorkoutReceiptSheet: View {
         .background(APEXBackground())
         .confirmationDialog(
             pendingSetRemoval.map {
-                "\(language.text("Remove set")) · \($0.exerciseName) · \(language.format("SET %d", $0.setNumber))"
+                "\(language.text("Remove set")) · \(language.text($0.exerciseName)) · \(language.format("SET %d", $0.setNumber))"
             } ?? "",
             isPresented: Binding(get: { pendingSetRemoval != nil }, set: { if !$0 { pendingSetRemoval = nil } }),
             titleVisibility: .visible,
@@ -191,7 +192,7 @@ struct WorkoutReceiptSheet: View {
                         return
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
+                        session.showAlert(for: error)
                     }
                 }
             }
@@ -261,7 +262,9 @@ struct WorkoutReceiptSheet: View {
                             .font(APEXFont.display(19))
                             .foregroundStyle(APEXColor.ink)
                     }
-                    Text(language.format("%d push-up reps, estimated from body weight. Not counted in loaded volume.", summary.bodyweightReps))
+                    Text(summary.bodyweightReps == 1
+                         ? language.text("1 push-up rep, estimated from body weight. Not counted in loaded volume.")
+                         : language.format("%d push-up reps, estimated from body weight. Not counted in loaded volume.", summary.bodyweightReps))
                         .font(APEXFont.body(10))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
@@ -316,7 +319,7 @@ struct WorkoutReceiptSheet: View {
                     .foregroundStyle(.white.opacity(0.66))
             }
             ForEach(
-                WorkoutReceipt.distinctInsightTexts(insights, language: language.language),
+                WorkoutReceipt.distinctInsightTexts(insights, language: language),
                 id: \.self
             ) { text in
                 Text(text)
@@ -334,7 +337,7 @@ struct WorkoutReceiptSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(WorkoutReceipt.grouped(logs), id: \.name) { group in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(group.name)
+                    Text(language.text(group.name))
                         .font(APEXFont.body(13, weight: .bold))
                         .foregroundStyle(APEXColor.ink)
                     ForEach(group.logs) { log in
@@ -351,10 +354,7 @@ struct WorkoutReceiptSheet: View {
                             }
                             if !(currentLog(log.id)?.skipped ?? log.skipped) {
                                 ExerciseFactFieldsView(
-                                    descriptor: ExerciseLogging.descriptor(
-                                        movementNamed: log.exerciseName,
-                                        movementID: log.movementID
-                                    ),
+                                    descriptor: ExerciseLogging.descriptor(for: log, plannedUnit: plannedUnit(log)),
                                     values: factValues(log)
                                 )
                                 if let current = currentLog(log.id),
@@ -387,7 +387,7 @@ struct WorkoutReceiptSheet: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = error.localizedDescription
+                                        session.showAlert(for: error)
                                     }
                                 }
                             } label: {
@@ -398,7 +398,7 @@ struct WorkoutReceiptSheet: View {
                                     .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(language.text("Add set")): \(group.name)")
+                            .accessibilityLabel("\(language.text("Add set")): \(language.text(group.name))")
                             .accessibilityIdentifier("workout-add-set")
                             if let last = WorkoutReceipt.removableSet(ofTheExerciseOf: template, in: logs) {
                                 Button { pendingSetRemoval = last } label: {
@@ -409,7 +409,7 @@ struct WorkoutReceiptSheet: View {
                                         .background(APEXColor.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("\(language.text("Remove set")): \(group.name), \(language.format("SET %d", last.setNumber))")
+                                .accessibilityLabel("\(language.text("Remove set")): \(language.text(group.name)), \(language.format("SET %d", last.setNumber))")
                                 .accessibilityIdentifier("workout-remove-set")
                             }
                         }
@@ -448,7 +448,7 @@ struct WorkoutReceiptSheet: View {
                         return
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
+                        session.showAlert(for: error)
                     }
                 }
             }
@@ -470,7 +470,7 @@ struct WorkoutReceiptSheet: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 
@@ -521,6 +521,10 @@ struct WorkoutReceiptSheet: View {
         )
     }
 
+    private func plannedUnit(_ log: WorkoutLog) -> String? {
+        retypedUnits[log.id] ?? session.data.exercises.first { $0.id == log.exerciseID }?.repUnit
+    }
+
     private func factValues(_ log: WorkoutLog) -> Binding<ExerciseFactValues> {
         Binding(
             get: {
@@ -540,7 +544,9 @@ struct WorkoutReceiptSheet: View {
             },
             set: { values in
                 guard let current = currentLog(log.id) else { return }
-                var draft = WorkoutReceipt.editInput(current)
+                var draft = WorkoutReceipt.editInput(current, plannedUnit: plannedUnit(current))
+                // Emptying a time or a count to type a new one keeps its field.
+                retypedUnits[log.id] = draft.repUnit ?? "reps"
                 draft.reps = values.reps
                 draft.weightKG = values.signedLoadKG
                 draft.rir = values.rir
@@ -576,7 +582,7 @@ struct WorkoutReceiptSheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -1005,7 +1011,7 @@ struct CompletedWorkoutHistoryCards: View {
                         .tracking(1.4)
                         .foregroundStyle(APEXColor.green)
                     Spacer()
-                    Text(language.format("%d sessions", history.count))
+                    Text(history.count == 1 ? language.text("1 session") : language.format("%d sessions", history.count))
                         .font(APEXFont.mono(8, weight: .bold))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
@@ -1048,7 +1054,7 @@ struct CompletedWorkoutHistoryCards: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 }
@@ -1080,7 +1086,7 @@ struct CompletedWorkoutHistoryCards: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 }
@@ -1180,8 +1186,10 @@ struct CompletedWorkoutHistoryCards: View {
                         Text([
                             item.session.date,
                             time,
-                            language.format("%d working sets", summary.workingSets),
-                            language.format("%d movements", summary.movements),
+                            summary.workingSets == 1
+                                ? language.text("1 working set") : language.format("%d working sets", summary.workingSets),
+                            summary.movements == 1
+                                ? language.text("1 movement") : language.format("%d movements", summary.movements),
                             item.linkedWearable == nil ? nil : language.shortText("Wearable linked"),
                         ].compactMap { $0 }.joined(separator: " · "))
                             .font(APEXFont.mono(8, weight: .semibold))
@@ -1259,7 +1267,7 @@ struct CompletedWorkoutHistoryCards: View {
                                     Text(language.format("SET %d", log.setNumber))
                                         .font(APEXFont.mono(8, weight: .bold))
                                         .foregroundStyle(APEXColor.secondaryInk)
-                                    Text(ExerciseLogging.factSummary(log).map(language.text).joined(separator: " · "))
+                                    Text(ExerciseLogging.factSummary(log).map { ExerciseLogging.localized($0, language: language) }.joined(separator: " · "))
                                         .font(APEXFont.mono(9, weight: .semibold))
                                         .foregroundStyle(APEXColor.ink)
                                         .frame(maxWidth: .infinity, alignment: .leading)

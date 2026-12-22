@@ -530,7 +530,10 @@ export const hingeOptions = ['One Dumbbell', 'Two Dumbbells'].map((label, i): Ex
 })
 export const EXERCISE_CHOICES = EXERCISE_CATALOG.flatMap(item => item === hinge ? hingeOptions : [item])
 
+/** The base movement of a prescription that loads one dumbbell where the base loads a pair. */
 export function oneDumbbellBase(name: string) {
+  // The other hand holds the support.
+  if (name === 'Supported Split Squat') return 'Split Squat'
   return name === hingeOptions[0].name ? hinge.name : undefined
 }
 

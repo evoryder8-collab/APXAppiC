@@ -158,7 +158,6 @@ final class EntitlementStore {
         else { return false }
         if let latestObservation, observation < latestObservation { return false }
 
-        latestObservation = observation
         let acceptedEvidence = AccessEvidence(
             id: UUID(),
             envelope: envelope,
@@ -167,6 +166,9 @@ final class EntitlementStore {
             updateRequired: currentBuild < envelope.minimumBuild,
             lifetime: lifetime
         )
+        // Stored access that opens nothing decides nothing. It may have been renewed since, so the server is asked first.
+        guard evaluate(acceptedEvidence, systemUptime: systemUptime).access != .locked else { return false }
+        latestObservation = observation
         evidence = acceptedEvidence
         publish(acceptedEvidence, systemUptime: systemUptime)
         return true

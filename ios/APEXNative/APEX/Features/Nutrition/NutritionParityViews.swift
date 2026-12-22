@@ -410,7 +410,7 @@ struct APEXDateNavigator: View {
                     Text(date.formatted(.dateTime
                         .weekday(textSize.isAccessibilitySize ? .abbreviated : .wide)
                         .day().month(textSize.isAccessibilitySize ? .abbreviated : .wide)
-                        .locale(language.language.locale)).uppercased(with: language.language.locale))
+                        .gregorian(language.language.locale)).uppercased(with: language.language.locale))
                         .font(APEXFont.mono(10))
                         .tracking(1.25)
                         .lineLimit(textSize.isAccessibilitySize ? nil : 2)
@@ -565,7 +565,7 @@ struct NutritionTargetSheet: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = error.localizedDescription
+                                        session.showAlert(for: error)
                                     }
                                 }
                             }
@@ -589,7 +589,7 @@ struct NutritionTargetSheet: View {
                                                     return
                                                 } catch {
                                                     guard session.accountOperationIsCurrent(operation) else { return }
-                                                    session.alertMessage = error.localizedDescription
+                                                    session.showAlert(for: error)
                                                 }
                                             }
                                         } else {
@@ -658,7 +658,7 @@ struct NutritionTargetSheet: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 }
@@ -784,7 +784,7 @@ struct NutritionGoalPresetPicker: View {
             }
             .buttonStyle(.plain)
             .zIndex(1)
-            .accessibilityLabel(language.text("About \(preset.label)"))
+            .accessibilityLabel(language.format("About %@", language.text(preset.label)))
             .accessibilityIdentifier("nutrition-goal-info-\(preset.goal.rawValue)")
             .popover(
                 isPresented: explanationBinding(for: preset.goal),
@@ -1396,7 +1396,7 @@ struct APEXDaylineView: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 }
@@ -1433,7 +1433,7 @@ struct APEXDaylineView: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 }
@@ -1565,7 +1565,7 @@ struct APEXDaylineView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -2064,11 +2064,11 @@ struct NutritionCalendarSheet: View {
     init(selectedDate: Date, onSelect: @escaping (Date) -> Void) {
         self.selectedDate = selectedDate
         self.onSelect = onSelect
-        _month = State(initialValue: Calendar.current.dateInterval(of: .month, for: selectedDate)?.start ?? selectedDate)
+        _month = State(initialValue: Calendar.apexGregorian.dateInterval(of: .month, for: selectedDate)?.start ?? selectedDate)
     }
 
     private var calendar: Calendar {
-        var value = Calendar.current
+        var value = Calendar.apexGregorian
         value.firstWeekday = 2
         return value
     }
@@ -2096,12 +2096,12 @@ struct NutritionCalendarSheet: View {
                             .buttonStyle(CalendarArrowStyle())
                         Spacer()
                         VStack(spacing: 4) {
-                            Text(month.formatted(.dateTime.month(.wide).year().locale(language.language.locale)))
+                            Text(month.formatted(.dateTime.month(.wide).year().gregorian(language.language.locale)))
                                 .font(APEXFont.display(22))
                             if copiedSource == nil {
                                 Button(language.text("Jump to today")) {
                                     let today = session.data.accountCalendarDate()
-                                    month = Calendar.current.dateInterval(of: .month, for: today)?.start ?? today
+                                    month = calendar.dateInterval(of: .month, for: today)?.start ?? today
                                     onSelect(today)
                                     dismiss()
                                 }
@@ -2142,7 +2142,7 @@ struct NutritionCalendarSheet: View {
                             Image(systemName: "doc.on.doc.fill")
                             Text(language.format(
                                 "Copied %@. Tap a different day to continue.",
-                                copiedSource.formatted(.dateTime.day().month(.abbreviated).locale(language.language.locale))
+                                copiedSource.formatted(.dateTime.day().month(.abbreviated).gregorian(language.language.locale))
                             ))
                             Spacer()
                             Button(language.text("Cancel")) { self.copiedSource = nil }
@@ -2183,7 +2183,7 @@ struct NutritionCalendarSheet: View {
             )) {
                 Button(language.text("OK"), role: .cancel) { errorMessage = nil }
             } message: {
-                Text(errorMessage ?? "Please try again.")
+                Text(language.text(errorMessage ?? "Please try again."))
             }
         }
     }
@@ -2240,9 +2240,8 @@ struct NutritionCalendarSheet: View {
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityLabel(
-            dayState.isToday
-                ? "\(date.formatted(date: .long, time: .omitted)), \(language.text("Today"))"
-                : date.formatted(date: .long, time: .omitted)
+            date.formatted(Date.FormatStyle(date: .long, time: .omitted).gregorian(language.language.locale))
+                + (dayState.isToday ? ", " + language.text("Today") : "")
         )
         .accessibilityIdentifier(dayState.isToday ? "nutrition-calendar-today" : "nutrition-calendar-day-\(date.apexDateKey)")
     }
@@ -2265,7 +2264,7 @@ struct NutritionCalendarSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(language.language.locale)))
+                    Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).gregorian(language.language.locale)))
                         .font(APEXFont.display(23))
                     Text(language.text("Copy or clear this day’s meals and snacks."))
                         .font(APEXFont.body(12, weight: .medium))
@@ -2299,7 +2298,7 @@ struct NutritionCalendarSheet: View {
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
                         isWorking = false
-                        errorMessage = error.localizedDescription
+                        errorMessage = AuthFailureCopy.key(for: error)
                     }
                 }
             } label: {
@@ -2387,7 +2386,7 @@ struct NutritionCalendarSheet: View {
                                         .font(.system(size: 23, weight: .semibold))
                                         .foregroundStyle(selectedMealIDs.contains(meal.id) ? APEXColor.amber : APEXColor.secondaryInk.opacity(0.45))
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(meal.displayName)
+                                        Text(language.text(meal.displayName))
                                             .font(APEXFont.display(16))
                                         Text(language.format("%d kcal", Int(meal.totalKcal.rounded())))
                                             .font(APEXFont.mono(9))
@@ -2448,7 +2447,7 @@ struct NutritionCalendarSheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                errorMessage = error.localizedDescription
+                errorMessage = AuthFailureCopy.key(for: error)
             }
             if session.accountOperationIsCurrent(operation) {
                 isWorking = false
@@ -2463,7 +2462,7 @@ struct NutritionCalendarSheet: View {
     }
 
     private func shortDate(_ date: Date) -> String {
-        date.formatted(.dateTime.day().month(.abbreviated).locale(language.language.locale))
+        date.formatted(.dateTime.day().month(.abbreviated).gregorian(language.language.locale))
     }
 
     private var weekdaySymbols: [String] {
@@ -2580,7 +2579,7 @@ struct LoggedMealsCard: View {
                                     .frame(width: 38, height: 38)
                                     .background(APEXColor.amber.opacity(0.1), in: Circle())
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(meal.displayName)
+                                    Text(language.text(meal.displayName))
                                         .font(APEXFont.display(16))
                                         .foregroundStyle(APEXColor.ink)
                                     Text(language.format(
@@ -2613,7 +2612,7 @@ struct LoggedMealsCard: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = error.localizedDescription
+                                        session.showAlert(for: error)
                                     }
                                 }
                             }

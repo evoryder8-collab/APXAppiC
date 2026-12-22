@@ -4,6 +4,9 @@ import type { Locator, Page } from '@playwright/test'
 import { COMMON_FOODS } from '../src/data/foodSeeds.ts'
 import { todaysNutrition } from '../src/lib/todaysNutrition.ts'
 import { EMPTY_DATA, type AppData } from '../src/lib/types.ts'
+import { createCampaign, EMPTY_INDUCTION_ANSWERS, generateCampaignSessions } from '../src/orbit/domain/campaign.ts'
+import { calculateRunMetrics } from '../src/orbit/domain/geo.ts'
+import type { MarathonInduction } from '../src/orbit/domain/types.ts'
 import { Backend, newAccount, NOW, PASSWORD, startWebsite, TODAY, type Website } from './fixtures/website.ts'
 
 const FIRST = '00000000-0000-4000-8000-000000000001'
@@ -249,7 +252,40 @@ describe('the website for a stranger', () => {
     await weight.press('Enter')
     await page.waitForTimeout(1_500)
     assert.equal(saved(), 80)
-    assert.equal(backend.writes.slice(writes).filter(write => write.table.includes('daily_log')).length, 0)
+    // The page saves the day's energy by itself, with the same weight.
+    const weights = backend.writes.slice(writes).filter(write => write.table === 'daily_logs').map(write => (write.body as { weight_kg?: number }).weight_kg)
+    assert.deepEqual(weights.filter(value => value !== undefined && value !== 80), [])
+    await page.context().close()
+  })
+
+  it('a page of another version that counts the day differently is corrected once, not without end', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST) })
+    const saves = () => backend.writes.filter(write => write.table === 'daily_logs').length
+    const page = await open(backend, { email: first })
+    await waitFor(() => saves() > 0)
+    let live: ((record: object) => void) | undefined
+    await page.context().routeWebSocket(url => url.pathname.startsWith('/realtime/'), socket => socket.onMessage(raw => {
+      const [join, ref, topic, event, payload] = JSON.parse(String(raw))
+      const send = (id: string | null, name: string, body: object) => socket.send(JSON.stringify([join, id, topic, name, body]))
+      const wanted = (payload?.config?.postgres_changes ?? []) as object[]
+      send(ref, 'phx_reply', { status: 'ok', response: event === 'phx_join' ? { postgres_changes: wanted.map((item, index) => ({ ...item, id: index + 1 })) } : {} })
+      if (event === 'phx_join' && topic.includes(':apex-sync-')) live = record => send(null, 'postgres_changes', { ids: [1], data: {
+        schema: 'public', table: 'daily_logs', type: 'UPDATE', commit_timestamp: NOW, columns: [], record, old_record: {}, errors: null,
+      } })
+    }))
+    await page.reload()
+    await waitFor(() => live !== undefined)
+    await page.waitForTimeout(1_000)
+    const before = saves()
+    const other = { ...backend.rows('daily_logs').find(row => row.date === TODAY)!, estimated_tdee: 1_234 }
+    live!(other)
+    await waitFor(() => saves() === before + 1)
+    for (let answer = 0; answer < 3; answer++) {
+      await page.waitForTimeout(700)
+      live!(other)
+    }
+    await page.waitForTimeout(1_000)
+    assert.equal(saves(), before + 1)
     await page.context().close()
   })
 
@@ -292,6 +328,96 @@ describe('the website for a stranger', () => {
     const expected = todaysNutrition({ ...EMPTY_DATA, profile, settings, daily_logs } as unknown as AppData, TODAY)!
     assert.equal(expected.profile.weight_kg, 60)
     assert.equal(saved(), expected.targets.tdee)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('an open run survives a reload, a note on an older run and its cancelled plan, and counts with the last weight on the scale', async () => {
+    const induction = {
+      id: '00000000-0000-4000-8000-0000000000c1', user_id: FIRST, current_step: 24, completed: true, outcome: 'ready', outcome_reason: '',
+      created_at: NOW, updated_at: NOW, sync_state: 'synced', answers: {
+        ...EMPTY_INDUCTION_ANSWERS, race_name: 'Marathon', race_date: '2027-05-09', race_goal: 'finish_comfortably',
+        course_profile: 'rolling', course_surface: 'road', climate_familiar: 'yes', running_frequency: 'three', weekly_distance: '20_35',
+        longest_run: '10_15', consistency: 'three_six_months', race_experience: 'half', marathon_experience: 'never',
+        structured_plan: 'completed_one', running_style: 'continuous', available_days: 'four', long_run_day: 'sunday',
+        previous_issue: 'none', previous_surgery: 'no', issue_status: 'resolved', medication: 'none', strength_days_per_week: 3,
+      },
+    } as MarathonInduction
+    const campaign = createCampaign(induction, TODAY)
+    const [todays, past] = generateCampaignSessions(campaign, induction.answers, [], TODAY)
+    const session = { ...todays, date: TODAY, prescribed_date: TODAY }
+    const older = {
+      id: '00000000-0000-4000-8000-0000000000d1', user_id: FIRST, client_idempotency_key: 'older', local_date: '2026-12-12',
+      started_at: '2026-12-12T09:00:00Z', ended_at: '2026-12-12T09:30:00Z', mission: 'easy', route_id: null, campaign_session_id: past.id,
+      shoe_id: null, samples: [], pauses: [], manual_laps_m: [], metrics: { ...calculateRunMetrics([], []), distance_m: 5_000, moving_s: 1_800 },
+      check_in: { perceived_effort: null, legs: null, discomfort: null, note: '' }, status: 'completed', created_at: NOW, updated_at: NOW,
+    }
+    const waiting = { ...older, id: '00000000-0000-4000-8000-0000000000d2', client_idempotency_key: 'waiting' }
+    const replaced = { ...campaign, id: '00000000-0000-4000-8000-0000000000c2', status: 'completed', created_at: '2026-10-01T08:00:00Z' }
+    const account = newAccount(FIRST)
+    account.rows.orbit_campaigns = [{ ...campaign }, replaced]
+    account.rows.orbit_campaign_sessions = [session, { ...past, date: '2026-12-12', status: 'completed', completion_run_id: older.id }]
+    account.rows.orbit_runs = [older, waiting]
+    account.rows.daily_logs = [{ id: '00000000-0000-4000-8000-0000000000b1', user_id: FIRST, date: '2026-12-13', weight_kg: 60 }]
+    const backend = new Backend({ [first]: account })
+    const page = await open(backend, { email: first, hash: '/orbit/campaign' })
+    // A straight track, 30 m every 10 s.
+    await page.context().addInitScript(() => Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
+      getCurrentPosition: () => {}, clearWatch: () => {},
+      watchPosition: (send: PositionCallback) => {
+        for (let step = 0; step < 40; step++) send({
+          timestamp: Date.now() + step * 10_000,
+          coords: { latitude: 47 + step * 30 / 111_195, longitude: 8, altitude: null, accuracy: 5 },
+        } as GeolocationPosition)
+        return 1
+      },
+    } }))
+    await page.reload()
+    await page.getByRole('button', { name: 'Cancel marathon campaign' }).waitFor()
+    await go(page, '/orbit')
+    await page.getByRole('button', { name: 'START RUN' }).click()
+    await page.getByRole('button', { name: 'START RUN' }).click()
+    await page.getByRole('button', { name: 'Finish', exact: true }).waitFor()
+    await page.waitForTimeout(1_000)
+    await page.reload()
+    await page.getByRole('button', { name: 'Finish', exact: true }).waitFor()
+
+    // This run's upload waits while its plan is cancelled.
+    let blocked = 0
+    const uploads = (url: URL) => url.pathname.endsWith('/orbit_runs')
+    await page.context().route(uploads, route => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      blocked += 1
+      return route.abort()
+    })
+    await go(page, `/orbit/debrief/${waiting.id}`)
+    await page.getByRole('button', { name: 'Save check-in' }).click()
+    await waitFor(() => blocked > 0)
+
+    await go(page, '/orbit/campaign')
+    await page.getByRole('button', { name: 'Cancel marathon campaign' }).click()
+    await page.getByRole('button', { name: 'Cancel campaign and remove planned runs' }).click()
+    await waitFor(() => backend.rows('orbit_campaigns').length === 1 && backend.rows('orbit_campaign_sessions').length === 0)
+    await page.context().unroute(uploads)
+    // The plan that this one had replaced does not come back.
+    await go(page, '/orbit/campaign')
+    await page.getByText('An expert running journey without the planning burden.').waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Cancel marathon campaign' }).count(), 0)
+    await go(page, `/orbit/debrief/${older.id}`)
+    await page.getByRole('button', { name: 'Save check-in' }).click()
+    const sent = () => backend.writes.filter(write => write.table === 'orbit_runs' && write.method === 'POST').map(write => write.body as { id: string; campaign_session_id: unknown })
+    await waitFor(() => new Set(sent().map(run => run.id)).size === 2)
+    assert.ok(sent().every(run => run.campaign_session_id === null))
+    await go(page, '/orbit')
+    await page.getByRole('button', { name: 'CONTINUE RUN' }).click()
+    await page.getByRole('button', { name: 'Finish', exact: true }).click()
+    await waitFor(() => backend.rows('orbit_runs').length === 3 && backend.rows('activity_logs').length === 1)
+    const run = backend.rows('orbit_runs').find(row => row.id !== older.id && row.id !== waiting.id) as { id: string; campaign_session_id: string | null; metrics: { distance_m: number; calories_kcal: number } }
+    assert.notEqual(run.id, FIRST)
+    assert.equal(run.campaign_session_id, null)
+    assert.ok(run.metrics.distance_m >= 1_100)
+    assert.equal(run.metrics.calories_kcal, Math.round(60 * run.metrics.distance_m / 1_000))
+    assert.equal(backend.rows('activity_logs')[0].computed_kcal, run.metrics.calories_kcal)
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })

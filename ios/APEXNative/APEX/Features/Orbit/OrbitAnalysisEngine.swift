@@ -156,6 +156,7 @@ enum OrbitAnalysisEngine {
     ) -> OrbitSegmentSummary? {
         let efforts = runs
             .filter { $0.routeID == segment.routeID && $0.status == "completed" }
+            .sorted { $0.startedAt < $1.startedAt }
             .compactMap { segmentEffort(run: $0, segment: segment) }
         guard let best = efforts.min(by: { $0.durationSeconds < $1.durationSeconds }),
               let recent = efforts.last
@@ -185,18 +186,18 @@ enum OrbitAnalysisEngine {
 
     static func segmentEffort(run: OrbitRunRecord, segment: OrbitSegment) -> OrbitSegmentEffort? {
         let samples = trackPoints(run)
+        let pauses = excludedPauses(run)
         guard samples.count >= 2 else { return nil }
         var cumulative = [0.0]
         for index in 1..<samples.count {
-            cumulative.append(cumulative[index - 1] + samples[index - 1].location.distance(from: samples[index].location))
+            cumulative.append(cumulative[index - 1] + length(samples[(index - 1)...index], pauses).distanceM)
         }
         guard let startIndex = cumulative.indices.min(by: { abs(cumulative[$0] - Double(segment.startDistanceM)) < abs(cumulative[$1] - Double(segment.startDistanceM)) }),
               let endIndex = cumulative.indices.min(by: { abs(cumulative[$0] - Double(segment.endDistanceM)) < abs(cumulative[$1] - Double(segment.endDistanceM)) }),
               endIndex > startIndex
         else { return nil }
-        let slice = Array(samples[startIndex...endIndex])
-        let distance = zip(slice, slice.dropFirst()).reduce(0) { $0 + $1.0.location.distance(from: $1.1.location) }
-        let duration = ((slice.last?.recordedAtMS ?? 0) - (slice.first?.recordedAtMS ?? 0)) / 1_000
+        let slice = samples[startIndex...endIndex]
+        let (distance, duration) = length(slice, pauses)
         guard distance >= 50, duration > 0 else { return nil }
         let heartRates = slice.compactMap(\.heartRate)
         let cadences = slice.compactMap(\.cadence)
@@ -225,21 +226,38 @@ enum OrbitAnalysisEngine {
 
     private static func cardiacDrift(_ run: OrbitRunRecord) -> Double? {
         let samples = trackPoints(run).filter { $0.heartRate != nil }
-        guard samples.count >= 20,
-              let first = samples.first,
-              let last = samples.last,
-              last.recordedAtMS - first.recordedAtMS >= 30 * 60 * 1_000
-        else { return nil }
+        let pauses = excludedPauses(run)
+        guard samples.count >= 20, length(samples[...], pauses).durationSeconds >= 30 * 60 else { return nil }
         let half = samples.count / 2
-        let efficiencies = [Array(samples.prefix(half)), Array(samples.suffix(half))].map { values -> Double in
-            let distance = zip(values, values.dropFirst()).reduce(0) { $0 + $1.0.location.distance(from: $1.1.location) }
-            let duration = ((values.last?.recordedAtMS ?? 0) - (values.first?.recordedAtMS ?? 0)) / 1_000
+        let efficiencies = [samples.prefix(half), samples.suffix(half)].map { values -> Double in
+            let (distance, duration) = length(values, pauses)
             let speed = duration > 0 ? distance / duration : 0
             let heartRate = mean(values.compactMap(\.heartRate)) ?? 0
             return heartRate > 0 ? speed / heartRate : 0
         }
         guard efficiencies[0] > 0, efficiencies[1] > 0 else { return nil }
         return ((efficiencies[0] - efficiencies[1]) / efficiencies[0] * 1_000).rounded() / 10
+    }
+
+    /// An old run keeps the numbers it was saved with, so its pauses stay in every later reading too.
+    private static func excludedPauses(_ run: OrbitRunRecord) -> [OrbitPauseInterval] {
+        run.metrics["pauses_excluded"]?.boolValue == true ? run.pauses.compactMap(OrbitPauseInterval.init(json:)) : []
+    }
+
+    private static func length(
+        _ points: ArraySlice<TrackPoint>,
+        _ pauses: [OrbitPauseInterval]
+    ) -> (distanceM: Double, durationSeconds: Double) {
+        var distanceM = 0.0
+        var durationMS = (points.last?.recordedAtMS ?? 0) - (points.first?.recordedAtMS ?? 0)
+        for (previous, current) in zip(points, points.dropFirst()) {
+            if pauses.separate(previous.recordedAt, current.recordedAt) {
+                durationMS -= current.recordedAtMS - previous.recordedAtMS
+            } else {
+                distanceM += previous.location.distance(from: current.location)
+            }
+        }
+        return (distanceM, durationMS / 1_000)
     }
 
     private static func trackPoints(_ run: OrbitRunRecord) -> [TrackPoint] {
@@ -278,6 +296,8 @@ enum OrbitAnalysisEngine {
 }
 
 private struct TrackPoint: Hashable, Sendable {
+    var recordedAt: Date { Date(timeIntervalSince1970: recordedAtMS / 1_000) }
+
     let location: CLLocation
     let recordedAtMS: Double
     let elevation: Double?

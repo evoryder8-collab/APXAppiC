@@ -63,11 +63,45 @@ enum ExerciseProgress: Equatable, Sendable {
 }
 
 enum ExerciseLogging {
+    /// `repUnit` is the plan's: a name the catalogue does not know, planned for a time, logs that time.
     static func descriptor(
         movementNamed name: String,
-        movementID: String? = nil
+        movementID: String? = nil,
+        repUnit: String? = nil
     ) -> ExerciseLoggingDescriptor {
-        descriptor(for: MovementTiming.movement(named: name, movementID: movementID), loggedName: name)
+        let movement = MovementTiming.movement(named: name, movementID: movementID)
+        let resolved = descriptor(for: movement, loggedName: name)
+        // A Focus T25 session is confirmed, not measured, so its minutes are no hold.
+        guard movement == nil, repUnit == "seconds" || repUnit == "minutes", !FocusT25.isFocusName(name) else {
+            return resolved
+        }
+        return ExerciseLoggingDescriptor(
+            kind: .isometric, fields: [.duration, .signedLoad], isSupported: true, loadTip: resolved.loadTip
+        )
+    }
+
+    static func descriptor(for exercise: Exercise) -> ExerciseLoggingDescriptor {
+        descriptor(movementNamed: exercise.name, movementID: exercise.movementID, repUnit: exercise.repUnit)
+    }
+
+    /// A count typed before a timed set asked for its time is still that set's record.
+    static func descriptor(for input: WorkoutSetInput) -> ExerciseLoggingDescriptor {
+        descriptor(
+            movementNamed: input.exerciseName, movementID: input.movementID,
+            repUnit: input.reps == nil ? input.repUnit : nil
+        )
+    }
+
+    /// A saved row keeps no unit: one without a count was timed when it holds a time, or when its plan is.
+    static func repUnit(of log: WorkoutLog, planned: String? = nil) -> String? {
+        log.reps != nil ? nil : log.durationSeconds != nil ? "seconds" : planned
+    }
+
+    static func descriptor(for log: WorkoutLog, plannedUnit: String? = nil) -> ExerciseLoggingDescriptor {
+        descriptor(
+            movementNamed: log.exerciseName, movementID: log.movementID,
+            repUnit: repUnit(of: log, planned: plannedUnit)
+        )
     }
 
     static func descriptor(for movement: MovementTiming.Movement?, loggedName: String? = nil) -> ExerciseLoggingDescriptor {
@@ -151,11 +185,7 @@ enum ExerciseLogging {
 
     /// Clear irrelevant observations and make unassisted bodyweight an explicit zero.
     static func normalized(_ input: WorkoutSetInput) -> WorkoutSetInput {
-        let descriptor = descriptor(
-            movementNamed: input.exerciseName,
-            movementID: input.movementID
-        )
-        return normalized(input, descriptor: descriptor)
+        normalized(input, descriptor: descriptor(for: input))
     }
 
     static func normalized(
@@ -219,11 +249,7 @@ enum ExerciseLogging {
 
     /// A completed row is valid only when its kind's measured facts are complete.
     static func isValid(_ input: WorkoutSetInput) -> Bool {
-        let descriptor = descriptor(
-            movementNamed: input.exerciseName,
-            movementID: input.movementID
-        )
-        return isValid(input, descriptor: descriptor)
+        isValid(input, descriptor: descriptor(for: input))
     }
 
     static func isResolved(_ input: WorkoutSetInput) -> Bool {
@@ -252,7 +278,7 @@ enum ExerciseLogging {
         case .carry:
             return (value.durationSeconds != nil) != (value.distanceMeters != nil)
         case .cardio:
-            return value.durationSeconds != nil && value.distanceMeters != nil
+            return value.durationSeconds != nil
         case .mobility:
             return true
         case .interval:
@@ -287,10 +313,7 @@ enum ExerciseLogging {
 
     static func factSummary(_ log: WorkoutLog) -> [String] {
         if log.skipped { return ["Not completed"] }
-        let descriptor = descriptor(
-            movementNamed: log.exerciseName,
-            movementID: log.movementID
-        )
+        let descriptor = descriptor(for: log)
         var facts: [String] = []
         if descriptor.fields.contains(.reps), let reps = log.reps { facts.append("\(reps) reps") }
         if descriptor.fields.contains(.signedLoad), let load = log.weightKG {
@@ -592,6 +615,16 @@ enum SkillMedals {
             let gained = Level.allCases.filter { new.earned($0) != nil && old.earned($0) == nil }
             return gained.isEmpty ? nil : Award(standing: new, gained: gained)
         }
+    }
+}
+
+extension ExerciseLogging {
+    /// A line of `factSummary` in the person's language: its figure stays, its unit follows the amount.
+    @MainActor
+    static func localized(_ fact: String, language: LanguageState) -> String {
+        let parts = fact.split(separator: " ", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let amount = Double(parts[0]) else { return language.text(fact) }
+        return "\(language.decimal(parts[0])) \(language.text(MovementTiming.unit(parts[1], for: amount == 1 ? 1 : 0)))"
     }
 }
 

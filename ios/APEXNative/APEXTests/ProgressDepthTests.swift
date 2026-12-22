@@ -248,9 +248,10 @@ final class ProgressDepthTests: XCTestCase {
     }
 
     /// A photo's date on the comparison and the card is in the person's language, not English beside German labels.
-    func testAPhotosDateIsWrittenInThePersonsLanguage() {
+    func testAPhotosDateIsWrittenInThePersonsLanguage() throws {
         let photo = ProgressPhoto(
-            id: UUID(), userID: journeyOwner, localDate: "2026-05-04", capturedAt: "2026-05-04T11:12:00Z", pose: "front",
+            id: UUID(), userID: journeyOwner, localDate: "2026-05-04",
+            capturedAt: try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: "2026-05-04")).ISO8601Format(), pose: "front",
             storagePath: "a", thumbnailPath: "b", width: 3, height: 4, aspectRatio: 0.75, cropX: 0.5, cropY: 0.5,
             cropScale: 1, referencePhotoID: nil, weightKG: nil, note: "", clientIdempotencyKey: "moment")
         let english = ProgressPhotoEngine.moment(photo, language: .english)

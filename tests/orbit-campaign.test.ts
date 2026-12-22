@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { adaptAfterMissedSession, adaptAfterRun, assessInduction, coordinateCampaignWithEvents, createCampaign, EMPTY_INDUCTION_ANSWERS, generateCampaignSessions, preserveUserOverride } from '../src/orbit/domain/campaign.ts'
+import { adaptAfterMissedSession, adaptAfterRun, assessInduction, coordinateCampaignWithEvents, createCampaign, EMPTY_INDUCTION_ANSWERS, generateCampaignSessions, preserveUserOverride, replacePlan } from '../src/orbit/domain/campaign.ts'
 import type { CalendarEvent } from '../src/lib/types.ts'
 import type { MarathonInduction, MarathonInductionAnswers, OrbitRun } from '../src/orbit/domain/types.ts'
 
@@ -54,6 +54,42 @@ test('campaign generation is strength-aware, phased and preserves original presc
   assert.ok(sessions.every((session) => session.prescribed_date === session.date))
   const quality = sessions.filter((session) => session.adapted.demanding && session.adapted.mission !== 'long_run')
   assert.ok(quality.every((session) => ![1, 5].includes(new Date(`${session.date}T12:00:00`).getDay())))
+})
+
+test('a race on any weekday is in the plan once and no run falls on an unavailable day', () => {
+  for (const race_date of ['2027-05-03', '2027-05-04', '2027-05-05', '2027-05-06', '2027-05-07', '2027-05-08', '2027-05-09']) {
+    const item = induction(answers({ race_date, unavailable_days: [1] }))
+    const sessions = generateCampaignSessions(createCampaign(item, '2026-07-13'), item.answers, [], '2026-07-13')
+    assert.deepEqual(sessions.filter((session) => session.adapted.mission === 'performance_test').map((session) => session.date), [race_date])
+    assert.equal(sessions.filter((session) => session.date === race_date).length, 1)
+    assert.ok(sessions.every((session) => new Date(`${session.date}T12:00:00`).getDay() !== 1 || session.date === race_date))
+  }
+})
+
+test('the plan starts on the day it is where the person lives', (t) => {
+  const zone = process.env.TZ
+  t.after(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone })
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-07-12T20:00:00Z') })
+  for (const [TZ, today] of [['Pacific/Auckland', '2026-07-13'], ['Pacific/Kiritimati', '2026-07-13'], ['Pacific/Pago_Pago', '2026-07-12']]) {
+    process.env.TZ = TZ
+    assert.equal(assessInduction(answers({ race_date: today })).days_until_race, 0, TZ)
+  }
+})
+
+test('a new plan removes what was planned and keeps what was done', () => {
+  const plan = (race_date: string) => {
+    const item = induction(answers({ race_date }))
+    return generateCampaignSessions(createCampaign(item, '2026-07-13'), item.answers, [], '2026-07-13')
+  }
+  const [done, missed, ...open] = plan('2027-05-09')
+  const old = [{ ...done, status: 'completed' as const }, { ...missed, status: 'missed' as const }, ...open]
+  const next = plan('2027-05-16')
+  const { planned, removed } = replacePlan(old, next)
+  assert.deepEqual(planned.map((session) => session.date), next.map((session) => session.date).filter((date) => date !== done.date && date !== missed.date))
+  const removedIds = new Set(removed.map((session) => session.id))
+  const kept = old.filter((session) => !removedIds.has(session.id) && !planned.some((item) => item.id === session.id))
+  assert.deepEqual(kept.map((session) => session.id), [done.id, missed.id])
+  assert.ok(removed.some((session) => session.date === '2027-05-09'))
 })
 
 test('calendar event movement affects only the owning user and records the original date', () => {

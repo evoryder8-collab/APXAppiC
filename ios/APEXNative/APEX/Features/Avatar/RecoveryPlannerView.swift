@@ -128,7 +128,7 @@ struct RecoveryPlannerView: View {
                     Text(language.text("Your proposed dates"))
                         .font(APEXFont.display(20))
                     Spacer()
-                    Text(language.format("%d sessions", proposal?.days.count ?? 0))
+                    Text(language.count(proposal?.days.count ?? 0, one: "1 session", many: "%d sessions"))
                         .font(APEXFont.mono(9, weight: .bold))
                         .foregroundStyle(APEXColor.violet)
                 }
@@ -182,7 +182,7 @@ struct RecoveryPlannerView: View {
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
                         installing = false
-                        session.alertMessage = error.localizedDescription
+                        session.showAlert(for: error)
                     }
                 }
             } label: {
@@ -209,7 +209,7 @@ struct RecoveryPlannerView: View {
         guard let date = ISO8601DateFormatter.apexDateOnly.date(from: key) else { return key }
         return date.formatted(
             Date.FormatStyle(date: .abbreviated, time: .omitted)
-                .locale(language.language.locale)
+                .gregorian(language.language.locale)
         )
     }
 }

@@ -29,7 +29,8 @@ struct TrainTogetherHostSheet: View {
                         .font(APEXFont.display(22))
                     Text(plan.exercises.isEmpty
                          ? language.text("Everyone ticks the kit they have, then you spin the wheel for the workout.")
-                         : language.format("%d exercises", plan.exercises.count))
+                         : plan.exercises.count == 1
+                         ? language.text("1 exercise") : language.format("%d exercises", plan.exercises.count))
                         .font(plan.exercises.isEmpty ? APEXFont.body(13, weight: .medium) : APEXFont.mono(11))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
@@ -671,8 +672,8 @@ struct TrainTogetherRestLines: View {
         var parts = [language.text(set.exercise)]
         if let reps = set.reps {
             // The figure and its unit stay on one line.
-            let load = set.kg.map { "\($0.formatted(.number.precision(.fractionLength(0...1))))\u{00A0}kg" }
-            parts.append(load.map { "\(reps) × \($0)" } ?? language.format("%d reps", reps))
+            let load = set.kg.map { "\($0.formatted(.number.precision(.fractionLength(0...1)).locale(language.language.locale)))\u{00A0}kg" }
+            parts.append(load.map { "\(reps) × \($0)" } ?? (reps == 1 ? language.text("1 rep") : language.format("%d reps", reps)))
         }
         if let rir = set.rir { parts.append(language.text("RIR") + "\u{00A0}\(rir)") }
         return parts.joined(separator: " · ")

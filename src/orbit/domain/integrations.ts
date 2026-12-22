@@ -29,9 +29,10 @@ export function authoritativeActivityLogs(existing: ActivityLog[], run: OrbitRun
   removeIds: string[]
   orbitLog: ActivityLog
 } {
+  const id = activityLogId(run.local_date, profile.user_id, `orbit:${run.id}`)
   const removeIds = existing
     .filter((log) => log.date === run.local_date && (
-      log.type_id === 'jog-run' ||
+      (log.type_id === 'jog-run' && (log.source !== 'orbit' || log.id === id)) ||
       (log.type_id === 'watch-kcal' && log.source !== 'orbit')
     ))
     .map((log) => log.id)
@@ -39,7 +40,7 @@ export function authoritativeActivityLogs(existing: ActivityLog[], run: OrbitRun
   return {
     removeIds,
     orbitLog: {
-      id: activityLogId(run.local_date, profile.user_id, `orbit:${run.id}`),
+      id,
       user_id: profile.user_id,
       date: run.local_date,
       type_id: 'jog-run',

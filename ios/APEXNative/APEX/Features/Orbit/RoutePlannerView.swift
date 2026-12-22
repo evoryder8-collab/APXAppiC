@@ -243,23 +243,23 @@ struct RoutePlannerView: View {
                     Text(language.format("%.1f km", distanceKM)).font(APEXFont.display(19))
                 }
                 Slider(value: $distanceKM, in: 1...42.2, step: 0.5).tint(APEXColor.cyan)
-                Picker("Shape", selection: $shape) {
+                Picker(language.text("Shape"), selection: $shape) {
                     Text(language.text("Loop")).tag("loop")
                     Text(language.text("Out & back")).tag("out_back")
                     Text(language.text("Point to point")).tag("point_to_point")
                 }.pickerStyle(.segmented)
-                Picker("Terrain", selection: $terrain) {
+                Picker(language.text("Terrain"), selection: $terrain) {
                     Text(language.text("Flat")).tag("flat")
                     Text(language.text("Rolling")).tag("rolling")
                     Text(language.text("Hilly")).tag("hilly")
                 }.pickerStyle(.segmented)
-                Picker("Surface", selection: $surface) {
+                Picker(language.text("Surface"), selection: $surface) {
                     Text(language.text("Road")).tag("road")
                     Text(language.text("Path")).tag("path")
                     Text(language.text("Trail")).tag("trail")
                     Text(language.text("Mixed")).tag("mixed")
                 }.pickerStyle(.menu)
-                Picker("Mission", selection: $mission) {
+                Picker(language.text("Mission"), selection: $mission) {
                     ForEach(["Recovery", "Easy", "Tempo", "Hills", "Long run"], id: \.self) { Text(language.text($0)).tag($0) }
                 }.pickerStyle(.menu)
                 Toggle(language.text("Prefer simpler navigation"), isOn: $simpleNavigation)
@@ -275,27 +275,40 @@ struct RoutePlannerView: View {
                 .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.cyan))
                 .disabled(isGenerating || location.currentLocation == nil)
 
-                HStack(spacing: 10) {
-                    NavigationLink {
-                        ManualRouteEditorView()
-                    } label: {
-                        Label(language.text("Draw"), systemImage: "pencil.and.outline")
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button { importingGPX = true } label: {
-                        Label(language.text("Import GPX"), systemImage: "square.and.arrow.down")
-                    }
-                    .buttonStyle(.bordered)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { ownRouteButtons }
+                    VStack(alignment: .leading, spacing: 10) { ownRouteButtons }
+                    VStack(alignment: .leading, spacing: 10) { ownRouteButtons }.labelStyle(.titleOnly)
                 }
 
                 if location.currentLocation == nil {
-                    Label(language.text("Waiting for location permission and a usable GPS fix"), systemImage: "location.circle")
-                        .font(APEXFont.body(11, weight: .semibold))
-                        .foregroundStyle(APEXColor.secondaryInk)
+                    Label(
+                        language.text(location.accessProblem ?? "Waiting for location permission and a usable GPS fix"),
+                        systemImage: "location.circle"
+                    )
+                    .font(APEXFont.body(11, weight: .semibold))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    if location.accessProblem != nil {
+                        OrbitLocationSettingsLink()
+                    }
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var ownRouteButtons: some View {
+        NavigationLink {
+            ManualRouteEditorView()
+        } label: {
+            Label(language.text("Draw"), systemImage: "pencil.and.outline")
+        }
+        .buttonStyle(.bordered)
+
+        Button { importingGPX = true } label: {
+            Label(language.text("Import GPX"), systemImage: "square.and.arrow.down")
+        }
+        .buttonStyle(.bordered)
     }
 
     @MainActor
@@ -330,7 +343,7 @@ struct RoutePlannerView: View {
             guard session.accountOperationIsCurrent(operation) else { return }
             candidates = []
             selected = nil
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -343,7 +356,7 @@ struct RoutePlannerView: View {
         do {
             return try await session.saveOrbitRoute(
                 candidate,
-                name: "Orbit \(mission) · \(Date().apexDateKey)",
+                name: "Orbit \(language.text(mission)) · \(language.dateKey(Date().apexDateKey))",
                 mission: mission,
                 surface: surface,
                 shape: shape,
@@ -353,7 +366,7 @@ struct RoutePlannerView: View {
             return nil
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return nil }
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
             return nil
         }
     }
@@ -401,7 +414,7 @@ struct RoutePlannerView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
         }
     }
 }

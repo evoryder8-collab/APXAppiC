@@ -4,6 +4,7 @@ import UIKit
 
 struct OrbitHomeView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var nudges = NudgeCenter.shared
     @State private var showNudges = false
     @State private var location = OrbitLocationManager.shared
@@ -37,23 +38,27 @@ struct OrbitHomeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 8)
 
-                OrbitMapHero(position: $mapPosition, samples: location.samples)
+                OrbitMapHero(position: $mapPosition, samples: location.samples, gpsReady: location.accessProblem == nil)
 
                 GlassCard(radius: 32, padding: 21) {
                     VStack(alignment: .leading, spacing: 15) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
                                 Text(language.format("Today · %@", language.text(recommendedMission).uppercased(with: language.language.locale)))
                                     .font(APEXFont.mono(10))
                                     .tracking(1.4)
-                                    .foregroundStyle(APEXColor.cyan)
-                                Text(language.text(recommendedPrescription))
-                                    .font(APEXFont.display(25))
+                                Spacer()
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 25))
+                                    .accessibilityHidden(true)
                             }
-                            Spacer()
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 25))
-                                .foregroundStyle(APEXColor.cyan)
+                            .foregroundStyle(APEXColor.cyan)
+                            // 33 points is the most at which "Kampagneneinheit" still fits a 375 point phone whole.
+                            Text(language.text(recommendedPrescription))
+                                .font(.system(
+                                    size: min(UIFontMetrics(forTextStyle: .title2).scaledValue(for: 25), 33),
+                                    weight: .bold, design: .rounded
+                                ))
                         }
 
                         Text(language.text(recommendationReason))
@@ -76,7 +81,8 @@ struct OrbitHomeView: View {
                     }
                 }
 
-                HStack(spacing: 12) {
+                let actions = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                actions {
                     OrbitActionCard(icon: "map.fill", title: "Plan", color: APEXColor.violet) {
                         RoutePlannerView()
                     }
@@ -95,7 +101,7 @@ struct OrbitHomeView: View {
                         Text(language.text("Recent runs"))
                             .font(APEXFont.display(25))
                         Spacer()
-                        NavigationLink("Library") { OrbitLibraryView() }
+                        NavigationLink(language.text("Library")) { OrbitLibraryView() }
                             .font(APEXFont.body(13, weight: .bold))
                     }
                     if session.data.orbitRuns.isEmpty {
@@ -152,7 +158,7 @@ struct OrbitHomeView: View {
                                 HStack(spacing: 10) {
                                     Button {
                                         do { shareURL = try session.exportOrbitData() }
-                                        catch { session.alertMessage = error.localizedDescription }
+                                        catch { session.showAlert(for: error) }
                                     } label: {
                                         Label(language.text("Export Orbit data"), systemImage: "square.and.arrow.up")
                                     }
@@ -218,7 +224,7 @@ struct OrbitHomeView: View {
                         return
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
+                        session.showAlert(for: error)
                     }
                 }
             }
@@ -318,6 +324,7 @@ private struct OrbitMapHero: View {
     @State private var language = LanguageState.shared
     @Binding var position: MapCameraPosition
     let samples: [OrbitLocationSample]
+    let gpsReady: Bool
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -335,15 +342,20 @@ private struct OrbitMapHero: View {
                 MapScaleView()
             }
 
-            HStack {
-                Label(language.text("NATIVE MAPKIT"), systemImage: "location.fill")
-                    .font(APEXFont.mono(9))
-                    .tracking(1.2)
-                Spacer()
-                Text(language.text("GPS READY"))
-                    .font(APEXFont.mono(9))
-                    .tracking(1.2)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    mapLabel
+                    Spacer()
+                    gpsLabel
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    mapLabel
+                    gpsLabel
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .font(APEXFont.mono(9))
+            .tracking(1.2)
             .foregroundStyle(.white)
             .padding(14)
             .background(.black.opacity(0.52))
@@ -352,6 +364,14 @@ private struct OrbitMapHero: View {
         .clipShape(RoundedRectangle(cornerRadius: 35, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 35, style: .continuous).stroke(.white.opacity(0.72)))
         .shadow(color: APEXColor.cyan.opacity(0.18), radius: 24, y: 12)
+    }
+
+    private var mapLabel: some View {
+        Label(language.text("NATIVE MAPKIT"), systemImage: "location.fill")
+    }
+
+    private var gpsLabel: some View {
+        Text(language.text(gpsReady ? "GPS READY" : "Location is unavailable."))
     }
 }
 
@@ -384,7 +404,8 @@ private struct OrbitActionCard<Destination: View>: View {
                     .foregroundStyle(APEXColor.ink)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 112)
+            .padding(.vertical, 14)
+            .frame(minHeight: 112)
             .background(.ultraThinMaterial.opacity(0.92), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).stroke(.white.opacity(0.9)))
         }
@@ -425,7 +446,7 @@ private struct OrbitContextCard: View {
 
     private var lastRun: String {
         guard let date = session.data.orbitRuns.first?.localDate,
-              let parsed = ISO8601DateFormatter.apexDateOnly.date(from: date) else { return "None" }
+              let parsed = ISO8601DateFormatter.apexDateOnly.date(from: date) else { return language.text("None") }
         return parsed.formatted(.relative(presentation: .named).locale(language.language.locale))
     }
 

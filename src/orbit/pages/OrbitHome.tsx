@@ -7,7 +7,7 @@ import { ACCENTS } from '../../lib/theme.ts'
 import { todayIso } from '../../lib/plan.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { missionLabel } from '../domain/analysis.ts'
-import { campaignFamilyLabel, campaignPhaseLabel } from '../domain/campaign.ts'
+import { activeCampaign, campaignFamilyLabel, campaignPhaseLabel } from '../domain/campaign.ts'
 import { recommendMission } from '../domain/missions.ts'
 import type { RunMission } from '../domain/types.ts'
 import { OrbitFrame, OrbitPill } from '../components/OrbitFrame.tsx'
@@ -24,9 +24,9 @@ export function OrbitHome() {
   const { data, snapshots, toast } = useStore()
   const { state, syncState, exportPrivateData, deleteAllPrivateData } = useOrbitStore()
   const today = todayIso()
-  const activeCampaign = state.campaigns.find((campaign) => campaign.status === 'active') ?? null
-  const todaySession = activeCampaign
-    ? state.sessions.find((session) => session.campaign_id === activeCampaign.id && session.date === today && session.status === 'planned') ?? null
+  const currentCampaign = activeCampaign(state.campaigns)
+  const todaySession = currentCampaign
+    ? state.sessions.find((session) => session.campaign_id === currentCampaign.id && session.date === today && session.status === 'planned') ?? null
     : null
   const dayType = new Map(data.program_days.map((day) => [day.id, day.day_type]))
   const lowerDates = new Set(data.workout_sessions.filter((session) => ['legs_a', 'legs_b'].includes(dayType.get(session.program_day_id) ?? '')).map((session) => session.date))
@@ -74,7 +74,7 @@ export function OrbitHome() {
     const bPriority = (b.favourite ? 1000 : 0) + (routeCompletions.get(b.id) ?? 0)
     return bPriority - aPriority || b.updated_at.localeCompare(a.updated_at)
   })[0] ?? null
-  const raceDaysRemaining = activeCampaign ? Math.max(0, differenceInCalendarDays(parseISO(activeCampaign.race_date), parseISO(today))) : null
+  const raceDaysRemaining = currentCampaign ? Math.max(0, differenceInCalendarDays(parseISO(currentCampaign.race_date), parseISO(today))) : null
   const routeHistory = state.routes.map((route) => route.points)
 
   const start = () => navigate('/orbit/run', { state: {
@@ -147,9 +147,9 @@ export function OrbitHome() {
           <div className="mt-4 grid gap-3 border-t border-slate-200/70 pt-4 text-xs text-ink-soft sm:grid-cols-3"><p><strong className="text-ink">{t('Calendar:')}</strong> {todayEvent ? `${todayEvent.name} · ${todayEvent.type.replaceAll('_', ' ')}` : t('No demanding event recorded')}</p><p><strong className="text-ink">{t('Strength')}:</strong> {t(lowerDates.has(today) ? 'Lower-body work is scheduled' : 'No lower-body session recorded today')}</p><p><strong className="text-ink">{t('Nutrition:')}</strong> {t(todayNutrition?.kcal == null ? 'No intake logged yet' : `${todayNutrition.kcal} kcal logged so far`)}</p></div>
         </details>
 
-        {activeCampaign && (
+        {currentCampaign && (
           <GlassCard accent={ACCENTS.violet} className="p-5">
-            <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="font-mono text-[9px] font-bold tracking-widest text-violet uppercase">{t('Marathon Campaign')}</p><h3 className="mt-1 truncate font-display text-lg font-bold text-ink">{t(campaignFamilyLabel(activeCampaign.family))}</h3><p className="mt-1 text-xs font-medium text-ink-soft">{t(campaignPhaseLabel(activeCampaign.phase))} · {activeCampaign.race_name}{raceDaysRemaining != null ? ` · ${raceDaysRemaining} ${t('days remaining')}` : ''}</p></div><GhostButton onClick={() => navigate('/orbit/campaign')}>{t('Open')}</GhostButton></div>
+            <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="font-mono text-[9px] font-bold tracking-widest text-violet uppercase">{t('Marathon Campaign')}</p><h3 className="mt-1 truncate font-display text-lg font-bold text-ink">{t(campaignFamilyLabel(currentCampaign.family))}</h3><p className="mt-1 text-xs font-medium text-ink-soft">{t(campaignPhaseLabel(currentCampaign.phase))} · {currentCampaign.race_name}{raceDaysRemaining != null ? ` · ${raceDaysRemaining} ${t('days remaining')}` : ''}</p></div><GhostButton onClick={() => navigate('/orbit/campaign')}>{t('Open')}</GhostButton></div>
           </GlassCard>
         )}
 

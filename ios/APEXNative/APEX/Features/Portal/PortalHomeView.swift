@@ -44,7 +44,7 @@ struct PortalHomeView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(language.language.locale)).uppercased(with: language.language.locale))
+                    Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().gregorian(language.language.locale)).uppercased(with: language.language.locale))
                         .font(APEXFont.mono(11))
                         .tracking(2.2)
                         .foregroundStyle(APEXColor.secondaryInk)
@@ -505,10 +505,11 @@ private struct PortalTile: View {
 private struct ProfilePortalTile: View {
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var language = LanguageState.shared
     @State private var shine = false
 
     private var name: Text {
-        Text((session.profile?.displayName ?? "PROFILE").uppercased()).font(APEXFont.display(20))
+        Text((session.profile?.displayName ?? language.text("Profile")).uppercased()).font(APEXFont.display(20))
     }
 
     var body: some View {

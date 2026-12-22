@@ -197,7 +197,7 @@ struct TrainingProgramView: View {
                 }
                 if schedule.hasPrescription {
                     if let day = plan.programDay, !plan.exercises.isEmpty {
-                        Text(language.format("~%d min · %d exercises", day.estimatedMinutes, plan.exercises.count))
+                        Text(Self.dayLength(minutes: day.estimatedMinutes, exercises: plan.exercises.count, language: language))
                             .font(APEXFont.body(12, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
@@ -252,7 +252,7 @@ struct TrainingProgramView: View {
                         .font(APEXFont.display(21))
                         .fixedSize(horizontal: false, vertical: true)
                     if let day = plan.programDay {
-                        Text(language.format("~%d min · %d exercises", day.estimatedMinutes, plan.exercises.count))
+                        Text(Self.dayLength(minutes: day.estimatedMinutes, exercises: plan.exercises.count, language: language))
                             .font(APEXFont.body(12, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
@@ -730,12 +730,12 @@ struct TrainingProgramView: View {
         guard let operation = session.accountOperationLease() else { return }
         Task {
             do {
-                try await session.toggleDeload(operation: operation)
+                try await session.toggleDeload(on: selectedDate, operation: operation)
             } catch is CancellationError {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -750,7 +750,7 @@ struct TrainingProgramView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -836,6 +836,14 @@ private struct DayCard: View {
         let symbols = formatter.shortWeekdaySymbols ?? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
         let sundayFirstIndex = weekday == 7 ? 0 : weekday
         return symbols[sundayFirstIndex].uppercased(with: language.language.locale)
+    }
+}
+
+extension TrainingProgramView {
+    static func dayLength(minutes: Int, exercises: Int, language: LanguageState) -> String {
+        exercises == 1
+            ? language.format("~%d min · 1 exercise", minutes)
+            : language.format("~%d min · %d exercises", minutes, exercises)
     }
 }
 
@@ -952,17 +960,14 @@ enum TrackedWorkout {
         case check
     }
 
-    enum CheckDecision: Equatable {
+    enum CheckDecision: String, Codable, Equatable {
         case completed
         case skipped
     }
 
     static func setInputs(for exercises: [Exercise]) -> [WorkoutSetInput] {
         exercises.flatMap { exercise in
-            let descriptor = ExerciseLogging.descriptor(
-                movementNamed: exercise.name,
-                movementID: exercise.movementID
-            )
+            let descriptor = ExerciseLogging.descriptor(for: exercise)
             return (1...max(exercise.sets, 1)).map { set in
                 WorkoutSetInput(
                     exerciseID: exercise.id,
@@ -1060,13 +1065,7 @@ enum TrackedWorkout {
     }
 
     static func isReadyToFinish(_ inputs: [WorkoutSetInput]) -> Bool {
-        inputs.allSatisfy { input in
-            let descriptor = ExerciseLogging.descriptor(
-                movementNamed: input.exerciseName,
-                movementID: input.movementID
-            )
-            return input.skipped || hasFacts(input, descriptor: descriptor)
-        }
+        inputs.allSatisfy(ExerciseLogging.isResolved)
     }
 
     static func isReadyToFinish(
@@ -1077,22 +1076,11 @@ enum TrackedWorkout {
         inputs.allSatisfy { input in
             guard let exercise = exercises.first(where: { $0.id == input.exerciseID }),
                   workUnit(for: exercise) == .check else {
-                let descriptor = ExerciseLogging.descriptor(
-                    movementNamed: input.exerciseName,
-                    movementID: input.movementID
-                )
-                return input.skipped || hasFacts(input, descriptor: descriptor)
+                return ExerciseLogging.isResolved(input)
             }
             guard let decision = checkDecisions[setKey(for: input)] else { return false }
             return input == applying(decision, to: input)
         }
-    }
-
-    static func hasFacts(
-        _ input: WorkoutSetInput,
-        descriptor: ExerciseLoggingDescriptor
-    ) -> Bool {
-        descriptor.isSupported && ExerciseLogging.isValid(input)
     }
 }
 
@@ -1142,8 +1130,18 @@ enum GuidedWorkout {
     /// Whether a missed set's row saves with the workout's own Save button: only numbers the trainee typed do.
     /// A stretch counts as done with nothing typed, so it keeps needing its own Save or "skipped".
     static func savesWithTheWorkout(_ input: WorkoutSetInput) -> Bool {
-        let descriptor = ExerciseLogging.descriptor(movementNamed: input.exerciseName, movementID: input.movementID)
+        let descriptor = ExerciseLogging.descriptor(for: input)
         return !descriptor.fields.contains(.completion) && ExerciseLogging.isValid(input)
+    }
+
+    /// Going back to a set by its circle clears its result first. One that still holds a result was reopened
+    /// on the way forward: only a new result, ended with Done, replaces what was recorded.
+    static func recording(
+        _ input: WorkoutSetInput, pressedDone: Bool, in recorded: [WorkoutSetInput]
+    ) -> [WorkoutSetInput] {
+        let isThisSet = { (set: WorkoutSetInput) in set.exerciseID == input.exerciseID && set.setNumber == input.setNumber }
+        let earlier = recorded.last { isThisSet($0) && !$0.skipped && ExerciseLogging.isValid($0) }
+        return recorded.filter { !isThisSet($0) } + [pressedDone && !input.skipped && ExerciseLogging.isValid(input) ? input : earlier ?? input]
     }
 
     static func setInput(
@@ -1153,10 +1151,7 @@ enum GuidedWorkout {
         signedLoadKG: Double,
         skipped: Bool
     ) -> WorkoutSetInput {
-        let descriptor = ExerciseLogging.descriptor(
-            movementNamed: exercise.name,
-            movementID: exercise.movementID
-        )
+        let descriptor = ExerciseLogging.descriptor(for: exercise)
         let timed = PlayerTimeline.timedSeconds(exercise) != nil
         // shortcut: a Focus T25 session is no known movement, so its seconds stay in the only count it has and the
         // workout can be saved; upgrade when those rows are planned as a done-check like the newer ones.
@@ -1202,6 +1197,10 @@ struct TrackedWorkoutView: View {
     @State private var setInputs: [WorkoutSetInput]
     @State private var checkDecisions: [String: TrackedWorkout.CheckDecision] = [:]
     @State private var startedAt = Date()
+    @State private var didRestoreDraft = false
+    @State private var draftCleared = false
+    @State private var showExit = false
+    @State private var completionError = false
     @State private var isSaving = false
     @State private var completedSession: FinishedSession?
     @State private var watchWorkoutRequested = false
@@ -1223,10 +1222,7 @@ struct TrackedWorkoutView: View {
             exercises.map { exercise in
                 (
                     exercise.id,
-                    ExerciseLogging.descriptor(
-                        movementNamed: exercise.name,
-                        movementID: exercise.movementID
-                    )
+                    ExerciseLogging.descriptor(for: exercise)
                 )
             },
             uniquingKeysWith: { first, _ in first }
@@ -1250,7 +1246,7 @@ struct TrackedWorkoutView: View {
                             .font(APEXFont.mono(10, weight: .bold))
                             .tracking(1.4)
                             .foregroundStyle(accent)
-                        Text(day.name)
+                        Text(language.text(day.name))
                             .font(APEXFont.display(29))
                         Text(language.text("Record actual work for each planned set, or mark it skipped."))
                             .font(APEXFont.body(13, weight: .medium))
@@ -1282,10 +1278,28 @@ struct TrackedWorkoutView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(language.text("Exit")) { dismiss() }
+                    Button(language.text("Exit")) { if hasProgress { showExit = true } else { dismiss() } }
+                        .accessibilityIdentifier("tracked-workout-exit")
                 }
             }
         }
+        .confirmationDialog(language.text("Leave this workout?"), isPresented: $showExit, titleVisibility: .visible) {
+            Button(language.text("Leave workout")) { dismiss() }
+            Button(language.text("Delete"), role: .destructive) {
+                clearDraft()
+                dismiss()
+            }
+            Button(language.text("Keep training"), role: .cancel) {}
+        } message: {
+            Text(language.text("Your progress is saved on this device."))
+        }
+        .alert(language.text("Workout"), isPresented: $completionError) {
+            Button(language.text("OK"), role: .cancel) {}
+        } message: {
+            Text(language.text("Could not save workout. Your progress is saved on this device. Try again."))
+        }
+        .onChange(of: setInputs) { _, _ in persistDraft() }
+        .onChange(of: checkDecisions) { _, _ in persistDraft() }
         .fullScreenCover(item: $completedSession) { finished in
             WorkoutReceiptSheet(sessionID: finished.id, justFinished: true) {
                 completedSession = nil
@@ -1295,6 +1309,7 @@ struct TrackedWorkoutView: View {
         }
         .onAppear {
             session.openWorkoutScreens += 1
+            restoreDraft()
             guard !watchWorkoutRequested,
                   let operation = session.accountOperationLease() else { return }
             let launchID = UUID()
@@ -1323,6 +1338,41 @@ struct TrackedWorkoutView: View {
         }
     }
 
+    private var hasProgress: Bool {
+        !checkDecisions.isEmpty || setInputs != TrackedWorkout.setInputs(for: exercises)
+    }
+
+    private var draftOwnerID: UUID? { TrainingInduction.workoutOwnerID(in: session.data, day: day) }
+
+    private func restoreDraft() {
+        guard !didRestoreDraft, let ownerID = draftOwnerID else { return }
+        didRestoreDraft = true
+        guard let draft = PlayerTimeline.DraftStore.loadTracked(
+            userID: ownerID, dayID: day.id, date: date, lite: lite, exercises: exercises
+        ) else { return }
+        setInputs = draft.setInputs
+        checkDecisions = draft.checkDecisions
+        startedAt = draft.startedAt
+    }
+
+    private func persistDraft() {
+        guard !draftCleared, let ownerID = draftOwnerID else { return }
+        guard hasProgress else {
+            PlayerTimeline.DraftStore.clearTracked(userID: ownerID, dayID: day.id, date: date, lite: lite)
+            return
+        }
+        PlayerTimeline.DraftStore.save(PlayerTimeline.TrackedDraft(
+            userID: ownerID, dayID: day.id, date: date, lite: lite,
+            setInputs: setInputs, checkDecisions: checkDecisions, startedAt: startedAt
+        ))
+    }
+
+    private func clearDraft() {
+        draftCleared = true
+        guard let ownerID = draftOwnerID else { return }
+        PlayerTimeline.DraftStore.clearTracked(userID: ownerID, dayID: day.id, date: date, lite: lite)
+    }
+
     private func trackedSetRow(_ input: Binding<WorkoutSetInput>) -> some View {
         let current = input.wrappedValue
         let exercise = current.exerciseID.flatMap { exerciseByID[$0] }
@@ -1338,7 +1388,7 @@ struct TrackedWorkoutView: View {
                             .padding(.vertical, 5)
                             .background(accent.opacity(0.1), in: Capsule())
                     }
-                    Text(current.exerciseName)
+                    Text(language.text(current.exerciseName))
                         .font(APEXFont.body(14, weight: .bold))
                     Spacer()
                     Text(language.format(groupLabel == nil ? "SET %d" : "ROUND %d", current.setNumber))
@@ -1367,10 +1417,7 @@ struct TrackedWorkoutView: View {
                     if !input.wrappedValue.skipped, let exercise {
                         ExerciseFactFieldsView(
                             descriptor: descriptorByExerciseID[exercise.id]
-                                ?? ExerciseLogging.descriptor(
-                                    movementNamed: exercise.name,
-                                    movementID: exercise.movementID
-                                ),
+                                ?? ExerciseLogging.descriptor(for: exercise),
                             values: factValues(input)
                         )
                     }
@@ -1388,7 +1435,7 @@ struct TrackedWorkoutView: View {
         return language.format(
             "Plan · %@ %@",
             planned,
-            language.text(unit.rawValue)
+            language.text(MovementTiming.unit(unit.rawValue, for: TrackedWorkout.plannedWork(for: exercise)))
         )
     }
 
@@ -1448,6 +1495,7 @@ struct TrackedWorkoutView: View {
               let operation = session.accountOperationLease() else { return }
         isSaving = true
         Task {
+            defer { isSaving = false }
             do {
                 let finished = try await session.completeWorkout(
                     day: day,
@@ -1459,7 +1507,11 @@ struct TrackedWorkoutView: View {
                     operation: operation
                 )
                 guard session.accountOperationIsCurrent(operation) else { return }
-                isSaving = false
+                guard let finished else {
+                    completionError = true
+                    return
+                }
+                clearDraft()
                 watchWorkoutStartTask?.cancel()
                 watchWorkoutStartTask = nil
                 if let watchOperation = watchWorkoutOperation,
@@ -1468,17 +1520,13 @@ struct TrackedWorkoutView: View {
                 }
                 watchWorkoutOperation = nil
                 watchWorkoutLaunchID = nil
-                if let finished {
-                    completedSession = FinishedSession(id: finished)
-                } else {
-                    dismiss()
-                }
+                completedSession = FinishedSession(id: finished)
             } catch is CancellationError {
+                if session.accountOperationIsCurrent(operation) { completionError = true }
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                isSaving = false
-                session.alertMessage = error.localizedDescription
+                completionError = true
             }
         }
     }
@@ -1629,7 +1677,7 @@ struct WorkoutDayView: View {
                                         .font(APEXFont.mono(11))
                                         .foregroundStyle(accent)
                                     if !exercise.notes.isEmpty {
-                                        Text(language.text(exercise.notes))
+                                        Text(ExerciseCatalog.localizedNote(exercise.notes, language: language))
                                             .font(APEXFont.body(12, weight: .medium))
                                             .foregroundStyle(APEXColor.secondaryInk)
                                     }
@@ -1719,18 +1767,23 @@ struct WorkoutDayView: View {
 
     static func prescription(_ exercise: Exercise, sets: Int, language: LanguageState) -> String {
         let reps = exercise.repUnit == "max" ? language.text("MAX") : exercise.repMin == exercise.repMax ? "\(exercise.repMax)" : "\(exercise.repMin)–\(exercise.repMax)"
-        let unit = language.text(exercise.repUnit.uppercased())
+        let unit = language.text(MovementTiming.unit(exercise.repUnit, for: max(exercise.repMin, exercise.repMax)))
+            .uppercased(with: language.language.locale)
         let movement = MovementTiming.movement(named: exercise.name)
         let noun = language.text(
             (sets == 1
                 ? movement?.setNoun
                 : movement?.setNounPlural)
-            ?? MovementTiming.fallbackNoun(repUnit: exercise.repUnit)
+            ?? MovementTiming.fallbackNoun(repUnit: exercise.repUnit) + (sets == 1 ? "" : "s")
         ).uppercased(with: language.language.locale)
         // Something performed once does not need a count in front of it.
         let lead = sets == 1 && movement?.showsSetCount == false
             ? noun
             : "\(sets) \(noun)"
+        if exercise.repUnit == "max" {
+            return language.format("%@ · %@", lead, reps)
+                + (exercise.perSide ? " / " + language.text("side").uppercased(with: language.language.locale) : "")
+        }
         return exercise.perSide
             ? language.format("%@ · %@ %@ / SIDE", lead, reps, unit)
             : language.format("%@ · %@ %@", lead, reps, unit)
@@ -1780,6 +1833,7 @@ struct WorkoutPlayerView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var restRingDiameter: CGFloat = 116
+    @ScaledMetric(relativeTo: .caption) private var holdRingDiameter: CGFloat = 80
     @State private var language = LanguageState.shared
     let day: ProgramDay
     let exercises: [Exercise]
@@ -1990,7 +2044,9 @@ struct WorkoutPlayerView: View {
             return total + StrengthProgress.moved(loggedName: set.exerciseName, movement: movement, perSide: perSide).reps(set.reps ?? 0)
         }
         if reps > 0 {
-            return language.format("%d recorded · %d total reps", recorded.count, reps)
+            return reps == 1
+                ? language.format("%d recorded · 1 total rep", recorded.count)
+                : language.format("%d recorded · %d total reps", recorded.count, reps)
         }
         return language.format("%d recorded", recorded.count)
     }
@@ -2001,23 +2057,20 @@ struct WorkoutPlayerView: View {
         }
         let movement = MovementTiming.movement(named: exercise.name)
         if movement?.showsSetCount == false && exercise.sets <= 1 { return nil }
-        let noun = language.text(
-            movement?.setNoun ?? MovementTiming.fallbackNoun(repUnit: exercise.repUnit)
-        ).uppercased(with: language.language.locale)
+        let noun = setNoun(exercise).uppercased(with: language.language.locale)
         return language.format("%@ %d OF %d", noun, currentSet, exercise.sets)
     }
 
-    private func skipNoun(_ exercise: Exercise) -> String {
-        let noun = MovementTiming.movement(named: exercise.name)?.setNoun ?? "set"
-        return language.text(noun)
+    private func setNoun(_ exercise: Exercise) -> String {
+        language.text(MovementTiming.setNoun(of: exercise.name, repUnit: exercise.repUnit))
     }
 
     private func tempoLine(_ exercise: Exercise) -> String? {
         if !exercise.tempoNote.isEmpty { return language.text(exercise.tempoNote) }
         let movement = MovementTiming.movement(named: exercise.name)
         guard movement?.countsReps ?? (exercise.repUnit == "reps") else { return nil }
-        let up = exercise.tempoUp.formatted(.number.precision(.fractionLength(0...1)))
-        let down = exercise.tempoDown.formatted(.number.precision(.fractionLength(0...1)))
+        let up = exercise.tempoUp.formatted(.number.precision(.fractionLength(0...1)).locale(language.language.locale))
+        let down = exercise.tempoDown.formatted(.number.precision(.fractionLength(0...1)).locale(language.language.locale))
         return language.format("FITR MAX paces you: %@s up, %@s down", up, down)
     }
 
@@ -2507,6 +2560,20 @@ struct WorkoutPlayerView: View {
         showingActiveSet && dynamicTypeSize == .accessibility5
     }
 
+    /// Named as in Settings, and spoken as the switch it is.
+    private func soundButton(_ symbol: String, _ name: String, on: Bool, toggle: @escaping () -> Void) -> some View {
+        Button(action: toggle) {
+            Image(systemName: symbol)
+                .padding(dynamicTypeSize.isAccessibilitySize ? 12 : 0)
+                .frame(minWidth: 35, minHeight: 35)
+                .background(.white.opacity(0.7), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(language.text(name), isOn: Binding(get: { on }, set: { _ in toggle() }))
+        }
+    }
+
     private var playerHeader: some View {
         let accessible = dynamicTypeSize.isAccessibilitySize
         let controls = accessible ? AnyLayout(FlowLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
@@ -2527,25 +2594,12 @@ struct WorkoutPlayerView: View {
                 if let room {
                     TrainTogetherHeaderButtons(room: room, muted: $roomMuted, accent: accent)
                 } else {
-                    Button {
+                    soundButton(voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill", "Voice announcements", on: voiceOn) {
                         updateSettings { $0.voiceOn.toggle() }
-                    } label: {
-                        Image(systemName: voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                            .padding(accessible ? 12 : 0)
-                            .frame(minWidth: 35, minHeight: 35)
-                            .background(.white.opacity(0.7), in: Circle())
                     }
-                    .buttonStyle(.plain)
-
-                    Button {
+                    soundButton(ticksOn ? "metronome.fill" : "metronome", "Cadence ticks", on: ticksOn) {
                         updateSettings { $0.ticksOn.toggle() }
-                    } label: {
-                        Image(systemName: ticksOn ? "metronome.fill" : "metronome")
-                            .padding(accessible ? 12 : 0)
-                            .frame(minWidth: 35, minHeight: 35)
-                            .background(.white.opacity(0.7), in: Circle())
                     }
-                    .buttonStyle(.plain)
                 }
             }
 
@@ -2610,7 +2664,7 @@ struct WorkoutPlayerView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -2636,10 +2690,7 @@ struct WorkoutPlayerView: View {
                             let exercise = exercises[exerciseIndex]
                             let set = position.setNumber
                             let done = setInputs.contains { $0.exerciseID == exercise.id && $0.setNumber == set }
-                            let noun = language.text(
-                                MovementTiming.movement(named: exercise.name)?.setNoun
-                                ?? MovementTiming.fallbackNoun(repUnit: exercise.repUnit)
-                            )
+                            let noun = setNoun(exercise)
                             progressPill(
                                 label: position.groupLabel.map { "\($0)·\(set)" }
                                     ?? (exercise.perSide ? "\(exerciseIndex + 1)·\(set)" : "\(exerciseIndex + 1)\(set > 1 ? ".\(set)" : "")"),
@@ -2840,7 +2891,7 @@ struct WorkoutPlayerView: View {
                         /* "Skip set" is wrong on a stretch flow you hold once
                            and on a carry you walk once. The movement says what
                            its unit of work is called. */
-                        SetSkipButton(title: language.format("Skip %@", skipNoun(current)), proxy: proxy) {
+                        SetSkipButton(title: language.format("Skip %@", setNoun(current)), proxy: proxy) {
                             if room != nil { skipMyRoomSet() } else { endCurrentSet(skipped: true) }
                         }
                     }
@@ -2892,18 +2943,7 @@ struct WorkoutPlayerView: View {
                     }
 
                     if let hold = timedSeconds(current) {
-                        ZStack {
-                            Circle().stroke(APEXColor.ink.opacity(0.08), lineWidth: 12)
-                            Circle()
-                                .trim(from: 0, to: hold == 0 ? 0 : CGFloat(max(0, hold - repElapsed) / hold))
-                                .stroke(accent.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                            Text("\(Int(max(0, hold - repElapsed).rounded(.up)))")
-                                .font(APEXFont.mono(48))
-                                .foregroundStyle(accent)
-                                .contentTransition(.numericText())
-                        }
-                        .frame(width: 170, height: 170)
+                        holdCountdown(hold)
                         Text(language.text("Remaining"))
                             .font(APEXFont.mono(13))
                             .foregroundStyle(APEXColor.secondaryInk)
@@ -3022,6 +3062,40 @@ struct WorkoutPlayerView: View {
         }
     }
 
+    private func countdownRing(_ progress: CGFloat, _ seconds: some View, diameter: CGFloat) -> some View {
+        ZStack {
+            Circle().stroke(APEXColor.ink.opacity(0.08), lineWidth: 12)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(accent.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            seconds.fixedSize()
+        }
+        .frame(width: diameter, height: diameter)
+    }
+
+    /// 170 pt up to XXXL. The accessibility sizes outgrow that, so the ring widens with the number
+    /// and, where the screen is too narrow for it, gives way to a bar.
+    private func holdCountdown(_ hold: Double) -> some View {
+        let left = max(0, hold - repElapsed)
+        let progress = hold == 0 ? 0 : CGFloat(left / hold)
+        let growth: CGFloat = hold >= 1000 ? 1.75 : hold >= 100 ? 1.35 : 1
+        let diameter = dynamicTypeSize.isAccessibilitySize ? max(170, holdRingDiameter * growth) : 170
+        func seconds(_ size: CGFloat) -> some View {
+            Text("\(Int(left.rounded(.up)))")
+                .font(APEXFont.mono(size))
+                .foregroundStyle(accent)
+                .contentTransition(.numericText())
+        }
+        return ViewThatFits(in: .horizontal) {
+            countdownRing(progress, seconds(48), diameter: diameter)
+            VStack {
+                seconds(hold >= 1000 ? 36 : 48)
+                ProgressView(value: progress).tint(accent).accessibilityHidden(true)
+            }
+        }
+    }
+
     private var restCountdown: some View {
         let progress = timerTotal == 0 ? 0 : CGFloat(timerRemaining) / CGFloat(timerTotal)
         let diameter = restRingDiameter * (timerTotal >= 1000 ? 1.3 : 1)
@@ -3038,15 +3112,7 @@ struct WorkoutPlayerView: View {
                         .frame(minWidth: 64, idealWidth: 90, maxWidth: 170)
                         .frame(height: 124)
                 }
-                ZStack {
-                    Circle().stroke(APEXColor.ink.opacity(0.08), lineWidth: 12)
-                    Circle()
-                        .trim(from: 0, to: progress)
-                        .stroke(accent.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    seconds.fixedSize()
-                }
-                .frame(width: diameter, height: diameter)
+                countdownRing(progress, seconds, diameter: diameter)
             }
             VStack {
                 seconds
@@ -3071,6 +3137,9 @@ struct WorkoutPlayerView: View {
                         named: last.exerciseName,
                         movementID: last.movementID
                     )
+                    let noun = movement?.setNoun ?? MovementTiming.fallbackNoun(
+                        repUnit: exercises.first { $0.id == last.exerciseID }?.repUnit ?? ""
+                    )
                     VStack(alignment: .leading, spacing: 13) {
                         Text(language.text("LOG THIS SET DURING THE BREAK"))
                             .font(APEXFont.mono(10))
@@ -3086,7 +3155,7 @@ struct WorkoutPlayerView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(language.text(last.exerciseName))
                                     .font(APEXFont.display(23))
-                                Text("\(language.text(movement?.setNoun.capitalized ?? "Set")) \(last.setNumber)")
+                                Text("\(language.text(noun).capitalized) \(last.setNumber)")
                                     .font(APEXFont.body(14, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }
@@ -3094,10 +3163,7 @@ struct WorkoutPlayerView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("workout-rest-logged-set")
                         ExerciseFactFieldsView(
-                            descriptor: ExerciseLogging.descriptor(
-                                movementNamed: last.exerciseName,
-                                movementID: last.movementID
-                            ),
+                            descriptor: ExerciseLogging.descriptor(for: last),
                             values: guidedFactValues($setInputs, last), guided: true
                         )
                         if !lastSetResolved { skipSetActions }
@@ -3143,10 +3209,7 @@ struct WorkoutPlayerView: View {
                             .foregroundStyle(APEXColor.secondaryInk)
                     } else {
                         ExerciseFactFieldsView(
-                            descriptor: ExerciseLogging.descriptor(
-                                movementNamed: last.exerciseName,
-                                movementID: last.movementID
-                            ),
+                            descriptor: ExerciseLogging.descriptor(for: last),
                             values: guidedFactValues($setInputs, last), guided: true
                         )
                         skipSetActions
@@ -3225,7 +3288,7 @@ struct WorkoutPlayerView: View {
                             setHelp
                         }
                         ExerciseFactFieldsView(
-                            descriptor: ExerciseLogging.descriptor(movementNamed: input.exerciseName, movementID: input.movementID),
+                            descriptor: ExerciseLogging.descriptor(for: input),
                             values: guidedFactValues($completionReviewInputs, input), guided: true
                         )
                         HStack {
@@ -3358,7 +3421,7 @@ struct WorkoutPlayerView: View {
             Spacer()
             Button { adjust(-step) } label: { Image(systemName: "minus") }
                 .buttonStyle(.bordered)
-            Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)))) \(language.text(unit))")
+            Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")
                 .font(APEXFont.mono(15))
                 .frame(minWidth: 76)
             Button { adjust(step) } label: { Image(systemName: "plus") }
@@ -3598,7 +3661,7 @@ struct WorkoutPlayerView: View {
             // Counted as it goes, so a hold ended early keeps the seconds it lasted.
             actualReps = Int(min(hold, repElapsed))
             if repElapsed >= hold {
-                endCurrentSet(skipped: false)
+                endCurrentSet(skipped: false, ranOut: true)
             }
             return
         }
@@ -3619,7 +3682,7 @@ struct WorkoutPlayerView: View {
             }
         }
         if let seconds = PlayerTimeline.countedSetSeconds(current, alternating: alternating), repElapsed >= seconds {
-            endCurrentSet(skipped: false)
+            endCurrentSet(skipped: false, ranOut: true)
         }
     }
 
@@ -3713,7 +3776,7 @@ struct WorkoutPlayerView: View {
     /// What the coach says as a set starts: group, exercise, set count, side.
     private func setIntroduction(_ exercise: Exercise, groupLabel: String?, setNumber: Int) -> [VoicePart] {
         let noun = groupLabel == nil
-            ? (MovementTiming.movement(named: exercise.name)?.setNoun ?? MovementTiming.fallbackNoun(repUnit: exercise.repUnit))
+            ? MovementTiming.setNoun(of: exercise.name, repUnit: exercise.repUnit)
             : "round"
         let setText = groupLabel == nil
             ? "\(language.text(noun).capitalized) \(setNumber) \(language.text("of")) \(exercise.sets)."
@@ -3729,7 +3792,7 @@ struct WorkoutPlayerView: View {
         return parts
     }
 
-    private func endCurrentSet(skipped: Bool) {
+    private func endCurrentSet(skipped: Bool, ranOut: Bool = false) {
         guard phase == .active, let current else { return }
         cancelAnnouncement()
         let measuredWork: Int
@@ -3757,8 +3820,7 @@ struct WorkoutPlayerView: View {
             signedLoadKG: currentWeight,
             skipped: recordSkipped
         )
-        setInputs.removeAll { $0.exerciseID == current.id && $0.setNumber == currentSet }
-        setInputs.append(input)
+        setInputs = GuidedWorkout.recording(input, pressedDone: !ranOut, in: setInputs)
 
         let finalSet = nextWorkPosition == nil
         subSecond = 0
@@ -4063,10 +4125,10 @@ struct WorkoutPlayerView: View {
     /// Skipping is this person's own; the room carries on.
     private func skipMyRoomSet() {
         guard let current else { return }
-        setInputs.removeAll { $0.exerciseID == current.id && $0.setNumber == currentSet }
-        setInputs.append(GuidedWorkout.setInput(
+        let skipped = GuidedWorkout.setInput(
             for: current, setNumber: currentSet, measuredWork: 0, signedLoadKG: currentWeight, skipped: true
-        ))
+        )
+        setInputs = GuidedWorkout.recording(skipped, pressedDone: false, in: setInputs)
     }
 
     private func finishEndedRoom(_ room: TrainTogetherRoom) {

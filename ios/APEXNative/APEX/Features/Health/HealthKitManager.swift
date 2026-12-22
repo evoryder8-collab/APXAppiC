@@ -903,16 +903,16 @@ final class HealthKitManager {
             configuration.activityType = .walking
             configuration.locationType = .outdoor
         }
-        let result: (started: Bool, error: String?) = await withCheckedContinuation { continuation in
+        let result: (started: Bool, error: (any Error)?) = await withCheckedContinuation { continuation in
             store.startWatchApp(with: configuration) { started, error in
-                continuation.resume(returning: (started, error?.localizedDescription))
+                continuation.resume(returning: (started, error))
             }
         }
         /* The caller needs to know whether the external launch happened even
            when this manager's account generation was revoked meanwhile, so
            it can send the owner-qualified compensating stop. */
         guard accountGeneration == requestGeneration else { return result.started }
-        if let error = result.error { message = error }
+        if let error = result.error { message = AuthFailureCopy.key(for: error) }
         return result.started
     }
 

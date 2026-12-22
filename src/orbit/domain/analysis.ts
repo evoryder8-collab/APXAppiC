@@ -1,7 +1,8 @@
-import { geographicDistanceM, pointAtDistance, polylineDistanceM } from './geo.ts'
+import { pointAtDistance, trackDistanceM, trackDurationS } from './geo.ts'
 import type {
   OrbitRoute,
   OrbitRun,
+  PauseInterval,
   PersonalSegment,
   RouteDna,
   RunMission,
@@ -57,14 +58,19 @@ export function classifySplits(splits: RunSplit[]): 'negative' | 'even' | 'posit
   return 'even'
 }
 
-export function cardiacDriftPct(samples: TrackSample[]): number | null {
+/* An old run keeps the numbers it was saved with, so its pauses stay in every later reading too. */
+function excludedPauses(run: OrbitRun): PauseInterval[] {
+  return run.metrics.pauses_excluded ? run.pauses : []
+}
+
+export function cardiacDriftPct(samples: TrackSample[], pauses: PauseInterval[] = []): number | null {
   const valid = samples.filter((sample) => sample.heart_rate_bpm != null)
-  if (valid.length < 20 || valid.at(-1)!.recorded_at - valid[0].recorded_at < 30 * 60 * 1000) return null
+  if (valid.length < 20 || trackDurationS(valid, pauses) < 30 * 60) return null
   const midpoint = Math.floor(valid.length / 2)
   const halves = [valid.slice(0, midpoint), valid.slice(-midpoint)]
   const efficiency = halves.map((half) => {
-    const distanceM = polylineDistanceM(half)
-    const durationS = (half.at(-1)!.recorded_at - half[0].recorded_at) / 1000
+    const distanceM = trackDistanceM(half, pauses)
+    const durationS = trackDurationS(half, pauses)
     const speedMps = durationS > 0 ? distanceM / durationS : 0
     const heartRate = mean(half.map((sample) => sample.heart_rate_bpm!)) ?? 0
     return heartRate > 0 ? speedMps / heartRate : 0
@@ -111,7 +117,7 @@ function missionExecution(run: OrbitRun, stability: number | null): MissionExecu
 export function analyzeRun(run: OrbitRun): RunDebriefAnalysis {
   const stability = paceStabilityPct(run.metrics.splits)
   const split = classifySplits(run.metrics.splits)
-  const drift = cardiacDriftPct(run.samples)
+  const drift = cardiacDriftPct(run.samples, excludedPauses(run))
   const finalThird = finalThirdChangePct(run.metrics.splits)
   const effort = run.check_in.perceived_effort
   const trainingLoad = effort != null ? Math.round(run.metrics.moving_s / 60 * effort) : null
@@ -188,18 +194,19 @@ export function buildRouteDna(route: OrbitRoute, runs: OrbitRun[]): RouteDna | n
   }
 }
 
-function sampleIndexNearDistance(samples: TrackSample[], targetM: number): number {
-  const point = pointAtDistance(samples, targetM)
+function sampleIndexNearDistance(samples: TrackSample[], targetM: number, pauses: PauseInterval[]): number {
+  const point = pointAtDistance(samples, targetM, pauses)
   return point ? samples.indexOf(point) : -1
 }
 
 export function segmentEffort(run: OrbitRun, segment: PersonalSegment): SegmentEffort | null {
-  const startIndex = sampleIndexNearDistance(run.samples, segment.start_distance_m)
-  const endIndex = sampleIndexNearDistance(run.samples, segment.end_distance_m)
+  const pauses = excludedPauses(run)
+  const startIndex = sampleIndexNearDistance(run.samples, segment.start_distance_m, pauses)
+  const endIndex = sampleIndexNearDistance(run.samples, segment.end_distance_m, pauses)
   if (startIndex < 0 || endIndex <= startIndex) return null
   const samples = run.samples.slice(startIndex, endIndex + 1)
-  const distanceM = samples.reduce((total, sample, index) => index === 0 ? 0 : total + geographicDistanceM(samples[index - 1], sample), 0)
-  const durationS = (samples.at(-1)!.recorded_at - samples[0].recorded_at) / 1000
+  const distanceM = trackDistanceM(samples, pauses)
+  const durationS = trackDurationS(samples, pauses)
   if (distanceM < 50 || durationS <= 0) return null
   const heartRates = samples.map((sample) => sample.heart_rate_bpm).filter((value): value is number => value != null)
   const cadence = samples.map((sample) => sample.cadence_spm).filter((value): value is number => value != null)
@@ -213,6 +220,20 @@ export function segmentEffort(run: OrbitRun, segment: PersonalSegment): SegmentE
     heart_rate_avg: heartRates.length > 0 ? Math.round(mean(heartRates)!) : null,
     cadence_avg: cadence.length > 0 ? Math.round(mean(cadence)!) : null,
     elevation_delta_m: startElevation != null && endElevation != null ? Math.round(endElevation - startElevation) : null,
+  }
+}
+
+export function segmentSummary(segment: PersonalSegment, runs: OrbitRun[]): { best: SegmentEffort; recent: SegmentEffort; typical_s: number } | null {
+  const efforts = runs
+    .filter((run) => run.route_id === segment.route_id && run.status === 'completed')
+    .sort((a, b) => a.started_at.localeCompare(b.started_at))
+    .map((run) => segmentEffort(run, segment))
+    .filter((effort) => effort != null)
+  if (efforts.length === 0) return null
+  return {
+    best: efforts.reduce((best, effort) => effort.duration_s < best.duration_s ? effort : best),
+    recent: efforts.at(-1)!,
+    typical_s: Math.round(median(efforts.map((effort) => effort.duration_s))),
   }
 }
 

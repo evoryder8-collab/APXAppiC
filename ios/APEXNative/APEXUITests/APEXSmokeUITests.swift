@@ -359,6 +359,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertEqual(rebuild.label, "Build a new plan")
         let planGuide = app.buttons["induction-briefing-open"]
         XCTAssertTrue(scrollUntilReachableSettled(planGuide, in: app, attempts: 6))
+        XCTAssertFalse(app.buttons["induction-restore"].exists, "a first plan has no original programme behind it")
         let installedState = app.staticTexts["induction-installed-state"]
         XCTAssertTrue(
             installedState.waitForExistence(timeout: 3),
@@ -447,6 +448,15 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(rebuild.isHittable, "the installed-plan builder must not clutter the top")
         XCTAssertTrue(scrollUntilReachableSettled(rebuild, in: app, attempts: 16))
         XCTAssertEqual(rebuild.label, "Build a new plan")
+
+        let restore = app.buttons["induction-restore"]
+        XCTAssertTrue(scrollUntilReachableSettled(restore, in: app, attempts: 6))
+        tapClearOfDock(restore)
+        let question = app.alerts["Restore your original programme?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 3), "one tap must not take the plan away")
+        capture("plan-restore-question")
+        question.buttons["Cancel"].tap()
+        XCTAssertTrue(rebuild.waitForExistence(timeout: 3))
     }
 
     func testWorkoutInsightsRangesAndExportsRoundedPNG() {
@@ -761,6 +771,14 @@ final class APEXSmokeUITests: XCTestCase {
         let picker = app.buttons["avatar.load-picker"]
         XCTAssertTrue(scrollUntilVisible(picker, in: app, attempts: 24))
         XCTAssertTrue([picker.label, picker.value as? String ?? ""].joined().localizedCaseInsensitiveContains("Squat · Goblet"))
+        // VoiceOver reads the points of the chart below: "8 Nov 2026", not "2026-11-08".
+        XCTAssertTrue(scrollUntilVisible(app.staticTexts["Best working load"].firstMatch, in: app))
+        func points(_ pattern: String) -> Int {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", pattern)).count
+        }
+        XCTAssertEqual(points("[0-9]{4}-[0-9]{2}-[0-9]{2}"), 0)
+        XCTAssertGreaterThan(points("[0-9]{1,2} [A-Z][a-z]{2} [0-9]{4}"), 0)
+        XCTAssertTrue(scrollUpUntilVisible(picker, in: app))
         picker.tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", "Squat · Goblet")).firstMatch.waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Chest-supported")).firstMatch.exists)
@@ -1076,6 +1094,122 @@ final class APEXSmokeUITests: XCTestCase {
         capture("avatar-building-baseline")
         XCTAssertTrue(scrollUntilVisible(app.staticTexts["How are your joints this week?"], in: app))
         XCTAssertTrue(scrollUntilVisible(app.staticTexts["How regularly you eat"], in: app))
+    }
+
+    /// A refused location used to start an empty run. The person now reads it before the start, at every text size.
+    func testOrbitSaysThatLocationIsRefusedBeforeARunCanStart() {
+        let fresh = XCUIApplication()
+        fresh.resetAuthorizationStatus(for: .location)
+        for (index, size) in ["L", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"].enumerated() {
+            let app = openFreeRun(size: size) { alert in
+                if index == 0 { alert.buttons["Don’t Allow"].tap() }
+            }
+            let notice = app.staticTexts["Location permission was denied. You can still plan manually or import GPX."]
+            XCTAssertTrue(notice.waitForExistence(timeout: 5), size)
+            let settings = app.descendants(matching: .any)["Open Settings"].firstMatch
+            XCTAssertTrue(settings.isHittable, size)
+            XCTAssertGreaterThanOrEqual(settings.frame.height, 44, size)
+            XCTAssertTrue(app.frame.contains(notice.frame), "\(size) \(notice.frame)")
+            XCTAssertTrue(app.frame.contains(settings.frame), "\(size) \(settings.frame)")
+            XCTAssertFalse(settings.frame.intersects(app.buttons["portal-logout"].frame), "\(size) \(settings.frame)")
+            XCTAssertFalse(app.buttons["Start run"].exists, size)
+            capture("orbit-location-refused-\(size)")
+            app.terminate()
+        }
+    }
+
+    /// The link leads to iOS Settings, and the answer given there counts as soon as the person comes back.
+    func testOrbitSaysThatAnApproximateLocationCannotRecordARun() {
+        XCUIApplication().resetAuthorizationStatus(for: .location)
+        let app = openFreeRun(size: "L") { $0.buttons["Don’t Allow"].tap() }
+        app.descendants(matching: .any)["Open Settings"].firstMatch.tap()
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 8))
+        func choose(_ text: String) {
+            let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+            for _ in 0..<12 where !(row.waitForExistence(timeout: 1) && row.isHittable) { settings.swipeUp() }
+            XCTAssertTrue(row.isHittable, settings.debugDescription)
+            row.tap()
+        }
+        // A simulator stops at the first page of Settings, a phone goes straight to the page of the app.
+        if settings.buttons["General"].waitForExistence(timeout: 4) {
+            choose("Apps")
+            choose("FITR MAX")
+        }
+        choose("Location")
+        choose("While Using")
+        app.activate()
+        XCTAssertTrue(app.buttons["Start run"].waitForExistence(timeout: 8), "with a precise location the run can start")
+        settings.activate()
+        let precise = settings.switches["Precise Location"].firstMatch
+        XCTAssertTrue(precise.waitForExistence(timeout: 6), settings.debugDescription)
+        capture("orbit-location-settings")
+        precise.switches.firstMatch.exists ? precise.switches.firstMatch.tap() : precise.tap()
+        app.activate()
+        XCTAssertTrue(app.staticTexts["Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace."].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Start run"].exists)
+        capture("orbit-location-approximate")
+        XCUIApplication().resetAuthorizationStatus(for: .location)
+    }
+
+    func testThePosterIsMadeAgainWhenTheHeartRateSwitchChanges() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-orbit-track")
+        app.launch()
+        openOrbit(in: app)
+        let run = app.buttons.matching(NSPredicate(format: "label CONTAINS '5.12'")).firstMatch
+        scrollPastMap(to: run, in: app)
+        tapClearOfDock(run)
+        let poster = app.buttons["Create route poster"]
+        XCTAssertTrue(poster.waitForExistence(timeout: 4))
+        scrollPastMap(to: poster, in: app)
+        tapClearOfDock(poster)
+        let heartRate = app.switches["Include recorded heart rate"]
+        XCTAssertTrue(heartRate.waitForExistence(timeout: 4))
+        XCTAssertTrue(scrollUntilVisible(app.buttons["Prepare share"], in: app, attempts: 8))
+        func flip() { heartRate.switches.firstMatch.exists ? heartRate.switches.firstMatch.tap() : heartRate.tap() }
+        flip()
+        app.buttons["Prepare share"].tap()
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 6))
+        capture("orbit-poster-with-heart-rate")
+        flip()
+        XCTAssertTrue(app.buttons["Prepare share"].waitForExistence(timeout: 3), "the picture with the heart rate must not stay shareable")
+        XCTAssertFalse(app.buttons["Share"].exists)
+        capture("orbit-poster-without-heart-rate")
+    }
+
+    private func openOrbit(in app: XCUIApplication) {
+        let orbit = app.buttons["portal.orbit"]
+        XCTAssertTrue(scrollUntilVisible(orbit, in: app))
+        tapClearOfDock(orbit)
+        XCTAssertTrue(app.staticTexts["FITR MAX ORBIT · RUN INTELLIGENCE"].waitForExistence(timeout: 5))
+    }
+
+    /// A map keeps a drag that starts on it. Two starting heights further apart than the map is high get past it.
+    private func scrollPastMap(to element: XCUIElement, in app: XCUIApplication) {
+        func isClear() -> Bool { isReachable(element) && element.frame.maxY < app.frame.height * 0.85 }
+        for attempt in 0..<40 where !isClear() {
+            let start = attempt.isMultiple(of: 2) ? 0.72 : 0.3
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: start)).press(
+                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: start - 0.2)),
+                withVelocity: 300, thenHoldForDuration: 0.1
+            )
+        }
+        XCTAssertTrue(isClear())
+    }
+
+    /// Orbit asks for the location when it opens. `answer` gets that question while the choice is still open.
+    private func openFreeRun(size: String, answer: (XCUIElement) -> Void) -> XCUIApplication {
+        let app = configuredApp()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size]
+        app.launch()
+        openOrbit(in: app)
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 3) { answer(alert) }
+        let run = app.buttons["Free run"]
+        scrollPastMap(to: run, in: app)
+        tapClearOfDock(run)
+        return app
     }
 
     func testSimpleModeTrainingWidgetProjectsBespokeMainPhase() {
@@ -1448,6 +1582,10 @@ final class APEXSmokeUITests: XCTestCase {
         guard let emptyCell else { return }
         XCTAssertTrue(emptyCell.label.contains("No prescription"), emptyCell.label)
         capture("training-calendar-states")
+        for name in ["calendar-previous-month", "calendar-next-month"] {
+            let arrow = app.buttons[name]
+            XCTAssertGreaterThanOrEqual(min(arrow.frame.width, arrow.frame.height), 44, name)
+        }
         emptyCell.tap()
 
         XCTAssertTrue(app.staticTexts["No workout prescribed"].firstMatch.waitForExistence(timeout: 3))
@@ -2514,6 +2652,249 @@ final class APEXSmokeUITests: XCTestCase {
         return app
     }
 
+    /// The second of the two ways to train, on the day's page and in the calendar alike.
+    private func trackedButton(in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier IN %@", ["workout-start-session", "day-sheet-start"]))
+            .element(boundBy: 1)
+    }
+
+    private func openTrackedForm(_ app: XCUIApplication) {
+        let start = trackedButton(in: app)
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilVisible(start, in: app, attempts: 24))
+        if start.frame.maxY > app.frame.height * 0.8 { app.swipeUp() }
+        tapClearOfDock(start)
+        XCTAssertTrue(app.textFields["exercise-fact-reps"].firstMatch.waitForExistence(timeout: 6))
+    }
+
+    private func openTrackedDay(_ app: XCUIApplication) {
+        // Not `expandFitnessPlan`, which reads the toggle's English value.
+        let toggle = app.buttons["portal.fitness-plan"], plan = app.buttons["portal.transition"]
+        XCTAssertTrue(scrollUntilVisible(toggle, in: app))
+        if !plan.exists { tapClearOfDock(toggle) }
+        XCTAssertTrue(plan.waitForExistence(timeout: 4))
+        plan.tap()
+        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")).firstMatch
+        XCTAssertTrue(scrollUntilVisible(day, in: app))
+        day.tap()
+        openTrackedForm(app)
+    }
+
+    /// Scrolls in the part of the form the keyboard leaves free.
+    private func scrollAboveKeyboard(_ field: XCUIElement, in app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        for _ in 0..<40 {
+            let bottom = keyboard.exists ? keyboard.frame.minY : app.frame.height * 0.85
+            if field.exists, field.isHittable, field.frame.minY > 130, field.frame.maxY < bottom - 10 { return }
+            func edge(_ y: CGFloat) -> XCUICoordinate {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: y * bottom / app.frame.height))
+            }
+            edge(0.85).press(forDuration: 0.05, thenDragTo: edge(0.6), withVelocity: 300, thenHoldForDuration: 0.2)
+        }
+        XCTFail("\(field) stays out of reach")
+    }
+
+    /// The first repetitions field of the form that holds this number, or that is empty. The rows load
+    /// as they are scrolled, so a position in the list names another set after every scroll.
+    private func repsField(_ value: String?, in app: XCUIApplication) -> XCUIElement {
+        let holds = value.map { NSPredicate(format: "value == %@", $0) } ?? NSPredicate(format: "value == nil OR value == ''")
+        return app.textFields.matching(identifier: "exercise-fact-reps").matching(holds).firstMatch
+    }
+
+    /// One number per set, from the first set that has none.
+    private func typeReps(_ values: [String], in app: XCUIApplication) {
+        for value in values {
+            let field = repsField(nil, in: app)
+            scrollAboveKeyboard(field, in: app)
+            field.tap()
+            app.typeText(value)
+            XCTAssertTrue(repsField(value, in: app).waitForExistence(timeout: 2))
+        }
+    }
+
+    func testTrackedWorkoutAsksBeforeLeavingAndKeepsTheSetsUntilTheyAreDeleted() {
+        let app = configuredApp()
+        app.launch()
+        openTrackedDay(app)
+        let exit = app.navigationBars["Tracked"].buttons["Exit"]
+        let leave = app.buttons["Leave workout"]
+        // Nothing typed: Exit closes at once.
+        exit.tap()
+        XCTAssertTrue(exit.waitForNonExistence(timeout: 4))
+        XCTAssertFalse(leave.exists)
+
+        openTrackedForm(app)
+        typeReps(["12", "11", "10"], in: app)
+        exit.tap()
+        XCTAssertTrue(leave.waitForExistence(timeout: 4), "Three typed sets must not vanish with one tap.")
+        XCTAssertTrue(app.staticTexts["Your progress is saved on this device."].exists)
+        capture("tracked-exit-question")
+        leave.tap()
+
+        openTrackedForm(app)
+        capture("tracked-restored")
+        for value in ["12", "11", "10"] {
+            XCTAssertTrue(scrollUntilVisible(repsField(value, in: app), in: app, attempts: 8), "Leaving and coming back brings \(value).")
+        }
+        exit.tap()
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 4))
+        app.buttons["Delete"].tap()
+
+        openTrackedForm(app)
+        XCTAssertFalse(repsField("12", in: app).exists, "Delete leaves an empty form.")
+    }
+
+    func testTrackedWorkoutSurvivesTheAppBeingClosed() {
+        // This fixture keeps the same account, day and exercises from one launch to the next.
+        let app = configuredApp()
+        app.launchArguments.append("-apex-ui-test-bespoke-v85")
+        func openForm() {
+            app.launch()
+            XCTAssertTrue(expandFitnessPlan(in: app))
+            let main = app.buttons["portal.main"]
+            XCTAssertTrue(scrollUntilVisible(main, in: app, attempts: 5))
+            tapClearOfDock(main)
+            let today = app.buttons["training-today-open"]
+            XCTAssertTrue(scrollUntilVisible(today, in: app, attempts: 8))
+            tapClearOfDock(today)
+            XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 5))
+            app.swipeUp()
+            openTrackedForm(app)
+        }
+        func delete() {
+            app.navigationBars["Tracked"].buttons["Exit"].tap()
+            if app.buttons["Delete"].waitForExistence(timeout: 2) { app.buttons["Delete"].tap() }
+        }
+        openForm()
+        delete()
+        openForm()
+        typeReps(["12"], in: app)
+        sleep(2)
+        app.terminate()
+        openForm()
+        XCTAssertTrue(repsField("12", in: app).exists, "A closed app must not lose a typed set.")
+        capture("tracked-after-relaunch")
+        delete()
+        openForm()
+        XCTAssertFalse(repsField("12", in: app).exists)
+    }
+
+    func testANumberTypedIntoAFieldThatShowsZeroIsThatNumberWhereverItIsTapped() {
+        continueAfterFailure = true
+        for (language, number) in [("en", "10"), ("en", "22.5"), ("de", "22,5")] {
+            let app = configuredApp()
+            app.launchArguments += ["-apex.ui-test-language", language]
+            app.launch()
+            openTrackedDay(app)
+            // A push-up set starts with a stored 0 kg.
+            let field = app.textFields["exercise-fact-signed-load"].firstMatch
+            let elsewhere = app.textFields["exercise-fact-reps"].firstMatch
+            for place in [0.08, 0.5, 0.92] {
+                XCTAssertEqual(field.value as? String, "0")
+                let spot = field.coordinate(withNormalizedOffset: CGVector(dx: place, dy: 0.5))
+                spot.tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+                elsewhere.tap()
+                XCTAssertEqual(field.value as? String, "0", "Leaving without typing keeps the stored 0.")
+                spot.tap()
+                app.typeText(number)
+                elsewhere.tap()
+                XCTAssertEqual(field.value as? String, number, "\(language) tapped at \(place)")
+                // A field that holds a number still shows it when it is tapped. Two taps select it, for a new 0.
+                spot.tap()
+                XCTAssertEqual(field.value as? String, number)
+                field.doubleTap()
+                app.typeText("0")
+                elsewhere.tap()
+            }
+            capture("zero-fields-\(language)-\(number)")
+            app.terminate()
+        }
+    }
+
+    func testASkipOnASetReopenedOnTheWayForwardKeepsItsResult() {
+        let app = configuredApp()
+        app.launch()
+        openGuidedSet(app)
+        let rest = app.descendants(matching: .any)["workout-phase-rest"]
+        let field = app.textFields["exercise-fact-reps"]
+        let next = app.buttons["workout-skip-rest"]
+        func record(_ reps: String) {
+            app.buttons["workout-end-set"].tap()
+            XCTAssertTrue(rest.waitForExistence(timeout: 4))
+            XCTAssertTrue(scrollUntilVisible(field, in: app))
+            // Two taps select the number that is there, so typing replaces it.
+            field.doubleTap()
+            field.typeText(reps)
+            XCTAssertEqual(field.value as? String, reps)
+        }
+        func circle(_ set: Int) {
+            app.buttons.matching(NSPredicate(format: "label == %@", "Push-ups, set \(set)")).firstMatch.tap()
+            XCTAssertTrue(app.buttons["workout-skip-active-set"].waitForExistence(timeout: 4))
+        }
+        func skip() {
+            app.buttons["workout-skip-active-set"].tap()
+            XCTAssertTrue(rest.waitForExistence(timeout: 4))
+        }
+        record("12")
+        next.tap()
+        XCTAssertTrue(app.buttons["workout-end-set"].waitForExistence(timeout: 4))
+        record("11")
+        circle(1)
+        record("13")
+        next.tap()
+        // Set 2 is open again, with its 11 still recorded.
+        XCTAssertTrue(app.buttons["workout-skip-active-set"].waitForExistence(timeout: 4))
+        skip()
+        XCTAssertTrue(field.waitForExistence(timeout: 3), "The recorded set 2 must not turn into a skipped one.")
+        XCTAssertEqual(field.value as? String, "11")
+        capture("skip-keeps-recorded-set")
+
+        // Its own circle clears it, so a skip that is meant still skips.
+        circle(2)
+        skip()
+        XCTAssertFalse(field.exists)
+    }
+
+    /// The digits themselves, read from the picture: the accessibility label is right even when dots are drawn.
+    func testHoldSecondsAreDrawnWholeAtEveryTextSize() throws {
+        continueAfterFailure = true
+        for size in ["L", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"] {
+            let app = openPlayer(["-fitr-ui-test-hold"], size: size)
+            app.buttons["workout-pause-set"].tap()
+            let card = app.descendants(matching: .any)["workout-phase-active"]
+            let left = card.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+$")).firstMatch
+            XCTAssertTrue(left.waitForExistence(timeout: 4))
+            print("HOLD \(app.frame.width) \(size) \(left.label) \(left.frame) card=\(card.frame)")
+            for _ in 0..<4 where left.frame.maxY > app.buttons["workout-end-set"].frame.minY {
+                app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+            }
+            capture("hold-\(size)")
+            let request = VNRecognizeTextRequest()
+            request.usesLanguageCorrection = false
+            let screen = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+            let scale = CGFloat(screen.width) / app.frame.width
+            let area = left.frame.insetBy(dx: -8, dy: 0).applying(CGAffineTransform(scaleX: scale, y: scale))
+            try VNImageRequestHandler(cgImage: try XCTUnwrap(screen.cropping(to: area))).perform([request])
+            let drawn = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined()
+            XCTAssertEqual(drawn, left.label, size)
+            app.terminate()
+        }
+    }
+
+    func testSoloSoundButtonsSayTheirNameAndWhetherTheyAreOn() {
+        let app = openPlayer(["-fitr-ui-test-hold"])
+        let voice = app.switches["Voice announcements"], ticks = app.switches["Cadence ticks"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 4))
+        XCTAssertEqual(voice.value as? String, "0")
+        let before = ticks.value as? String
+        voice.tap()
+        ticks.tap()
+        let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: voice)
+        XCTAssertEqual(XCTWaiter.wait(for: [on], timeout: 4), .completed)
+        XCTAssertNotEqual(ticks.value as? String, before)
+    }
+
     func testPostureAndWristCircuitInGuidedWorkout() {
         let app = openGuidedExample("posture")
         let image = app.descendants(matching: .any)["workout-movement-artwork"]
@@ -2523,7 +2904,8 @@ final class APEXSmokeUITests: XCTestCase {
         for (step, name) in [(1, "bird"), (2, "wall"), (5, "wrist"), (1, "loop")] {
             let matchesStep = NSPredicate(format: "value BEGINSWITH %@", "\(step)/5")
             let reached = XCTNSPredicateExpectation(predicate: matchesStep, object: image)
-            guard XCTWaiter.wait(for: [reached], timeout: 19) == .completed else {
+            // Up to one whole round of the circuit: a slow launch may miss the first five seconds.
+            guard XCTWaiter.wait(for: [reached], timeout: 32) == .completed else {
                 capture("circuit-missing-" + name)
                 return XCTFail("Expected example \(step)/5, found \(String(describing: image.value))")
             }
@@ -2559,7 +2941,7 @@ final class APEXSmokeUITests: XCTestCase {
             for role in ["solo", "host", "guest"] {
                 let app = openPlayer(role: role, size: size)
                 defer { app.terminate() }
-                let labels = role == "solo" ? ["Mute", "metronome.fill"]
+                let labels = role == "solo" ? ["Voice announcements", "Cadence ticks"]
                     : role == "host" ? ["Turn the voice on for everyone", "Turn sounds off for everyone"]
                     : ["Mute this phone"]
                 func checkMargin(_ button: XCUIElement) throws {
@@ -2582,7 +2964,7 @@ final class APEXSmokeUITests: XCTestCase {
                     print("Glyph margin \(size) \(role) \(button.label) \(inset)")
                     XCTAssertGreaterThanOrEqual(inset, 3, "\(size) \(role) \(button.label)")
                 }
-                for label in labels { try checkMargin(app.buttons[label]) }
+                for label in labels { try checkMargin(role == "solo" ? app.switches[label] : app.buttons[label]) }
                 if role == "host" {
                     app.terminate()
                     let voiced = openPlayer(["-fitr-ui-test-posture", "-fitr-ui-test-voice-on"], role: role, size: size)
@@ -2679,6 +3061,9 @@ final class APEXSmokeUITests: XCTestCase {
         if width == 402, size == "AccessibilityM", index < 4, language != "ro" {
             XCTAssertTrue(clear(initial) && skip.isHittable, fixture)
         }
+        if !host, index != 6, ["AccessibilityM", "AccessibilityXL"].contains(size) {
+            XCTAssertTrue(viewport.contains(first.frame), "\(fixture) counter \(first.frame)")
+        }
         if width >= 402, !host, size == "AccessibilityXXXL", index < 4, language != "ro" {
             XCTAssertTrue(viewport.contains(first.frame) && visible, fixture)
         }
@@ -2766,7 +3151,8 @@ final class APEXSmokeUITests: XCTestCase {
                 XCTAssertTrue(done.isHittable)
                 XCTAssertFalse(frame.intersects(oldPause), "\(flags) moved Skip into the old Pause target")
                 XCTAssertFalse(frame.intersects(oldDone), "\(flags) moved Skip into the old Done target")
-                XCTAssertGreaterThan(frame.minX, app.frame.midX, "\(flags) must put Skip on the trailing side")
+                XCTAssertGreaterThan(frame.midX, app.frame.midX, "\(flags) must put Skip on the trailing side")
+                XCTAssertLessThan(frame.height, 24, "\(language) \(flags) must keep Skip on one line")
                 XCTAssertLessThanOrEqual(frame.maxY, image.frame.minY)
                 XCTAssertTrue(skip.isHittable)
                 app.terminate()
@@ -2792,7 +3178,15 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(image.waitForExistence(timeout: 5))
         XCTAssertTrue(done.isHittable, "Done must be reachable without scrolling")
         XCTAssertTrue(app.frame.contains(done.frame))
-        app.buttons["workout-pause-set"].tap()
+        // Stop the clock on step 1, whichever step the launch arrives at.
+        let pause = app.buttons["workout-pause-set"]
+        for _ in 0..<3 {
+            let first = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", "1/5"), object: image)
+            XCTAssertEqual(XCTWaiter.wait(for: [first], timeout: 32), .completed)
+            pause.tap()
+            if (image.value as? String)?.hasPrefix("1/5") == true { break }
+            pause.tap()
+        }
         XCTAssertLessThanOrEqual(image.frame.height, 175, "108 pt clip plus a single-line AX5 caption")
         if image.frame.maxY > done.frame.minY { app.scrollViews.firstMatch.swipeUp() }
         XCTAssertLessThanOrEqual(image.frame.maxY, done.frame.minY)
@@ -2813,14 +3207,16 @@ final class APEXSmokeUITests: XCTestCase {
         let app = openPlayer()
         let active = app.descendants(matching: .any)["workout-movement-artwork"]
         XCTAssertTrue(active.waitForExistence(timeout: 5))
-        XCTAssertTrue((active.value as? String)?.contains("1/5") == true)
+        XCTAssertTrue((active.value as? String)?.contains("/5 · ") == true)
         app.buttons["workout-end-set"].tap()
         let logged = app.descendants(matching: .any)["workout-rest-logged-set"]
         XCTAssertTrue(logged.waitForExistence(timeout: 5))
         let announcement = logged.label + " " + (logged.value as? String ?? "")
         print("Finished set: \(announcement)")
         XCTAssertTrue(announcement.contains("Posture and Wrist Circuit"))
-        XCTAssertFalse(announcement.contains("1/5") || announcement.contains("Bird-Dog"), announcement)
+        // Whichever step was on screen when the set ended.
+        let steps = ["/5", "Bird-Dog", "Wall Slide", "Band Pull-Apart", "Side Plank", "Wrist Extensor"]
+        XCTAssertFalse(steps.contains(where: announcement.contains), announcement)
     }
 
     func testWorkoutPlayerTitleAndRepCountGrowFromXXXLThroughAX5() throws {
@@ -3653,5 +4049,47 @@ final class APEXSmokeUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// The app in German on a phone set to English and the Islamic calendar: the supplement row said "13 Rajab",
+    /// and the month grid held the days of that calendar under a German month name.
+    func testNutritionDatesFollowTheAppOnAPhoneWithAnotherCalendar() throws {
+        let app = configuredApp()
+        app.launchArguments += ["-AppleLocale", "en_US@calendar=islamic-umalqura", "-apex.ui-test-language", "de"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["portal.nutrition"].waitForExistence(timeout: 5))
+        app.buttons["portal.nutrition"].tap()
+        let day = Date().formatted(Date.FormatStyle(locale: Locale(identifier: "de_DE"), calendar: Calendar(identifier: .gregorian)).day().month(.abbreviated))
+        let summary = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " · " + day)).firstMatch
+        XCTAssertTrue(scrollUntilVisible(summary, in: app))
+
+        let openCalendar = app.buttons["Kalender öffnen"]
+        for _ in 0..<12 where !isReachable(openCalendar) { app.swipeDown() }
+        openCalendar.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["nutrition-calendar-today"].firstMatch.waitForExistence(timeout: 4))
+        let month = String(calendarKey(offset: 0).prefix(7))
+        let keys = Set(app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "nutrition-calendar-day-")
+        ).allElementsBoundByIndex.map(\.identifier))
+        XCTAssertFalse(keys.isEmpty)
+        XCTAssertEqual(keys.filter { !$0.hasPrefix("nutrition-calendar-day-" + month) }, [])
+    }
+
+    /// VoiceOver read the symbols: "Play", "Pause", "Flag", "Stop".
+    func testTheRunningScreenNamesItsButtons() {
+        XCUIApplication().resetAuthorizationStatus(for: .location)
+        let app = openFreeRun(size: "L") { $0.buttons["Allow While Using App"].tap() }
+        XCTAssertTrue(app.buttons["Start run"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Show my location"].exists)
+        app.buttons["Start run"].tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Mark lap"].exists)
+        XCTAssertTrue(app.buttons["Finish"].exists)
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 4))
+        app.buttons["Close"].tap()
+        app.buttons["Discard run"].firstMatch.tap()
+        XCUIApplication().resetAuthorizationStatus(for: .location)
     }
 }

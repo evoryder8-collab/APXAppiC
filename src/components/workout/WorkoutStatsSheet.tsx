@@ -12,7 +12,7 @@ import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { isFocusT25Name } from '../../lib/focusT25'
 import { workoutLogsInPerformedOrder } from '../../lib/workoutLogOrder'
 import {
-  descriptorForExercise,
+  descriptorForWorkoutLog,
   isValidExerciseFacts,
   normalizeExerciseFacts,
   workoutLogFactSummary,
@@ -123,13 +123,17 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinish
     ? ranksRaisedBy(receipt.id, receipt.user_id, data) : [], [appAccess, coachContext, data, justFinished, receipt])
   const summary = receipt ? workoutReceiptSummary(receipt, ownedLogs, data.exercises, bodyweightOnDay(data, receipt.user_id, receipt.date)) : null
 
+  // The saved set decides, so its fields stay while the time or the count is being retyped.
+  const descriptorFor = (log: WorkoutLog) => descriptorForWorkoutLog(sourceLogs.find((saved) => saved.id === log.id) ?? log,
+    data.exercises.find((exercise) => exercise.id === log.exercise_id)?.rep_unit)
+
   const persistPatch = (id: string, patch: Partial<WorkoutLog>) => {
     const current = logs.find((candidate) => candidate.id === id)
     if (!current || !receipt || current.user_id !== ownerID) return
     const candidate = { ...current, ...patch }
     if ('rir' in patch) candidate.rir_defaulted = false
     setLogs((rows) => rows.map((row) => row.id === id ? candidate : row))
-    const descriptor = descriptorForExercise({ name: candidate.exercise_name, movement_id: candidate.movement_id })
+    const descriptor = descriptorFor(candidate)
     const entry = entryFromLog(candidate)
     if (!candidate.skipped && !isValidExerciseFacts(entry, descriptor)) return
     const facts = normalizeExerciseFacts(entry, descriptor, candidate.skipped)
@@ -201,7 +205,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinish
                   <div>
                     <ExerciseFactFields
                       ownerID={ownerID}
-                      descriptor={descriptorForExercise({ name: log.exercise_name, movement_id: log.movement_id })}
+                      descriptor={descriptorFor(log)}
                       value={entryFromLog(log)}
                       rirDefaulted={log.rir_defaulted}
                       disabled={log.skipped}

@@ -207,6 +207,32 @@ final class PlayerTimelineTests: XCTestCase {
     }
 
     @MainActor
+    func testAGeneratedExerciseShowsAPictureOnlyWhenItIsTheSameMovement() throws {
+        let same = [
+            "Band Hip Hinge": "band_good_morning", "Chest-Supported Row": "chest_supported_row", "Controlled Chair Squat": "sit_to_stand",
+            "Easy Walk": "walk", "Farmer Carry": "farmers_carry", "Lat Pulldown": "lat_pulldown", "March in Place": "marching_in_place",
+            "Pain-Free Joint Circles": "joint_circles", "Supported Sit-to-Stand": "sit_to_stand", "Wall Shoulder Slide": "wall_slide",
+            "Weighted Vest March": "marching_in_place", "Weighted Vest Push-Up": "weighted_push_up", "Weighted Vest Squat": "bodyweight_squat",
+        ]
+        for (name, id) in same {
+            XCTAssertEqual(ExerciseCatalog.artworkMovementID(for: exercise(name)), id, name)
+            XCTAssertNotNil(GuidedArtwork.movement(exercise(name)), name)
+        }
+        let other = [
+            "Assisted Pull-Up": "band_assisted_pull_up", "Backpack Front Squat": "goblet_squat", "Gentle Mobility Flow": "mobility_flow",
+            "Hip Thrust": "hip_thrust_barbell", "Incline Pike Press": "pike_push_up", "Prone Lat Sweep": "band_lat_pulldown",
+            "Supported Calf Raise": "standing_calf_raise", "Supported Reverse Lunge": "reverse_lunge",
+            "Supported Split Squat": "split_squat", "Towel Isometric Row": "towel_door_row",
+        ]
+        for (name, id) in other {
+            var row = exercise(name)
+            XCTAssertNil(GuidedArtwork.movement(row), name)
+            row.movementID = id
+            XCTAssertNil(GuidedArtwork.movement(row), name)
+        }
+    }
+
+    @MainActor
     func testEveryLibraryExerciseResolvesToItsOwnDecodablePlayerArtwork() throws {
         let items = ExerciseCatalog.all
         XCTAssertEqual(items.count, 550, "Update the art inventory when changing the exercise library.")
@@ -337,6 +363,35 @@ final class PlayerTimelineTests: XCTestCase {
         XCTAssertEqual(PlayerTimeline.timedSeconds(pushUps), 30)
         let input = GuidedWorkout.setInput(for: pushUps, setNumber: 1, measuredWork: 30, signedLoadKG: 0, skipped: false)
         XCTAssertNil(input.reps, "Elapsed seconds cannot establish how many push-ups were completed.")
+    }
+
+    /// Redoing set 1 leads on to set 2, which was already done: only Done, or its own circle, may replace that result.
+    func testASetReopenedOnTheWayForwardKeepsItsResultUnlessItIsDoneAgain() {
+        let bench = exercise("Bench Press"), other = exercise("Barbell Row")
+        func set(_ number: Int, _ reps: Int, skipped: Bool = false, of row: Exercise? = nil) -> WorkoutSetInput {
+            GuidedWorkout.setInput(for: row ?? bench, setNumber: number, measuredWork: reps, signedLoadKG: 40, skipped: skipped)
+        }
+        var typed = set(2, 11)
+        typed.rir = 1
+        let recorded = [typed, set(2, 9, of: other), set(1, 13)]
+        func result(_ ended: WorkoutSetInput, pressedDone: Bool, in recorded: [WorkoutSetInput]) -> WorkoutSetInput? {
+            GuidedWorkout.recording(ended, pressedDone: pressedDone, in: recorded).last
+        }
+        XCTAssertEqual(result(set(2, 0, skipped: true), pressedDone: true, in: recorded), typed, "Skip keeps what was typed")
+        XCTAssertEqual(result(set(2, 12), pressedDone: false, in: recorded), typed, "so does a count that ran out by itself")
+        XCTAssertEqual(result(set(2, 12), pressedDone: true, in: recorded)?.reps, 12, "Done records the new set")
+        XCTAssertEqual(result(set(2, 0), pressedDone: true, in: recorded), typed, "Done with nothing counted is no new result")
+        XCTAssertEqual(GuidedWorkout.recording(set(2, 0, skipped: true), pressedDone: true, in: recorded).count, 3)
+
+        // Its circle removed the result, a skip or an empty row is none: the set is skipped as asked.
+        for none in [[set(1, 13)], [set(2, 0, skipped: true)], [set(2, 0)]] {
+            XCTAssertEqual(result(set(2, 0, skipped: true), pressedDone: true, in: none)?.skipped, true)
+        }
+        XCTAssertEqual(result(set(2, 12), pressedDone: false, in: [set(2, 0, skipped: true)])?.reps, 12)
+
+        // One side at a time: ending either side without finishing it keeps the earlier result too.
+        var execution = GuidedSetExecution(perSide: true)
+        XCTAssertEqual(execution.finish(work: 0, skipped: true), .record(work: 0, skipped: true))
     }
 
     func testUnpacedRepsRespectTheirSheetLayoutWithoutInventingTravelTempo() throws {
@@ -934,6 +989,56 @@ final class PlayerTimelineTests: XCTestCase {
             exerciseIDs: [exerciseID],
             defaults: defaults
         ))
+    }
+
+    func testATrackedDraftBelongsToOneAccountDayDateAndVersionAndTheSetsItWasTypedFor() throws {
+        let suite = "PlayerTimelineTests.tracked.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let owner = UUID(), dayID = UUID(), date = "2026-12-23"
+        let bench = exercise("Bench Press", sets: 3)
+        let check = exercise("Session done", sets: 1, repMin: 1, repMax: 1, repUnit: "check")
+        var inputs = TrackedWorkout.setInputs(for: [bench, check])
+        inputs[0].reps = 12
+        inputs[0].weightKG = 22.5
+        inputs[1].skipped = true
+        inputs[3] = TrackedWorkout.applying(.completed, to: inputs[3])
+        let draft = PlayerTimeline.TrackedDraft(
+            userID: owner, dayID: dayID, date: date, lite: false, setInputs: inputs,
+            checkDecisions: [TrackedWorkout.setKey(for: inputs[3]): .completed],
+            startedAt: Date(timeIntervalSince1970: 1_000)
+        )
+        func load(
+            _ exercises: [Exercise]? = nil, user: UUID? = nil, on day: String? = nil, lite: Bool = false
+        ) -> PlayerTimeline.TrackedDraft? {
+            PlayerTimeline.DraftStore.loadTracked(
+                userID: user ?? owner, dayID: dayID, date: day ?? date, lite: lite,
+                exercises: exercises ?? [bench, check], defaults: defaults
+            )
+        }
+        PlayerTimeline.DraftStore.save(draft, defaults: defaults)
+        XCTAssertEqual(load(), draft, "The same sets, decisions and start time come back.")
+        XCTAssertNil(load(user: UUID()), "Another account sees an empty form.")
+        XCTAssertNil(load(on: "2026-12-24"))
+        XCTAssertNil(load(lite: true))
+        XCTAssertNil(PlayerTimeline.DraftStore.load(
+            userID: owner, dayID: dayID, date: date, lite: false, exerciseIDs: [bench.id, check.id], defaults: defaults
+        ), "The guided player and Continue on the home page never see it.")
+
+        // The day was edited in between: a set more, another movement, another unit, another order.
+        var changed = bench
+        changed.sets = 4
+        XCTAssertNil(load([changed, check]))
+        changed = bench
+        changed.name = "Incline Bench Press"
+        XCTAssertNil(load([changed, check]))
+        changed = bench
+        changed.repUnit = "seconds"
+        XCTAssertNil(load([changed, check]))
+        XCTAssertNil(load([check, bench]))
+
+        PlayerTimeline.DraftStore.clearTracked(userID: owner, dayID: dayID, date: date, lite: false, defaults: defaults)
+        XCTAssertNil(load())
     }
 
     func testSideSwitchTimerUsesWallTimeButDoesNotCompleteTheRightSide() throws {

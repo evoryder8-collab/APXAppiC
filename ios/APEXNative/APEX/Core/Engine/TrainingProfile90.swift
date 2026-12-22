@@ -226,7 +226,9 @@ struct TrainingProfile90: Sendable {
             return (.cardio, movement?.id == "run_outdoor" || words.contains { $0 == "run" || $0 == "running" }, false)
         }
         let descriptor = ExerciseLogging.descriptor(for: movement)
-        guard ExerciseLogging.isValid(WorkoutReceipt.editInput(log), descriptor: descriptor) else { return nil }
+        // Cardio counts as training only with its distance, as the credit rule has it.
+        guard ExerciseLogging.isValid(WorkoutReceipt.editInput(log), descriptor: descriptor),
+              descriptor.kind != .cardio || (log.distanceMeters ?? 0) > 0 else { return nil }
         switch movement?.entityType {
         case "cardio_modality", "conditioning_complex": return (.cardio, movement?.id == "run_outdoor", false)
         case "yoga_pose", "mobility_drill", "balance_drill": return (.mobility, false, false)

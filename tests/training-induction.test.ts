@@ -1,12 +1,16 @@
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { MOVEMENTS } from '../src/data/movements.ts'
 import { buildSeedData } from '../src/data/seed.ts'
+import { followAlongFields } from '../src/lib/sessionShape.ts'
+import { descriptorForExercise } from '../src/lib/exerciseLogging.ts'
 import { planForDate } from '../src/lib/plan.ts'
 import { estimatedTimelineMinutes } from '../src/lib/playerTimeline.ts'
 import { repairSeedDefinitions } from '../src/lib/seedRepair.ts'
+import { dumbbellsMoved } from '../src/lib/strengthProgress.ts'
 import {
   EQUIPMENT_CATALOG,
   activeTrainingProgramDays,
@@ -17,12 +21,15 @@ import {
   isTrainingInductionNothingToFlag,
   commitTrainingPlanAddons,
   generateTrainingPlan,
+  hasTrainingPhaseDays,
   invalidateTrainingPlanAddons,
   isInsideInductionWindow,
   isTrainingInductionEligible,
   markPendingTrainingPlanAddons,
   missingProfileTrainingGoal,
+  offeredEquipment,
   pendingTrainingDayIds,
+  protectOriginalTrainingProgrammeAddons,
   restoreTrainingPlanAddons,
   searchEquipment,
   trainingInductionAnswerRequiredText,
@@ -30,9 +37,11 @@ import {
   trainingInductionAcuteSymptomsText,
   trainingInputFromProfile,
   trainingGenerationRevision,
+  type GeneratedTrainingPlan,
   type TrainingInductionInput,
   type TrainingInductionRequiredAnswer,
 } from '../src/lib/trainingInduction.ts'
+import { UI_TRANSLATIONS, translatePlanBadge } from '../src/lib/translations.ts'
 
 const userId = '19191919-aaaa-4bbb-8ccc-292929292929'
 
@@ -245,6 +254,95 @@ test('home equipment leads with wearable loads and changes the generated movemen
   assert.ok(backpack.exercises.some((exercise) => exercise.name.includes('Backpack')))
 })
 
+/** The answers that satisfy each piece of kit a row needs. A chair, a wall, a step, a towel and the floor are at hand. */
+function kitOf(name: string, id: string | null, chosen: string[]): string[][] {
+  const dumbbells = ['adjustable_dumbbells', 'fixed_dumbbells']
+  if (name === 'Goblet Squat') return [chosen.some(item => dumbbells.includes(item)) ? dumbbells : ['kettlebell']]
+  if (name === 'Suitcase Hold') return [['kettlebell']]
+  if (name === 'Barbell Rack Pull') return [['barbell_plates'], ['rack']]
+  if (name === 'Assisted Pull-Up') return [['pullup_bar']]
+  if (name === 'Incline Push-Up' || name === 'Hip Thrust (Bodyweight)') return [['bench']]
+  if (name.startsWith('Weighted Vest')) return [['weighted_vest']]
+  if (name === 'Backpack Front Squat') return [['weighted_backpack']]
+  if (name === 'Band Hip Hinge') return [['resistance_bands']]
+  if (['Supported Reverse Lunge', 'Bodyweight Hip Hinge'].includes(name)) return []
+  const answers: Record<string, string[]> = {
+    dumbbells, bench: ['bench'], adjustable_bench: ['bench'], kettlebell: ['kettlebell'], bands: ['resistance_bands'],
+    backpack: ['weighted_backpack'], pull_up_bar: ['pullup_bar'], rings: ['suspension_trainer'],
+    barbell: ['barbell_plates'], plates: ['barbell_plates'], cable_stack: ['cable_machine'],
+    chair: [], wall: [], step: [], towel: [], mat: [], floor_space: [], anchor_point: [],
+  }
+  const movement = MOVEMENTS.find(item => item.id === id)
+  const groups = [...(movement?.equipment ?? []).map(item => [item]), ...(movement?.equipmentAnyOf ?? [])]
+  return groups.filter(group => !group.some(item => answers[item]?.length === 0))
+    .map(group => group.flatMap(item => answers[item] ?? [`unknown kit ${item}`]))
+}
+
+test('every chosen item leads to an exercise that uses it and no plan needs more', () => {
+  const items = EQUIPMENT_CATALOG.map(item => item.id).filter(id => id !== 'mat' && id !== 'cardio_machine')
+  let seed = 20261222
+  const random = () => { seed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0; return (seed >>> 0) / 2 ** 32 }
+  const setups = [
+    [], items, ...items.map(item => [item]), ...items.map(item => items.filter(other => other !== item)),
+    ...Array.from({ length: 250 }, () => items.filter(() => random() < 0.4)),
+  ]
+  for (const [index, picked] of setups.entries()) {
+    const equipment = picked.includes('barbell_plates') ? picked : picked.filter(id => id !== 'rack')
+    const sessions = (2 + index % 6) as TrainingInductionInput['sessions_per_week']
+    const plan = generateTrainingPlan(userId, { ...baseInput, equipment, sessions_per_week: sessions, venue: index % 5 ? 'home' : 'outdoors' })
+    const label = `${sessions} sessions with ${equipment.join(', ') || 'nothing'}`
+    const kit = plan.exercises.map(row => ({ name: row.name, groups: kitOf(row.name, row.movement_id ?? null, equipment) }))
+    for (const { name, groups } of kit) {
+      for (const group of groups) assert.ok(group.some(id => equipment.includes(id)), `${name} needs ${group.join(' or ')}: ${label}`)
+    }
+    for (const id of equipment) {
+      // With a kettlebell and a suspension trainer the backpack has no row left once dumbbells or a barbell take the hinge.
+      if (id === 'weighted_backpack' && equipment.includes('kettlebell') && equipment.includes('suspension_trainer')) continue
+      assert.ok(kit.some(({ groups }) => groups.some(group => group.includes(id))), `${id} is never used: ${label}`)
+    }
+    assert.ok(plan.exercises.every(row => MOVEMENTS.find(item => item.id === row.movement_id)?.needsSpotter !== true))
+  }
+})
+
+test('new plans and rows without an id both find the movement of a generated name', () => {
+  const byName = new Map<string, string | null>()
+  const kits = [[], ['pullup_bar'], ['weighted_vest'], ['weighted_backpack'], ['resistance_bands'], EQUIPMENT_CATALOG.map(item => item.id)]
+  for (const venue of ['home', 'outdoors', 'gym'] as const) for (const equipment of kits) {
+    for (const [health, sessions_per_week] of [[{}, 2], [{}, 4], [{}, 7], [{ pain_areas: ['knee'] }, 3], [{ recent_operation: true }, 3]] as const) {
+      const plan = generateTrainingPlan(userId, { ...baseInput, ...health, venue, equipment, sessions_per_week } as TrainingInductionInput)
+      for (const row of plan.exercises) byName.set(row.name, row.movement_id ?? null)
+    }
+  }
+  const expected = {
+    'Assisted Pull-Up': 'band_assisted_pull_up', 'Backpack Front Squat': 'goblet_squat', 'Band Hip Hinge': 'band_good_morning',
+    'Controlled Chair Squat': 'sit_to_stand', 'Incline Pike Press': 'pike_push_up', 'Supported Split Squat': 'split_squat',
+    'Towel Isometric Row': 'towel_door_row', 'Weighted Vest Push-Up': 'weighted_push_up', 'Weighted Vest Squat': 'bodyweight_squat',
+  }
+  for (const [name, id] of Object.entries(expected)) {
+    assert.equal(byName.get(name), id, name)
+    assert.equal(descriptorForExercise({ name, movement_id: null }).movementId, id, `${name} in an existing row`)
+  }
+  // The library has no unloaded hinge, its march is an interval drill that asks for rounds, and walks are cardio.
+  assert.deepEqual([...byName].filter(([, id]) => !id).map(([name]) => name).sort(),
+    ['Bodyweight Hip Hinge', 'Easy Walk', 'March in Place', 'Walking', 'Weighted Vest March'])
+  assert.equal(dumbbellsMoved('Supported Split Squat', null), 1, 'the other hand holds the support')
+  assert.equal(dumbbellsMoved('Split Squat', null), 2)
+})
+
+test('the equipment step offers only what can change a plan and keeps saved choices', () => {
+  const ids = (chosen: string[]) => offeredEquipment(chosen).map(item => item.id)
+  assert.deepEqual(['mat', 'cardio_machine', 'rack'].filter(id => ids([]).includes(id)), [])
+  assert.ok(ids(['barbell_plates']).includes('rack'))
+  assert.deepEqual(['mat', 'cardio_machine', 'rack'].filter(id => ids(['mat', 'cardio_machine', 'rack']).includes(id)), ['mat', 'cardio_machine', 'rack'])
+  assert.deepEqual(searchEquipment('rack').map(item => item.id), ['barbell_plates'], 'a rack alone leads to the barbell it needs')
+  const names = (equipment: string[]) => generateTrainingPlan(userId, { ...baseInput, equipment }).exercises.map(row => row.name)
+  for (const { id } of offeredEquipment(['barbell_plates'])) {
+    const rest = id === 'rack' ? ['barbell_plates'] : []
+    assert.notDeepEqual(names([...rest, id]), names(rest), id)
+  }
+  assert.deepEqual(names(['mat', 'cardio_machine', 'rack']), names([]))
+})
+
 test('web plan builder labels days explicitly and warns without banning six or seven', () => {
   const panel = readFileSync(
     join(process.cwd(), 'src/components/workout/TrainingInductionPanel.tsx'),
@@ -341,7 +439,7 @@ test('short generated sessions persist one generic work group for each paired mo
   assert.equal(grouped.length, 2)
   assert.equal(new Set(grouped.map((exercise) => exercise.work_group_id)).size, 1)
   assert.deepEqual(grouped.map((exercise) => exercise.work_group_position), [1, 2])
-  assert.deepEqual(grouped.map((exercise) => exercise.name), ['Dumbbell Floor Press', 'One-Arm Dumbbell Row'])
+  assert.deepEqual(grouped.map((exercise) => exercise.name), ['Dumbbell Floor Press', 'Bent-Over Dumbbell Row'])
 })
 
 test('every generated work group position is unique inside its day and full-or-lite mode', () => {
@@ -491,6 +589,35 @@ test('Constantine V8.3 Friday remains active despite its historical generated-ID
   assert.equal(activeTrainingProgramDays(data).some((day) => day.id === fridayId), true)
   assert.equal(planForDate(data, 'main', '2026-08-28', false).programDay?.id, fridayId)
   assert.equal(canRestoreOriginalTrainingProgramme(data), true)
+})
+
+test('only an account with an original programme is offered it back, and an emptied week leads to the builder', () => {
+  const seeded = buildSeedData(userId, 'constantine')
+  const plan = generateTrainingPlan(userId, baseInput)
+  const install = (data: typeof seeded) => {
+    const addons = commitTrainingPlanAddons(protectOriginalTrainingProgrammeAddons(data)!, plan)
+    return {
+      ...data,
+      settings: { ...data.settings!, addons },
+      programs: [...data.programs.filter((row) => !plan.programs.some((made) => made.id === row.id)), ...plan.programs],
+      program_days: [...data.program_days, ...plan.program_days],
+    }
+  }
+  const custom = { ...seeded.programs[0], id: '71717171-aaaa-4bbb-8ccc-191919191919', slug: 'custom' as const }
+  const newAccount = {
+    ...seeded,
+    programs: [custom],
+    program_days: [{ ...seeded.program_days[0], id: '72727272-aaaa-4bbb-8ccc-191919191919', program_id: custom.id }],
+  }
+  const starter = install(newAccount)
+  assert.equal(canRestoreOriginalTrainingProgramme(starter), false, 'a custom workout is not an original programme')
+  assert.equal(hasTrainingPhaseDays(starter), true)
+  assert.equal(canRestoreOriginalTrainingProgramme(install(seeded)), true)
+
+  const emptied = { ...starter, settings: { ...starter.settings, addons: restoreTrainingPlanAddons(starter)! } }
+  assert.equal(emptied.settings.addons.newbie_mode, false)
+  assert.equal(hasTrainingPhaseDays(emptied), false, 'the training page then offers the builder again')
+  assert.equal(canRestoreOriginalTrainingProgramme(emptied), false)
 })
 
 test('native-shaped induction metadata is canonical before the web form or generator uses it', () => {
@@ -644,6 +771,39 @@ test('web generation matches the shared native revision fixture', () => {
   assert.equal(generated.exercises[0].id, fixture.expected.first_exercise_id)
 })
 
+/* One line per row. ManualAndInductionTests.swift builds the same lines from the iPhone's plan.
+ * Regenerate after a wanted change: WRITE_PLAN_FIXTURE=1 node --test tests/training-induction.test.ts */
+const planParityUrl = new URL('./fixtures/training-plan-parity.json', import.meta.url)
+function planLines(plan: GeneratedTrainingPlan): { days: string[]; exercises: string[] } {
+  const dayNumber = new Map(plan.program_days.map((day, index) => [day.id, index]))
+  return {
+    days: plan.program_days.map(day => [day.id, day.weekday, day.name, day.day_type, `${day.est_minutes} min`].join(' | ')),
+    exercises: plan.exercises.map(e => [
+      dayNumber.get(e.program_day_id), e.is_lite ? 'lite' : 'full', e.sort_order, e.name, e.movement_id ?? 'no id',
+      `${e.sets} x ${e.rep_min}-${e.rep_max} ${e.rep_unit}`, e.per_side ? 'per side' : 'both sides', `rest ${e.rest_sec}`,
+      `${e.tempo_down_s}-${e.tempo_pause_s}-${e.tempo_up_s} ${e.tempo_note}`.trim(), `+${e.increment_kg} kg`,
+      e.work_group_id ? `pair ${e.work_group_id.slice(0, 8)}/${e.work_group_position}` : 'alone',
+    ].join(' | ')),
+  }
+}
+
+test('the website and the iPhone build the same plan from the same answers', () => {
+  const fixture = JSON.parse(readFileSync(planParityUrl, 'utf8')) as {
+    user_id: string
+    cases: Array<{ input: TrainingInductionInput; days: string[]; exercises: string[] }>
+  }
+  const built = fixture.cases.map(({ input }) => ({ input, ...planLines(generateTrainingPlan(fixture.user_id, input)) }))
+  if (process.env.WRITE_PLAN_FIXTURE) writeFileSync(planParityUrl, `${JSON.stringify({ ...fixture, cases: built }, null, 1)}\n`)
+  else assert.deepEqual(built, fixture.cases)
+})
+
+test('a reps drill without a counted tempo keeps a calm pace', () => {
+  const plan = generateTrainingPlan(userId, { ...baseInput, sessions_per_week: 7, goal: 'strength' })
+  const catCow = plan.exercises.find(e => e.name === 'Cat-Cow')!
+  assert.deepEqual([catCow.tempo_down_s, catCow.tempo_pause_s, catCow.tempo_up_s], [2, 0, 1])
+  assert.equal(catCow.rest_sec, followAlongFields('Cat-Cow', 'strength').rest_sec)
+})
+
 test('an empty legacy induction marker remains safely restorable', () => {
   const seeded = buildSeedData(userId, 'matthew')
   const data = {
@@ -700,4 +860,43 @@ test('website source contains no em dash characters or entities', () => {
     assert.equal(source.includes('—'), false, `em dash in ${path}`)
     assert.equal(/&mdash;|&#8212;/.test(source), false, `em dash entity in ${path}`)
   }
+})
+
+test('every badge above the exercises of a day has Romanian and Thai wording', () => {
+  for (const badge of ['Lite: first two exercises only', 'Lite day: every set 0-1 RIR', 'Championship rule: no leg training in the final 7 days',
+    'Final 72 h: heavy pulling and spinal loading swapped for thoracic work', 'Return from layoff: deload week. Minus 1 set, 3-4 RIR, lighter loads',
+    'Deload day: two controlled sets per exercise, 3-4 RIR, lighter', 'Endurance Phase 1: biweekly max test']) {
+    assert.ok(UI_TRANSLATIONS[badge]?.ro && UI_TRANSLATIONS[badge]?.th, badge)
+  }
+  for (const [badge, ro, th] of [
+    ['V8.5 · week 6', 'V8.5 · săptămâna 6', 'V8.5 · สัปดาห์ 6'],
+    ['Spring Cup: recovery micro-session', 'Spring Cup: micro-sesiune de recuperare', 'Spring Cup: เซสชันฟื้นตัวสั้น'],
+    ['Taper: 60% fewer sets, 1 day to Spring Cup', 'Reducerea volumului: cu 60% mai puține serii, 1 zi până la Spring Cup', 'ช่วงเทเปอร์: ลดเซตลง 60% อีก 1 วันถึง Spring Cup'],
+    ['Taper: 40% fewer sets, 5 days to Spring Cup', 'Reducerea volumului: cu 40% mai puține serii, 5 zile până la Spring Cup', 'ช่วงเทเปอร์: ลดเซตลง 40% อีก 5 วันถึง Spring Cup'],
+  ]) {
+    assert.equal(translatePlanBadge(badge, 'ro'), ro)
+    assert.equal(translatePlanBadge(badge, 'th'), th)
+  }
+  assert.equal(translatePlanBadge('Home Full Body A', 'ro'), null)
+})
+
+test('every name and text of a generated plan has Romanian and Thai wording', () => {
+  const texts = new Set<string>()
+  for (const goal of ['rebuild', 'muscle', 'fat_loss', 'strength', 'endurance'] as const) {
+    for (const venue of ['home', 'gym', 'outdoors'] as const) {
+      for (const sessions_per_week of [2, 3, 4, 5, 6, 7] as const) {
+        for (const plan_weeks of [4, 8, 12, 26] as const) {
+          for (const recent_operation of [false, true]) {
+            const plan = generateTrainingPlan(userId, { ...baseInput, goal, venue, sessions_per_week, plan_weeks, recent_operation })
+            for (const day of plan.program_days) texts.add(day.name)
+            for (const program of plan.programs) texts.add(program.name).add(program.description)
+            for (const exercise of plan.exercises) texts.add(exercise.notes)
+          }
+        }
+      }
+    }
+  }
+  texts.delete('')
+  assert.ok(texts.size > 40)
+  assert.deepEqual([...texts].filter(text => !UI_TRANSLATIONS[text]?.ro || !UI_TRANSLATIONS[text]?.th), [])
 })

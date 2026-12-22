@@ -19,3 +19,5 @@ export function orbitUuid(userId: string, key: string): string {
   const variant = ((parseInt(raw[16], 16) & 0x3) | 0x8).toString(16)
   return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-4${raw.slice(13, 16)}-${variant}${raw.slice(17, 20)}-${raw.slice(20, 32)}`
 }
+
+export const activeRunId = (userId: string, startedAt: number): string => orbitUuid(userId, `active:${startedAt}`)

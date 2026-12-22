@@ -2283,6 +2283,24 @@ final class SignedInStartTests: XCTestCase {
         }
     }
 
+    func testAccessRenewedOnTheServerOpensOnTheFirstStartAndEndedAccessStaysShut() async throws {
+        for boot in [SystemBootSession.identifier(), "earlier-start"] {
+            for (state, opens) in [(AccountAccessEnvelope.State.granted, true), (.revoked, false)] {
+                let name = "\(state), \(boot == "earlier-start" ? "after a phone restart" : "same phone start")"
+                let phone = try await StubPhone(signInAge: 60, expiresAt: "2020-01-01T00:00:00Z", boot: boot)
+                try phone.serverAnswers(APEXDebugFixture.dashboard(userID: phone.owner),
+                                        access: phone.access(state: state, expiresAt: "2099-12-31T23:59:59Z"))
+                let app = phone.app()
+                await app.bootstrap()
+                XCTAssertTrue(phone.server.seen.contains { $0.contains("get_my_app_access") }, name)
+                XCTAssertEqual(EntitlementStore.shared.isUnlocked, opens, name)
+                XCTAssertEqual(app.data.workoutSessions.isEmpty, !opens, name)
+                XCTAssertEqual(app.route, opens ? .portal : .loadFailed, name)
+                await app.signOut()
+            }
+        }
+    }
+
     // MARK: A refresh
 
     /// The app open on this account, with these rows on screen.
@@ -2551,6 +2569,38 @@ final class SignedInStartTests: XCTestCase {
     }
 
     // MARK: A marathon plan
+
+    func testAChangedMarathonAnswerReachesTheServerAsOneChange() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        var account = APEXDebugFixture.dashboard(userID: phone.owner)
+        account.orbitRuns = []
+        let (app, operation) = try openApp(phone, showing: account)
+        try phone.serverAnswers(account)
+        let first = try await app.completeOrbitInduction(marathon(owner: phone.owner), operation: operation)
+        let replaced = app.data.orbitCampaignSessions
+        phone.server.goesDown()
+        let second = try await app.completeOrbitInduction(marathon(owner: phone.owner), operation: operation)
+        await app.debugDrainQueue(for: phone.owner)
+        let waiting = try await phone.store.pendingOperations(for: phone.owner)
+        XCTAssertEqual(waiting.filter { $0.kind == .delete }.count, replaced.count, "the old days wait with the new plan")
+
+        phone.server.forgetRequests()
+        try phone.serverAnswers(account)
+        await app.debugDrainQueue(for: phone.owner)
+        let still = try await phone.store.pendingOperations(for: phone.owner)
+        XCTAssertTrue(still.isEmpty)
+        let seen = phone.server.seen
+        XCTAssertTrue(app.data.orbitCampaignSessions.allSatisfy { day in
+            seen.contains { $0.hasPrefix("POST /rest/v1/orbit_campaign_sessions") && $0.contains(day.id.uuidString) }
+        })
+        XCTAssertTrue(replaced.allSatisfy { day in
+            seen.contains { $0.hasPrefix("DELETE /rest/v1/orbit_campaign_sessions") && $0.lowercased().contains(day.id.uuidString.lowercased()) }
+        })
+        XCTAssertTrue(seen.contains { $0.hasPrefix("POST /rest/v1/orbit_campaigns") && $0.contains(first.id.uuidString) && $0.contains("completed") })
+        XCTAssertEqual(app.data.orbitCampaigns.filter { $0.status == "active" }.map(\.id), [second.id])
+        XCTAssertNil(app.alertMessage)
+        await app.signOut()
+    }
 
     func testAMarathonPlanGoesOutInOneRequestAndARefusedDayCostsOnlyItself() async throws {
         let phone = try await StubPhone(signInAge: 60)

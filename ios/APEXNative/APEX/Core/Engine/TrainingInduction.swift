@@ -1066,6 +1066,14 @@ enum TrainingInduction {
         EquipmentOption(id: "mat", label: "Exercise mat"),
     ]
 
+    /// What the equipment step offers. A mat or a cardio machine changes no plan, a rack only one with a barbell. Saved choices stay.
+    static func equipmentCatalog(offeredWith chosen: [String]) -> [EquipmentOption] {
+        equipmentCatalog.filter {
+            chosen.contains($0.id)
+                || ($0.id == "rack" ? chosen.contains("barbell_plates") : !["mat", "cardio_machine"].contains($0.id))
+        }
+    }
+
     // MARK: - Templates
 
     private struct ExerciseSpec {
@@ -1146,20 +1154,40 @@ enum TrainingInduction {
         )
     }
 
+    /// Each chosen item gets a row in the first two sessions, so a two-day week uses it too. Only movements the library
+    /// gives a beginner alone, without a spotter or safeties: no bench press or squat with a barbell.
     private static func homeNames(_ equipment: [String]) -> [String: String] {
         let dumbbells = equipment.contains("adjustable_dumbbells") || equipment.contains("fixed_dumbbells")
         let bands = equipment.contains("resistance_bands")
-        let pullup = equipment.contains("pullup_bar")
-        let weightedVest = equipment.contains("weighted_vest")
-        let weightedBackpack = equipment.contains("weighted_backpack")
+        let vest = equipment.contains("weighted_vest")
+        let backpack = equipment.contains("weighted_backpack")
+        let bench = equipment.contains("bench")
+        let kettlebell = equipment.contains("kettlebell")
+        let suspension = equipment.contains("suspension_trainer")
+        let barbell = equipment.contains("barbell_plates")
+        let cable = equipment.contains("cable_machine")
+        let hinge = dumbbells ? "Dumbbell Romanian Deadlift" : backpack ? "Backpack Romanian Deadlift"
+            : kettlebell ? "Kettlebell Romanian Deadlift" : bands ? "Band Hip Hinge" : "Bodyweight Hip Hinge"
+        let floorBridge = barbell && !equipment.contains("rack")
+        let row = suspension ? "Ring Row (Supinated)" : kettlebell ? "Kettlebell Row" : cable ? "Seated Cable Row"
+            : dumbbells ? (bench ? "One-Arm Dumbbell Row" : "Bent-Over Dumbbell Row")
+            : backpack ? "Backpack Row" : bands ? "Band Row" : "Towel Isometric Row"
+        let pull = equipment.contains("pullup_bar") ? (bands ? "Band-Assisted Pull-Up" : "Assisted Pull-Up")
+            : bands ? "Band Lat Pulldown" : cable ? "Straight-Arm Pulldown" : "Prone Floor Row"
+        let carry = backpack && !(kettlebell && suspension) ? "Loaded Backpack Carry" : kettlebell ? "Suitcase Hold"
+            : dumbbells ? "Suitcase Carry" : vest ? "Weighted Vest March" : "March in Place"
         return [
-            "squat": dumbbells ? "Goblet Squat" : (weightedVest ? "Weighted Vest Squat" : (weightedBackpack ? "Backpack Front Squat" : "Controlled Chair Squat")),
-            "hinge": dumbbells ? "Dumbbell Romanian Deadlift" : (weightedBackpack ? "Backpack Romanian Deadlift" : (bands ? "Band Hip Hinge" : "Bodyweight Hip Hinge")),
-            "push": dumbbells ? "Dumbbell Floor Press" : (weightedVest ? "Weighted Vest Push-Up" : "Incline Push-Up"),
-            "row": dumbbells ? "One-Arm Dumbbell Row" : (weightedBackpack ? "Backpack Row" : (bands ? "Band Row" : "Towel Isometric Row")),
-            "press": dumbbells ? "Seated Dumbbell Press" : (bands ? "Band Overhead Press" : "Incline Pike Press"),
-            "pull": pullup ? "Assisted Pull-Up" : (bands ? "Band Lat Pulldown" : "Prone Lat Sweep"),
-            "carry": dumbbells ? "Suitcase Carry" : (weightedBackpack ? "Loaded Backpack Carry" : (weightedVest ? "Weighted Vest March" : "March in Place")),
+            "squat": vest ? "Weighted Vest Squat" : dumbbells || kettlebell ? "Goblet Squat" : backpack ? "Backpack Front Squat" : "Controlled Chair Squat",
+            "hinge": floorBridge ? "Barbell Glute Bridge" : barbell ? "Barbell Rack Pull" : hinge,
+            "push": dumbbells ? (bench ? "Flat Dumbbell Press" : "Dumbbell Floor Press") : bench ? "Incline Push-Up" : vest ? "Weighted Vest Push-Up" : "Knee Push-Up",
+            "row": row,
+            "press": dumbbells ? (bench ? "Seated Dumbbell Press" : "Single-Arm Dumbbell Press") : bands ? "Band Overhead Press" : "Incline Pike Press",
+            "pull": pull,
+            "core": cable ? "Pallof Press" : "Dead Bug",
+            "carry": carry,
+            "stepUp": dumbbells ? "Step-Up" : "Chair Step-Up",
+            // The barbell bridge already trains the hips that day, so this row hinges instead.
+            "hips": floorBridge ? hinge : bench ? (dumbbells ? "Dumbbell Hip Thrust" : "Hip Thrust (Bodyweight)") : "Glute Bridge",
         ]
     }
 
@@ -1268,7 +1296,8 @@ enum TrainingInduction {
         let sets = main ? 3 : 2
         let names = homeNames(equipment)
         let warmup = "Five minutes of pain-free joint preparation, then one easy practice set."
-        let row = names["row"] ?? "Band Row"
+        let row = names["row"] ?? ""
+        let hinge = names["hinge"] ?? ""
         let fullBody = [
             SessionSpec(
                 name: "\(venueLabel) Full Body A", type: "upper", minutes: main ? 44 : 30, warmup: warmup,
@@ -1276,14 +1305,14 @@ enum TrainingInduction {
                     ExerciseSpec(name: names["squat"] ?? "", sets: sets, repMin: 8, repMax: 12, rest: 90, increment: 2),
                     ExerciseSpec(name: names["push"] ?? "", sets: sets, repMin: 8, repMax: 15, rest: 75, increment: 2, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 1),
                     ExerciseSpec(name: row, sets: sets, repMin: 8, repMax: 15, perSide: row.contains("One-Arm"), rest: 75, increment: 2, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 2),
-                    ExerciseSpec(name: "Dead Bug", repMin: 8, repMax: 12, perSide: true, rest: 30),
+                    ExerciseSpec(name: names["core"] ?? "", repMin: 8, repMax: 12, perSide: true, rest: 30),
                     ExerciseSpec(name: names["carry"] ?? "", sets: 3, repMin: 30, repMax: 45, unit: "seconds", perSide: true, rest: 45, increment: 2),
                 ]
             ),
             SessionSpec(
                 name: "\(venueLabel) Full Body B", type: "legs_b", minutes: main ? 46 : 32, warmup: warmup,
                 exercises: [
-                    ExerciseSpec(name: names["hinge"] ?? "", sets: sets, repMin: 8, repMax: 12, rest: 90, increment: 2),
+                    ExerciseSpec(name: hinge, sets: sets, repMin: 8, repMax: 12, rest: 90, increment: hinge.hasPrefix("Barbell") ? 2.5 : 2),
                     ExerciseSpec(name: names["press"] ?? "", sets: sets, repMin: 8, repMax: 12, rest: 75, increment: 2, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 1),
                     ExerciseSpec(name: names["pull"] ?? "", sets: sets, repMin: 6, repMax: 12, rest: 90, increment: 1, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 2),
                     ExerciseSpec(name: "Supported Reverse Lunge", repMin: 8, repMax: 10, perSide: true, rest: 75),
@@ -1293,10 +1322,10 @@ enum TrainingInduction {
             SessionSpec(
                 name: "\(venueLabel) Full Body C", type: "upper", minutes: main ? 44 : 30, warmup: warmup,
                 exercises: [
-                    ExerciseSpec(name: "Step-Up", sets: sets, repMin: 8, repMax: 12, perSide: true, rest: 75, increment: 2),
+                    ExerciseSpec(name: names["stepUp"] ?? "", sets: sets, repMin: 8, repMax: 12, perSide: true, rest: 75, increment: 2),
                     ExerciseSpec(name: names["push"] ?? "", sets: sets, repMin: 8, repMax: 15, rest: 75, increment: 2, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 1),
                     ExerciseSpec(name: row, sets: sets, repMin: 8, repMax: 15, perSide: row.contains("One-Arm"), rest: 75, increment: 2, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 2),
-                    ExerciseSpec(name: "Hip Thrust", sets: sets, repMin: 10, repMax: 15, rest: 75, increment: 2),
+                    ExerciseSpec(name: names["hips"] ?? "", sets: sets, repMin: 10, repMax: 15, rest: 75, increment: 2),
                     ExerciseSpec(name: "Bird-Dog", repMin: 6, repMax: 10, perSide: true, rest: 30),
                 ]
             ),
@@ -1308,7 +1337,7 @@ enum TrainingInduction {
             SessionSpec(name: "\(venueLabel) Lower A", type: "legs_a", minutes: fullBody[0].minutes, warmup: warmup,
                         exercises: [fullBody[0].exercises[0], fullBody[1].exercises[0], fullBody[1].exercises[3], fullBody[0].exercises[3]]),
             SessionSpec(name: "\(venueLabel) Upper B", type: "upper", minutes: fullBody[2].minutes, warmup: warmup,
-                        exercises: [fullBody[2].exercises[1], fullBody[2].exercises[2], withoutWorkGroup(fullBody[1].exercises[1]), fullBody[2].exercises[4]]),
+                        exercises: [fullBody[2].exercises[1], fullBody[1].exercises[2], withoutWorkGroup(fullBody[1].exercises[1]), fullBody[2].exercises[4]]),
             SessionSpec(name: "\(venueLabel) Lower B", type: "legs_b", minutes: fullBody[1].minutes, warmup: warmup,
                         exercises: [fullBody[2].exercises[0], fullBody[2].exercises[3], fullBody[1].exercises[0], fullBody[1].exercises[4]]),
         ]
@@ -1347,6 +1376,16 @@ enum TrainingInduction {
 
     // MARK: - Generation
 
+    /// The website's GOAL_INTENT. Anyone training under caution is paced like a rebuild block whatever the goal.
+    private static func trainingIntent(goal: String, caution: String) -> String {
+        guard caution == "standard" else { return "rebuild" }
+        switch goal {
+        case "muscle": return "hypertrophy"
+        case "strength", "endurance": return goal
+        default: return "rebuild"
+        }
+    }
+
     struct GeneratedPlan: Sendable {
         let programs: [Program]
         let programDays: [ProgramDay]
@@ -1360,14 +1399,14 @@ enum TrainingInduction {
         guard (15...180).contains(minutes) else { return original }
         var result = original
         func key(_ exercise: Exercise) -> UUID { exercise.workGroupID ?? exercise.id }
-        func estimate() -> Int {
-            PlayerTimeline.estimatedMinutes(PlannedDay(
+        func estimate() -> Double {
+            PlayerTimeline.estimatedSeconds(PlannedDay(
                 programDay: day,
                 exercises: result.map { PlannedExercise(exercise: $0, plannedSets: $0.sets, swapped: false) },
                 warmup: day.warmupNote, warmupDuration: 180
             ))
         }
-        while !result.isEmpty && estimate() > minutes {
+        while !result.isEmpty && estimate() > Double(minutes * 60) {
             if let optional = result.reversed().first(where: { candidate in
                 candidate.optional && result.filter { key($0) == key(candidate) }.allSatisfy(\.optional)
             }), result.contains(where: { key($0) != key(optional) }) {
@@ -1396,6 +1435,7 @@ enum TrainingInduction {
         let count = assessment.sessionsPerWeek
         let planWeeks = canonicalPlanWeeks(input.planWeeks)
         let trainingGoal = canonicalTrainingGoal(input.goal)
+        let intent = trainingIntent(goal: trainingGoal, caution: assessment.caution)
         let transitionWeeks = min(12, planWeeks)
         let mainStart = APEXDateMath.adding(days: transitionWeeks * 7, to: input.startDate)
         let endDate = APEXDateMath.adding(days: planWeeks * 7, to: input.startDate)
@@ -1472,6 +1512,10 @@ enum TrainingInduction {
                 )
 
                 func add(_ spec: ExerciseSpec, index: Int, lite: Bool) {
+                    let movement = MovementTiming.movement(named: spec.name)
+                    let pacing = movement.flatMap { MovementTiming.pacing(of: $0, intent: intent) }
+                    // A drill without a counted tempo still gets a calm pace: the player turns no tempo into 1.6 s per rep.
+                    let uncounted = spec.unit == "reps" && (pacing?.tempoDown ?? 0) == 0
                     exercises.append(
                         Exercise(
                             id: APEXStableID.inductionUUID(
@@ -1481,6 +1525,8 @@ enum TrainingInduction {
                             userID: userID,
                             programDayID: dayID,
                             name: spec.name,
+                            // The website finds ids only among strength movements, so its walk has none. The same here, or the two plans differ.
+                            movementID: pacing == nil ? nil : movement?.id,
                             workGroupID: spec.workGroupKey.map { key in
                                 APEXStableID.inductionUUID(
                                     userID: userID,
@@ -1492,12 +1538,12 @@ enum TrainingInduction {
                             repMin: spec.repMin,
                             repMax: spec.repMax,
                             repUnit: spec.unit,
-                            perSide: spec.perSide,
-                            restSeconds: spec.rest,
-                            tempoUp: 1,
-                            tempoDown: assessment.caution == "standard" ? 2 : 3,
-                            tempoPause: 0,
-                            tempoNote: "",
+                            perSide: spec.perSide || (pacing != nil && movement?.unilateral == true),
+                            restSeconds: pacing?.restSeconds ?? spec.rest,
+                            tempoUp: uncounted ? 1 : pacing?.tempoUp ?? 1,
+                            tempoDown: uncounted ? 2 : pacing?.tempoDown ?? 2,
+                            tempoPause: pacing?.tempoPause ?? 0,
+                            tempoNote: pacing?.tempoNote ?? "",
                             notes: spec.notes ?? (assessment.caution == "cautious"
                                 ? "Pain-free range. Stop with at least 3 reps in reserve."
                                 : "Progress only after every rep is controlled."),
@@ -1661,7 +1707,9 @@ enum TrainingInduction {
         plannedExerciseMinutes: Int,
         hydrationMode: HydrationTargetMode,
         customHydrationTargetML: Int?,
-        displayUnit: String
+        displayUnit: String,
+        locale: Locale = AppLanguage.english.locale,
+        text: (String) -> String = { $0 }
     ) -> PlanBriefing {
         let hydration = HydrationTargetPolicy.resolve(
             sex: sex,
@@ -1672,7 +1720,6 @@ enum TrainingInduction {
         )
         let planWeeks = canonicalPlanWeeks(input.planWeeks)
         let trainingGoal = canonicalTrainingGoal(input.goal)
-        let duration = planWeeks == 26 ? "6-month" : "\(planWeeks)-week"
         let goal: String
         switch trainingGoal {
         case "muscle": goal = "muscle-building"
@@ -1681,6 +1728,9 @@ enum TrainingInduction {
         case "endurance": goal = "endurance"
         default: goal = "general fitness"
         }
+        let title = planWeeks == 26
+            ? String(format: text("6-month %@ · %d sessions/week"), locale: locale, text(goal), input.sessionsPerWeek)
+            : String(format: text("%d-week %@ · %d sessions/week"), locale: locale, planWeeks, text(goal), input.sessionsPerWeek)
         let venue: String
         switch input.venue {
         case "gym": venue = "in the gym"
@@ -1689,9 +1739,9 @@ enum TrainingInduction {
         }
         let target: String
         if displayUnit == "gallons" {
-            target = String(format: "%.2f US gal", Double(hydration.targetML) / 3_785.411_784)
+            target = String(format: text("%.2f US gal"), locale: locale, Double(hydration.targetML) / 3_785.411_784)
         } else {
-            target = String(format: "%.2f L", Double(hydration.targetML) / 1_000)
+            target = String(format: text("%.2f L"), locale: locale, Double(hydration.targetML) / 1_000)
         }
         let safetyBody = caution == "clearance"
             ? "Your answers require clinical clearance before loaded training. Start only when the clinician managing your recovery approves it."
@@ -1706,8 +1756,8 @@ enum TrainingInduction {
                 PlanBriefingSlide(
                     kind: .overview,
                     eyebrow: "WHY THIS PLAN FITS",
-                    title: "\(duration) \(goal) · \(input.sessionsPerWeek) sessions/week",
-                    body: "Your goal and answers set the training load, recovery spacing and energy choices. Built \(venue).",
+                    title: title,
+                    body: String(format: text("Your goal and answers set the exercises, rest times and energy choices. Built %@."), text(venue)),
                     bullets: [
                         PlanBriefingBullet(text: "Your calendar now has real start and end dates.", icon: .calendar),
                         PlanBriefingBullet(text: "Every session respects the equipment and recovery limits you selected.", icon: .dumbbell),
@@ -1738,7 +1788,7 @@ enum TrainingInduction {
                 PlanBriefingSlide(
                     kind: .hydration,
                     eyebrow: "HYDRATION",
-                    title: "Your starting target: \(target)",
+                    title: String(format: text("Your starting target: %@"), target),
                     body: "This includes drinks and water in food. Recorded activity can adjust it later.",
                     bullets: [
                         PlanBriefingBullet(text: "Plain water and regular meals cover most shorter sessions.", icon: .water),

@@ -407,10 +407,11 @@ export function MealComposer({
     () => items.filter((item) => selectedItemIds.includes(item.id)),
     [items, selectedItemIds],
   )
-  const dailyTargets = useMemo(() => {
-    const nutrition = todaysNutrition(data, currentClock.date)
-    return nutrition ? targetsOnDay(nutrition.targets, scoreGoalHistory(data), mealDate, currentClock.date) : null
-  }, [currentClock.date, data, mealDate])
+  const nutrition = useMemo(() => todaysNutrition(data, currentClock.date), [currentClock.date, data])
+  const dailyTargets = useMemo(
+    () => nutrition ? targetsOnDay(nutrition.targets, scoreGoalHistory(data), mealDate, currentClock.date) : null,
+    [currentClock.date, data, mealDate, nutrition],
+  )
   const postWorkoutDinnerActive = mealBlockId === 'post_workout'
     && (data.settings?.addons.adaptive_post_workout_dinner ?? true)
     && finishedTime >= '19:00'
@@ -1048,7 +1049,7 @@ export function MealComposer({
                     target,
                     macro,
                     founder,
-                    data.profile?.goal ?? 'maintain',
+                    nutrition?.energyGoal ?? 'maintain',
                   )
                   const warning = status.state === 'high'
                   const above = status.state === 'above'

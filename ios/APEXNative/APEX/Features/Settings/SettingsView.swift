@@ -695,7 +695,7 @@ struct SettingsView: View {
                 .buttonStyle(APEXPrimaryButtonStyle(color: .red))
                 if let snapshot = health.lastSnapshot {
                     HStack(spacing: 12) {
-                        healthMetric("WATER", snapshot.dietaryWaterL, "L")
+                        healthMetric("WATER", snapshot.dietaryWaterL, language.language.locale.litre)
                         healthMetric("STEPS", snapshot.steps, "")
                         healthMetric("ACTIVE", snapshot.activeEnergyKcal, "kcal")
                     }
@@ -927,7 +927,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -948,7 +948,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -961,7 +961,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -975,7 +975,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -989,7 +989,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -1079,7 +1079,7 @@ struct DeleteAccountButton: View {
                 Task {
                     defer { deleting = false }
                     do { try await session.deleteMyAccount(operation: owner) }
-                    catch { if session.accountOperationIsCurrent(owner) { session.alertMessage = AuthFailureCopy.key(for: error) } }
+                    catch { if session.accountOperationIsCurrent(owner) { session.showAlert(for: error) } }
                 }
             }
             Button(language.text("Cancel"), role: .cancel) {}

@@ -150,6 +150,9 @@ final class LocalisationCoverageTests: XCTestCase {
             let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 400, httpVersion: nil, headerFields: nil))
             return .api(message: message, errorCode: ErrorCode(code), underlyingData: Data(), underlyingResponse: response)
         }
+        func refusedWrite(_ reason: String) -> FailedOfflineOperation {
+            FailedOfflineOperation(operation: .delete(table: "logged_meals", id: UUID()), reason: reason)
+        }
         let failures: [(any Error, String)] = [
             (try refusal("invalid_credentials", "Invalid login credentials"), "The email address or password is incorrect."),
             (try refusal("user_already_exists", "User already registered"), "This email address already has an account. Sign in instead."),
@@ -178,6 +181,26 @@ final class LocalisationCoverageTests: XCTestCase {
             (HealthWaterWriteError.unavailable, "Apple Health water tracking is unavailable."),
             (HealthWaterWriteError.denied, "Apple Health water sharing is off."),
             (WatchHydrationPreferences.ValidationError.targetOutOfRange, "Choose a daily target from 1.00 to 6.00 litres."),
+            (CustomWorkoutLifecycle.Error.missingWorkout, "That workout is no longer available."),
+            (OrbitRouteError.unavailable, "Automatic routing is unavailable. You can still start a free run."),
+            (OrbitPosterError.photoPermission, "Photo access was not granted. You can still use the Share button."),
+            (OrbitGPXError.invalid, "The GPX file did not contain a usable route."),
+            (VisualProgressError.encodingFailed, "FITR MAX could not prepare this photo without losing quality."),
+            // Two of them speak of the app's inside.
+            (APEXServiceError.configurationMissing, "That did not work. Please try again in a moment."),
+            (APEXServiceError.invalidOfflineOperation, "That did not work. Please try again in a moment."),
+            // A refusal of the database keeps its meaning where the person can act on it.
+            (PostgrestError(code: "22023", message: "invitation has expired"), "This invitation is no longer valid. Ask your coach for a new one."),
+            (PostgrestError(code: "42501", message: "sign in with the invited email address"), "Sign in with the email address your coach invited."),
+            (PostgrestError(code: "23505", message: "client already has a live coach relationship"),
+             "You already have a coach. End that connection before you accept a new invitation."),
+            (PostgrestError(code: "23514", message: "no sponsored seat available"), "No sponsored seat is free right now."),
+            (PostgrestError(code: "40001", message: "plan changed on another device"), "This plan changed on another device. Reopen it before saving."),
+            (PostgrestError(code: "P0001", message: "authentication required"), "Sign in again to continue."),
+            (refusedWrite("This meal changed. Reopen it before saving."), "This meal changed. Reopen it before saving."),
+            (refusedWrite(SyncFailurePolicy.presetConflictHelp), SyncFailurePolicy.presetConflictHelp),
+            (refusedWrite("null value in column \"kcal\" violates not-null constraint"),
+             "FITR MAX could not sync that change. Please try again after refreshing your account."),
         ]
         for (error, key) in failures {
             XCTAssertEqual(AuthFailureCopy.key(for: error), key)
@@ -186,6 +209,22 @@ final class LocalisationCoverageTests: XCTestCase {
                 XCTAssertNotEqual(translation, key, language)
             }
         }
+    }
+
+    /// Work is cancelled when the account changes or the screen closes. Nobody is waiting for an answer then, and a
+    /// message that is still open belongs to something else.
+    @MainActor
+    func testCancelledWorkShowsNothingAndLeavesAnOpenMessageAlone() {
+        XCTAssertNil(AuthFailureCopy.key(for: CancellationError()))
+        XCTAssertNil(AuthFailureCopy.key(for: URLError(.cancelled)))
+        let session = AppSession()
+        session.showAlert(for: CancellationError())
+        XCTAssertNil(session.alertMessage)
+        session.alertMessage = "Choose starting points"
+        session.showAlert(for: URLError(.cancelled))
+        XCTAssertEqual(session.alertMessage, "Choose starting points")
+        session.showAlert(for: URLError(.notConnectedToInternet))
+        XCTAssertEqual(session.alertMessage, "Could not reach FITR MAX. Try again when you are online.")
     }
 
     func testFoodDataAcknowledgementLinksUseThePublishedDatasetLicenceAndDisclaimer() {
@@ -260,6 +299,18 @@ final class LocalisationCoverageTests: XCTestCase {
                     )
                 }
             }
+        }
+    }
+
+    /// The built app keeps the later of two entries for one key, so a correction of the earlier one changed nothing.
+    func testNoTableHoldsAKeyTwice() throws {
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("APEX/Resources")
+        for language in AppLanguage.allCases where language != .english {
+            let table = try String(contentsOf: resources.appendingPathComponent("\(language.rawValue).lproj/Localizable.strings"), encoding: .utf8)
+            let keys = table.matches(of: /(?m)^\s*"((?:[^"\\]|\\.)*)"\s*=/).map { String($0.1) }
+            XCTAssertGreaterThan(keys.count, 6_000, language.rawValue)
+            XCTAssertEqual(Dictionary(grouping: keys, by: { $0 }).filter { $0.value.count > 1 }.keys.sorted(), [], language.rawValue)
         }
     }
 
@@ -572,7 +623,7 @@ final class LocalisationCoverageTests: XCTestCase {
             }
             let data = try Data(contentsOf: url)
             let table = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String]
-            XCTAssertEqual(table?.count, 104, "Unexpected compact-label count for \(language)")
+            XCTAssertEqual(table?.count, 106, "Unexpected compact-label count for \(language)")
             for key in ["Manage water access", "Enable water sharing", "Open Health"] {
                 XCTAssertNotNil(table?[key], "Missing water-access label: \(key) / \(language)")
             }
@@ -890,6 +941,64 @@ final class LocalisationCoverageTests: XCTestCase {
             let table = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String]
             XCTAssertEqual(table?["Add sessions"], expected)
         }
+    }
+
+    /// The player joins these at run time, so no scan of the source finds one that is missing.
+    @MainActor
+    func testEveryNounAndUnitThePlayerBuildsASentenceFromIsInEveryTable() throws {
+        let units = ["reps", "seconds", "minutes", "metres", "steps", "rounds", "contacts", "check"]
+        let keys = Set(
+            ["set", "sets", "hold", "holds", "exercise", "exercises", "round", "rounds", "Round", "ROUND", "OF", "of", "MAX", "side"]
+                + units + units.map { MovementTiming.unit($0, for: 1) }
+                + units.map(CustomWorkoutBuilder.workLabel) + ["sec", "sec work", "sec recovery"]
+                + ["Skip %@", "%@ %d OF %d", "%@, %@ %d", "%@ · %@", "%@ · %@ %@", "%@ · %@ %@ / SIDE",
+                   "%@ target · tap Done when completed", "Plan · %@ %@", "Plan · %@"]
+        )
+        for language in languages {
+            let missing = keys.subtracting(try XCTUnwrap(table(language)).keys)
+            XCTAssertTrue(missing.isEmpty, "\(language) is missing \(missing.sorted())")
+        }
+    }
+
+    @MainActor
+    func testThePlayerNamesOneOfSomethingInTheSingularInThePersonsLanguage() throws {
+        let state = LanguageState.shared
+        let original = state.language
+        defer { state.language = original }
+        func planned(_ name: String, sets: Int, _ amount: Int, _ unit: String, perSide: Bool = false) -> String {
+            WorkoutDayView.prescription(
+                Exercise(
+                    id: UUID(), userID: UUID(), programDayID: UUID(), name: name, sets: sets, repMin: amount, repMax: amount,
+                    repUnit: unit, perSide: perSide, restSeconds: 60, tempoUp: 1, tempoDown: 2, tempoPause: 0, tempoNote: "",
+                    notes: "", incrementKG: 0, isLite: false, optional: false, sortOrder: 0
+                ), sets: sets, language: state
+            )
+        }
+        let boxJump = try XCTUnwrap(MovementTiming.movement(named: "Box Jump", movementID: "box_jump"))
+
+        state.language = .english
+        XCTAssertEqual(planned("Bench Press", sets: 2, 1, "rounds"), "2 SETS · 1 ROUND")
+        XCTAssertEqual(planned("Plank", sets: 3, 30, "seconds"), "3 HOLDS · 30 SECONDS")
+        XCTAssertEqual(planned("Dead Hang", sets: 2, 0, "max"), "2 HOLDS · MAX")
+        XCTAssertEqual(planned("Bench Press", sets: 2, 0, "max", perSide: true), "2 SETS · MAX / SIDE")
+        XCTAssertEqual(TrainingProgramView.dayLength(minutes: 20, exercises: 1, language: state), "~20 min · 1 exercise")
+        XCTAssertEqual(TrainingProgramView.dayLength(minutes: 20, exercises: 4, language: state), "~20 min · 4 exercises")
+        for (fact, shown) in [("1 reps", "1 rep"), ("12 reps", "12 reps"), ("1 rounds", "1 round"), ("40 sec", "40 sec"),
+                              ("22.5 kg", "22.5 kg"), ("RIR 1", "RIR 1"), ("5:00 /km", "5:00 /km")] {
+            XCTAssertEqual(ExerciseLogging.localized(fact, language: state), shown)
+        }
+
+        state.language = .german
+        XCTAssertEqual(state.format("Skip %@", state.text(boxJump.setNoun)), "Runde überspringen")
+        XCTAssertEqual(planned("Plank", sets: 3, 30, "seconds"), "3 HALTEN · 30 SEKUNDEN")
+        XCTAssertEqual(planned("Bench Press", sets: 1, 1, "rounds"), "1 SATZ · 1 RUNDE")
+        XCTAssertEqual(ExerciseLogging.localized("12 reps", language: state), "12 Wdh")
+        XCTAssertEqual(ExerciseLogging.localized("Not completed", language: state), "Nicht abgeschlossen")
+        state.language = .spanish
+        XCTAssertEqual(state.format("Skip %@", state.text(boxJump.setNoun)), "Saltar ronda")
+        XCTAssertEqual(state.format("Skip %@", state.text("hold")), "Saltar aguante")
+        state.language = .japanese
+        XCTAssertEqual(state.format("Skip %@", state.text(boxJump.setNoun)), "ラウンド をスキップ")
     }
 
     @MainActor

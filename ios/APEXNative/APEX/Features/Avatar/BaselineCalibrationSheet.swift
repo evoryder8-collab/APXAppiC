@@ -868,8 +868,8 @@ struct BaselineCalibrationSheet: View {
             )
             guard session.accountOperationIsCurrent(operation) else { return }
             savedResultSummaries = [
-                bodyFat.map { "\(language.text("Body fat")) · \($0.formatted(.number.precision(.fractionLength(0...1))))%" },
-                restingEnergy.map { "\(language.text("Resting energy (BMR/RMR)")) · \($0.formatted(.number.precision(.fractionLength(0)))) \(language.text("kcal/day"))" },
+                bodyFat.map { "\(language.text("Body fat")) · \($0.formatted(.number.precision(.fractionLength(0...1)).locale(language.language.locale)))%" },
+                restingEnergy.map { "\(language.text("Resting energy (BMR/RMR)")) · \($0.formatted(.number.precision(.fractionLength(0)).locale(language.language.locale))) \(language.text("kcal/day"))" },
             ].compactMap { $0 }
             saveState = .saved
             UIAccessibility.post(notification: .announcement, argument: language.text("DEXA results saved"))
@@ -897,7 +897,7 @@ struct BaselineCalibrationSheet: View {
             )
             guard session.accountOperationIsCurrent(operation) else { return }
             savedResultSummaries = [
-                "\(language.text(resultMetric.title)) · \(value.formatted(.number.precision(.fractionLength(0...1)))) \(language.text(resultMetric.unitLabel))"
+                "\(language.text(resultMetric.title)) · \(value.formatted(.number.precision(.fractionLength(0...1)).locale(language.language.locale))) \(language.text(resultMetric.unitLabel))"
             ]
             saveState = .saved
             UIAccessibility.post(notification: .announcement, argument: language.text("Result saved"))

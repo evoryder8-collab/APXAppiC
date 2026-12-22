@@ -31,9 +31,11 @@ enum MovementTiming {
         let prescription: String
         let primaryMuscles: [String]?
         let coreCredit: CoreCredit
+        /// The row of the pacing table for each training intent. Empty for cardio.
+        var pacing: [String: Int] = [:]
 
         private enum CodingKeys: String, CodingKey {
-            case id, name, unilateral, repositioning, loadable
+            case id, name, unilateral, repositioning, loadable, pacing
             case setupSeconds = "setup_seconds"
             case fatigueCost = "fatigue_cost"
             case prescriptionMode = "prescription_mode"
@@ -89,6 +91,11 @@ enum MovementTiming {
         }
     }
 
+    /// What one set of this movement is called, in the counter and on the button that skips it.
+    static func setNoun(of name: String, repUnit: String) -> String {
+        movement(named: name)?.setNoun ?? fallbackNoun(repUnit: repUnit)
+    }
+
     /// The noun for an exercise the library does not know, falling back to how
     /// the row itself is written rather than assuming repetitions.
     static func fallbackNoun(repUnit: String) -> String {
@@ -98,7 +105,34 @@ enum MovementTiming {
         }
     }
 
+    /// The unit of one amount of work: "1 round", "12 rounds".
+    static func unit(_ plural: String, for amount: Int) -> String {
+        guard amount == 1 else { return plural }
+        switch plural {
+        case "reps", "seconds", "minutes", "metres", "steps", "rounds", "contacts": return String(plural.dropLast())
+        default: return plural
+        }
+    }
+
+    /// Tempo and rest of one movement for one goal, decided on the website by `movementPacing`.
+    struct Pacing: Decodable {
+        let tempoDown: Double
+        let tempoPause: Double
+        let tempoUp: Double
+        let tempoNote: String
+        let restSeconds: Int
+
+        private enum CodingKeys: String, CodingKey {
+            case tempoDown = "tempo_down_s"
+            case tempoPause = "tempo_pause_s"
+            case tempoUp = "tempo_up_s"
+            case tempoNote = "tempo_note"
+            case restSeconds = "rest_sec"
+        }
+    }
+
     private struct Payload: Decodable {
+        let pacings: [Pacing]
         let movements: [Movement]
         let aliases: [String: String]
         let transitionAliases: [String: String]
@@ -109,7 +143,7 @@ enum MovementTiming {
               let data = try? Data(contentsOf: url),
               let decoded = try? JSONDecoder().decode(Payload.self, from: data)
         else {
-            return Payload(movements: [], aliases: [:], transitionAliases: [:])
+            return Payload(pacings: [], movements: [], aliases: [:], transitionAliases: [:])
         }
         return decoded
     }()
@@ -119,6 +153,10 @@ enum MovementTiming {
     )
 
     static var cataloguedMovements: [Movement] { payload.movements }
+
+    static func pacing(of movement: Movement, intent: String) -> Pacing? {
+        movement.pacing[intent].map { payload.pacings[$0] }
+    }
 
     // Some canonical names differ only inside parentheses, e.g. Hip Thrust (Bodyweight).
     private static let byExactName = Dictionary(

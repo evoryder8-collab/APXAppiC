@@ -1129,6 +1129,7 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertTrue(summary.hasLoad)
     }
 
+    @MainActor
     func testFlyingLungeCountsBothLegsAndOneOptionalDumbbell() throws {
         let item = try XCTUnwrap(ExerciseCatalog.search("Single-Dumbbell Flying Lunge", category: "all", language: .english).first)
         XCTAssertEqual(item.movementID, "flying_lunge")
@@ -1745,7 +1746,12 @@ final class WorkoutReceiptTests: XCTestCase {
         )
     }
 
-    func testInsightTextReportsDirection() {
+    @MainActor
+    func testInsightTextReportsDirectionInThePersonsLanguage() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        state.language = .english
         let point = StrengthProgress.Point(
             sessionID: UUID(), date: "2026-08-19", topWeight: 70,
             estimated1RM: 84, volume: 700, setWeights: [1: 70]
@@ -1755,30 +1761,54 @@ final class WorkoutReceiptTests: XCTestCase {
             estimated1RM: 78, volume: 650, setWeights: [1: 65]
         )
         let up = StrengthProgress.SessionInsight(
-            key: "id:bench", name: "Bench press", current: point,
+            key: "id:bench", name: "Bench Press", current: point,
             previous: reference, reference: reference, daysCompared: 31,
-            loadDelta: 5, estimated1RMDelta: 6
+            loadDelta: 2.5, estimated1RMDelta: 6
         )
-        XCTAssertTrue(WorkoutReceipt.insightText(up, language: .english).contains("increased"))
-        XCTAssertTrue(WorkoutReceipt.insightText(up, language: .english).contains("5 kg"))
+        XCTAssertEqual(WorkoutReceipt.insightText(up, language: state),
+                       "You increased Bench Press by 2.5 kg across 31 days. Estimated strength rose 6.0 kg.")
 
         let flat = StrengthProgress.SessionInsight(
-            key: "id:bench", name: "Bench press", current: point,
+            key: "id:bench", name: "Bench Press", current: point,
             previous: reference, reference: reference, daysCompared: 31,
             loadDelta: 0, estimated1RMDelta: 0
         )
-        XCTAssertTrue(WorkoutReceipt.insightText(flat, language: .english).contains("held steady"))
+        XCTAssertTrue(WorkoutReceipt.insightText(flat, language: state).contains("held steady"))
+        let down = StrengthProgress.SessionInsight(
+            key: "id:bench", name: "Bench Press", current: point,
+            previous: reference, reference: reference, daysCompared: 1,
+            loadDelta: -5, estimated1RMDelta: -6
+        )
+        XCTAssertTrue(WorkoutReceipt.insightText(down, language: state).contains("5 kg below your reference from 1 day ago"))
 
         /* Nothing to compare against yet: say so rather than claim a change. */
         let baseline = StrengthProgress.SessionInsight(
-            key: "id:bench", name: "Bench press", current: point,
+            key: "id:bench", name: "Bench Press", current: point,
             previous: nil, reference: nil, daysCompared: nil,
             loadDelta: nil, estimated1RMDelta: nil
         )
-        XCTAssertTrue(WorkoutReceipt.insightText(baseline, language: .english).contains("baseline"))
+        XCTAssertTrue(WorkoutReceipt.insightText(baseline, language: state).contains("baseline"))
+
+        state.language = .german
+        XCTAssertEqual(WorkoutReceipt.insightText(up, language: state),
+                       "Du hast Bankdrücken über 31 Tage um 2,5 kg gesteigert. Die geschätzte Kraft stieg um 6,0 kg.")
+        for language in AppLanguage.allCases where language != .english {
+            state.language = language
+            for insight in [up, flat, down, baseline] {
+                let sentence = WorkoutReceipt.insightText(insight, language: state)
+                for english in ["increased", "steady", "below", "baseline", "days", "Bench Press"] {
+                    XCTAssertFalse(sentence.contains(english), "\(language.rawValue): \(sentence)")
+                }
+            }
+        }
     }
 
+    @MainActor
     func testStrengthSignalDeduplicatesIdenticalBaselineCopy() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        state.language = .english
         let point = StrengthProgress.Point(
             sessionID: UUID(), date: "2026-08-25", topWeight: 25,
             estimated1RM: 35, volume: 600, setWeights: [1: 25, 2: 25]
@@ -1791,7 +1821,7 @@ final class WorkoutReceiptTests: XCTestCase {
             )
         }
 
-        let lines = WorkoutReceipt.distinctInsightTexts(insights, language: .english)
+        let lines = WorkoutReceipt.distinctInsightTexts(insights, language: state)
 
         XCTAssertEqual(lines.count, 1)
         XCTAssertTrue(lines[0].contains("baseline"))
@@ -2080,7 +2110,7 @@ final class SkillMedalTests: XCTestCase {
                     drill("scapular_pull_up", in: first, reps: 40), drill("knee_push_up", in: first, reps: 50),
                     drill("diamond_push_up", in: second, reps: 19), drill("feet_elevated_push_up", in: third, reps: 20),
                     drill("band_pull_apart", in: first, reps: 10)] + sessions.map { drill("band_pull_apart", in: $0, reps: 10) }
-        let today = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-28T12:00:00Z"))
+        let today = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: "2026-12-28"))
         var data = DashboardData.empty
         data.workoutSessions = sessions
         data.workoutLogs = logs
@@ -2151,13 +2181,13 @@ final class SkillMedalTests: XCTestCase {
         let rows = SkillMedals.standings(ownerID: owner, sessions: data.workoutSessions, logs: data.workoutLogs, exercises: [])
         let ranks = ExerciseRanks.summary(ownerID: owner, data: data).ranks
         func week(_ day: Int) -> Set<String> {
-            let today = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: day))!
+            let today = Calendar.apexGregorian.date(from: DateComponents(year: 2026, month: 12, day: day))!
             return MedalQuest.history(rows, ranks, today: today).current
         }
         XCTAssertEqual(week(11), ["heel_toe_walk"])
         XCTAssertEqual(week(13), ["single_leg_stand", "push_up", "heel_toe_walk"])
         XCTAssertTrue(week(14).isEmpty)
-        let nextMonday = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 14))!
+        let nextMonday = Calendar.apexGregorian.date(from: DateComponents(year: 2026, month: 12, day: 14))!
         let wins = MedalQuest.history(rows, ranks, today: nextMonday).trophies
         let sunday = Calendar.current.date(byAdding: .day, value: -1, to: nextMonday)!
         XCTAssertEqual(MedalQuest.history(rows, ranks, today: sunday).currentNames, wins.first?.names)

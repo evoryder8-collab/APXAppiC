@@ -4,14 +4,16 @@ import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { activityCatalogMap, blockFromActivityLog, estimateActivityDay } from '../../lib/activity.ts'
+import { accountDay } from '../../lib/mealTiming.ts'
+import { weighedProfile } from '../../lib/strengthProgress.ts'
 import { dailyActivityUpdate } from '../../lib/sync.ts'
 import { authoritativeActivityLogs, importedActivityForRun } from '../domain/integrations.ts'
-import { calculateRunMetrics, geographicDistanceM, pauseDurationS, routeDeviationM, routeNavigationCue } from '../domain/geo.ts'
-import { orbitUuid } from '../domain/ids.ts'
-import type { ActiveRun, GeoPoint, OrbitRun, RunMission, TrackSample } from '../domain/types.ts'
+import { calculateRunMetrics, pauseDurationS, routeDeviationM, routeNavigationCue, trackDistanceM, trackDurationS } from '../domain/geo.ts'
+import { activeRunId, orbitUuid } from '../domain/ids.ts'
+import type { ActiveRun, GeoPoint, OrbitRun, PauseInterval, RunMission, TrackSample } from '../domain/types.ts'
 import { missionLabel } from '../domain/analysis.ts'
 import { OrbitFrame, OrbitPill } from '../components/OrbitFrame.tsx'
-import { WebLocationSensor } from '../platform/webLocation.ts'
+import { LOCATION_DENIED, locationIsDenied, WebLocationSensor } from '../platform/webLocation.ts'
 import { useOrbitStore } from '../store/OrbitStore.tsx'
 import { formatDistance, formatDuration, formatPace } from '../ui/format.ts'
 import { useOrbitText } from '../ui/i18n.ts'
@@ -20,13 +22,10 @@ const OrbitMap = lazy(() => import('../components/OrbitMap.tsx').then((module) =
 
 type WakeLockSentinelLike = { release: () => Promise<void> }
 
-function currentPace(samples: TrackSample[]): number | null {
-  if (samples.length < 2) return null
+function currentPace(samples: TrackSample[], pauses: PauseInterval[]): number | null {
   const recent = samples.slice(-5)
-  const first = recent[0]
-  const last = recent.at(-1)!
-  const seconds = (last.recorded_at - first.recorded_at) / 1000
-  const metres = recent.slice(1).reduce((sum, point, index) => sum + geographicDistanceM(recent[index], point), 0)
+  const seconds = trackDurationS(recent, pauses)
+  const metres = trackDistanceM(recent, pauses)
   return seconds >= 8 && metres >= 10 ? Math.round(seconds / (metres / 1000)) : null
 }
 
@@ -47,7 +46,7 @@ export function LiveRun() {
   const t = useOrbitText()
   const app = useStore()
   const orbit = useOrbitStore()
-  const profile = app.data.profile
+  const profile = useMemo(() => weighedProfile(app.data, accountDay(app.data)), [app.data])
   const requested = (location.state as { routeId?: string; mission?: RunMission; campaignSessionId?: string; minimumMinutes?: number } | null) ?? {}
   const restored = orbit.state.active_run
   const availableShoes = orbit.state.shoes.filter((shoe) => !shoe.archived)
@@ -62,6 +61,7 @@ export function LiveRun() {
   const [returnPath, setReturnPath] = useState<GeoPoint[] | null>(null)
   const stopWatchRef = useRef<(() => void) | null>(null)
   const wakeRef = useRef<WakeLockSentinelLike | null>(null)
+  const countdownRef = useRef<number | undefined>(undefined)
   const lastPersist = useRef(0)
   const sensor = useMemo(() => new WebLocationSensor(), [])
   const routeId = active?.route_id ?? requested.routeId ?? null
@@ -72,7 +72,7 @@ export function LiveRun() {
   const mission = active?.mission ?? requested.mission ?? 'free_run'
   const metrics = useMemo(() => calculateRunMetrics(active?.samples ?? [], active?.pauses ?? [], profile?.weight_kg), [active?.pauses, active?.samples, profile?.weight_kg])
   const current = active?.samples.at(-1) ?? null
-  const pace = currentPace(active?.samples ?? [])
+  const pace = currentPace(active?.samples ?? [], active?.pauses ?? [])
   const deviation = current && plannedPoints.length > 1 ? routeDeviationM(current, plannedPoints) : null
   const navigationCue = current && plannedPoints.length > 1 ? routeNavigationCue(current, plannedPoints) : null
   const pausedSeconds = active ? pauseDurationS(active.pauses, now) : 0
@@ -110,6 +110,22 @@ export function LiveRun() {
     return { ...next, last_spoken_split: nextSplit }
   }
 
+  const locationFailed = (error: Error): void => {
+    setGpsMessage(error.message)
+    const run = activeRef.current
+    if (error.message !== LOCATION_DENIED || (run && run.samples.length > 0)) return
+    // Nothing was recorded and nothing can be: back to the start, with the reason.
+    window.clearInterval(countdownRef.current)
+    setCountdown(null)
+    stopWatchRef.current?.()
+    stopWatchRef.current = null
+    setWatching(false)
+    if (!run) return
+    setActive(null)
+    activeRef.current = null
+    void orbit.setActiveRun(null)
+  }
+
   const beginWatch = (): void => {
     if (stopWatchRef.current) return
     setWatching(true)
@@ -120,12 +136,14 @@ export function LiveRun() {
       const next = speakSplitIfNeeded({ ...currentRun, samples: [...currentRun.samples, sample], updated_at: Date.now() })
       persist(next)
       setGpsMessage(sample.accuracy_m > 25 ? 'Weak GPS. Move into a clearer area if possible.' : '')
-    }, (error) => setGpsMessage(error.message))
+    }, locationFailed)
   }
 
   useEffect(() => {
     if (restored) beginWatch()
+    else void locationIsDenied().then((denied) => { if (denied && !activeRef.current) setGpsMessage(LOCATION_DENIED) })
     return () => {
+      window.clearInterval(countdownRef.current)
       stopWatchRef.current?.()
       stopWatchRef.current = null
       void wakeRef.current?.release()
@@ -157,12 +175,14 @@ export function LiveRun() {
     if (!profile) return
     setCountdown(3)
     let value = 3
-    const timer = window.setInterval(() => {
+    // The browser asks for the location during the countdown, not after the clock has started.
+    sensor.requestCurrent().catch((error: Error) => { if (error.message === LOCATION_DENIED) locationFailed(error) })
+    countdownRef.current = window.setInterval(() => {
       value -= 1
       if (value > 0) return setCountdown(value)
-      window.clearInterval(timer)
+      window.clearInterval(countdownRef.current)
       const started = Date.now()
-      const id = orbitUuid(profile.user_id, `active:${started}`)
+      const id = activeRunId(profile.user_id, started)
       const next: ActiveRun = {
         id, user_id: profile.user_id, mission, route_id: route?.id ?? null,
         campaign_session_id: requested.campaignSessionId ?? null, shoe_id: selectedShoeId || null,
@@ -196,10 +216,10 @@ export function LiveRun() {
   const finish = async (): Promise<void> => {
     const run = activeRef.current
     if (!run || !profile) return
-    if (run.samples.length < 2 && !window.confirm(t('Very little GPS data was recorded. Finish this run anyway?'))) return
     const ended = Date.now()
     const pauses = run.paused ? run.pauses.map((interval, index) => index === run.pauses.length - 1 ? { ...interval, ended_at: ended } : interval) : run.pauses
     const finalMetrics = calculateRunMetrics(run.samples, pauses, profile.weight_kg)
+    if (finalMetrics.distance_m <= 0) return app.toast(t('No usable GPS track was recorded.'))
     const completed: OrbitRun = {
       id: run.id, user_id: run.user_id, client_idempotency_key: orbitUuid(run.user_id, `run:${run.id}`),
       local_date: new Date(run.started_at).toLocaleDateString('en-CA'), started_at: new Date(run.started_at).toISOString(), ended_at: new Date(ended).toISOString(),
@@ -268,6 +288,7 @@ export function LiveRun() {
                   {availableShoes.map((shoe) => <option key={shoe.id} value={shoe.id}>{shoe.brand} {shoe.name}</option>)}
                 </select>
               </label>}
+              {gpsMessage && <p role="alert" className="mx-auto mt-4 max-w-md rounded-2xl border border-amber-300/30 bg-amber-300/10 px-4 py-3 text-sm font-bold text-amber-100">{t(gpsMessage)}</p>}
               {countdown == null ? <GradientButton accent={ACCENTS.ice} onClick={startAfterCountdown} className="mt-5 min-h-16 w-full text-lg" breathe>{t('START RUN')}</GradientButton> : <div className="mt-5 font-mono text-7xl font-bold text-sky-200" aria-live="assertive">{countdown}</div>}
             </div>
           </div>

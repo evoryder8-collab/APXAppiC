@@ -129,7 +129,7 @@ struct RunDebriefView: View {
                                     Text(language.text("Route DNA"))
                                         .font(APEXFont.display(23))
                                     Spacer()
-                                    Text(language.format("%d completions", routeDNA.completions).uppercased(with: language.language.locale))
+                                    Text(language.count(routeDNA.completions, one: "1 completion", many: "%d completions").uppercased(with: language.language.locale))
                                         .font(APEXFont.mono(8))
                                         .foregroundStyle(APEXColor.cyan)
                                 }
@@ -237,6 +237,7 @@ struct RunDebriefView: View {
                                 Image(systemName: "arrow.up.right")
                                     .font(.system(size: 15, weight: .bold))
                             }
+                            .accessibilityLabel(language.text("Create route poster"))
                             .buttonStyle(.borderedProminent)
                             .tint(APEXColor.cyan)
                         }
@@ -259,7 +260,7 @@ struct RunDebriefView: View {
                             ), in: 1...10, step: 1)
                             .tint(APEXColor.cyan)
 
-                            Picker("Legs", selection: $legs) {
+                            Picker(language.text("Legs"), selection: $legs) {
                                 Text(language.text("Fresh")).tag("fresh")
                                 Text(language.text("Normal")).tag("normal")
                                 Text(language.text("Heavy")).tag("heavy")
@@ -267,7 +268,7 @@ struct RunDebriefView: View {
                             }
                             .pickerStyle(.segmented)
 
-                            Picker("Discomfort", selection: $discomfort) {
+                            Picker(language.text("Discomfort"), selection: $discomfort) {
                                 Text(language.text("None")).tag("none")
                                 Text(language.text("Noticeable")).tag("noticeable")
                                 Text(language.text("Changed movement")).tag("changed_movement")
@@ -386,7 +387,7 @@ struct RunDebriefView: View {
 
     private var distanceLabel: String { language.format("%.2f km", distanceM / 1_000) }
     private var elevationLabel: String {
-        guard let value = run.metrics["elevation_gain_m"]?.numberValue else { return "Unavailable" }
+        guard let value = run.metrics["elevation_gain_m"]?.numberValue else { return language.text("Unavailable") }
         return language.format("%d m", Int(value.rounded()))
     }
 
@@ -542,7 +543,7 @@ struct RunDebriefView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 
@@ -569,7 +570,7 @@ struct RunDebriefView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 }
