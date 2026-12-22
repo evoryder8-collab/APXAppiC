@@ -446,9 +446,13 @@ struct WorkoutDaySheet: View {
     private func logLine(_ log: WorkoutLog) -> String {
         let prefix = "\(log.exerciseName) · \(language.text("set")) \(log.setNumber): "
         if log.skipped { return prefix + language.text("skipped") }
+        guard let reps = log.reps else {
+            return prefix + ExerciseLogging.factSummary(log)
+                .map { ExerciseLogging.localized($0, language: language) }.joined(separator: " · ")
+        }
         var body = ""
         if let weight = log.weightKG { body += "\(number(weight)) kg × " }
-        body += "\(log.reps.map(String.init) ?? "?") \(language.text("reps"))"
+        body += "\(reps) \(language.text(MovementTiming.unit("reps", for: reps)))"
         if let rir = log.rir { body += ", RIR \(rir)" }
         return prefix + body
     }

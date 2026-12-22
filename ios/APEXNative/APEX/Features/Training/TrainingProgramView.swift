@@ -1435,7 +1435,7 @@ struct TrackedWorkoutView: View {
         return language.format(
             "Plan · %@ %@",
             planned,
-            language.text(unit.rawValue)
+            language.text(MovementTiming.unit(unit.rawValue, for: TrackedWorkout.plannedWork(for: exercise)))
         )
     }
 
@@ -1767,7 +1767,8 @@ struct WorkoutDayView: View {
 
     static func prescription(_ exercise: Exercise, sets: Int, language: LanguageState) -> String {
         let reps = exercise.repUnit == "max" ? language.text("MAX") : exercise.repMin == exercise.repMax ? "\(exercise.repMax)" : "\(exercise.repMin)–\(exercise.repMax)"
-        let unit = language.text(exercise.repUnit.uppercased())
+        let unit = language.text(MovementTiming.unit(exercise.repUnit, for: max(exercise.repMin, exercise.repMax)))
+            .uppercased(with: language.language.locale)
         let movement = MovementTiming.movement(named: exercise.name)
         let noun = language.text(
             (sets == 1
@@ -1779,6 +1780,10 @@ struct WorkoutDayView: View {
         let lead = sets == 1 && movement?.showsSetCount == false
             ? noun
             : "\(sets) \(noun)"
+        if exercise.repUnit == "max" {
+            return language.format("%@ · %@", lead, reps)
+                + (exercise.perSide ? " / " + language.text("side").uppercased(with: language.language.locale) : "")
+        }
         return exercise.perSide
             ? language.format("%@ · %@ %@ / SIDE", lead, reps, unit)
             : language.format("%@ · %@ %@", lead, reps, unit)
@@ -3153,7 +3158,7 @@ struct WorkoutPlayerView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(language.text(last.exerciseName))
                                     .font(APEXFont.display(23))
-                                Text("\(language.text(movement?.setNoun.capitalized ?? "Set")) \(last.setNumber)")
+                                Text("\(language.text(movement?.setNoun ?? "set").capitalized) \(last.setNumber)")
                                     .font(APEXFont.body(14, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }

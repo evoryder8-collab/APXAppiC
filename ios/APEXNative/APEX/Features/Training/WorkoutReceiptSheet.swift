@@ -1267,7 +1267,7 @@ struct CompletedWorkoutHistoryCards: View {
                                     Text(language.format("SET %d", log.setNumber))
                                         .font(APEXFont.mono(8, weight: .bold))
                                         .foregroundStyle(APEXColor.secondaryInk)
-                                    Text(ExerciseLogging.factSummary(log).map(language.text).joined(separator: " · "))
+                                    Text(ExerciseLogging.factSummary(log).map { ExerciseLogging.localized($0, language: language) }.joined(separator: " · "))
                                         .font(APEXFont.mono(9, weight: .semibold))
                                         .foregroundStyle(APEXColor.ink)
                                         .frame(maxWidth: .infinity, alignment: .leading)

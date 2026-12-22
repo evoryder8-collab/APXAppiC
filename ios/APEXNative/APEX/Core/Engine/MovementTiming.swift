@@ -98,6 +98,15 @@ enum MovementTiming {
         }
     }
 
+    /// The unit of one amount of work: "1 round", "12 rounds".
+    static func unit(_ plural: String, for amount: Int) -> String {
+        guard amount == 1 else { return plural }
+        switch plural {
+        case "reps", "seconds", "minutes", "metres", "steps", "rounds", "contacts": return String(plural.dropLast())
+        default: return plural
+        }
+    }
+
     private struct Payload: Decodable {
         let movements: [Movement]
         let aliases: [String: String]

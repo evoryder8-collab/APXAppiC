@@ -618,6 +618,16 @@ enum SkillMedals {
     }
 }
 
+extension ExerciseLogging {
+    /// A line of `factSummary` in the person's language: its figure stays, its unit follows the amount.
+    @MainActor
+    static func localized(_ fact: String, language: LanguageState) -> String {
+        let parts = fact.split(separator: " ", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let amount = Double(parts[0]) else { return language.text(fact) }
+        return "\(parts[0]) \(language.text(MovementTiming.unit(parts[1], for: amount == 1 ? 1 : 0)))"
+    }
+}
+
 extension SkillMedals {
     /// The next step in the words a coach would use, with the missing amount in the drill's own unit.
     @MainActor
