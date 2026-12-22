@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { after, before } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { createServer, type ViteDevServer } from 'vite'
 import { isSelectableIntroLanguage, LANGUAGE_OPTIONS, localizedLoginError } from '../src/lib/introLanguage.ts'
 import { ACTIVITY_TRANSLATIONS, UI_TRANSLATIONS } from '../src/lib/translations.ts'
 import { translateAvatarAssessmentSummary } from '../src/lib/avatarLocalization.ts'
@@ -7,6 +9,41 @@ import { replaceInterfaceSegment } from '../src/lib/translationSegments.ts'
 import { datedChartAxis } from '../src/lib/datedChartAxis.ts'
 import { nutritionDayLabel } from '../src/lib/nutritionBalance.ts'
 import { formatProgressPhotoMoment } from '../src/lib/progressPhoto.ts'
+import { workoutLogFactSummary } from '../src/lib/exerciseLogging.ts'
+import type { WorkoutLog } from '../src/lib/types.ts'
+
+let vite: ViteDevServer
+let translate: (source: string, language: 'en' | 'ro' | 'th') => string
+
+before(async () => {
+  vite = await createServer({ configFile: false, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true }, root: fileURLToPath(new URL('..', import.meta.url)) })
+  translate = (await vite.ssrLoadModule('/src/lib/i18n.tsx')).translateInterfaceText
+})
+
+after(() => vite.close())
+
+test('a saved set reads in the person’s language, one or many', () => {
+  const set = (exercise_name: string, facts: Partial<WorkoutLog>) => workoutLogFactSummary({
+    exercise_id: null, movement_id: null, weight_kg: null, reps: null, rir: null, duration_seconds: null, distance_meters: null,
+    contacts: null, rounds: null, work_seconds: null, recovery_seconds: null, skipped: false, exercise_name, ...facts,
+  } as WorkoutLog).join(' · ')
+  const lines = [
+    [set('Barbell Bench Press', { reps: 8, weight_kg: 62.5, rir: 2 }), '8 repetări · 62.5 kg · RIR 2', '8 ครั้ง · 62.5 กก. · RIR 2'],
+    [set('Barbell Bench Press', { reps: 1, weight_kg: 100 }), '1 repetare · 100 kg', '1 ครั้ง · 100 กก.'],
+    [set('Barbell Bench Press', { skipped: true }), 'Necompletat', 'ไม่เสร็จ'],
+    [set('Plank', { duration_seconds: 40 }), '40 sec', '40 วินาที'],
+    [set('Box Jump', { contacts: 12 }), '12 contacte', '12 ครั้งที่เท้าแตะพื้น'],
+    [set('Burpee', { rounds: 8, work_seconds: 30, recovery_seconds: 15 }), '8 runde · 30 sec de lucru · 15 sec de recuperare', '8 รอบ · 30 วินาทีออกแรง · 15 วินาทีพัก'],
+  ]
+  for (const [english, romanian, thai] of lines) {
+    assert.equal(translate(english, 'ro'), romanian, english)
+    assert.equal(translate(english, 'th'), thai, english)
+  }
+  for (const [english, romanian] of [['1 set', '1 set'], ['3 sets', '3 seturi'], ['1 exercise', '1 exercițiu'], ['1 day', '1 zi'], ['1 workout', '1 antrenament'], ['1 round', '1 rundă'], ['~42 min · 1 exercise', '~42 min · 1 exercițiu'], ['1 photo · newest first', '1 fotografie · cele mai noi primele'], ['1 day · 2 completed workouts between', '1 zi · 2 antrenamente finalizate']]) {
+    assert.equal(translate(english, 'ro'), romanian, english)
+  }
+})
 
 test('Thai dates count the same year as every other screen', () => {
   assert.equal(nutritionDayLabel('2026-12-21', '2026-12-22', 'th'), '21 ธ.ค. 2026')

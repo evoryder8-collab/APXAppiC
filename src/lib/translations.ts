@@ -1767,6 +1767,46 @@ const rows: Array<[string, string, string]> = [
   ['Any new skill or balance drill earns Bronze.', 'Orice exercițiu nou de îndemânare sau de echilibru îți aduce bronzul.', 'ฝึกท่าสกิลหรือท่าทรงตัวท่าใหม่ รับเหรียญทองแดง'],
 ]
 
+/** A figure with what it counts: [one, many, Romanian one, Romanian many, Thai]. "#" is the figure. */
+export const COUNTED_UNITS: Array<[string, string, string, string, string]> = [
+  ['rep', 'reps', '# repetare', '# repetări', '# ครั้ง'],
+  ['set', 'sets', '# set', '# seturi', '# เซต'],
+  ['exercise', 'exercises', '# exercițiu', '# exerciții', '# ท่า'],
+  ['round', 'rounds', '# rundă', '# runde', '# รอบ'],
+  ['contact', 'contacts', '# contact', '# contacte', '# ครั้งที่เท้าแตะพื้น'],
+  ['step', 'steps', '# pas', '# pași', '# ก้าว'],
+  ['sec work', 'sec work', '# sec de lucru', '# sec de lucru', '# วินาทีออกแรง'],
+  ['sec recovery', 'sec recovery', '# sec de recuperare', '# sec de recuperare', '# วินาทีพัก'],
+  ['sec', 'sec', '# sec', '# sec', '# วินาที'],
+  ['second', 'seconds', '# secundă', '# secunde', '# วินาที'],
+  ['min', 'min', '# min', '# min', '# นาที'],
+  ['minute', 'minutes', '# minut', '# minute', '# นาที'],
+  ['hour', 'hours', '# oră', '# ore', '# ชั่วโมง'],
+  ['day', 'days', '# zi', '# zile', '# วัน'],
+  ['week', 'weeks', '# săptămână', '# săptămâni', '# สัปดาห์'],
+  ['kg', 'kg', '# kg', '# kg', '# กก.'],
+  ['g', 'g', '# g', '# g', '# กรัม'],
+  ['ml', 'ml', '# ml', '# ml', '# มล.'],
+  ['L', 'L', '# L', '# L', '# ลิตร'],
+  ['cm', 'cm', '# cm', '# cm', '# ซม.'],
+  ['m', 'm', '# m', '# m', '# ม.'],
+  ['km', 'km', '# km', '# km', '# กม.'],
+  ['/km', '/km', '# /km', '# /km', '# /กม.'],
+  ['kcal', 'kcal', '# kcal', '# kcal', '# กิโลแคลอรี'],
+  ['bpm', 'bpm', '# bpm', '# bpm', '# ครั้ง/นาที'],
+  ['spm', 'spm', '# pași/min', '# pași/min', '# ก้าว/นาที'],
+  ['meal', 'meals', '# masă', '# mese', '# มื้อ'],
+  ['supplement', 'supplements', '# supliment', '# suplimente', 'อาหารเสริม # รายการ'],
+  ['item', 'items', '# element', '# elemente', '# รายการ'],
+  ['workout', 'workouts', '# antrenament', '# antrenamente', 'ฝึก # ครั้ง'],
+  ['completed workout between', 'completed workouts between', '# antrenament finalizat', '# antrenamente finalizate', 'ฝึกเสร็จ # ครั้ง'],
+  ['session', 'sessions', '# sesiune', '# sesiuni', '# เซสชัน'],
+  ['run', 'runs', '# alergare', '# alergări', 'วิ่ง # ครั้ง'],
+  ['photo', 'photos', '# fotografie', '# fotografii', '# ภาพ'],
+  ['point', 'points', '# punct', '# puncte', '# จุด'],
+  ['completion', 'completions', '# finalizare', '# finalizări', 'ทำครบ # ครั้ง'],
+]
+
 export const DATE_WORDS: Record<Exclude<IntroLanguage, 'en'>, Record<string, string>> = {
   ro: {
     Monday: 'luni', Tuesday: 'marți', Wednesday: 'miercuri', Thursday: 'joi', Friday: 'vineri', Saturday: 'sâmbătă', Sunday: 'duminică',
