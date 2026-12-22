@@ -995,18 +995,15 @@ struct MealComposerView: View {
     }
 
     private func apply(_ preset: MealPreset) {
-        let foodMap = Dictionary(uniqueKeysWithValues: session.data.foods.compactMap { food -> (UUID, Food)? in
-            guard let id = UUID(uuidString: food.id) else { return nil }
-            return (id, food)
-        })
-        let items = session.data.mealPresetItems
-            .filter { $0.presetID == preset.id }
-            .sorted { $0.sortOrder < $1.sortOrder }
-            .compactMap { row -> MealComposerItem? in
-                guard let food = foodMap[row.foodID] else { return nil }
-                return MealComposerItem(food: food, preset: row)
-            }
-        guard items.isEmpty == false else { return }
+        let items: [MealComposerItem]
+        do {
+            items = try preset.mealItems(rows: session.data.mealPresetItems, foods: session.data.foods)
+        } catch {
+            let refusal = error as? MealPreset.Refusal
+            errorMessage = [refusal?.foodName, language.text(refusal?.reason ?? "Please try again.")]
+                .compactMap { $0 }.joined(separator: ": ")
+            return
+        }
         withAnimation(.snappy) {
             draft.items = items
             draft.displayName = preset.name
