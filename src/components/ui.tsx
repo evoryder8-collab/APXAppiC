@@ -292,12 +292,12 @@ export function Sparkline({
   )
 }
 
-/* Bottom sheet on mobile, centered modal on larger screens */
 /** The panel of a dialog. While it fades out it no longer reacts, so a second quick tap on "Save" does not save again. */
 export function DialogPanel(props: ComponentProps<typeof motion.div>) {
   return <motion.div {...props} inert={!useIsPresent()} />
 }
 
+/* Bottom sheet on mobile, centered modal on larger screens */
 export function Sheet({
   open,
   onClose,
