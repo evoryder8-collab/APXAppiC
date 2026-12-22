@@ -450,11 +450,18 @@ struct MealComposerView: View {
     private var guidePersona: String { session.data.profile?.persona.rawValue ?? "constantine" }
     private var guideGoal: String { session.data.profile?.goal.rawValue ?? "recomp" }
 
+    private var guideSlot: String {
+        MealProtocolGuide.guideSlot(
+            for: draft.mealSlot, finishedAt: memoryTargetTime, addons: session.data.settings?.addons
+        )
+    }
+
     private var guideSections: [MealProtocolGuide.Section] {
         MealProtocolGuide.sections(
             persona: guidePersona,
             protocolOwner: session.data.profile?.bespokePersona,
-            slot: draft.mealSlot,
+            slot: guideSlot,
+            savedSlot: draft.mealSlot,
             goal: guideGoal,
             language: language.language.rawValue,
             overrides: session.data.settings?.addons["meal_protocol_overrides"]?.objectValue

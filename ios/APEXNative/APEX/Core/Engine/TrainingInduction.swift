@@ -1525,7 +1525,7 @@ enum TrainingInduction {
                             userID: userID,
                             programDayID: dayID,
                             name: spec.name,
-                            // The server knows no cardio ids yet, so a walk stays without one, as on the website.
+                            // The website finds ids only among strength movements, so its walk has none. The same here, or the two plans differ.
                             movementID: pacing == nil ? nil : movement?.id,
                             workGroupID: spec.workGroupKey.map { key in
                                 APEXStableID.inductionUUID(
