@@ -223,6 +223,34 @@ describe('the website for a stranger', () => {
     await other.context().close()
   })
 
+  it('180 pounds stay 180 pounds', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST, { addons: { weight_unit: 'lb' } }) })
+    const saved = () => backend.rows('daily_logs').find(row => row.user_id === FIRST && row.date === TODAY)?.weight_kg as number | undefined
+    const page = await open(backend, { email: first })
+    const weight = page.getByLabel('Morning weight in pounds')
+    await weight.waitFor()
+    for (const pounds of ['180', '165.4', '199.9', '150']) {
+      await typeOver(weight, pounds)
+      await weight.press('Enter')
+      await waitFor(() => Math.abs((saved() ?? 0) - Number(pounds) / 2.2046226218) < 1e-9)
+      assert.equal(await weight.inputValue(), pounds)
+    }
+    await page.reload()
+    await page.waitForFunction(() => document.querySelector<HTMLInputElement>('[aria-label="Morning weight in pounds"]')?.value === '150')
+
+    // Looking at a weight that came from a scale in kilograms does not change it.
+    backend.rows('daily_logs').find(row => row.date === TODAY)!.weight_kg = 80
+    await page.reload()
+    await page.waitForFunction(() => document.querySelector<HTMLInputElement>('[aria-label="Morning weight in pounds"]')?.value === '176.4')
+    const writes = backend.writes.length
+    await weight.click()
+    await weight.press('Enter')
+    await page.waitForTimeout(1_500)
+    assert.equal(saved(), 80)
+    assert.equal(backend.writes.slice(writes).filter(write => write.table.includes('daily_log')).length, 0)
+    await page.context().close()
+  })
+
   it('one password opens the app, and only a founder account sees a founder', async () => {
     const founder = 'founder@example.test'
     const accounts = {
