@@ -6,9 +6,9 @@ import { useStore } from '../../store/AppStore.tsx'
 import { activityCatalogMap, blockFromActivityLog, estimateActivityDay } from '../../lib/activity.ts'
 import { dailyActivityUpdate } from '../../lib/sync.ts'
 import { authoritativeActivityLogs, importedActivityForRun } from '../domain/integrations.ts'
-import { calculateRunMetrics, geographicDistanceM, pauseDurationS, routeDeviationM, routeNavigationCue } from '../domain/geo.ts'
+import { calculateRunMetrics, pauseDurationS, routeDeviationM, routeNavigationCue, trackDistanceM, trackDurationS } from '../domain/geo.ts'
 import { orbitUuid } from '../domain/ids.ts'
-import type { ActiveRun, GeoPoint, OrbitRun, RunMission, TrackSample } from '../domain/types.ts'
+import type { ActiveRun, GeoPoint, OrbitRun, PauseInterval, RunMission, TrackSample } from '../domain/types.ts'
 import { missionLabel } from '../domain/analysis.ts'
 import { OrbitFrame, OrbitPill } from '../components/OrbitFrame.tsx'
 import { WebLocationSensor } from '../platform/webLocation.ts'
@@ -20,13 +20,10 @@ const OrbitMap = lazy(() => import('../components/OrbitMap.tsx').then((module) =
 
 type WakeLockSentinelLike = { release: () => Promise<void> }
 
-function currentPace(samples: TrackSample[]): number | null {
-  if (samples.length < 2) return null
+function currentPace(samples: TrackSample[], pauses: PauseInterval[]): number | null {
   const recent = samples.slice(-5)
-  const first = recent[0]
-  const last = recent.at(-1)!
-  const seconds = (last.recorded_at - first.recorded_at) / 1000
-  const metres = recent.slice(1).reduce((sum, point, index) => sum + geographicDistanceM(recent[index], point), 0)
+  const seconds = trackDurationS(recent, pauses)
+  const metres = trackDistanceM(recent, pauses)
   return seconds >= 8 && metres >= 10 ? Math.round(seconds / (metres / 1000)) : null
 }
 
@@ -72,7 +69,7 @@ export function LiveRun() {
   const mission = active?.mission ?? requested.mission ?? 'free_run'
   const metrics = useMemo(() => calculateRunMetrics(active?.samples ?? [], active?.pauses ?? [], profile?.weight_kg), [active?.pauses, active?.samples, profile?.weight_kg])
   const current = active?.samples.at(-1) ?? null
-  const pace = currentPace(active?.samples ?? [])
+  const pace = currentPace(active?.samples ?? [], active?.pauses ?? [])
   const deviation = current && plannedPoints.length > 1 ? routeDeviationM(current, plannedPoints) : null
   const navigationCue = current && plannedPoints.length > 1 ? routeNavigationCue(current, plannedPoints) : null
   const pausedSeconds = active ? pauseDurationS(active.pauses, now) : 0

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { calculateRunMetrics, filterGpsSamples, geographicDistanceM, routeDeviationM, routeNavigationCue, trimRoutePrivacy } from '../src/orbit/domain/geo.ts'
 import { exportGpx, importGpx } from '../src/orbit/domain/gpx.ts'
 import { posterMetadata, posterSvg } from '../src/orbit/domain/poster.ts'
-import type { OrbitRun, TrackSample } from '../src/orbit/domain/types.ts'
+import { cardiacDriftPct, segmentEffort } from '../src/orbit/domain/analysis.ts'
+import type { OrbitRun, PersonalSegment, TrackSample } from '../src/orbit/domain/types.ts'
 
 function track(count = 180): TrackSample[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -89,4 +90,64 @@ test('GPX import and export preserve usable private route geometry', () => {
   assert.equal(restored.points.length, points.length)
   assert.ok(Math.abs(restored.points[2].lng - points[2].lng) < 0.000001)
   assert.throws(() => importGpx('<gpx></gpx>'), /No usable route points/)
+})
+
+/* 5:30 per kilometre, one fix every 3 s, a five minute pause after 2.5 km. */
+function pausedFiveKilometres(movedM: number, climbedM: number) {
+  const lngPerM = 1 / (111_194.93 * Math.cos(47 * Math.PI / 180))
+  const samples: TrackSample[] = []
+  let time = 1_800_000_000_000
+  let metres = 0
+  let elevation = 400
+  const record = (): void => { samples.push({ lat: 47, lng: 8 + metres * lngPerM, elevation_m: elevation, recorded_at: time, accuracy_m: 5, heart_rate_bpm: 150, cadence_spm: null }) }
+  const runTo = (target: number): void => { while (metres < target) { time += 3_000; metres += 3_000 / 330; record() } }
+  record()
+  runTo(2_500)
+  const pause = { started_at: time + 500, ended_at: time + 300_500 }
+  time += 300_000
+  metres += movedM
+  elevation += climbedM
+  time += 1_000
+  record()
+  runTo(5_020 + movedM)
+  return { samples, pause }
+}
+
+test('a pause adds no distance, time, split or climb, however far the person moved in it', () => {
+  for (const [movedM, climbedM] of [[0, 0], [100, 0], [4_000, 60]]) {
+    const { samples, pause } = pausedFiveKilometres(movedM, climbedM)
+    const metrics = calculateRunMetrics(samples, [pause], 70)
+    assert.deepEqual(metrics.splits.map((split) => split.pace_sec_km), [330, 330, 330, 330, 330], `moved ${movedM} m`)
+    assert.ok(Math.abs(metrics.distance_m - 5_020) <= 10, `moved ${movedM} m, got ${metrics.distance_m} m`)
+    assert.ok(Math.abs(metrics.moving_s - 5_020 * 0.33) <= 5)
+    assert.ok(Math.abs(metrics.elapsed_s - 5_020 * 0.33) <= 5)
+    assert.equal(metrics.avg_pace_sec_km, 330)
+    assert.equal(metrics.best_pace_sec_km, 330)
+    assert.equal(metrics.elevation_gain_m, 0)
+    assert.equal(metrics.rejected_samples, 0)
+    assert.deepEqual(metrics.splits.map((split) => split.elevation_delta_m), [0, 0, 0, 0, 0])
+  }
+})
+
+test('finishing while paused does not subtract the time after the last fix', () => {
+  const samples = track(40)
+  const last = samples.at(-1)!.recorded_at
+  assert.equal(calculateRunMetrics(samples, [{ started_at: last + 1_000, ended_at: last + 600_000 }], 70).elapsed_s, 390)
+  assert.equal(calculateRunMetrics(samples, [{ started_at: last + 1_000, ended_at: null }], 70).elapsed_s, 390)
+})
+
+test('segments and cardiac drift leave the pause out of a new run and keep the numbers of an old one', () => {
+  const { samples, pause } = pausedFiveKilometres(100, 0)
+  const segment: PersonalSegment = { id: 'segment', user_id: 'user', route_id: 'route', name: 'Bridge', start_distance_m: 2_000, end_distance_m: 3_000, created_at: '', updated_at: '', sync_state: 'local' }
+  const recorded = { ...runWith(samples), pauses: [pause], metrics: calculateRunMetrics(samples, [pause], 70) }
+  const old = { ...recorded, metrics: { ...recorded.metrics, pauses_excluded: undefined } }
+
+  assert.equal(segmentEffort(recorded, segment)!.pace_sec_km, 330)
+  assert.ok(Math.abs(segmentEffort(recorded, segment)!.duration_s - 330) <= 3)
+  assert.equal(segmentEffort(old, segment)!.duration_s, 598)
+  const long = track(400).map((sample, index) => index < 100 ? sample : { ...sample, recorded_at: sample.recorded_at + 900_000 })
+  const rest = { started_at: long[99].recorded_at + 1_000, ended_at: long[100].recorded_at - 1_000 }
+  const steady = long.map((sample) => ({ ...sample, heart_rate_bpm: 150 }))
+  assert.equal(cardiacDriftPct(steady, [rest]), 0)
+  assert.notEqual(cardiacDriftPct(steady), 0)
 })

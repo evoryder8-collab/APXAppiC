@@ -42,6 +42,29 @@ struct OrbitPauseInterval: Codable, Hashable, Sendable {
     }
 }
 
+extension OrbitPauseInterval {
+    init?(json: JSONValue) {
+        guard let start = json.objectValue?["started_at"]?.numberValue else { return nil }
+        self.init(
+            startedAt: Date(timeIntervalSince1970: start / 1_000),
+            endedAt: json.objectValue?["ended_at"]?.numberValue.map { Date(timeIntervalSince1970: $0 / 1_000) }
+        )
+    }
+}
+
+extension [OrbitPauseInterval] {
+    /// A stretch between two fixes with a pause in it belongs to the pause: no distance, no time, no climb.
+    func separate(_ previous: Date, _ current: Date) -> Bool {
+        contains { $0.startedAt < current && ($0.endedAt ?? .distantFuture) > previous }
+    }
+
+    func seconds(from start: Date, through end: Date) -> TimeInterval {
+        reduce(0) { total, pause in
+            total + Swift.max(0, Swift.min(pause.endedAt ?? end, end).timeIntervalSince(Swift.max(pause.startedAt, start)))
+        }
+    }
+}
+
 struct OrbitRunCompletion: Sendable {
     let ownerID: UUID
     let startedAt: Date
@@ -154,14 +177,9 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
         distanceM = draft.distanceM
         pauseIntervals = draft.pauseIntervals
         manualLapsM = draft.manualLapsM
-        if let last = samples.last {
-            lastAcceptedLocation = CLLocation(
-                coordinate: last.coordinate,
-                altitude: last.altitude,
-                horizontalAccuracy: last.horizontalAccuracy,
-                verticalAccuracy: -1,
-                timestamp: last.timestamp
-            )
+        // The app was closed in the middle of the run: from the last save to Resume nobody was recording.
+        if pauseIntervals.contains(where: { $0.endedAt == nil }) == false {
+            pauseIntervals.append(.init(startedAt: draft.savedAt, endedAt: nil))
         }
         state = .paused
 
@@ -244,7 +262,9 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
 
     func pause() {
         guard state == .running else { return }
+        tick()
         state = .paused
+        lastAcceptedLocation = nil
         pauseIntervals.append(.init(startedAt: .now, endedAt: nil))
         persistDraft(force: true)
     }
@@ -387,7 +407,8 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
             }
             weakGPS = location.horizontalAccuracy > 18
             currentLocation = location
-            guard state == .running else { continue }
+            guard state == .running,
+                  location.timestamp >= pauseIntervals.last?.endedAt ?? .distantPast else { continue }
             if let last = lastAcceptedLocation {
                 let delta = location.distance(from: last)
                 let dt = location.timestamp.timeIntervalSince(last.timestamp)
@@ -415,16 +436,20 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self, let startedAt = self.startedAt else { return }
-                self.elapsedSeconds = Date().timeIntervalSince(startedAt)
-                if self.state == .running {
-                    let now = Date()
-                    self.movingSeconds += now.timeIntervalSince(self.lastTick)
-                    self.lastTick = now
-                }
+                guard let self else { return }
+                self.tick()
                 self.persistDraft(force: false)
             }
         }
+    }
+
+    private func tick() {
+        guard let startedAt else { return }
+        let now = Date()
+        elapsedSeconds = now.timeIntervalSince(startedAt) - pauseIntervals.seconds(from: startedAt, through: now)
+        guard state == .running else { return }
+        movingSeconds += now.timeIntervalSince(lastTick)
+        lastTick = now
     }
 
     private func persistDraft(force: Bool) {

@@ -7254,8 +7254,9 @@ final class AppSession {
               profile.userID == operation.ownerID else { throw CancellationError() }
         let metrics = OrbitRunMetricsEngine.calculate(
             samples: samples,
-            elapsedSeconds: endedAt.timeIntervalSince(startedAt),
+            elapsedSeconds: endedAt.timeIntervalSince(startedAt) - pauses.seconds(from: startedAt, through: endedAt),
             movingSeconds: movingSeconds,
+            pauses: pauses,
             weightKG: data.weighedProfile()?.weightKG ?? profile.weightKG
         )
         let sampleJSON = metrics.acceptedSamples.map { sample in
