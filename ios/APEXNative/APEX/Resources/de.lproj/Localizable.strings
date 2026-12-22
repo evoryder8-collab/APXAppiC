@@ -369,8 +369,8 @@
 /* No words to translate: numbers, units and separators. Verified by
    Romanian and Thai resolving these to the identical string. */
 "%.1f km" = "%.1f km";
-"%.1f L" = "%.1f L";
-"%.2f / %.2f L" = "%.2f / %.2f L";
+"%.1f L" = "%.1f l";
+"%.2f / %.2f L" = "%.2f / %.2f l";
 "%.2f km" = "%.2f km";
 "%.2f km · %@" = "%.2f km · %@";
 "%@ · %@" = "%@ · %@";
@@ -3569,7 +3569,7 @@
 "Hyaluronic Acid" = "Hyaluronsäure";
 "Hybrid" = "Hybrid";
 "Hybrid Athlete campaigns preserve useful strength while separating demanding lower-body work and quality running when possible." = "Hybrid-Athlete-Kampagnen erhalten nützliche Kraft und trennen, wenn möglich, anspruchsvolles Beintraining von Qualitätsläufen.";
-"Hydration at 2.5-3 L and calories within 10% of goal with protein hit are what feed this stat." = "2,5–3 L Flüssigkeit und Kalorien maximal 10% vom Ziel entfernt, bei erreichtem Protein – das speist diesen Wert.";
+"Hydration at 2.5-3 L and calories within 10% of goal with protein hit are what feed this stat." = "2,5–3 l Flüssigkeit und Kalorien maximal 10% vom Ziel entfernt, bei erreichtem Protein – das speist diesen Wert.";
 "INDUCTION OUTCOME" = "ERGEBNIS DER EINFÜHRUNG";
 "Important events and travel go here. The five days before an event ramp amber to crimson so FITR MAX can protect your taper and recovery." = "Hier kommen wichtige Events und Reisen hin. Die fünf Tage vor einem Event färben sich von Bernstein zu Purpurrot, damit FITR MAX dein Tapering und deine Erholung schützen kann.";
 "Impressive in rodents and largely disappointing in humans: body-composition effects in trials are small enough to be within measurement error." = "Beeindruckend bei Nagetieren, beim Menschen größtenteils enttäuschend: Die Effekte auf die Körperzusammensetzung liegen in Studien im Bereich der Messungenauigkeit.";
@@ -4900,7 +4900,7 @@
 "drained" = "abgetropft";
 "dry" = "trocken";
 "dry bulgur" = "trockener Bulgur";
-"e.g. 750 ml or 0.75 L" = "z.B. 750 ml oder 0,75 L";
+"e.g. 750 ml or 0.75 L" = "z.B. 750 ml oder 0,75 l";
 "e.g. Full-body power" = "z. B. Ganzkörper-Power";
 "endurance minutes" = "Ausdauerminuten";
 "energy flex" = "Energieflexibilität";

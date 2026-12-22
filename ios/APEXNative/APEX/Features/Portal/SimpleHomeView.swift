@@ -1713,7 +1713,7 @@ private struct HydrationManagementSheet: View {
                     .pickerStyle(.segmented)
 
                     if draft.effectiveTargetMode == .automatic {
-                        Text(draft.formattedAmount(liters: Double(automaticTarget.targetML) / 1_000))
+                        Text(draft.formattedAmount(liters: Double(automaticTarget.targetML) / 1_000, locale: language.language.locale))
                             .font(APEXFont.display(20))
                         Text(
                             language.format("Body baseline %d mL", automaticTarget.baselineML)

@@ -1107,7 +1107,7 @@ private struct DailyLogCard: View {
                     Text(language.text("Editable here or from the workout calendar."))
                         .font(APEXFont.body(11, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
-                    logStepper(title: "Water", value: current?.waterL ?? 0, unit: "L", step: 0.25)
+                    logStepper(title: "Water", value: current?.waterL ?? 0, unit: language.language.locale.litre, step: 0.25)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {

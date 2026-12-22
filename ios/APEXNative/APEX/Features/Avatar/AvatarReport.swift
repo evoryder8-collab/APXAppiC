@@ -2102,7 +2102,7 @@ struct AvatarReport: Transferable {
         }
 
         private func litres(_ value: Double) -> String {
-            value.formatted(.number.locale(locale).precision(.fractionLength(value < 100 ? 1 : 0))) + " L"
+            value.formatted(.number.locale(locale).precision(.fractionLength(value < 100 ? 1 : 0))) + " " + locale.litre
         }
 
         private func waterCard(_ nutrition: NutritionReport, comparison: WaterVolumeComparison.Comparison, in card: CGRect, draw: Bool) -> CGFloat {

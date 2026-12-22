@@ -12,7 +12,7 @@ struct WatchHydrationFillState: Equatable, Sendable {
     var baseWaterline: Double { 1 - progress }
 
     var primaryAmount: String {
-        "\(liters.formatted(.number.precision(.fractionLength(2)))) L"
+        "\(liters.formatted(.number.precision(.fractionLength(2)))) \(Locale.current.litre)"
     }
 
     static func waterline(
@@ -746,7 +746,7 @@ enum WatchHydrationDisplayMode: String, CaseIterable, Sendable {
         case .percent:
             return "\(Int((state.progress * 100).rounded()))%"
         case .liters:
-            return "\(state.liters.formatted(.number.precision(.fractionLength(2))))L"
+            return "\(state.liters.formatted(.number.precision(.fractionLength(2))))\(Locale.current.litre)"
         case .gallons:
             let gallons = state.liters * 0.264_172_052
             return "\(gallons.formatted(.number.precision(.fractionLength(2))))gal"

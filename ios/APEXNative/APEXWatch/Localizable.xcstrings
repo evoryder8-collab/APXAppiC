@@ -2845,13 +2845,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ L aus deinem Profil und der heutigen iPhone-Aktivität"
+            "value": "%@ l aus deinem Profil und der heutigen iPhone-Aktivität"
           }
         },
         "de-CH": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ L us dim Profil und de hütige iPhone-Aktivität"
+            "value": "%@ l us dim Profil und de hütige iPhone-Aktivität"
           }
         },
         "es": {

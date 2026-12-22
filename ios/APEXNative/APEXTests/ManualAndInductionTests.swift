@@ -2484,7 +2484,7 @@ final class TrainingInductionTests: XCTestCase {
             guide(answers)[0][2],
             "Dein Ziel und deine Antworten bestimmen Übungen, Pausen und Energieoptionen. Fürs Training zu Hause."
         )
-        XCTAssertEqual(guide(answers)[2][1], "Dein Startziel: 2,55 L")
+        XCTAssertEqual(guide(answers)[2][1], "Dein Startziel: 2,55 l")
 
         for goal in TrainingInduction.canonicalTrainingGoals {
             for (venue, weeks) in [("home", 12), ("gym", 26), ("outdoors", 4)] {

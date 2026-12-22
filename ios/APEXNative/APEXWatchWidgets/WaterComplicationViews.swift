@@ -28,7 +28,7 @@ struct WaterEntry: TimelineEntry {
             .formatted(.number.precision(.fractionLength(2)))
     }
 
-    private var unit: String { displayMode == .gallons ? "gal" : "L" }
+    private var unit: String { displayMode == .gallons ? "gal" : Locale.current.litre }
 
     private var goal: String { "\(amount(targetLiters))\u{00A0}\(unit)" }
 

@@ -1,5 +1,10 @@
 import Foundation
 
+extension Locale {
+    /// German writes litres with a small l, the other languages of the app with a capital one.
+    var litre: String { language.languageCode == .german ? "l" : "L" }
+}
+
 struct WatchHydrationPreferences: Codable, Equatable, Sendable {
     enum Unit: String, Codable, CaseIterable, Identifiable, Sendable {
         case liters
@@ -73,13 +78,14 @@ struct WatchHydrationPreferences: Codable, Equatable, Sendable {
         return value
     }
 
-    func formattedAmount(liters: Double) -> String {
+    func formattedAmount(liters: Double, locale: Locale = .current) -> String {
+        let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(2)).locale(locale)
         switch unit {
         case .liters:
-            return "\(liters.formatted(.number.precision(.fractionLength(2)))) L"
+            return "\(liters.formatted(number)) \(locale.litre)"
         case .gallons:
             let gallons = liters * 0.264_172_052
-            return "\(gallons.formatted(.number.precision(.fractionLength(2)))) gal"
+            return "\(gallons.formatted(number)) gal"
         }
     }
 
