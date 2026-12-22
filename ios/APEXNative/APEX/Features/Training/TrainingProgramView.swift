@@ -2548,6 +2548,20 @@ struct WorkoutPlayerView: View {
         showingActiveSet && dynamicTypeSize == .accessibility5
     }
 
+    /// Named as in Settings, and spoken as the switch it is.
+    private func soundButton(_ symbol: String, _ name: String, on: Bool, toggle: @escaping () -> Void) -> some View {
+        Button(action: toggle) {
+            Image(systemName: symbol)
+                .padding(dynamicTypeSize.isAccessibilitySize ? 12 : 0)
+                .frame(minWidth: 35, minHeight: 35)
+                .background(.white.opacity(0.7), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(language.text(name), isOn: Binding(get: { on }, set: { _ in toggle() }))
+        }
+    }
+
     private var playerHeader: some View {
         let accessible = dynamicTypeSize.isAccessibilitySize
         let controls = accessible ? AnyLayout(FlowLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
@@ -2568,25 +2582,12 @@ struct WorkoutPlayerView: View {
                 if let room {
                     TrainTogetherHeaderButtons(room: room, muted: $roomMuted, accent: accent)
                 } else {
-                    Button {
+                    soundButton(voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill", "Voice announcements", on: voiceOn) {
                         updateSettings { $0.voiceOn.toggle() }
-                    } label: {
-                        Image(systemName: voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                            .padding(accessible ? 12 : 0)
-                            .frame(minWidth: 35, minHeight: 35)
-                            .background(.white.opacity(0.7), in: Circle())
                     }
-                    .buttonStyle(.plain)
-
-                    Button {
+                    soundButton(ticksOn ? "metronome.fill" : "metronome", "Cadence ticks", on: ticksOn) {
                         updateSettings { $0.ticksOn.toggle() }
-                    } label: {
-                        Image(systemName: ticksOn ? "metronome.fill" : "metronome")
-                            .padding(accessible ? 12 : 0)
-                            .frame(minWidth: 35, minHeight: 35)
-                            .background(.white.opacity(0.7), in: Circle())
                     }
-                    .buttonStyle(.plain)
                 }
             }
 
