@@ -98,7 +98,7 @@ final class ManualWorkoutTests: XCTestCase {
         let operation = try XCTUnwrap(app.accountOperationLease())
         let draftID = UUID()
         let draft = ManualWorkout.ExerciseDraft(name: "Squat", sets: [.init(reps: 8, weightKG: 12.25)])
-        let day = Date().apexDateKey
+        let day = app.data.accountDay()
         for _ in 0..<2 {
             let saved = try await app.saveManualWorkout(date: day, title: "Quick", exercises: [draft],
                                                        draftID: draftID, operation: operation)
@@ -166,7 +166,7 @@ final class ManualWorkoutTests: XCTestCase {
         app.data = APEXDebugFixture.dashboard(userID: owner)
         let operation = try XCTUnwrap(app.accountOperationLease())
         let receiptID = UUID()
-        let date = Date().apexDateKey
+        let date = app.data.accountDay()
         let old = ManualWorkout.ExerciseDraft(name: "Squat", sets: [.init(reps: 8)])
         let initial = try await app.saveManualWorkout(date: date, title: "", exercises: [old], draftID: receiptID,
                                                       operation: operation)
