@@ -51,7 +51,7 @@ enum APEXDebugFixture {
             persona: .constantine,
             profileKind: .standard,
             bespokeProtocolID: nil,
-            displayName: "Constantine",
+            displayName: ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-no-name") ? PersonName.stored : "Constantine",
             sex: "male",
             weightKG: 70,
             bodyFatPercent: 18,

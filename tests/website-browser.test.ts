@@ -423,6 +423,27 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
+  it('an invitation from a person without a name does not call them APEX', async () => {
+    const backend = new Backend({})
+    const invitation = (host_name: string, exercises: object[]) => ({
+      kind: 'friends', title: 'Push day', host_name, starts_at: NOW, status: 'scheduled', member_count: 1, exercises, paid_only: false,
+    })
+    for (const [host, exercises, heading, title] of [
+      ['Maria', [{ name: 'Push-up', movement_id: null }], "Maria's workout", 'Push day'],
+      ['APEX', [{ name: 'Push-up', movement_id: null }], 'Group workout', 'Push day'],
+      ['APEX', [], 'Group workout', null],
+    ] as const) {
+      backend.replies.group_workout_preview = invitation(host, [...exercises])
+      const page = await open(backend, { hash: '/join/ABCDEF' })
+      await page.getByRole('heading', { name: heading, exact: true }).waitFor()
+      assert.equal(await page.getByText('Push day').count(), title ? 1 : 0)
+      assert.equal(await page.getByText('Group workout').count(), heading === 'Group workout' ? 1 : 0)
+      assert.doesNotMatch(await page.locator('main').innerText(), /APEX/)
+      assert.deepEqual(page.errors, [])
+      await page.context().close()
+    }
+  })
+
   it('two people have two names, and a long one stays inside the page', async () => {
     const advanced = { addons: { uiMode: 'advanced' } }
     const backend = new Backend({ [first]: newAccount(FIRST, advanced), [second]: newAccount(SECOND, advanced) })

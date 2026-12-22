@@ -184,7 +184,7 @@ struct AvatarReport: Transferable {
         let joined = data.joinDay(of: ownerID).flatMap { $0 <= dates.upperBound ? $0 : nil }
         let profile = TrainingProfile90.summarize(ownerID: ownerID, data: data,
             from: period == .allTime ? nil : dates.lowerBound, through: dates.upperBound)
-        return Self(ownerID: ownerID, displayName: data.profile?.userID == ownerID ? data.profile?.displayName ?? "" : "",
+        return Self(ownerID: ownerID, displayName: data.profile?.userID == ownerID ? PersonName.given(data.profile?.displayName) ?? "" : "",
                     snapshots: data.snapshots.filter { $0.userID == ownerID && dates.contains($0.date) },
                     partialScores: period == .allTime && dates.upperBound == today ? partialScores : [:],
                     sessions: sessions, logs: data.workoutLogs.filter { $0.userID == ownerID && ids.contains($0.sessionID) },
@@ -351,7 +351,7 @@ struct AvatarReport: Transferable {
                 fill(CGRect(x: left + brand + 9, y: 31.5, width: 0.8, height: 11), rule.darker)
                 label(language.text(section), left + brand + 17, 30.5, 280, size: 10, weight: .medium, color: muted)
             }
-            label(report.displayName, right - 230, 30, 230, size: 10.5, weight: .semibold, color: soft, alignment: .right)
+            label(PersonName.shown(report.displayName), right - 230, 30, 230, size: 10.5, weight: .semibold, color: soft, alignment: .right)
             fill(CGRect(x: left, y: 51, width: width, height: 0.8), ink.withAlphaComponent(0.1))
             fill(CGRect(x: left, y: 802, width: width, height: 0.8), ink.withAlphaComponent(0.1))
             label(footerText, left, 811, width - 60, size: 8.5, color: muted)
@@ -498,7 +498,7 @@ struct AvatarReport: Transferable {
                   weight: .semibold, color: muted, alignment: .right, kern: 1.2)
             fill(CGRect(x: left, y: 56, width: 34, height: 3), green, radius: 1.5)
             y = 74
-            let name = report.displayName.isEmpty ? language.text("Avatar report") : report.displayName
+            let name = PersonName.shown(report.displayName)
             let nameSize = fittingSize(name, width: width, sizes: [44, 38, 32, 28], weight: .heavy, display: true)
             for part in wrapped(name, width: width, size: nameSize, weight: .heavy, display: true).prefix(2) {
                 label(part, left, y, width, size: nameSize, weight: .heavy, display: true)

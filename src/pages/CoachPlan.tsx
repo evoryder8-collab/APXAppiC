@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CoachScopePicker } from '../components/coach/CoachScopePicker'
+import { nameText } from '../components/PersonName'
 import { coachAPI } from '../lib/coachApi'
 import { clientPolicyForAccount } from '../lib/coachAccess'
 import { coachText } from '../lib/coachCopy'
@@ -57,7 +58,7 @@ export function CoachPlan() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5">
       <header className="rounded-[2rem] bg-gradient-to-br from-violet-600 via-fuchsia-500 to-amber-300 p-6 text-white shadow-[0_28px_70px_-30px_rgba(126,34,206,.75)] sm:p-8">
-        <p className="font-mono text-[10px] font-black tracking-[0.2em] uppercase opacity-80">{t('Provided by')} {sponsorship.coach_display_name}</p>
+        <p className="font-mono text-[10px] font-black tracking-[0.2em] uppercase opacity-80">{t('Provided by')} {nameText(sponsorship.coach_display_name, () => 'FITR MAX')}</p>
         <h1 className="mt-2 font-display text-4xl font-black tracking-tight sm:text-5xl">{t('Your coach plan')}</h1>
         {grace && <div className="mt-5 rounded-2xl border border-white/30 bg-white/17 p-4 backdrop-blur"><p className="text-sm font-black">{t('Read-only grace period')}</p><p className="mt-1 text-xs font-semibold text-white/85">{t('Your last valid plan stays visible, but it cannot be changed or activated.')}</p></div>}
       </header>

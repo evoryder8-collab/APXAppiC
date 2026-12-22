@@ -632,6 +632,41 @@ final class APEXSmokeUITests: XCTestCase {
         ).firstMatch.waitForExistence(timeout: 5), "Nutrition shows \(grouped) kcal too")
     }
 
+    /// Skipping the name at the setup is normal. The stored stand-in "APEX Athlete" was shown as if it were a name.
+    func testAPersonWithoutANameNeverReadsTheStoredOne() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-no-name")
+        app.launch()
+        let greeting = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["Good morning.", "Good afternoon.", "Good evening."])).firstMatch
+        XCTAssertTrue(greeting.waitForExistence(timeout: 8))
+        let old = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'APEX'")).firstMatch
+        XCTAssertFalse(old.exists, old.exists ? old.label : "")
+        XCTAssertTrue(app.buttons["portal.avatar"].label.localizedCaseInsensitiveContains("FITR MAX athlete"))
+        capture("home-without-a-name")
+
+        app.buttons["portal.avatar"].tap()
+        XCTAssertTrue(app.navigationBars["Avatar"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["FITR MAX athlete"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertFalse(old.exists, old.exists ? old.label : "")
+        capture("avatar-without-a-name")
+        tapBack(in: app)
+
+        app.buttons["portal.settings"].tap()
+        let name = app.staticTexts["settings-active-identity-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.label, "FITR MAX athlete")
+        let field = app.textFields["settings-name"]
+        XCTAssertTrue(scrollUntilVisible(field, in: app))
+        XCTAssertEqual(field.placeholderValue, "FITR MAX athlete")
+        XCTAssertFalse(old.exists, old.exists ? old.label : "")
+        capture("settings-without-a-name")
+        app.terminate()
+
+        let guest = openPlayer(["-fitr-ui-test-posture", "-fitr-ui-test-no-name"], role: "guest")
+        XCTAssertTrue(guest.staticTexts["Following along"].exists)
+        capture("guest-of-a-host-without-a-name")
+    }
+
     func testDeveloperPreviewReturnsToBespokeAccountFromSetupAndCoachSheet() {
         let app = configuredApp()
         app.launchArguments.append("-apex-ui-test-developer-mode")

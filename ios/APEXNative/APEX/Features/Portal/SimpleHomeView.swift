@@ -312,7 +312,7 @@ struct SimpleHomeView: View {
                 } label: {
                     CoachSimpleShortcut(
                         title: language.text("Your coach plan"),
-                        subtitle: language.format("Provided by %@", session.coachContext.sponsorship?.coachDisplayName ?? "FITR MAX"),
+                        subtitle: language.format("Provided by %@", PersonName.given(session.coachContext.sponsorship?.coachDisplayName) ?? "FITR MAX"),
                         icon: "person.crop.circle.badge.checkmark"
                     )
                 }

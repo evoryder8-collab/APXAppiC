@@ -284,13 +284,36 @@ struct Profile: Codable, Identifiable, Hashable, Sendable {
 
     var age: Int { FitnessBrainTargets.ageFrom(birthdate: birthdate, asOf: Date().apexDateKey) }
 
-    /// What the app calls an account until its owner gives a name.
-    var hasDefaultName: Bool { displayName == "APEX Athlete" }
+    var hasDefaultName: Bool { displayName == PersonName.stored }
+    /// The name for a label, a picture or a report.
+    @MainActor var shownName: String { PersonName.shown(displayName) }
 
     /// A typed name as it is stored, or nil when it has no letter or more than 40.
     static func acceptedName(_ typed: String) -> String? {
         let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         return (1...40).contains(name.count) ? name : nil
+    }
+}
+
+/// What the app calls a person. src/components/PersonName.tsx is the twin.
+enum PersonName {
+    /// An account until its owner gives a name. The server and every installed build know this value.
+    static let stored = "APEX Athlete"
+
+    /// The name a person gave, or nil. The server sends a coach its own words for a person without one.
+    static func given(_ name: String?) -> String? {
+        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+              ![stored, "APEX client", "APEX coach"].contains(name) else { return nil }
+        return name
+    }
+
+    /// A shared workout carries only the first word of the stored name, so a person without one arrives as "APEX".
+    static func given(inRoom firstName: String) -> String? {
+        firstName == "APEX" ? nil : given(firstName)
+    }
+
+    @MainActor static func shown(_ name: String?) -> String {
+        given(name) ?? LanguageState.shared.text("FITR MAX athlete")
     }
 }
 

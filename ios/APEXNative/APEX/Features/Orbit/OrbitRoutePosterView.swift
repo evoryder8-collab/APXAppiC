@@ -23,7 +23,7 @@ struct OrbitRoutePosterSheet: View {
                 VStack(spacing: 16) {
                     RoutePosterArtwork(
                         run: run,
-                        profileName: session.profile?.displayName ?? "FITR MAX athlete",
+                        profileName: PersonName.shown(session.profile?.displayName),
                         style: style,
                         privacyTrimM: trimM,
                         includeHeartRate: includeHeartRate,
@@ -111,7 +111,7 @@ struct OrbitRoutePosterSheet: View {
         do {
             renderedURL = try OrbitPosterRenderer.render(
                 run: run,
-                profileName: session.profile?.displayName ?? "FITR MAX athlete",
+                profileName: PersonName.shown(session.profile?.displayName),
                 style: style,
                 privacyTrimM: trimM,
                 includeHeartRate: includeHeartRate,

@@ -31,7 +31,7 @@ struct ProfileCreationRequest: Encodable, Sendable {
     /// tomorrow on a signup evening west of Greenwich.
     let baselineDate = Date().apexDateKey
     let profileKind = ProfileIntegrityPolicy.Kind.standard
-    let displayName = "APEX Athlete"
+    let displayName = PersonName.stored
     let seedVersion = SeedVersion.current
 
     init(

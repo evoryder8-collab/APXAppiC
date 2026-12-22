@@ -425,7 +425,7 @@ struct ProgressComparisonView: View {
                stretch two chest-height frames into a full-body shape. */
             torsoLayout: bothTorso,
             athleteName: session.profile.flatMap {
-                $0.userID == operation.ownerID ? $0.displayName : nil
+                $0.userID == operation.ownerID ? $0.shownName : nil
             } ?? "",
             figures: between.figures(session.progressUnits, language: language, days: daysApart),
             beforeWeightKG: before.weightKG,

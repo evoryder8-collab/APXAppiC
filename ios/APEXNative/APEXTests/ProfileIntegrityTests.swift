@@ -328,6 +328,32 @@ final class ProfileIntegrityTests: XCTestCase {
         for empty in ["", "   ", "\n"] { XCTAssertNil(Profile.acceptedName(empty)) }
     }
 
+    /// The stored name of an account without one, and the server's words for it, are not for a person to read.
+    @MainActor
+    func testAPersonWithoutANameIsCalledAnAthleteAndAGivenNameIsKept() {
+        let language = LanguageState.shared
+        let before = language.language
+        defer { language.language = before }
+        for (chosen, athlete) in [(AppLanguage.english, "FITR MAX athlete"), (.german, "FITR MAX-Athlet"), (.japanese, "FITR MAXアスリート")] {
+            language.language = chosen
+            XCTAssertEqual(profile().shownName, athlete)
+            for nameless in ["APEX Athlete", "APEX client", "APEX coach", " ", nil] { XCTAssertEqual(PersonName.shown(nameless), athlete) }
+            XCTAssertEqual(PersonName.shown("Apex"), "Apex", "a name somebody typed")
+        }
+        language.language = .english
+        func room(host name: String) -> TrainTogetherRoomInfo {
+            TrainTogetherRoomInfo(
+                id: UUID(), code: "ABCDEF", kind: .friends, title: "Push day", hostUserID: UUID(), hostName: name, isHost: false,
+                startsAt: .now, plan: .init(name: "", warmupText: "", warmupDuration: 0, exercises: []), state: .lobby(at: .now),
+                version: 1, sharedControl: false, status: "live", memberCount: 1, serverNow: .now, accepted: nil
+            )
+        }
+        XCTAssertNil(room(host: "APEX").givenHostName, "the server sends the first word of the stored name")
+        XCTAssertEqual(room(host: "APEX").shownHostName, "FITR MAX athlete")
+        XCTAssertEqual(room(host: "Mia").givenHostName, "Mia")
+        XCTAssertEqual(room(host: "Mia").shownHostName, "Mia")
+    }
+
     /// Apple gives the name at the first sign-in only, before the setup has made a profile.
     @MainActor
     func testTheNameFromAppleReplacesOnlyTheDefaultName() async throws {

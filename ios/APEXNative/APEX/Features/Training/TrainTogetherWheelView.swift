@@ -322,7 +322,7 @@ struct TrainTogetherWheelLobby: View {
             .disabled(eligible.isEmpty)
             .accessibilityIdentifier("train-together-spin")
         } else {
-            Text(language.format("Waiting for %@ to spin", room.info.hostName))
+            Text(language.format("Waiting for %@ to spin", room.info.shownHostName))
                 .font(APEXFont.body(14, weight: .semibold))
                 .foregroundStyle(APEXColor.secondaryInk)
         }
@@ -370,7 +370,7 @@ struct TrainTogetherWheelLobby: View {
                     .accessibilityIdentifier("train-together-train-this")
                 }
             } else {
-                Text(language.format("Waiting for %@ to choose", room.info.hostName))
+                Text(language.format("Waiting for %@ to choose", room.info.shownHostName))
                     .font(APEXFont.body(14, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
             }
@@ -405,7 +405,7 @@ struct TrainTogetherWheelLobby: View {
                     }
                 }
                 if !room.isHost {
-                    Text(language.format("%@ picks the focus", room.info.hostName))
+                    Text(language.format("%@ picks the focus", room.info.shownHostName))
                         .font(APEXFont.body(12, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }

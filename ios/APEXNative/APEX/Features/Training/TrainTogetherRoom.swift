@@ -35,6 +35,9 @@ struct TrainTogetherRoomInfo: Decodable, Sendable {
         case memberCount = "member_count"
         case serverNow = "server_now"
     }
+
+    var givenHostName: String? { PersonName.given(inRoom: hostName) }
+    @MainActor var shownHostName: String { PersonName.shown(givenHostName) }
 }
 
 /// The server's refusal tokens, raised verbatim by the room functions.
@@ -261,7 +264,8 @@ final class TrainTogetherRoom {
         let plan = TrainTogether.Plan(name: day.name, warmupText: "", warmupDuration: 0, exercises: [.init(exercise)])
         let info = TrainTogetherRoomInfo(
             id: UUID(), code: "ABCDEF", kind: .friends, title: day.name,
-            hostUserID: role == "host" ? day.userID : UUID(), hostName: "Host", isHost: role == "host",
+            hostUserID: role == "host" ? day.userID : UUID(),
+            hostName: ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-no-name") ? "APEX" : "Host", isHost: role == "host",
             startsAt: state.anchor, plan: plan, state: state, version: 1, sharedControl: false,
             status: "active", memberCount: 1, serverNow: now, accepted: nil
         )
@@ -430,8 +434,8 @@ final class TrainTogetherRoom {
         struct Roster: Decodable { let count: Int; let members: [Member] }
         guard let roster = await call("group_workout_roster", as: Roster.self) else { return }
         memberCount = roster.count
-        names = Dictionary(roster.members.map { ($0.user_id, $0.first_name) }, uniquingKeysWith: { first, _ in first })
-        names[info.hostUserID] = info.hostName
+        names = Dictionary(roster.members.map { ($0.user_id, PersonName.shown(PersonName.given(inRoom: $0.first_name))) }, uniquingKeysWith: { first, _ in first })
+        names[info.hostUserID] = info.shownHostName
     }
 
     // MARK: - Presses
