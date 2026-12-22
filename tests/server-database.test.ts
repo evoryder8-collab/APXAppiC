@@ -75,7 +75,7 @@ describe('server database', { skip: !postgresAvailable }, () => {
       select distinct c.conrelid::regclass || '.' || a.attname from pg_constraint c join personal p on p.relid = c.confrelid
       join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
       where c.contype = 'f' and not exists (
-        select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1] and i.indpred is null)
+        select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1] and (i.indpred is null or pg_get_expr(i.indpred, i.indrelid) = '(' || a.attname || ' IS NOT NULL)'))
       order by 1`)
     assert.equal(missing, '')
   })
