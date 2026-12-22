@@ -1573,7 +1573,7 @@ private struct MealFoodPicker: View {
                     showScanner = false
                 }
             }
-            .apexPopover(item: $configuring) { food in
+            .apexPopover(item: $configuring, maxHeightFraction: 0.9) { food in
                 FoodAmountSheet(
                     food: food,
                     preference: preference(for: food),
@@ -1621,7 +1621,12 @@ private struct MealFoodPicker: View {
        from the same beginFoodSelection rules the web uses, so the quantity
        shown in the configurator and the quantity + adds are the same. */
     private func quickAdd(_ food: Food, remembered: MealMemory.Selection?) {
-        let start = FoodPortionMath.defaultSelection(food, preference: preference(for: food), remembered: remembered)
+        guard let start = FoodPortionMath.quickAddSelection(
+            food, preference: preference(for: food), remembered: remembered
+        ) else {
+            configureAmount(for: food)
+            return
+        }
         onAdd(food, start.quantity, start.unit.rawValue)
         burstCounts[food.id, default: 0] += 1
         UINotificationFeedbackGenerator().notificationOccurred(.success)

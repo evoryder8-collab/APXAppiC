@@ -118,6 +118,23 @@ enum FoodPortionMath {
         return (100, units.first ?? .grams)
     }
 
+    /// What + may log without asking: nil when the food's nutrition or its amount is not known, so the amount is opened.
+    static func quickAddSelection(
+        _ food: Food,
+        preference: FoodPreference?,
+        remembered: MealMemory.Selection?
+    ) -> (quantity: Double, unit: FoodUnitKind)? {
+        let start = defaultSelection(food, preference: preference, remembered: remembered)
+        return portion(food, quantity: start.quantity, unit: start.unit) == nil ? nil : start
+    }
+
+    /// Why this amount cannot be logged.
+    static func problem(_ food: Food) -> String {
+        isComplete(food)
+            ? "Enter a valid amount for this food."
+            : "Nutrition is incomplete. Review it manually before logging."
+    }
+
     static func unitLabel(
         _ food: Food,
         unit: FoodUnitKind,
@@ -424,8 +441,9 @@ struct FoodAmountSheet: View {
             .accessibilityIdentifier("food-amount-preview-metrics")
 
             if portion == nil && !quantityText.isEmpty {
-                Text(language.text("Enter a valid amount for this food."))
+                Text(language.text(FoodPortionMath.problem(food)))
                     .font(APEXFont.body(12, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text(language.text(FoodPortionMath.provenanceLabel(food)))
                 .font(APEXFont.body(11, weight: .medium))

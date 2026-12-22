@@ -170,6 +170,32 @@ final class FoodPortionParityTests: XCTestCase {
         XCTAssertNil(FoodPortionMath.portion(food(protein: nil), quantity: 100, unit: .grams))
     }
 
+    func testAFoodWithoutCaloriesIsNeverLoggedAsZero() {
+        let complete = food(serving: 30)
+        let quarter = MealMemory.Selection(foodID: complete.id, quantity: 0.25, unit: "serving")
+        let added = FoodPortionMath.quickAddSelection(complete, preference: nil, remembered: quarter)
+        XCTAssertEqual(added?.quantity, 0.25)
+        XCTAssertEqual(added?.unit, .serving)
+        XCTAssertEqual(BarcodeScannerPhase.result(of: envelope(complete)).food, complete)
+        XCTAssertNil(BarcodeScannerPhase.result(of: envelope(complete)).message)
+
+        for unknown in [food(kcal: nil), food(protein: nil), food(carbs: nil), food(fat: nil), food(kcal: .nan)] {
+            XCTAssertNil(FoodPortionMath.quickAddSelection(unknown, preference: nil, remembered: nil), "+ opens the amount instead")
+            let scanned = BarcodeScannerPhase.result(of: envelope(unknown))
+            XCTAssertNil(scanned.food)
+            XCTAssertEqual(scanned.message, "Nutrition is incomplete. Review it manually before logging.")
+            XCTAssertEqual(FoodPortionMath.problem(unknown), scanned.message)
+        }
+        XCTAssertEqual(FoodPortionMath.problem(complete), "Enter a valid amount for this food.")
+        XCTAssertEqual(
+            BarcodeScannerPhase.result(of: envelope(nil)).message, "This product is not in the nutrition database yet."
+        )
+    }
+
+    private func envelope(_ food: Food?) -> FoodLookupEnvelope {
+        FoodLookupEnvelope(state: food == nil ? "not_found" : "found", source: nil, food: food, results: nil, message: nil)
+    }
+
     /* Parity: beginFoodSelection. A real piece opens as one piece; provider
        "serving_quantity" weights stay on the basis unit. */
     func testDefaultSelectionRules() {

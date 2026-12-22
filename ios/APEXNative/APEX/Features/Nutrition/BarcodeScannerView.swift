@@ -10,6 +10,14 @@ enum BarcodeScannerPhase: Equatable {
 
     var shouldRunCamera: Bool { self == .scanning }
 
+    /// A product whose calories are not known is told as that, never shown or logged as 0 kcal.
+    static func result(of response: FoodLookupEnvelope) -> (food: Food?, message: String?) {
+        guard let food = response.food else {
+            return (nil, response.message ?? "This product is not in the nutrition database yet.")
+        }
+        return FoodPortionMath.isComplete(food) ? (food, nil) : (nil, FoodPortionMath.problem(food))
+    }
+
     static func resolve(
         codeCaptured: Bool,
         lookingUp: Bool,
@@ -253,11 +261,7 @@ struct BarcodeScannerView: View {
             guard !Task.isCancelled,
                   session.accountOperationIsCurrent(operation),
                   code == barcode else { return }
-            if let found = response.food {
-                food = found
-            } else {
-                lookupMessage = response.message ?? "This product is not in the nutrition database yet."
-            }
+            (food, lookupMessage) = BarcodeScannerPhase.result(of: response)
         } catch is CancellationError {
             return
         } catch {
