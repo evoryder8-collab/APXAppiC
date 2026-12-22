@@ -1820,6 +1820,7 @@ struct WorkoutPlayerView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var restRingDiameter: CGFloat = 116
+    @ScaledMetric(relativeTo: .caption) private var holdRingDiameter: CGFloat = 80
     @State private var language = LanguageState.shared
     let day: ProgramDay
     let exercises: [Exercise]
@@ -2932,18 +2933,7 @@ struct WorkoutPlayerView: View {
                     }
 
                     if let hold = timedSeconds(current) {
-                        ZStack {
-                            Circle().stroke(APEXColor.ink.opacity(0.08), lineWidth: 12)
-                            Circle()
-                                .trim(from: 0, to: hold == 0 ? 0 : CGFloat(max(0, hold - repElapsed) / hold))
-                                .stroke(accent.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                            Text("\(Int(max(0, hold - repElapsed).rounded(.up)))")
-                                .font(APEXFont.mono(48))
-                                .foregroundStyle(accent)
-                                .contentTransition(.numericText())
-                        }
-                        .frame(width: 170, height: 170)
+                        holdCountdown(hold)
                         Text(language.text("Remaining"))
                             .font(APEXFont.mono(13))
                             .foregroundStyle(APEXColor.secondaryInk)
@@ -3062,6 +3052,40 @@ struct WorkoutPlayerView: View {
         }
     }
 
+    private func countdownRing(_ progress: CGFloat, _ seconds: some View, diameter: CGFloat) -> some View {
+        ZStack {
+            Circle().stroke(APEXColor.ink.opacity(0.08), lineWidth: 12)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(accent.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            seconds.fixedSize()
+        }
+        .frame(width: diameter, height: diameter)
+    }
+
+    /// 170 pt up to XXXL. The accessibility sizes outgrow that, so the ring widens with the number
+    /// and, where the screen is too narrow for it, gives way to a bar.
+    private func holdCountdown(_ hold: Double) -> some View {
+        let left = max(0, hold - repElapsed)
+        let progress = hold == 0 ? 0 : CGFloat(left / hold)
+        let growth: CGFloat = hold >= 1000 ? 1.75 : hold >= 100 ? 1.35 : 1
+        let diameter = dynamicTypeSize.isAccessibilitySize ? max(170, holdRingDiameter * growth) : 170
+        func seconds(_ size: CGFloat) -> some View {
+            Text("\(Int(left.rounded(.up)))")
+                .font(APEXFont.mono(size))
+                .foregroundStyle(accent)
+                .contentTransition(.numericText())
+        }
+        return ViewThatFits(in: .horizontal) {
+            countdownRing(progress, seconds(48), diameter: diameter)
+            VStack {
+                seconds(hold >= 1000 ? 36 : 48)
+                ProgressView(value: progress).tint(accent).accessibilityHidden(true)
+            }
+        }
+    }
+
     private var restCountdown: some View {
         let progress = timerTotal == 0 ? 0 : CGFloat(timerRemaining) / CGFloat(timerTotal)
         let diameter = restRingDiameter * (timerTotal >= 1000 ? 1.3 : 1)
@@ -3078,15 +3102,7 @@ struct WorkoutPlayerView: View {
                         .frame(minWidth: 64, idealWidth: 90, maxWidth: 170)
                         .frame(height: 124)
                 }
-                ZStack {
-                    Circle().stroke(APEXColor.ink.opacity(0.08), lineWidth: 12)
-                    Circle()
-                        .trim(from: 0, to: progress)
-                        .stroke(accent.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    seconds.fixedSize()
-                }
-                .frame(width: diameter, height: diameter)
+                countdownRing(progress, seconds, diameter: diameter)
             }
             VStack {
                 seconds
