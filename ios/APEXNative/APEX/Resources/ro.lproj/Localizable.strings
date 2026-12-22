@@ -903,7 +903,7 @@
 "EXAMPLE DAYS" = "EXEMPLE DE ZILE";
 "Example: 4:15:00" = "Exemplu: 4:15:00";
 "Execute the rehearsed pacing and fueling strategy. Use effort as the fallback when conditions differ." = "Aplică strategia de ritm și alimentare pe care ai exersat-o. Dacă condițiile diferă, ghidează-te după efort.";
-"exercise" = "exercițiu";
+"exercise" = "mișcare";
 "Example pace" = "Ritm demonstrativ";
 "Exercise complete" = "Exercițiu finalizat";
 "Exercise instructions" = "Instrucțiuni pentru exercițiu";
@@ -911,7 +911,7 @@
 "Exercise logged." = "Exercițiu înregistrat.";
 "Exercise removed" = "Exercițiul a fost eliminat";
 "Exercise saved. Rest continues." = "Exercițiul a fost salvat. Pauza continuă.";
-"exercises" = "exerciții";
+"exercises" = "mișcări";
 "Exit" = "Ieșire";
 "Expand" = "Extinde";
 "Expanded" = "Extins";

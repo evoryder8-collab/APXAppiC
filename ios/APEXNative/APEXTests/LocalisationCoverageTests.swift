@@ -989,7 +989,7 @@ final class LocalisationCoverageTests: XCTestCase {
         }
 
         state.language = .german
-        XCTAssertEqual(state.format("Skip %@", state.text(boxJump.setNoun)), "Runde überspringen")
+        XCTAssertEqual(state.format("Skip %@", state.text(boxJump.setNoun)), "Runde auslassen")
         XCTAssertEqual(planned("Plank", sets: 3, 30, "seconds"), "3 HALTEN · 30 SEKUNDEN")
         XCTAssertEqual(planned("Bench Press", sets: 1, 1, "rounds"), "1 SATZ · 1 RUNDE")
         XCTAssertEqual(ExerciseLogging.localized("12 reps", language: state), "12 Wdh")

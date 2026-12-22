@@ -1468,7 +1468,7 @@
 "Today · %@" = "Heute · %@";
 "Training at %@" = "Training um %@";
 "Training completed with %d recorded sets." = "Training mit %d erfassten Sätzen abgeschlossen.";
-"Skip %@" = "%@ überspringen";
+"Skip %@" = "%@ auslassen";
 "Quick add %@" = "%@ schnell hinzufügen";
 "Start Full · %d min" = "Ganze Einheit starten · %d Min";
 "Start Light · %d min" = "Leichte Einheit starten · %d Min";
