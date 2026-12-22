@@ -1455,7 +1455,7 @@ final class AppSession {
         }
     }
 
-    func signInWithApple(idToken: String, nonce: String) async {
+    func signInWithApple(idToken: String, nonce: String, name: String? = nil) async {
         if isDeveloperSandbox { return }
         var accountToken = beginAccountBoundary()
         var boundaryCompleted = false
@@ -1471,6 +1471,7 @@ final class AppSession {
             boundaryCompleted = true
             healthLinkQuestion = userID
             authenticatedOwnerID = userID
+            keepAppleName(name, for: userID)
             try await refreshDashboard(expectedUserID: userID)
             guard accountGeneration.accepts(accountToken) else { return }
             askHealthLinkIfNeeded(ownerID: userID, moment: .signIn)
@@ -1479,6 +1480,7 @@ final class AppSession {
             route = TrainingInduction.shouldEnterPortal(profile: data.profile, settings: data.settings)
                 ? .portal : .induction
             guard let operation = accountOperationLease() else { return }
+            try? await adoptAppleName(operation: operation)
             await startRealtimeSync(operation: operation)
         } catch is CancellationError {
             return
@@ -1491,6 +1493,21 @@ final class AppSession {
             alertMessage = AuthFailureCopy.key(for: error)
         }
     }
+
+    /// Apple gives the name once, at the first sign-in, and the profile is only made at the end of the setup.
+    func keepAppleName(_ name: String?, for ownerID: UUID) {
+        guard let name = Profile.acceptedName(String((name ?? "").prefix(40))) else { return }
+        defaults.set(name, forKey: Self.appleNameKey(ownerID))
+    }
+
+    func adoptAppleName(operation: AccountOperationLease) async throws {
+        let key = Self.appleNameKey(operation.ownerID)
+        guard let name = defaults.string(forKey: key), let profile, profile.userID == operation.ownerID else { return }
+        if profile.hasDefaultName { try await updateProfile({ $0.displayName = name }, operation: operation) }
+        defaults.removeObject(forKey: key)
+    }
+
+    private static func appleNameKey(_ ownerID: UUID) -> String { "fitr.apple-name." + ownerID.uuidString }
 
     var inductionRequiresStartingPoints: Bool {
         coachClientPolicy.canUseAvatar && (profile?.needsAvatarStartingPoints ?? true)
@@ -1618,6 +1635,7 @@ final class AppSession {
                 try requireCurrentAccountOperation(operation)
                 guard profile.userID == operation.ownerID else { throw CancellationError() }
                 data.profile = profile
+                try await adoptAppleName(operation: operation)
                 try await recordSignUpWeighIn(submission, operation: operation)
             }
             await persistInductionEvidence(submission, operation: operation)

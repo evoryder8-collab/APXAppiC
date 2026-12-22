@@ -289,7 +289,8 @@ struct WelcomeView: View {
                 session.alertMessage = language.text("Apple did not return a usable sign-in. Please try again.")
                 return
             }
-            Task { await session.signInWithApple(idToken: token, nonce: nonce) }
+            let name = credential.fullName.map { PersonNameComponentsFormatter.localizedString(from: $0, style: .default) }
+            Task { await session.signInWithApple(idToken: token, nonce: nonce, name: name) }
         }
     }
 
