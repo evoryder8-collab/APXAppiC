@@ -133,8 +133,8 @@ struct ProgressComparisonView: View {
             operation: operation
         )
         let (data, _) = try await URLSession.shared.data(from: url)
-        guard session.accountOperationIsCurrent(operation),
-              let image = UIImage(data: data) else { throw CancellationError() }
+        guard session.accountOperationIsCurrent(operation) else { throw CancellationError() }
+        guard let image = UIImage(data: data) else { throw CocoaError(.fileReadCorruptFile) }
         return image
     }
 

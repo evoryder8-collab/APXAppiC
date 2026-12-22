@@ -169,7 +169,7 @@ struct ManualWorkoutLoggerView: View {
                     showSearch = false
                 }
             }
-            .alert(problem ?? "", isPresented: Binding(
+            .alert(language.text(problem ?? ""), isPresented: Binding(
                 get: { problem != nil }, set: { if !$0 { problem = nil } }
             )) {
                 Button(language.text("OK"), role: .cancel) {}
@@ -408,13 +408,13 @@ struct ManualWorkoutLoggerView: View {
                     onSaved()
                     dismiss()
                 } else {
-                    problem = language.text("Add reps or cardio time before saving.")
+                    problem = "Add reps or cardio time before saving."
                 }
             } catch is CancellationError {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                problem = error.localizedDescription
+                problem = AuthFailureCopy.key(for: error)
             }
         }
     }

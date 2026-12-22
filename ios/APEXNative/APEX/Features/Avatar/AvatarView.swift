@@ -801,7 +801,7 @@ struct AvatarView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -1350,7 +1350,7 @@ struct AvatarStartingPointsEditor: View {
                             .accessibilityLabel(language.text(title))
                     }
                 }
-                if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
+                if let errorMessage { Text(language.text(errorMessage)).foregroundStyle(.red) }
             }
             .scrollDismissesKeyboard(.interactively)
             .disabled(saving)
@@ -1363,7 +1363,7 @@ struct AvatarStartingPointsEditor: View {
                             try await save(points)
                             dismiss()
                         } catch is CancellationError { dismiss() }
-                        catch { errorMessage = error.localizedDescription }
+                        catch { errorMessage = AuthFailureCopy.key(for: error) }
                     }
                 }
                 .buttonStyle(APEXPrimaryButtonStyle())

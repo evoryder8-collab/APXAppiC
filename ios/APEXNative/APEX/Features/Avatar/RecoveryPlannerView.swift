@@ -182,7 +182,7 @@ struct RecoveryPlannerView: View {
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
                         installing = false
-                        session.alertMessage = error.localizedDescription
+                        session.showAlert(for: error)
                     }
                 }
             } label: {

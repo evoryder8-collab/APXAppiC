@@ -2603,7 +2603,6 @@
 "%d of %d taken" = "摂取済み：%d/%d件";
 "Add %d millilitres of %@" = "%dミリリットル追加：%@";
 "Terms of Use" = "利用規約";
-"The Orbit food adjustment was not applied.  " = "Orbitの食事調整は適用されませんでした。  ";
 "The Pyramid" = "ピラミッド";
 "The barcode is valid, but nutrition lookup is unavailable right now. Try again when connected." = "バーコードは有効ですが、現在は栄養情報を取得できません。接続されているときにもう一度お試しください。";
 "The broad two-hour window has passed. Recovery still depends most on the full day." = "目安の2時間はすでに過ぎました。回復は、1日全体の食事でほぼ決まります。";
@@ -6368,3 +6367,9 @@
 "Use %@" = "%@を使う";
 "%.2f L" = "%.2f L";
 "/ %.2f L" = "/ %.2f L";
+"The Orbit food adjustment was not applied. Please try again." = "Orbitの食事調整は適用されませんでした。もう一度お試しください。";
+"Sign in with the email address your coach invited." = "コーチが招待したメールアドレスでサインインしてください。";
+"This invitation is no longer valid. Ask your coach for a new one." = "この招待は無効になりました。コーチに新しい招待を依頼してください。";
+"You already have a coach. End that connection before you accept a new invitation." = "すでにコーチがいます。新しい招待を承認する前に、その連携を終了してください。";
+"No sponsored seat is free right now." = "現在、空いている利用枠はありません。";
+"This plan changed on another device. Reopen it before saving." = "このプランは別の端末で変更されました。保存する前に開き直してください。";

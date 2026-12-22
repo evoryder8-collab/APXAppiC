@@ -221,7 +221,7 @@ struct NutritionView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -344,7 +344,7 @@ private struct TodaysActivitiesPanel: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 } label: {
@@ -381,7 +381,7 @@ private struct TodaysActivitiesPanel: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = error.localizedDescription
+                                        session.showAlert(for: error)
                                     }
                                 }
                             } label: {
@@ -417,7 +417,7 @@ private struct TodaysActivitiesPanel: View {
                                     return
                                 } catch {
                                     guard session.accountOperationIsCurrent(operation) else { return }
-                                    session.alertMessage = error.localizedDescription
+                                    session.showAlert(for: error)
                                 }
                             }
                         } label: {
@@ -438,7 +438,7 @@ private struct TodaysActivitiesPanel: View {
                                     return
                                 } catch {
                                     guard session.accountOperationIsCurrent(operation) else { return }
-                                    session.alertMessage = error.localizedDescription
+                                    session.showAlert(for: error)
                                 }
                             }
                         } label: {
@@ -579,7 +579,7 @@ private struct DailyTargetsCard: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 }
@@ -607,7 +607,7 @@ private struct DailyTargetsCard: View {
                                 return
                             } catch {
                                 guard session.accountOperationIsCurrent(operation) else { return }
-                                session.alertMessage = error.localizedDescription
+                                session.showAlert(for: error)
                             }
                         }
                     }
@@ -687,7 +687,7 @@ private struct MealTimeline: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 } label: {
@@ -996,7 +996,7 @@ private struct FoodLoggingCard: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 } label: {
@@ -1087,7 +1087,7 @@ private struct DailyLogCard: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 }
@@ -1197,7 +1197,7 @@ private struct DailyLogCard: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -1218,7 +1218,7 @@ private struct DailyLogCard: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }

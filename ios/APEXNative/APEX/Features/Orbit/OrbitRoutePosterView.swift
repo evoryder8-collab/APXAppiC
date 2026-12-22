@@ -119,7 +119,7 @@ struct OrbitRoutePosterSheet: View {
             )
             message = nil
         } catch {
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -158,7 +158,7 @@ struct OrbitRoutePosterSheet: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
         }
     }
 }

@@ -336,7 +336,7 @@ struct RoutePlannerView: View {
             guard session.accountOperationIsCurrent(operation) else { return }
             candidates = []
             selected = nil
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -359,7 +359,7 @@ struct RoutePlannerView: View {
             return nil
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return nil }
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
             return nil
         }
     }
@@ -407,7 +407,7 @@ struct RoutePlannerView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
         }
     }
 }

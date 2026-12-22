@@ -272,7 +272,7 @@ struct MarathonInductionView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            message = error.localizedDescription
+            message = AuthFailureCopy.key(for: error)
         }
     }
 

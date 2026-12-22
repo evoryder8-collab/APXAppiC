@@ -2603,7 +2603,6 @@
 "%d of %d taken" = "%d von %d eingenommen";
 "Add %d millilitres of %@" = "%d Milliliter %@ hinzufügen";
 "Terms of Use" = "Nutzungsbedingungen";
-"The Orbit food adjustment was not applied.  " = "Die Orbit-Ernährungsanpassung wurde nicht übernommen.  ";
 "The Pyramid" = "Die Pyramide";
 "The barcode is valid, but nutrition lookup is unavailable right now. Try again when connected." = "Der Barcode ist gültig, aber die Nährwertsuche ist gerade nicht verfügbar. Versuch es erneut, wenn du online bist.";
 "The broad two-hour window has passed. Recovery still depends most on the full day." = "Das grobe Zwei-Stunden-Fenster ist vorbei. Für die Erholung zählt ohnehin vor allem der ganze Tag.";
@@ -6368,3 +6367,9 @@
 "Use %@" = "Nutze %@";
 "%.2f L" = "%.2f l";
 "/ %.2f L" = "/ %.2f l";
+"The Orbit food adjustment was not applied. Please try again." = "Die Orbit-Ernährungsanpassung wurde nicht übernommen. Bitte versuche es noch einmal.";
+"Sign in with the email address your coach invited." = "Melde dich mit der E-Mail-Adresse an, die dein Coach eingeladen hat.";
+"This invitation is no longer valid. Ask your coach for a new one." = "Diese Einladung ist nicht mehr gültig. Bitte deinen Coach um eine neue.";
+"You already have a coach. End that connection before you accept a new invitation." = "Du hast bereits einen Coach. Beende diese Verbindung, bevor du eine neue Einladung annimmst.";
+"No sponsored seat is free right now." = "Zurzeit ist kein gesponserter Platz frei.";
+"This plan changed on another device. Reopen it before saving." = "Dieser Plan wurde auf einem anderen Gerät geändert. Öffne ihn vor dem Speichern erneut.";

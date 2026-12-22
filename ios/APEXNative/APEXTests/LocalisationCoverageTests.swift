@@ -150,6 +150,9 @@ final class LocalisationCoverageTests: XCTestCase {
             let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 400, httpVersion: nil, headerFields: nil))
             return .api(message: message, errorCode: ErrorCode(code), underlyingData: Data(), underlyingResponse: response)
         }
+        func refusedWrite(_ reason: String) -> FailedOfflineOperation {
+            FailedOfflineOperation(operation: .delete(table: "logged_meals", id: UUID()), reason: reason)
+        }
         let failures: [(any Error, String)] = [
             (try refusal("invalid_credentials", "Invalid login credentials"), "The email address or password is incorrect."),
             (try refusal("user_already_exists", "User already registered"), "This email address already has an account. Sign in instead."),
@@ -178,6 +181,26 @@ final class LocalisationCoverageTests: XCTestCase {
             (HealthWaterWriteError.unavailable, "Apple Health water tracking is unavailable."),
             (HealthWaterWriteError.denied, "Apple Health water sharing is off."),
             (WatchHydrationPreferences.ValidationError.targetOutOfRange, "Choose a daily target from 1.00 to 6.00 litres."),
+            (CustomWorkoutLifecycle.Error.missingWorkout, "That workout is no longer available."),
+            (OrbitRouteError.unavailable, "Automatic routing is unavailable. You can still start a free run."),
+            (OrbitPosterError.photoPermission, "Photo access was not granted. You can still use the Share button."),
+            (OrbitGPXError.invalid, "The GPX file did not contain a usable route."),
+            (VisualProgressError.encodingFailed, "FITR MAX could not prepare this photo without losing quality."),
+            // Two of them speak of the app's inside.
+            (APEXServiceError.configurationMissing, "That did not work. Please try again in a moment."),
+            (APEXServiceError.invalidOfflineOperation, "That did not work. Please try again in a moment."),
+            // A refusal of the database keeps its meaning where the person can act on it.
+            (PostgrestError(code: "22023", message: "invitation has expired"), "This invitation is no longer valid. Ask your coach for a new one."),
+            (PostgrestError(code: "42501", message: "sign in with the invited email address"), "Sign in with the email address your coach invited."),
+            (PostgrestError(code: "23505", message: "client already has a live coach relationship"),
+             "You already have a coach. End that connection before you accept a new invitation."),
+            (PostgrestError(code: "23514", message: "no sponsored seat available"), "No sponsored seat is free right now."),
+            (PostgrestError(code: "40001", message: "plan changed on another device"), "This plan changed on another device. Reopen it before saving."),
+            (PostgrestError(code: "P0001", message: "authentication required"), "Sign in again to continue."),
+            (refusedWrite("This meal changed. Reopen it before saving."), "This meal changed. Reopen it before saving."),
+            (refusedWrite(SyncFailurePolicy.presetConflictHelp), SyncFailurePolicy.presetConflictHelp),
+            (refusedWrite("null value in column \"kcal\" violates not-null constraint"),
+             "FITR MAX could not sync that change. Please try again after refreshing your account."),
         ]
         for (error, key) in failures {
             XCTAssertEqual(AuthFailureCopy.key(for: error), key)
@@ -186,6 +209,22 @@ final class LocalisationCoverageTests: XCTestCase {
                 XCTAssertNotEqual(translation, key, language)
             }
         }
+    }
+
+    /// Work is cancelled when the account changes or the screen closes. Nobody is waiting for an answer then, and a
+    /// message that is still open belongs to something else.
+    @MainActor
+    func testCancelledWorkShowsNothingAndLeavesAnOpenMessageAlone() {
+        XCTAssertNil(AuthFailureCopy.key(for: CancellationError()))
+        XCTAssertNil(AuthFailureCopy.key(for: URLError(.cancelled)))
+        let session = AppSession()
+        session.showAlert(for: CancellationError())
+        XCTAssertNil(session.alertMessage)
+        session.alertMessage = "Choose starting points"
+        session.showAlert(for: URLError(.cancelled))
+        XCTAssertEqual(session.alertMessage, "Choose starting points")
+        session.showAlert(for: URLError(.notConnectedToInternet))
+        XCTAssertEqual(session.alertMessage, "Could not reach FITR MAX. Try again when you are online.")
     }
 
     func testFoodDataAcknowledgementLinksUseThePublishedDatasetLicenceAndDisclaimer() {

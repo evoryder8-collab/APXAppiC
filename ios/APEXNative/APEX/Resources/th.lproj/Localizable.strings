@@ -4826,7 +4826,6 @@
 "%d of %d taken" = "รับประทานแล้ว %d จาก %d";
 "Add %d millilitres of %@" = "เพิ่ม %d มิลลิลิตร: %@";
 "Terms of Use" = "ข้อกำหนดการใช้งาน";
-"The Orbit food adjustment was not applied.  " = "ยังไม่ได้ใช้การปรับอาหารของ Orbit  ";
 "The Pyramid" = "พีระมิด";
 "The broad two-hour window has passed. Recovery still depends most on the full day." = "ช่วงสองชั่วโมงหลังฝึกผ่านไปแล้ว การฟื้นตัวยังขึ้นอยู่กับการกินตลอดทั้งวันมากที่สุด";
 "The closed day recorded  % of configured meals. A later correction will replay this verdict" = "วันที่ปิดแล้วบันทึกมื้ออาหารที่ตั้งไว้ได้  % หากแก้ไขภายหลัง ผลนี้จะถูกคำนวณใหม่";
@@ -6350,3 +6349,9 @@
 "Use %@" = "ใช้ %@";
 "%.2f L" = "%.2f ลิตร";
 "/ %.2f L" = "/ %.2f ลิตร";
+"The Orbit food adjustment was not applied. Please try again." = "ยังไม่ได้ใช้การปรับอาหารของ Orbit โปรดลองอีกครั้ง";
+"Sign in with the email address your coach invited." = "เข้าสู่ระบบด้วยอีเมลที่โค้ชของคุณเชิญไว้";
+"This invitation is no longer valid. Ask your coach for a new one." = "คำเชิญนี้ใช้ไม่ได้แล้ว โปรดขอคำเชิญใหม่จากโค้ช";
+"You already have a coach. End that connection before you accept a new invitation." = "คุณมีโค้ชอยู่แล้ว โปรดยุติการเชื่อมต่อนั้นก่อนยอมรับคำเชิญใหม่";
+"No sponsored seat is free right now." = "ขณะนี้ไม่มีสิทธิ์ใช้งานว่างจากโค้ช";
+"This plan changed on another device. Reopen it before saving." = "แผนนี้มีการเปลี่ยนแปลงจากอุปกรณ์อื่น เปิดอีกครั้งก่อนบันทึก";

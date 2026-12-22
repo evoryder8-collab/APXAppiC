@@ -192,7 +192,7 @@ struct WorkoutReceiptSheet: View {
                         return
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
+                        session.showAlert(for: error)
                     }
                 }
             }
@@ -387,7 +387,7 @@ struct WorkoutReceiptSheet: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = error.localizedDescription
+                                        session.showAlert(for: error)
                                     }
                                 }
                             } label: {
@@ -448,7 +448,7 @@ struct WorkoutReceiptSheet: View {
                         return
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
+                        session.showAlert(for: error)
                     }
                 }
             }
@@ -470,7 +470,7 @@ struct WorkoutReceiptSheet: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 
@@ -582,7 +582,7 @@ struct WorkoutReceiptSheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -1054,7 +1054,7 @@ struct CompletedWorkoutHistoryCards: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 }
@@ -1086,7 +1086,7 @@ struct CompletedWorkoutHistoryCards: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 }

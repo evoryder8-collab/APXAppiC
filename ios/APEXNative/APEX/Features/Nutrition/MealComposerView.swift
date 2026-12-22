@@ -634,7 +634,7 @@ struct MealComposerView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                errorMessage = error.localizedDescription
+                errorMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -708,7 +708,7 @@ struct MealComposerView: View {
                                                 return
                                             } catch {
                                                 guard session.accountOperationIsCurrent(operation) else { return }
-                                                errorMessage = error.localizedDescription
+                                                errorMessage = AuthFailureCopy.key(for: error)
                                             }
                                         }
                                     }
@@ -944,7 +944,7 @@ struct MealComposerView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                errorMessage = error.localizedDescription
+                errorMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -1051,7 +1051,7 @@ struct MealComposerView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            errorMessage = error.localizedDescription
+            errorMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -1073,7 +1073,7 @@ struct MealComposerView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            errorMessage = error.localizedDescription
+            errorMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -1599,7 +1599,7 @@ private struct MealFoodPicker: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                message = error.localizedDescription
+                message = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -1821,7 +1821,7 @@ private struct PresetCreationSheet: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            errorMessage = error.localizedDescription
+            errorMessage = AuthFailureCopy.key(for: error)
         }
     }
 }

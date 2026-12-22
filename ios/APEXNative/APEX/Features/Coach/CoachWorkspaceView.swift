@@ -162,7 +162,7 @@ struct CoachWorkspaceView: View {
         } catch {
             guard session.accountOperationIsCurrent(operation),
                   rosterRequestGate.accepts(request) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 }
@@ -315,7 +315,7 @@ private struct CoachInvitationSheet: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 }
@@ -485,7 +485,7 @@ private struct CoachClientStudioView: View {
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
             overview = nil
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 
@@ -517,7 +517,7 @@ private struct CoachClientStudioView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 }

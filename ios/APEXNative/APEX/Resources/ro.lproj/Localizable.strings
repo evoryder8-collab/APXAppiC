@@ -4826,7 +4826,6 @@
 "%d of %d taken" = "%d din %d administrate";
 "Add %d millilitres of %@" = "Adaugă %d ml: %@";
 "Terms of Use" = "Termeni de utilizare";
-"The Orbit food adjustment was not applied.  " = "Ajustarea alimentației Orbit nu a fost aplicată.  ";
 "The Pyramid" = "Piramida";
 "The broad two-hour window has passed. Recovery still depends most on the full day." = "Fereastra largă de două ore a trecut. Recuperarea depinde în continuare mai ales de ziua întreagă.";
 "The closed day recorded  % of configured meals. A later correction will replay this verdict" = "În ziua închisă s-au înregistrat  % mese din cele configurate. O corectare ulterioară va recalcula acest verdict";
@@ -6350,3 +6349,9 @@
 "Use %@" = "Folosește %@";
 "%.2f L" = "%.2f L";
 "/ %.2f L" = "/ %.2f L";
+"The Orbit food adjustment was not applied. Please try again." = "Ajustarea alimentației din Orbit nu a fost aplicată. Încearcă din nou.";
+"Sign in with the email address your coach invited." = "Autentifică-te cu adresa de e-mail invitată de antrenor.";
+"This invitation is no longer valid. Ask your coach for a new one." = "Această invitație nu mai este valabilă. Cere-i antrenorului una nouă.";
+"You already have a coach. End that connection before you accept a new invitation." = "Ai deja un antrenor. Încheie acea colaborare înainte să accepți o invitație nouă.";
+"No sponsored seat is free right now." = "Momentan nu este liber niciun loc oferit.";
+"This plan changed on another device. Reopen it before saving." = "Planul a fost modificat pe alt dispozitiv. Redeschide-l înainte de a salva.";

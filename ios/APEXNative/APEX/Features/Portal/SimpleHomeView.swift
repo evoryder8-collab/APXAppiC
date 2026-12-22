@@ -895,7 +895,7 @@ struct SimpleHomeView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -915,7 +915,7 @@ struct SimpleHomeView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -1574,7 +1574,7 @@ private struct WaterQuickAddSheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -1594,7 +1594,7 @@ private struct WaterQuickAddSheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -1790,7 +1790,7 @@ private struct HydrationManagementSheet: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = AuthFailureCopy.key(for: error)
+                                        session.showAlert(for: error)
                                     }
                                 }
                             }
@@ -1850,7 +1850,7 @@ private struct HydrationManagementSheet: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = AuthFailureCopy.key(for: error)
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 }
@@ -2025,7 +2025,7 @@ private struct HydrationPresetEditor: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }
@@ -2231,7 +2231,7 @@ struct SupplementStackEditor: View {
                                 return
                             } catch {
                                 guard session.accountOperationIsCurrent(operation) else { return }
-                                session.alertMessage = AuthFailureCopy.key(for: error)
+                                session.showAlert(for: error)
                             }
                         }
                     } label: {
@@ -2321,7 +2321,7 @@ struct SupplementStackEditor: View {
                         return
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = AuthFailureCopy.key(for: error)
+                        session.showAlert(for: error)
                     }
                 }
             }
@@ -2347,7 +2347,7 @@ struct SupplementStackEditor: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = AuthFailureCopy.key(for: error)
+                            session.showAlert(for: error)
                         }
                     }
                 }
@@ -3046,7 +3046,7 @@ private struct RecoveryMorningCard: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = AuthFailureCopy.key(for: error)
+                session.showAlert(for: error)
             }
         }
     }

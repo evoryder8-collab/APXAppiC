@@ -565,7 +565,7 @@ struct NutritionTargetSheet: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = error.localizedDescription
+                                        session.showAlert(for: error)
                                     }
                                 }
                             }
@@ -589,7 +589,7 @@ struct NutritionTargetSheet: View {
                                                     return
                                                 } catch {
                                                     guard session.accountOperationIsCurrent(operation) else { return }
-                                                    session.alertMessage = error.localizedDescription
+                                                    session.showAlert(for: error)
                                                 }
                                             }
                                         } else {
@@ -658,7 +658,7 @@ struct NutritionTargetSheet: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 }
@@ -1396,7 +1396,7 @@ struct APEXDaylineView: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 }
@@ -1433,7 +1433,7 @@ struct APEXDaylineView: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 }
@@ -1565,7 +1565,7 @@ struct APEXDaylineView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -2183,7 +2183,7 @@ struct NutritionCalendarSheet: View {
             )) {
                 Button(language.text("OK"), role: .cancel) { errorMessage = nil }
             } message: {
-                Text(errorMessage ?? "Please try again.")
+                Text(language.text(errorMessage ?? "Please try again."))
             }
         }
     }
@@ -2298,7 +2298,7 @@ struct NutritionCalendarSheet: View {
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
                         isWorking = false
-                        errorMessage = error.localizedDescription
+                        errorMessage = AuthFailureCopy.key(for: error)
                     }
                 }
             } label: {
@@ -2447,7 +2447,7 @@ struct NutritionCalendarSheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                errorMessage = error.localizedDescription
+                errorMessage = AuthFailureCopy.key(for: error)
             }
             if session.accountOperationIsCurrent(operation) {
                 isWorking = false
@@ -2612,7 +2612,7 @@ struct LoggedMealsCard: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = error.localizedDescription
+                                        session.showAlert(for: error)
                                     }
                                 }
                             }

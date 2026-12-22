@@ -152,7 +152,7 @@ struct OrbitHomeView: View {
                                 HStack(spacing: 10) {
                                     Button {
                                         do { shareURL = try session.exportOrbitData() }
-                                        catch { session.alertMessage = error.localizedDescription }
+                                        catch { session.showAlert(for: error) }
                                     } label: {
                                         Label(language.text("Export Orbit data"), systemImage: "square.and.arrow.up")
                                     }
@@ -218,7 +218,7 @@ struct OrbitHomeView: View {
                         return
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
+                        session.showAlert(for: error)
                     }
                 }
             }
