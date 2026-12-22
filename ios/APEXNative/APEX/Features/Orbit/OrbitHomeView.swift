@@ -336,15 +336,20 @@ private struct OrbitMapHero: View {
                 MapScaleView()
             }
 
-            HStack {
-                Label(language.text("NATIVE MAPKIT"), systemImage: "location.fill")
-                    .font(APEXFont.mono(9))
-                    .tracking(1.2)
-                Spacer()
-                Text(language.text(gpsReady ? "GPS READY" : "Location is unavailable."))
-                    .font(APEXFont.mono(9))
-                    .tracking(1.2)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    mapLabel
+                    Spacer()
+                    gpsLabel
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    mapLabel
+                    gpsLabel
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .font(APEXFont.mono(9))
+            .tracking(1.2)
             .foregroundStyle(.white)
             .padding(14)
             .background(.black.opacity(0.52))
@@ -353,6 +358,14 @@ private struct OrbitMapHero: View {
         .clipShape(RoundedRectangle(cornerRadius: 35, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 35, style: .continuous).stroke(.white.opacity(0.72)))
         .shadow(color: APEXColor.cyan.opacity(0.18), radius: 24, y: 12)
+    }
+
+    private var mapLabel: some View {
+        Label(language.text("NATIVE MAPKIT"), systemImage: "location.fill")
+    }
+
+    private var gpsLabel: some View {
+        Text(language.text(gpsReady ? "GPS READY" : "Location is unavailable."))
     }
 }
 
