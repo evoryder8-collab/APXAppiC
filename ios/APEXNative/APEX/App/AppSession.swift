@@ -7527,32 +7527,7 @@ final class AppSession {
         guard generated.campaign.userID == operation.ownerID,
               generated.sessions.allSatisfy({ $0.userID == operation.ownerID })
         else { throw CancellationError() }
-        data.orbitCampaigns.removeAll {
-            $0.id == generated.campaign.id && $0.userID == operation.ownerID
-        }
-        data.orbitCampaigns.insert(generated.campaign, at: 0)
-        let generatedIDs = Set(generated.sessions.map(\.id))
-        data.orbitCampaignSessions.removeAll {
-            generatedIDs.contains($0.id) && $0.userID == operation.ownerID
-        }
-        data.orbitCampaignSessions.append(contentsOf: generated.sessions)
-        await persistUpsert(
-            generated.campaign,
-            table: "orbit_campaigns",
-            onConflict: "user_id,client_idempotency_key",
-            ownerID: operation.ownerID,
-            expectedAccountToken: operation.generation
-        )
-        try requireCurrentAccountOperation(operation)
-        for item in generated.sessions {
-            await persistUpsert(
-                item,
-                table: "orbit_campaign_sessions",
-                ownerID: operation.ownerID,
-                expectedAccountToken: operation.generation
-            )
-            try requireCurrentAccountOperation(operation)
-        }
+        try await saveCampaignBundle(generated.campaign, sessions: generated.sessions, operation: operation)
         return generated.campaign
     }
 
@@ -8012,6 +7987,7 @@ final class AppSession {
               sessions.allSatisfy({ $0.userID == operation.ownerID }) else {
             throw CancellationError()
         }
+        let days = try sessions.map { try OfflineOperation.upsert($0, table: "orbit_campaign_sessions", onConflict: nil) }
         data.orbitCampaigns.removeAll { $0.id == campaign.id }
         data.orbitCampaigns.insert(campaign, at: 0)
         let ids = Set(sessions.map(\.id))
@@ -8021,19 +7997,11 @@ final class AppSession {
             campaign,
             table: "orbit_campaigns",
             onConflict: "user_id,client_idempotency_key",
+            dependents: days,
             ownerID: operation.ownerID,
             expectedAccountToken: operation.generation
         )
         try requireCurrentAccountOperation(operation)
-        for item in sessions {
-            await persistUpsert(
-                item,
-                table: "orbit_campaign_sessions",
-                ownerID: operation.ownerID,
-                expectedAccountToken: operation.generation
-            )
-            try requireCurrentAccountOperation(operation)
-        }
     }
 
     // Save a custom session. Saving the same weekday twice replaces that day
@@ -9050,6 +9018,7 @@ final class AppSession {
         _ value: T,
         table: String,
         onConflict: String? = nil,
+        dependents: [OfflineOperation] = [],
         ownerID: UUID? = nil,
         expectedAccountToken: UInt64? = nil,
         surfacePermanentFailure: Bool = true
@@ -9081,7 +9050,7 @@ final class AppSession {
                     onConflict: onConflict,
                     surfacePermanentFailure: surfacePermanentFailure
                 )
-                try await stageWrite(write, for: persistenceOwnerID)
+                try await stageWrite(write, for: persistenceOwnerID, dependents: dependents)
                 guard verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 if let expectedAccountToken, !accountGeneration.accepts(expectedAccountToken) { return }
                 try? await offlineStore.saveDashboard(snapshot, for: persistenceOwnerID)
@@ -9379,24 +9348,29 @@ final class AppSession {
         guard accountGeneration.accepts(accountToken),
               verifiedPersistenceOwnerID(userID) == userID else { return }
         pendingSyncCount = operations.count
+        let replayTogether: @Sendable ([OfflineOperation]) async throws -> Void = { [weak self, service] operations in
+            guard let self else { throw SyncAccountBoundaryError() }
+            try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
+            try await service.replay(together: operations, ownerID: userID)
+            try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
+        }
         #if DEBUG
         let replayOverride = debugReplayOverride
+        #else
+        let replayOverride: (@Sendable (OfflineOperation) async throws -> Void)? = nil
         #endif
         let report = await OfflineQueueDrainer.drain(
             operations,
             resumeAfterID: syncDrainGate.resumeAfterID[userID],
+            replayTogether: replayOverride == nil ? replayTogether : nil,
             replay: { [weak self, service] operation in
                 guard let self else { throw SyncAccountBoundaryError() }
                 try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
-                #if DEBUG
                 if let replayOverride {
                     try await replayOverride(operation)
                 } else {
                     try await service.replay(operation, ownerID: userID)
                 }
-                #else
-                try await service.replay(operation, ownerID: userID)
-                #endif
                 try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
             },
             remove: { [weak self, offlineStore] operation in

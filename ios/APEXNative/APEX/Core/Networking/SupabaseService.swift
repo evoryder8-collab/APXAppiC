@@ -754,12 +754,27 @@ actor SupabaseService {
             .value
     }
 
+    /// Without a sign-in a request goes out as nobody, and a removal sent as nobody is answered with success.
+    private func requireSignIn(of ownerID: UUID?) async throws {
+        guard let client, let ownerID else { return }
+        guard try await client.auth.session.user.id == ownerID else { throw CancellationError() }
+    }
+
+    /// Rows of one table that fill the same columns, in one request: the server takes all of them or none.
+    func replay(together operations: [OfflineOperation], ownerID: UUID) async throws {
+        assertRemoteMutationAllowed()
+        try await requireSignIn(of: ownerID)
+        guard let first = operations.first else { return }
+        let rows = try operations.map { operation in
+            guard let payload = operation.payload else { throw APEXServiceError.invalidOfflineOperation }
+            return try JSONDecoder().decode(JSONValue.self, from: payload)
+        }
+        try await upsert(rows, table: first.table, onConflict: first.onConflict)
+    }
+
     func replay(_ operation: OfflineOperation, ownerID: UUID? = nil) async throws {
         assertRemoteMutationAllowed()
-        // Without a sign-in a request goes out as nobody, and a removal sent as nobody is answered with success.
-        if let client, let ownerID {
-            guard try await client.auth.session.user.id == ownerID else { throw CancellationError() }
-        }
+        try await requireSignIn(of: ownerID)
         switch operation.kind {
         case .upsert:
             guard let payload = operation.payload else { throw APEXServiceError.invalidOfflineOperation }

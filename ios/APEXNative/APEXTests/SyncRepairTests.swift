@@ -2504,4 +2504,69 @@ final class SignedInStartTests: XCTestCase {
         XCTAssertEqual(app.data.orbitRuns, account.orbitRuns)
         await app.signOut()
     }
+
+    // MARK: A marathon plan
+
+    func testAMarathonPlanGoesOutInOneRequestAndARefusedDayCostsOnlyItself() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        var account = APEXDebugFixture.dashboard(userID: phone.owner)
+        account.orbitRuns = []
+        let (app, operation) = try openApp(phone, showing: account)
+        try phone.serverAnswers(account)
+        let plan = try await app.completeOrbitInduction(marathon(owner: phone.owner), operation: operation)
+        let days = app.data.orbitCampaignSessions
+        XCTAssertGreaterThan(days.count, 70)
+        // A pass of the queue that is already running takes the plan along in its next round.
+        let sent = try await eventually { try await phone.store.pendingOperations(for: phone.owner).isEmpty }
+        XCTAssertTrue(sent)
+        var requests = phone.server.seen.filter { $0.hasPrefix("POST /rest/v1/orbit_campaign_sessions") }
+        XCTAssertEqual(requests.count, 1)
+        let request = try XCTUnwrap(requests.first)
+        XCTAssertTrue(days.allSatisfy { day in request.contains(day.id.uuidString) })
+        XCTAssertTrue(phone.server.seen.contains { $0.hasPrefix("POST /rest/v1/orbit_campaigns") && $0.contains(plan.id.uuidString) })
+        XCTAssertNil(app.alertMessage)
+
+        // The same plan again without signal: everything waits together.
+        phone.server.goesDown()
+        for day in days { try await phone.store.enqueue(.upsert(day, table: "orbit_campaign_sessions", onConflict: nil), for: phone.owner) }
+        await app.debugDrainQueue(for: phone.owner)
+        let waiting = try await phone.store.pendingOperations(for: phone.owner)
+        XCTAssertEqual(waiting.count, days.count)
+
+        // The server refuses one day: that one is reported, all others arrive.
+        let refused = days[40]
+        phone.server.forgetRequests()
+        try phone.serverAnswers(account)
+        phone.server.refusesRowsNaming(refused.id)
+        await app.debugDrainQueue(for: phone.owner)
+        let still = try await phone.store.pendingOperations(for: phone.owner)
+        let failed = try await phone.store.failedOperations(for: phone.owner)
+        XCTAssertTrue(still.isEmpty)
+        XCTAssertEqual(failed.count, 1)
+        XCTAssertTrue(String(decoding: try XCTUnwrap(failed.first?.operation.payload), as: UTF8.self).contains(refused.id.uuidString))
+        requests = phone.server.seen.filter { $0.hasPrefix("POST /rest/v1/orbit_campaign_sessions") }
+        XCTAssertTrue(days.allSatisfy { day in requests.contains { $0.contains(day.id.uuidString) } })
+        XCTAssertNotNil(app.alertMessage)
+        await app.signOut()
+    }
+
+    func testDaysThatFillDifferentColumnsAreNeverSentTogether() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        let account = try everyKind(owner: phone.owner)
+        let (app, _) = try openApp(phone, showing: account)
+        try phone.serverAnswers(account)
+        let open = account.orbitCampaignSessions[0]
+        let done = try copy(open, ["id": UUID().uuidString, "completion_run_id": UUID().uuidString])
+        let next = try copy(open, ["id": UUID().uuidString]), again = try copy(next, ["status": "missed"])
+        for day in [open, done, next, again] {
+            try await phone.store.enqueue(.upsert(day, table: "orbit_campaign_sessions", onConflict: nil), for: phone.owner)
+        }
+        await app.debugDrainQueue(for: phone.owner)
+        let requests = phone.server.seen.filter { $0.hasPrefix("POST /rest/v1/orbit_campaign_sessions") }
+        // One request with both would empty the finished run of the others, or name the same day twice.
+        XCTAssertFalse(requests.contains { $0.contains(open.id.uuidString) && $0.contains(done.id.uuidString) })
+        XCTAssertFalse(requests.contains { $0.components(separatedBy: next.id.uuidString).count > 2 })
+        XCTAssertTrue(try XCTUnwrap(requests.last { $0.contains(next.id.uuidString) }).contains("missed"), "The last change arrives last.")
+        await app.signOut()
+    }
 }

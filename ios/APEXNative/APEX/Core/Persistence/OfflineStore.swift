@@ -710,9 +710,28 @@ enum OfflineQueueDrainer {
         return ready + deferred
     }
 
+    /// A marathon plan is one row per day. Neighbouring days travel in one request when they fill the same
+    /// columns: a request names one set of columns, and would empty those that only some of its days leave out.
+    private static func marathonDays(
+        from operations: ArraySlice<OfflineOperation>, blocked: WaitingRows
+    ) -> [OfflineOperation] {
+        var days: [OfflineOperation] = [], ids: Set<String> = [], columns: Set<String> = []
+        for operation in operations {
+            guard operation.kind == .upsert, operation.table == "orbit_campaign_sessions", operation.onConflict == nil,
+                  operation.insertOnly != true, !blocked.blocks(operation), let payload = operation.payload,
+                  let row = try? JSONSerialization.jsonObject(with: payload) as? [String: Any],
+                  let id = row["id"] as? String, days.isEmpty || Set(row.keys) == columns,
+                  ids.insert(id.lowercased()).inserted else { break }
+            columns = Set(row.keys)
+            days.append(operation)
+        }
+        return days
+    }
+
     static func drain(
         _ operations: [OfflineOperation],
         resumeAfterID: UUID? = nil,
+        replayTogether: (@Sendable ([OfflineOperation]) async throws -> Void)? = nil,
         replay: @Sendable (OfflineOperation) async throws -> Void,
         remove: @Sendable (OfflineOperation) async throws -> Void,
         quarantine: @Sendable (OfflineOperation, String) async throws -> Void,
@@ -729,16 +748,31 @@ enum OfflineQueueDrainer {
             OfflineQueueDrainReport(succeeded: succeeded, quarantined: quarantined, paused: true)
         }
 
-        for operation in replayOrder(operations, after: resumeAfterID) {
+        let ordered = replayOrder(operations, after: resumeAfterID)
+        var accepted: Set<UUID> = [], oneByOne: Set<UUID> = []
+        for (index, operation) in ordered.enumerated() {
             if rejectedDependents.contains(operation.id) { continue }
             if blocked.blocks(operation) {
                 blocked.hold(operation)
                 continue
             }
+            if let replayTogether, !accepted.contains(operation.id), !oneByOne.contains(operation.id) {
+                let days = marathonDays(from: ordered[index...], blocked: blocked)
+                if days.count > 1 {
+                    do {
+                        try await replayTogether(days)
+                        accepted.formUnion(days.map(\.id))
+                    } catch {
+                        if classify(error) == .transient, !SyncFailurePolicy.canRetryIndependently(error) { return paused() }
+                        // One by one, so a refusal costs only the day it is about.
+                        oneByOne.formUnion(days.map(\.id))
+                    }
+                }
+            }
             var refreshed = false
             while true {
                 do {
-                    try await replay(operation)
+                    if !accepted.contains(operation.id) { try await replay(operation) }
                 } catch {
                     let disposition = refreshed ? (classifyUnderFreshSignIn?(error) ?? classify(error)) : classify(error)
                     switch disposition {
