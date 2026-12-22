@@ -426,9 +426,11 @@ struct SettingsView: View {
                     settingToggle("I’m a newbie", subtitle: "Turn on the short induction in Transition and Main Phase.", value: addonBool("newbie_mode", default: false)) { enabled in
                         if enabled {
                             pendingNewbieMode = true
+                        } else if !canRestoreOriginalProgramme {
+                            // Without an original there is only the generated week to lose, so it stays.
+                            setAddon("newbie_mode", .bool(false))
                         } else {
-                            guard let operation = session.accountOperationLease() else { return }
-                            Task { await session.restoreOriginalProgramme(operation: operation) }
+                            confirmRestorePlan = true
                         }
                     }
                     .disabled(session.isBusy)
