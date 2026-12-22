@@ -8,7 +8,7 @@ import { ChevronRightIcon } from './Icons'
 interface PortalCardProps {
   to: string
   accent: Accent
-  title: string
+  title: ReactNode
   subtitle: string
   icon?: ReactNode
   portrait?: string

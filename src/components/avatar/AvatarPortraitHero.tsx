@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import type { Profile } from '../../lib/types'
+import { PersonName } from '../PersonName'
 import { useAccountPortrait } from '../../lib/useAccountPortrait'
 import { bespokeProtocolFor } from '../../lib/profilePolicy'
 import { personaBySlug } from '../../lib/persona'
@@ -78,7 +79,7 @@ export function AvatarPortraitHero({ profile }: { profile: Profile }) {
         {bespoke && <p className="mx-auto inline-flex rounded-full border border-white/12 bg-[#07111f]/90 px-3 py-1.5 font-mono text-[9px] font-black tracking-[0.24em] uppercase shadow-[0_8px_22px_-13px_rgba(2,6,23,.95)] backdrop-blur-md" style={{ color: persona.colorSoft }}>
           {t(persona.title)}
         </p>}
-        <h1 className="mt-1 font-display text-[2rem] leading-none font-black tracking-[-0.045em] text-ink sm:text-4xl">{profile.display_name}</h1>
+        <h1 className="mt-1 font-display text-[2rem] leading-none font-black tracking-[-0.045em] text-ink sm:text-4xl"><PersonName name={profile.display_name} /></h1>
         {bespoke && <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed font-semibold text-ink-soft">{t(persona.signature)}</p>}
       </motion.div>
     </motion.section>

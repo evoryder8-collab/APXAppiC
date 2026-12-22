@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { format } from 'date-fns'
 import { PortalCard } from '../components/PortalCard'
+import { PersonName } from '../components/PersonName'
 import { FitnessPlanDisclosure } from '../components/FitnessPlanDisclosure'
 import { ACCENTS } from '../lib/theme'
 import { DumbbellIcon, LeafIcon, OrbitIcon } from '../components/Icons'
@@ -51,7 +52,7 @@ export function Portal() {
         <p className="font-mono text-[12px] font-medium tracking-[0.18em] text-ink-faint uppercase">
           {format(now, 'EEEE, d MMMM yyyy')}
         </p>
-        <h1 className="mt-2 font-display text-[32px] leading-tight font-bold tracking-tight text-ink sm:text-4xl">
+        <h1 className="mt-2 font-display text-[32px] leading-tight font-bold tracking-tight [overflow-wrap:anywhere] text-ink sm:text-4xl">
           {greeting(now, firstName)}
         </h1>
         {bespoke && <p className="mt-2 text-sm font-medium text-ink-soft">{persona.signature}</p>}
@@ -62,7 +63,7 @@ export function Portal() {
           <PortalCard
             to="/avatar"
             accent={ACCENTS.emerald}
-            title={profile?.display_name || firstName}
+            title={<PersonName name={profile?.display_name || firstName} />}
             subtitle="Stats, level and what your body needs"
             portrait={profile?.avatar_path ? undefined : portrait}
             icon={portrait ? <img src={portrait} alt="" className="size-full rounded-2xl object-cover" /> : firstName.charAt(0)}

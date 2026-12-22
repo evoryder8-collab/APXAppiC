@@ -15,6 +15,7 @@ import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { canRestoreOriginalTrainingProgramme, isTrainingInductionEligible, restoreTrainingPlanAddons } from '../lib/trainingInduction'
 import { mealBlockLabel, normalizeMealBlockSettings, type CustomMealBlock, type CustomMealBlockId, type MealBlock, type MealBlockKind } from '../lib/mealBlocks'
 import { MEAL_DAYLINE_DENSITY_OPTIONS, MEAL_TIMELINE_SNAP_OPTIONS, detectedTimeZone, normalizeMealDaylineDensity, normalizeMealTimelineSnap, searchTimeZoneOptions, timeZoneFromSettings, validTimeZone, zonedClock } from '../lib/mealTiming'
+import { PersonName } from '../components/PersonName'
 import { NutritionTargetStatus } from '../components/nutrition/NutritionTargetStatus'
 import { clientPolicyForAccount } from '../lib/coachAccess'
 
@@ -295,6 +296,19 @@ export function Settings() {
     setSettings({ addons: { ...settings.addons, meal_blocks: { ...mealBlockSettings, blocks: nextBlocks } } })
   }
 
+  const commitName = (field: HTMLInputElement): void => {
+    const name = field.value.trim()
+    if (name === profile.display_name) return
+    // Letters as a person counts them, so a Thai name gets the same 40 as on the iPhone.
+    const letters = [...new Intl.Segmenter().segment(name)].length
+    if (letters < 1 || letters > 40) {
+      field.value = profile.display_name
+      toast(t('Use 1 to 40 characters for your name.'), 'error')
+      return
+    }
+    setProfile({ display_name: name })
+  }
+
   const updateCustomMealBlock = (id: CustomMealBlockId, patch: Partial<CustomMealBlock>): void => {
     const customBlocks = mealBlockSettings.custom_blocks.map((block) => block.id === id ? { ...block, ...patch } : block)
     setSettings({ addons: { ...settings.addons, meal_blocks: { ...mealBlockSettings, custom_blocks: customBlocks } } })
@@ -317,7 +331,7 @@ export function Settings() {
           <div className="flex items-start gap-3">
             <div className="min-w-0 w-full">
               <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-ink-faint uppercase">Active identity</p>
-              <h2 className="mt-1 overflow-hidden text-ellipsis whitespace-nowrap [hyphens:none] font-display text-2xl font-bold tracking-tight text-ink">{profile.display_name}</h2>
+              <h2 className="mt-1 overflow-hidden text-ellipsis whitespace-nowrap [hyphens:none] font-display text-2xl font-bold tracking-tight text-ink"><PersonName name={profile.display_name} /></h2>
               {bespokeProtocolFor(profile) && showsPersonaLabel(profile.display_name, profile.persona) && (
                 <div className="mt-2">
                   <AccentChip accent={violet}>{profile.persona.toUpperCase()}</AccentChip>
@@ -325,6 +339,17 @@ export function Settings() {
               )}
             </div>
           </div>
+          <label className="mt-3 block" data-no-translate>
+            <span className={label}>{t('Name')}</span>
+            <input
+              key={profile.display_name}
+              defaultValue={profile.display_name}
+              autoComplete="name"
+              onBlur={(event) => commitName(event.currentTarget)}
+              onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+              className="glass mt-1 w-full rounded-xl px-3 py-2.5 text-base font-bold text-ink"
+            />
+          </label>
           <p className="mt-3 text-[13px] leading-relaxed font-medium text-ink-soft">{profile.profile_note}</p>
           {profile.target_kcal != null && (
             <div className="mt-4 grid grid-cols-4 gap-2 rounded-2xl bg-white/45 p-3 text-center">

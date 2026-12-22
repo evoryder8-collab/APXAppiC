@@ -279,6 +279,66 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
+  it('two people have two names, and a long one stays inside the page', async () => {
+    const advanced = { addons: { uiMode: 'advanced' } }
+    const backend = new Backend({ [first]: newAccount(FIRST, advanced), [second]: newAccount(SECOND, advanced) })
+    const stored = (id: string) => backend.rows('profile').find(row => row.user_id === id)!.display_name
+    const long = 'Maximiliana-Alexandrina-Konstantinopolsk'
+    assert.equal(long.length, 40)
+
+    const other = await open(backend, { email: second, hash: '/settings' })
+    await typeOver(other.getByLabel('Name', { exact: true }), '  May Rose ')
+    await other.getByLabel('Name', { exact: true }).press('Enter')
+    await waitFor(() => stored(SECOND) === 'May Rose')
+    await other.context().close()
+
+    const page = await open(backend, { email: first, hash: '/settings' })
+    const name = page.getByLabel('Name', { exact: true })
+    await typeOver(name, 'Somchai')
+    await page.getByRole('heading', { name: 'Body profile' }).click()
+    await waitFor(() => stored(FIRST) === 'Somchai')
+    for (const refused of ['   ', `${long}y`]) {
+      await name.fill(refused)
+      await name.press('Enter')
+      await page.getByText('Use 1 to 40 characters for your name.').first().waitFor()
+      assert.equal(await name.inputValue(), 'Somchai')
+    }
+    await name.fill(long)
+    await name.press('Enter')
+    await waitFor(() => stored(FIRST) === long)
+    assert.equal(stored(SECOND), 'May Rose')
+
+    for (const [route, title] of [['/', 'NUTRITION'], ['/avatar', 'Export Avatar report'], ['/settings', 'Body profile']]) {
+      await go(page, route)
+      await page.getByText(title).first().waitFor()
+      for (const width of [320, 375, 402, 430]) {
+        await page.setViewportSize({ width, height: 844 })
+        const outside = await page.evaluate(text => {
+          const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, node => node.nodeValue?.includes(text) ? 1 : 2)
+          const found: number[] = []
+          while (walk.nextNode()) {
+            const range = document.createRange()
+            range.selectNodeContents(walk.currentNode)
+            let clipped = walk.currentNode.parentElement
+            while (clipped && getComputedStyle(clipped).textOverflow !== 'ellipsis') clipped = clipped.parentElement
+            found.push(...[...(clipped ?? range).getClientRects()].filter(rect => rect.left < 0 || rect.right > innerWidth).map(rect => rect.right))
+          }
+          return found
+        }, long)
+        assert.deepEqual(outside, [], `${route} at ${width}`)
+      }
+    }
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+
+    // May is a person here, not a month.
+    const romanian = await open(backend, { email: second, language: 'ro' })
+    await romanian.getByRole('heading', { name: 'May Rose' }).waitFor()
+    await go(romanian, '/avatar')
+    await romanian.getByRole('heading', { name: 'May Rose' }).waitFor()
+    await romanian.context().close()
+  })
+
   it('one password opens the app, and only a founder account sees a founder', async () => {
     const founder = 'founder@example.test'
     const accounts = {
