@@ -328,8 +328,7 @@ test('a plan shows and says the exercise it planned, not the one its history cou
     assert.ok(words, `${name} has no translation`)
     for (const language of ['ro', 'th'] as const) assert.equal(shownExerciseName(name, language) ?? words[language], words[language], name)
   }
-  assert.equal(shownExerciseName('Weighted Vest Squat', 'en'), 'Weighted Vest Squat')
-  assert.equal(shownExerciseName('Controlled Chair Squat', 'ro'), 'Genuflexiune controlată la scaun')
+  assert.equal(shownExerciseName('Controlled Chair Squat', 'ro'), null, 'the table has its own words for it')
 })
 
 test('new plans and rows without an id both find the movement of a generated name', () => {

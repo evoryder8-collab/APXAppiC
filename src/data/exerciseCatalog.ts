@@ -659,12 +659,11 @@ export function catalogExerciseByName(name: string): ExerciseCatalogItem | null 
   ) ?? null
 }
 
-/** The name a person reads and hears for a planned or saved exercise, or null when the library does not know it.
- *  An alias only links the history: a Weighted Vest Squat counts as a Bodyweight Squat, but it is not called one. */
+/** The library's words for a planned or saved exercise, or null when the name is not the library's own: translate it then.
+ *  An alias only links the history. A Weighted Vest Squat counts as a Bodyweight Squat, but it is not called one. */
 export function shownExerciseName(name: string, language: IntroLanguage): string | null {
   const item = catalogExerciseByName(name)
-  if (!item || Object.values(item.names).includes(name)) return item && displayExerciseName(item, language)
-  return language === 'en' ? name : UI_TRANSLATIONS[name]?.[language] ?? displayExerciseName(item, language)
+  return item && Object.values(item.names).includes(name) ? displayExerciseName(item, language) : null
 }
 
 export function searchExerciseCatalog(

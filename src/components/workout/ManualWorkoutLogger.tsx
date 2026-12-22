@@ -86,7 +86,7 @@ function clonePreset(exercises: ManualExerciseDraft[], preserveIds = false): Man
 }
 
 function localizedDraftName({ canonicalName }: ManualExerciseDraft, language: 'en' | 'ro' | 'th'): string {
-  return shownExerciseName(canonicalName, language) ?? canonicalName
+  return shownExerciseName(canonicalName, language) ?? translateInterfaceText(canonicalName, language)
 }
 
 function automaticWorkoutTitle(exercises: ManualExerciseDraft[], language: 'en' | 'ro' | 'th'): string {

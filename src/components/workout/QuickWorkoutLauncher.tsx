@@ -4,7 +4,6 @@ import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import {
   QUICK_WORKOUT_PRESET_LIMIT,
   rankManualWorkoutPresets,
-  type ManualExerciseDraft,
   type ManualWorkoutPreset,
 } from '../../lib/manualWorkout'
 import { ACCENTS, type Accent } from '../../lib/theme'
@@ -32,7 +31,7 @@ function presetTitle(preset: ManualWorkoutPreset, language: 'en' | 'ro' | 'th', 
   if (!preset.automaticTitle) return preset.title
   return preset.exercises
     .slice(0, 2)
-    .map(({ canonicalName }) => shownExerciseName(canonicalName, language) ?? canonicalName)
+    .map(({ canonicalName }) => shownExerciseName(canonicalName, language) ?? translateInterfaceText(canonicalName, language))
     .filter(Boolean)
     .join(' + ') || fallback
 }
