@@ -860,7 +860,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -881,7 +881,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -894,7 +894,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -908,7 +908,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -922,7 +922,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -1012,7 +1012,7 @@ struct DeleteAccountButton: View {
                 Task {
                     defer { deleting = false }
                     do { try await session.deleteMyAccount(operation: owner) }
-                    catch { if session.accountOperationIsCurrent(owner) { session.alertMessage = error.localizedDescription } }
+                    catch { if session.accountOperationIsCurrent(owner) { session.alertMessage = AuthFailureCopy.key(for: error) } }
                 }
             }
             Button(language.text("Cancel"), role: .cancel) {}

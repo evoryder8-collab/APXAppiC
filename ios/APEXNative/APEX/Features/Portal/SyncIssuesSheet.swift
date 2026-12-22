@@ -146,7 +146,7 @@ struct SyncIssuesSheet: View {
                     errorMessage = language.text(retryFailed)
                 }
             } catch {
-                if session.accountOperationIsCurrent(lease) { errorMessage = language.text(error.localizedDescription) }
+                if session.accountOperationIsCurrent(lease) { errorMessage = language.text(AuthFailureCopy.key(for: error)) }
             }
         }
     }
@@ -179,16 +179,6 @@ private struct SyncIssueRow: View {
                 .font(APEXFont.body(13))
                 .foregroundStyle(APEXColor.secondaryInk)
 
-            DisclosureGroup(language.text("Technical reason")) {
-                Text(failure.reason == SyncFailurePolicy.relatedEdit ? language.text(failure.reason) : failure.reason)
-                    .font(APEXFont.mono(11))
-                    .textSelection(.enabled)
-                    .padding(.top, 4)
-            }
-            .font(APEXFont.body(12, weight: .bold))
-            .accessibilityIdentifier(
-                "sync-technical-reason-\(failure.id.uuidString.lowercased())"
-            )
         }
         .padding(.vertical, 5)
         .accessibilityElement(children: .contain)

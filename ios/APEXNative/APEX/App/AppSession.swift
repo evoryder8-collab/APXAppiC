@@ -1632,7 +1632,7 @@ final class AppSession {
             return
         } catch {
             guard accountOperationIsCurrent(operation) else { return }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -3784,7 +3784,7 @@ final class AppSession {
                 throw CancellationError()
             } catch {
                 try requireCurrentAccountOperation(operation)
-                HealthKitManager.shared.message = error.localizedDescription
+                HealthKitManager.shared.message = AuthFailureCopy.key(for: error)
             }
         }
         try await mirrorHydrationAggregate(ownerID: ownerID, on: date, operation: operation)
@@ -4365,7 +4365,7 @@ final class AppSession {
                         throw CancellationError()
                     } catch {
                         try requireCurrentAccountOperation(operation)
-                        HealthKitManager.shared.message = error.localizedDescription
+                        HealthKitManager.shared.message = AuthFailureCopy.key(for: error)
                     }
                 }
             }
@@ -6167,7 +6167,7 @@ final class AppSession {
                 pendingSyncCount = pendingCount ?? pendingSyncCount + 1
             } catch {
                 try requireCurrentAccountOperation(operation)
-                alertMessage = error.localizedDescription
+                alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -8599,7 +8599,7 @@ final class AppSession {
             return
         } catch {
             guard accountOperationIsCurrent(operation) else { return }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -8665,7 +8665,7 @@ final class AppSession {
             return false
         } catch {
             guard accountOperationIsCurrent(operation) else { return false }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
             return false
         }
     }
@@ -8699,7 +8699,7 @@ final class AppSession {
             return
         } catch {
             guard accountOperationIsCurrent(operation) else { return }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -9085,7 +9085,7 @@ final class AppSession {
                           verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 }
                 if surfacePermanentFailure {
-                    alertMessage = "APEX could not preserve that change offline. \(error.localizedDescription)"
+                    alertMessage = AuthFailureCopy.key(for: error)
                 }
                 return
             }
@@ -9137,7 +9137,7 @@ final class AppSession {
                           verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 }
                 if surfacePermanentFailure {
-                    alertMessage = "APEX could not preserve that change offline. \(error.localizedDescription)"
+                    alertMessage = AuthFailureCopy.key(for: error)
                 }
                 return
             }
