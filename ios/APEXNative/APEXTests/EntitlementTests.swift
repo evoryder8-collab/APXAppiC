@@ -690,7 +690,7 @@ final class EntitlementTests: XCTestCase {
         let dashboardGuard = try XCTUnwrap(
             dashboard.range(of: "accountAccessAllowsPrivateWork(for: ownerID)", range: dashboardAccess.upperBound..<dashboard.endIndex)
         )
-        let dashboardLoad = try XCTUnwrap(dashboard.range(of: "service.loadDashboard()"))
+        let dashboardLoad = try XCTUnwrap(dashboard.range(of: "service.loadDashboard("))
         XCTAssertLessThan(dashboardGuard.lowerBound, dashboardLoad.lowerBound)
 
         let refreshStart = try XCTUnwrap(source.range(of: "private func refresh(includeAccess:"))

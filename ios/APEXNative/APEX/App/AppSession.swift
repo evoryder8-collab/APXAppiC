@@ -1817,7 +1817,7 @@ final class AppSession {
         let supplementRefreshRevision = watchSupplementJournal(ownerID: ownerID).revision
         let pendingAtStart = await offlineStore.beginRead(readID, for: ownerID)
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
-        var next = try await service.loadDashboard()
+        var next = try await service.loadDashboard(heldRuns: data.orbitRuns)
         var keptCachedDashboard = false
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
         let currentUserID = await service.currentUserID()

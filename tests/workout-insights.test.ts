@@ -192,7 +192,7 @@ test('web and native surfaces provide range controls and rounded PNG export', ()
 
 test('multi-year native insights load complete paginated workout facts', () => {
   const service = readFileSync(new URL('../ios/APEXNative/APEX/Core/Networking/SupabaseService.swift', import.meta.url), 'utf8')
-  const dashboard = service.slice(service.indexOf('func loadDashboard()'), service.indexOf('func startRealtime'))
+  const dashboard = service.slice(service.indexOf('func loadDashboard('), service.indexOf('func startRealtime'))
 
   assert.match(dashboard, /async let workoutSessions = loadAllWorkoutSessions/)
   assert.match(dashboard, /async let workoutLogs = loadAllWorkoutLogs/)

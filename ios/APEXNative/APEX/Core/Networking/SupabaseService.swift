@@ -491,7 +491,8 @@ actor SupabaseService {
         return envelope
     }
 
-    func loadDashboard() async throws -> DashboardData {
+    /// `heldRuns` are the runs this phone already has, with their tracks.
+    func loadDashboard(heldRuns: [OrbitRunRecord] = []) async throws -> DashboardData {
         guard let client else { throw APEXServiceError.configurationMissing }
         let user = try await client.auth.session.user
         let ownerID = user.id
@@ -554,7 +555,7 @@ actor SupabaseService {
         }
         async let progressPhotos: [ProgressPhoto] = client.from("progress_photos").select().order("local_date", ascending: false).limit(ProgressPhotoEngine.pageSize).execute().value
         async let orbitRoutes: [OrbitRouteRecord] = client.from("orbit_routes").select().order("updated_at", ascending: false).limit(120).execute().value
-        async let orbitRuns: [OrbitRunRecord] = loadOwnedRows(client: client, table: "orbit_runs", ownerID: ownerID, orderBy: "local_date", ascending: false)
+        async let orbitRuns = loadOrbitRuns(client: client, ownerID: ownerID, held: heldRuns)
         async let orbitShoes: [OrbitShoe] = client.from("orbit_shoes").select().order("updated_at", ascending: false).limit(80).execute().value
         async let orbitSegments: [OrbitSegment] = client.from("orbit_segments").select().order("updated_at", ascending: false).limit(240).execute().value
         async let orbitPosters: [OrbitPoster] = client.from("orbit_posters").select().order("created_at", ascending: false).limit(180).execute().value
@@ -630,15 +631,53 @@ actor SupabaseService {
         )
     }
 
+    /// A run without its track. Every edit moves `updated_at`; a removed route, marathon day or shoe only
+    /// clears its link.
+    private struct OrbitRunState: Decodable, Identifiable, Sendable {
+        static let columns = "id,updated_at,route_id,campaign_session_id,shoe_id"
+        let id: UUID
+        let updated_at: String
+        let route_id: UUID?
+        let campaign_session_id: UUID?
+        let shoe_id: UUID?
+
+        func isHeld(as run: OrbitRunRecord) -> Bool {
+            !run.samples.isEmpty && route_id == run.routeID && campaign_session_id == run.campaignSessionID
+                && shoe_id == run.shoeID
+                && (updated_at == run.updatedAt || ExternalWorkoutImport.parseTimestamp(updated_at)
+                    .map { $0 == ExternalWorkoutImport.parseTimestamp(run.updatedAt) } == true)
+        }
+    }
+
+    /// A track is several thousand points and never changes, so only runs that are new or changed are downloaded.
+    private func loadOrbitRuns(client: SupabaseClient, ownerID: UUID, held: [OrbitRunRecord]) async throws -> [OrbitRunRecord] {
+        let states: [OrbitRunState] = try await loadOwnedRows(client: client, table: "orbit_runs", ownerID: ownerID,
+            orderBy: "local_date", ascending: false, columns: OrbitRunState.columns)
+        let mine = Dictionary(held.filter { $0.userID == ownerID }.map { ($0.id, $0) }) { first, _ in first }
+        var runs: [UUID: OrbitRunRecord] = [:]
+        for state in states {
+            if let run = mine[state.id], state.isHeld(as: run) { runs[state.id] = run }
+        }
+        let missing = states.map(\.id).filter { runs[$0] == nil }
+        for start in stride(from: 0, to: missing.count, by: 20) {
+            let rows: [OrbitRunRecord] = try await client.from("orbit_runs").select().eq("user_id", value: ownerID)
+                .in("id", values: missing[start..<min(start + 20, missing.count)].map(\.uuidString))
+                .execute().value
+            for run in rows { runs[run.id] = run }
+        }
+        return states.compactMap { runs[$0.id] }
+    }
+
     private func loadOwnedRows<Row: Decodable & Sendable & Identifiable>(
         client: SupabaseClient,
         table: String,
         ownerID: UUID,
         orderBy: String? = nil,
-        ascending: Bool = true
+        ascending: Bool = true,
+        columns: String = "*"
     ) async throws -> [Row] {
         try await Self.collectPaginatedRows { range in
-            let query = client.from(table).select().eq("user_id", value: ownerID)
+            let query = client.from(table).select(columns).eq("user_id", value: ownerID)
             if let orderBy { _ = query.order(orderBy, ascending: ascending) }
             return try await query.order("id")
                 .range(from: range.lowerBound, to: range.upperBound)

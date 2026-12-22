@@ -2450,4 +2450,58 @@ final class SignedInStartTests: XCTestCase {
         try await removal.value
         await app.signOut()
     }
+
+    // MARK: Tracks
+
+    func testARefreshDownloadsATrackOnlyForARunThatIsNewOrChanged() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        var account = APEXDebugFixture.dashboard(userID: phone.owner)
+        let base = account.orbitRuns[0], track: [[String: Any]] = (0..<3).map { ["lat": 47.3, "lng": 8.5 + Double($0) / 1_000] }
+        func run(_ day: Int, route: UUID? = nil, track: [[String: Any]]) throws -> OrbitRunRecord {
+            try copy(base, ["id": UUID().uuidString, "client_idempotency_key": "run-\(day)", "local_date": "2026-12-0\(day)",
+                            "updated_at": "2026-12-0\(day)T10:00:00+00:00", "samples": track, "route_id": route?.uuidString ?? NSNull()])
+        }
+        account.orbitRuns = [try run(4, route: UUID(), track: track), try run(3, track: track), try run(2, track: track), try run(1, track: track)]
+        let (app, _) = try openApp(phone, showing: APEXDebugFixture.dashboard(userID: phone.owner))
+        func refresh() async throws -> [String] {
+            phone.server.forgetRequests()
+            try await app.refreshDashboard(expectedUserID: phone.owner, refreshAccess: false)
+            return phone.server.seen.filter { $0.hasPrefix("GET /rest/v1/orbit_runs") && ($0.contains("select=*") || $0.contains("samples")) }
+        }
+        try phone.serverAnswers(account)
+        var downloads = try await refresh()
+        XCTAssertFalse(downloads.isEmpty)
+        XCTAssertEqual(app.data.orbitRuns, account.orbitRuns, "Newest first, every track whole.")
+
+        downloads = try await refresh()
+        XCTAssertEqual(downloads, [], "Nothing changed, nothing downloaded again.")
+        XCTAssertEqual(app.data.orbitRuns, account.orbitRuns)
+
+        // One run got a check-in elsewhere, one lost its route, one is new, one is gone.
+        let untouched = account.orbitRuns[1], gone = account.orbitRuns[3]
+        account.orbitRuns[0] = try copy(account.orbitRuns[0], ["route_id": NSNull()])
+        account.orbitRuns[2] = try copy(account.orbitRuns[2], ["check_in": ["note": "Good"], "updated_at": "2026-12-05T10:00:00+00:00"])
+        account.orbitRuns.removeLast()
+        account.orbitRuns.insert(try run(5, track: track), at: 0)
+        try phone.serverAnswers(account)
+        downloads = try await refresh()
+        XCTAssertEqual(app.data.orbitRuns, account.orbitRuns)
+        for run in account.orbitRuns where run.id != untouched.id {
+            XCTAssertTrue(downloads.contains { $0.lowercased().contains(run.id.uuidString.lowercased()) }, run.localDate)
+        }
+        for run in [untouched, gone] {
+            XCTAssertFalse(downloads.contains { $0.lowercased().contains(run.id.uuidString.lowercased()) }, run.localDate)
+        }
+
+        // A phone whose saved copy has no track for a run gets it, though the run did not change.
+        app.data.orbitRuns[1] = try copy(app.data.orbitRuns[1], ["samples": []])
+        _ = try await refresh()
+        XCTAssertEqual(app.data.orbitRuns, account.orbitRuns)
+
+        // Tracks that cannot be fetched leave the saved ones on screen.
+        try phone.serverAnswers(account) { path, _ in path.hasSuffix("/orbit_runs") ? .json(503, #"{"message":"busy"}"#) : nil }
+        do { _ = try await refresh(); XCTFail("A refresh without its runs is not a refresh.") } catch {}
+        XCTAssertEqual(app.data.orbitRuns, account.orbitRuns)
+        await app.signOut()
+    }
 }
