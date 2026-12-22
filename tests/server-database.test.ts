@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { after, before, describe, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
 import { scopedUuid } from '../src/lib/ids.ts'
 import { generateTrainingPlan } from '../src/lib/trainingInduction.ts'
@@ -88,6 +89,13 @@ describe('server database', { skip: !postgresAvailable }, () => {
       order by 1`)
     assert.equal(missing, '')
   })
+
+  // The other *-db-integration.sql files bring their own smaller database or need an account that exists.
+  for (const script of ['coach-access-revocation', 'coach-avatar-coverage', 'meal-edit-snapshot', 'train-together']) {
+    test(`tests/${script}-db-integration.sql passes`, () => {
+      db.apply([fileURLToPath(new URL(`./${script}-db-integration.sql`, import.meta.url))])
+    })
+  }
 
   describe('limits on edge functions', () => {
     const reserve = (person: string, feature: string, perMinute: number | null, perDay: number, everyone: number | null) =>

@@ -30,10 +30,6 @@ begin
   select jsonb_agg(item->'id') into ids from jsonb_array_elements(snapshot->'entries') as e(item);
   edit := header || jsonb_build_object('replace_meal_id',meal_id, 'client_idempotency_key','edit');
   begin
-    perform public.log_structured_meal(edit,jsonb_build_array(pg_temp.portion('first',110)));
-    raise exception 'unguarded legacy replacement accepted';
-  exception when sqlstate 'PT409' then null; end;
-  begin
     perform public.log_structured_meal(edit || jsonb_build_object('expected_meal_version','original','expected_entry_ids',jsonb_build_array(ids->0)),jsonb_build_array(pg_temp.portion('first',110)));
     raise exception 'partially hydrated replacement accepted';
   exception when sqlstate 'PT409' then null; end;
@@ -74,10 +70,19 @@ begin
   edit := header || jsonb_build_object('replace_meal_id',meal_id,'client_idempotency_key','old-device-edit');
   perform public.log_structured_meal(edit, original_entries);
   if (select total_kcal from public.logged_meals where id = meal_id) <> 220 then raise exception 'complete legacy edit failed'; end if;
+  -- Builds before 404 send no version and retry a refused edit forever, so 20261112091500 stores every edit they make.
+  perform public.log_structured_meal(edit || '{"client_idempotency_key":"later-old-device"}',
+    jsonb_build_array(pg_temp.portion('a',130)||jsonb_build_object('id',ids->0)));
+  if (select total_kcal from public.logged_meals where id = meal_id) <> 130
+     or jsonb_array_length(public.get_meal_edit_snapshot(meal_id)->'entries') <> 1 then raise exception 'second legacy edit not stored'; end if;
+  -- Without a version the meal of another account stays out of reach all the same.
+  perform set_config('request.jwt.claims','{"sub":"db66ea8d-5af3-449d-a392-3078fb222a02","role":"authenticated"}',true);
   begin
-    perform public.log_structured_meal(edit || '{"client_idempotency_key":"late-old-device"}', original_entries);
-    raise exception 'stale legacy edit accepted';
-  exception when sqlstate 'PT409' then null; end;
+    perform public.log_structured_meal(edit || '{"client_idempotency_key":"other-account"}',jsonb_build_array(pg_temp.portion('other account',25)));
+  exception when unique_violation then null; end;
+  perform set_config('request.jwt.claims','{"sub":"db66ea8d-5af3-449d-a392-3078fb222a01","role":"authenticated"}',true);
+  if public.get_meal_edit_snapshot(meal_id)->>'version' <> 'later-old-device'
+     or (select total_kcal from public.logged_meals where id = meal_id) <> 130 then raise exception 'legacy edit crossed account boundary'; end if;
 end;
 $legacy$;
 rollback;
