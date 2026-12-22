@@ -1202,6 +1202,9 @@ final class APEXSmokeUITests: XCTestCase {
         tapClearOfDock(run)
         let poster = app.buttons["Create route poster"]
         XCTAssertTrue(poster.waitForExistence(timeout: 4))
+        sleep(3)
+        // The run has a pause in the middle: two lines, and nothing between them.
+        capture("orbit-debrief-map-with-a-pause")
         scrollPastMap(to: poster, in: app)
         tapClearOfDock(poster)
         let heartRate = app.switches["Include recorded heart rate"]

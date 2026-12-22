@@ -58,9 +58,11 @@ export function classifySplits(splits: RunSplit[]): 'negative' | 'even' | 'posit
   return 'even'
 }
 
+const NO_PAUSES: PauseInterval[] = []
+
 /* An old run keeps the numbers it was saved with, so its pauses stay in every later reading too. */
-function excludedPauses(run: OrbitRun): PauseInterval[] {
-  return run.metrics.pauses_excluded ? run.pauses : []
+export function excludedPauses(run: OrbitRun): PauseInterval[] {
+  return run.metrics.pauses_excluded ? run.pauses : NO_PAUSES
 }
 
 export function cardiacDriftPct(samples: TrackSample[], pauses: PauseInterval[] = []): number | null {

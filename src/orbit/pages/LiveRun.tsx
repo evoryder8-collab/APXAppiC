@@ -303,7 +303,7 @@ export function LiveRun() {
       <div className="space-y-4">
         <div className="overflow-hidden rounded-[32px] bg-[#050b16] p-3 text-white shadow-[0_30px_84px_-34px_rgba(37,99,235,.8)] sm:p-4">
           <div className="relative">
-            <Suspense fallback={<div className="h-[55dvh] min-h-[430px] animate-pulse rounded-[28px] bg-slate-900" />}><OrbitMap planned={plannedPoints} completed={active.samples} current={current} history={orbit.state.routes.filter((item) => item.id !== route?.id).map((item) => item.points)} followCurrent className="h-[55dvh] min-h-[430px] max-h-[680px]" /></Suspense>
+            <Suspense fallback={<div className="h-[55dvh] min-h-[430px] animate-pulse rounded-[28px] bg-slate-900" />}><OrbitMap planned={plannedPoints} completed={active.samples} pauses={active.pauses} current={current} history={orbit.state.routes.filter((item) => item.id !== route?.id).map((item) => item.points)} followCurrent className="h-[55dvh] min-h-[430px] max-h-[680px]" /></Suspense>
             <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-[490] rounded-[24px] border border-white/12 bg-[#050b16]/94 p-4 shadow-[0_18px_40px_rgba(2,6,23,.48)]">
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div><p className="font-mono text-xl font-bold text-white">{formatDuration(elapsed)}</p><p className="mt-1 text-[9px] font-bold tracking-wide text-slate-500">{t('TIME')}</p></div>

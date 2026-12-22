@@ -1,5 +1,6 @@
-import { simplifyTrack, trimRoutePrivacy } from './geo.ts'
-import type { OrbitRun, PosterStyle, TrackSample } from './types.ts'
+import { excludedPauses } from './analysis.ts'
+import { crossesPause, simplifyTrack, trackLegs, trimRoutePrivacy } from './geo.ts'
+import type { OrbitRun, PauseInterval, PosterStyle, TrackSample } from './types.ts'
 
 export interface PosterMetadata {
   run_id: string
@@ -14,6 +15,7 @@ export interface PosterMetadata {
   persona_name: string
   privacy_trim_m: number
   visible_points: TrackSample[]
+  pauses: PauseInterval[]
 }
 
 export function posterMetadata(
@@ -23,6 +25,7 @@ export function posterMetadata(
   privacyTrimM: number,
   includeHeartRate: boolean,
 ): PosterMetadata {
+  const pauses = excludedPauses(run)
   return {
     run_id: run.id,
     style,
@@ -35,7 +38,9 @@ export function posterMetadata(
     date: run.local_date,
     persona_name: personaName,
     privacy_trim_m: privacyTrimM,
-    visible_points: simplifyTrack(trimRoutePrivacy(run.samples, privacyTrimM), 10),
+    visible_points: trackLegs(trimRoutePrivacy(run.samples, privacyTrimM), pauses)
+      .filter((leg) => leg.length > 1).flatMap((leg) => simplifyTrack(leg, 10)),
+    pauses,
   }
 }
 
@@ -54,8 +59,8 @@ function routeCoordinates(points: TrackSample[], width: number, height: number, 
   })
 }
 
-function pathFor(points: TrackSample[], width: number, height: number, padding: number): string {
-  return routeCoordinates(points, width, height, padding).map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
+function pathFor(points: TrackSample[], pauses: PauseInterval[], width: number, height: number, padding: number): string {
+  return routeCoordinates(points, width, height, padding).map((point, index) => `${index === 0 || crossesPause(pauses, points[index - 1], points[index]) ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
 }
 
 function elevationCoordinates(points: TrackSample[], width: number, height: number, padding: number): Array<{ x: number; y: number }> {
@@ -87,7 +92,7 @@ export function posterSvg(metadata: PosterMetadata, note = '', t = (text: string
   const caps = (text: string): string => escapeSvgText(t(text).toUpperCase())
   const width = 1080
   const height = 1350
-  const routePath = pathFor(metadata.visible_points, 880, 640, 55)
+  const routePath = pathFor(metadata.visible_points, metadata.pauses, 880, 640, 55)
   const displayPath = metadata.style === 'elevation' ? elevationPath(metadata.visible_points, 880, 640, 55) || routePath : routePath
   const routeMarkers = metadata.style === 'elevation'
     ? elevationCoordinates(metadata.visible_points, 880, 640, 55)

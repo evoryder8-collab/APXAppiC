@@ -9,7 +9,7 @@ import { useStore } from '../../store/AppStore.tsx'
 import { useFoodStore } from '../../store/FoodStore.tsx'
 import { calculatePortion, isFoodNutritionComplete, type FoodRecord } from '../../lib/food.ts'
 import { adaptAfterRun } from '../domain/campaign.ts'
-import { analyzeRun, buildRouteDna, missionLabel } from '../domain/analysis.ts'
+import { analyzeRun, buildRouteDna, excludedPauses, missionLabel } from '../domain/analysis.ts'
 import { avatarContributionForRun, nutritionAdjustmentForRun, trainingAdjustmentForRun } from '../domain/integrations.ts'
 import { orbitUuid } from '../domain/ids.ts'
 import { posterMetadata, posterSvg } from '../domain/poster.ts'
@@ -173,7 +173,7 @@ export function RunDebrief() {
         <div className="relative overflow-hidden rounded-[30px] border border-sky-100/20 bg-[#050b16] p-4 text-white shadow-2xl sm:p-5">
           <div className="orbit-stars pointer-events-none absolute inset-0 opacity-45" aria-hidden />
           <div className="relative">
-            {run.samples.length > 1 ? <Suspense fallback={<div className="h-72 animate-pulse rounded-[22px] bg-slate-900" />}><OrbitMap planned={route?.points ?? []} completed={run.samples} /></Suspense> : <div className="grid h-44 place-items-center rounded-[22px] bg-white/5 text-sm text-slate-400">{t('No usable GPS track was recorded.')}</div>}
+            {run.samples.length > 1 ? <Suspense fallback={<div className="h-72 animate-pulse rounded-[22px] bg-slate-900" />}><OrbitMap planned={route?.points ?? []} completed={run.samples} pauses={excludedPauses(run)} /></Suspense> : <div className="grid h-44 place-items-center rounded-[22px] bg-white/5 text-sm text-slate-400">{t('No usable GPS track was recorded.')}</div>}
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div><p className="text-[10px] text-slate-500">{t('DISTANCE')}</p><p className="font-mono text-xl font-bold">{formatDistance(run.metrics.distance_m)}</p></div>
               <div><p className="text-[10px] text-slate-500">{t('ELAPSED')}</p><p className="font-mono text-xl font-bold">{formatDuration(run.metrics.elapsed_s)}</p></div>

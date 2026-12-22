@@ -423,6 +423,49 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
+  it('the map of a run draws no line across a pause', async () => {
+    // 1.8 km to the east, a pause in which the person moves on by 3 km, then 1.8 km more.
+    const start = Date.parse('2026-12-12T09:00:00Z')
+    const samples = Array.from({ length: 122 }, (_, index) => ({
+      lat: 47, lng: 8 + (index * 30 + (index > 60 ? 3_000 : 0)) / 75_834, elevation_m: null, accuracy_m: 5,
+      recorded_at: start + index * 10_000 + (index > 60 ? 600_000 : 0), heart_rate_bpm: null, cadence_spm: null,
+    }))
+    const pauses = [{ started_at: start + 601_000, ended_at: start + 1_209_000 }]
+    const paused = {
+      id: '00000000-0000-4000-8000-0000000000e1', user_id: FIRST, client_idempotency_key: 'paused', local_date: '2026-12-12',
+      started_at: '2026-12-12T09:00:00Z', ended_at: '2026-12-12T09:31:00Z', mission: 'easy', route_id: null, campaign_session_id: null,
+      shoe_id: null, samples, pauses, manual_laps_m: [], metrics: calculateRunMetrics(samples, pauses),
+      check_in: { perceived_effort: null, legs: null, discomfort: null, note: '' }, status: 'completed', created_at: NOW, updated_at: NOW,
+    }
+    // A run saved before pauses were left out counts the stretch in its distance, and shows it.
+    const old = { ...paused, id: '00000000-0000-4000-8000-0000000000e2', client_idempotency_key: 'old', metrics: { ...paused.metrics, pauses_excluded: undefined } }
+    const account = newAccount(FIRST)
+    account.rows.orbit_runs = [paused, old]
+    const page = await open(new Backend({ [first]: account }), { email: first, hash: `/orbit/debrief/${paused.id}` })
+    /** The widths of the pieces of the line, from left to right. */
+    const pieces = () => page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('.leaflet-orbitProgress-pane canvas')
+      if (!canvas?.width) return []
+      const { data, width, height } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+      const drawn = Array.from({ length: width }, (_, x) => Array.from({ length: height }, (_, y) => data[(y * width + x) * 4 + 3]).some(ink => ink > 0))
+      return drawn.map(ink => ink ? '#' : ' ').join('').split(/ +/).filter(Boolean).map(piece => piece.length)
+    })
+    for (const [run, count] of [[paused, 2], [old, 1]] as const) {
+      await go(page, `/orbit/debrief/${run.id}`)
+      let seen: number[] = []
+      // The map flies to the run first.
+      for (let tries = 0; tries < 80; tries++) {
+        await page.waitForTimeout(100)
+        seen = await pieces()
+        if (seen.length === count && Math.min(...seen) > 40) break
+      }
+      assert.equal(seen.length, count, `${seen}`)
+      assert.ok(Math.min(...seen) > 40, `${seen}`)
+    }
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('an invitation from a person without a name does not call them APEX', async () => {
     const backend = new Backend({})
     const invitation = (host_name: string, exercises: object[]) => ({
