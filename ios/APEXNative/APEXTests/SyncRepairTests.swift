@@ -2216,4 +2216,25 @@ final class SignedInStartTests: XCTestCase {
         start.cancel()
         await app.signOut()
     }
+
+    // MARK: A phone restarted without signal
+
+    func testAConfirmedPlanOpensForSeventyTwoHoursAfterAPhoneRestartWithoutSignal() async throws {
+        for (name, hours, expiry, opens) in [
+            ("one hour after the last confirmation", 1.0, "2099-12-31T23:59:59Z", true),
+            ("71 hours after it", 71, "2099-12-31T23:59:59Z", true),
+            ("73 hours after it", 73, "2099-12-31T23:59:59Z", false),
+            ("with the clock set back", -2, "2099-12-31T23:59:59Z", false),
+            ("a plan that ran out", 1, "2020-01-01T00:00:00Z", false),
+        ] {
+            let phone = try await StubPhone(signInAge: 60, expiresAt: expiry,
+                                            confirmed: Date().addingTimeInterval(-hours * 3_600), boot: "earlier-start")
+            let app = phone.app()
+            await app.bootstrap()
+            XCTAssertEqual(EntitlementStore.shared.isUnlocked, opens, name)
+            XCTAssertEqual(app.data.workoutSessions.isEmpty, !opens, name)
+            XCTAssertNotEqual(app.route, .induction, name)
+            await app.signOut()
+        }
+    }
 }
