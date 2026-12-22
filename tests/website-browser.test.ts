@@ -303,7 +303,9 @@ describe('the website for a stranger', () => {
     const long = 'Maximiliana-Alexandrina-Konstantinopolsk'
     assert.equal(long.length, 40)
 
-    const other = await open(backend, { email: second, hash: '/settings' })
+    const other = await open(backend, { email: second })
+    await other.getByRole('heading', { name: 'Good morning, Athlete.' }).waitFor()
+    await go(other, '/settings')
     await typeOver(other.getByLabel('Name', { exact: true }), '  May Rose ')
     await other.getByLabel('Name', { exact: true }).press('Enter')
     await waitFor(() => stored(SECOND) === 'May Rose')
@@ -489,6 +491,7 @@ describe('the website for a stranger', () => {
       }).map(field => field.outerHTML))
       assert.deepEqual(nameless, [], uiMode)
       for (const name of ['Birthdate', 'Default training time']) assert.equal(await page.getByLabel(name).count(), 1, name)
+      for (const name of ['Weight', 'Height']) await page.getByRole('group', { name }).getByRole('button', { name: 'increase' }).waitFor()
       await page.context().close()
     }
     const romanian = await open(new Backend({ [first]: newAccount(FIRST) }), { email: first, hash: '/settings', language: 'ro' })

@@ -284,7 +284,7 @@ export function DaySheet({ open, onClose, dateIso, slug, accent, initialLite = f
             Water · one record with Nutrition
           </p>
           <div className="mt-1">
-            <Stepper accent={ACCENTS.ice} value={water} step={0.25} unit="L" onChange={setWater} />
+            <Stepper accent={ACCENTS.ice} label="Water" value={water} step={0.25} unit="L" onChange={setWater} />
           </div>
         </div>
         <button

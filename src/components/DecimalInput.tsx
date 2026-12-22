@@ -2,11 +2,13 @@ import { useState, type ComponentPropsWithoutRef } from 'react'
 import { parseDecimalInput } from '../lib/food'
 
 /** Keeps the text as typed (1.5, 1,5, 0.) and reports the amount it means. */
-export function DecimalInput({ value, onValue, integer = false, ...input }: {
+export function DecimalInput({ value, onValue, integer = false, min = 0, max = Infinity, ...input }: {
   value: number
   onValue: (value: number) => void
   integer?: boolean
-} & Omit<ComponentPropsWithoutRef<'input'>, 'value' | 'onChange' | 'onFocus' | 'onBlur' | 'type' | 'inputMode' | 'placeholder'>) {
+  min?: number
+  max?: number
+} & Omit<ComponentPropsWithoutRef<'input'>, 'value' | 'onChange' | 'onFocus' | 'onBlur' | 'type' | 'min' | 'max' | 'inputMode' | 'placeholder'>) {
   const [text, setText] = useState<string | null>(null)
   return (
     <input
@@ -22,7 +24,7 @@ export function DecimalInput({ value, onValue, integer = false, ...input }: {
         const amount = next === '' || (!integer && /^[.,]$/.test(next)) ? 0 : parseDecimalInput(next)
         if (amount == null || amount < 0 || (integer && !/^\d*$/.test(next))) return
         setText(next)
-        onValue(amount)
+        onValue(Math.min(max, Math.max(min, amount)))
       }}
     />
   )

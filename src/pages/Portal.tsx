@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { format } from 'date-fns'
 import { PortalCard } from '../components/PortalCard'
-import { PersonName } from '../components/PersonName'
+import { isDefaultName, PersonName } from '../components/PersonName'
 import { FitnessPlanDisclosure } from '../components/FitnessPlanDisclosure'
 import { ACCENTS } from '../lib/theme'
 import { DumbbellIcon, LeafIcon, OrbitIcon } from '../components/Icons'
@@ -37,7 +37,8 @@ export function Portal() {
   const persona = personaBySlug(profile?.persona ?? 'constantine')
   const portrait = useAccountPortrait(profile)
   const bespoke = profile && bespokeProtocolFor(profile)
-  const firstName = profile?.display_name?.split(' ')[0] || (bespoke ? persona.firstName : 'Athlete')
+  const name = profile?.display_name
+  const firstName = name && !isDefaultName(name) ? name.split(' ')[0] : bespoke ? persona.firstName : 'Athlete'
   const coachPolicy = clientPolicyForAccount(appAccess, coachContext)
   const showCoachPlan = coachContext.capabilities.sponsored_client && hasActiveCoaching(coachContext.sponsorship)
 

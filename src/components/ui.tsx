@@ -189,6 +189,7 @@ export function Stepper({
   max = 99999,
   unit,
   accent,
+  label,
   big = false,
 }: {
   value: number
@@ -198,6 +199,7 @@ export function Stepper({
   max?: number
   unit?: string
   accent: Accent
+  label: string
   big?: boolean
 }) {
   const dec = (): void => onChange(Math.max(min, Math.round((value - step) * 100) / 100))
@@ -205,7 +207,7 @@ export function Stepper({
   const btn =
     'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-mono text-lg font-bold text-white active:scale-95 transition-transform'
   return (
-    <div className="flex items-center gap-3">
+    <div role="group" aria-label={label} className="flex items-center gap-3">
       <button type="button" className={btn} style={{ background: accent.gradient }} onClick={dec} aria-label="decrease">
         -
       </button>

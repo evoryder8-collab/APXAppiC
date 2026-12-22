@@ -456,7 +456,7 @@ export function CustomWorkoutBuilder({
                     ] as const).map(([label, key, value, min, max]) => (
                       <label key={key} className="min-w-0">
                         <span className="mb-1 block truncate text-[8px] font-black tracking-wide text-ink-faint uppercase">{t(label)}</span>
-                        <DecimalInput integer value={value} onValue={(next) => updateExercise(selection.id, { [key]: clamp(next, min, max) })} className="w-full rounded-xl border border-slate-100 bg-slate-50 px-2 py-2 text-center font-mono text-xs font-black text-ink outline-none focus:border-violet-300" />
+                        <DecimalInput integer min={min} max={max} value={value} onValue={(next) => updateExercise(selection.id, { [key]: next })} className="w-full rounded-xl border border-slate-100 bg-slate-50 px-2 py-2 text-center font-mono text-xs font-black text-ink outline-none focus:border-violet-300" />
                       </label>
                     ))}
                   </div>

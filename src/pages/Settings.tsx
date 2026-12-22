@@ -710,7 +710,7 @@ export function Settings() {
           <div className="mt-3 divide-y divide-ink/8">
             <div className={row}>
               <span className={label}>Weight</span>
-              <Stepper accent={violet} value={profile.weight_kg} step={0.5} unit="kg" onChange={(v) => setProfile({ weight_kg: v })} />
+              <Stepper accent={violet} label="Weight" value={profile.weight_kg} step={0.5} unit="kg" onChange={(v) => setProfile({ weight_kg: v })} />
             </div>
             <div className={`${row} items-start`}>
               <div className="max-w-[52%]">
@@ -733,6 +733,7 @@ export function Settings() {
                 <div className="flex flex-col items-end gap-1.5">
                   <Stepper
                     accent={violet}
+                    label="Body fat"
                     value={profile.body_fat_pct}
                     step={0.5}
                     min={2}
@@ -836,7 +837,7 @@ export function Settings() {
             </div>
             <div className={row}>
               <span className={label}>Height</span>
-              <Stepper accent={violet} value={profile.height_cm} step={1} unit="cm" onChange={(v) => setProfile({ height_cm: v })} />
+              <Stepper accent={violet} label="Height" value={profile.height_cm} step={1} unit="cm" onChange={(v) => setProfile({ height_cm: v })} />
             </div>
             <label className={row}>
               <span className={label}>Birthdate</span>
@@ -900,7 +901,7 @@ export function Settings() {
                 <p className={label}>Overload Guardian sensitivity</p>
                 <p className={sub}>Warn when a jump exceeds this multiple of your typical increment</p>
               </div>
-              <Stepper accent={violet} value={settings.guardian_factor} step={0.1} min={1} max={3} onChange={(v) => setSettings({ guardian_factor: v })} />
+              <Stepper accent={violet} label="Overload Guardian sensitivity" value={settings.guardian_factor} step={0.1} min={1} max={3} onChange={(v) => setSettings({ guardian_factor: v })} />
             </div>
             <div className={row}>
               <div>

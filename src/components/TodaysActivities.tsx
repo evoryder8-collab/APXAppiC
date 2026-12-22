@@ -216,7 +216,7 @@ function ActivityEditor({
             <>
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-bold text-ink-soft">{t('How many?')}</p>
-                <Stepper value={block.quantity} onChange={(quantity) => onChange({ ...block, quantity })} min={1} max={12} accent={amber} />
+                <Stepper label={t('How many?')} value={block.quantity} onChange={(quantity) => onChange({ ...block, quantity })} min={1} max={12} accent={amber} />
               </div>
               {hasSessionLengthPicker ? (
                 <div>
@@ -248,6 +248,7 @@ function ActivityEditor({
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-bold text-ink-soft">{t('Time active')}</p>
               <Stepper
+                label={t('Time active')}
                 value={longDuration ? (block.durationMin ?? 60) / 60 : block.durationMin ?? 30}
                 onChange={(value) => onChange({ ...block, durationMin: Math.round(value * (longDuration ? 60 : 1)) })}
                 step={longDuration ? 0.5 : 5}
@@ -262,21 +263,21 @@ function ActivityEditor({
           {type.inputStyle === 'distance' && (
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-bold text-ink-soft">{t('Distance')}</p>
-              <Stepper value={block.distanceKm ?? 5} onChange={(distanceKm) => onChange({ ...block, distanceKm })} step={0.5} min={0.5} max={100} unit="km" accent={amber} />
+              <Stepper label={t('Distance')} value={block.distanceKm ?? 5} onChange={(distanceKm) => onChange({ ...block, distanceKm })} step={0.5} min={0.5} max={100} unit="km" accent={amber} />
             </div>
           )}
 
           {type.inputStyle === 'steps' && (
             <div>
               <p className="mb-2 text-xs leading-relaxed font-bold text-ink-soft">{t('Steps not already covered by the blocks above.')}</p>
-              <Stepper value={block.steps ?? 5000} onChange={(steps) => onChange({ ...block, steps })} step={1000} min={0} max={50000} unit="steps" accent={amber} />
+              <Stepper label={t('Steps not already covered by the blocks above.')} value={block.steps ?? 5000} onChange={(steps) => onChange({ ...block, steps })} step={1000} min={0} max={50000} unit="steps" accent={amber} />
             </div>
           )}
 
           {type.inputStyle === 'watch_kcal' && (
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-bold text-ink-soft">{t('Watch reading')}</p>
-              <Stepper value={block.watchKcal ?? 300} onChange={(watchKcal) => onChange({ ...block, watchKcal })} step={25} min={0} max={3000} unit="kcal" accent={amber} />
+              <Stepper label={t('Watch reading')} value={block.watchKcal ?? 300} onChange={(watchKcal) => onChange({ ...block, watchKcal })} step={25} min={0} max={3000} unit="kcal" accent={amber} />
             </div>
           )}
 

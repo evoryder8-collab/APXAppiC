@@ -345,7 +345,7 @@ test('guided player in local mode', async t => {
     const weight = page.getByLabel('Weight used in kilograms')
     const reps = page.getByRole('spinbutton', { name: 'Actual reps' })
     const leave = () => weight.evaluate(() => (document.activeElement as HTMLElement).blur())
-    for (const [field, typed, shown] of [[weight, '10', '10'], [weight, '22,5', '22.5'], [reps, '12', '12']] as const) {
+    for (const [field, typed, shown] of [[weight, '10', '10'], [weight, '22,5', '22.5'], [weight, '11.25', '11.25'], [reps, '12', '12']] as const) {
       for (const at of [0.1, 0.5, 0.75]) {
         await field.fill('0')
         await leave()

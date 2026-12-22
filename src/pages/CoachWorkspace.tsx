@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Link } from 'react-router-dom'
 import { EXERCISE_CATALOG, searchExerciseCatalog, type ExerciseCatalogItem } from '../data/exerciseCatalog'
 import { CoachScopePicker } from '../components/coach/CoachScopePicker'
+import { DecimalInput } from '../components/DecimalInput'
 import { PersonName } from '../components/PersonName'
 import { coachAPI } from '../lib/coachApi'
 import { coachText } from '../lib/coachCopy'
@@ -353,10 +354,10 @@ function SessionEditor({ language, session, index, onChange, onRemove, onExercis
     <article className="rounded-[1.5rem] border border-violet-100 bg-violet-50/45 p-4">
       <div className="flex items-center justify-between gap-3"><p className="font-mono text-[9px] font-black tracking-[0.14em] text-violet-700 uppercase">Session {index + 1}</p><button type="button" onClick={onRemove} className="text-[10px] font-black text-rose-600">{t('Remove')}</button></div>
       <div className="mt-3 grid gap-3 sm:grid-cols-[5rem_minmax(0,1fr)_8rem_6rem]">
-        <label><FieldLabel>Day</FieldLabel><input type="number" min={1} max={7} value={session.weekday} onChange={(event) => onChange({ weekday: Number(event.target.value) })} className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-bold" /></label>
+        <label><FieldLabel>Day</FieldLabel><DecimalInput integer min={1} max={7} value={session.weekday} onValue={(weekday) => onChange({ weekday })} className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-bold" /></label>
         <label><FieldLabel>{t('Session name')}</FieldLabel><input value={session.name} maxLength={80} onChange={(event) => onChange({ name: event.target.value })} className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-bold" /></label>
         <label><FieldLabel>Mode</FieldLabel><select value={session.session_mode} onChange={(event) => onChange({ session_mode: event.target.value as CoachSessionTemplate['session_mode'] })} className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-bold"><option value="guided">{t('Guided')}</option><option value="tracked">{t('Tracked')}</option></select></label>
-        <label><FieldLabel>{t('minutes')}</FieldLabel><input type="number" min={5} max={360} value={session.estimated_minutes} onChange={(event) => onChange({ estimated_minutes: Number(event.target.value) })} className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-bold" /></label>
+        <label><FieldLabel>{t('minutes')}</FieldLabel><DecimalInput integer min={5} max={360} value={session.estimated_minutes} onValue={(estimated_minutes) => onChange({ estimated_minutes })} className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-bold" /></label>
       </div>
       <label className="mt-3 block"><FieldLabel>{t('Warm-up note')}</FieldLabel><input value={session.warmup_note} maxLength={1000} onChange={(event) => onChange({ warmup_note: event.target.value })} className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-semibold" /></label>
       <div className="mt-3 space-y-2">
@@ -383,5 +384,5 @@ function SessionEditor({ language, session, index, onChange, onRemove, onExercis
 }
 
 function MiniNumber({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
-  return <label><span className="mb-1 block text-[8px] font-black text-ink-faint uppercase">{label}</span><input type="number" value={value} min={min} max={max} onChange={(event) => onChange(Number(event.target.value))} className="w-full rounded-lg border border-slate-100 bg-slate-50 px-2 py-2 font-mono text-xs font-black text-ink" /></label>
+  return <label><span className="mb-1 block text-[8px] font-black text-ink-faint uppercase">{label}</span><DecimalInput integer min={min} max={max} value={value} onValue={onChange} className="w-full rounded-lg border border-slate-100 bg-slate-50 px-2 py-2 font-mono text-xs font-black text-ink" /></label>
 }

@@ -1561,7 +1561,7 @@ function RestSetCapture({
   const [draft, setDraft] = useState(weight == null ? '' : String(weight))
   const [repDraft, setRepDraft] = useState(String(reps))
   const updateWeight = (next: number | null) => {
-    const safe = next == null || !Number.isFinite(next) ? null : Math.max(0, Math.round(next * 2) / 2)
+    const safe = next == null || !Number.isFinite(next) ? null : Math.max(0, Math.round(next * 100) / 100)
     setDraft(safe == null ? '' : String(safe))
     onWeightChange(safe)
   }
