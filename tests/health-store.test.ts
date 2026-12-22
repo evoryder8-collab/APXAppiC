@@ -8,6 +8,8 @@ describe('Health import through AppStore', () => {
   let browser: Browser
   let script: string
   before(async () => {
+    // All test files share one process, and a Vite dev server in another file leaves it in development mode.
+    process.env.NODE_ENV = 'production'
     const output = await build({
       configFile: false, envFile: false, logLevel: 'error',
       define: {
