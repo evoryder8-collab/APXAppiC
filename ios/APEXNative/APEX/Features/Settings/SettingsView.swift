@@ -319,7 +319,7 @@ struct SettingsView: View {
                     Divider(); simpleToggle("Show next action card", key: "simple_show_next_action", default: false)
                 }
                 settingGroup(title: "ADHD mode", subtitle: "Only nutrition, four quick actions and your editable workout stay visible. Everything else is hidden from Simple Mode.", tint: APEXColor.violet) {
-                    Toggle("", isOn: addonBinding("adhd_mode", default: false))
+                    Toggle(language.text("ADHD mode"), isOn: addonBinding("adhd_mode", default: false))
                         .labelsHidden().tint(APEXColor.teal)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
@@ -433,11 +433,15 @@ struct SettingsView: View {
                                     Image(systemName: block.enabled ? "checkmark.square.fill" : "square")
                                         .foregroundStyle(block.enabled ? APEXColor.amber : APEXColor.secondaryInk)
                                 }.buttonStyle(.plain)
+                                .accessibilityLabel(language.text(block.label))
+                                .accessibilityAddTraits(block.enabled ? .isSelected : [])
                                 Text(language.text(block.label)).font(APEXFont.body(13, weight: .bold))
                                 Spacer()
                                 Button { moveMealBlock(block.id, minutes: -15) } label: { Image(systemName: "minus") }.buttonStyle(.bordered)
+                                    .accessibilityLabel(language.stepLabel(block.label, up: false))
                                 Text(block.time).font(APEXFont.mono(12)).frame(width: 52)
                                 Button { moveMealBlock(block.id, minutes: 15) } label: { Image(systemName: "plus") }.buttonStyle(.bordered)
+                                    .accessibilityLabel(language.stepLabel(block.label, up: true))
                             }
                             .padding(11)
                             .background(.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
@@ -828,6 +832,7 @@ struct SettingsView: View {
                         .background(selected == option.1 ? .white : .clear, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                         .shadow(color: selected == option.1 ? .black.opacity(0.07) : .clear, radius: 7, y: 3)
                 }.buttonStyle(.plain)
+                    .accessibilityAddTraits(selected == option.1 ? .isSelected : [])
             }
         }
         .padding(3).background(APEXColor.ink.opacity(0.055), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -847,7 +852,7 @@ struct SettingsView: View {
                 }
             }
             Spacer(minLength: 8)
-            Toggle("", isOn: Binding(get: { value }, set: onChange)).labelsHidden().tint(APEXColor.teal)
+            Toggle(language.text(title), isOn: Binding(get: { value }, set: onChange)).labelsHidden().tint(APEXColor.teal)
         }.padding(.vertical, 10)
     }
 
@@ -856,7 +861,7 @@ struct SettingsView: View {
             Image(systemName: icon).foregroundStyle(APEXColor.violet).frame(width: 34)
             Text(language.text(title)).font(APEXFont.body(14, weight: .semibold))
             Spacer()
-            Toggle("", isOn: Binding(get: { value }, set: onChange)).labelsHidden().tint(APEXColor.violet)
+            Toggle(language.text(title), isOn: Binding(get: { value }, set: onChange)).labelsHidden().tint(APEXColor.violet)
         }.frame(minHeight: 56)
     }
 
@@ -875,7 +880,8 @@ struct SettingsView: View {
         HStack {
             Text(language.text(title)).font(APEXFont.display(17)); Spacer()
             Button { adjust(-step) } label: { Image(systemName: "minus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
-            Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)))) \(language.text(unit))")
+                .accessibilityLabel(language.stepLabel(title, up: false))
+            Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")
                 .font(APEXFont.mono(16)).frame(minWidth: 82)
             Button { adjust(step) } label: { Image(systemName: "plus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
                 .accessibilityLabel(language.stepLabel(title, up: true))
