@@ -22,6 +22,7 @@ struct TrainingInductionPanel: View {
         self.onPresentBriefing = onPresentBriefing
     }
 
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var showBuilder = false
     @State private var showBriefing = false
     @State private var confirmReplace = false
@@ -61,7 +62,7 @@ struct TrainingInductionPanel: View {
                     .tracking(1.6)
                     .foregroundStyle(APEXColor.violet)
                 Text(language.text(slug == "main" ? "Your personal main phase" : "Your personal training plan"))
-                    .font(APEXFont.display(21))
+                    .font(APEXFont.display(21, cap: 33))
                 Text(language.text(hasActiveGeneratedPlan
                     ? (canRestoreOriginalProgramme
                         ? "Your generated plan is active. Rebuild it any time, or restore your original programme from Settings."
@@ -71,7 +72,7 @@ struct TrainingInductionPanel: View {
                     .foregroundStyle(APEXColor.secondaryInk)
 
                 if hasActiveGeneratedPlan, let current {
-                    HStack(spacing: 7) {
+                    FlowLayout(spacing: 7) {
                         chip(
                             TrainingInduction.venueDisplayName(
                                 for: current["venue"]?.stringValue ?? "home"
@@ -291,7 +292,7 @@ struct TrainingInductionPanel: View {
                     .tracking(1.8)
                     .foregroundStyle(APEXColor.violet)
                 Text(language.text("Build your training week"))
-                    .font(APEXFont.display(24))
+                    .font(APEXFont.display(24, cap: 33))
                 Text(language.format("Step %d of 5", builderStep + 1))
                     .font(APEXFont.body(12, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -333,6 +334,11 @@ struct TrainingInductionPanel: View {
         case 3: durationStep
         default: recoveryAndReviewStep
         }
+    }
+
+    /// Two cards beside each other hold "Widerstandsbänder" whole up to extra extra large text.
+    private var pair: [GridItem] {
+        Array(repeating: GridItem(.flexible()), count: textSize >= .xxxLarge ? 1 : 2)
     }
 
     private var goalStep: some View {
@@ -377,7 +383,7 @@ struct TrainingInductionPanel: View {
                     .tracking(1.6)
                     .foregroundStyle(APEXColor.teal)
                 Text(language.text("Training days per week"))
-                    .font(APEXFont.display(21))
+                    .font(APEXFont.display(21, cap: 33))
                 Text(language.text("These are training days, not an unexplained score. Six and seven stay available with a recovery-aware structure."))
                     .font(APEXFont.body(12, weight: .medium))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -385,7 +391,7 @@ struct TrainingInductionPanel: View {
             }
             .padding(.top, 8)
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: textSize.isAccessibilitySize ? 1 : 3), spacing: 10) {
                 ForEach(2...7, id: \.self) { days in
                     frequencyCard(days)
                 }
@@ -403,7 +409,7 @@ struct TrainingInductionPanel: View {
                     : "No equipment is required. Select only what is genuinely available."
             )
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 11) {
+            LazyVGrid(columns: pair, spacing: 11) {
                 ForEach(TrainingInduction.equipmentCatalog(offeredWith: draft.equipment)) { option in
                     equipmentCard(option)
                 }
@@ -431,7 +437,7 @@ struct TrainingInductionPanel: View {
                 body: "Choose the period you can commit to. FITR MAX stores a real end date, so the plan cannot repeat forever."
             )
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            LazyVGrid(columns: pair, spacing: 12) {
                 ForEach(TrainingInduction.supportedPlanWeeks, id: \.self) { weeks in
                     durationCard(weeks)
                 }
@@ -449,7 +455,7 @@ struct TrainingInductionPanel: View {
 
             Text(language.text("Time since consistent training"))
                 .font(APEXFont.body(13, weight: .bold))
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+            LazyVGrid(columns: pair, spacing: 10) {
                 ForEach(inactivityOptions) { option in
                     compactChoice(option, selected: draft.inactivity == option.id) {
                         draft.inactivity = option.id
@@ -476,7 +482,7 @@ struct TrainingInductionPanel: View {
                 .font(APEXFont.body(10, weight: .medium))
                 .foregroundStyle(APEXColor.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: textSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
                 ForEach(["knee", "shoulder", "elbow", "hip", "ankle", "wrist"], id: \.self) { area in
                     painChoice(area)
                 }
@@ -487,43 +493,55 @@ struct TrainingInductionPanel: View {
     }
 
     private var builderFooter: some View {
-        HStack(spacing: 12) {
-            if builderStep > 0 {
-                Button {
-                    builderStep -= 1
-                } label: {
-                    Text(language.text("Back"))
-                        .font(APEXFont.body(14, weight: .bold))
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 17))
-                }
-                .buttonStyle(.plain)
+        Group {
+            if textSize.isAccessibilitySize {
+                VStack(spacing: 8) { nextButton; backButton }
+            } else {
+                HStack(spacing: 12) { backButton; nextButton }
             }
-
-            Button {
-                if builderStep < 4 {
-                    builderStep += 1
-                } else {
-                    showBuilder = false
-                    if replacingExistingPlan { confirmReplace = true } else { install() }
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Text(language.text(builderStep < 4 ? "Continue" : "Install my plan"))
-                    Image(systemName: builderStep < 4 ? "arrow.right" : "sparkles")
-                }
-                .font(APEXFont.body(14, weight: .bold))
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .foregroundStyle(.white)
-                .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 17))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(builderStep < 4 ? "induction-next" : "induction-install")
-            .disabled(session.isBusy)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
         .background(.ultraThinMaterial)
+    }
+
+    @ViewBuilder
+    private var backButton: some View {
+        if builderStep > 0 {
+            Button {
+                builderStep -= 1
+            } label: {
+                Text(language.text("Back"))
+                    .font(APEXFont.body(14, weight: .bold))
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 17))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var nextButton: some View {
+        Button {
+            if builderStep < 4 {
+                builderStep += 1
+            } else {
+                showBuilder = false
+                if replacingExistingPlan { confirmReplace = true } else { install() }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text(language.text(builderStep < 4 ? "Continue" : "Install my plan"))
+                Image(systemName: builderStep < 4 ? "arrow.right" : "sparkles")
+            }
+            .font(APEXFont.body(14, weight: .bold))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .foregroundStyle(.white)
+            .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 17))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(builderStep < 4 ? "induction-next" : "induction-install")
+        .disabled(session.isBusy)
     }
 
     private func sectionHeading(eyebrow: String, title: String, body: String) -> some View {
@@ -533,7 +551,7 @@ struct TrainingInductionPanel: View {
                 .tracking(1.6)
                 .foregroundStyle(APEXColor.violet)
             Text(language.text(title))
-                .font(APEXFont.display(23))
+                .font(APEXFont.display(23, cap: 33))
             Text(language.text(body))
                 .font(APEXFont.body(13, weight: .medium))
                 .foregroundStyle(APEXColor.secondaryInk)
@@ -548,7 +566,7 @@ struct TrainingInductionPanel: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 14) {
+            StackingRow(spacing: 14) {
                 Image(systemName: option.icon)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(selected ? .white : option.color)
@@ -556,14 +574,15 @@ struct TrainingInductionPanel: View {
                     .background(selected ? option.color : option.color.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 3) {
                     Text(language.text(option.title))
-                        .font(APEXFont.body(15, weight: .bold))
+                        .font(APEXFont.body(15, weight: .bold, cap: 45))
                         .foregroundStyle(.primary)
                     Text(language.text(option.subtitle))
                         .font(APEXFont.body(11, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 8)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(selected ? option.color : APEXColor.secondaryInk.opacity(0.35))
@@ -669,7 +688,7 @@ struct TrainingInductionPanel: View {
                     }
                 }
                 Text(language.text(option.label))
-                    .font(APEXFont.body(12, weight: .bold))
+                    .font(APEXFont.body(12, weight: .bold, cap: 33))
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
             }
@@ -704,7 +723,7 @@ struct TrainingInductionPanel: View {
     }
 
     private func recoveryToggle(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
-        HStack(spacing: 12) {
+        StackingRow(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(language.text(title))
                     .font(APEXFont.body(13, weight: .bold))
@@ -712,7 +731,7 @@ struct TrainingInductionPanel: View {
                     .font(APEXFont.body(10, weight: .medium))
                     .foregroundStyle(APEXColor.secondaryInk)
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
             Toggle(language.text(title), isOn: isOn)
                 .labelsHidden()
                 .tint(APEXColor.violet)
@@ -740,16 +759,16 @@ struct TrainingInductionPanel: View {
 
     private var planLogicCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center) {
+            StackingRow {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(language.text("YOUR PLAN LOGIC"))
                         .font(APEXFont.mono(8, weight: .bold))
                         .tracking(1.3)
                         .foregroundStyle(APEXColor.violet)
                     Text(language.text(cautionLabel(assessment.caution)))
-                        .font(APEXFont.display(20))
+                        .font(APEXFont.display(20, cap: 33))
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Text(language.format("%d days / week", assessment.sessionsPerWeek))
                     .font(APEXFont.mono(9, weight: .bold))
                     .foregroundStyle(APEXColor.teal)
@@ -810,7 +829,7 @@ struct TrainingInductionPanel: View {
                             .frame(width: 48, height: 48)
                             .background(APEXColor.amberDeep.gradient, in: Circle())
                         Text(language.text(advisory.title))
-                            .font(APEXFont.display(25))
+                            .font(APEXFont.display(25, cap: 33))
                         Text(language.text(advisory.summary))
                             .font(APEXFont.body(13, weight: .medium))
                             .foregroundStyle(APEXColor.secondaryInk)
@@ -1016,7 +1035,7 @@ struct PlanBriefingDeck: View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(language.text("Plan essentials"))
-                    .font(APEXFont.display(25))
+                    .font(APEXFont.display(25, cap: 33))
                 Text(language.text("Five quick cards before you begin"))
                     .font(APEXFont.body(12, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -1051,7 +1070,7 @@ struct PlanBriefingDeck: View {
                 .tracking(1.7)
                 .foregroundStyle(APEXColor.violet)
             Text(language.text(slide.title))
-                .font(APEXFont.display(27))
+                .font(APEXFont.display(27, cap: 33))
                 .fixedSize(horizontal: false, vertical: true)
             Text(language.text(slide.body))
                 .font(APEXFont.body(14, weight: .medium))
@@ -1064,7 +1083,7 @@ struct PlanBriefingDeck: View {
                         .font(APEXFont.mono(9, weight: .bold))
                         .tracking(1.4)
                         .foregroundStyle(APEXColor.violet)
-                    HStack(spacing: 7) {
+                    TileRow(spacing: 7) {
                         let person = session.data.weighedProfile()
                         ForEach(slide.energyPresets.map { $0.applied(to: person) }, id: \.goal) { preset in
                             let recommended = preset.goal == slide.recommendedGoal
@@ -1083,10 +1102,9 @@ struct PlanBriefingDeck: View {
                                 }
                             } label: {
                                 VStack(spacing: 3) {
-                                    Text(language.text(preset.label))
+                                    WholeWordText(text: language.text(preset.label))
                                         .font(APEXFont.body(9, weight: .bold))
                                         .multilineTextAlignment(.center)
-                                        .lineLimit(2)
                                     Text("\(percent > 0 ? "+" : "")\(percent)%")
                                         .font(APEXFont.mono(8, weight: .bold))
                                     Text(language.text(selected ? "Selected" : recommended ? "Recommended" : "Select").uppercased())

@@ -2322,6 +2322,50 @@ final class APEXSmokeUITests: XCTestCase {
         capture("largest-quick-log")
     }
 
+    /// The plan builder of Training with its cards in one column and Continue above Back.
+    func testThePlanBuilderKeepsItsWordsAndButtonsAtTheLargestText() {
+        let app = configuredApp()
+        app.launchArguments += [
+            "-apex-ui-test-incomplete-plan", "-apex.ui-test-language", "de",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        let phases = app.buttons["portal.fitness-plan"]
+        XCTAssertTrue(scrollUntilVisible(phases, in: app))
+        tapClearOfDock(phases)
+        let transition = app.buttons["portal.transition"]
+        XCTAssertTrue(transition.waitForExistence(timeout: 4))
+        XCTAssertTrue(scrollUntilVisible(transition, in: app))
+        tapClearOfDock(transition)
+        let open = app.buttons["induction-open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilVisible(open, in: app))
+        tapClearOfDock(open)
+
+        let next = app.buttons["induction-next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 4))
+        // One card of every step. In two or three columns each of them is narrower than half the phone.
+        for card in [
+            "induction-return-goal-muscle", "induction-return-sessions-3", "induction-return-equipment-resistance_bands",
+            "induction-return-duration-12", "induction-return-pain-ankle",
+        ] {
+            let choice = app.buttons[card]
+            XCTAssertTrue(choice.waitForExistence(timeout: 4), card)
+            capture("largest-builder-\(card)")
+            XCTAssertTrue(scrollUntilVisible(choice, in: app), card)
+            XCTAssertGreaterThan(choice.frame.width, app.frame.width * 0.7, card)
+            guard next.exists else { continue }
+            XCTAssertTrue(next.isHittable, card)
+            let back = app.buttons["Zurück"]
+            if back.exists { XCTAssertGreaterThanOrEqual(back.frame.minY, next.frame.maxY, card) }
+            next.tap()
+        }
+        let install = app.buttons["induction-install"]
+        XCTAssertTrue(install.isHittable)
+        XCTAssertLessThanOrEqual(install.frame.maxY, app.frame.maxY)
+        capture("largest-builder-install")
+    }
+
     func testFoodAmountDecimalPadHasDoneAndCanAddFood() {
         let app = configuredApp()
         app.launch()

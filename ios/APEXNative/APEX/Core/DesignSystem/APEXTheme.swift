@@ -39,8 +39,8 @@ enum APEXFont {
         .system(size: min(scaled(size, .caption1), cap), weight: weight, design: .monospaced)
     }
 
-    static func body(_ size: CGFloat = 16, weight: Font.Weight = .regular) -> Font {
-        .system(size: scaled(size, .body), weight: weight, design: .rounded)
+    static func body(_ size: CGFloat = 16, weight: Font.Weight = .regular, cap: CGFloat = .infinity) -> Font {
+        .system(size: min(scaled(size, .body), cap), weight: weight, design: .rounded)
     }
 }
 
