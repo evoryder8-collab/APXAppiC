@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { EXERCISE_CATALOG } from '../src/data/exerciseCatalog.ts'
 
 const catalogPath = 'ios/APEXNative/APEX/Resources/exercise-catalog.json'
 const policyRoot = 'docs/localisation/policies'
@@ -63,4 +64,11 @@ test('the native catalogue resolves every policy display name without English fa
     // The first Japanese names were translated word for word: a row became "列", a lunge "Lunge", Chaturanga "ログイン".
     assert.doesNotMatch(exercise.names.ja, /[a-z]{3,}|列|機械|ログイン/, exercise.id)
   }
+})
+
+test('the iPhone library says the same names as the website library', () => {
+  // A red test means: run ios/APEXNative/Tools/generate-exercise-catalog.mts again.
+  const phone = new Map(JSON.parse(readFileSync(catalogPath, 'utf8')).exercises.map((item: { id: string }) => [item.id, item]))
+  const lower = ({ en, ro, th }: Record<string, string>) => [en, ro, th].map(name => name.toLowerCase())
+  assert.deepEqual(EXERCISE_CATALOG.filter(item => String(lower(item.names)) !== String(lower((phone.get(item.id) as typeof item).names))).map(item => item.id), [])
 })

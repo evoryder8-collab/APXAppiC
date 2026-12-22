@@ -28,6 +28,7 @@ import {
   reconcilePlayerElapsed,
   speechAnnouncementFallbackMs,
   timedSeconds,
+  translatedNextLabel,
   usesAutomaticCadence,
   type Block,
 } from '../lib/playerTimeline'
@@ -44,7 +45,7 @@ import { WorkoutStatsSheet } from '../components/workout/WorkoutStatsSheet'
 import { GuidedMotion } from '../components/workout/GuidedMotion'
 import { externalWorkoutReceiptPresentation } from '../lib/completedWorkoutHistory'
 import { ExerciseFactFields, GuidedRirInput, useLoadTip } from '../components/workout/ExerciseFactFields'
-import { catalogExerciseByName, displayExerciseName } from '../data/exerciseCatalog'
+import { shownExerciseName } from '../data/exerciseCatalog'
 import { isConditioningFocusT25, isFocusT25Name } from '../lib/focusT25'
 import { exerciseExecutionCue } from '../lib/exerciseGuidance'
 import { timeZoneFromSettings, zonedClock } from '../lib/mealTiming'
@@ -187,10 +188,8 @@ export function Player() {
   const ownerId = data.profile?.user_id ?? data.settings?.user_id
   const playerTimeZone = timeZoneFromSettings(data.settings)
   const { language } = useLanguage()
-  const voiceText = useCallback((value: string) => {
-    const exercise = catalogExerciseByName(value)
-    return exercise ? displayExerciseName(exercise, language) : translateInterfaceText(value, language)
-  }, [language])
+  const voiceText = useCallback((value: string) =>
+    shownExerciseName(value, language) ?? translateInterfaceText(value, language), [language])
 
   const accent: Accent = slug === 'main' || slug === 'custom' ? ACCENTS.violet : ACCENTS.teal
   const plan = useMemo(() => planForDate(data, slug as ProgramSlug, prescriptionDate, lite, programDayId), [data, slug, prescriptionDate, lite, programDayId])
@@ -421,7 +420,7 @@ export function Player() {
       if (ticks && remaining <= 3.05 && remaining > 0 && Math.abs(remaining % 1) < 0.11) tick('accent')
       if (remaining <= 0) {
         if (!canAdvanceRest(block, state.results[block.exIdx]?.finalized)) return
-        if (voice) speak(`${voiceText('Rest over.')} ${voiceText(block.nextLabel)}.`, language)
+        if (voice) speak(`${voiceText('Rest over.')} ${translatedNextLabel(block.nextLabel, voiceText)}.`, language)
         advance()
       }
       return
@@ -1105,16 +1104,7 @@ function BlockView(props: {
 }) {
   const { block, accent } = props
   const { language } = useLanguage()
-  const t = (value: string): string => {
-    const exercise = catalogExerciseByName(value)
-    return exercise ? displayExerciseName(exercise, language) : translateInterfaceText(value, language)
-  }
-  const nextLabel = (value: string): string => {
-    const groupMatch = value.match(/^([A-Z]\d+) · (.+), round (\d+)$/i)
-    if (groupMatch) return `${groupMatch[1]} · ${t(groupMatch[2])}, ${t('Round')} ${groupMatch[3]}`
-    const setMatch = value.match(/^(.+), set (\d+)$/i)
-    return setMatch ? `${t(setMatch[1])}, ${t('Set')} ${setMatch[2]}` : t(value)
-  }
+  const t = (value: string): string => shownExerciseName(value, language) ?? translateInterfaceText(value, language)
 
   if (block.kind === 'warmup') {
     const remaining = Math.max(0, block.duration - props.elapsed)
@@ -1289,7 +1279,7 @@ function BlockView(props: {
         <p className="font-mono text-[11px] font-bold tracking-widest text-ink-faint uppercase">
           {t(block.workGroupTransition ? 'Next in group' : block.groupLabel ? 'Rest after round' : 'Rest')}
         </p>
-        <RestRing accent={accent} remaining={remaining} total={block.duration} label={`${t('next')}: ${nextLabel(block.nextLabel)}`} />
+        <RestRing accent={accent} remaining={remaining} total={block.duration} label={`${t('next')}: ${translatedNextLabel(block.nextLabel, t)}`} />
         {!block.reviewExercise && (block.captureLoad || captureReps || captureRir) && (
           <RestSetCapture
             key={`${block.exIdx}:${block.afterSet}`}

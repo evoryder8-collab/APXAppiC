@@ -238,6 +238,12 @@ function escalatorCount(context: RecoveryAssessmentContext): number {
   ].filter(Boolean).length
 }
 
+/** A typed score from 0 to 100, or null. A slip such as 855 is refused, as on the iPhone. */
+export function typedScore(value: string): number | null {
+  const parsed = value.trim() === '' ? NaN : Number(value)
+  return parsed >= 0 && parsed <= 100 ? Math.round(parsed) : null
+}
+
 export function assessRecovery(
   entry: RecoveryCheckin,
   context: RecoveryAssessmentContext = {},

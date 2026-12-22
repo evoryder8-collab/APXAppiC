@@ -3,6 +3,7 @@ import test, { after, before } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer, type ViteDevServer } from 'vite'
 import { isSelectableIntroLanguage, LANGUAGE_OPTIONS, localizedLoginError } from '../src/lib/introLanguage.ts'
+import { coachText } from '../src/lib/coachCopy.ts'
 import { ACTIVITY_TRANSLATIONS, UI_TRANSLATIONS } from '../src/lib/translations.ts'
 import { translateAvatarAssessmentSummary } from '../src/lib/avatarLocalization.ts'
 import { replaceInterfaceSegment } from '../src/lib/translationSegments.ts'
@@ -46,6 +47,9 @@ test('a saved set reads in the person’s language, one or many', () => {
   for (const [english, romanian] of [['1 set', '1 set'], ['8 sets', '8 seturi'], ['25 days', '25 de zile'], ['100 reps', '100 de repetări'], ['119 days', '119 zile'], ['1,200 steps', '1,200 de pași'], ['8–20 reps', '8–20 de repetări'], ['8–12 reps', '8–12 repetări'], ['20 YEARS', '20 DE ANI'], ['22.5 minutes', '22.5 minute'], ['25 days since mobility work', '25 de zile de la ultima sesiune de mobilitate'], ['12 days since mobility work', '12 zile de la ultima sesiune de mobilitate'], ['Joint Health down 22.5 points', 'Sănătatea articulațiilor a scăzut cu 22.5 puncte'], ['25 kg', '25 kg'], ['1 day remaining', '1 zi rămasă'], ['1 working set', '1 set de lucru'], ['3 sets', '3 seturi'], ['1 exercise', '1 exercițiu'], ['1 day', '1 zi'], ['1 workout', '1 antrenament'], ['1 round', '1 rundă'], ['~42 min · 1 exercise', '~42 min · 1 exercițiu'], ['1 photo · newest first', '1 fotografie · cele mai noi primele'], ['1 day · 2 completed workouts between', '1 zi · 2 antrenamente finalizate']]) {
     assert.equal(translate(english, 'ro'), romanian, english)
   }
+  // A coach page writes 45 and "minute" next to each other, and the page translator reads both again.
+  assert.equal(translate(coachText('minutes', 'ro'), 'ro'), 'minute')
+  assert.equal(translate('1 minute', 'ro'), '1 minut')
 })
 
 test('a sentence with a number, a unit or a name in it leaves no English behind', () => {
@@ -54,11 +58,28 @@ test('a sentence with a number, a unit or a name in it leaves no English behind'
     ['1,234 kg*', '1,234 kg*', '1,234 กก.*'], ['1 h 43 min', '1 h 43 min', '1 ชม. 43 นาที'], ['1 YEAR', '1 an', '1 ปี'],
     ['chest, shoulders', 'Piept, umeri', 'หน้าอก, ไหล่'], ['Nutrition· Settings', 'Nutriție· Setări', 'โภชนาการ· ตั้งค่า'],
     ['1 supplement checked', 'Suplimente bifate: 1', 'ติ๊กอาหารเสริมแล้ว 1 รายการ'], ['4 supplements reopened', 'Suplimente redeschise: 4', 'เปิดอาหารเสริมใหม่ 4 รายการ'],
-    ['Breakfast time', 'Este ora pentru: Mic dejun', 'ได้เวลาอาหารเช้า'], ['Vitamin D3 reopened', 'Vitamina D3: redeschis', 'เปิด วิตามินดี 3 ใหม่แล้ว'],
+    ['{meal} time', 'Este ora pentru: {meal}', 'ได้เวลา{meal}'], ['Vitamin D3 reopened', 'Vitamina D3: redeschis', 'เปิด วิตามินดี 3 ใหม่แล้ว'],
     ['Calibrated for Sam: age 30, 80 kg and 180 cm. ', 'Calibrat pentru Sam: 30 de ani, 80 kg și 180 cm.  ', 'ปรับเทียบสำหรับ Sam: อายุ 30 ปี น้ำหนัก 80 กก. และส่วนสูง 180 ซม.  '],
   ]) {
     assert.equal(translate(english, 'ro'), romanian, english)
     assert.equal(translate(english, 'th'), thai, english)
+  }
+})
+
+test('words that said something else say what the English says', () => {
+  for (const [english, language, right] of [
+    ['Wearable data is active', 'th', 'ข้อมูลจากอุปกรณ์สวมใส่เปิดใช้งานอยู่'], ['With caffeine', 'ro', 'Cu cofeină'],
+    ['Below last time', 'ro', 'Mai puțin decât data trecută'], ['Lean dinner', 'ro', 'Cină ușoară'],
+    ['Partner-sync block 2 of 3.', 'ro', 'Blocul 2 din 3, sincronizat cu partenerul.'],
+  ] as const) assert.equal(translate(english, language), right)
+  // The coach pages have their own table. A second set here said "Plan confirmed" on the button that confirms it.
+  assert.equal(coachText('Coach note', 'ro'), 'Notă de la antrenor')
+  assert.equal(UI_TRANSLATIONS['Acknowledge plan'], undefined)
+})
+
+test('a name that a person typed is not read as a sentence or a list of ours', () => {
+  for (const name of ['Back, Biceps', 'Family time', 'Banana, fresh']) for (const language of ['ro', 'th'] as const) {
+    assert.equal(translate(name, language), name)
   }
 })
 
@@ -81,6 +102,23 @@ test('a failure is told in our own words, never in technical text', () => {
   assert.equal(readable(new Error('This meal changed. Reopen it before removing it.'), said), 'This meal changed. Reopen it before removing it.')
   assert.equal(readable(new Error('Location timed out. Move to an open area and try again.'), said), 'Location timed out. Move to an open area and try again.')
   for (const language of ['ro', 'th'] as const) assert.notEqual(translate(readable({ message: 'Failed to fetch' }, said), language), readable({ message: 'Failed to fetch' }, said))
+})
+
+test('a person whose other tab holds the storage is told to close it', async (t) => {
+  t.after(() => { delete (globalThis as Record<string, unknown>).indexedDB })
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { open: () => {
+    const request = {} as IDBOpenDBRequest
+    queueMicrotask(() => request.onblocked!({} as IDBVersionChangeEvent))
+    return request
+  } } })
+  const said = 'Could not save this plan.'
+  for (const [path, open] of [['/src/lib/privateDb.ts', 'openPrivateDb'], ['/src/orbit/data/orbitDb.ts', 'openOrbitDb']]) {
+    const store = await vite.ssrLoadModule(path) as Record<string, () => Promise<unknown>>
+    const cause = await store[open]().then(() => null, (error: unknown) => error)
+    const words = readable(cause, said)
+    assert.match(words, /blocked by another open app tab/, path)
+    for (const language of ['ro', 'th'] as const) assert.ok(!/blocked|retry/.test(translate(words, language)), path)
+  }
 })
 
 test('language selector always exposes English, Thai, and Romanian', () => {

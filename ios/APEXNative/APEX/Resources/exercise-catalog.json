@@ -160,8 +160,8 @@
     "es": "Dumbbell Romanian Deadlift",
     "pt": "Dumbbell Romanian Deadlift",
     "ja": "ダンベル・ルーマニアンデッドリフト",
-    "ro": "Dumbbell Romanian Deadlift",
-    "th": "Dumbbell Romanian Deadlift"
+    "ro": "Îndreptări românești cu gantere",
+    "th": "โรมาเนียนเดดลิฟต์ดัมเบล"
    },
    "aliases": {
     "en": [],
@@ -201,8 +201,8 @@
     "es": "Single-Leg Romanian Deadlift",
     "pt": "Single-Leg Romanian Deadlift",
     "ja": "シングルレッグ・ルーマニアンデッドリフト",
-    "ro": "Single-Leg Romanian Deadlift",
-    "th": "Single-Leg Romanian Deadlift"
+    "ro": "Îndreptări românești pe un picior",
+    "th": "โรมาเนียนเดดลิฟต์ขาเดียว"
    },
    "aliases": {
     "en": [],
@@ -367,8 +367,8 @@
     "es": "Dumbbell Hip Thrust",
     "pt": "Dumbbell Hip Thrust",
     "ja": "ダンベルヒップスラスト",
-    "ro": "Dumbbell Hip Thrust",
-    "th": "Dumbbell Hip Thrust"
+    "ro": "Hip thrust cu ganteră",
+    "th": "ฮิปทรัสต์ด้วยดัมเบล"
    },
    "aliases": {
     "en": [],
@@ -486,8 +486,8 @@
     "es": "Puente de glúteos",
     "pt": "Ponte de glúteos",
     "ja": "グルートブリッジ",
-    "ro": "Glute Bridge",
-    "th": "Glute Bridge"
+    "ro": "Podul fesier",
+    "th": "สะพานก้น"
    },
    "aliases": {
     "en": [],
@@ -525,7 +525,7 @@
     "pt": "Frog Pump",
     "ja": "フロッグパンプ",
     "ro": "Frog Pump",
-    "th": "Frog Pump"
+    "th": "ฟร็อกปั๊ม"
    },
    "aliases": {
     "en": [],
@@ -646,8 +646,8 @@
     "es": "Good Morning",
     "pt": "Good Morning",
     "ja": "グッドモーニング",
-    "ro": "Good Morning",
-    "th": "Good Morning"
+    "ro": "Aplecări „bună dimineața”",
+    "th": "กู๊ดมอร์นิง"
    },
    "aliases": {
     "en": [],
@@ -686,8 +686,8 @@
     "es": "Backpack Romanian Deadlift",
     "pt": "Backpack Romanian Deadlift",
     "ja": "バックパック・ルーマニアンデッドリフト",
-    "ro": "Backpack Romanian Deadlift",
-    "th": "Backpack Romanian Deadlift"
+    "ro": "Romanian deadlift cu rucsac",
+    "th": "โรมาเนียนเดดลิฟต์ด้วยเป้"
    },
    "aliases": {
     "en": [
@@ -815,16 +815,20 @@
     "es": "Goblet Squat",
     "pt": "Goblet Squat",
     "ja": "ゴブレットスクワット",
-    "ro": "Genuflexiuni goblet",
-    "th": "กอบเล็ตสควอต"
+    "ro": "Genuflexiune goblet",
+    "th": "ก็อบเลทสควอต"
    },
    "aliases": {
     "en": [
      "Backpack Front Squat",
      "Weighted Squat"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Genuflexiuni goblet"
+    ],
+    "th": [
+     "กอบเล็ตสควอต"
+    ]
    }
   },
   {
@@ -857,8 +861,8 @@
     "es": "Heel-Elevated Goblet Squat",
     "pt": "Heel-Elevated Goblet Squat",
     "ja": "ヒール上げゴブレットスクワット",
-    "ro": "Heel-Elevated Goblet Squat",
-    "th": "Heel-Elevated Goblet Squat"
+    "ro": "Genuflexiuni goblet cu călcâiele ridicate",
+    "th": "ก็อบเลทสควอทยกส้นเท้า"
    },
    "aliases": {
     "en": [
@@ -898,12 +902,14 @@
     "es": "Hack Squat",
     "pt": "Hack Squat",
     "ja": "ハックスクワット",
-    "ro": "Genuflexiuni la hack squat",
+    "ro": "Genuflexiune la hack squat",
     "th": "แฮ็กสควอต"
    },
    "aliases": {
     "en": [],
-    "ro": [],
+    "ro": [
+     "Genuflexiuni la hack squat"
+    ],
     "th": []
    }
   },
@@ -977,8 +983,8 @@
     "es": "Bodyweight Squat",
     "pt": "Bodyweight Squat",
     "ja": "自重スクワット",
-    "ro": "Bodyweight Squat",
-    "th": "Bodyweight Squat"
+    "ro": "Genuflexiune cu greutatea corpului",
+    "th": "สควอตด้วยน้ำหนักตัว"
    },
    "aliases": {
     "en": [
@@ -1184,8 +1190,8 @@
     "es": "Split Squat",
     "pt": "Split Squat",
     "ja": "スプリットスクワット",
-    "ro": "Split Squat",
-    "th": "Split Squat"
+    "ro": "Genuflexiune în fandare",
+    "th": "สปลิตสควอต"
    },
    "aliases": {
     "en": [
@@ -1226,8 +1232,8 @@
     "es": "Reverse Lunge",
     "pt": "Reverse Lunge",
     "ja": "リバースランジ",
-    "ro": "Fandări inverse cu gantere",
-    "th": "ลันจ์ถอยหลังด้วยดัมเบล"
+    "ro": "Fandări inverse",
+    "th": "ลันจ์ถอยหลัง"
    },
    "aliases": {
     "en": [
@@ -1235,10 +1241,12 @@
      "Supported Reverse Lunge"
     ],
     "ro": [
-     "fandari",
-     "fandari inverse"
+     "Fandări inverse cu gantere",
+     "fandari"
     ],
-    "th": []
+    "th": [
+     "ลันจ์ถอยหลังด้วยดัมเบล"
+    ]
    }
   },
   {
@@ -1358,8 +1366,8 @@
     "es": "Step-Up",
     "pt": "Step-Up",
     "ja": "ステップアップ",
-    "ro": "Step-Up",
-    "th": "Step-Up"
+    "ro": "Urcare pe treaptă",
+    "th": "ก้าวขึ้นแท่น"
    },
    "aliases": {
     "en": [],
@@ -1478,8 +1486,8 @@
     "es": "Flat Dumbbell Press",
     "pt": "Flat Dumbbell Press",
     "ja": "フラットダンベルプレス",
-    "ro": "Flat Dumbbell Press",
-    "th": "Flat Dumbbell Press"
+    "ro": "Împins cu gantere pe bancă orizontală",
+    "th": "ดัมเบลเพรสบนม้านอนราบ"
    },
    "aliases": {
     "en": [],
@@ -1519,12 +1527,14 @@
     "pt": "Incline Dumbbell Press",
     "ja": "インクライン・ダンベルプレス",
     "ro": "Împins înclinat cu gantere",
-    "th": "อินไคลน์ดัมเบลเพรส"
+    "th": "ดัมเบลเพรสเอียง"
    },
    "aliases": {
     "en": [],
     "ro": [],
-    "th": []
+    "th": [
+     "อินไคลน์ดัมเบลเพรส"
+    ]
    }
   },
   {
@@ -1558,8 +1568,8 @@
     "es": "Dumbbell Floor Press",
     "pt": "Dumbbell Floor Press",
     "ja": "ダンベル・フロアプレス",
-    "ro": "Dumbbell Floor Press",
-    "th": "Dumbbell Floor Press"
+    "ro": "Împins cu gantere de la sol",
+    "th": "ดัมเบลฟลอร์เพรส"
    },
    "aliases": {
     "en": [],
@@ -1598,12 +1608,14 @@
     "es": "Machine Chest Press",
     "pt": "Machine Chest Press",
     "ja": "マシンチェストプレス",
-    "ro": "Împins la piept la aparat",
+    "ro": "Împins la aparat pentru piept",
     "th": "เครื่องดันอก"
    },
    "aliases": {
     "en": [],
-    "ro": [],
+    "ro": [
+     "Împins la piept la aparat"
+    ],
     "th": []
    }
   },
@@ -1681,7 +1693,7 @@
     "es": "Flexión de brazos",
     "pt": "Flexão de braços",
     "ja": "プッシュアップ",
-    "ro": "Flotări",
+    "ro": "Flotare",
     "th": "วิดพื้น"
    },
    "aliases": {
@@ -1690,7 +1702,9 @@
      "Strict Push-Up",
      "Tempo Push-Up"
     ],
-    "ro": [],
+    "ro": [
+     "Flotări"
+    ],
     "th": []
    }
   },
@@ -1725,8 +1739,8 @@
     "es": "Incline Push-Up",
     "pt": "Incline Push-Up",
     "ja": "インクライン・プッシュアップ",
-    "ro": "Incline Push-Up",
-    "th": "Incline Push-Up"
+    "ro": "Flotare înclinată",
+    "th": "วิดพื้นแบบเอียง"
    },
    "aliases": {
     "en": [],
@@ -1763,8 +1777,8 @@
     "es": "Knee Push-Up",
     "pt": "Knee Push-Up",
     "ja": "膝つきプッシュアップ",
-    "ro": "Knee Push-Up",
-    "th": "Knee Push-Up"
+    "ro": "Flotare de pe genunchi",
+    "th": "วิดพื้นแบบวางเข่า"
    },
    "aliases": {
     "en": [],
@@ -1805,16 +1819,20 @@
     "es": "Feet-Elevated Push-Up",
     "pt": "Feet-Elevated Push-Up",
     "ja": "足上げプッシュアップ",
-    "ro": "Flotări declinate",
-    "th": "วิดพื้นยกเท้า"
+    "ro": "Flotări cu picioarele ridicate",
+    "th": "วิดพื้นยกเท้าสูง"
    },
    "aliases": {
     "en": [
      "Feet-Elevated Push-Up",
      "Feet-Elevated Push-Ups"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Flotări declinate"
+    ],
+    "th": [
+     "วิดพื้นยกเท้า"
+    ]
    }
   },
   {
@@ -1851,8 +1869,8 @@
     "es": "Weighted Push-Up",
     "pt": "Weighted Push-Up",
     "ja": "加重プッシュアップ",
-    "ro": "Weighted Push-Up",
-    "th": "Weighted Push-Up"
+    "ro": "Flotări cu greutate",
+    "th": "วิดพื้นถ่วงน้ำหนัก"
    },
    "aliases": {
     "en": [
@@ -1984,16 +2002,20 @@
     "es": "Cable Fly",
     "pt": "Cable Fly",
     "ja": "ケーブルフライ",
-    "ro": "Fluturări cu gantere",
-    "th": "ดัมเบลฟลาย"
+    "ro": "Fluturări la cablu",
+    "th": "เคเบิลฟลาย"
    },
    "aliases": {
     "en": [
      "Cable Fly",
      "cable_crossover"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Fluturări cu gantere"
+    ],
+    "th": [
+     "ดัมเบลฟลาย"
+    ]
    }
   },
   {
@@ -2069,8 +2091,8 @@
     "es": "Seated Dumbbell Press",
     "pt": "Seated Dumbbell Press",
     "ja": "シーテッド・ダンベルプレス",
-    "ro": "Seated Dumbbell Press",
-    "th": "Seated Dumbbell Press"
+    "ro": "Împins cu gantere din șezut",
+    "th": "ดัมเบลเพรสนั่ง"
    },
    "aliases": {
     "en": [
@@ -2151,8 +2173,8 @@
     "es": "Landmine Press",
     "pt": "Landmine Press",
     "ja": "ランドマインプレス",
-    "ro": "Landmine Press",
-    "th": "Landmine Press"
+    "ro": "Împins cu bara ancorată",
+    "th": "แลนด์ไมน์เพรส"
    },
    "aliases": {
     "en": [],
@@ -2190,15 +2212,19 @@
     "es": "Pike Push-Up",
     "pt": "Pike Push-Up",
     "ja": "パイクプッシュアップ",
-    "ro": "Flotări pike",
-    "th": "ไพก์พุชอัพ"
+    "ro": "Flotare pike",
+    "th": "ไพก์วิดพื้น"
    },
    "aliases": {
     "en": [
      "Incline Pike Press"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Flotări pike"
+    ],
+    "th": [
+     "ไพก์พุชอัพ"
+    ]
    }
   },
   {
@@ -2362,7 +2388,7 @@
     "pt": "One-Arm Dumbbell Row",
     "ja": "ワンハンド・ダンベルロウ",
     "ro": "Ramat cu o ganteră",
-    "th": "ดัมเบลโรว์ข้างเดียว"
+    "th": "ดัมเบลโรว์แขนเดียว"
    },
    "aliases": {
     "en": [
@@ -2372,7 +2398,9 @@
      "ramat",
      "ramat gantera"
     ],
-    "th": []
+    "th": [
+     "ดัมเบลโรว์ข้างเดียว"
+    ]
    }
   },
   {
@@ -2406,8 +2434,8 @@
     "es": "Chest-Supported Dumbbell Row",
     "pt": "Chest-Supported Dumbbell Row",
     "ja": "チェストサポート・ダンベルロウ",
-    "ro": "Chest-Supported Dumbbell Row",
-    "th": "Chest-Supported Dumbbell Row"
+    "ro": "Ramat cu gantere, piept sprijinit",
+    "th": "ดึงดัมเบลโดยพิงอก"
    },
    "aliases": {
     "en": [],
@@ -2536,7 +2564,7 @@
     "pt": "Seated Cable Row",
     "ja": "シーテッドケーブルロウ",
     "ro": "Ramat la cablu din șezut",
-    "th": "นั่งพายเคเบิล"
+    "th": "เคเบิลโรว์นั่ง"
    },
    "aliases": {
     "en": [
@@ -2546,7 +2574,9 @@
      "ramat",
      "ramat cablu"
     ],
-    "th": []
+    "th": [
+     "นั่งพายเคเบิล"
+    ]
    }
   },
   {
@@ -2626,7 +2656,7 @@
     "pt": "Inverted Row",
     "ja": "インバーテッドロウ",
     "ro": "Ramat invers",
-    "th": "อินเวิร์ทโรว์"
+    "th": "อินเวอร์เต็ดโรว์"
    },
    "aliases": {
     "en": [
@@ -2637,7 +2667,9 @@
      "ramat",
      "ramat la bara"
     ],
-    "th": []
+    "th": [
+     "อินเวิร์ทโรว์"
+    ]
    }
   },
   {
@@ -2670,8 +2702,8 @@
     "es": "Band Row",
     "pt": "Band Row",
     "ja": "バンドロウ",
-    "ro": "Band Row",
-    "th": "Band Row"
+    "ro": "Ramat cu bandă",
+    "th": "โรว์ด้วยยางยืด"
    },
    "aliases": {
     "en": [],
@@ -2710,8 +2742,8 @@
     "es": "Backpack Row",
     "pt": "Backpack Row",
     "ja": "バックパックロウ",
-    "ro": "Backpack Row",
-    "th": "Backpack Row"
+    "ro": "Ramat cu rucsacul",
+    "th": "โรว์กระเป๋าเป้"
    },
    "aliases": {
     "en": [],
@@ -2751,7 +2783,7 @@
     "es": "Dominada",
     "pt": "Elevação na barra",
     "ja": "プルアップ",
-    "ro": "Tracțiuni la bară",
+    "ro": "Tracțiune",
     "th": "ดึงข้อ"
    },
    "aliases": {
@@ -2760,6 +2792,7 @@
      "Pull-Ups (different grip than Wed)"
     ],
     "ro": [
+     "Tracțiuni la bară",
      "tractiuni",
      "tractiuni pronatie"
     ],
@@ -2840,8 +2873,8 @@
     "es": "Band-Assisted Pull-Up",
     "pt": "Band-Assisted Pull-Up",
     "ja": "バンドアシストプルアップ",
-    "ro": "Band-Assisted Pull-Up",
-    "th": "Band-Assisted Pull-Up"
+    "ro": "Tracțiuni asistate cu bandă",
+    "th": "ดึงข้อช่วยด้วยยางยืด"
    },
    "aliases": {
     "en": [
@@ -2883,15 +2916,19 @@
     "es": "Neutral-Grip Lat Pulldown",
     "pt": "Neutral-Grip Lat Pulldown",
     "ja": "ニュートラルグリップラットプルダウン",
-    "ro": "Tracțiuni la helcometru",
-    "th": "ดึงข้อด้วยสายเคเบิล"
+    "ro": "Tracțiune la helcometru cu priză neutră",
+    "th": "แลตพูลดาวน์กริปกลาง"
    },
    "aliases": {
     "en": [
      "Neutral-Grip Lat Pulldown"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Tracțiuni la helcometru"
+    ],
+    "th": [
+     "ดึงข้อด้วยสายเคเบิล"
+    ]
    }
   },
   {
@@ -2923,8 +2960,8 @@
     "es": "Band Lat Pulldown",
     "pt": "Band Lat Pulldown",
     "ja": "バンド・ラットプルダウン",
-    "ro": "Band Lat Pulldown",
-    "th": "Band Lat Pulldown"
+    "ro": "Tracțiune verticală cu bandă",
+    "th": "ดึงยางลงเน้นหลัง"
    },
    "aliases": {
     "en": [
@@ -3050,15 +3087,19 @@
     "es": "Muscle-Up Transition Practice",
     "pt": "Muscle-Up Transition Practice",
     "ja": "マッスルアップの切り返し練習",
-    "ro": "Muscle-up la bară",
-    "th": "บาร์มัสเซิลอัพ"
+    "ro": "Exersarea tranziției pentru muscle-up",
+    "th": "ฝึกจังหวะเปลี่ยนท่ามัสเซิลอัป"
    },
    "aliases": {
     "en": [
      "Muscle-Up Transition Practice"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Muscle-up la bară"
+    ],
+    "th": [
+     "บาร์มัสเซิลอัพ"
+    ]
    }
   },
   {
@@ -3093,8 +3134,8 @@
     "es": "Suitcase Carry",
     "pt": "Suitcase Carry",
     "ja": "スーツケースキャリー",
-    "ro": "Suitcase Carry",
-    "th": "Suitcase Carry"
+    "ro": "Mers cu greutate pe o parte",
+    "th": "ถือเวทข้างเดียวเดิน"
    },
    "aliases": {
     "en": [
@@ -3181,8 +3222,8 @@
     "es": "Plank",
     "pt": "Plank",
     "ja": "プランク",
-    "ro": "Plank",
-    "th": "Plank"
+    "ro": "Planșă",
+    "th": "แพลงก์"
    },
    "aliases": {
     "en": [
@@ -3222,8 +3263,8 @@
     "es": "RKC Plank",
     "pt": "RKC Plank",
     "ja": "RKCプランク",
-    "ro": "RKC Plank",
-    "th": "RKC Plank"
+    "ro": "Planșă RKC",
+    "th": "แพลงก์ RKC"
    },
    "aliases": {
     "en": [],
@@ -3263,12 +3304,14 @@
     "pt": "Side Plank",
     "ja": "サイドプランク",
     "ro": "Planșă laterală",
-    "th": "แพลงก์ด้านข้าง"
+    "th": "ไซด์แพลงก์"
    },
    "aliases": {
     "en": [],
     "ro": [],
-    "th": []
+    "th": [
+     "แพลงก์ด้านข้าง"
+    ]
    }
   },
   {
@@ -3342,7 +3385,7 @@
     "es": "Bird-Dog",
     "pt": "Bird-Dog",
     "ja": "バードドッグ",
-    "ro": "Bird dog",
+    "ro": "Bird-dog",
     "th": "เบิร์ดด็อก"
    },
    "aliases": {
@@ -3381,8 +3424,8 @@
     "es": "Pallof Press",
     "pt": "Pallof Press",
     "ja": "パロフプレス",
-    "ro": "Pallof Press",
-    "th": "Pallof Press"
+    "ro": "Împins Pallof",
+    "th": "พัลลอฟเพรส"
    },
    "aliases": {
     "en": [],
@@ -3421,15 +3464,19 @@
     "es": "Hanging Knee Raise",
     "pt": "Hanging Knee Raise",
     "ja": "ハンギング・ニーレイズ",
-    "ro": "Ridicări de picioare la bară",
-    "th": "ยกขาห้อยบาร์"
+    "ro": "Ridicări de genunchi din atârnat",
+    "th": "ยกเข่าขณะโหนบาร์"
    },
    "aliases": {
     "en": [
      "Hanging Knee Raise"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Ridicări de picioare la bară"
+    ],
+    "th": [
+     "ยกขาห้อยบาร์"
+    ]
    }
   },
   {
@@ -3500,15 +3547,19 @@
     "es": "Dumbbell Curl",
     "pt": "Dumbbell Curl",
     "ja": "ダンベルカール",
-    "ro": "Flexii cu bara pentru biceps",
-    "th": "บาร์เบลเคิร์ล"
+    "ro": "Flexii cu gantere pentru biceps",
+    "th": "ดัมเบลเคิร์ล"
    },
    "aliases": {
     "en": [
      "Band or DB Curls"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Flexii cu bara pentru biceps"
+    ],
+    "th": [
+     "บาร์เบลเคิร์ล"
+    ]
    }
   },
   {
@@ -3700,13 +3751,17 @@
     "es": "Overhead Triceps Extension",
     "pt": "Overhead Triceps Extension",
     "ja": "オーバーヘッド・トライセプスエクステンション",
-    "ro": "Extensii triceps culcat cu gantere",
-    "th": "ดัมเบลสกัลครัชเชอร์"
+    "ro": "Extensii triceps deasupra capului",
+    "th": "เหยียดไตรเซปส์เหนือศีรษะ"
    },
    "aliases": {
     "en": [],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Extensii triceps culcat cu gantere"
+    ],
+    "th": [
+     "ดัมเบลสกัลครัชเชอร์"
+    ]
    }
   },
   {
@@ -3738,15 +3793,19 @@
     "es": "Lateral Raise",
     "pt": "Lateral Raise",
     "ja": "サイドレイズ",
-    "ro": "Ridicări laterale cu gantere",
-    "th": "ยกแขนข้างด้วยดัมเบล"
+    "ro": "Ridicare laterală",
+    "th": "ยกแขนด้านข้าง"
    },
    "aliases": {
     "en": [
      "Lateral Raise"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Ridicări laterale cu gantere"
+    ],
+    "th": [
+     "ยกแขนข้างด้วยดัมเบล"
+    ]
    }
   },
   {
@@ -3778,13 +3837,17 @@
     "es": "Cable Lateral Raise",
     "pt": "Cable Lateral Raise",
     "ja": "ケーブル・サイドレイズ",
-    "ro": "Ridicări laterale la cablu",
-    "th": "ยกแขนข้างด้วยเคเบิล"
+    "ro": "Ridicare laterală la cablu",
+    "th": "ยกไหล่ข้างด้วยเคเบิล"
    },
    "aliases": {
     "en": [],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Ridicări laterale la cablu"
+    ],
+    "th": [
+     "ยกแขนข้างด้วยเคเบิล"
+    ]
    }
   },
   {
@@ -3895,8 +3958,8 @@
     "es": "Band Face Pull",
     "pt": "Band Face Pull",
     "ja": "バンドフェイスプル",
-    "ro": "Band Face Pull",
-    "th": "Band Face Pull"
+    "ro": "Trageri la față cu bandă",
+    "th": "เฟซพูลด้วยยางยืด"
    },
    "aliases": {
     "en": [
@@ -3934,8 +3997,8 @@
     "es": "Band Pull-Apart",
     "pt": "Band Pull-Apart",
     "ja": "バンドプルアパート",
-    "ro": "Band Pull-Apart",
-    "th": "Band Pull-Apart"
+    "ro": "Desfaceri cu banda",
+    "th": "ดึงยางยืดออกด้านข้าง"
    },
    "aliases": {
     "en": [
@@ -3977,16 +4040,20 @@
     "es": "Reverse Pec Deck",
     "pt": "Reverse Pec Deck",
     "ja": "リバースペックデック",
-    "ro": "Fluturări pentru deltoid posterior",
-    "th": "รีเวิร์สดัมเบลฟลาย"
+    "ro": "Fluturări inverse la aparat",
+    "th": "รีเวิร์สเพคเด็ค"
    },
    "aliases": {
     "en": [
      "Reverse Pec Deck",
      "machine_rear_delt"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Fluturări pentru deltoid posterior"
+    ],
+    "th": [
+     "รีเวิร์สดัมเบลฟลาย"
+    ]
    }
   },
   {
@@ -4093,12 +4160,14 @@
     "pt": "Seated Leg Curl",
     "ja": "シーテッドレッグカール",
     "ro": "Flexii femurali din șezut",
-    "th": "นั่งงอขาด้วยเครื่อง"
+    "th": "เครื่องงอขานั่ง"
    },
    "aliases": {
     "en": [],
     "ro": [],
-    "th": []
+    "th": [
+     "นั่งงอขาด้วยเครื่อง"
+    ]
    }
   },
   {
@@ -4131,8 +4200,8 @@
     "es": "Sliding Leg Curl",
     "pt": "Sliding Leg Curl",
     "ja": "スライディング・レッグカール",
-    "ro": "Sliding Leg Curl",
-    "th": "Sliding Leg Curl"
+    "ro": "Flexii femurali prin alunecare",
+    "th": "สไลด์เลกเคิร์ล"
    },
    "aliases": {
     "en": [
@@ -4248,16 +4317,20 @@
     "es": "Hip Abduction",
     "pt": "Hip Abduction",
     "ja": "ヒップアブダクション",
-    "ro": "Abducții de șold la aparat",
-    "th": "เครื่องกางสะโพก"
+    "ro": "Abducții de șold",
+    "th": "กางสะโพก"
    },
    "aliases": {
     "en": [
      "Band Abduction",
      "band_abduction"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Abducții de șold la aparat"
+    ],
+    "th": [
+     "เครื่องกางสะโพก"
+    ]
    }
   },
   {
@@ -4389,8 +4462,8 @@
     "es": "Single-Leg Calf Raise",
     "pt": "Single-Leg Calf Raise",
     "ja": "シングルレッグカーフレイズ",
-    "ro": "Single-Leg Calf Raise",
-    "th": "Single-Leg Calf Raise"
+    "ro": "Ridicări pe vârfuri pe un picior",
+    "th": "เขย่งน่องขาเดียว"
    },
    "aliases": {
     "en": [
@@ -5075,8 +5148,8 @@
     "es": "Child's Pose",
     "pt": "Child's Pose",
     "ja": "チャイルドポーズ",
-    "ro": "Child's Pose",
-    "th": "Child's Pose"
+    "ro": "Poziția copilului",
+    "th": "ท่าเด็ก"
    },
    "aliases": {
     "en": [],
@@ -5389,8 +5462,8 @@
     "es": "Sun Salutation",
     "pt": "Sun Salutation",
     "ja": "太陽礼拝",
-    "ro": "Sun Salutation",
-    "th": "Sun Salutation"
+    "ro": "Salutul soarelui",
+    "th": "ท่าไหว้พระอาทิตย์"
    },
    "aliases": {
     "en": [],
@@ -5428,15 +5501,19 @@
     "es": "90/90 Hip Mobility",
     "pt": "90/90 Hip Mobility",
     "ja": "90/90ヒップモビリティ",
-    "ro": "Schimbare de șold 90/90",
-    "th": "สลับสะโพก 90/90"
+    "ro": "Mobilitate a șoldului 90/90",
+    "th": "ท่าเปิดสะโพก 90/90"
    },
    "aliases": {
     "en": [
      "90/90 Hip Mobility"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Schimbare de șold 90/90"
+    ],
+    "th": [
+     "สลับสะโพก 90/90"
+    ]
    }
   },
   {
@@ -5542,8 +5619,8 @@
     "es": "Hip Flexor Stretch",
     "pt": "Hip Flexor Stretch",
     "ja": "股関節屈筋ストレッチ",
-    "ro": "Hip Flexor Stretch",
-    "th": "Hip Flexor Stretch"
+    "ro": "Întinderea flexorilor șoldului",
+    "th": "ยืดกล้ามเนื้องอสะโพก"
    },
    "aliases": {
     "en": [
@@ -5583,16 +5660,20 @@
     "es": "Thoracic Extension",
     "pt": "Thoracic Extension",
     "ja": "胸椎伸展",
-    "ro": "Rotație toracică",
-    "th": "หมุนกระดูกสันหลังช่วงอก"
+    "ro": "Extensie toracică",
+    "th": "เหยียดหลังส่วนบน"
    },
    "aliases": {
     "en": [
      "Breathing + Thoracic Reset",
      "Thoracic Extension over chair edge"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Rotație toracică"
+    ],
+    "th": [
+     "หมุนกระดูกสันหลังช่วงอก"
+    ]
    }
   },
   {
@@ -5621,8 +5702,8 @@
     "es": "Wall Slide",
     "pt": "Wall Slide",
     "ja": "ウォールスライド",
-    "ro": "Wall Slide",
-    "th": "Wall Slide"
+    "ro": "Alunecări pe perete",
+    "th": "วอลล์สไลด์"
    },
    "aliases": {
     "en": [
@@ -5665,8 +5746,8 @@
     "es": "Sun Salutation A",
     "pt": "Sun Salutation A",
     "ja": "太陽礼拝A",
-    "ro": "Sun Salutation A",
-    "th": "Sun Salutation A"
+    "ro": "Salutul soarelui A",
+    "th": "ท่าไหว้พระอาทิตย์ A"
    },
    "aliases": {
     "en": [
@@ -5707,8 +5788,8 @@
     "es": "Diaphragmatic Breathing",
     "pt": "Diaphragmatic Breathing",
     "ja": "腹式呼吸",
-    "ro": "Diaphragmatic Breathing",
-    "th": "Diaphragmatic Breathing"
+    "ro": "Respirație diafragmatică",
+    "th": "หายใจด้วยกระบังลม"
    },
    "aliases": {
     "en": [],
@@ -5749,8 +5830,8 @@
     "es": "Controlled Articular Rotations",
     "pt": "Controlled Articular Rotations",
     "ja": "CARs（関節の制御回旋）",
-    "ro": "Mobilizare de gleznă",
-    "th": "โยกข้อเท้าเพิ่มความคล่องตัว"
+    "ro": "Rotații articulare controlate",
+    "th": "หมุนข้อต่อแบบควบคุม"
    },
    "aliases": {
     "en": [
@@ -5758,8 +5839,12 @@
      "Pain-Free Joint Circles",
      "Wrist Extensor Isometric"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Mobilizare de gleznă"
+    ],
+    "th": [
+     "โยกข้อเท้าเพิ่มความคล่องตัว"
+    ]
    }
   },
   {
@@ -5910,8 +5995,8 @@
     "es": "Straight-Arm Pulldown",
     "pt": "Straight-Arm Pulldown",
     "ja": "ストレートアーム・プルダウン",
-    "ro": "Straight-Arm Pulldown",
-    "th": "Straight-Arm Pulldown"
+    "ro": "Tracțiune la cablu cu brațele întinse",
+    "th": "ดึงสายเคเบิลลงแขนตรง"
    },
    "aliases": {
     "en": [],
@@ -6027,18 +6112,21 @@
     "es": "Preacher Curl Machine",
     "pt": "Preacher Curl Machine",
     "ja": "プリーチャーカールマシン",
-    "ro": "Flexii la banca Scott cu bara dreaptă",
-    "th": "พรีชเชอร์เคิร์ลด้วยบาร์ตรง"
+    "ro": "Aparat Scott pentru biceps",
+    "th": "เครื่องพรีชเชอร์เคิร์ล"
    },
    "aliases": {
     "en": [
      "preacher curls straight barbell"
     ],
     "ro": [
+     "Flexii la banca Scott cu bara dreaptă",
      "flexii scott",
      "biceps banca scott"
     ],
-    "th": []
+    "th": [
+     "พรีชเชอร์เคิร์ลด้วยบาร์ตรง"
+    ]
    }
   },
   {
@@ -6151,18 +6239,21 @@
     "es": "Dumbbell Shrug",
     "pt": "Dumbbell Shrug",
     "ja": "ダンベルシュラグ",
-    "ro": "Ridicări din umeri cu bara",
-    "th": "ยักไหล่ด้วยบาร์เบล"
+    "ro": "Ridicări din umeri cu gantere",
+    "th": "ยักไหล่ด้วยดัมเบล"
    },
    "aliases": {
     "en": [
      "trap shrug"
     ],
     "ro": [
+     "Ridicări din umeri cu bara",
      "trapez",
      "ridicari trapez"
     ],
-    "th": []
+    "th": [
+     "ยักไหล่ด้วยบาร์เบล"
+    ]
    }
   },
   {
@@ -6369,13 +6460,17 @@
     "es": "Cable Glute Kickback",
     "pt": "Cable Glute Kickback",
     "ja": "ケーブルグルートキックバック",
-    "ro": "Extensii pentru fesieri la aparat",
-    "th": "เครื่องเตะขาไปด้านหลัง"
+    "ro": "Extensii pentru fesieri la cablu",
+    "th": "เตะขาไปด้านหลังด้วยเคเบิล"
    },
    "aliases": {
     "en": [],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Extensii pentru fesieri la aparat"
+    ],
+    "th": [
+     "เครื่องเตะขาไปด้านหลัง"
+    ]
    }
   },
   {
@@ -9509,8 +9604,8 @@
     "es": "Overhead Carry",
     "pt": "Overhead Carry",
     "ja": "オーバーヘッドキャリー",
-    "ro": "Overhead Carry",
-    "th": "Overhead Carry"
+    "ro": "Mers cu greutatea deasupra capului",
+    "th": "เดินถือเวทเหนือศีรษะ"
    },
    "aliases": {
     "en": [],
@@ -9550,8 +9645,8 @@
     "es": "Front Rack Carry",
     "pt": "Front Rack Carry",
     "ja": "フロントラックキャリー",
-    "ro": "Front Rack Carry",
-    "th": "Front Rack Carry"
+    "ro": "Mers cu greutatea la umeri",
+    "th": "เดินถือเวทในท่าฟรอนต์แร็ก"
    },
    "aliases": {
     "en": [],
@@ -10518,8 +10613,8 @@
     "es": "Suitcase Deadlift",
     "pt": "Suitcase Deadlift",
     "ja": "スーツケースデッドリフト",
-    "ro": "Suitcase Deadlift",
-    "th": "Suitcase Deadlift"
+    "ro": "Îndreptări cu greutatea pe o parte",
+    "th": "ซูตเคสเดดลิฟต์"
    },
    "aliases": {
     "en": [],
@@ -10598,8 +10693,8 @@
     "es": "Plank Pull-Through",
     "pt": "Plank Pull-Through",
     "ja": "プランクプルスルー",
-    "ro": "Plank Pull-Through",
-    "th": "Plank Pull-Through"
+    "ro": "Planșă cu tragerea ganterei pe sub corp",
+    "th": "แพลงก์ลากดัมเบลลอดใต้ลำตัว"
    },
    "aliases": {
     "en": [],
@@ -10679,8 +10774,8 @@
     "es": "Single-Arm Dumbbell Press",
     "pt": "Single-Arm Dumbbell Press",
     "ja": "ワンハンド・ダンベルプレス",
-    "ro": "Single-Arm Dumbbell Press",
-    "th": "Single-Arm Dumbbell Press"
+    "ro": "Împins deasupra capului cu o ganteră",
+    "th": "ดัมเบลเพรสแขนเดียว"
    },
    "aliases": {
     "en": [],
@@ -11652,8 +11747,8 @@
     "es": "Bent-Over Dumbbell Row",
     "pt": "Bent-Over Dumbbell Row",
     "ja": "ベントオーバー・ダンベルロウ",
-    "ro": "Bent-Over Dumbbell Row",
-    "th": "Bent-Over Dumbbell Row"
+    "ro": "Ramat aplecat cu gantere",
+    "th": "ดัมเบลโรว์แบบก้มตัว"
    },
    "aliases": {
     "en": [],
@@ -11769,8 +11864,8 @@
     "es": "Prone Floor Row",
     "pt": "Prone Floor Row",
     "ja": "うつ伏せロウ",
-    "ro": "Prone Floor Row",
-    "th": "Prone Floor Row"
+    "ro": "Ramat din culcat pe burtă",
+    "th": "โรว์ในท่านอนคว่ำ"
    },
    "aliases": {
     "en": [],
@@ -12246,8 +12341,8 @@
     "es": "Chair Step-Up",
     "pt": "Chair Step-Up",
     "ja": "椅子ステップアップ",
-    "ro": "Chair Step-Up",
-    "th": "Chair Step-Up"
+    "ro": "Urcare pe scaun",
+    "th": "ก้าวขึ้นเก้าอี้"
    },
    "aliases": {
     "en": [],
@@ -12403,8 +12498,8 @@
     "es": "Band Good Morning",
     "pt": "Band Good Morning",
     "ja": "バンドグッドモーニング",
-    "ro": "Band Good Morning",
-    "th": "Band Good Morning"
+    "ro": "Aplecări „bună dimineața” cu bandă",
+    "th": "กู๊ดมอร์นิงด้วยยางยืด"
    },
    "aliases": {
     "en": [
@@ -12445,8 +12540,8 @@
     "es": "Band Overhead Press",
     "pt": "Band Overhead Press",
     "ja": "バンド・オーバーヘッドプレス",
-    "ro": "Band Overhead Press",
-    "th": "Band Overhead Press"
+    "ro": "Împins deasupra capului cu bandă",
+    "th": "โอเวอร์เฮดเพรสด้วยยางยืด"
    },
    "aliases": {
     "en": [],
@@ -12528,8 +12623,8 @@
     "es": "Loaded Backpack Carry",
     "pt": "Loaded Backpack Carry",
     "ja": "バックパック・キャリー（荷重あり）",
-    "ro": "Loaded Backpack Carry",
-    "th": "Loaded Backpack Carry"
+    "ro": "Mers cu rucsac îngreunat",
+    "th": "เดินแบกเป้ถ่วงน้ำหนัก"
    },
    "aliases": {
     "en": [],
@@ -12568,8 +12663,8 @@
     "es": "Suitcase Hold",
     "pt": "Suitcase Hold",
     "ja": "スーツケースホールド",
-    "ro": "Suitcase Hold",
-    "th": "Suitcase Hold"
+    "ro": "Menținere cu greutate într-o mână",
+    "th": "ยืนถือน้ำหนักข้างเดียว"
    },
    "aliases": {
     "en": [],
@@ -12896,8 +12991,8 @@
     "es": "Side Plank from Knees",
     "pt": "Side Plank from Knees",
     "ja": "膝つきサイドプランク",
-    "ro": "Side Plank from Knees",
-    "th": "Side Plank from Knees"
+    "ro": "Planșă laterală de pe genunchi",
+    "th": "แพลงก์ข้างแบบวางเข่า"
    },
    "aliases": {
     "en": [],
@@ -13906,8 +14001,8 @@
     "es": "Kettlebell Romanian Deadlift",
     "pt": "Kettlebell Romanian Deadlift",
     "ja": "ケトルベル・ルーマニアンデッドリフト",
-    "ro": "Kettlebell Romanian Deadlift",
-    "th": "Kettlebell Romanian Deadlift"
+    "ro": "Îndreptări românești cu kettlebell",
+    "th": "โรมาเนียนเดดลิฟต์เคตเทิลเบล"
    },
    "aliases": {
     "en": [],
@@ -14032,8 +14127,8 @@
     "es": "Kettlebell Good Morning",
     "pt": "Kettlebell Good Morning",
     "ja": "ケトルベル・グッドモーニング",
-    "ro": "Kettlebell Good Morning",
-    "th": "Kettlebell Good Morning"
+    "ro": "Aplecări „bună dimineața” cu kettlebell",
+    "th": "กู๊ดมอร์นิงด้วยเคตเทิลเบล"
    },
    "aliases": {
     "en": [],
@@ -14073,8 +14168,8 @@
     "es": "Kettlebell Row",
     "pt": "Kettlebell Row",
     "ja": "ケトルベルロウ",
-    "ro": "Kettlebell Row",
-    "th": "Kettlebell Row"
+    "ro": "Ramat cu kettlebell",
+    "th": "โรว์ด้วยเคตเทิลเบล"
    },
    "aliases": {
     "en": [],
@@ -15785,8 +15880,8 @@
     "es": "Hip Thrust (Bodyweight)",
     "pt": "Hip Thrust (Bodyweight)",
     "ja": "ヒップスラスト（自重）",
-    "ro": "Hip Thrust (Bodyweight)",
-    "th": "Hip Thrust (Bodyweight)"
+    "ro": "Împins de șold (greutatea corpului)",
+    "th": "ฮิปทรัสต์ (น้ำหนักตัว)"
    },
    "aliases": {
     "en": [],
@@ -15980,8 +16075,8 @@
     "es": "Calf Raise on Step",
     "pt": "Calf Raise on Step",
     "ja": "段差カーフレイズ",
-    "ro": "Calf Raise on Step",
-    "th": "Calf Raise on Step"
+    "ro": "Ridicări pe vârfuri pe treaptă",
+    "th": "เขย่งน่องบนขั้นบันได"
    },
    "aliases": {
     "en": [],
@@ -17231,8 +17326,8 @@
     "es": "Ring Row (Supinated)",
     "pt": "Ring Row (Supinated)",
     "ja": "リングロウ（逆手）",
-    "ro": "Ring Row (Supinated)",
-    "th": "Ring Row (Supinated)"
+    "ro": "Ramat la inele (priză supinată)",
+    "th": "ริงโรว์แบบหงายมือ"
    },
    "aliases": {
     "en": [],
@@ -18069,8 +18164,8 @@
     "es": "Plank with Shoulder Tap",
     "pt": "Plank with Shoulder Tap",
     "ja": "プランク・ショルダータップ",
-    "ro": "Plank with Shoulder Tap",
-    "th": "Plank with Shoulder Tap"
+    "ro": "Planșă cu atingerea umerilor",
+    "th": "แพลงก์แตะไหล่"
    },
    "aliases": {
     "en": [],
@@ -18107,8 +18202,8 @@
     "es": "Single-Arm Single-Leg Plank",
     "pt": "Single-Arm Single-Leg Plank",
     "ja": "片手片足プランク",
-    "ro": "Single-Arm Single-Leg Plank",
-    "th": "Single-Arm Single-Leg Plank"
+    "ro": "Planșă pe un braț și un picior",
+    "th": "แพลงก์แขนเดียวขาเดียว"
    },
    "aliases": {
     "en": [],
@@ -18146,8 +18241,8 @@
     "es": "Side Plank with Leg Lift",
     "pt": "Side Plank with Leg Lift",
     "ja": "サイドプランク・レッグリフト",
-    "ro": "Side Plank with Leg Lift",
-    "th": "Side Plank with Leg Lift"
+    "ro": "Planșă laterală cu ridicarea piciorului",
+    "th": "แพลงก์ข้างยกขา"
    },
    "aliases": {
     "en": [],
@@ -18185,8 +18280,8 @@
     "es": "Copenhagen Side Plank - Long Lever",
     "pt": "Copenhagen Side Plank - Long Lever",
     "ja": "コペンハーゲン・サイドプランク（ロングレバー）",
-    "ro": "Copenhagen Side Plank - Long Lever",
-    "th": "Copenhagen Side Plank - Long Lever"
+    "ro": "Planșă laterală Copenhagen cu piciorul întins",
+    "th": "โคเปนเฮเกนแพลงก์ข้างแบบเหยียดขา"
    },
    "aliases": {
     "en": [],
@@ -18394,8 +18489,8 @@
     "es": "Barbell Rack Pull",
     "pt": "Barbell Rack Pull",
     "ja": "バーベル・ラックプル",
-    "ro": "Barbell Rack Pull",
-    "th": "Barbell Rack Pull"
+    "ro": "Rack pull cu haltera",
+    "th": "แร็คพูลด้วยบาร์เบล"
    },
    "aliases": {
     "en": [],
@@ -18436,8 +18531,8 @@
     "es": "Deficit Romanian Deadlift",
     "pt": "Deficit Romanian Deadlift",
     "ja": "デフィシット・ルーマニアンデッドリフト",
-    "ro": "Deficit Romanian Deadlift",
-    "th": "Deficit Romanian Deadlift"
+    "ro": "Îndreptări românești de pe platformă",
+    "th": "โรมาเนียนเดดลิฟต์บนแท่นยกสูง"
    },
    "aliases": {
     "en": [],
@@ -18479,8 +18574,8 @@
     "es": "Snatch-Grip Romanian Deadlift",
     "pt": "Snatch-Grip Romanian Deadlift",
     "ja": "スナッチグリップ・ルーマニアンデッドリフト",
-    "ro": "Snatch-Grip Romanian Deadlift",
-    "th": "Snatch-Grip Romanian Deadlift"
+    "ro": "Îndreptări românești cu priză largă",
+    "th": "โรมาเนียนเดดลิฟต์แบบจับกว้าง"
    },
    "aliases": {
     "en": [],
@@ -18563,8 +18658,8 @@
     "es": "Barbell Glute Bridge",
     "pt": "Barbell Glute Bridge",
     "ja": "バーベル・グルートブリッジ",
-    "ro": "Barbell Glute Bridge",
-    "th": "Barbell Glute Bridge"
+    "ro": "Podul fesier cu haltera",
+    "th": "สะพานก้นด้วยบาร์เบล"
    },
    "aliases": {
     "en": [],
@@ -20960,8 +21055,8 @@
     "es": "Hammer-Strength Row Machine",
     "pt": "Hammer-Strength Row Machine",
     "ja": "ハンマーストレングス・ロウマシン",
-    "ro": "Hammer-Strength Row Machine",
-    "th": "Hammer-Strength Row Machine"
+    "ro": "Ramat la aparat cu discuri",
+    "th": "เครื่องโรว์แบบใส่แผ่นน้ำหนัก"
    },
    "aliases": {
     "en": [],
@@ -21000,8 +21095,8 @@
     "es": "Hammer-Strength Incline Press",
     "pt": "Hammer-Strength Incline Press",
     "ja": "ハンマーストレングス・インクラインプレス",
-    "ro": "Hammer-Strength Incline Press",
-    "th": "Hammer-Strength Incline Press"
+    "ro": "Împins înclinat la aparat cu discuri",
+    "th": "เครื่องอินไคลน์เพรสแบบใส่แผ่นน้ำหนัก"
    },
    "aliases": {
     "en": [],
@@ -21844,8 +21939,8 @@
     "es": "Stationary Bike",
     "pt": "Stationary Bike",
     "ja": "フィットネスバイク",
-    "ro": "Stationary Bike",
-    "th": "Stationary Bike"
+    "ro": "Bicicletă staționară",
+    "th": "จักรยานอยู่กับที่"
    },
    "aliases": {
     "en": [
@@ -21887,8 +21982,8 @@
     "es": "Outdoor Cycling",
     "pt": "Outdoor Cycling",
     "ja": "屋外サイクリング",
-    "ro": "Outdoor Cycling",
-    "th": "Outdoor Cycling"
+    "ro": "Ciclism în aer liber",
+    "th": "ปั่นจักรยานกลางแจ้ง"
    },
    "aliases": {
     "en": [
@@ -21928,8 +22023,8 @@
     "es": "Treadmill",
     "pt": "Treadmill",
     "ja": "トレッドミル",
-    "ro": "Mers la bandă",
-    "th": "เดินบนลู่วิ่ง"
+    "ro": "Bandă de alergare",
+    "th": "ลู่วิ่ง"
    },
    "aliases": {
     "en": [
@@ -21938,6 +22033,7 @@
      "treadmill running"
     ],
     "ro": [
+     "Mers la bandă",
      "banda",
      "mers banda",
      "mers pe banda",
@@ -21946,7 +22042,7 @@
      "alergare banda"
     ],
     "th": [
-     "ลู่วิ่ง",
+     "เดินบนลู่วิ่ง",
      "เดินลู่วิ่ง",
      "วิ่งบนลู่วิ่ง",
      "วิ่งลู่วิ่ง"
@@ -22028,8 +22124,8 @@
     "es": "Walking",
     "pt": "Walking",
     "ja": "ウォーキング",
-    "ro": "Walking",
-    "th": "Walking"
+    "ro": "Mers",
+    "th": "เดิน"
    },
    "aliases": {
     "en": [
@@ -22157,8 +22253,8 @@
     "es": "Ski Erg",
     "pt": "Ski Erg",
     "ja": "スキーエルゴ",
-    "ro": "Intervale la SkiErg",
-    "th": "สกีเอิร์กอินเทอร์วัล"
+    "ro": "Ergometru de schi",
+    "th": "เครื่องสกีเอิร์ก"
    },
    "aliases": {
     "en": [
@@ -22167,8 +22263,12 @@
      "SkiErg 500 m Interval",
      "SkiErg 500 m Smooth Finish"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Intervale la SkiErg"
+    ],
+    "th": [
+     "สกีเอิร์กอินเทอร์วัล"
+    ]
    }
   },
   {
@@ -22202,15 +22302,19 @@
     "es": "Air Bike",
     "pt": "Air Bike",
     "ja": "エアバイク",
-    "ro": "Sprint la bicicleta Assault",
-    "th": "สปรินต์แอร์ไบค์"
+    "ro": "Bicicletă cu aer",
+    "th": "แอร์ไบค์"
    },
    "aliases": {
     "en": [
      "Assault Bike Interval"
     ],
-    "ro": [],
-    "th": []
+    "ro": [
+     "Sprint la bicicleta Assault"
+    ],
+    "th": [
+     "สปรินต์แอร์ไบค์"
+    ]
    }
   },
   {
@@ -22244,8 +22348,8 @@
     "es": "Elliptical",
     "pt": "Elliptical",
     "ja": "エリプティカル",
-    "ro": "Elliptical",
-    "th": "Elliptical"
+    "ro": "Eliptică",
+    "th": "เครื่องเดินวงรี"
    },
    "aliases": {
     "en": [],
@@ -22283,8 +22387,8 @@
     "es": "Stair Climber",
     "pt": "Stair Climber",
     "ja": "ステアクライマー",
-    "ro": "Stair Climber",
-    "th": "Stair Climber"
+    "ro": "Aparat de urcat scări",
+    "th": "เครื่องขึ้นบันได"
    },
    "aliases": {
     "en": [],
@@ -22322,8 +22426,8 @@
     "es": "Swimming",
     "pt": "Swimming",
     "ja": "水泳",
-    "ro": "Swimming",
-    "th": "Swimming"
+    "ro": "Înot",
+    "th": "ว่ายน้ำ"
    },
    "aliases": {
     "en": [],
@@ -22361,8 +22465,8 @@
     "es": "Jump Rope",
     "pt": "Jump Rope",
     "ja": "縄跳び",
-    "ro": "Jump Rope",
-    "th": "Jump Rope"
+    "ro": "Sărituri cu coarda",
+    "th": "กระโดดเชือก"
    },
    "aliases": {
     "en": [],
@@ -22400,8 +22504,8 @@
     "es": "Sled Push or Drag",
     "pt": "Sled Push or Drag",
     "ja": "スレッドプッシュ／ドラッグ",
-    "ro": "Sled Push or Drag",
-    "th": "Sled Push or Drag"
+    "ro": "Sanie împinsă sau trasă",
+    "th": "ดันหรือลากสเลด"
    },
    "aliases": {
     "en": [],

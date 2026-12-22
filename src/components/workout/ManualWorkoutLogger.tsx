@@ -3,10 +3,9 @@ import type { PointerEvent as ReactPointerEvent } from 'react'
 import { format, parseISO } from 'date-fns'
 import { Reorder, motion, useDragControls } from 'framer-motion'
 import {
-  EXERCISE_CHOICES,
-  catalogExerciseByName,
   displayExerciseName,
   searchExerciseCatalog,
+  shownExerciseName,
   type ExerciseCatalogItem,
 } from '../../data/exerciseCatalog'
 import { descriptorForExercise } from '../../lib/exerciseLogging'
@@ -86,11 +85,8 @@ function clonePreset(exercises: ManualExerciseDraft[], preserveIds = false): Man
   }))
 }
 
-function localizedDraftName(exercise: ManualExerciseDraft, language: 'en' | 'ro' | 'th'): string {
-  const catalog = exercise.catalogId
-    ? EXERCISE_CHOICES.find((item) => item.id === exercise.catalogId)
-    : catalogExerciseByName(exercise.canonicalName)
-  return catalog ? displayExerciseName(catalog, language) : exercise.canonicalName
+function localizedDraftName({ canonicalName }: ManualExerciseDraft, language: 'en' | 'ro' | 'th'): string {
+  return shownExerciseName(canonicalName, language) ?? translateInterfaceText(canonicalName, language)
 }
 
 function automaticWorkoutTitle(exercises: ManualExerciseDraft[], language: 'en' | 'ro' | 'th'): string {

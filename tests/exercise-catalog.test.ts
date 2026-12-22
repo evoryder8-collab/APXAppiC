@@ -6,7 +6,9 @@ import {
   EXERCISE_CATALOG,
   catalogExerciseByName,
   displayExerciseName,
+  EXERCISE_CHOICES,
   searchExerciseCatalog,
+  shownExerciseName,
 } from '../src/data/exerciseCatalog.ts'
 import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
 import { descriptorForExercise } from '../src/lib/exerciseLogging.ts'
@@ -156,4 +158,24 @@ test('Thai search and native names resolve to canonical exercises', () => {
   assert.equal(catalogExerciseByName('Tracțiuni la bară')?.id, 'pull_up')
   assert.ok(searchExerciseCatalog('น่อง', 'all', 'th').some((exercise) => exercise.id === 'standing_calf_raise'))
   assert.ok(searchExerciseCatalog('หน้าท้อง', 'all', 'th').some((exercise) => exercise.id === 'machine_crunch'))
+})
+
+test('every library exercise has its own name, also where it took over the row of another one', () => {
+  for (const item of EXERCISE_CHOICES) for (const language of ['en', 'ro', 'th'] as const) {
+    assert.equal(shownExerciseName(item.name, language), item.names[language], `${item.id} ${language}`)
+  }
+  for (const [name, romanian, thai] of [
+    ['Dumbbell Curl', 'Flexii cu gantere pentru biceps', 'ดัมเบลเคิร์ล'],
+    ['Dumbbell Shrug', 'Ridicări din umeri cu gantere', 'ยักไหล่ด้วยดัมเบล'],
+    ['Cable Fly', 'Fluturări la cablu', 'เคเบิลฟลาย'],
+    ['Overhead Triceps Extension', 'Extensii triceps deasupra capului', 'เหยียดไตรเซปส์เหนือศีรษะ'],
+    ['Thoracic Extension', 'Extensie toracică', 'เหยียดหลังส่วนบน'],
+    ['Hanging Knee Raise', 'Ridicări de genunchi din atârnat', 'ยกเข่าขณะโหนบาร์'],
+    ['Calf Raise on Step', 'Ridicări pe vârfuri pe treaptă', 'เขย่งน่องบนขั้นบันได'],
+  ]) {
+    assert.equal(shownExerciseName(name, 'ro'), romanian)
+    assert.equal(shownExerciseName(name, 'th'), thai)
+  }
+  assert.equal(shownExerciseName('Push-up', 'en'), 'Push-Up', 'another spelling of the same name')
+  assert.ok(searchExerciseCatalog('flexii gantere', 'all', 'ro').some((exercise) => exercise.id === 'dumbbell_curl'))
 })
