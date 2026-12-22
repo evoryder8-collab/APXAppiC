@@ -1280,6 +1280,7 @@ private struct WaterQuickAddSheet: View {
     @State private var language = LanguageState.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(AppSession.self) private var session
     let date: Date
     let drinkLiters: Double
@@ -1319,222 +1320,29 @@ private struct WaterQuickAddSheet: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(language.text("Water quick add")).font(APEXFont.display(24))
-                    Text(language.format("Drinks %.2f L · Food %.2f L", drinkLiters, foodLiters))
-                        .font(APEXFont.body(10, weight: .medium))
-                        .foregroundStyle(APEXColor.secondaryInk)
+        /* Fills the sheet, and scrolls when large text needs more than the sheet has. */
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    header
+                    /* The figure owns the free space, so it grows with the sheet
+                       instead of sitting small above a field of emptiness. */
+                    HydrationFigureGauge(
+                        totalLiters: totalLiters,
+                        targetLiters: targetLiters,
+                        sex: sex,
+                        composition: composition
+                    )
+                    .allowsHitTesting(false) // hydration gauge is presentation only
+                    .frame(maxWidth: .infinity, minHeight: customIsFocused ? 0 : 150, maxHeight: .infinity)
+                    .padding(.top, 8)
+                    totalCard
+                    controls
                 }
-                Spacer()
-                Button { dismiss() } label: {
-                    Text(language.text("Done"))
-                        .font(APEXFont.body(13, weight: .bold))
-                        .foregroundStyle(APEXColor.cyan)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 40)
-                        .background(.thinMaterial, in: Capsule())
-                        .overlay(Capsule().stroke(APEXColor.cyan.opacity(0.20), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("hydration-done")
+                .frame(minHeight: proxy.size.height)
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 18)
-
-            /* The figure owns the free space, so it grows with the sheet
-               instead of sitting small above a field of emptiness. */
-            HydrationFigureGauge(
-                totalLiters: totalLiters,
-                targetLiters: targetLiters,
-                sex: sex,
-                composition: composition
-            )
-            .allowsHitTesting(false) // hydration gauge is presentation only
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.top, 8)
-
-            VStack(spacing: 11) {
-                HStack(alignment: .lastTextBaseline, spacing: 7) {
-                    Text(language.format("%.2f", totalLiters))
-                        .font(APEXFont.mono(30, weight: .bold))
-                        .foregroundStyle(APEXColor.ink)
-                        .contentTransition(.numericText())
-                        .scaleEffect(pulse ? 1.06 : 1)
-                    Text(language.format("/ %.2f L", targetLiters))
-                        .font(APEXFont.mono(18, weight: .semibold))
-                        .foregroundStyle(APEXColor.secondaryInk)
-                }
-
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(APEXColor.ink.opacity(0.08))
-                        compositionGradient
-                            .frame(width: max(0, proxy.size.width * progress))
-                            .clipShape(Capsule())
-                    }
-                }
-                .frame(height: 8)
-
-                Text(targetLiters > 0
-                     ? language.format("%.0f%% of today's target", min(1, totalLiters / targetLiters) * 100)
-                     : "")
-                    .font(APEXFont.body(11, weight: .semibold))
-                    .foregroundStyle(APEXColor.secondaryInk)
-
-                if !composition.isEmpty {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 8) {
-                            ForEach(Array(composition.enumerated()), id: \.offset) { _, band in
-                                Label {
-                                    Text("\(hydrationBandName(band.kind)) · \(band.milliliters) \(language.language.locale.millilitre)")
-                                } icon: {
-                                    Image(systemName: band.iconToken)
-                                }
-                                .font(APEXFont.mono(9, weight: .bold))
-                                .foregroundStyle(hydrationColor(band.paletteToken))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 5)
-                                .background(
-                                    hydrationColor(band.paletteToken).opacity(0.10),
-                                    in: Capsule()
-                                )
-                            }
-                        }
-                    }
-                    .scrollIndicators(.hidden)
-                    .accessibilityIdentifier("hydration-composition")
-                }
-            }
-            .padding(15)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(.white.opacity(0.72), lineWidth: 1)
-            )
-            .shadow(color: APEXColor.cyan.opacity(0.08), radius: 18, y: 8)
-            .padding(.horizontal, 22)
-            .padding(.top, 8)
-            .padding(.bottom, 16)
-
-            VStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(language.text("ADD")).font(APEXFont.mono(10, weight: .bold))
-                        .foregroundStyle(APEXColor.secondaryInk)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 9) {
-                            ForEach(session.hydrationPresets) { preset in
-                                presetButton(preset)
-                            }
-                        }
-                    }
-                    .scrollIndicators(.hidden)
-                    .accessibilityIdentifier("hydration-presets")
-                    HStack(spacing: 9) {
-                        HStack(spacing: 8) {
-                            HStack(spacing: 8) {
-                                TextField("Custom amount", text: $customML)
-                                    .keyboardType(.numberPad)
-                                    .font(APEXFont.mono(14, weight: .semibold))
-                                    .multilineTextAlignment(.trailing)
-                                    .onSubmit(addCustom)
-                                    .submitLabel(.done)
-                                    .focused($customIsFocused)
-                                    .accessibilityIdentifier("hydration-custom-ml")
-                                Text(language.language.locale.millilitre)
-                                    .font(APEXFont.mono(12, weight: .bold))
-                                    .foregroundStyle(APEXColor.secondaryInk)
-                                    .allowsHitTesting(false)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .contentShape(Rectangle())
-                            .onTapGesture { customIsFocused = true }
-                            if customIsFocused {
-                                Button {
-                                    customIsFocused = false
-                                } label: {
-                                    Image(systemName: "keyboard.chevron.compact.down")
-                                        .font(.system(size: 17, weight: .bold))
-                                        .foregroundStyle(APEXColor.cyan)
-                                        .frame(width: 34, height: 34)
-                                        .background(APEXColor.cyan.opacity(0.10), in: Circle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Hide keyboard")
-                                .accessibilityIdentifier("hydration-keyboard-dismiss")
-                            }
-                        }
-                        .padding(.horizontal, 13)
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(APEXColor.cyan.opacity(customIsFocused ? 0.55 : 0.16), lineWidth: 1)
-                        )
-
-                        Button(action: addCustom) {
-                            Label(language.text("Add"), systemImage: "plus")
-                                .font(APEXFont.body(12, weight: .bold))
-                                .foregroundStyle(customAmountML == nil ? APEXColor.ink.opacity(0.72) : .white)
-                                .padding(.horizontal, 14)
-                                .frame(minHeight: 54)
-                                .background(
-                                    customAmountML == nil
-                                        ? AnyShapeStyle(APEXColor.ink.opacity(0.09))
-                                        : AnyShapeStyle(APEXColor.cyan.gradient),
-                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                )
-                                .overlay {
-                                    if customAmountML == nil {
-                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                            .stroke(APEXColor.ink.opacity(0.12), lineWidth: 1)
-                                    }
-                                }
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(customAmountML == nil)
-                        .accessibilityIdentifier("hydration-custom-add")
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(language.text("REMOVE")).font(APEXFont.mono(10, weight: .bold))
-                        .foregroundStyle(APEXColor.secondaryInk)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    HStack(spacing: 9) {
-                        ForEach([250, 300, 500], id: \.self) { amount in
-                            quickButton("− \(amount)", tint: APEXColor.danger) {
-                                commit(-Double(amount) / 1_000)
-                            }
-                            .disabled(drinkLiters <= 0)
-                            .opacity(drinkLiters <= 0 ? 0.35 : 1)
-                        }
-                        Button {
-                            showsManagement = true
-                        } label: {
-                            VStack(spacing: 3) {
-                                Image(systemName: "gearshape.fill")
-                                Text(language.shortText("Settings"))
-                                    .font(APEXFont.body(10, weight: .bold))
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                            .foregroundStyle(APEXColor.cyan)
-                            .background(APEXColor.cyan.opacity(0.09), in: RoundedRectangle(cornerRadius: 15))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 15)
-                                    .stroke(APEXColor.cyan.opacity(0.16), lineWidth: 1)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Hydration settings, presets and history")
-                        .accessibilityIdentifier("hydration-settings-bottom")
-                    }
-                }
-            }
-            .padding(.horizontal, 22)
-            .padding(.bottom, 26)
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
         .presentationBackground(.ultraThinMaterial)
         .sheet(isPresented: $showsManagement) {
@@ -1559,6 +1367,248 @@ private struct WaterQuickAddSheet: View {
             }
             .ignoresSafeArea()
         }
+    }
+
+    /// The accessibility sizes, where two things no longer fit beside each other.
+    private var stacks: Bool { textSize.isAccessibilitySize }
+
+    private var header: some View {
+        (stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(language.text("Water quick add")).font(APEXFont.display(stacks ? 20 : 24))
+                Text(language.format("Drinks %.2f L · Food %.2f L", drinkLiters, foodLiters))
+                    .font(APEXFont.body(10, weight: .medium))
+                    .foregroundStyle(APEXColor.secondaryInk)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button { dismiss() } label: {
+                Text(language.text("Done"))
+                    .font(APEXFont.body(13, weight: .bold))
+                    .fixedSize()
+                    .foregroundStyle(APEXColor.cyan)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 40)
+                    .background(.thinMaterial, in: Capsule())
+                    .overlay(Capsule().stroke(APEXColor.cyan.opacity(0.20), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("hydration-done")
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 18)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var totalCard: some View {
+        VStack(spacing: 11) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .lastTextBaseline, spacing: 7) { amounts }
+                VStack(spacing: 0) { amounts }
+            }
+
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(APEXColor.ink.opacity(0.08))
+                    compositionGradient
+                        .frame(width: max(0, proxy.size.width * progress))
+                        .clipShape(Capsule())
+                }
+            }
+            .frame(height: 8)
+
+            Text(targetLiters > 0
+                 ? language.format("%.0f%% of today's target", min(1, totalLiters / targetLiters) * 100)
+                 : "")
+                .font(APEXFont.body(11, weight: .semibold))
+                .foregroundStyle(APEXColor.secondaryInk)
+                .multilineTextAlignment(.center)
+
+            if !composition.isEmpty {
+                if stacks {
+                    VStack(alignment: .leading, spacing: 8) { bands }
+                } else {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 8) { bands }
+                    }
+                    .scrollIndicators(.hidden)
+                    .accessibilityIdentifier("hydration-composition")
+                }
+            }
+        }
+        .padding(15)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(.white.opacity(0.72), lineWidth: 1)
+        )
+        .shadow(color: APEXColor.cyan.opacity(0.08), radius: 18, y: 8)
+        .padding(.horizontal, 22)
+        .padding(.top, 8)
+        .padding(.bottom, 16)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var amounts: some View {
+        Text(language.format("%.2f", totalLiters))
+            .font(APEXFont.mono(30, weight: .bold))
+            .foregroundStyle(APEXColor.ink)
+            .contentTransition(.numericText())
+            .scaleEffect(pulse ? 1.06 : 1)
+        Text(language.format("/ %.2f L", targetLiters))
+            .font(APEXFont.mono(18, weight: .semibold))
+            .foregroundStyle(APEXColor.secondaryInk)
+    }
+
+    private var bands: some View {
+        ForEach(Array(composition.enumerated()), id: \.offset) { _, band in
+            Label {
+                Text("\(hydrationBandName(band.kind)) · \(band.milliliters) \(language.language.locale.millilitre)")
+            } icon: {
+                Image(systemName: band.iconToken)
+            }
+            .font(APEXFont.mono(9, weight: .bold))
+            .foregroundStyle(hydrationColor(band.paletteToken))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(
+                hydrationColor(band.paletteToken).opacity(0.10),
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+        }
+    }
+
+    private var controls: some View {
+        VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(language.text("ADD")).font(APEXFont.mono(10, weight: .bold))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 9) {
+                        ForEach(session.hydrationPresets) { preset in
+                            presetButton(preset)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .accessibilityIdentifier("hydration-presets")
+                Text(language.text("Custom amount"))
+                    .font(APEXFont.body(11, weight: .semibold))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .accessibilityHidden(true) // the field says it
+                (stacks ? AnyLayout(VStackLayout(spacing: 9)) : AnyLayout(HStackLayout(spacing: 9))) {
+                    HStack(spacing: 8) {
+                        HStack(spacing: 8) {
+                            TextField("Custom amount", text: $customML, prompt: Text(verbatim: "0"))
+                                .keyboardType(.numberPad)
+                                .font(APEXFont.mono(14, weight: .semibold))
+                                .multilineTextAlignment(.trailing)
+                                .onSubmit(addCustom)
+                                .submitLabel(.done)
+                                .focused($customIsFocused)
+                                .accessibilityIdentifier("hydration-custom-ml")
+                            Text(language.language.locale.millilitre)
+                                .font(APEXFont.mono(12, weight: .bold))
+                                .fixedSize()
+                                .foregroundStyle(APEXColor.secondaryInk)
+                                .allowsHitTesting(false)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .contentShape(Rectangle())
+                        .onTapGesture { customIsFocused = true }
+                        if customIsFocused {
+                            Button {
+                                customIsFocused = false
+                            } label: {
+                                Image(systemName: "keyboard.chevron.compact.down")
+                                    .font(.system(size: 17, weight: .bold))
+                                    .foregroundStyle(APEXColor.cyan)
+                                    .frame(width: 34, height: 34)
+                                    .background(APEXColor.cyan.opacity(0.10), in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Hide keyboard")
+                            .accessibilityIdentifier("hydration-keyboard-dismiss")
+                        }
+                    }
+                    .padding(.horizontal, 13)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(APEXColor.cyan.opacity(customIsFocused ? 0.55 : 0.16), lineWidth: 1)
+                    )
+
+                    Button(action: addCustom) {
+                        Label(language.text("Add"), systemImage: "plus")
+                            .font(APEXFont.body(12, weight: .bold))
+                            .fixedSize()
+                            .foregroundStyle(customAmountML == nil ? APEXColor.ink.opacity(0.72) : .white)
+                            .padding(.horizontal, 14)
+                            .frame(maxWidth: stacks ? .infinity : nil, minHeight: 54)
+                            .background(
+                                customAmountML == nil
+                                    ? AnyShapeStyle(APEXColor.ink.opacity(0.09))
+                                    : AnyShapeStyle(APEXColor.cyan.gradient),
+                                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            )
+                            .overlay {
+                                if customAmountML == nil {
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .stroke(APEXColor.ink.opacity(0.12), lineWidth: 1)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(customAmountML == nil)
+                    .accessibilityIdentifier("hydration-custom-add")
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 7) {
+                Text(language.text("REMOVE")).font(APEXFont.mono(10, weight: .bold))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: stacks ? 2 : 4),
+                    spacing: 9
+                ) {
+                    ForEach([250, 300, 500], id: \.self) { amount in
+                        quickButton("− \(amount)", tint: APEXColor.danger) {
+                            commit(-Double(amount) / 1_000)
+                        }
+                        .accessibilityLabel(language.format("Remove %@", "\(amount) \(language.language.locale.millilitre)"))
+                        .disabled(drinkLiters <= 0)
+                        .opacity(drinkLiters <= 0 ? 0.35 : 1)
+                    }
+                    Button {
+                        showsManagement = true
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: "gearshape.fill")
+                            Text(language.shortText("Settings"))
+                                .font(APEXFont.body(10, weight: .bold))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .foregroundStyle(APEXColor.cyan)
+                        .background(APEXColor.cyan.opacity(0.09), in: RoundedRectangle(cornerRadius: 15))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 15)
+                                .stroke(APEXColor.cyan.opacity(0.16), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Hydration settings, presets and history")
+                    .accessibilityIdentifier("hydration-settings-bottom")
+                }
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.bottom, 26)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /* Logging never dismisses the sheet: the figure animates the new level
@@ -1626,8 +1676,9 @@ private struct WaterQuickAddSheet: View {
             }
             .font(APEXFont.body(11, weight: .bold))
             .foregroundStyle(tint)
-        .frame(width: 84)
-        .frame(minHeight: 58)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .frame(minWidth: 84, minHeight: 58)
             .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 15))
         }
         .buttonStyle(.plain)
@@ -1639,6 +1690,7 @@ private struct WaterQuickAddSheet: View {
     private func quickButton(_ title: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .font(APEXFont.mono(13, weight: .bold))
+            .lineLimit(1)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(tint)
             .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 15))
@@ -2047,6 +2099,9 @@ private struct HydrationPresetEditor: View {
  * exactly on the body: 0 L at the feet, the target at the crown.
  */
 private struct HydrationFigureGauge: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .caption) private var labelHeight: CGFloat = 13
+    @ScaledMetric(relativeTo: .caption) private var scaledRulerWidth: CGFloat = 62
     @State private var language = LanguageState.shared
     let totalLiters: Double
     let targetLiters: Double
@@ -2077,18 +2132,23 @@ private struct HydrationFigureGauge: View {
         return values
     }
 
-    private func isLabelled(_ value: Double) -> Bool {
+    private func isLabelled(_ value: Double, span: CGFloat) -> Bool {
         if value == 0 || value == targetLiters { return true }
         let halves = value / 0.5
-        return abs(halves - halves.rounded()) < 0.001
+        guard abs(halves - halves.rounded()) < 0.001 else { return false }
+        // Only where the label is clear of the one below it and of the target.
+        return span * min(0.5, targetLiters - value) / targetLiters >= labelHeight
     }
 
     var body: some View {
         GeometryReader { proxy in
             let available = proxy.size
             /* Reserve the ruler column, then take the largest figure that
-               still fits both dimensions. */
-            let rulerWidth: CGFloat = 62
+               still fits both dimensions. At the accessibility sizes the
+               labels would lie over each other, and the amounts stand in large
+               type right below, so the figure stands alone. */
+            let showsRuler = !textSize.isAccessibilitySize
+            let rulerWidth: CGFloat = showsRuler ? scaledRulerWidth : 0
             let heightLimited = available.height
             let widthLimited = max(0, available.width - rulerWidth - 10) / aspect
             /* Never overflow the GeometryReader. UIKit-backed content can
@@ -2104,44 +2164,46 @@ private struct HydrationFigureGauge: View {
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
 
-                ZStack(alignment: .topLeading) {
-                    ForEach(tickValues, id: \.self) { value in
-                        let fraction = targetLiters > 0 ? value / targetLiters : 0
-                        let y = feetY - CGFloat(fraction) * span
-                        let labelled = isLabelled(value)
-                        let isTarget = value == targetLiters
-                        HStack(spacing: 4) {
-                            Spacer(minLength: 0)
-                            if labelled {
-                                Text(isTarget || value == 0
-                                     ? language.format("%.2f L", value).replacing(" ", with: "")
-                                     : language.format("%.1f", value))
-                                    .font(APEXFont.mono(isTarget ? 11 : 10, weight: isTarget ? .bold : .medium))
-                                    .foregroundStyle(isTarget ? APEXColor.cyan : APEXColor.secondaryInk)
-                                    .fixedSize()
+                if showsRuler {
+                    ZStack(alignment: .topLeading) {
+                        ForEach(tickValues, id: \.self) { value in
+                            let fraction = targetLiters > 0 ? value / targetLiters : 0
+                            let y = feetY - CGFloat(fraction) * span
+                            let labelled = isLabelled(value, span: span)
+                            let isTarget = value == targetLiters
+                            HStack(spacing: 4) {
+                                Spacer(minLength: 0)
+                                if labelled {
+                                    Text(isTarget || value == 0
+                                         ? language.format("%.2f L", value).replacing(" ", with: "")
+                                         : language.format("%.1f", value))
+                                        .font(APEXFont.mono(isTarget ? 11 : 10, weight: isTarget ? .bold : .medium))
+                                        .foregroundStyle(isTarget ? APEXColor.cyan : APEXColor.secondaryInk)
+                                        .fixedSize()
+                                }
+                                Rectangle()
+                                    .fill(isTarget ? APEXColor.cyan : APEXColor.secondaryInk.opacity(labelled ? 0.45 : 0.22))
+                                    .frame(width: labelled ? 12 : 6, height: isTarget ? 1.6 : 1)
                             }
-                            Rectangle()
-                                .fill(isTarget ? APEXColor.cyan : APEXColor.secondaryInk.opacity(labelled ? 0.45 : 0.22))
-                                .frame(width: labelled ? 12 : 6, height: isTarget ? 1.6 : 1)
-                        }
-                        .frame(width: rulerWidth, alignment: .trailing)
-                        .position(x: rulerWidth / 2, y: y)
-                    }
-
-                    /* Where the level actually stands right now */
-                    if progress > 0 {
-                        let y = feetY - CGFloat(progress) * span
-                        Text(language.format("%.2f", totalLiters))
-                            .font(APEXFont.mono(10, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background(APEXColor.cyan, in: Capsule())
+                            .frame(width: rulerWidth, alignment: .trailing)
                             .position(x: rulerWidth / 2, y: y)
-                            .animation(.spring(response: 0.75, dampingFraction: 0.85), value: progress)
+                        }
+
+                        /* Where the level actually stands right now */
+                        if progress > 0 {
+                            let y = feetY - CGFloat(progress) * span
+                            Text(language.format("%.2f", totalLiters))
+                                .font(APEXFont.mono(10, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(APEXColor.cyan, in: Capsule())
+                                .position(x: rulerWidth / 2, y: y)
+                                .animation(.spring(response: 0.75, dampingFraction: 0.85), value: progress)
+                        }
                     }
+                    .frame(width: rulerWidth, height: figureHeight)
                 }
-                .frame(width: rulerWidth, height: figureHeight)
 
                 HydrationFigureWebView(
                     progress: progress,

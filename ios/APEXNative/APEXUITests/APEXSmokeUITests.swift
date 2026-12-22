@@ -2101,6 +2101,57 @@ final class APEXSmokeUITests: XCTestCase {
         capture("food-without-calories")
     }
 
+    /// At the largest text the water sheet said "1…" for the amount and "−…" on its buttons, and could not scroll.
+    func testTheWaterSheetIsWholeAndUsableAtEveryTextSize() {
+        for size in ["L", "XXXL", "AccessibilityXXXL"] {
+            let app = configuredApp()
+            app.launchArguments += [
+                "-apex-ui-test-open-water", "-apex.ui-test-language", "de",
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size,
+            ]
+            app.launch()
+            let alert = app.alerts["FITR MAX"]
+            if alert.waitForExistence(timeout: 2) { alert.buttons.firstMatch.tap() }
+            let done = app.buttons["hydration-done"]
+            XCTAssertTrue(done.waitForExistence(timeout: 6), size)
+            XCTAssertTrue(done.isHittable, size)
+            capture("water-\(size)-top")
+
+            // The digits all have one width, so a cut amount is narrower than its characters.
+            let total = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+,[0-9]{2}")).firstMatch
+            let target = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "/ [0-9]+,[0-9]{2} l")).firstMatch
+            for amount in [total, target] {
+                XCTAssertTrue(amount.exists, size)
+                XCTAssertGreaterThan(
+                    amount.frame.width, amount.frame.height * 0.4 * CGFloat(amount.label.count), "\(size): \(amount.label)"
+                )
+            }
+
+            let field = app.textFields["hydration-custom-ml"], add = app.buttons["hydration-custom-add"]
+            XCTAssertTrue(scrollUntilVisible(field, in: app, attempts: 20), size)
+            field.tap()
+            field.typeText("300")
+            app.buttons["hydration-keyboard-dismiss"].tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), size)
+            XCTAssertTrue(scrollUntilVisible(add, in: app, attempts: 20), size)
+            let before = total.label
+            tapClearOfDock(add)
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", before), object: total)
+            XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 5), .completed, size)
+
+            for name in ["250 ml entfernen", "300 ml entfernen", "500 ml entfernen", "hydration-settings-bottom"] {
+                let button = app.buttons[name]
+                XCTAssertTrue(scrollUntilVisible(button, in: app, attempts: 20), "\(size): \(name)")
+                XCTAssertTrue(button.isHittable, "\(size): \(name)")
+                XCTAssertGreaterThanOrEqual(button.frame.minX, app.frame.minX, "\(size): \(name)")
+                XCTAssertLessThanOrEqual(button.frame.maxX, app.frame.maxX, "\(size): \(name)")
+                // Five characters at the largest text need more than a quarter of the sheet.
+                if size == "AccessibilityXXXL" { XCTAssertGreaterThan(button.frame.width, app.frame.width * 0.35, name) }
+            }
+            capture("water-\(size)-bottom")
+        }
+    }
+
     func testFoodAmountDecimalPadHasDoneAndCanAddFood() {
         let app = configuredApp()
         app.launch()
