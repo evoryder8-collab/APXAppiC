@@ -282,10 +282,27 @@ struct Profile: Codable, Identifiable, Hashable, Sendable {
         try container.encode(updatedAt, forKey: .updatedAt)
     }
 
-    var age: Int {
-        let formatter = ISO8601DateFormatter.apexDateOnly
-        guard let date = formatter.date(from: birthdate) else { return 0 }
-        return Calendar.current.dateComponents([.year], from: date, to: .now).year ?? 0
+    var age: Int { FitnessBrainTargets.ageFrom(birthdate: birthdate, asOf: Date().apexDateKey) }
+
+    /// What the app calls an account until its owner gives a name.
+    var hasDefaultName: Bool { displayName.hasPrefix("APEX ") }
+
+    /// A typed name as it is stored, or nil when it has no letter or more than 40.
+    static func acceptedName(_ typed: String) -> String? {
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (1...40).contains(name.count) ? name : nil
+    }
+}
+
+extension Double {
+    /// A number as a person types it: with a comma or a point, in the digits of any keyboard.
+    init?(typed text: String) {
+        let plain = text.trimmingCharacters(in: .whitespacesAndNewlines).map { character in
+            if let digit = character.wholeNumberValue, (0...9).contains(digit) { return String(digit) }
+            return ",٫".contains(character) ? "." : String(character)
+        }.joined()
+        guard let value = Double(plain), value.isFinite else { return nil }
+        self = value
     }
 }
 

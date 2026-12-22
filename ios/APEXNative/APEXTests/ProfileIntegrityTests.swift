@@ -268,6 +268,97 @@ final class ProfileIntegrityTests: XCTestCase {
             .contains("protocolOwner: session.data.profile?.bespokePersona"))
     }
 
+    /// São Paulo put its clocks forward at midnight on 21 October 1990, so that day has no midnight to read an age from.
+    func testAgeCountsGregorianYearsEvenForABirthdayWithoutAMidnight() throws {
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/Sao_Paulo"))
+        let gregorian = Calendar(identifier: .gregorian)
+        let born = try XCTUnwrap(gregorian.date(from: DateComponents(year: 1990, month: 10, day: 21, hour: 12)))
+        let years = try XCTUnwrap(gregorian.dateComponents([.year], from: born, to: .now).year)
+        var person = profile()
+        person.birthdate = "1990-10-21"
+        XCTAssertEqual(person.age, years)
+        XCTAssertTrue(TrainingInduction.BodyBaseline(
+            sex: "female", weightKG: 64, heightCM: 169, birthdate: person.birthdate
+        ).isValid)
+    }
+
+    func testTheDayAndTimeAPersonPicksAreStoredTheSameOnEveryPhone() throws {
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        for zone in ["Pacific/Auckland", "Pacific/Honolulu", "America/Sao_Paulo"] {
+            NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: zone))
+            for day in ["1990-03-14", "1990-10-21", "1992-02-29"] {
+                let shown = try XCTUnwrap(StoredDateKind.birthdate.date(from: day))
+                XCTAssertEqual(StoredDateKind.birthdate.stored(shown), day, zone)
+            }
+            for (identifier, year, month, day) in [
+                (Calendar.Identifier.buddhist, 2533, 3, 14), (.islamicUmmAlQura, 1410, 8, 16), (.japanese, 2, 3, 14),
+            ] {
+                var calendar = Calendar(identifier: identifier)
+                calendar.timeZone = .gmt
+                var parts = DateComponents(year: year, month: month, day: day)
+                if identifier == .japanese { parts.era = calendar.component(.era, from: .now) - 1 }
+                let picked = try XCTUnwrap(calendar.date(from: parts))
+                XCTAssertEqual(StoredDateKind.birthdate.stored(picked), "1990-03-14", "\(identifier)")
+            }
+            for time in ["00:00", "07:30", "19:00"] {
+                let shown = try XCTUnwrap(StoredDateKind.clockTime.date(from: time))
+                XCTAssertEqual(StoredDateKind.clockTime.stored(shown), time, zone)
+            }
+        }
+        XCTAssertNil(StoredDateKind.birthdate.date(from: ""))
+        XCTAssertNil(StoredDateKind.birthdate.date(from: "1990-02-31"))
+    }
+
+    func testBirthdatesRunToTheHundredthYearAndOnlyAges19To100CanBeSaved() {
+        let today = "2026-12-22"
+        let range = StoredDateKind.birthdates(today: today)
+        XCTAssertEqual(StoredDateKind.birthdate.stored(range.lowerBound), "1925-12-23")
+        XCTAssertEqual(StoredDateKind.birthdate.stored(range.upperBound), today)
+        for (day, supported) in [
+            ("1925-12-22", false), ("1925-12-23", true), ("2007-12-22", true), ("2007-12-23", false), ("", false),
+        ] {
+            XCTAssertEqual(StoredDateKind.isSupported(birthdate: day, today: today), supported, day)
+        }
+    }
+
+    func testANameIsTrimmedAndRefusedWhenItIsEmptyOrLongerThan40Characters() {
+        XCTAssertEqual(Profile.acceptedName("  Mia  "), "Mia")
+        XCTAssertEqual(Profile.acceptedName(String(repeating: "ส", count: 40))?.count, 40)
+        XCTAssertNil(Profile.acceptedName(String(repeating: "a", count: 41)))
+        for empty in ["", "   ", "\n"] { XCTAssertNil(Profile.acceptedName(empty)) }
+    }
+
+    /// Apple gives the name at the first sign-in only, before the setup has made a profile.
+    @MainActor
+    func testTheNameFromAppleReplacesOnlyTheDefaultName() async throws {
+        let session = AppSession(developerSandboxRole: .coach)
+        defer { session.invalidateDeveloperSandbox() }
+        let operation = try XCTUnwrap(session.accountOperationLease())
+        func name(startingAs current: String, from apple: String?) async throws -> String? {
+            session.data = APEXDebugFixture.dashboard(userID: operation.ownerID)
+            session.data.profile?.displayName = current
+            session.keepAppleName(apple, for: operation.ownerID)
+            try await session.adoptAppleName(operation: operation)
+            return session.profile?.displayName
+        }
+        let first = try await name(startingAs: "APEX Athlete", from: "Mia Example")
+        XCTAssertEqual(first, "Mia Example")
+        let chosen = try await name(startingAs: "Mimi", from: "Mia Example")
+        XCTAssertEqual(chosen, "Mimi", "a name the person chose stays")
+        let later = try await name(startingAs: "APEX Athlete", from: nil)
+        XCTAssertEqual(later, "APEX Athlete", "an earlier name must not come back")
+    }
+
+    func testASetupBegunWithATypedBirthdateKeepsIt() {
+        XCTAssertEqual(InductionView.birthdate(day: "18", month: "3", year: "1994"), "1994-03-18")
+        for typed in [("", "", ""), ("31", "2", "1994"), ("eighteen", "3", "1994")] {
+            XCTAssertEqual(InductionView.birthdate(day: typed.0, month: typed.1, year: typed.2), "", "\(typed)")
+        }
+    }
+
     private func profile(
         userID: UUID = UUID(),
         persona: Persona = .constantine,
