@@ -144,8 +144,9 @@ final class LanguageState {
         else { return value }
         let exact = bundle.localizedString(forKey: value, value: value, table: "Localizable")
         if exact != value { return AppBrand.displayText(exact) }
-        return AppBrand.displayText(translatedPlanBadge(value) ?? translatedRuntimePattern(value)
-            ?? ExerciseCatalog.item(named: value)?.localizedName(language) ?? value)
+        // The library comes first: a search reads every movement name, and no name is one of the sentences.
+        return AppBrand.displayText(ExerciseCatalog.item(named: value)?.localizedName(language)
+            ?? translatedPlanBadge(value) ?? translatedRuntimePattern(value) ?? value)
     }
 
     /// Plan badges carry a number or an event's name. The tables keep the sentence with a wider gap in its place.
@@ -414,8 +415,14 @@ final class LanguageState {
         }
     }
 
+    /// Every sentence pattern that was needed so far. Compiling one costs far more than trying it.
+    static var compiledPatterns: [String: NSRegularExpression] = [:]
+
     private func captures(_ pattern: String, in value: String) -> [String]? {
-        guard let expression = try? NSRegularExpression(pattern: pattern),
+        if Self.compiledPatterns[pattern] == nil {
+            Self.compiledPatterns[pattern] = try? NSRegularExpression(pattern: pattern)
+        }
+        guard let expression = Self.compiledPatterns[pattern],
               let match = expression.firstMatch(
                 in: value,
                 range: NSRange(value.startIndex..., in: value)

@@ -142,6 +142,22 @@ final class LocalizationTests: XCTestCase {
                        "Bench / Plyo Box / Step · Chest, Triceps, Front delts")
     }
 
+    /// A search reads the names of all movements on every letter. Trying the sentence patterns on each took a tenth of a second.
+    func testMovementNamesAreFoundWithoutTryingTheSentencePatterns() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        for language in AppLanguage.allCases where language != .english {
+            state.language = language
+            LanguageState.compiledPatterns = [:]
+            for item in ExerciseCatalog.choices { _ = state.text(item.name) }
+            XCTAssertEqual(LanguageState.compiledPatterns.count, 0, language.rawValue)
+        }
+        state.language = .german
+        XCTAssertNotEqual(state.text("Very active day: oats 45 g instead of 80 g."), "Very active day: oats 45 g instead of 80 g.")
+        XCTAssertGreaterThan(LanguageState.compiledPatterns.count, 0)
+    }
+
     func testOneOfSomethingIsCountedInTheSingular() {
         let state = LanguageState.shared
         let previous = state.language

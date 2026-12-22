@@ -687,6 +687,7 @@ struct CustomWorkoutBuilder: View {
                             }
                         }
 
+                        let results = self.results
                         Text(results.count == 1
                              ? language.text("1 movement") : language.format("%d movements", results.count))
                             .font(APEXFont.mono(9, weight: .bold))
