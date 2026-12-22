@@ -6,7 +6,8 @@ struct MarathonCampaignView: View {
     @State private var language = LanguageState.shared
 
     private var campaign: OrbitCampaign? {
-        session.data.orbitCampaigns.sorted { $0.createdAt > $1.createdAt }.first
+        // A plan that a newer one replaced is closed, and does not come back when the newer one is cancelled.
+        session.data.orbitCampaigns.filter { $0.status != "completed" }.max { $0.createdAt < $1.createdAt }
     }
 
     var body: some View {
