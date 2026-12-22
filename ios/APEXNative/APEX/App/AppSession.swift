@@ -458,6 +458,8 @@ final class AppSession {
     @ObservationIgnored private var lastShadowObservationSignature: String?
     @ObservationIgnored private var suspendedAccessOwnerID: UUID?
     @ObservationIgnored private var accessServiceSuspensionTask: Task<Void, Never>?
+    /// Live updates could not start, for example without signal. The next return to the app starts them.
+    @ObservationIgnored private var liveSyncWaiting = false
 
     #if DEBUG
     private static let firstRunFixtureOwnerID = UUID(
@@ -468,13 +470,14 @@ final class AppSession {
     init(
         developerSandboxRole: DeveloperSandboxRole? = nil,
         offlineStore: OfflineStore? = nil,
+        service injected: SupabaseService? = nil,
         foodSearchProvider: @escaping FoodSearchProvider = { query in
             try await SupabaseService.shared.searchFoods(query: query)
         }
     ) {
         self.developerSandboxRole = developerSandboxRole
         let isSandbox = developerSandboxRole != nil
-        service = isSandbox ? SupabaseService(localOnly: true) : .shared
+        service = injected ?? (isSandbox ? SupabaseService(localOnly: true) : .shared)
         self.offlineStore = offlineStore ?? (isSandbox ? OfflineStore(memoryOnly: true) : .shared)
         let suiteName = isSandbox ? "apex.developer-sandbox.\(UUID().uuidString)" : nil
         sandboxDefaultsSuiteName = suiteName
@@ -528,6 +531,7 @@ final class AppSession {
         accountGeneration.advance()
         authenticatedOwnerID = nil
         healthLinkQuestion = nil
+        liveSyncWaiting = false
         browsingDate = .now
         followedToday = browsingDate.apexDateKey
         browsingDateHeld = false
@@ -778,8 +782,22 @@ final class AppSession {
                 await service.stopRealtime()
             }
         }
-        route = TrainingInduction.shouldEnterPortal(profile: data.profile, settings: data.settings)
-            ? .portal : .induction
+        if data.profile == nil && data.settings == nil {
+            route = .loadFailed
+        } else {
+            route = TrainingInduction.shouldEnterPortal(profile: data.profile, settings: data.settings)
+                ? .portal : .induction
+        }
+    }
+
+    /// Opens the account again after nothing of it could be read.
+    func retryFirstLoad() async {
+        guard route == .loadFailed else { return }
+        beginAccountBoundary()
+        completeAccountBoundary()
+        route = .launching
+        bootstrapped = false
+        await bootstrap()
     }
 
     var interfaceMode: PortalUIMode { PortalUIMode.current(from: data.settings) }
@@ -903,6 +921,7 @@ final class AppSession {
             switch ProcessInfo.processInfo.arguments[index + 1] {
             case "welcome": route = .welcome
             case "induction": route = .induction
+            case "load-failed": route = .loadFailed
             case "consent": route = .consent
             case "persona": route = .persona
             case "access-recovery":
@@ -1216,8 +1235,9 @@ final class AppSession {
         }
         #endif
 
-        if let userID = await service.currentUserID() {
-            guard accountGeneration.accepts(accountToken) else { return }
+        // Only the stored sign-in decides what opens. Renewing it can take a minute on a slow network, so that
+        // goes on behind the saved data.
+        if let userID = service.storedUserID {
             authenticatedOwnerID = userID
             EntitlementStore.shared.prepareForAccount(userID)
             if let cachedAccess = try? await offlineStore.loadAccountAccess(for: userID) {
@@ -1247,6 +1267,8 @@ final class AppSession {
                 }
             }
             do {
+                try await service.renewSignIn()
+                guard accountGeneration.accepts(accountToken) else { return }
                 do {
                     try await refreshAccountAccess(expectedUserID: userID)
                 } catch {
@@ -1289,11 +1311,19 @@ final class AppSession {
                 return
             } catch {
                 guard accountGeneration.accepts(accountToken) else { return }
+                if SupabaseService.endedSignIn(error), await leaveEndedSignIn() { return }
+                EntitlementStore.shared.markUnavailable(expectedUserID: userID)
                 guard accountAccessAllowsPrivateWork(for: userID) else {
                     routeToAccessRecoveryBoundary(for: userID)
                     return
                 }
                 if TrainingInduction.belongsToAccount(data, userID: userID) {
+                    liveSyncWaiting = true
+                    let waiting = try? await offlineStore.pendingOperations(for: userID).count
+                    guard accountGeneration.accepts(accountToken) else { return }
+                    pendingSyncCount = waiting ?? pendingSyncCount
+                    await refreshFailedSyncOperations()
+                    guard accountGeneration.accepts(accountToken) else { return }
                     /* No alert: the sync indicator already shows this, and a modal on
                        every launch without signal trains people to dismiss modals. */
                     /* Health still imports. It comes off the phone, not the
@@ -1304,7 +1334,7 @@ final class AppSession {
                     await importHealthQuietly(operation: operation)
                     return
                 }
-                route = .induction
+                route = .loadFailed
                 return
             }
         }
@@ -1716,6 +1746,8 @@ final class AppSession {
         for key in defaults.dictionaryRepresentation().keys where key.lowercased().contains(ownerKey) {
             defaults.removeObject(forKey: key)
         }
+        // Leaving the account above wrote an unfinished run to its draft once more.
+        OrbitLocationManager.shared.clearPersistedDraft(for: operation.ownerID)
         try await offlineStore.eraseAccount(operation.ownerID)
     }
 
@@ -1739,6 +1771,28 @@ final class AppSession {
                resurrecting the account or trapping them behind recovery. */
             guard accountGeneration.accepts(accountToken) else { return }
         }
+    }
+
+    /// The server ended this sign-in, so nothing can be read or saved any more: back to Welcome. The phone keeps
+    /// the account's copy and its unsent changes for the next sign-in. An open workout or run is finished first.
+    private func leaveEndedSignIn() async -> Bool {
+        guard openWorkoutScreens == 0,
+              [.idle, .finished].contains(OrbitLocationManager.shared.state) else { return false }
+        beginAccountBoundary()
+        let accountToken = completeAccountBoundary()
+        route = .welcome
+        alertMessage = "Sign in again to continue."
+        isBusy = true
+        try? await service.signOut()
+        if accountGeneration.accepts(accountToken) { isBusy = false }
+        return true
+    }
+
+    /// The same, when the server ended it while the app was open or in the background.
+    private func leftEndedSignIn() async -> Bool {
+        guard authenticatedOwnerID != nil, service.client != nil, service.storedUserID == nil,
+              !APEXRuntimeEnvironment.usesLocalUITestFixture() else { return false }
+        return await leaveEndedSignIn()
     }
 
     func refreshDashboard(
@@ -1767,11 +1821,14 @@ final class AppSession {
         while true {
         let readID = UUID()
         writesDuringRefresh[readID] = DashboardRefreshWrites(owner: ownerID)
-        defer { writesDuringRefresh[readID] = nil }
+        defer {
+            writesDuringRefresh[readID] = nil
+            Task { [offlineStore] in await offlineStore.endRead(readID) }
+        }
         let supplementRefreshRevision = watchSupplementJournal(ownerID: ownerID).revision
-        let pendingAtStart = (try? await offlineStore.pendingOperations(for: ownerID)) ?? []
+        let pendingAtStart = await offlineStore.beginRead(readID, for: ownerID)
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
-        var next = try await service.loadDashboard()
+        var next = try await service.loadDashboard(heldRuns: data.orbitRuns)
         var keptCachedDashboard = false
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
         let currentUserID = await service.currentUserID()
@@ -2700,6 +2757,7 @@ final class AppSession {
     private func refresh(includeAccess: Bool) async {
         if isDeveloperSandbox { return }
         if includeAccess { await resolveEntitlements() }
+        if await leftEndedSignIn() { return }
         guard let ownerID = authenticatedOwnerID else { return }
         guard accountAccessAllowsPrivateWork(for: ownerID) else {
             routeToAccessRecoveryBoundary(for: ownerID)
@@ -2750,11 +2808,13 @@ final class AppSession {
         if ProcessInfo.processInfo.arguments.contains("-apex-ui-test") { return }
         #endif
         await resolveEntitlements()
+        if await leftEndedSignIn() { return }
         guard let ownerID = authenticatedOwnerID else { return }
         guard accountAccessAllowsPrivateWork(for: ownerID) else {
             routeToAccessRecoveryBoundary(for: ownerID)
             return
         }
+        await retryFirstLoad()
         guard route == .portal else { return }
         guard let operation = accountOperationLease() else { return }
         // The bell is about today. Re-read it from what is on the phone before the slower sync,
@@ -2772,6 +2832,7 @@ final class AppSession {
         await importHealthQuietly(operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
         try? await refreshNudges(operation: operation)
+        if liveSyncWaiting { await startRealtimeSync(operation: operation) }
     }
 
     func handleAuthCallback(_ url: URL) async {
@@ -3307,7 +3368,7 @@ final class AppSession {
         pendingAtStart: [OfflineOperation]
     ) async -> DashboardData {
         let token = accountGeneration.token
-        let (pendingNow, failedNow) = await offlineStore.dashboardOutbox(for: ownerID)
+        let (pendingNow, failedNow, accepted) = await offlineStore.dashboardOutbox(for: ownerID, read: readID)
         guard accountGeneration.accepts(token),
               authenticatedOwnerID == ownerID || verifiedPersistenceOwnerID(ownerID) == ownerID else { return incoming }
         var next = incoming
@@ -3319,16 +3380,16 @@ final class AppSession {
             if verifiedPersistenceOwnerID(ownerID) == ownerID {
                 next.supplementLogs = data.supplementLogs.filter { $0.userID == ownerID }
             }
-            return next.keepingPendingWorkoutRows(pendingAtStart, ownerID: ownerID).freeingRecordingsOfMissingWorkouts()
+            return next.keepingPendingRows(pendingAtStart, ownerID: ownerID).freeingRecordingsOfMissingWorkouts()
         }
         let initialIDs = Set(pendingAtStart.map(\.id))
         let operations = pendingAtStart + pendingNow.filter { !initialIDs.contains($0.id) }
         let stillWaiting = Set(pendingNow.map(\.id))
-        let sent = pendingAtStart.filter { !stillWaiting.contains($0.id) }
+        let sent = pendingAtStart.filter { !stillWaiting.contains($0.id) } + accepted.filter { !initialIDs.contains($0.id) }
         // A row sent meanwhile is taken as it stands on screen, when the screen holds this account's data.
         next = (verifiedPersistenceOwnerID(ownerID) == ownerID
-            ? next.keepingPendingWorkoutRows(pendingNow, ownerID: ownerID, sentDuringRead: (sent, data))
-            : next.keepingPendingWorkoutRows(sent + pendingNow, ownerID: ownerID)
+            ? next.keepingPendingRows(pendingNow, ownerID: ownerID, sentDuringRead: (sent, data))
+            : next.keepingPendingRows(sent + pendingNow, ownerID: ownerID)
         ).freeingRecordingsOfMissingWorkouts()
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -6886,7 +6947,7 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
         if !waiting.isEmpty {
             // Sets still waiting to upload are the real ones: back on the receipt, never written over by the plan.
-            data = data.keepingPendingWorkoutRows(waiting, ownerID: ownerID)
+            data = data.keepingPendingRows(waiting, ownerID: ownerID)
         }
         guard let parent = data.workoutSessions.first(where: {
             $0.id == sessionID && $0.userID == ownerID && $0.completed
@@ -7227,16 +7288,17 @@ final class AppSession {
         deletions += inductions.map { ("orbit_inductions", $0.id, [:]) }
         deletions += routes.map { ("orbit_routes", $0.id, [:]) }
         deletions += shoes.map { ("orbit_shoes", $0.id, [:]) }
-        for (table, id, links) in deletions {
+        if let (table, id, links) = deletions.first {
             try requireCurrentAccountOperation(operation)
+            // Queued together: a refresh or a closed app halfway must not bring the rest back.
             await persistDelete(
                 table: table,
                 id: id,
                 links: links,
+                dependents: deletions.dropFirst().map { .delete(table: $0.0, id: $0.1, links: $0.2) },
                 ownerID: operation.ownerID,
                 expectedAccountToken: operation.generation
             )
-            try requireCurrentAccountOperation(operation)
         }
         try requireCurrentAccountOperation(operation)
         alertMessage = "Orbit data deleted for this profile."
@@ -7476,32 +7538,7 @@ final class AppSession {
         guard generated.campaign.userID == operation.ownerID,
               generated.sessions.allSatisfy({ $0.userID == operation.ownerID })
         else { throw CancellationError() }
-        data.orbitCampaigns.removeAll {
-            $0.id == generated.campaign.id && $0.userID == operation.ownerID
-        }
-        data.orbitCampaigns.insert(generated.campaign, at: 0)
-        let generatedIDs = Set(generated.sessions.map(\.id))
-        data.orbitCampaignSessions.removeAll {
-            generatedIDs.contains($0.id) && $0.userID == operation.ownerID
-        }
-        data.orbitCampaignSessions.append(contentsOf: generated.sessions)
-        await persistUpsert(
-            generated.campaign,
-            table: "orbit_campaigns",
-            onConflict: "user_id,client_idempotency_key",
-            ownerID: operation.ownerID,
-            expectedAccountToken: operation.generation
-        )
-        try requireCurrentAccountOperation(operation)
-        for item in generated.sessions {
-            await persistUpsert(
-                item,
-                table: "orbit_campaign_sessions",
-                ownerID: operation.ownerID,
-                expectedAccountToken: operation.generation
-            )
-            try requireCurrentAccountOperation(operation)
-        }
+        try await saveCampaignBundle(generated.campaign, sessions: generated.sessions, operation: operation)
         return generated.campaign
     }
 
@@ -7961,6 +7998,7 @@ final class AppSession {
               sessions.allSatisfy({ $0.userID == operation.ownerID }) else {
             throw CancellationError()
         }
+        let days = try sessions.map { try OfflineOperation.upsert($0, table: "orbit_campaign_sessions", onConflict: nil) }
         data.orbitCampaigns.removeAll { $0.id == campaign.id }
         data.orbitCampaigns.insert(campaign, at: 0)
         let ids = Set(sessions.map(\.id))
@@ -7970,19 +8008,11 @@ final class AppSession {
             campaign,
             table: "orbit_campaigns",
             onConflict: "user_id,client_idempotency_key",
+            dependents: days,
             ownerID: operation.ownerID,
             expectedAccountToken: operation.generation
         )
         try requireCurrentAccountOperation(operation)
-        for item in sessions {
-            await persistUpsert(
-                item,
-                table: "orbit_campaign_sessions",
-                ownerID: operation.ownerID,
-                expectedAccountToken: operation.generation
-            )
-            try requireCurrentAccountOperation(operation)
-        }
     }
 
     // Save a custom session. Saving the same weekday twice replaces that day
@@ -8999,6 +9029,7 @@ final class AppSession {
         _ value: T,
         table: String,
         onConflict: String? = nil,
+        dependents: [OfflineOperation] = [],
         ownerID: UUID? = nil,
         expectedAccountToken: UInt64? = nil,
         surfacePermanentFailure: Bool = true
@@ -9030,7 +9061,7 @@ final class AppSession {
                     onConflict: onConflict,
                     surfacePermanentFailure: surfacePermanentFailure
                 )
-                try await stageWrite(write, for: persistenceOwnerID)
+                try await stageWrite(write, for: persistenceOwnerID, dependents: dependents)
                 guard verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 if let expectedAccountToken, !accountGeneration.accepts(expectedAccountToken) { return }
                 try? await offlineStore.saveDashboard(snapshot, for: persistenceOwnerID)
@@ -9054,6 +9085,7 @@ final class AppSession {
         table: String,
         id: UUID,
         links: [String: UUID]? = nil,
+        dependents: [OfflineOperation] = [],
         ownerID: UUID? = nil,
         expectedAccountToken: UInt64? = nil,
         surfacePermanentFailure: Bool = true
@@ -9079,7 +9111,8 @@ final class AppSession {
             do {
                 try await stageWrite(
                     .delete(table: table, id: id, links: links, surfacePermanentFailure: surfacePermanentFailure),
-                    for: persistenceOwnerID
+                    for: persistenceOwnerID,
+                    dependents: dependents
                 )
                 guard verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 if let expectedAccountToken, !accountGeneration.accepts(expectedAccountToken) { return }
@@ -9326,24 +9359,29 @@ final class AppSession {
         guard accountGeneration.accepts(accountToken),
               verifiedPersistenceOwnerID(userID) == userID else { return }
         pendingSyncCount = operations.count
+        let replayTogether: @Sendable ([OfflineOperation]) async throws -> Void = { [weak self, service] operations in
+            guard let self else { throw SyncAccountBoundaryError() }
+            try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
+            try await service.replay(together: operations, ownerID: userID)
+            try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
+        }
         #if DEBUG
         let replayOverride = debugReplayOverride
+        #else
+        let replayOverride: (@Sendable (OfflineOperation) async throws -> Void)? = nil
         #endif
         let report = await OfflineQueueDrainer.drain(
             operations,
             resumeAfterID: syncDrainGate.resumeAfterID[userID],
+            replayTogether: replayOverride == nil ? replayTogether : nil,
             replay: { [weak self, service] operation in
                 guard let self else { throw SyncAccountBoundaryError() }
                 try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
-                #if DEBUG
                 if let replayOverride {
                     try await replayOverride(operation)
                 } else {
                     try await service.replay(operation, ownerID: userID)
                 }
-                #else
-                try await service.replay(operation, ownerID: userID)
-                #endif
                 try await self.requireCurrentSyncAccount(ownerID: userID, token: accountToken)
             },
             remove: { [weak self, offlineStore] operation in
@@ -9443,6 +9481,7 @@ final class AppSession {
         await retryPendingHydrationMutations(operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
         bindHealthBackgroundMonitoring(operation: operation)
+        liveSyncWaiting = false
         do {
             try await service.startRealtime { [weak self, operation] in
                 Task { @MainActor [weak self] in
@@ -9453,6 +9492,7 @@ final class AppSession {
         } catch {
             // Foreground refresh and the offline outbox remain available if
             // Realtime is temporarily unavailable.
+            if accountOperationIsCurrent(operation) { liveSyncWaiting = true }
         }
     }
 

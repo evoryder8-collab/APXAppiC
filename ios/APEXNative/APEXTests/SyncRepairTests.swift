@@ -1,6 +1,7 @@
 import XCTest
 import SwiftUI
 import Supabase
+import os
 @testable import APEX
 
 private struct WorkoutSyncFixture: Codable, Sendable {
@@ -1870,4 +1871,756 @@ private struct JWTIssuedAtFutureError: LocalizedError {
 private actor RulesDayWriteCount {
     var value = 0
     func bump() { value += 1 }
+}
+
+/// Stands in for the server. Every test gets a host of its own, so a late request of one never reaches another.
+private final class StubServer: Sendable {
+    enum Reply: Sendable {
+        case noNetwork
+        case json(Int, String)
+        /// The answer comes, but only after this many seconds.
+        indirect case late(Double, Reply)
+    }
+    typealias Answer = @Sendable (_ path: String, _ method: String) -> Reply?
+
+    private struct State { var answer: Answer = { _, _ in .noNetwork }; var seen: [String] = []; var refusedRow: String? }
+    private static let running = OSAllocatedUnfairLock(initialState: [String: StubServer]())
+    let host = "\(UUID().uuidString.lowercased()).test"
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    init() { Self.running.withLock { $0[host] = self } }
+    static func at(_ host: String?) -> StubServer? { running.withLock { $0[host ?? ""] } }
+
+    /// Requests as "METHOD /path?query body".
+    var seen: [String] { state.withLock { $0.seen } }
+    func forgetRequests() { state.withLock { $0.seen = [] } }
+    /// Anything without an answer of its own is an empty list.
+    func answers(_ answer: @escaping Answer) { state.withLock { $0.answer = answer } }
+    func goesDown() { answers { _, _ in .noNetwork } }
+    /// Every write that names this row breaks a rule of its table.
+    func refusesRowsNaming(_ id: UUID) { state.withLock { $0.refusedRow = id.uuidString } }
+
+    fileprivate func reply(to request: URLRequest, body: String) -> Reply {
+        let path = request.url?.path ?? "", method = request.httpMethod ?? "GET"
+        let query = request.url?.query(percentEncoded: false) ?? ""
+        let (answer, refusedRow) = state.withLock {
+            $0.seen.append("\(method) \(path)?\(query) \(body)")
+            return ($0.answer, $0.refusedRow)
+        }
+        if let refusedRow, method == "POST", body.contains(refusedRow) {
+            return .json(400, #"{"code":"23514","message":"new row violates check constraint"}"#)
+        }
+        let reply = answer(path, method) ?? .json(200, "[]")
+        // Every list here fits on its first page.
+        if case .json(200, _) = reply, method == "GET", query.contains("offset="), !query.contains("offset=0") {
+            return .json(200, "[]")
+        }
+        return reply
+    }
+}
+
+private final class StubServerProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { StubServer.at(request.url?.host()) != nil }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        var body = Data()
+        if let data = request.httpBody { body = data }
+        else if let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 65_536)
+            while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 {
+                body.append(contentsOf: buffer[0..<count])
+            }
+        }
+        deliver(StubServer.at(request.url?.host())?.reply(to: request, body: String(decoding: body, as: UTF8.self)) ?? .noNetwork)
+    }
+
+    private func deliver(_ reply: StubServer.Reply) {
+        switch reply {
+        case .noNetwork:
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+        case let .late(seconds, reply):
+            DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { self.deliver(reply) }
+        case let .json(status, text):
+            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
+                                           headerFields: ["Content-Type": "application/json", "X-Supabase-Api-Version": "2024-01-01"])!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(text.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+}
+
+private final class StubKeychain: AuthLocalStorage, Sendable {
+    private let values = OSAllocatedUnfairLock(initialState: [String: Data]())
+    func store(key: String, value: Data) throws { values.withLock { $0[key] = value } }
+    func retrieve(key: String) throws -> Data? { values.withLock { $0[key] } }
+    func remove(key: String) throws { values.withLock { $0[key] = nil } }
+}
+
+/// A signed-in phone: its saved copy, its queue, its sign-in and the server it talks to.
+@MainActor
+private final class StubPhone {
+    let owner = UUID()
+    let server = StubServer()
+    let keychain = StubKeychain()
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("stub-phone-\(UUID())")
+    let store: OfflineStore
+    static let refusedSignIn = StubServer.Reply.json(
+        400, #"{"code":"refresh_token_not_found","message":"Invalid Refresh Token: Refresh Token Not Found"}"#)
+
+    init(signInAge: TimeInterval, saved: Bool = true, expiresAt: String? = nil,
+         confirmed: Date = Date().addingTimeInterval(-60), boot: String? = SystemBootSession.identifier()) async throws {
+        store = OfflineStore(rootURL: root)
+        let session = Session(
+            accessToken: "stub", tokenType: "bearer", expiresIn: 3_600,
+            expiresAt: Date().timeIntervalSince1970 + 3_600 - signInAge, refreshToken: "stub-refresh",
+            user: User(id: owner, appMetadata: [:], userMetadata: [:], aud: "authenticated", createdAt: .now, updatedAt: .now))
+        try keychain.store(key: "stub", value: JSONEncoder().encode(session))
+        guard saved else { return }
+        try await store.saveDashboard(APEXDebugFixture.dashboard(userID: owner), for: owner)
+        try await store.saveAccountAccess(access(expiresAt: expiresAt), for: owner, savedAt: confirmed,
+                                          systemUptime: ProcessInfo.processInfo.systemUptime + confirmed.timeIntervalSinceNow)
+        guard boot != SystemBootSession.identifier() else { return }
+        let file = root.appendingPathComponent(owner.uuidString.lowercased()).appendingPathComponent("access.json")
+        var written = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        written["savedBootSessionID"] = boot
+        try JSONSerialization.data(withJSONObject: written).write(to: file)
+    }
+
+    deinit { try? FileManager.default.removeItem(at: root) }
+
+    /// The app as it starts on this phone. Asking again is a restart.
+    func app() -> AppSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubServerProtocol.self]
+        return AppSession(offlineStore: store, service: SupabaseService(client: SupabaseClient(
+            supabaseURL: URL(string: "https://\(server.host)")!, supabaseKey: "test",
+            options: .init(auth: .init(storage: keychain, storageKey: "stub", autoRefreshToken: false,
+                                       emitLocalSessionAsInitialSession: true),
+                           global: .init(session: URLSession(configuration: configuration))))))
+    }
+
+    func access(state: AccountAccessEnvelope.State = .granted, expiresAt: String? = nil) -> AccountAccessEnvelope {
+        AccountAccessEnvelope(userID: owner, state: state, expiresAt: expiresAt, updatedAt: nil,
+                              serverNow: Date().ISO8601Format(), sponsoredSeatActive: false, minimumBuild: 0,
+                              updateRequired: false, webBetaCodesEnabled: false)
+    }
+
+    /// A server that knows this account: a renewed sign-in, its access and the given rows.
+    func serverAnswers(_ rows: DashboardData? = nil, access: AccountAccessEnvelope? = nil,
+                       token: StubServer.Reply? = nil, first: @escaping StubServer.Answer = { _, _ in nil }) throws {
+        func json(_ value: some Encodable) throws -> StubServer.Reply {
+            .json(200, String(decoding: try JSONEncoder().encode(value), as: UTF8.self))
+        }
+        let renewed = StubServer.Reply.json(200, #"{"access_token":"new","token_type":"bearer","expires_in":3600,"expires_at":4102444800,"refresh_token":"r","user":{"id":"\#(owner.uuidString.lowercased())","app_metadata":{},"user_metadata":{},"aud":"authenticated","created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z"}}"#)
+        var tables: [String: StubServer.Reply] = [:]
+        if let rows {
+            tables = ["profile": try json(rows.profile.map { [$0] } ?? []), "settings": try json(rows.settings.map { [$0] } ?? []),
+                      "programs": try json(rows.programs), "program_days": try json(rows.programDays),
+                      "exercises": try json(rows.exercises), "workout_sessions": try json(rows.workoutSessions),
+                      "supplements": try json(rows.supplements), "deload_marks": try json(rows.deloadMarks ?? []),
+                      "health_metrics": try json(rows.healthMetrics), "imported_activities": try json(rows.importedActivities),
+                      "orbit_routes": try json(rows.orbitRoutes), "orbit_runs": try json(rows.orbitRuns),
+                      "orbit_shoes": try json(rows.orbitShoes), "orbit_segments": try json(rows.orbitSegments),
+                      "orbit_posters": try json(rows.orbitPosters), "orbit_inductions": try json(rows.orbitInductions),
+                      "orbit_campaigns": try json(rows.orbitCampaigns),
+                      "orbit_campaign_sessions": try json(rows.orbitCampaignSessions)]
+        }
+        let granted = try json([access ?? self.access()])
+        server.answers { [tables] path, method in
+            if let reply = first(path, method) { return reply }
+            if path.hasSuffix("/token") { return token ?? renewed }
+            if path.hasSuffix("get_my_app_access") { return granted }
+            guard method == "GET" else { return .json(200, "null") }
+            return tables[String(path.split(separator: "/").last ?? "")]
+        }
+    }
+
+    func drink() throws -> OfflineOperation {
+        let now = Date().ISO8601Format()
+        return try .upsert(
+            HydrationEvent(id: UUID(), userID: owner, clientIdempotencyKey: UUID().uuidString, localDate: Date().apexDateKey,
+                           occurredAt: now, amountML: 250, kind: .water, paletteToken: "aqua", iconToken: "drop.fill",
+                           source: .iPhone, healthKitSampleID: nil, createdAt: now, updatedAt: now),
+            table: "hydration_events", onConflict: "user_id,client_idempotency_key")
+    }
+}
+
+/// What a person sees when the app starts or returns with an old sign-in, no signal or a server that says no.
+@MainActor
+final class SignedInStartTests: XCTestCase {
+    override func setUp() async throws { EntitlementStore.shared.resetAccount() }
+    override func tearDown() async throws { EntitlementStore.shared.resetAccount() }
+
+    private func eventually(within seconds: Double = 8, _ condition: () async throws -> Bool) async rethrows -> Bool {
+        let end = Date.now.addingTimeInterval(seconds)
+        while Date.now < end {
+            if try await condition() { return true }
+            try? await Task.sleep(for: .milliseconds(40))
+        }
+        return try await condition()
+    }
+
+    func testWithoutNetworkASignedInPersonStaysInAndEverythingGoesOutWhenTheSignalReturns() async throws {
+        for age in [600.0, 7_200, 43_200] {
+            let phone = try await StubPhone(signInAge: age)
+            try await phone.store.enqueue(phone.drink(), for: phone.owner)
+            let app = phone.app()
+            await app.bootstrap()
+            XCTAssertEqual(app.route, .portal, "Last used \(Int(age / 60)) minutes ago.")
+            XCTAssertFalse(app.data.workoutSessions.isEmpty, "Last used \(Int(age / 60)) minutes ago.")
+            // The app may queue rows of its own beside the drink.
+            XCTAssertGreaterThan(app.pendingSyncCount, 0, "The waiting drink shows. Last used \(Int(age / 60)) minutes ago.")
+
+            // The signal comes back and the person returns to the app: no restart.
+            try phone.serverAnswers(APEXDebugFixture.dashboard(userID: phone.owner))
+            let returned = Task { await app.onAppBecameActive() }
+            let sent = try await eventually { try await phone.store.pendingOperations(for: phone.owner).isEmpty }
+            XCTAssertTrue(sent, "Last used \(Int(age / 60)) minutes ago.")
+            XCTAssertTrue(phone.server.seen.contains { $0.hasPrefix("POST /rest/v1/hydration_events") })
+            XCTAssertEqual(app.route, .portal)
+            returned.cancel()
+            await app.signOut()
+        }
+    }
+
+    func testAVerySlowNetworkShowsTheSavedDataAtOnceAndARefusalStillEndsAtWelcome() async throws {
+        let phone = try await StubPhone(signInAge: 7_200)
+        try await phone.store.enqueue(phone.drink(), for: phone.owner)
+        try phone.serverAnswers(token: .late(4, StubPhone.refusedSignIn))
+        let app = phone.app()
+        let start = Task { await app.bootstrap() }
+        let shown = await eventually(within: 2) { app.route == .portal }
+        XCTAssertTrue(shown, "Route while the sign-in is still being renewed: \(app.route)")
+        XCTAssertFalse(app.data.workoutSessions.isEmpty)
+
+        await start.value
+        XCTAssertEqual(app.route, .welcome)
+        XCTAssertNil(app.data.profile)
+        XCTAssertTrue(app.data.workoutSessions.isEmpty)
+        XCTAssertFalse(app.isAuthenticated)
+        XCTAssertFalse(EntitlementStore.shared.isUnlocked)
+        let kept = try await phone.store.pendingOperations(for: phone.owner)
+        XCTAssertTrue(kept.contains { $0.table == "hydration_events" }, "The waiting drink is kept for the next sign-in.")
+        XCTAssertFalse(phone.server.seen.contains { $0.contains("/rest/v1/hydration_events") }, "Nothing is sent as nobody.")
+        // The next start has no sign-in left to show anything with.
+        let restarted = phone.app()
+        await restarted.bootstrap()
+        XCTAssertEqual(restarted.route, .welcome)
+    }
+
+    func testOnlyARefusalByTheServerSignsAPersonOut() async throws {
+        let busy = #"{"message":"upstream unavailable"}"#
+        for (name, reply, stays) in [
+            ("busy sign-in service", StubServer.Reply.json(503, busy), true),
+            ("too many requests", .json(429, #"{"code":"over_request_rate_limit","message":"slow down"}"#), true),
+            ("a network's own login page", .json(403, "<html>Log in to this network</html>"), true),
+            ("a sign-in the server ended", StubPhone.refusedSignIn, false),
+            ("a blocked account", .json(403, #"{"code":"user_banned","message":"User is banned"}"#), false),
+        ] {
+            let phone = try await StubPhone(signInAge: 7_200)
+            try phone.serverAnswers(token: reply)
+            let app = phone.app()
+            await app.bootstrap()
+            XCTAssertEqual(app.route, stays ? .portal : .welcome, name)
+            XCTAssertEqual(app.data.profile != nil, stays, name)
+            if !stays {
+                let restarted = phone.app()
+                phone.server.goesDown()
+                await restarted.bootstrap()
+                XCTAssertEqual(restarted.route, .welcome, "\(name), at the next start without signal")
+            }
+            await app.signOut()
+        }
+    }
+
+    func testAPersonWhoSignedOutStaysOutWithoutNetwork() async throws {
+        let phone = try await StubPhone(signInAge: 7_200)
+        let app = phone.app()
+        await app.bootstrap()
+        await app.signOut()
+        XCTAssertNil(app.data.profile)
+        let restarted = phone.app()
+        await restarted.bootstrap()
+        XCTAssertEqual(restarted.route, .welcome)
+        XCTAssertNil(restarted.data.profile)
+    }
+
+    func testASignInEndedMeanwhileLeavesOnReturnButNeverUnderAnOpenWorkout() async throws {
+        let phone = try await StubPhone(signInAge: 7_200)
+        let app = phone.app()
+        await app.bootstrap()
+        try await phone.store.enqueue(phone.drink(), for: phone.owner)
+        try phone.serverAnswers(token: StubPhone.refusedSignIn)
+        app.openWorkoutScreens = 1
+        await app.onAppBecameActive()
+        XCTAssertEqual(app.route, .portal, "The open workout stays on screen.")
+        XCTAssertNotNil(app.data.profile)
+        app.openWorkoutScreens = 0
+        await app.onAppBecameActive()
+        XCTAssertEqual(app.route, .welcome)
+        XCTAssertNil(app.data.profile)
+        let kept = try await phone.store.pendingOperations(for: phone.owner)
+        XCTAssertTrue(kept.contains { $0.table == "hydration_events" })
+    }
+
+    func testNothingLeavesTheQueueWhileTheSignInCannotBeRenewed() async throws {
+        let phone = try await StubPhone(signInAge: 7_200)
+        let app = phone.app()
+        app.data = APEXDebugFixture.dashboard(userID: phone.owner)
+        app.debugConfigureSignedInOwner(phone.owner)
+        // The sign-in service is down, the tables answer. A removal sent as nobody would be answered with success.
+        try phone.serverAnswers(token: .json(503, #"{"message":"busy"}"#))
+        let writes = [OfflineOperation.delete(table: "hydration_events", id: UUID()), try phone.drink()]
+        for write in writes { try await phone.store.enqueue(write, for: phone.owner) }
+        await app.debugDrainQueue(for: phone.owner)
+        let waiting = try await phone.store.pendingOperations(for: phone.owner)
+        let refused = try await phone.store.failedOperations(for: phone.owner)
+        XCTAssertTrue(Set(waiting.map(\.id)).isSuperset(of: writes.map(\.id)))
+        XCTAssertTrue(refused.isEmpty)
+        XCTAssertFalse(phone.server.seen.contains { $0.contains("/rest/v1/hydration_events") })
+
+        try phone.serverAnswers()
+        await app.debugDrainQueue(for: phone.owner)
+        let left = try await phone.store.pendingOperations(for: phone.owner)
+        XCTAssertTrue(left.isEmpty)
+    }
+
+    // MARK: A first load that fails
+
+    func testAFailedFirstLoadNeverOpensTheSetupQuestions() async throws {
+        let phone = try await StubPhone(signInAge: 60, saved: false)
+        let account = APEXDebugFixture.dashboard(userID: phone.owner)
+        try phone.serverAnswers { path, _ in
+            path.hasPrefix("/rest/v1/") && !path.contains("/rpc/") ? .json(503, #"{"message":"busy"}"#) : nil
+        }
+        let app = phone.app()
+        await app.bootstrap()
+        XCTAssertEqual(app.route, .loadFailed)
+
+        // The server answers again and the person returns: their own account opens.
+        try phone.serverAnswers(account)
+        let returned = Task { await app.onAppBecameActive() }
+        let opened = await eventually { app.route == .portal }
+        XCTAssertTrue(opened, "Route: \(app.route)")
+        XCTAssertEqual(app.data.profile?.userID, phone.owner)
+        returned.cancel()
+        await app.signOut()
+    }
+
+    func testAnAccountWhoseAccessReturnsOpensInsteadOfAskingTheSetupQuestions() async throws {
+        let phone = try await StubPhone(signInAge: 60, saved: false)
+        let account = APEXDebugFixture.dashboard(userID: phone.owner)
+        try phone.serverAnswers(account, access: phone.access(state: .locked))
+        let app = phone.app()
+        await app.bootstrap()
+        XCTAssertFalse(EntitlementStore.shared.isUnlocked)
+        XCTAssertNotEqual(app.route, .induction)
+
+        try phone.serverAnswers(account)
+        let returned = Task { await app.onAppBecameActive() }
+        let opened = await eventually { app.route == .portal }
+        XCTAssertTrue(opened, "Route: \(app.route)")
+        returned.cancel()
+        await app.signOut()
+    }
+
+    func testARealNewAccountStillGetsTheSetupQuestions() async throws {
+        let phone = try await StubPhone(signInAge: 60, saved: false)
+        try phone.serverAnswers()
+        let app = phone.app()
+        let start = Task { await app.bootstrap() }
+        let asked = await eventually { app.route == .induction }
+        XCTAssertTrue(asked, "Route: \(app.route)")
+        start.cancel()
+        await app.signOut()
+    }
+
+    // MARK: A phone restarted without signal
+
+    func testAConfirmedPlanOpensForSeventyTwoHoursAfterAPhoneRestartWithoutSignal() async throws {
+        for (name, hours, expiry, opens) in [
+            ("one hour after the last confirmation", 1.0, "2099-12-31T23:59:59Z", true),
+            ("71 hours after it", 71, "2099-12-31T23:59:59Z", true),
+            ("73 hours after it", 73, "2099-12-31T23:59:59Z", false),
+            ("with the clock set back", -2, "2099-12-31T23:59:59Z", false),
+            ("a plan that ran out", 1, "2020-01-01T00:00:00Z", false),
+        ] {
+            let phone = try await StubPhone(signInAge: 60, expiresAt: expiry,
+                                            confirmed: Date().addingTimeInterval(-hours * 3_600), boot: "earlier-start")
+            let app = phone.app()
+            await app.bootstrap()
+            XCTAssertEqual(EntitlementStore.shared.isUnlocked, opens, name)
+            XCTAssertEqual(app.data.workoutSessions.isEmpty, !opens, name)
+            XCTAssertNotEqual(app.route, .induction, name)
+            await app.signOut()
+        }
+    }
+
+    // MARK: A refresh
+
+    /// The app open on this account, with these rows on screen.
+    private func openApp(_ phone: StubPhone, showing rows: DashboardData) throws -> (AppSession, AccountOperationLease) {
+        let app = phone.app()
+        app.data = rows
+        app.debugConfigureSignedInOwner(phone.owner)
+        return (app, try XCTUnwrap(app.accountOperationLease()))
+    }
+
+    private func copy<Row: Codable>(_ row: Row, _ changes: [String: Any]) throws -> Row {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(row)) as? [String: Any])
+        json.merge(changes) { $1 }
+        return try JSONDecoder().decode(Row.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    /// One row of every kind the queue can hold, each still as the server has it.
+    private func everyKind(owner: UUID) throws -> DashboardData {
+        var rows = APEXDebugFixture.dashboard(userID: owner)
+        let now = "2026-12-01T10:00:00Z", day = "2026-12-01"
+        let campaign = OrbitCampaignEngine.createCampaign(induction: marathon(owner: owner), programDays: [], events: [])
+        rows.deloadMarks = [DeloadMark(id: UUID(), userID: owner, date: day)]
+        rows.importedActivities = [ImportedActivity(id: UUID(), userID: owner, date: day, kind: "strength", activity: "Strength",
+                                                    durationMinutes: 60, source: "Apple Watch", healthKitWorkoutID: UUID())]
+        rows.healthMetrics = [HealthMetric(id: UUID(), userID: owner, date: day, weightKG: 70, vo2Max: 44, restingHeartRate: 56)]
+        rows.orbitRoutes = [OrbitRouteRecord(
+            id: UUID(), userID: owner, clientIdempotencyKey: "route", name: "Lake", note: "", points: [], distanceM: 5_000,
+            surface: "road", terrain: "flat", shape: "loop", navigationComplexity: "simple", favourite: false, missionTags: [],
+            preferredSections: [], avoidedSections: [], provider: "", attribution: "", createdAt: now, updatedAt: now)]
+        rows.orbitRuns = [try copy(rows.orbitRuns[0], ["samples": [["lat": 47.3, "lng": 8.5]]])]
+        rows.orbitShoes = [OrbitShoe(id: UUID(), userID: owner, name: "Daily", brand: "", firstUseDate: day, preferredSurfaces: [],
+                                     notes: "", archived: false, createdAt: now, updatedAt: now)]
+        rows.orbitSegments = [OrbitSegment(id: UUID(), userID: owner, routeID: rows.orbitRoutes[0].id, name: "Hill",
+                                           startDistanceM: 0, endDistanceM: 500, createdAt: now, updatedAt: now)]
+        rows.orbitPosters = [OrbitPoster(id: UUID(), userID: owner, runID: rows.orbitRuns[0].id, style: "night", privacyTrimM: 200,
+                                         includeHeartRate: false, note: "", createdAt: now)]
+        rows.orbitInductions = [marathon(owner: owner)]
+        rows.orbitCampaigns = [campaign.campaign]
+        rows.orbitCampaignSessions = [try XCTUnwrap(campaign.sessions.first)]
+        return rows
+    }
+
+    private func marathon(owner: UUID) -> OrbitInduction {
+        var answers = OrbitCampaignEngine.emptyAnswers
+        for (key, value) in [
+            "race_name": "Marathon", "race_date": Date.now.addingTimeInterval(200 * 86_400).apexDateKey,
+            "race_goal": "finish_comfortably", "course_profile": "rolling", "course_surface": "road", "climate_familiar": "yes",
+            "running_frequency": "four", "weekly_distance": "20_35", "longest_run": "10_15", "consistency": "over_six_months",
+            "race_experience": "half", "marathon_experience": "never", "structured_plan": "completed_one",
+            "running_style": "continuous", "available_days": "four", "long_run_day": "sunday", "previous_issue": "none",
+            "previous_surgery": "no", "issue_status": "resolved", "medication": "none",
+        ] { answers[key] = .string(value) }
+        answers["strength_days_per_week"] = .number(2)
+        return OrbitInduction(id: UUID(), userID: owner, answers: answers, currentStep: 24, completed: true, outcome: "ready",
+                              outcomeReason: "", createdAt: "2026-12-01T10:00:00Z", updatedAt: "2026-12-01T10:00:00Z")
+    }
+
+    /// Changes one row, removes one and adds one, on screen and in the queue. The server keeps the first two as they were.
+    private func edit<Row: Codable & Hashable & Identifiable & Sendable>(
+        _ list: WritableKeyPath<DashboardData, [Row]>, _ table: String, _ field: String, _ value: Any,
+        key: (String, [String])? = nil, onConflict: String? = nil,
+        server: inout DashboardData, phone: inout DashboardData, queue: inout [OfflineOperation]
+    ) throws where Row.ID == UUID {
+        func own(_ index: Int) -> [String: Any] {
+            var changes: [String: Any] = ["id": UUID().uuidString]
+            if let key { changes[key.0] = key.1[index] }
+            return changes
+        }
+        let base = try XCTUnwrap(server[keyPath: list].first)
+        let changed = try copy(base, own(0)), removed = try copy(base, own(1)), added = try copy(base, own(2))
+        let edited = try copy(changed, [field: value])
+        XCTAssertNotEqual(edited, changed, table)
+        server[keyPath: list] = [changed, removed]
+        phone[keyPath: list] = [added, edited]
+        queue += [
+            try .upsert(edited, table: table, onConflict: onConflict), .delete(table: table, id: removed.id),
+            try .upsert(added, table: table, onConflict: onConflict),
+        ]
+    }
+
+    private func editEveryKind(_ server: inout DashboardData) throws -> (phone: DashboardData, queue: [OfflineOperation]) {
+        var phone = server, queue: [OfflineOperation] = []
+        let days = ("date", ["2026-12-02", "2026-12-03", "2026-12-04"]), ids = (0..<3).map { _ in UUID().uuidString }
+        try edit(\.programs, "programs", "name", "Renamed", key: ("slug", ids), server: &server, phone: &phone, queue: &queue)
+        try edit(\.programDays, "program_days", "name", "Renamed", server: &server, phone: &phone, queue: &queue)
+        try edit(\.exercises, "exercises", "sets", 9, server: &server, phone: &phone, queue: &queue)
+        try edit(\.supplements, "supplements", "archived", true, onConflict: "id", server: &server, phone: &phone, queue: &queue)
+        try edit(\.healthMetrics, "health_metrics", "vo2max", 51, key: days, onConflict: "user_id,date",
+                 server: &server, phone: &phone, queue: &queue)
+        try edit(\.importedActivities, "imported_activities", "hidden_at", "2026-12-02T08:00:00Z", key: ("healthkit_workout_id", ids),
+                 onConflict: "user_id,healthkit_workout_id", server: &server, phone: &phone, queue: &queue)
+        let keys = ("client_idempotency_key", ids), byKey = "user_id,client_idempotency_key"
+        try edit(\.orbitRoutes, "orbit_routes", "favourite", true, key: keys, onConflict: byKey, server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitRuns, "orbit_runs", "check_in", ["note": "Good"], key: keys, onConflict: byKey,
+                 server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitShoes, "orbit_shoes", "archived", true, server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitSegments, "orbit_segments", "name", "Renamed", server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitPosters, "orbit_posters", "note", "Mine", server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitInductions, "orbit_inductions", "completed", false, server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitCampaigns, "orbit_campaigns", "status", "paused", key: keys, onConflict: byKey,
+                 server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitCampaignSessions, "orbit_campaign_sessions", "status", "missed", server: &server, phone: &phone, queue: &queue)
+        let marks = (0..<2).map { DeloadMark(id: UUID(), userID: server.programs[0].userID, date: "2026-12-0\($0 + 2)") }
+        server.deloadMarks = [marks[0]]
+        phone.deloadMarks = [marks[1]]
+        queue += [.delete(table: "deload_marks", id: marks[0].id), try .upsert(marks[1], table: "deload_marks", onConflict: "user_id,date")]
+        return (phone, queue)
+    }
+
+    private func assertSame(_ shown: DashboardData, _ expected: DashboardData, line: UInt = #line) {
+        func check<Row: Hashable>(_ list: KeyPath<DashboardData, [Row]>, _ name: String) {
+            XCTAssertEqual(Set(shown[keyPath: list]), Set(expected[keyPath: list]), name, line: line)
+            XCTAssertEqual(shown[keyPath: list].count, expected[keyPath: list].count, "\(name), each row once", line: line)
+        }
+        check(\.programs, "programmes"); check(\.programDays, "days"); check(\.exercises, "exercises")
+        check(\.supplements, "supplements"); check(\.healthMetrics, "body values"); check(\.importedActivities, "recordings")
+        check(\.orbitRoutes, "routes"); check(\.orbitRuns, "runs"); check(\.orbitShoes, "shoes"); check(\.orbitSegments, "segments")
+        check(\.orbitPosters, "posters"); check(\.orbitInductions, "marathon answers"); check(\.orbitCampaigns, "marathon plans")
+        check(\.orbitCampaignSessions, "marathon days")
+        XCTAssertEqual(Set(shown.deloadMarks ?? []), Set(expected.deloadMarks ?? []), "deload marks", line: line)
+    }
+
+    func testARefreshKeepsEveryKindOfRowThatStillWaitsToBeSent() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        var server = try everyKind(owner: phone.owner)
+        let (shown, queue) = try editEveryKind(&server)
+        // The tables can be read, but take no changes yet.
+        try phone.serverAnswers(server) { path, method in
+            method != "GET" && path.hasPrefix("/rest/v1/") && !path.contains("/rpc/") ? .json(503, #"{"message":"busy"}"#) : nil
+        }
+        let (app, _) = try openApp(phone, showing: shown)
+        for write in queue { try await phone.store.enqueue(write, for: phone.owner) }
+        try await app.refreshDashboard(expectedUserID: phone.owner, refreshAccess: false)
+        assertSame(app.data, shown)
+        let saved = try await phone.store.loadDashboard(for: phone.owner)
+        assertSame(try XCTUnwrap(saved), shown)
+        XCTAssertGreaterThanOrEqual(app.pendingSyncCount, queue.count)
+        await app.signOut()
+    }
+
+    func testARefreshThatStartedBeforeTheRowsWereSentKeepsThemToo() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        var server = try everyKind(owner: phone.owner)
+        let (shown, queue) = try editEveryKind(&server)
+        let old = String(decoding: try JSONEncoder().encode(server.deloadMarks), as: UTF8.self)
+        // This copy is read before the queue goes out, and arrives after it.
+        try phone.serverAnswers(server) { path, method in
+            if method != "GET", path.hasPrefix("/rest/v1/"), !path.contains("/rpc/") { return .json(503, #"{"message":"busy"}"#) }
+            return method == "GET" && path.hasSuffix("/deload_marks") ? .late(6, .json(200, old)) : nil
+        }
+        let (app, operation) = try openApp(phone, showing: shown)
+        for write in queue { try await phone.store.enqueue(write, for: phone.owner) }
+        let refresh = Task { try await app.refreshDashboard(expectedUserID: phone.owner, refreshAccess: false) }
+        let reading = await eventually { phone.server.seen.contains { $0.hasPrefix("GET /rest/v1/deload_marks") } }
+        XCTAssertTrue(reading)
+        try phone.serverAnswers(server)
+        // And one more change made while it is read.
+        try await app.addSupplement(name: "Creatine", dose: "5 g", groupLabel: "Wake", operation: operation)
+        await app.debugDrainQueue(for: phone.owner)
+        let left = try await phone.store.pendingOperations(for: phone.owner)
+        XCTAssertTrue(left.isEmpty)
+        var expected = shown
+        expected.supplements = app.data.supplements
+        XCTAssertEqual(expected.supplements.count, shown.supplements.count + 1)
+        try await refresh.value
+        assertSame(app.data, expected)
+        await app.signOut()
+    }
+
+    func testAStrengthResultWaitingToBeSentStaysOnceAfterARefresh() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        let account = APEXDebugFixture.dashboard(userID: phone.owner)
+        func result(_ key: String) -> FitnessEvidenceRecord {
+            FitnessEvidenceRecord(
+                id: UUID(), userID: phone.owner, metric: .vo2Max, value: 44, unit: "ml/kg/min", source: .userEnteredExternalResult,
+                protocol: nil, device: nil, measuredAt: "2026-12-01T10:00:00Z", importedAt: "2026-12-01T10:00:00Z",
+                confidence: .low, metadata: [:], supersedesID: nil, clientIdempotencyKey: key)
+        }
+        let arrived = result("arrived"), waiting = result("waiting")
+        let known = String(decoding: try JSONEncoder().encode([arrived]), as: UTF8.self)
+        try phone.serverAnswers(account) { path, method in
+            if path.hasSuffix("/record_user_fitness_evidence") { return .json(503, #"{"message":"busy"}"#) }
+            return path.hasSuffix("/fitness_evidence") ? .json(200, known) : nil
+        }
+        var shown = account
+        shown.fitnessEvidence = [waiting, result("arrived")]
+        let (app, _) = try openApp(phone, showing: shown)
+        for key in ["arrived", "waiting"] {
+            try await phone.store.enqueue(.rpc("record_user_fitness_evidence", params: ["p_client_idempotency_key": key]), for: phone.owner)
+        }
+        try await app.refreshDashboard(expectedUserID: phone.owner, refreshAccess: false)
+        XCTAssertEqual(Set((app.data.fitnessEvidence ?? []).map(\.id)), [arrived.id, waiting.id])
+        await app.signOut()
+    }
+
+    func testRemovingAllOrbitDataWithoutNetworkQueuesEveryRemovalAtOnce() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        let account = try everyKind(owner: phone.owner)
+        let (app, operation) = try openApp(phone, showing: account)
+        // Sending takes a while: the first request is still on its way when the app is closed.
+        try phone.serverAnswers(account) { path, method in method == "DELETE" ? .late(3, .noNetwork) : nil }
+        let removal = Task { try await app.deleteAllOrbitData(operation: operation) }
+        let sending = await eventually { phone.server.seen.contains { $0.hasPrefix("DELETE ") } }
+        XCTAssertTrue(sending)
+        let queued = try await phone.store.pendingOperations(for: phone.owner)
+        XCTAssertEqual(Set(queued.map(\.table)), [
+            "orbit_posters", "orbit_segments", "orbit_runs", "orbit_campaign_sessions", "orbit_campaigns", "orbit_inductions",
+            "orbit_routes", "orbit_shoes",
+        ])
+        try await removal.value
+        await app.signOut()
+    }
+
+    // MARK: Tracks
+
+    func testARefreshDownloadsATrackOnlyForARunThatIsNewOrChanged() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        var account = APEXDebugFixture.dashboard(userID: phone.owner)
+        let base = account.orbitRuns[0], track: [[String: Any]] = (0..<3).map { ["lat": 47.3, "lng": 8.5 + Double($0) / 1_000] }
+        func run(_ day: Int, route: UUID? = nil, track: [[String: Any]]) throws -> OrbitRunRecord {
+            try copy(base, ["id": UUID().uuidString, "client_idempotency_key": "run-\(day)", "local_date": "2026-12-0\(day)",
+                            "updated_at": "2026-12-0\(day)T10:00:00+00:00", "samples": track, "route_id": route?.uuidString ?? NSNull()])
+        }
+        account.orbitRuns = [try run(4, route: UUID(), track: track), try run(3, track: track), try run(2, track: track), try run(1, track: track)]
+        let (app, _) = try openApp(phone, showing: APEXDebugFixture.dashboard(userID: phone.owner))
+        func refresh() async throws -> [String] {
+            phone.server.forgetRequests()
+            try await app.refreshDashboard(expectedUserID: phone.owner, refreshAccess: false)
+            return phone.server.seen.filter { $0.hasPrefix("GET /rest/v1/orbit_runs") && ($0.contains("select=*") || $0.contains("samples")) }
+        }
+        try phone.serverAnswers(account)
+        var downloads = try await refresh()
+        XCTAssertFalse(downloads.isEmpty)
+        XCTAssertEqual(app.data.orbitRuns, account.orbitRuns, "Newest first, every track whole.")
+
+        downloads = try await refresh()
+        XCTAssertEqual(downloads, [], "Nothing changed, nothing downloaded again.")
+        XCTAssertEqual(app.data.orbitRuns, account.orbitRuns)
+
+        // One run got a check-in elsewhere, one lost its route, one is new, one is gone.
+        let untouched = account.orbitRuns[1], gone = account.orbitRuns[3]
+        account.orbitRuns[0] = try copy(account.orbitRuns[0], ["route_id": NSNull()])
+        account.orbitRuns[2] = try copy(account.orbitRuns[2], ["check_in": ["note": "Good"], "updated_at": "2026-12-05T10:00:00+00:00"])
+        account.orbitRuns.removeLast()
+        account.orbitRuns.insert(try run(5, track: track), at: 0)
+        try phone.serverAnswers(account)
+        downloads = try await refresh()
+        XCTAssertEqual(app.data.orbitRuns, account.orbitRuns)
+        for run in account.orbitRuns where run.id != untouched.id {
+            XCTAssertTrue(downloads.contains { $0.lowercased().contains(run.id.uuidString.lowercased()) }, run.localDate)
+        }
+        for run in [untouched, gone] {
+            XCTAssertFalse(downloads.contains { $0.lowercased().contains(run.id.uuidString.lowercased()) }, run.localDate)
+        }
+
+        // A phone whose saved copy has no track for a run gets it, though the run did not change.
+        app.data.orbitRuns[1] = try copy(app.data.orbitRuns[1], ["samples": []])
+        _ = try await refresh()
+        XCTAssertEqual(app.data.orbitRuns, account.orbitRuns)
+
+        // Tracks that cannot be fetched leave the saved ones on screen.
+        try phone.serverAnswers(account) { path, _ in path.hasSuffix("/orbit_runs") ? .json(503, #"{"message":"busy"}"#) : nil }
+        do { _ = try await refresh(); XCTFail("A refresh without its runs is not a refresh.") } catch {}
+        XCTAssertEqual(app.data.orbitRuns, account.orbitRuns)
+        await app.signOut()
+    }
+
+    // MARK: A marathon plan
+
+    func testAMarathonPlanGoesOutInOneRequestAndARefusedDayCostsOnlyItself() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        var account = APEXDebugFixture.dashboard(userID: phone.owner)
+        account.orbitRuns = []
+        let (app, operation) = try openApp(phone, showing: account)
+        try phone.serverAnswers(account)
+        let plan = try await app.completeOrbitInduction(marathon(owner: phone.owner), operation: operation)
+        let days = app.data.orbitCampaignSessions
+        XCTAssertGreaterThan(days.count, 70)
+        // A pass of the queue that is already running takes the plan along in its next round.
+        let sent = try await eventually { try await phone.store.pendingOperations(for: phone.owner).isEmpty }
+        XCTAssertTrue(sent)
+        var requests = phone.server.seen.filter { $0.hasPrefix("POST /rest/v1/orbit_campaign_sessions") }
+        XCTAssertEqual(requests.count, 1)
+        let request = try XCTUnwrap(requests.first)
+        XCTAssertTrue(days.allSatisfy { day in request.contains(day.id.uuidString) })
+        XCTAssertTrue(phone.server.seen.contains { $0.hasPrefix("POST /rest/v1/orbit_campaigns") && $0.contains(plan.id.uuidString) })
+        XCTAssertNil(app.alertMessage)
+
+        // The same plan again without signal: everything waits together.
+        phone.server.goesDown()
+        for day in days { try await phone.store.enqueue(.upsert(day, table: "orbit_campaign_sessions", onConflict: nil), for: phone.owner) }
+        await app.debugDrainQueue(for: phone.owner)
+        let waiting = try await phone.store.pendingOperations(for: phone.owner)
+        XCTAssertEqual(waiting.count, days.count)
+
+        // The server refuses one day: that one is reported, all others arrive.
+        let refused = days[40]
+        phone.server.forgetRequests()
+        try phone.serverAnswers(account)
+        phone.server.refusesRowsNaming(refused.id)
+        await app.debugDrainQueue(for: phone.owner)
+        let still = try await phone.store.pendingOperations(for: phone.owner)
+        let failed = try await phone.store.failedOperations(for: phone.owner)
+        XCTAssertTrue(still.isEmpty)
+        XCTAssertEqual(failed.count, 1)
+        XCTAssertTrue(String(decoding: try XCTUnwrap(failed.first?.operation.payload), as: UTF8.self).contains(refused.id.uuidString))
+        requests = phone.server.seen.filter { $0.hasPrefix("POST /rest/v1/orbit_campaign_sessions") }
+        XCTAssertTrue(days.allSatisfy { day in requests.contains { $0.contains(day.id.uuidString) } })
+        XCTAssertNotNil(app.alertMessage)
+        await app.signOut()
+    }
+
+    func testDaysThatFillDifferentColumnsAreNeverSentTogether() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        let account = try everyKind(owner: phone.owner)
+        let (app, _) = try openApp(phone, showing: account)
+        try phone.serverAnswers(account)
+        let open = account.orbitCampaignSessions[0]
+        let done = try copy(open, ["id": UUID().uuidString, "completion_run_id": UUID().uuidString])
+        let next = try copy(open, ["id": UUID().uuidString]), again = try copy(next, ["status": "missed"])
+        for day in [open, done, next, again] {
+            try await phone.store.enqueue(.upsert(day, table: "orbit_campaign_sessions", onConflict: nil), for: phone.owner)
+        }
+        await app.debugDrainQueue(for: phone.owner)
+        let requests = phone.server.seen.filter { $0.hasPrefix("POST /rest/v1/orbit_campaign_sessions") }
+        // One request with both would empty the finished run of the others, or name the same day twice.
+        XCTAssertFalse(requests.contains { $0.contains(open.id.uuidString) && $0.contains(done.id.uuidString) })
+        XCTAssertFalse(requests.contains { $0.components(separatedBy: next.id.uuidString).count > 2 })
+        XCTAssertTrue(try XCTUnwrap(requests.last { $0.contains(next.id.uuidString) }).contains("missed"), "The last change arrives last.")
+        await app.signOut()
+    }
+
+    // MARK: Deleting the account
+
+    func testDeletingTheAccountRemovesItsUnfinishedRunFromThePhoneAndNobodyElses() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        let account = APEXDebugFixture.dashboard(userID: phone.owner)
+        let recorder = OrbitLocationManager.shared, other = UUID()
+        func interruptedRun(of owner: UUID) {
+            recorder.prepare(ownerID: owner, mission: "easy", routeID: nil)
+            recorder.startedAt = Date(timeIntervalSince1970: 1_788_225_200)
+            recorder.samples = [OrbitLocationSample(latitude: 47.3769, longitude: 8.5417, altitude: 408, horizontalAccuracy: 4,
+                                                    timestamp: Date(timeIntervalSince1970: 1_788_225_205))]
+            recorder.state = .paused
+        }
+        func kept(for owner: UUID) -> Bool {
+            recorder.releaseForAccountBoundary()
+            recorder.restoreDraft(for: owner)
+            return recorder.hasRecoverableRun(for: owner)
+        }
+        interruptedRun(of: other)
+        recorder.releaseForAccountBoundary()
+        interruptedRun(of: phone.owner)
+        let (app, operation) = try openApp(phone, showing: account)
+        try phone.serverAnswers(account) { path, _ in path.hasSuffix("/my_account_file_batch") ? .json(200, "[]") : nil }
+        try await app.deleteMyAccount(operation: operation)
+        XCTAssertEqual(app.route, .welcome)
+        XCTAssertFalse(kept(for: phone.owner))
+        XCTAssertTrue(kept(for: other))
+        recorder.cancel()
+        XCTAssertFalse(kept(for: other))
+    }
 }

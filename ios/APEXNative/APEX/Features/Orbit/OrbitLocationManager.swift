@@ -473,7 +473,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
         )
     }
 
-    private func clearPersistedDraft(for ownerID: UUID) {
+    func clearPersistedDraft(for ownerID: UUID) {
         try? FileManager.default.removeItem(at: draftURL(for: ownerID))
         if let data = try? Data(contentsOf: legacyDraftURL),
            let draft = try? JSONDecoder.apex.decode(OrbitRunDraft.self, from: data),

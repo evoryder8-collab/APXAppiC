@@ -771,7 +771,7 @@ struct SettingsView: View {
         settingToggle(title, subtitle: nil, value: addonBool(key, default: value)) { setAddon(key, .bool($0)) }
     }
 
-    private func settingToggle(_ title: String, subtitle: String?, value: Bool, onChange: @escaping (Bool) -> Void) -> some View {
+    private func settingToggle(_ title: String, subtitle: String?, value: Bool, onChange: @escaping @MainActor @Sendable (Bool) -> Void) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(language.text(title)).font(APEXFont.body(14, weight: .bold))
@@ -785,7 +785,7 @@ struct SettingsView: View {
         }.padding(.vertical, 10)
     }
 
-    private func settingsToggle(_ title: String, icon: String, value: Bool, onChange: @escaping (Bool) -> Void) -> some View {
+    private func settingsToggle(_ title: String, icon: String, value: Bool, onChange: @escaping @MainActor @Sendable (Bool) -> Void) -> some View {
         HStack {
             Image(systemName: icon).foregroundStyle(APEXColor.violet).frame(width: 34)
             Text(language.text(title)).font(APEXFont.body(14, weight: .semibold))
@@ -811,7 +811,7 @@ struct SettingsView: View {
         }
     }
 
-    private func profileTextRow(_ title: String, value: String, save: @escaping (String) -> Void) -> some View {
+    private func profileTextRow(_ title: String, value: String, save: @escaping @MainActor @Sendable (String) -> Void) -> some View {
         HStack {
             Text(language.text(title)).font(APEXFont.display(16)); Spacer()
             TextField("", text: Binding(get: { value }, set: save))

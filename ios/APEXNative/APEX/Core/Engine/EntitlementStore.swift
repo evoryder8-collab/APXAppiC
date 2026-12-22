@@ -8,6 +8,9 @@ import Observation
 final class EntitlementStore {
 
     private static let sponsoredCacheLifetime: TimeInterval = 24 * 60 * 60
+    /// How long a confirmed plan or beta access still opens the app without signal after the phone was
+    /// restarted. The uptime clock starts again there, so only the wall clock is left to measure with.
+    private static let restartedCacheLifetime: TimeInterval = 72 * 60 * 60
 
     private struct AccessEvidence: Sendable {
         let id: UUID
@@ -20,6 +23,8 @@ final class EntitlementStore {
         /// Live responses carry a server-computed answer for this exact build.
         /// Cached responses recompute it from their durable minimum-build fact.
         let updateRequired: Bool
+        /// How old the server's answer may grow before it must be confirmed again.
+        var lifetime: TimeInterval = .infinity
     }
 
     private struct Evaluation: Sendable {
@@ -142,17 +147,14 @@ final class EntitlementStore {
         let permanentIndividual = envelope.state == .granted && envelope.expiresAt == nil
         let boundedAccessCouldUnlock = !permanentIndividual
             && (envelope.state == .granted || envelope.sponsoredSeatActive)
-        if boundedAccessCouldUnlock {
-            guard let savedSystemUptime = cached.savedSystemUptime,
-                  let savedBootSessionID = cached.savedBootSessionID,
-                  let bootSessionID,
-                  savedBootSessionID == bootSessionID,
-                  systemUptime >= savedSystemUptime else { return false }
-        }
+        let sameBoot = bootSessionID != nil && cached.savedBootSessionID == bootSessionID
+            && cached.savedSystemUptime.map { systemUptime >= $0 } == true
+        let lifetime = boundedAccessCouldUnlock && !sameBoot ? Self.restartedCacheLifetime : .infinity
         guard resolvedUserID == expectedUserID,
               envelope.userID == expectedUserID,
               let observation = envelope.observationDate,
-              let elapsed = cached.elapsedTime(now: now, systemUptime: systemUptime)
+              let elapsed = cached.elapsedTime(now: now, systemUptime: systemUptime),
+              elapsed < lifetime
         else { return false }
         if let latestObservation, observation < latestObservation { return false }
 
@@ -162,7 +164,8 @@ final class EntitlementStore {
             envelope: envelope,
             baseElapsed: elapsed,
             acceptedSystemUptime: systemUptime,
-            updateRequired: currentBuild < envelope.minimumBuild
+            updateRequired: currentBuild < envelope.minimumBuild,
+            lifetime: lifetime
         )
         evidence = acceptedEvidence
         publish(acceptedEvidence, systemUptime: systemUptime)
@@ -240,12 +243,13 @@ final class EntitlementStore {
         let elapsed = evidence.baseElapsed
             + (systemUptime - evidence.acceptedSystemUptime)
         let effectiveServerNow = serverObservation.addingTimeInterval(elapsed)
+        let confirmedFor = evidence.lifetime - elapsed
         let individualAccess: Bool
         let individualDeadline: TimeInterval?
         if evidence.envelope.state == .granted {
             if let rawExpiry = evidence.envelope.expiresAt,
                let expiry = AccountAccessEnvelope.parse(rawExpiry) {
-                let remaining = expiry.timeIntervalSince(effectiveServerNow)
+                let remaining = min(expiry.timeIntervalSince(effectiveServerNow), confirmedFor)
                 individualAccess = remaining > 0
                 individualDeadline = individualAccess ? remaining : nil
             } else if evidence.envelope.expiresAt == nil {
@@ -298,7 +302,7 @@ final class EntitlementStore {
         case .locked, .missing:
             recoveryReason = .locked
         case .granted:
-            recoveryReason = evidence.envelope.expiresAt == nil ? .unavailable : .expired
+            recoveryReason = evidence.envelope.expiresAt == nil || confirmedFor <= 0 ? .unavailable : .expired
         }
         return Evaluation(
             access: .locked,

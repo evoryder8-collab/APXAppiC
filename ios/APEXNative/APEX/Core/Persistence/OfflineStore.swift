@@ -710,9 +710,28 @@ enum OfflineQueueDrainer {
         return ready + deferred
     }
 
+    /// A marathon plan is one row per day. Neighbouring days travel in one request when they fill the same
+    /// columns: a request names one set of columns, and would empty those that only some of its days leave out.
+    private static func marathonDays(
+        from operations: ArraySlice<OfflineOperation>, blocked: WaitingRows
+    ) -> [OfflineOperation] {
+        var days: [OfflineOperation] = [], ids: Set<String> = [], columns: Set<String> = []
+        for operation in operations {
+            guard operation.kind == .upsert, operation.table == "orbit_campaign_sessions", operation.onConflict == nil,
+                  operation.insertOnly != true, !blocked.blocks(operation), let payload = operation.payload,
+                  let row = try? JSONSerialization.jsonObject(with: payload) as? [String: Any],
+                  let id = row["id"] as? String, days.isEmpty || Set(row.keys) == columns,
+                  ids.insert(id.lowercased()).inserted else { break }
+            columns = Set(row.keys)
+            days.append(operation)
+        }
+        return days
+    }
+
     static func drain(
         _ operations: [OfflineOperation],
         resumeAfterID: UUID? = nil,
+        replayTogether: (@Sendable ([OfflineOperation]) async throws -> Void)? = nil,
         replay: @Sendable (OfflineOperation) async throws -> Void,
         remove: @Sendable (OfflineOperation) async throws -> Void,
         quarantine: @Sendable (OfflineOperation, String) async throws -> Void,
@@ -729,16 +748,31 @@ enum OfflineQueueDrainer {
             OfflineQueueDrainReport(succeeded: succeeded, quarantined: quarantined, paused: true)
         }
 
-        for operation in replayOrder(operations, after: resumeAfterID) {
+        let ordered = replayOrder(operations, after: resumeAfterID)
+        var accepted: Set<UUID> = [], oneByOne: Set<UUID> = []
+        for (index, operation) in ordered.enumerated() {
             if rejectedDependents.contains(operation.id) { continue }
             if blocked.blocks(operation) {
                 blocked.hold(operation)
                 continue
             }
+            if let replayTogether, !accepted.contains(operation.id), !oneByOne.contains(operation.id) {
+                let days = marathonDays(from: ordered[index...], blocked: blocked)
+                if days.count > 1 {
+                    do {
+                        try await replayTogether(days)
+                        accepted.formUnion(days.map(\.id))
+                    } catch {
+                        if classify(error) == .transient, !SyncFailurePolicy.canRetryIndependently(error) { return paused() }
+                        // One by one, so a refusal costs only the day it is about.
+                        oneByOne.formUnion(days.map(\.id))
+                    }
+                }
+            }
             var refreshed = false
             while true {
                 do {
-                    try await replay(operation)
+                    if !accepted.contains(operation.id) { try await replay(operation) }
                 } catch {
                     let disposition = refreshed ? (classifyUnderFreshSignIn?(error) ?? classify(error)) : classify(error)
                     switch disposition {
@@ -815,6 +849,8 @@ actor OfflineStore {
     private let fileManager = FileManager.default
     private let rootURL: URL
     private let memoryOnly: Bool
+    /// Writes the server accepted while a dashboard was being read, by read: that copy can lack them.
+    private var acceptedDuringRead: [UUID: [OfflineOperation]] = [:]
 
     init(rootURL: URL? = nil, memoryOnly: Bool = false) {
         self.memoryOnly = memoryOnly
@@ -951,6 +987,7 @@ actor OfflineStore {
             if changed { try saveFailures(failures, for: owner) }
         }
         try removeOperation(accepted.id, for: owner)
+        for read in acceptedDuringRead.keys { acceptedDuringRead[read]?.append(accepted) }
     }
 
     func removeOperation(_ id: UUID, for userID: UUID) throws {
@@ -1203,9 +1240,18 @@ actor OfflineStore {
 }
 
 extension OfflineStore {
+    func beginRead(_ read: UUID, for ownerID: UUID) -> [OfflineOperation] {
+        acceptedDuringRead[read] = []
+        return (try? pendingOperations(for: ownerID)) ?? []
+    }
+
+    func endRead(_ read: UUID) { acceptedDuringRead[read] = nil }
+
     // A rejection can move from pending to failed while the dashboard is loading.
-    func dashboardOutbox(for ownerID: UUID) -> (pending: [OfflineOperation]?, failed: [FailedOfflineOperation]?) {
-        (try? pendingOperations(for: ownerID), try? failedOperations(for: ownerID))
+    func dashboardOutbox(
+        for ownerID: UUID, read: UUID
+    ) -> (pending: [OfflineOperation]?, failed: [FailedOfflineOperation]?, accepted: [OfflineOperation]) {
+        (try? pendingOperations(for: ownerID), try? failedOperations(for: ownerID), acceptedDuringRead[read] ?? [])
     }
 }
 
@@ -1386,6 +1432,13 @@ extension DashboardData {
                       let meal = loggedMeals.first(where: { $0.userID == ownerID && $0.id == id }),
                       meal.clientIdempotencyKey == params["p_expected_meal_version"] else { continue }
                 removeQueuedMeal(meal, days: &mealDays)
+            case "record_user_fitness_evidence":
+                // The queue holds the question to the server, the phone holds the result it shows meanwhile.
+                guard let key = (try? decoder.decode([String: JSONValue].self, from: payload))?["p_client_idempotency_key"]?.stringValue,
+                      fitnessEvidence?.contains(where: { $0.clientIdempotencyKey == key }) != true,
+                      let result = phone.fitnessEvidence?.first(where: { $0.userID == ownerID && $0.clientIdempotencyKey == key })
+                else { continue }
+                fitnessEvidence = [result] + (fitnessEvidence ?? [])
             default: break
             }
         }
@@ -1400,30 +1453,89 @@ extension DashboardData {
         days.insert(meal.localDate)
     }
 
-    /// A copy from the server with the workout rows still waiting to upload laid over it. Without them a
-    /// refresh hides a finished workout or its sets until the queue drains, and brings a queued removal back.
+    /// A copy from the server with the rows still waiting to upload laid over it. Without them a refresh
+    /// hides a finished workout, a run or a plan until the queue drains, and brings a queued removal back.
     /// A row sent while the copy was being read may be missing from it or already changed again, so it is
-    /// taken as `phone` holds it now, not as it was queued.
-    func keepingPendingWorkoutRows(
+    /// taken as `phone` holds it now, not as it was queued. Food, drinks and settings have their own rules
+    /// in `applyQueuedNutrition`.
+    func keepingPendingRows(
         _ waiting: [OfflineOperation], ownerID: UUID,
         sentDuringRead: (operations: [OfflineOperation], phone: DashboardData)? = nil
     ) -> DashboardData {
+        // `key` is what the server allows once besides the id, so two phones can hold one row under two ids.
+        // `newestFirst` lists get a new row at the top, as the screens that add one do.
         func settle<Row: Decodable & Identifiable>(
-            _ operation: OfflineOperation, in rows: inout [Row], phone: [Row]?, owner: KeyPath<Row, UUID>
+            _ operation: OfflineOperation, in rows: inout [Row], phone: [Row]?, owner: KeyPath<Row, UUID>,
+            key: (Row) -> String? = { _ in nil }, newestFirst: Bool = false,
+            filling: (_ queued: Row, _ server: Row) -> Row = { queued, _ in queued }
         ) where Row.ID == UUID {
-            let queued = operation.payload.flatMap { try? JSONDecoder.apex.decode(Row.self, from: $0) }
-            guard let id = operation.kind == .delete ? operation.recordID : queued?.id,
-                  queued.map({ $0[keyPath: owner] == ownerID }) ?? true else { return }
-            let row = phone.map { held in held.first { $0.id == id } } ?? queued
-            if let index = rows.firstIndex(where: { $0.id == id }) {
-                if let row { rows[index] = row } else { rows.remove(at: index) }
-            } else if let row {
-                rows.append(row)
+            func put(_ row: Row?, replacing isSame: (Row) -> Bool) {
+                if let index = rows.firstIndex(where: isSame) {
+                    if let row { rows[index] = row } else { rows.remove(at: index) }
+                } else if let row {
+                    rows.insert(row, at: newestFirst ? 0 : rows.endIndex)
+                }
+            }
+            if operation.kind == .delete {
+                put(phone?.first { $0.id == operation.recordID }) { $0.id == operation.recordID }
+                return
+            }
+            guard let payload = operation.payload else { return }
+            // Health imports send several recordings in one write.
+            let queued = (try? JSONDecoder.apex.decode([Row].self, from: payload))
+                ?? (try? JSONDecoder.apex.decode(Row.self, from: payload)).map { [$0] } ?? []
+            for row in queued where row[keyPath: owner] == ownerID {
+                let isSame = { (other: Row) in other.id == row.id || (key(row) != nil && key(other) == key(row)) }
+                if let phone {
+                    put(phone.first(where: isSame), replacing: isSame)
+                } else {
+                    put(rows.first(where: isSame).map { filling(row, $0) } ?? row, replacing: isSame)
+                }
             }
         }
         var next = self
         func apply(_ operation: OfflineOperation, phone: DashboardData?) {
             switch operation.table {
+            case "programs":
+                settle(operation, in: &next.programs, phone: phone?.programs, owner: \.userID)
+            case "program_days":
+                settle(operation, in: &next.programDays, phone: phone?.programDays, owner: \.userID)
+            case "exercises":
+                settle(operation, in: &next.exercises, phone: phone?.exercises, owner: \.userID)
+            case "supplements":
+                settle(operation, in: &next.supplements, phone: phone?.supplements, owner: \.userID)
+            case "deload_marks":
+                var marks = next.deloadMarks ?? []
+                settle(operation, in: &marks, phone: phone.map { $0.deloadMarks ?? [] }, owner: \.userID, key: \.date)
+                next.deloadMarks = marks
+            case "health_metrics":
+                settle(operation, in: &next.healthMetrics, phone: phone?.healthMetrics, owner: \.userID, key: \.date) { queued, server in
+                    // A value Health did not give is left out of the write, and the server keeps its own.
+                    var row = queued
+                    row.weightKG = queued.weightKG ?? server.weightKG
+                    row.vo2Max = queued.vo2Max ?? server.vo2Max
+                    row.restingHeartRate = queued.restingHeartRate ?? server.restingHeartRate
+                    return row
+                }
+            case "imported_activities":
+                settle(operation, in: &next.importedActivities, phone: phone?.importedActivities, owner: \.userID,
+                       key: { $0.healthKitWorkoutID?.uuidString })
+            case "orbit_routes":
+                settle(operation, in: &next.orbitRoutes, phone: phone?.orbitRoutes, owner: \.userID, newestFirst: true)
+            case "orbit_runs":
+                settle(operation, in: &next.orbitRuns, phone: phone?.orbitRuns, owner: \.userID, newestFirst: true)
+            case "orbit_shoes":
+                settle(operation, in: &next.orbitShoes, phone: phone?.orbitShoes, owner: \.userID)
+            case "orbit_segments":
+                settle(operation, in: &next.orbitSegments, phone: phone?.orbitSegments, owner: \.userID)
+            case "orbit_posters":
+                settle(operation, in: &next.orbitPosters, phone: phone?.orbitPosters, owner: \.userID, newestFirst: true)
+            case "orbit_inductions":
+                settle(operation, in: &next.orbitInductions, phone: phone?.orbitInductions, owner: \.userID, newestFirst: true)
+            case "orbit_campaigns":
+                settle(operation, in: &next.orbitCampaigns, phone: phone?.orbitCampaigns, owner: \.userID, newestFirst: true)
+            case "orbit_campaign_sessions":
+                settle(operation, in: &next.orbitCampaignSessions, phone: phone?.orbitCampaignSessions, owner: \.userID)
             case "workout_sessions":
                 settle(operation, in: &next.workoutSessions, phone: phone?.workoutSessions, owner: \.userID)
             case "workout_logs":

@@ -68,7 +68,7 @@ struct MuscleMapView: UIViewRepresentable {
 
     // MARK: - Session type to muscle groups
 
-    static func groups(for dayType: String, exercises: [String] = []) -> (primary: [String], secondary: [String]) {
+    nonisolated static func groups(for dayType: String, exercises: [String] = []) -> (primary: [String], secondary: [String]) {
         switch dayType {
         case "legs_a":
             /* Heavy base: split squat, RDL, leg curl, calf raise */
@@ -109,7 +109,7 @@ struct MuscleMapView: UIViewRepresentable {
     }
 
     /* A custom day has no fixed shape, so read the movements themselves. */
-    private static func derived(from exercises: [String]) -> (primary: [String], secondary: [String]) {
+    nonisolated private static func derived(from exercises: [String]) -> (primary: [String], secondary: [String]) {
         var hits: Set<String> = []
         for raw in exercises {
             let name = raw.lowercased()

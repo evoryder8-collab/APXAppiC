@@ -111,6 +111,38 @@ final class APEXSmokeUITests: XCTestCase {
         )
     }
 
+    func testAFailedFirstLoadFitsEveryTextSizeAndOffersTryAgainAndSignOut() {
+        continueAfterFailure = true
+        for size in ["L", "XXXL", "AccessibilityM", "AccessibilityXXXL"] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                "-apex-preview", "load-failed", "-apex-ui-test-first-run", "-AppleLanguages", "(en)",
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size,
+            ]
+            app.launchEnvironment["APEX_UI_TESTING"] = "1"
+            app.launch()
+
+            let retry = app.buttons["Try again"], leave = app.buttons["Sign out"]
+            XCTAssertTrue(retry.waitForExistence(timeout: 8), size)
+            XCTAssertTrue(app.staticTexts["Could not reach FITR MAX. Try again when you are online."].exists, size)
+            capture("load-failed-\(size)")
+            let window = app.windows.firstMatch.frame
+            for button in [retry, leave] {
+                XCTAssertTrue(scrollUntilVisible(button, in: app), "\(size) \(button.label)")
+                XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(size) \(button.label)")
+                XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX, "\(size) \(button.label)")
+                XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX, "\(size) \(button.label)")
+            }
+            capture("load-failed-\(size)-end")
+            retry.tap()
+            XCTAssertTrue(leave.waitForExistence(timeout: 8), "\(size): still without an answer, still the same screen")
+            XCTAssertTrue(scrollUntilVisible(leave, in: app), size)
+            leave.tap()
+            XCTAssertTrue(app.buttons["Continue with eMail"].waitForExistence(timeout: 8), size)
+            app.terminate()
+        }
+    }
+
     func testFirstRunDistillsAnswersIntoBroadStartingMapBeforePlanCreation() {
         let app = configuredApp()
         app.launchArguments.append("-apex-ui-test-developer-mode")

@@ -8,6 +8,8 @@ enum AppRoute: Equatable {
     /// A brand-new account answers these before anything is generated for it.
     case resetPassword
     case induction
+    /// Signed in, but nothing of the account could be read yet. Never a reason to ask the setup questions.
+    case loadFailed
     case consent
     case persona
     case login(Persona)

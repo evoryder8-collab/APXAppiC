@@ -690,7 +690,7 @@ final class EntitlementTests: XCTestCase {
         let dashboardGuard = try XCTUnwrap(
             dashboard.range(of: "accountAccessAllowsPrivateWork(for: ownerID)", range: dashboardAccess.upperBound..<dashboard.endIndex)
         )
-        let dashboardLoad = try XCTUnwrap(dashboard.range(of: "service.loadDashboard()"))
+        let dashboardLoad = try XCTUnwrap(dashboard.range(of: "service.loadDashboard("))
         XCTAssertLessThan(dashboardGuard.lowerBound, dashboardLoad.lowerBound)
 
         let refreshStart = try XCTUnwrap(source.range(of: "private func refresh(includeAccess:"))
@@ -1006,42 +1006,46 @@ final class AccountAccessEnvelopeTests: XCTestCase {
     }
 
     @MainActor
-    func testDeviceRebootCannotExtendFiniteOrSponsoredOfflineAccess() {
-        let finite = CachedAccountAccess(
-            envelope: envelope(expiresAt: "2026-09-02T00:00:00Z"),
-            savedAt: now,
-            savedSystemUptime: 86_400,
-            savedBootSessionID: "previous-boot"
-        )
-        let finiteStore = EntitlementStore()
-        finiteStore.prepareForAccount(ownerID)
-        XCTAssertFalse(finiteStore.resolve(
-            cached: finite,
-            expectedUserID: ownerID,
-            currentBuild: 100,
-            now: now.addingTimeInterval(60),
-            systemUptime: 10,
-            bootSessionID: "current-boot"
-        ))
-        XCTAssertFalse(finiteStore.isUnlocked)
+    func testDeviceRestartHonoursConfirmedAccessForSeventyTwoHoursAndASponsoredSeatForItsDay() {
+        let hour: TimeInterval = 60 * 60
+        for (name, granted, hours, opens) in [
+            ("a plan", envelope(expiresAt: "2026-12-31T00:00:00Z"), 71.0, true),
+            ("a plan", envelope(expiresAt: "2026-12-31T00:00:00Z"), 72, false),
+            ("a plan, clock set back", envelope(expiresAt: "2026-12-31T00:00:00Z"), -0.01, false),
+            ("a plan that ended meanwhile", envelope(expiresAt: "2026-09-01T06:00:00Z"), 19, false),
+            ("a coach seat", envelope(state: .locked, expiresAt: nil, sponsored: true), 23, true),
+            ("a coach seat", envelope(state: .locked, expiresAt: nil, sponsored: true), 24, false),
+            ("access the server ended", envelope(state: .revoked), 1, false),
+        ] {
+            // The new uptime can be shorter or already longer than the one saved before the restart.
+            for uptime in [10.0, 90_000] {
+                let store = EntitlementStore()
+                store.prepareForAccount(ownerID)
+                store.resolve(
+                    cached: CachedAccountAccess(envelope: granted, savedAt: now, savedSystemUptime: 86_400,
+                                                savedBootSessionID: "previous-boot"),
+                    expectedUserID: ownerID,
+                    currentBuild: 100,
+                    now: now.addingTimeInterval(hours * hour),
+                    systemUptime: uptime,
+                    bootSessionID: "current-boot"
+                )
+                XCTAssertEqual(store.isUnlocked, opens, "\(name) after \(hours) hours, uptime \(uptime)")
+            }
+        }
 
-        let sponsored = CachedAccountAccess(
-            envelope: envelope(state: .locked, expiresAt: nil, sponsored: true),
-            savedAt: now,
-            savedSystemUptime: 86_400,
-            savedBootSessionID: "previous-boot"
-        )
-        let sponsoredStore = EntitlementStore()
-        sponsoredStore.prepareForAccount(ownerID)
-        XCTAssertFalse(sponsoredStore.resolve(
-            cached: sponsored,
-            expectedUserID: ownerID,
-            currentBuild: 100,
-            now: now.addingTimeInterval(60),
-            systemUptime: 10,
+        // The app stays open past the limit: it closes then, and asks to confirm instead of calling the plan expired.
+        let open = EntitlementStore()
+        open.prepareForAccount(ownerID)
+        XCTAssertTrue(open.resolve(
+            cached: CachedAccountAccess(envelope: envelope(expiresAt: "2026-12-31T00:00:00Z"), savedAt: now,
+                                        savedSystemUptime: 86_400, savedBootSessionID: "previous-boot"),
+            expectedUserID: ownerID, currentBuild: 100, now: now.addingTimeInterval(71 * hour), systemUptime: 10,
             bootSessionID: "current-boot"
         ))
-        XCTAssertFalse(sponsoredStore.isUnlocked)
+        open.reevaluateAccess(systemUptime: 10 + hour)
+        XCTAssertFalse(open.isUnlocked)
+        XCTAssertEqual(open.recoveryReason, .unavailable)
 
         let permanent = CachedAccountAccess(
             envelope: envelope(expiresAt: nil),
@@ -1145,7 +1149,7 @@ final class AccountAccessEnvelopeTests: XCTestCase {
         let store = EntitlementStore()
         store.prepareForAccount(ownerID)
 
-        XCTAssertFalse(store.resolve(
+        store.resolve(
             cached: cached,
             expectedUserID: ownerID,
             currentBuild: 100,
@@ -1154,7 +1158,7 @@ final class AccountAccessEnvelopeTests: XCTestCase {
             // cache was saved. Comparing uptime values alone is insufficient.
             systemUptime: 3_600,
             bootSessionID: "current-boot"
-        ))
+        )
         XCTAssertEqual(store.access, .locked)
         XCTAssertFalse(store.isUnlocked)
     }
@@ -1162,7 +1166,7 @@ final class AccountAccessEnvelopeTests: XCTestCase {
     @MainActor
     func testNewBootCannotMasqueradeAsOldBootAfterItsUptimeOvertakesSavedUptime() {
         let cached = CachedAccountAccess(
-            envelope: envelope(expiresAt: "2026-09-02T00:00:00Z"),
+            envelope: envelope(expiresAt: "2026-12-31T00:00:00Z"),
             savedAt: now,
             savedSystemUptime: 600,
             savedBootSessionID: "previous-boot"
@@ -1174,9 +1178,9 @@ final class AccountAccessEnvelopeTests: XCTestCase {
             cached: cached,
             expectedUserID: ownerID,
             currentBuild: 100,
-            // A rolled-back wall clock can make the calculated boot epoch look
-            // continuous after the new uptime overtakes the old value.
-            now: now.addingTimeInterval(60),
+            // The uptime of the new boot says one second. Only the wall clock
+            // knows that three days have passed.
+            now: now.addingTimeInterval(72 * 60 * 60),
             systemUptime: 601,
             bootSessionID: "current-boot"
         ))
