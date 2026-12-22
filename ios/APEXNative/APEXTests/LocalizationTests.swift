@@ -158,6 +158,19 @@ final class LocalizationTests: XCTestCase {
         XCTAssertGreaterThan(LanguageState.compiledPatterns.count, 0)
     }
 
+    /// The website and older builds read the stored name, so an untouched "Frühstück" stays "Breakfast" there.
+    func testAnUntouchedMealNameIsStoredInEnglish() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        state.language = .german
+        let request = MealComposerRequest.create(date: .now, slot: "breakfast")
+        XCTAssertEqual(request.shownName("Breakfast", in: state), "Frühstück")
+        XCTAssertEqual(request.storedName("Frühstück", in: state), "Breakfast")
+        XCTAssertEqual(request.storedName("Frühstück bei Oma", in: state), "Frühstück bei Oma")
+        XCTAssertEqual(request.shownName("Frühstück bei Oma", in: state), "Frühstück bei Oma")
+    }
+
     func testOneOfSomethingIsCountedInTheSingular() {
         let state = LanguageState.shared
         let previous = state.language
