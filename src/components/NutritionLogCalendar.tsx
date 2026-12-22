@@ -165,7 +165,7 @@ export function NutritionLogCalendar({
                 else onSelectDate(dateIso)
               }}
               aria-current={dayState.ariaCurrent}
-              aria-label={`${format(date, 'd MMMM yyyy')}${dayState.isToday ? `, ${t('Today')}` : ''}: ${mealCount} meals, ${supplementCount} supplements, ${daily?.water_l ?? 0} litres water`}
+              aria-label={`${t(format(date, 'd MMMM yyyy'))}${dayState.isToday ? `, ${t('Today')}` : ''}: ${t(`${mealCount} ${mealCount === 1 ? 'meal' : 'meals'}`)}, ${t(`${supplementCount} ${supplementCount === 1 ? 'supplement' : 'supplements'}`)}, ${t('Water')} ${t(`${daily?.water_l ?? 0} L`)}`}
               className="relative aspect-square touch-manipulation overflow-hidden rounded-xl transition-transform active:scale-95 disabled:cursor-default"
               style={{
                 background: !inMonth

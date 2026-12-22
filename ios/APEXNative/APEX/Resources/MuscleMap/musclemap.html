@@ -67,11 +67,12 @@
   <div id="wrap">
     <div class="caption" id="caption" hidden></div>
     <div class="controls">
-      <button type="button" id="spin" aria-pressed="true" title="Turntable">Spin</button>
-      <button type="button" id="xray" aria-pressed="false" title="See through unworked muscle">X-ray</button>
+      <button type="button" id="spin" aria-pressed="true" title="Turntable" hidden>Spin</button>
+      <button type="button" id="xray" aria-pressed="false" title="See through unworked muscle" hidden>X-ray</button>
     </div>
     <div class="loader" id="loader">
-      <span id="loaderText">Loading · 0%</span>
+      <!-- bundle.js writes its steps here in English only; the bar says the same without words. -->
+      <span id="loaderText" hidden></span>
       <div class="bar"><i id="loaderBar"></i></div>
     </div>
   </div>

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { nameText } from '../../components/PersonName.tsx'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
+import { readableError } from '../../lib/i18n.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { dailyLogId } from '../../lib/ids.ts'
 import { useStore } from '../../store/AppStore.tsx'
@@ -151,22 +153,22 @@ export function RunDebrief() {
   }
 
   const savePoster = async (kind: 'svg' | 'png'): Promise<void> => {
-    const profileName = app.data.profile?.display_name ?? 'FITR MAX athlete'
+    const profileName = nameText(app.data.profile?.display_name, t)
     const metadata = posterMetadata(run, posterStyle, profileName, privacyTrim, includeHr)
     if (metadata.visible_points.length < 2) return app.toast(t('Privacy trim leaves too little route to create a poster.'))
-    const svg = posterSvg(metadata, posterNote)
+    const svg = posterSvg(metadata, posterNote, t)
     const created = new Date().toISOString()
     await orbit.savePoster({ id: orbitUuid(run.user_id, `poster:${run.id}:${posterStyle}:${created}`), user_id: run.user_id, run_id: run.id, style: posterStyle, privacy_trim_m: privacyTrim, include_heart_rate: includeHr, note: posterNote, created_at: created, sync_state: 'local' })
     try {
       if (kind === 'svg') downloadText(`apex-orbit-${run.local_date}.svg`, svg, 'image/svg+xml')
       else await downloadPng(`apex-orbit-${run.local_date}.png`, svg)
     } catch (error) {
-      app.toast(t(error instanceof Error ? error.message : 'Route poster failed.'))
+      app.toast(t(readableError(error, 'Route poster failed.')))
     }
   }
 
   return (
-    <OrbitFrame title="Performance Debrief" subtitle={`${t(missionLabel(run.mission))} · ${run.local_date}`} backTo="/orbit">
+    <OrbitFrame title="Performance Debrief" subtitle={`${t(missionLabel(run.mission))} · ${t(run.local_date)}`} backTo="/orbit">
       <div className="space-y-4">
         <div className="relative overflow-hidden rounded-[30px] border border-sky-100/20 bg-[#050b16] p-4 text-white shadow-2xl sm:p-5">
           <div className="orbit-stars pointer-events-none absolute inset-0 opacity-45" aria-hidden />
@@ -224,7 +226,7 @@ export function RunDebrief() {
           <GlassCard accent={ACCENTS.emerald} className="p-5"><p className="text-[10px] font-bold tracking-widest text-ink-faint uppercase">{t('FITR MAX RESPONSE')}</p><p className="mt-2 text-sm font-bold text-ink">{t(training.explanation)}</p><p className="mt-3 text-xs leading-relaxed text-ink-soft">{t('Avatar')}: {avatar.endurance_minutes} {t('endurance minutes')} · {t('pacing discipline')} {Math.round(avatar.pacing_discipline_signal * 100)}%. {t(avatar.explanation)}</p><p className="mt-3 text-[10px] font-bold text-emerald-800">{t('PROPOSED AND REVERSIBLE · NEVER SILENT')}</p></GlassCard>
         </div>
 
-        {dna && <GlassCard accent={ACCENTS.ice} className="p-5"><div className="flex items-center justify-between"><h3 className="font-display text-lg font-bold text-ink">{t('Route DNA')}</h3><OrbitPill tone="ice">{dna.completions} {t('Completions').toUpperCase()}</OrbitPill></div><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3"><Metric label="Typical distance" value={formatDistance(dna.typical_distance_m)} /><Metric label="Typical time" value={formatDuration(dna.typical_duration_s)} /><Metric label="Typical pace" value={formatPace(dna.typical_pace_sec_km)} />{dna.typical_elevation_gain_m != null && <Metric label="Typical elevation" value={`${dna.typical_elevation_gain_m} m`} />}{dna.typical_heart_rate != null && <Metric label="Typical heart rate" value={`${dna.typical_heart_rate} bpm`} />}{dna.pace_consistency_pct != null && <Metric label="Pace variation" value={`${dna.pace_consistency_pct.toFixed(1)}%`} />}</div><p className="mt-3 text-sm font-bold text-ink">{t(dna.interpretation)}</p><p className="mt-1 text-xs text-ink-soft">{t(dna.recent_trend)}</p></GlassCard>}
+        {dna && <GlassCard accent={ACCENTS.ice} className="p-5"><div className="flex items-center justify-between"><h3 className="font-display text-lg font-bold text-ink">{t('Route DNA')}</h3><OrbitPill contrast tone="ice">{dna.completions} {t('Completions').toUpperCase()}</OrbitPill></div><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3"><Metric label="Typical distance" value={formatDistance(dna.typical_distance_m)} /><Metric label="Typical time" value={formatDuration(dna.typical_duration_s)} /><Metric label="Typical pace" value={formatPace(dna.typical_pace_sec_km)} />{dna.typical_elevation_gain_m != null && <Metric label="Typical elevation" value={`${dna.typical_elevation_gain_m} m`} />}{dna.typical_heart_rate != null && <Metric label="Typical heart rate" value={`${dna.typical_heart_rate} bpm`} />}{dna.pace_consistency_pct != null && <Metric label="Pace variation" value={`${dna.pace_consistency_pct.toFixed(1)}%`} />}</div><p className="mt-3 text-sm font-bold text-ink">{t(dna.interpretation)}</p><p className="mt-1 text-xs text-ink-soft">{t(dna.recent_trend)}</p></GlassCard>}
 
         <GlassCard accent={ACCENTS.ice} className="p-5">
           <h3 className="font-display text-lg font-bold text-ink">{t('Create route poster')}</h3>

@@ -3,6 +3,8 @@ import { canonicalTrainingGoal } from './nutrition.ts'
 import { importedActivityType } from './healthImport.ts'
 import { importedActivityId } from './ids.ts'
 import { isIsoDate } from './activeDate.ts'
+import { dayLabel } from './dayLabel.ts'
+import type { IntroLanguage } from './introLanguage.ts'
 import { orbitUuid } from '../orbit/domain/ids.ts'
 import type { AppData, DayType, ImportedActivity } from './types'
 import { finishedWorkouts, performedWorkoutObservations } from './strengthProgress.ts'
@@ -235,8 +237,8 @@ export function athleteTitle(profile: TrainingProfile): string {
   }
 }
 
-export function trainingProfileLines(profile: TrainingProfile, locale: string, t: (text: string) => string): string[] {
-  const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format
+export function trainingProfileLines(profile: TrainingProfile, language: IntroLanguage, t: (text: string) => string): string[] {
+  const format = new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format
   // A weekly rate from less than a week of history would extrapolate, not describe.
   const lines = [[t('Classified workouts') + ' ' + format(profile.workouts),
     ...(profile.days >= 7 ? [t('Workouts per week') + ' ' + format(profile.workouts * 7 / profile.days)] : [])].join(' · ')]
@@ -252,8 +254,8 @@ export function trainingProfileLines(profile: TrainingProfile, locale: string, t
     if (profile.period) {
       const { from, split, to } = profile.period
       const lastEarly = new Date(Date.parse(split + 'T12:00:00Z') - dayMilliseconds).toISOString().slice(0,10)
-      lines.push(t('Earlier period') + ' · ' + from + ' – ' + lastEarly + ' · ' + format(previous) + ' kg')
-      lines.push(t('Later period') + ' · ' + split + ' – ' + to + ' · ' + format(recent) + ' kg')
+      lines.push(t('Earlier period') + ' · ' + dayLabel(from, language) + ' – ' + dayLabel(lastEarly, language) + ' · ' + format(previous) + ' kg')
+      lines.push(t('Later period') + ' · ' + dayLabel(split, language) + ' – ' + dayLabel(to, language) + ' · ' + format(recent) + ' kg')
     } else {
       lines.push(t('Previous 45 days') + ' ' + format(previous) + ' kg · ' + t('Last 45 days') + ' ' + format(recent) + ' kg')
     }

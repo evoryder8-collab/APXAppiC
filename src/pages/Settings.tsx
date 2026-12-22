@@ -12,11 +12,12 @@ import { buildImportRows, parseHealthFile, type ImportResult } from '../lib/heal
 import { clearEntryGrant, clearSelectedPersona } from '../lib/persona'
 import { bespokeProtocolFor } from '../lib/profilePolicy'
 import { showsPersonaLabel } from '../lib/profileIdentity'
+import { dayLabel } from '../lib/dayLabel'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { canRestoreOriginalTrainingProgramme, isTrainingInductionEligible, restoreTrainingPlanAddons } from '../lib/trainingInduction'
 import { mealBlockLabel, normalizeMealBlockSettings, type CustomMealBlock, type CustomMealBlockId, type MealBlock, type MealBlockKind } from '../lib/mealBlocks'
 import { MEAL_DAYLINE_DENSITY_OPTIONS, MEAL_TIMELINE_SNAP_OPTIONS, detectedTimeZone, normalizeMealDaylineDensity, normalizeMealTimelineSnap, searchTimeZoneOptions, timeZoneFromSettings, validTimeZone, zonedClock } from '../lib/mealTiming'
-import { PersonName } from '../components/PersonName'
+import { isDefaultName, PersonName } from '../components/PersonName'
 import { NutritionTargetStatus } from '../components/nutrition/NutritionTargetStatus'
 import { clientPolicyForAccount } from '../lib/coachAccess'
 
@@ -298,13 +299,15 @@ export function Settings() {
     setSettings({ addons: { ...settings.addons, meal_blocks: { ...mealBlockSettings, blocks: nextBlocks } } })
   }
 
+  // A person who never gave a name reads an invitation, not the name the server filled in.
+  const ownName = isDefaultName(profile.display_name) ? '' : profile.display_name
   const commitName = (field: HTMLInputElement): void => {
     const name = field.value.trim()
-    if (name === profile.display_name) return
+    if (name === ownName) return
     // Letters as a person counts them, so a Thai name gets the same 40 as on the iPhone.
     const letters = [...new Intl.Segmenter().segment(name)].length
     if (letters < 1 || letters > 40) {
-      field.value = profile.display_name
+      field.value = ownName
       toast(t('Use 1 to 40 characters for your name.'), 'error')
       return
     }
@@ -345,7 +348,8 @@ export function Settings() {
             <span className={label}>{t('Name')}</span>
             <input
               key={profile.display_name}
-              defaultValue={profile.display_name}
+              defaultValue={ownName}
+              placeholder={t('FITR MAX athlete')}
               autoComplete="name"
               onBlur={(event) => commitName(event.currentTarget)}
               onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
@@ -489,7 +493,7 @@ export function Settings() {
                   {timeZoneCopy.set}
                 </button>
               </div>
-              <p className="mt-2 truncate font-mono text-[8px] font-bold text-emerald-800/65">{timeZoneCopy.selected}: {resolvedTimeZone.replace(/_/g, ' ')} · {zonedClock(new Date(), resolvedTimeZone).date}</p>
+              <p className="mt-2 truncate font-mono text-[8px] font-bold text-emerald-800/65">{timeZoneCopy.selected}: {resolvedTimeZone.replace(/_/g, ' ')} · {dayLabel(zonedClock(new Date(), resolvedTimeZone).date, language)}</p>
             </div>
 
             <div className="mt-3 rounded-2xl border border-cyan-100/90 bg-[linear-gradient(135deg,rgba(236,254,255,.78),rgba(255,255,255,.68))] p-3">
@@ -1031,16 +1035,16 @@ export function Settings() {
                 />
               </div>
               <p className="mt-2 font-mono text-xs font-semibold text-ink-soft">
-                Streaming your export, {(importState.progress * 100).toFixed(0)}%. Big files are fine.
+                {`Streaming your export, ${(importState.progress * 100).toFixed(0)}%. Big files are fine.`}
               </p>
             </div>
           )}
 
           {importState.phase === 'done' && (
             <div className="mt-4 flex flex-wrap gap-1.5">
-              <AccentChip accent={amber}>{importState.result.dailyLogsTouched} NUTRITION/WATER DAYS</AccentChip>
-              <AccentChip accent={amber}>{importState.result.workoutsAdded} WORKOUTS</AccentChip>
-              <AccentChip accent={amber}>{importState.result.metricsTouched} BODY METRIC DAYS</AccentChip>
+              <AccentChip accent={amber}>NUTRITION/WATER DAYS {importState.result.dailyLogsTouched}</AccentChip>
+              <AccentChip accent={amber}>WORKOUTS {importState.result.workoutsAdded}</AccentChip>
+              <AccentChip accent={amber}>BODY METRIC DAYS {importState.result.metricsTouched}</AccentChip>
               {importState.result.latestWeight != null && (
                 <AccentChip accent={amber}>LATEST WEIGHT {importState.result.latestWeight.toFixed(1)} KG</AccentChip>
               )}

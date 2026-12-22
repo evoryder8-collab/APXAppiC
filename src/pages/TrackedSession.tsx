@@ -228,7 +228,6 @@ function TrackedForm({ identity, plan }: { identity: WorkoutDraftIdentity; plan:
       <div className="mt-5 space-y-3">
         {plan.exercises.map((exercise, exIdx) => {
           const entry = entries[exIdx]
-          const movement = movementForExercise(exercise)
           const descriptor = descriptorForExercise(exercise)
           const groupLabel = groupLabels.get(exIdx)
           const target = exercise.rep_min === exercise.rep_max
@@ -246,9 +245,6 @@ function TrackedForm({ identity, plan }: { identity: WorkoutDraftIdentity; plan:
                     {entry.plannedSets} × {target} {exercise.rep_unit}
                     {exercise.per_side ? ` · ${t('per side')}` : ''}
                   </p>
-                  {movement?.notes ? (
-                    <p className="mt-1 text-[11px] leading-snug text-ink-soft/80">{movement.notes}</p>
-                  ) : null}
                 </div>
                 <GhostButton onClick={() => toggleSkipped(exIdx)}>
                   {entry.skipped ? t('Undo') : t('Skip')}

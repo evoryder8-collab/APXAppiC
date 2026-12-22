@@ -35,7 +35,8 @@ import { DialogPanel, GlassCard, GradientButton } from '../components/ui'
 import { AvatarIcon, DropletIcon, DumbbellIcon, OrbitIcon } from '../components/Icons'
 import { PortalLanguageMenu } from '../components/PortalLanguageMenu'
 import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, isDaySwipeInteractiveTarget, parseWaterAmountToLitres, rankSimpleMacroContributors, selectNextSimpleAction, simpleActivityProgress, simpleDailyProgress, simpleDaySwipeOffset, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, weightUnitFromSettings, type SimpleMacroKey } from '../lib/simpleMode'
-import { translateInterfaceText, useLanguage } from '../lib/i18n'
+import { dayLabel } from '../lib/dayLabel'
+import { readableError, translateInterfaceText, useLanguage } from '../lib/i18n'
 import { useOrbitStore } from '../orbit/store/OrbitStore'
 import { missionLabel } from '../orbit/domain/analysis'
 import { NutritionGlance } from '../components/food/NutritionGlance'
@@ -446,8 +447,8 @@ export function SimpleHome() {
     return catalogExercise ? displayExerciseName(catalogExercise, language) : t(name)
   }
   const trainingPanelTitle = dailyTrainingSessions.length > 0 ? t('Training preview') : workoutDone ? t('Completed training') : t('Training')
-  const trainingPanelSubtitle = dailyTrainingSessions.length > 0 ? selectedDate : workoutDone
-    ? `${completedWorkoutSessions.length} ${t(completedWorkoutSessions.length === 1 ? 'completed workout' : 'completed workouts')}`
+  const trainingPanelSubtitle = dailyTrainingSessions.length > 0 ? dayLabel(selectedDate, language) : workoutDone
+    ? t(`${completedWorkoutSessions.length} ${completedWorkoutSessions.length === 1 ? 'completed workout' : 'completed workouts'}`)
     : t('No guided workout is planned for this day.')
 
   const beginCompletedWorkoutTimeEdit = (sessionId: string): void => {
@@ -713,7 +714,7 @@ export function SimpleHome() {
         const existing = dateSupplementLogs.find((log) => log.supplement_id === item.id)
         if (existing) remove('supplement_logs', existing.id)
       }
-      toast(`${group.items.length} supplements reopened`, 'ok')
+      toast(`${group.items.length} supplement${group.items.length === 1 ? '' : 's'} reopened`, 'ok')
       return
     }
     for (const item of group.items) {
@@ -723,7 +724,7 @@ export function SimpleHome() {
         checked_at: new Date().toISOString(),
       })
     }
-    toast(`${group.items.length} supplements checked`, 'ok')
+    toast(`${group.items.length} supplement${group.items.length === 1 ? '' : 's'} checked`, 'ok')
   }
 
   const patchDailyLogForDate = (date: string, patch: Partial<DailyLog>): void => {
@@ -762,7 +763,7 @@ export function SimpleHome() {
     try {
       await commitOwnerBoundMutation(profile.user_id, current => editWebDrinks(current, profile.user_id, selectedDate, { addML: litres * 1_000 }))
     } catch (error) {
-      toast(t(error instanceof Error ? error.message : 'Could not save water.'), 'error')
+      toast(t(readableError(error, 'Could not save water.')), 'error')
       return
     }
     setQuickPanel(null)
@@ -861,7 +862,7 @@ export function SimpleHome() {
       setSelectingCopyMeals(false)
       setSelectedCopyMealIds(new Set())
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('Could not paste this day.'), 'error')
+      toast(readableError(error, 'Could not paste this day.'), 'error')
     } finally {
       setCalendarBusy(false)
     }
@@ -877,7 +878,7 @@ export function SimpleHome() {
       setCalendarContextDate(null)
       if (copiedDay === date) setCopiedDay(null)
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('Could not clear this day.'), 'error')
+      toast(readableError(error, 'Could not clear this day.'), 'error')
     } finally {
       setCalendarBusy(false)
     }
@@ -1423,7 +1424,7 @@ export function SimpleHome() {
                               <div className="min-w-0 flex-1">
                                 <p className="truncate font-display text-sm font-black text-ink">{t(programDay?.name ?? 'Completed workout')}</p>
                                 <p className="mt-0.5 font-mono text-[8px] font-bold text-ink-faint">
-                                  {[watch ? `${t('Watch')} · ${watch.duration}` : completedTime, watch?.energy, durationMinutes ? `${durationMinutes} min` : null, `${workingSets} ${t('working sets')}`, `${movements} ${t(movements === 1 ? 'movement' : 'movements')}`].filter(Boolean).join(' · ')}
+                                  {[watch ? `${t('Watch')} · ${watch.duration}` : completedTime, watch?.energy, durationMinutes ? `${durationMinutes} min` : null, t(`${workingSets} ${workingSets === 1 ? 'working set' : 'working sets'}`), t(`${movements} ${movements === 1 ? 'movement' : 'movements'}`)].filter(Boolean).join(' · ')}
                                 </p>
                               </div>
                               {completedTime && (
@@ -1523,7 +1524,7 @@ export function SimpleHome() {
                   <div className="mb-3 rounded-2xl bg-cyan-50 px-3 py-2.5 text-[9px] font-bold leading-relaxed text-cyan-900">
                     <p className="font-black">{hydrationTarget.mode === 'automatic' ? t('Automatic total-water target') : t('Custom total-water target')} · {waterTargetL.toFixed(2)} L</p>
                     {hydrationTarget.mode === 'automatic' && (
-                      <p className="mt-0.5 text-cyan-800/80">{hydrationTarget.baselineML} mL {t('body baseline')}{hydrationTarget.exerciseAdjustmentML > 0 ? ` · +${hydrationTarget.exerciseAdjustmentML} mL ${t('exercise')}` : ''}{hydrationTarget.wearableAdjustmentML > 0 ? ` · +${hydrationTarget.wearableAdjustmentML} mL ${t('wearable activity')}` : ''}</p>
+                      <p className="mt-0.5 text-cyan-800/80">{hydrationTarget.baselineML} mL {t('body baseline')}{hydrationTarget.exerciseAdjustmentML > 0 ? ` · ${t(`+${hydrationTarget.exerciseAdjustmentML} mL`)} ${t('from training')}` : ''}{hydrationTarget.wearableAdjustmentML > 0 ? ` · ${t(`+${hydrationTarget.wearableAdjustmentML} mL`)} ${t('wearable activity')}` : ''}</p>
                     )}
                   </div>
                   {!customWaterOpen ? (

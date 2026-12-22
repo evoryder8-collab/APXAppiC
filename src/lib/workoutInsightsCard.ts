@@ -5,6 +5,7 @@ export interface WorkoutInsightsCardOptions {
   accent: Accent
   athleteName: string
   locale: string
+  translate: (text: string) => string
   rangeLabel: string
   labels: {
     title: string
@@ -153,7 +154,7 @@ export function workoutInsightsCardBlob(
     context.fill()
     context.fillStyle = '#2c1648'
     context.textAlign = 'center'
-    const years = `${summary.anniversaryYears} ${summary.anniversaryYears === 1 ? 'YEAR' : 'YEARS'}`
+    const years = options.translate(`${summary.anniversaryYears} ${summary.anniversaryYears === 1 ? 'YEAR' : 'YEARS'}`)
     fitText(context, years, 224, 900, 46, 26)
     context.fillText(years, 956, 176)
     fitText(context, options.labels.anniversary.toUpperCase(), 224, 800, 20, 13, monoFont)
@@ -172,7 +173,8 @@ export function workoutInsightsCardBlob(
     [options.labels.distance, summary.distanceKm == null ? '\u2014' : `${metricValue(summary.distanceKm, options.locale, 2)} km`],
   ]
 
-  metrics.forEach(([label, value], index) => {
+  metrics.forEach(([label, englishValue], index) => {
+    const value = options.translate(englishValue)
     const column = index % 2
     const row = Math.floor(index / 2)
     const x = 120 + column * 504

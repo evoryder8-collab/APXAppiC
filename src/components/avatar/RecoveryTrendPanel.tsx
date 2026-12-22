@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
+import { dayLabel } from '../../lib/dayLabel'
 import { useLanguage } from '../../lib/i18n'
 import { normalizeRecoveryHistory } from '../../lib/personalProtocol'
 import { ACCENTS } from '../../lib/theme'
@@ -112,7 +113,7 @@ export function RecoveryTrendPanel() {
                 </defs>
               </svg>
               <div className="mt-1 flex items-center justify-between font-mono text-[8px] font-bold text-white/35">
-                <span>{points[0]?.date.slice(5)}</span><span>{points.at(-1)?.date.slice(5)}</span>
+                {[points[0], points.at(-1)].map((point, index) => <span key={index}>{point && dayLabel(point.date, language, { day: 'numeric', month: 'short' })}</span>)}
               </div>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-[9px] font-bold">

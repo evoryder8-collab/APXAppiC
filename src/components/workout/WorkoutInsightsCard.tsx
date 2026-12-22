@@ -8,6 +8,7 @@ import { bodyweightOnDay } from '../../lib/strengthProgress'
 import { insightEnergyLabel, workoutInsightsCardBlob } from '../../lib/workoutInsightsCard'
 import { useStore } from '../../store/AppStore'
 import { useOrbitStore } from '../../orbit/store/OrbitStore'
+import { nameText } from '../PersonName'
 import { GlassCard } from '../ui'
 
 type RangeMode = 'day' | 'week' | 'year' | 'custom'
@@ -113,8 +114,9 @@ export function WorkoutInsightsCard({
       const rangeLabel = localizedRange(summary.from, summary.to, language)
       const blob = await workoutInsightsCardBlob(summary, {
         accent,
-        athleteName: data.profile?.display_name ?? t('FITR MAX athlete'),
+        athleteName: nameText(data.profile?.display_name, t),
         locale: language,
+        translate: t,
         rangeLabel,
         labels: {
           title: t('Workout insights'),

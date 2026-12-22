@@ -1,4 +1,5 @@
 import { registerInterfaceTranslations, translateInterfaceText, useLanguage } from '../../lib/i18n.tsx'
+import { dayLabel } from '../../lib/dayLabel.ts'
 import type { IntroLanguage } from '../../lib/introLanguage.ts'
 
 type OrbitCopy = Record<string, { ro: string; th: string }>
@@ -78,7 +79,6 @@ const copy: OrbitCopy = {
   'Delete Orbit data': { ro: 'Șterge datele Orbit', th: 'ลบข้อมูล Orbit' },
   'Permanently delete all Orbit routes, runs, campaign answers and shoe records for this profile?': { ro: 'Ștergi definitiv toate traseele, alergările, răspunsurile campaniei și pantofii Orbit pentru acest profil?', th: 'ลบเส้นทาง การวิ่ง คำตอบแผน และข้อมูลรองเท้า Orbit ทั้งหมดของโปรไฟล์นี้อย่างถาวรหรือไม่?' },
   'Orbit data deleted': { ro: 'Datele Orbit au fost șterse', th: 'ลบข้อมูล Orbit แล้ว' },
-  'days remaining': { ro: 'zile rămase', th: 'วันที่เหลือ' },
   'Route planner': { ro: 'Planificator de traseu', th: 'วางแผนเส้นทาง' },
   'Build a route around the mission, not only the distance.': { ro: 'Construiește traseul după scop, nu doar după distanță.', th: 'สร้างเส้นทางตามเป้าหมาย ไม่ใช่แค่ระยะทาง' },
   'Set the purpose and distance. Orbit handles the complexity.': { ro: 'Alege scopul și distanța. Orbit se ocupă de restul.', th: 'กำหนดเป้าหมายและระยะทาง ที่เหลือให้ Orbit จัดการ' },
@@ -860,7 +860,8 @@ function movedSession(value: string, language: IntroLanguage): string | null {
 
 export function useOrbitText(): (value: string) => string {
   const { language } = useLanguage()
-  return (value: string) => movedSession(value, language) ?? translateInterfaceText(value, language)
+  return (value: string) => (movedSession(value, language) ?? translateInterfaceText(value, language))
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, (day) => dayLabel(day, language))
 }
 
 export const ORBIT_TRANSLATIONS = copy

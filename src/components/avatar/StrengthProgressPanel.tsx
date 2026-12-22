@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { ACCENTS } from '../../lib/theme'
 import { GlassCard } from '../ui'
+import { dayLabel } from '../../lib/dayLabel'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { useStore } from '../../store/AppStore'
 import { useOrbitStore } from '../../orbit/store/OrbitStore'
@@ -136,7 +137,7 @@ function StrengthCurve({ points }: { points: WorkingLoad[] }) {
       </g>)}
       {graph.area && <motion.path initial={{ opacity: 0 }} animate={{ opacity: 1 }} d={graph.area} fill={`url(#strength-area-${id})`} />}
       {graph.line && <motion.path key={graph.line} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }} d={graph.line} fill="none" stroke={`url(#strength-line-${id})`} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" filter={`url(#strength-glow-${id})`} />}
-      {graph.coords.map(({ x, y, point, index }) => <g key={`${point.sessionId}:${index}`}><circle cx={x} cy={y} r="8" fill="rgba(255,255,255,.92)" stroke={index === graph.coords.length - 1 ? '#10b981' : '#8b5cf6'} strokeWidth="4"><title>{point.date}: {point.kg} kg</title></circle></g>)}
+      {graph.coords.map(({ x, y, point, index }) => <g key={`${point.sessionId}:${index}`}><circle cx={x} cy={y} r="8" fill="rgba(255,255,255,.92)" stroke={index === graph.coords.length - 1 ? '#10b981' : '#8b5cf6'} strokeWidth="4"><title>{`${dayLabel(point.date, language)}: ${point.kg} kg`}</title></circle></g>)}
       {graph.dates.map(tick => <text key={tick.x} x={tick.x} y={graph.height - 6} textAnchor="middle" className="fill-ink-soft font-mono text-[16px]">{tick.label}</text>)}
     </svg>
   )

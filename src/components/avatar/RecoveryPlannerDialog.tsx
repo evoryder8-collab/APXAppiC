@@ -100,7 +100,7 @@ export function RecoveryPlannerDialog({
         <div className="mt-5 rounded-2xl border border-white/90 bg-white/72 p-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-display text-lg font-bold text-ink">{t('Your proposed dates')}</h3>
-            <span className="rounded-full bg-violet-500/10 px-3 py-1 font-mono text-[10px] font-bold text-violet-700">{proposal?.days.length ?? 0} {t('sessions')}</span>
+            <span className="rounded-full bg-violet-500/10 px-3 py-1 font-mono text-[10px] font-bold text-violet-700">{t(`${proposal?.days.length ?? 0} ${proposal?.days.length === 1 ? 'session' : 'sessions'}`)}</span>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(proposal?.days ?? []).map((day) => (

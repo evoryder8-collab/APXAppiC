@@ -5,6 +5,7 @@ import {
   formatProgressPhotoMoment,
   normalizeComparisonView,
   progressFramingMode,
+  progressPoseLabel,
   updateComparisonViews,
   zoomComparisonView,
   type ComparisonSide,
@@ -77,11 +78,7 @@ function ComparisonPane({
 }) {
   const { language } = useLanguage()
   const copy = COPY[language]
-  const poseLabel = ({
-    en: { front: 'Front', side: 'Side', back: 'Back' },
-    ro: { front: 'Față', side: 'Profil', back: 'Spate' },
-    th: { front: 'ด้านหน้า', side: 'ด้านข้าง', back: 'ด้านหลัง' },
-  })[language][photo.pose]
+  const poseLabel = progressPoseLabel(photo.pose, language)
   return (
     <div
       className={`relative h-full min-w-0 overflow-hidden bg-[#11131a] transition-shadow ${active ? 'shadow-[inset_0_0_0_1px_rgba(196,181,253,.9)]' : ''}`}
@@ -94,7 +91,7 @@ function ComparisonPane({
       {url ? (
         <img
           src={url}
-          alt={`${photo.pose} progress from ${photo.local_date}`}
+          alt={`${poseLabel} · ${formatProgressPhotoMoment(photo, language)}`}
           draggable={false}
           className="pointer-events-none h-full w-full select-none object-cover will-change-transform"
           style={{

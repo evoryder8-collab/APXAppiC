@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/Icons.tsx'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
+import { readableError } from '../../lib/i18n.tsx'
+import { todayIso } from '../../lib/plan.ts'
 import { ACCENTS } from '../../lib/theme.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { missionLabel } from '../domain/analysis.ts'
@@ -128,7 +130,7 @@ export function RoutePlanner() {
       setSearchOpen(false)
       setMessage('Starting point set from your current location.')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Location is unavailable.')
+      setMessage(readableError(error, 'Location is unavailable.'))
     } finally { setBusy(false) }
   }
 
@@ -140,7 +142,7 @@ export function RoutePlanner() {
       setSearchResults(results)
       if (results.length === 0) setMessage('No matching location was found.')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Search is unavailable.')
+      setMessage(readableError(error, 'Search is unavailable.'))
     } finally { setBusy(false) }
   }
 
@@ -181,7 +183,7 @@ export function RoutePlanner() {
       setManual(false)
       setMessage('')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('Automatic routing unavailable'))
+      setMessage(readableError(error, 'Automatic routing unavailable'))
     } finally { setBusy(false) }
   }
 
@@ -220,13 +222,13 @@ export function RoutePlanner() {
       setAttempted(true)
       setMessage('GPX imported locally. Review it before saving or starting.')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'GPX import failed.')
+      setMessage(readableError(error, 'GPX import failed.'))
     }
   }
 
   const commitManual = (): void => {
     if (!userId || manualPoints.length < 2) return setMessage('Tap at least two map points to draw a route.')
-    const route = routeFromPoints(userId, `${t('Drawn route')} · ${new Date().toLocaleDateString()}`, manualPoints, mission)
+    const route = routeFromPoints(userId, `${t('Drawn route')} · ${t(todayIso())}`, manualPoints, mission)
     setSelected(route)
     setCandidates([])
     setManual(false)
@@ -301,7 +303,7 @@ export function RoutePlanner() {
         </section>
 
         {selected && !manual && <GlassCard accent={ACCENTS.ice} className="p-5">
-          <div className="flex items-start justify-between gap-3"><div><p className="font-display text-xl font-bold text-ink">{t(selected.name)}</p><p className="mt-1 text-xs font-medium text-ink-soft">{selected.provider} · {selected.attribution}</p></div><OrbitPill tone="emerald">{t('Private').toUpperCase()}</OrbitPill></div>
+          <div className="flex items-start justify-between gap-3"><div><p className="font-display text-xl font-bold text-ink">{t(selected.name)}</p><p className="mt-1 text-xs font-medium text-ink-soft">{selected.provider} · {selected.attribution}</p></div><OrbitPill contrast tone="emerald">{t('Private').toUpperCase()}</OrbitPill></div>
           {'explanation' in selected && <p className="mt-3 text-sm leading-relaxed text-ink-soft">{t(selected.explanation)}</p>}
           <p className="mt-3 text-xs leading-relaxed text-ink-faint">{t('Orbit describes map-supported characteristics, not guaranteed safety, lighting, access or traffic conditions. Verify the route before running.')}</p>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:flex">
@@ -348,7 +350,7 @@ export function RoutePlanner() {
           <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200/70 pt-4"><GhostButton onClick={() => { setManual(true); setCandidates([]); setManualPoints(start ? [start] : []); setSelected(null) }}>{t('Draw manually')}</GhostButton><GhostButton onClick={() => fileRef.current?.click()}>{t('Import GPX')}</GhostButton><input ref={fileRef} type="file" accept=".gpx,application/gpx+xml,text/xml" className="hidden" onChange={(event) => void onFile(event.target.files?.[0])} /></div>
         </details>
 
-        {manual && <GlassCard accent={ACCENTS.amber} className="p-4"><p className="text-sm font-bold text-ink">{t('Tap the map to add route points.')}</p><p className="mt-1 text-xs text-ink-soft">{manualPoints.length} {t('points')} · {formatDistance(polylineDistanceM(manualPoints))}</p><div className="mt-3 flex gap-2"><GradientButton accent={ACCENTS.amber} onClick={commitManual}>{t('Use drawing')}</GradientButton><GhostButton onClick={() => setManualPoints(start ? [start] : [])}>{t('Clear')}</GhostButton></div></GlassCard>}
+        {manual && <GlassCard accent={ACCENTS.amber} className="p-4"><p className="text-sm font-bold text-ink">{t('Tap the map to add route points.')}</p><p className="mt-1 text-xs text-ink-soft">{t(`${manualPoints.length} ${manualPoints.length === 1 ? 'point' : 'points'}`)} · {formatDistance(polylineDistanceM(manualPoints))}</p><div className="mt-3 flex gap-2"><GradientButton accent={ACCENTS.amber} onClick={commitManual}>{t('Use drawing')}</GradientButton><GhostButton onClick={() => setManualPoints(start ? [start] : [])}>{t('Clear')}</GhostButton></div></GlassCard>}
 
         {attempted && !selected && !manual && <GlassCard className="p-5 text-center"><p className="font-display text-base font-bold text-ink">{t('Automatic routing unavailable')}</p><p className="mt-1 text-sm text-ink-soft">{t('You can still draw a route, import GPX or begin a free run.')}</p><GradientButton accent={ACCENTS.ice} onClick={() => navigate('/orbit/run', { state: { mission, campaignSessionId: navigationContext.campaignSessionId } })} className="mt-4">{t('Start free run')}</GradientButton></GlassCard>}
       </div>
