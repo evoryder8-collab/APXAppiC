@@ -463,16 +463,20 @@ describe('the website for a stranger', () => {
     for (const uiMode of ['simple', 'advanced']) {
       const page = await open(new Backend({ [first]: newAccount(FIRST, { addons: { uiMode } }) }), { email: first, hash: '/settings' })
       await page.getByRole('heading', { name: 'Body profile' }).waitFor()
-      const fields = page.locator('main').locator('input, select, textarea').filter({ visible: true })
+      const fields = page.locator('main').locator('input, select, textarea, button').filter({ visible: true })
       assert.ok(await fields.count() > 10)
       const nameless = await fields.evaluateAll(all => all.filter(field => {
         const { labels } = field as HTMLInputElement
         return !field.getAttribute('aria-label')?.trim() && ![...labels ?? []].some(label => label.textContent?.trim())
+          && !(field.tagName === 'BUTTON' && field.textContent?.trim())
       }).map(field => field.outerHTML))
       assert.deepEqual(nameless, [], uiMode)
       for (const name of ['Birthdate', 'Default training time']) assert.equal(await page.getByLabel(name).count(), 1, name)
       await page.context().close()
     }
+    const romanian = await open(new Backend({ [first]: newAccount(FIRST) }), { email: first, hash: '/settings', language: 'ro' })
+    await romanian.getByRole('button', { name: 'Anunțuri vocale' }).waitFor()
+    await romanian.context().close()
   })
 
   it('one password opens the app, and only a founder account sees a founder', async () => {

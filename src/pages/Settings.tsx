@@ -886,14 +886,14 @@ export function Settings() {
                 <p className={label}>Voice announcements</p>
                 <p className={sub}>Counts, set cues, breaks and the 30-second warning follow the interface language.</p>
               </div>
-              <Toggle accent={violet} on={settings.voice_on} onChange={(v) => setSettings({ voice_on: v })} />
+              <Toggle accent={violet} label="Voice announcements" on={settings.voice_on} onChange={(v) => setSettings({ voice_on: v })} />
             </div>
             <div className={row}>
               <div>
                 <p className={label}>Cadence ticks</p>
                 <p className={sub}>Subtle audio ticks pacing each rep</p>
               </div>
-              <Toggle accent={violet} on={settings.ticks_on} onChange={(v) => setSettings({ ticks_on: v })} />
+              <Toggle accent={violet} label="Cadence ticks" on={settings.ticks_on} onChange={(v) => setSettings({ ticks_on: v })} />
             </div>
             <div className={row}>
               <div>
@@ -909,6 +909,7 @@ export function Settings() {
               </div>
               <Toggle
                 accent={violet}
+                label="Meal + stack reminders"
                 on={settings.notifications_on}
                 onChange={(v) => {
                   if (v)
@@ -974,21 +975,21 @@ export function Settings() {
                 <p className={label}>Endurance Phase 1</p>
                 <p className={sub}>Biweekly Thursday: 1x max BW pushups + 1x max BW pull-ups</p>
               </div>
-              <Toggle accent={emerald} on={settings.addons.endurance1} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance1: v } })} />
+              <Toggle accent={emerald} label="Endurance Phase 1" on={settings.addons.endurance1} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance1: v } })} />
             </div>
             <div className={row}>
               <div>
                 <p className={label}>Endurance Phase 2</p>
                 <p className={sub}>Unlocks at 40+ BW pushups. Tuesdays: 1 set BW pushups to failure</p>
               </div>
-              <Toggle accent={emerald} on={settings.addons.endurance2} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance2: v } })} />
+              <Toggle accent={emerald} label="Endurance Phase 2" on={settings.addons.endurance2} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance2: v } })} />
             </div>
             <div className={row}>
               <div>
                 <p className={label}>Endurance Phase 3</p>
                 <p className={sub}>Unlocks at 15+ BW pull-ups. Sundays: ladder 1-2-3-4-5-4-3-2-1</p>
               </div>
-              <Toggle accent={emerald} on={settings.addons.endurance3} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance3: v } })} />
+              <Toggle accent={emerald} label="Endurance Phase 3" on={settings.addons.endurance3} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance3: v } })} />
             </div>
           </div>
         </GlassCard>}

@@ -229,7 +229,7 @@ export function Toggle({
   on: boolean
   onChange: (v: boolean) => void
   accent: Accent
-  label?: string
+  label: string
 }) {
   return (
     <button

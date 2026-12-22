@@ -1364,6 +1364,7 @@ export function Nutrition() {
             </div>
             <Toggle
               accent={amber}
+              label="Meal + stack reminders"
               on={data.settings.notifications_on}
               onChange={(v) => {
                 if (v) void enableNotifications()
