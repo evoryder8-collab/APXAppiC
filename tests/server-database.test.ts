@@ -4,6 +4,9 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { after, before, describe, test } from 'node:test'
 import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
+import { scopedUuid } from '../src/lib/ids.ts'
+import { generateTrainingPlan } from '../src/lib/trainingInduction.ts'
+import { guidedSessionId } from '../src/lib/workoutSession.ts'
 import { postgresAvailable, startServerDatabase } from './fixtures/server-database.ts'
 
 /* Everything in this file runs on a throwaway Postgres that is built from supabase/ and thrown away again. */
@@ -149,6 +152,148 @@ describe('server database', { skip: !postgresAvailable }, () => {
         'select * from public.function_uses',
         'delete from public.function_uses',
       ]) assert.throws(() => db.as(person, statement), /permission denied/)
+    })
+  })
+
+  describe('row ids that both clients build from the account id', () => {
+    type Row = Record<string, unknown> & { id: string; user_id: string }
+    type Rows = Record<string, Row[]>
+    const date = '2026-12-26'
+    const starts = '2026-12-26T09:30:05'
+    let owner: string
+    let roommate: string
+    let rows: Rows
+
+    /** The upsert the API makes from the rows a client sends. */
+    const save = (table: string, list: Row[], conflict = 'id') => list.map((row) => {
+      const columns = Object.keys(row).map((name) => `"${name}"`)
+      return `insert into public.${table} (${columns}) select ${columns}
+        from jsonb_populate_record(null::public.${table}, $row$${JSON.stringify(row)}$row$)
+        on conflict (${conflict}) do update set ${columns.map((name) => `${name} = excluded.${name}`)};`
+    }).join('\n')
+    const everything = (all: Rows) => Object.entries(all).map(([table, list]) =>
+      save(table, list, ['daily_logs', 'rpg_snapshots'].includes(table) ? 'user_id,date' : 'id')).join('\n')
+    /** For each table the number of rows of a person and a fingerprint of their ids. */
+    const stored = (who: string) => db.sql(Object.keys(rows).map((table) =>
+      `select '${table}', count(*), md5(string_agg(row.id::text, ',' order by row.id)) from public.${table} row where user_id = '${who}'`)
+      .join(' union all ') + ' order by 1').split('\n').map((line) => line.split('|'))
+    const counts = (who: string) => stored(who).map(([table, count]) => [table, count])
+
+    before(() => {
+      owner = addPerson()
+      roommate = addPerson()
+      const room = randomUUID()
+      db.sql(`insert into public.group_workouts (id, host_user_id, kind, code, title, starts_at, plan, state, max_members)
+          values ('${room}', '${roommate}', 'friends', 'ABCDEF', 'Room', now(), '{}', '{}', 9);
+        insert into public.group_workout_members (group_workout_id, user_id) values ('${room}', '${owner}')`)
+      // The namespaces of APEXStableID on the phone and of src/lib/ids.ts, from build 402 to today.
+      const id = (namespace: string, key: string) => scopedUuid(namespace, key, owner)
+      const plans = [0, 3].map((generation) => generateTrainingPlan(owner, {
+        start_date: date, inactivity: 'one_to_three_months', venue: 'gym', equipment: [], pain_areas: [], recent_operation: false,
+        chronic_lower_back_pain: false, sessions_per_week: 4, plan_weeks: 24, goal: 'muscle',
+      }, [], `${starts}Z`, generation))
+      const custom = id('custom-workout-program', 'custom')
+      const group = id('train-together-program', 'group')
+      const roomDay = id('train-together-day', room)
+      const day = (dayId: string, program: string) => ({
+        id: dayId, user_id: owner, program_id: program, weekday: 1, name: 'Day', day_type: 'custom', is_active: false,
+      })
+      const roomExercises = [0, 1, 2].map((index) => ({
+        id: id('train-together-exercise', `${room}:${index}`), user_id: owner, program_day_id: roomDay, name: `Exercise ${index}`,
+        sets: 3, rep_min: 8, rep_max: 12, sort_order: index,
+      }))
+      const phoneSession = id('guided-workout-receipt', `${roomDay.toUpperCase()}:${date}:false:${starts}Z`)
+      const planDay = plans[0].program_days[0]
+      const webSession = guidedSessionId(owner, planDay.id, `${starts}.250Z`)
+      const set = { user_id: owner, reps: 8, rir: 1, weight_kg: 20 }
+      rows = {
+        programs: [...plans[0].programs, { id: custom, user_id: owner, slug: 'custom', name: 'Custom' },
+          { id: group, user_id: owner, slug: 'group', name: 'Together' }] as unknown as Row[],
+        program_days: [...plans.flatMap((plan) => plan.program_days), day(id('quick-log-day', custom), custom), day(roomDay, group)] as unknown as Row[],
+        exercises: [...plans.flatMap((plan) => plan.exercises), ...roomExercises] as unknown as Row[],
+        workout_sessions: [
+          { id: phoneSession, user_id: owner, date, program_day_id: roomDay, is_lite: false, started_at: `${starts}Z` },
+          { id: webSession, user_id: owner, date, program_day_id: planDay.id, is_lite: false, started_at: `${starts}.250Z` },
+        ],
+        workout_logs: [
+          ...roomExercises.map((exercise) => ({
+            ...set, id: id('guided-workout-log', `${phoneSession.toUpperCase()}:${exercise.id.toUpperCase()}:2`),
+            session_id: phoneSession, exercise_id: exercise.id, exercise_name: exercise.name, set_no: 2,
+          })),
+          { ...set, id: scopedUuid(`workout-set:${webSession}`, '7', owner), session_id: webSession, exercise_name: 'Press', set_no: 1 },
+        ],
+        activity_logs: ['', ':focus-t25'].map((suffix) => ({
+          id: id(`activity-log:workout:${phoneSession}${suffix}`, date), user_id: owner, date, type_id: 'jog-run', duration_min: 30, source: 'manual',
+        })),
+        daily_logs: [{ id: id('daily-log', date), user_id: owner, date, water_l: 2.1 }],
+        health_metrics: [{ id: id('health-metric', date), user_id: owner, date }],
+        rpg_snapshots: [{
+          id: id('rpg-snapshot', date), user_id: owner, date, overall: 50, health: 50, joint: 50, flexibility: 50, endurance: 50,
+          strength: 50, strength_upper: 50, strength_lower: 50,
+        }],
+        hydration_events: ['legacy', 'food'].map((kind) => ({
+          id: id(`hydration-${kind}`, date), user_id: owner, client_idempotency_key: `${kind}:${date}`, local_date: date,
+          occurred_at: `${starts}Z`, amount_ml: 250, kind, source: kind,
+        })),
+        hydration_presets: ['190', '251', '252', '253', '350', '500'].map((template) => ({
+          id: id('hydration-preset', `00000000-0000-4000-8000-000000000${template}`), user_id: owner, name: template, amount_ml: 250, kind: 'water',
+        })),
+      }
+    })
+
+    test('the server makes the same id as the clients', () => {
+      const inputs = Array.from({ length: 200 }, (_, index) => [`name-${index}:x`, randomUUID(), `2026-${index}`])
+      assert.deepEqual(
+        db.sql(`select public.client_row_id(input) from unnest(array[${inputs.map(([name, who, key]) => `'${name}:${who}:${key}'`)}]) input`).split('\n'),
+        inputs.map(([name, who, key]) => scopedUuid(name, key, who)),
+      )
+    })
+
+    test('a room mate who took the ids first cannot stop any save, and keeps the rows', () => {
+      db.as(roommate, everything(Object.fromEntries(Object.entries(rows).map(([table, list]) =>
+        [table, list.map((row) => ({ ...row, user_id: roommate }))]))))
+      const taken = counts(roommate)
+
+      db.as(owner, everything(rows))
+
+      for (const [table, list] of Object.entries(rows)) {
+        assert.equal(db.sql(`select count(*) from public.${table}
+          where user_id = '${owner}' and id in (${list.map((row) => `'${row.id}'`)})`), String(list.length), table)
+      }
+      assert.deepEqual(counts(roommate), taken)
+      assert.equal(db.sql(`select count(*) from public.workout_logs log join public.workout_sessions session on session.id = log.session_id
+        join public.program_days day on day.id = session.program_day_id join public.programs program on program.id = day.program_id
+        where log.user_id = '${roommate}' and session.user_id = log.user_id and day.user_id = log.user_id and program.user_id = log.user_id`),
+      String(rows.workout_logs.length))
+    })
+
+    test('nobody can take an id back or move a row of another person', () => {
+      const kept = stored(owner)
+      for (const [table, list] of Object.entries(rows)) {
+        for (const row of [list[0], list.at(-1)!]) {
+          assert.throws(() => db.as(roommate, save(table, [{ ...row, user_id: roommate }])), /row-level security|duplicate key/, table)
+          assert.throws(() => db.as(roommate, save(table, [row])), /row-level security/, table)
+        }
+      }
+      assert.deepEqual(stored(owner), kept)
+    })
+
+    test('an id that proves nothing is treated as before', () => {
+      const row = { id: randomUUID(), user_id: owner, date: '2026-12-27' }
+      db.as(owner, save('daily_logs', [row], 'user_id,date'))
+      assert.throws(() => db.as(roommate, save('daily_logs', [{ ...row, user_id: roommate }], 'user_id,date')), /duplicate key/)
+      assert.equal(db.sql(`select user_id from public.daily_logs where id = '${row.id}'`), owner)
+    })
+
+    test('a session on a day with a freely chosen id proves nothing', () => {
+      const chosen = randomUUID()
+      const program = db.sql(`select id from public.programs where user_id = '${roommate}' and slug = 'custom'`)
+      db.as(roommate, save('program_days', [{ id: chosen, user_id: roommate, program_id: program, weekday: 1, name: 'Day', day_type: 'custom' }]))
+      const session = {
+        id: scopedUuid('guided-workout-receipt', `${chosen.toUpperCase()}:${date}:false:${starts}Z`, roommate),
+        user_id: roommate, date, program_day_id: chosen, is_lite: false, started_at: `${starts}Z`,
+      }
+      assert.equal(db.sql(`select public.row_id_is_own('workout_sessions', '${JSON.stringify(session)}')`), 'f')
     })
   })
 })
