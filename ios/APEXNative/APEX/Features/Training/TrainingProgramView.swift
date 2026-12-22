@@ -2057,23 +2057,20 @@ struct WorkoutPlayerView: View {
         }
         let movement = MovementTiming.movement(named: exercise.name)
         if movement?.showsSetCount == false && exercise.sets <= 1 { return nil }
-        let noun = language.text(
-            movement?.setNoun ?? MovementTiming.fallbackNoun(repUnit: exercise.repUnit)
-        ).uppercased(with: language.language.locale)
+        let noun = setNoun(exercise).uppercased(with: language.language.locale)
         return language.format("%@ %d OF %d", noun, currentSet, exercise.sets)
     }
 
-    private func skipNoun(_ exercise: Exercise) -> String {
-        let noun = MovementTiming.movement(named: exercise.name)?.setNoun ?? "set"
-        return language.text(noun)
+    private func setNoun(_ exercise: Exercise) -> String {
+        language.text(MovementTiming.setNoun(of: exercise.name, repUnit: exercise.repUnit))
     }
 
     private func tempoLine(_ exercise: Exercise) -> String? {
         if !exercise.tempoNote.isEmpty { return language.text(exercise.tempoNote) }
         let movement = MovementTiming.movement(named: exercise.name)
         guard movement?.countsReps ?? (exercise.repUnit == "reps") else { return nil }
-        let up = exercise.tempoUp.formatted(.number.precision(.fractionLength(0...1)))
-        let down = exercise.tempoDown.formatted(.number.precision(.fractionLength(0...1)))
+        let up = exercise.tempoUp.formatted(.number.precision(.fractionLength(0...1)).locale(language.language.locale))
+        let down = exercise.tempoDown.formatted(.number.precision(.fractionLength(0...1)).locale(language.language.locale))
         return language.format("FITR MAX paces you: %@s up, %@s down", up, down)
     }
 
@@ -2693,10 +2690,7 @@ struct WorkoutPlayerView: View {
                             let exercise = exercises[exerciseIndex]
                             let set = position.setNumber
                             let done = setInputs.contains { $0.exerciseID == exercise.id && $0.setNumber == set }
-                            let noun = language.text(
-                                MovementTiming.movement(named: exercise.name)?.setNoun
-                                ?? MovementTiming.fallbackNoun(repUnit: exercise.repUnit)
-                            )
+                            let noun = setNoun(exercise)
                             progressPill(
                                 label: position.groupLabel.map { "\($0)·\(set)" }
                                     ?? (exercise.perSide ? "\(exerciseIndex + 1)·\(set)" : "\(exerciseIndex + 1)\(set > 1 ? ".\(set)" : "")"),
@@ -2897,7 +2891,7 @@ struct WorkoutPlayerView: View {
                         /* "Skip set" is wrong on a stretch flow you hold once
                            and on a carry you walk once. The movement says what
                            its unit of work is called. */
-                        SetSkipButton(title: language.format("Skip %@", skipNoun(current)), proxy: proxy) {
+                        SetSkipButton(title: language.format("Skip %@", setNoun(current)), proxy: proxy) {
                             if room != nil { skipMyRoomSet() } else { endCurrentSet(skipped: true) }
                         }
                     }
@@ -3143,6 +3137,9 @@ struct WorkoutPlayerView: View {
                         named: last.exerciseName,
                         movementID: last.movementID
                     )
+                    let noun = movement?.setNoun ?? MovementTiming.fallbackNoun(
+                        repUnit: exercises.first { $0.id == last.exerciseID }?.repUnit ?? ""
+                    )
                     VStack(alignment: .leading, spacing: 13) {
                         Text(language.text("LOG THIS SET DURING THE BREAK"))
                             .font(APEXFont.mono(10))
@@ -3158,7 +3155,7 @@ struct WorkoutPlayerView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(language.text(last.exerciseName))
                                     .font(APEXFont.display(23))
-                                Text("\(language.text(movement?.setNoun ?? "set").capitalized) \(last.setNumber)")
+                                Text("\(language.text(noun).capitalized) \(last.setNumber)")
                                     .font(APEXFont.body(14, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }
@@ -3424,7 +3421,7 @@ struct WorkoutPlayerView: View {
             Spacer()
             Button { adjust(-step) } label: { Image(systemName: "minus") }
                 .buttonStyle(.bordered)
-            Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)))) \(language.text(unit))")
+            Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")
                 .font(APEXFont.mono(15))
                 .frame(minWidth: 76)
             Button { adjust(step) } label: { Image(systemName: "plus") }
@@ -3779,7 +3776,7 @@ struct WorkoutPlayerView: View {
     /// What the coach says as a set starts: group, exercise, set count, side.
     private func setIntroduction(_ exercise: Exercise, groupLabel: String?, setNumber: Int) -> [VoicePart] {
         let noun = groupLabel == nil
-            ? (MovementTiming.movement(named: exercise.name)?.setNoun ?? MovementTiming.fallbackNoun(repUnit: exercise.repUnit))
+            ? MovementTiming.setNoun(of: exercise.name, repUnit: exercise.repUnit)
             : "round"
         let setText = groupLabel == nil
             ? "\(language.text(noun).capitalized) \(setNumber) \(language.text("of")) \(exercise.sets)."

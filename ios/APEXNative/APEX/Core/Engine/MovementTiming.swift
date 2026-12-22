@@ -91,6 +91,11 @@ enum MovementTiming {
         }
     }
 
+    /// What one set of this movement is called, in the counter and on the button that skips it.
+    static func setNoun(of name: String, repUnit: String) -> String {
+        movement(named: name)?.setNoun ?? fallbackNoun(repUnit: repUnit)
+    }
+
     /// The noun for an exercise the library does not know, falling back to how
     /// the row itself is written rather than assuming repetitions.
     static func fallbackNoun(repUnit: String) -> String {

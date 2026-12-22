@@ -915,8 +915,8 @@ private struct NutrientPatternsCard: View {
 
     private func formatted(_ value: Double) -> String {
         if value >= 100 { return String(format: "%.0f", value) }
-        if value >= 10 { return String(format: "%.1f", value) }
-        return String(format: "%.2f", value)
+        if value >= 10 { return language.decimal(String(format: "%.1f", value)) }
+        return language.decimal(String(format: "%.2f", value))
     }
 }
 

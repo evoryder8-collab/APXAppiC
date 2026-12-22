@@ -404,7 +404,7 @@ struct WorkoutDaySheet: View {
     }
 
     private func number(_ value: Double) -> String {
-        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+        value == value.rounded() ? String(Int(value)) : language.decimal(String(format: "%.1f", value))
     }
 
     private func prescription(_ planned: PlannedExercise) -> String {
@@ -482,7 +482,7 @@ struct WorkoutDaySheet: View {
                         stepButton("minus") {
                             adjust(-0.25)
                         }
-                        Text(String(format: "%.2f L", water))
+                        Text(language.format("%.2f L", water))
                             .font(APEXFont.mono(13, weight: .bold))
                             .frame(minWidth: 62)
                         stepButton("plus") {

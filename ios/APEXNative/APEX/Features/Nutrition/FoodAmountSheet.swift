@@ -403,11 +403,11 @@ struct FoodAmountSheet: View {
     }
 
     private func unitLabel(_ option: FoodUnitKind) -> String {
-        FoodPortionMath.unitLabel(
+        language.decimal(FoodPortionMath.unitLabel(
             food,
             unit: option,
             localizedName: language.text(option.rawValue)
-        )
+        ))
     }
 
     private var portionPreview: some View {
@@ -545,7 +545,7 @@ struct FoodAmountSheet: View {
     }
 
     private func formatted(_ value: Double) -> String {
-        FoodQuantity.formatAmount(value)
+        language.decimal(FoodQuantity.formatAmount(value))
     }
 }
 
@@ -659,7 +659,7 @@ struct FoodNutrientDetailSheet: View {
                 .replacingOccurrences(of: #"0+$"#, with: "", options: .regularExpression)
                 .replacingOccurrences(of: #"\.$"#, with: "", options: .regularExpression)
         }
-        return "\(formatted) \(row.unit)"
+        return "\(language.decimal(formatted)) \(row.unit)"
     }
 
     private func statusLabel(_ status: NutrientObservationStatus) -> String {

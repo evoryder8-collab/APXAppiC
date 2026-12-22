@@ -457,7 +457,7 @@ struct ProgressCameraView: View {
         return VStack {
             Spacer().frame(height: 108)
             HStack(spacing: 8) {
-                if let distance = reading.distanceText {
+                if let distance = reading.distanceText.map(language.decimal) {
                     HStack(spacing: 6) {
                         Image(systemName: "ruler")
                             .font(.system(size: 10, weight: .bold))

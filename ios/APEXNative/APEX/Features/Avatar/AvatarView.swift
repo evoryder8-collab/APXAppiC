@@ -818,7 +818,7 @@ struct AvatarView: View {
         return date.formatted(.dateTime.day().month(.abbreviated).gregorian(language.language.locale))
     }
 
-    private func signed(_ value: Double) -> String { String(format: "%@%.1f", value >= 0 ? "+" : "", value) }
+    private func signed(_ value: Double) -> String { language.decimal(String(format: "%@%.1f", value >= 0 ? "+" : "", value)) }
 }
 
 private struct AvatarStat: Identifiable {
@@ -937,7 +937,7 @@ private struct AvatarStatRow: View {
                 Spacer()
                 Text("\(Int(stat.value.rounded()))").font(APEXFont.mono(13)).foregroundStyle(stat.color)
                 if let delta = stat.delta {
-                    Text(String(format: "%@ %.1f", delta >= 0 ? "▲" : "▼", abs(delta)))
+                    Text(language.decimal(String(format: "%@ %.1f", delta >= 0 ? "▲" : "▼", abs(delta))))
                         .font(APEXFont.mono(9)).foregroundStyle(delta >= 0 ? APEXColor.green : APEXColor.danger)
                 }
             }
@@ -1095,8 +1095,8 @@ private struct TrainingProfileCard: View {
                     Text(language.text("Matched working load")).font(APEXFont.body(15, weight: .bold))
                     Text(language.text(comparison.exercise) + " · " + language.count(comparison.reps, one: "1 rep", many: "%d reps"))
                         .font(APEXFont.body(14, weight: .semibold))
-                    LabeledContent(language.text("Previous 45 days"), value: unit.format(kilograms: comparison.earlierKG))
-                    LabeledContent(language.text("Last 45 days"), value: unit.format(kilograms: comparison.recentKG))
+                    LabeledContent(language.text("Previous 45 days"), value: formattedLoad(comparison.earlierKG))
+                    LabeledContent(language.text("Last 45 days"), value: formattedLoad(comparison.recentKG))
                     Text(language.text("Median session-best load at the same rep count."))
                         .font(APEXFont.body(12)).foregroundStyle(APEXColor.secondaryInk)
                 }
@@ -1209,7 +1209,7 @@ private struct StrengthHistoryCard: View {
     }
 
     private func formattedLoad(_ value: Double?) -> String {
-        value.map { unit.format(kilograms: $0) } ?? "—"
+        value.map { language.decimal(unit.format(kilograms: $0)) } ?? "—"
     }
 
     private var loadAxisTitle: String {

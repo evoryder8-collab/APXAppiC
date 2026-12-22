@@ -204,6 +204,11 @@ final class LanguageState {
         value == 1 ? text(one) : format(many, value)
     }
 
+    /// "22.5" as the app keeps it, with the decimal sign of the person's language.
+    func decimal(_ number: String) -> String {
+        number.replacing(".", with: language.locale.decimalSeparator ?? ".")
+    }
+
     func lowercased(_ value: String) -> String {
         text(value).lowercased(with: language.locale)
     }
@@ -388,9 +393,7 @@ final class LanguageState {
         for (sentence, pattern) in Self.runtimeSentences {
             guard let values = captures(pattern, in: value) else { continue }
             return Self.filled(text(sentence), with: values.map { value in
-                if Double(value) != nil {
-                    return value.replacing(".", with: language.locale.decimalSeparator ?? ".")
-                }
+                if Double(value) != nil { return decimal(value) }
                 let label = value.capitalized
                 return [text(value), text(label)].first { $0 != value && $0 != label } ?? dateKey(value)
             })
