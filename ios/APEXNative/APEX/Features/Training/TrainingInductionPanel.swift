@@ -381,7 +381,7 @@ struct TrainingInductionPanel: View {
             )
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 11) {
-                ForEach(TrainingInduction.equipmentCatalog) { option in
+                ForEach(TrainingInduction.equipmentCatalog(offeredWith: draft.equipment)) { option in
                     equipmentCard(option)
                 }
             }

@@ -1060,6 +1060,14 @@ enum TrainingInduction {
         EquipmentOption(id: "mat", label: "Exercise mat"),
     ]
 
+    /// What the equipment step offers. A mat or a cardio machine changes no plan, a rack only one with a barbell. Saved choices stay.
+    static func equipmentCatalog(offeredWith chosen: [String]) -> [EquipmentOption] {
+        equipmentCatalog.filter {
+            chosen.contains($0.id)
+                || ($0.id == "rack" ? chosen.contains("barbell_plates") : !["mat", "cardio_machine"].contains($0.id))
+        }
+    }
+
     // MARK: - Templates
 
     private struct ExerciseSpec {
@@ -1140,20 +1148,40 @@ enum TrainingInduction {
         )
     }
 
+    /// Each chosen item gets a row in the first two sessions, so a two-day week uses it too. Only movements the library
+    /// gives a beginner alone, without a spotter or safeties: no bench press or squat with a barbell.
     private static func homeNames(_ equipment: [String]) -> [String: String] {
         let dumbbells = equipment.contains("adjustable_dumbbells") || equipment.contains("fixed_dumbbells")
         let bands = equipment.contains("resistance_bands")
-        let pullup = equipment.contains("pullup_bar")
-        let weightedVest = equipment.contains("weighted_vest")
-        let weightedBackpack = equipment.contains("weighted_backpack")
+        let vest = equipment.contains("weighted_vest")
+        let backpack = equipment.contains("weighted_backpack")
+        let bench = equipment.contains("bench")
+        let kettlebell = equipment.contains("kettlebell")
+        let suspension = equipment.contains("suspension_trainer")
+        let barbell = equipment.contains("barbell_plates")
+        let cable = equipment.contains("cable_machine")
+        let hinge = dumbbells ? "Dumbbell Romanian Deadlift" : backpack ? "Backpack Romanian Deadlift"
+            : kettlebell ? "Kettlebell Romanian Deadlift" : bands ? "Band Hip Hinge" : "Bodyweight Hip Hinge"
+        let floorBridge = barbell && !equipment.contains("rack")
+        let row = suspension ? "Ring Row (Supinated)" : kettlebell ? "Kettlebell Row" : cable ? "Seated Cable Row"
+            : dumbbells ? (bench ? "One-Arm Dumbbell Row" : "Bent-Over Dumbbell Row")
+            : backpack ? "Backpack Row" : bands ? "Band Row" : "Towel Isometric Row"
+        let pull = equipment.contains("pullup_bar") ? (bands ? "Band-Assisted Pull-Up" : "Assisted Pull-Up")
+            : bands ? "Band Lat Pulldown" : cable ? "Straight-Arm Pulldown" : "Prone Floor Row"
+        let carry = backpack && !(kettlebell && suspension) ? "Loaded Backpack Carry" : kettlebell ? "Suitcase Hold"
+            : dumbbells ? "Suitcase Carry" : vest ? "Weighted Vest March" : "March in Place"
         return [
-            "squat": dumbbells ? "Goblet Squat" : (weightedVest ? "Weighted Vest Squat" : (weightedBackpack ? "Backpack Front Squat" : "Controlled Chair Squat")),
-            "hinge": dumbbells ? "Dumbbell Romanian Deadlift" : (weightedBackpack ? "Backpack Romanian Deadlift" : (bands ? "Band Hip Hinge" : "Bodyweight Hip Hinge")),
-            "push": dumbbells ? "Dumbbell Floor Press" : (weightedVest ? "Weighted Vest Push-Up" : "Incline Push-Up"),
-            "row": dumbbells ? "One-Arm Dumbbell Row" : (weightedBackpack ? "Backpack Row" : (bands ? "Band Row" : "Towel Isometric Row")),
-            "press": dumbbells ? "Seated Dumbbell Press" : (bands ? "Band Overhead Press" : "Incline Pike Press"),
-            "pull": pullup ? "Assisted Pull-Up" : (bands ? "Band Lat Pulldown" : "Prone Lat Sweep"),
-            "carry": dumbbells ? "Suitcase Carry" : (weightedBackpack ? "Loaded Backpack Carry" : (weightedVest ? "Weighted Vest March" : "March in Place")),
+            "squat": vest ? "Weighted Vest Squat" : dumbbells || kettlebell ? "Goblet Squat" : backpack ? "Backpack Front Squat" : "Controlled Chair Squat",
+            "hinge": floorBridge ? "Barbell Glute Bridge" : barbell ? "Barbell Rack Pull" : hinge,
+            "push": dumbbells ? (bench ? "Flat Dumbbell Press" : "Dumbbell Floor Press") : bench ? "Incline Push-Up" : vest ? "Weighted Vest Push-Up" : "Knee Push-Up",
+            "row": row,
+            "press": dumbbells ? (bench ? "Seated Dumbbell Press" : "Single-Arm Dumbbell Press") : bands ? "Band Overhead Press" : "Incline Pike Press",
+            "pull": pull,
+            "core": cable ? "Pallof Press" : "Dead Bug",
+            "carry": carry,
+            "stepUp": dumbbells ? "Step-Up" : "Chair Step-Up",
+            // The barbell bridge already trains the hips that day, so this row hinges instead.
+            "hips": floorBridge ? hinge : bench ? (dumbbells ? "Dumbbell Hip Thrust" : "Hip Thrust (Bodyweight)") : "Glute Bridge",
         ]
     }
 
@@ -1262,7 +1290,8 @@ enum TrainingInduction {
         let sets = main ? 3 : 2
         let names = homeNames(equipment)
         let warmup = "Five minutes of pain-free joint preparation, then one easy practice set."
-        let row = names["row"] ?? "Band Row"
+        let row = names["row"] ?? ""
+        let hinge = names["hinge"] ?? ""
         let fullBody = [
             SessionSpec(
                 name: "\(venueLabel) Full Body A", type: "upper", minutes: main ? 44 : 30, warmup: warmup,
@@ -1270,14 +1299,14 @@ enum TrainingInduction {
                     ExerciseSpec(name: names["squat"] ?? "", sets: sets, repMin: 8, repMax: 12, rest: 90, increment: 2),
                     ExerciseSpec(name: names["push"] ?? "", sets: sets, repMin: 8, repMax: 15, rest: 75, increment: 2, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 1),
                     ExerciseSpec(name: row, sets: sets, repMin: 8, repMax: 15, perSide: row.contains("One-Arm"), rest: 75, increment: 2, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 2),
-                    ExerciseSpec(name: "Dead Bug", repMin: 8, repMax: 12, perSide: true, rest: 30),
+                    ExerciseSpec(name: names["core"] ?? "", repMin: 8, repMax: 12, perSide: true, rest: 30),
                     ExerciseSpec(name: names["carry"] ?? "", sets: 3, repMin: 30, repMax: 45, unit: "seconds", perSide: true, rest: 45, increment: 2),
                 ]
             ),
             SessionSpec(
                 name: "\(venueLabel) Full Body B", type: "legs_b", minutes: main ? 46 : 32, warmup: warmup,
                 exercises: [
-                    ExerciseSpec(name: names["hinge"] ?? "", sets: sets, repMin: 8, repMax: 12, rest: 90, increment: 2),
+                    ExerciseSpec(name: hinge, sets: sets, repMin: 8, repMax: 12, rest: 90, increment: hinge.hasPrefix("Barbell") ? 2.5 : 2),
                     ExerciseSpec(name: names["press"] ?? "", sets: sets, repMin: 8, repMax: 12, rest: 75, increment: 2, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 1),
                     ExerciseSpec(name: names["pull"] ?? "", sets: sets, repMin: 6, repMax: 12, rest: 90, increment: 1, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 2),
                     ExerciseSpec(name: "Supported Reverse Lunge", repMin: 8, repMax: 10, perSide: true, rest: 75),
@@ -1287,10 +1316,10 @@ enum TrainingInduction {
             SessionSpec(
                 name: "\(venueLabel) Full Body C", type: "upper", minutes: main ? 44 : 30, warmup: warmup,
                 exercises: [
-                    ExerciseSpec(name: "Step-Up", sets: sets, repMin: 8, repMax: 12, perSide: true, rest: 75, increment: 2),
+                    ExerciseSpec(name: names["stepUp"] ?? "", sets: sets, repMin: 8, repMax: 12, perSide: true, rest: 75, increment: 2),
                     ExerciseSpec(name: names["push"] ?? "", sets: sets, repMin: 8, repMax: 15, rest: 75, increment: 2, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 1),
                     ExerciseSpec(name: row, sets: sets, repMin: 8, repMax: 15, perSide: row.contains("One-Arm"), rest: 75, increment: 2, workGroupKey: main ? nil : "upper-pair", workGroupPosition: 2),
-                    ExerciseSpec(name: "Hip Thrust", sets: sets, repMin: 10, repMax: 15, rest: 75, increment: 2),
+                    ExerciseSpec(name: names["hips"] ?? "", sets: sets, repMin: 10, repMax: 15, rest: 75, increment: 2),
                     ExerciseSpec(name: "Bird-Dog", repMin: 6, repMax: 10, perSide: true, rest: 30),
                 ]
             ),
@@ -1302,7 +1331,7 @@ enum TrainingInduction {
             SessionSpec(name: "\(venueLabel) Lower A", type: "legs_a", minutes: fullBody[0].minutes, warmup: warmup,
                         exercises: [fullBody[0].exercises[0], fullBody[1].exercises[0], fullBody[1].exercises[3], fullBody[0].exercises[3]]),
             SessionSpec(name: "\(venueLabel) Upper B", type: "upper", minutes: fullBody[2].minutes, warmup: warmup,
-                        exercises: [fullBody[2].exercises[1], fullBody[2].exercises[2], withoutWorkGroup(fullBody[1].exercises[1]), fullBody[2].exercises[4]]),
+                        exercises: [fullBody[2].exercises[1], fullBody[1].exercises[2], withoutWorkGroup(fullBody[1].exercises[1]), fullBody[2].exercises[4]]),
             SessionSpec(name: "\(venueLabel) Lower B", type: "legs_b", minutes: fullBody[1].minutes, warmup: warmup,
                         exercises: [fullBody[2].exercises[0], fullBody[2].exercises[3], fullBody[1].exercises[0], fullBody[1].exercises[4]]),
         ]

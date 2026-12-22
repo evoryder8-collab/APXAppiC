@@ -387,7 +387,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
     })
   }
   const assessment = useMemo(() => assessTrainingInput(draft), [draft])
-  const equipmentResults = useMemo(() => searchEquipment(search, lang).filter((item) => !draft.equipment.includes(item.id)).slice(0, 6), [draft.equipment, lang, search])
+  const equipmentResults = useMemo(() => searchEquipment(search, lang, draft.equipment).filter((item) => !draft.equipment.includes(item.id)).slice(0, 6), [draft.equipment, lang, search])
   const labelForEquipment = (id: string): string => {
     const item = EQUIPMENT_CATALOG.find((candidate) => candidate.id === id)
     return item?.[lang] ?? id

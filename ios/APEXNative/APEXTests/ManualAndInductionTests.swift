@@ -1912,6 +1912,27 @@ final class TrainingInductionTests: XCTestCase {
         XCTAssertTrue(backpack.exercises.contains { $0.name.contains("Backpack") })
     }
 
+    func testEveryOfferedItemChangesTheHomePlanAndSavedChoicesStayVisible() {
+        func names(_ equipment: [String], sessions: Int) -> [String] {
+            TrainingInduction.generate(userID: user, input: input {
+                $0.equipment = equipment
+                $0.sessionsPerWeek = sessions
+            }).exercises.map(\.name)
+        }
+        func ids(_ chosen: [String]) -> [String] { TrainingInduction.equipmentCatalog(offeredWith: chosen).map(\.id) }
+
+        for sessions in 2...7 {
+            for item in ids(["barbell_plates"]) {
+                let rest = item == "rack" ? ["barbell_plates"] : []
+                XCTAssertNotEqual(names(rest + [item], sessions: sessions), names(rest, sessions: sessions), "\(item), \(sessions) sessions")
+            }
+            XCTAssertEqual(names(["mat", "cardio_machine", "rack"], sessions: sessions), names([], sessions: sessions))
+        }
+        XCTAssertFalse(ids([]).contains("rack"), "a rack helps only with a barbell")
+        XCTAssertFalse(ids(["barbell_plates"]).contains("mat"))
+        XCTAssertTrue(Set(["mat", "cardio_machine", "rack"]).isSubset(of: ids(["mat", "cardio_machine", "rack"])))
+    }
+
     func testHighFrequencyWarningExplainsAdaptationRecoveryAndLimits() throws {
         XCTAssertNil(TrainingInduction.highFrequencyAdvisory(for: 5))
         let guidance = try XCTUnwrap(TrainingInduction.highFrequencyAdvisory(for: 7))
@@ -2057,7 +2078,7 @@ final class TrainingInductionTests: XCTestCase {
         XCTAssertEqual(grouped.count, 2)
         XCTAssertEqual(Set(grouped.compactMap { $0["work_group_id"] as? String }).count, 1)
         XCTAssertEqual(grouped.compactMap { $0["work_group_position"] as? Int }, [1, 2])
-        XCTAssertEqual(grouped.compactMap { $0["name"] as? String }, ["Dumbbell Floor Press", "One-Arm Dumbbell Row"])
+        XCTAssertEqual(grouped.compactMap { $0["name"] as? String }, ["Dumbbell Floor Press", "Bent-Over Dumbbell Row"])
 
         let runnable = PlannedDay(
             programDay: day,
