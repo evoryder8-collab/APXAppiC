@@ -498,6 +498,31 @@ final class APEXSmokeUITests: XCTestCase {
         )
     }
 
+    /// The app in German on a phone set to English and the Islamic calendar: the supplement row said "13 Rajab",
+    /// and the month grid held the days of that calendar under a German month name.
+    func testNutritionDatesFollowTheAppOnAPhoneWithAnotherCalendar() throws {
+        let app = configuredApp()
+        app.launchArguments += ["-AppleLocale", "en_US@calendar=islamic-umalqura", "-apex.ui-test-language", "de"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["portal.nutrition"].waitForExistence(timeout: 5))
+        app.buttons["portal.nutrition"].tap()
+        let day = Date().formatted(Date.FormatStyle(locale: Locale(identifier: "de_DE"), calendar: Calendar(identifier: .gregorian)).day().month(.abbreviated))
+        let summary = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " · " + day)).firstMatch
+        XCTAssertTrue(scrollUntilVisible(summary, in: app))
+
+        let openCalendar = app.buttons["Kalender öffnen"]
+        for _ in 0..<12 where !isReachable(openCalendar) { app.swipeDown() }
+        openCalendar.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["nutrition-calendar-today"].firstMatch.waitForExistence(timeout: 4))
+        let month = String(calendarKey(offset: 0).prefix(7))
+        let keys = Set(app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "nutrition-calendar-day-")
+        ).allElementsBoundByIndex.map(\.identifier))
+        XCTAssertFalse(keys.isEmpty)
+        XCTAssertEqual(keys.filter { !$0.hasPrefix("nutrition-calendar-day-" + month) }, [])
+    }
+
     func testNutritionGoalInfoPresentsStablePopover() {
         let app = configuredApp()
         app.launch()

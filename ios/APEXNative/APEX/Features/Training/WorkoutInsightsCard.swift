@@ -29,7 +29,7 @@ struct WorkoutInsightsCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
     @State private var mode: WorkoutInsightRangeMode = .week
-    @State private var customFrom = Calendar.current.date(byAdding: .year, value: -1, to: .now) ?? .now
+    @State private var customFrom = Calendar.apexGregorian.date(byAdding: .year, value: -1, to: .now) ?? .now
     @State private var customTo = Date.now
     @State private var rendered: (url: URL, summary: WorkoutInsights.Summary)?
     @State private var rendering = false
@@ -284,7 +284,7 @@ struct WorkoutInsightsCard: View {
 
     private func movingAnchorByYears(_ years: Int) -> String {
         guard let date = ISO8601DateFormatter.apexDateOnly.date(from: anchorDate),
-              let moved = Calendar.current.date(byAdding: .year, value: years, to: date) else { return anchorDate }
+              let moved = Calendar.apexGregorian.date(byAdding: .year, value: years, to: date) else { return anchorDate }
         return moved.apexDateKey
     }
 

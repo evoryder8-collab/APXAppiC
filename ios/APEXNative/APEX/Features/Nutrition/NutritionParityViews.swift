@@ -2064,11 +2064,11 @@ struct NutritionCalendarSheet: View {
     init(selectedDate: Date, onSelect: @escaping (Date) -> Void) {
         self.selectedDate = selectedDate
         self.onSelect = onSelect
-        _month = State(initialValue: Calendar.current.dateInterval(of: .month, for: selectedDate)?.start ?? selectedDate)
+        _month = State(initialValue: Calendar.apexGregorian.dateInterval(of: .month, for: selectedDate)?.start ?? selectedDate)
     }
 
     private var calendar: Calendar {
-        var value = Calendar.current
+        var value = Calendar.apexGregorian
         value.firstWeekday = 2
         return value
     }
@@ -2101,7 +2101,7 @@ struct NutritionCalendarSheet: View {
                             if copiedSource == nil {
                                 Button(language.text("Jump to today")) {
                                     let today = session.data.accountCalendarDate()
-                                    month = Calendar.current.dateInterval(of: .month, for: today)?.start ?? today
+                                    month = calendar.dateInterval(of: .month, for: today)?.start ?? today
                                     onSelect(today)
                                     dismiss()
                                 }

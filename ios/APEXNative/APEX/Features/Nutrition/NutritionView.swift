@@ -48,9 +48,8 @@ struct NutritionView: View {
         let done = session.data.supplementLogs.filter {
             $0.userID == session.profile?.userID && $0.date == dayKey && activeIDs.contains($0.supplementID)
         }.count
-        let formatter = DateFormatter()
-        formatter.dateFormat = "d MMM"
-        return "\(min(done, total))/\(total) · \(formatter.string(from: selectedDate))"
+        let day = selectedDate.formatted(.dateTime.day().month(.abbreviated).gregorian(language.language.locale))
+        return "\(min(done, total))/\(total) · \(day)"
     }
 
     var body: some View {
