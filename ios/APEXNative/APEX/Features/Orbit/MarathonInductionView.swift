@@ -110,7 +110,7 @@ struct MarathonInductionView: View {
 
         case .date:
             DatePicker(
-                "Race date",
+                language.text("Race date"),
                 selection: dateBinding(question.key),
                 in: Calendar.current.date(byAdding: .day, value: 1, to: .now)!...,
                 displayedComponents: .date

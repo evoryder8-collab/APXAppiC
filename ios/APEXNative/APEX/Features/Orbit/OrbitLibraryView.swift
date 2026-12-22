@@ -213,7 +213,7 @@ private struct RouteLibraryCard: View {
         guard let operation = session.accountOperationLease() else { return }
         var updated = route
         updated.points.reverse()
-        updated.name = "\(route.name) reversed"
+        updated.name = "\(route.name) \(language.text("reversed"))"
         Task { await update(updated, operation: operation) }
     }
 
@@ -301,7 +301,7 @@ private struct SegmentEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var language = LanguageState.shared
     let route: OrbitRouteRecord
-    @State private var name = "Favourite segment"
+    @State private var name = LanguageState.shared.text("Favourite segment")
     @State private var startM = 0.0
     @State private var endM: Double
 
@@ -382,10 +382,10 @@ private struct RouteEditorSheet: View {
                 TextField(language.text("Route name"), text: $route.name)
                 TextField(language.text("Private note"), text: $route.note, axis: .vertical)
                     .lineLimit(3...6)
-                Picker("Surface", selection: $route.surface) {
+                Picker(language.text("Surface"), selection: $route.surface) {
                     ForEach(["road", "path", "trail", "mixed"], id: \.self) { Text(language.text($0.capitalized)).tag($0) }
                 }
-                Picker("Useful for", selection: Binding(
+                Picker(language.text("Useful for"), selection: Binding(
                     get: { route.missionTags.first ?? "easy" },
                     set: { route.missionTags = [$0] }
                 )) {
@@ -393,7 +393,7 @@ private struct RouteEditorSheet: View {
                         Text(language.text($0.replacingOccurrences(of: "_", with: " ").capitalized)).tag($0)
                     }
                 }
-                Stepper("Rating: \(route.rating ?? 0) / 5", value: Binding(
+                Stepper(language.format("Rating: %d / 5", route.rating ?? 0), value: Binding(
                     get: { route.rating ?? 0 },
                     set: { route.rating = $0 == 0 ? nil : $0 }
                 ), in: 0...5)

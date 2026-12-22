@@ -6285,3 +6285,5 @@
 "This link is no longer valid. Request a new one." = "Esta ligação já não é válida. Pede uma nova.";
 "This account is blocked and cannot sign in." = "Esta conta está bloqueada e não pode iniciar sessão.";
 "That did not work. Please try again in a moment." = "Não funcionou. Tenta de novo daqui a pouco.";
+"Rating: %d / 5" = "Avaliação: %d / 5";
+"Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace." = "Ativa a «Localização exata» para a FITR MAX nas Definições. Com uma localização aproximada não é possível registar a distância nem o ritmo.";

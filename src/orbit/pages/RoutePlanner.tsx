@@ -5,6 +5,7 @@ import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { missionLabel } from '../domain/analysis.ts'
+import { activeCampaign } from '../domain/campaign.ts'
 import { polylineDistanceM, routeDeviationM } from '../domain/geo.ts'
 import { exportGpx, importGpx } from '../domain/gpx.ts'
 import { orbitUuid } from '../domain/ids.ts'
@@ -78,8 +79,7 @@ export function RoutePlanner() {
   const userId = data.profile?.user_id ?? ''
   const navigationContext = (location.state as { mission?: RunMission; campaignSessionId?: string } | null) ?? {}
   const initialMission = navigationContext.mission ?? 'easy'
-  const activeCampaign = orbit.state.campaigns.find((campaign) => campaign.status === 'active')
-  const campaignInduction = orbit.state.inductions.find((induction) => induction.id === activeCampaign?.induction_id)
+  const campaignInduction = orbit.state.inductions.find((induction) => induction.id === activeCampaign(orbit.state.campaigns)?.induction_id)
   const [mission, setMission] = useState<RunMission>(initialMission)
   const [measure, setMeasure] = useState<PlanningMeasure>('distance')
   const [distance, setDistance] = useState(5)
@@ -175,7 +175,7 @@ export function RoutePlanner() {
         const updated = { ...candidate, familiarity_pct: sampled.length > 0 ? Math.round(familiar / sampled.length * 100) : 0 }
         return { ...updated, score: scoreRouteCandidate(updated, request) }
       }).sort((a, b) => b.score - a.score)
-        .map((candidate, index) => ({ ...candidate, name: `Orbit option ${index + 1}` }))
+        .map((candidate, index) => ({ ...candidate, name: `${t('Orbit option')} ${index + 1}` }))
       setCandidates(enriched)
       setSelected(enriched[0] ?? null)
       setManual(false)
@@ -226,7 +226,7 @@ export function RoutePlanner() {
 
   const commitManual = (): void => {
     if (!userId || manualPoints.length < 2) return setMessage('Tap at least two map points to draw a route.')
-    const route = routeFromPoints(userId, `Drawn route · ${new Date().toLocaleDateString()}`, manualPoints, mission)
+    const route = routeFromPoints(userId, `${t('Drawn route')} · ${new Date().toLocaleDateString()}`, manualPoints, mission)
     setSelected(route)
     setCandidates([])
     setManual(false)

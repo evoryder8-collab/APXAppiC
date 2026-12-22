@@ -6285,3 +6285,5 @@
 "This link is no longer valid. Request a new one." = "このリンクは無効になりました。新しいリンクをリクエストしてください。";
 "This account is blocked and cannot sign in." = "このアカウントはブロックされているため、サインインできません。";
 "That did not work. Please try again in a moment." = "うまくいきませんでした。少ししてからもう一度お試しください。";
+"Rating: %d / 5" = "評価: %d / 5";
+"Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace." = "設定でFITR MAXの「正確な位置情報」をオンにしてください。おおよその位置情報では距離とペースを記録できません。";

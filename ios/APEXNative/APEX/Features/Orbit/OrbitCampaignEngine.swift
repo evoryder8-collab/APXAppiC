@@ -226,9 +226,7 @@ enum OrbitCampaignEngine {
                     guard let runDate = dateForWeekday(weekStart, weekday: day), runDate < raceDate else { continue }
                     result.append(session(campaign: campaign, date: runDate, phase: phase, prescription: prescription("easy", 22, phase, campaign.family)))
                 }
-                if Calendar.current.isDate(raceDate, equalTo: weekStart, toGranularity: .weekOfYear) {
-                    result.append(session(campaign: campaign, date: raceDate, phase: phase, prescription: prescription("performance_test", 270, phase, campaign.family)))
-                }
+                result.append(session(campaign: campaign, date: raceDate, phase: phase, prescription: prescription("performance_test", 270, phase, campaign.family)))
                 continue
             }
 
@@ -263,6 +261,20 @@ enum OrbitCampaignEngine {
             }
         }
         return result.sorted { $0.date < $1.date }
+    }
+
+    /// A new plan replaces every planned session of the old one. Completed, missed and skipped sessions
+    /// are history: they stay, and the new plan adds nothing on their days.
+    static func replacePlan(
+        _ existing: [OrbitCampaignSession],
+        with generated: [OrbitCampaignSession]
+    ) -> (history: [OrbitCampaignSession], planned: [OrbitCampaignSession], removed: [OrbitCampaignSession]) {
+        let history = existing.filter { $0.status != "planned" }
+        let takenDays = Set(history.map(\.date))
+        let planned = generated.filter { takenDays.contains($0.date) == false }
+        let plannedIDs = Set(planned.map(\.id))
+        let removed = existing.filter { $0.status == "planned" && plannedIDs.contains($0.id) == false }
+        return (history, planned, removed)
     }
 
     static func adaptAfterMissed(

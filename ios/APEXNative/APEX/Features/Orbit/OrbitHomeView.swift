@@ -37,7 +37,7 @@ struct OrbitHomeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 8)
 
-                OrbitMapHero(position: $mapPosition, samples: location.samples)
+                OrbitMapHero(position: $mapPosition, samples: location.samples, gpsReady: location.accessProblem == nil)
 
                 GlassCard(radius: 32, padding: 21) {
                     VStack(alignment: .leading, spacing: 15) {
@@ -95,7 +95,7 @@ struct OrbitHomeView: View {
                         Text(language.text("Recent runs"))
                             .font(APEXFont.display(25))
                         Spacer()
-                        NavigationLink("Library") { OrbitLibraryView() }
+                        NavigationLink(language.text("Library")) { OrbitLibraryView() }
                             .font(APEXFont.body(13, weight: .bold))
                     }
                     if session.data.orbitRuns.isEmpty {
@@ -318,6 +318,7 @@ private struct OrbitMapHero: View {
     @State private var language = LanguageState.shared
     @Binding var position: MapCameraPosition
     let samples: [OrbitLocationSample]
+    let gpsReady: Bool
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -335,15 +336,20 @@ private struct OrbitMapHero: View {
                 MapScaleView()
             }
 
-            HStack {
-                Label(language.text("NATIVE MAPKIT"), systemImage: "location.fill")
-                    .font(APEXFont.mono(9))
-                    .tracking(1.2)
-                Spacer()
-                Text(language.text("GPS READY"))
-                    .font(APEXFont.mono(9))
-                    .tracking(1.2)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    mapLabel
+                    Spacer()
+                    gpsLabel
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    mapLabel
+                    gpsLabel
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .font(APEXFont.mono(9))
+            .tracking(1.2)
             .foregroundStyle(.white)
             .padding(14)
             .background(.black.opacity(0.52))
@@ -352,6 +358,14 @@ private struct OrbitMapHero: View {
         .clipShape(RoundedRectangle(cornerRadius: 35, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 35, style: .continuous).stroke(.white.opacity(0.72)))
         .shadow(color: APEXColor.cyan.opacity(0.18), radius: 24, y: 12)
+    }
+
+    private var mapLabel: some View {
+        Label(language.text("NATIVE MAPKIT"), systemImage: "location.fill")
+    }
+
+    private var gpsLabel: some View {
+        Text(language.text(gpsReady ? "GPS READY" : "Location is unavailable."))
     }
 }
 
@@ -425,7 +439,7 @@ private struct OrbitContextCard: View {
 
     private var lastRun: String {
         guard let date = session.data.orbitRuns.first?.localDate,
-              let parsed = ISO8601DateFormatter.apexDateOnly.date(from: date) else { return "None" }
+              let parsed = ISO8601DateFormatter.apexDateOnly.date(from: date) else { return language.text("None") }
         return parsed.formatted(.relative(presentation: .named).locale(language.language.locale))
     }
 

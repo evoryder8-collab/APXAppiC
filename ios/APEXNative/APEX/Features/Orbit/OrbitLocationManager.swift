@@ -42,6 +42,29 @@ struct OrbitPauseInterval: Codable, Hashable, Sendable {
     }
 }
 
+extension OrbitPauseInterval {
+    init?(json: JSONValue) {
+        guard let start = json.objectValue?["started_at"]?.numberValue else { return nil }
+        self.init(
+            startedAt: Date(timeIntervalSince1970: start / 1_000),
+            endedAt: json.objectValue?["ended_at"]?.numberValue.map { Date(timeIntervalSince1970: $0 / 1_000) }
+        )
+    }
+}
+
+extension [OrbitPauseInterval] {
+    /// A stretch between two fixes with a pause in it belongs to the pause: no distance, no time, no climb.
+    func separate(_ previous: Date, _ current: Date) -> Bool {
+        contains { $0.startedAt < current && ($0.endedAt ?? .distantFuture) > previous }
+    }
+
+    func seconds(from start: Date, through end: Date) -> TimeInterval {
+        reduce(0) { total, pause in
+            total + Swift.max(0, Swift.min(pause.endedAt ?? end, end).timeIntervalSince(Swift.max(pause.startedAt, start)))
+        }
+    }
+}
+
 struct OrbitRunCompletion: Sendable {
     let ownerID: UUID
     let startedAt: Date
@@ -64,6 +87,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
     enum RunState: Equatable { case idle, countdown(Int), running, paused, finished }
 
     var authorization: CLAuthorizationStatus = .notDetermined
+    var hasReducedAccuracy = false
     var currentLocation: CLLocation?
     var samples: [OrbitLocationSample] = []
     var state: RunState = .idle
@@ -81,6 +105,19 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
     var draftCampaignSessionID: UUID?
     var draftTargetMinutes: Int?
     var draftShoeID: UUID?
+
+    /// Why no run can be recorded, for the person to read. iOS Settings is the way out of each case.
+    var accessProblem: String? {
+        switch authorization {
+        case .denied, .restricted:
+            "Location permission was denied. You can still plan manually or import GPX."
+        case .authorizedAlways, .authorizedWhenInUse:
+            hasReducedAccuracy
+                ? "Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace."
+                : nil
+        default: nil
+        }
+    }
 
     func hasRecoverableRun(for ownerID: UUID?) -> Bool {
         guard let ownerID else { return false }
@@ -122,6 +159,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
         authorization = manager.authorizationStatus
+        hasReducedAccuracy = manager.accuracyAuthorization == .reducedAccuracy
     }
 
     func restoreDraft(for ownerID: UUID) {
@@ -154,14 +192,9 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
         distanceM = draft.distanceM
         pauseIntervals = draft.pauseIntervals
         manualLapsM = draft.manualLapsM
-        if let last = samples.last {
-            lastAcceptedLocation = CLLocation(
-                coordinate: last.coordinate,
-                altitude: last.altitude,
-                horizontalAccuracy: last.horizontalAccuracy,
-                verticalAccuracy: -1,
-                timestamp: last.timestamp
-            )
+        // The app was closed in the middle of the run: from the last save to Resume nobody was recording.
+        if pauseIntervals.contains(where: { $0.endedAt == nil }) == false {
+            pauseIntervals.append(.init(startedAt: draft.savedAt, endedAt: nil))
         }
         state = .paused
 
@@ -201,7 +234,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
     }
 
     func beginCountdown(for ownerID: UUID) {
-        guard draftOwnerID == ownerID,
+        guard draftOwnerID == ownerID, accessProblem == nil,
               state == .idle || state == .finished else { return }
         reset()
         state = .countdown(3)
@@ -232,6 +265,10 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
         guard draftOwnerID == ownerID,
               case .countdown = state else { return }
         countdownTask = nil
+        guard accessProblem == nil else {
+            state = .idle
+            return
+        }
         startedAt = .now
         lastTick = .now
         state = .running
@@ -244,7 +281,9 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
 
     func pause() {
         guard state == .running else { return }
+        tick()
         state = .paused
+        lastAcceptedLocation = nil
         pauseIntervals.append(.init(startedAt: .now, endedAt: nil))
         persistDraft(force: true)
     }
@@ -272,7 +311,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
 
     func finish(for ownerID: UUID) -> OrbitRunCompletion? {
         guard draftOwnerID == ownerID,
-              let startedAt,
+              let startedAt, distanceM > 0,
               state == .running || state == .paused else { return nil }
         let endedAt = Date()
         finish()
@@ -373,6 +412,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         authorization = manager.authorizationStatus
+        hasReducedAccuracy = manager.accuracyAuthorization == .reducedAccuracy
         if locationUpdatesRequested,
            authorization == .authorizedAlways || authorization == .authorizedWhenInUse {
             manager.startUpdatingLocation()
@@ -387,7 +427,8 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
             }
             weakGPS = location.horizontalAccuracy > 18
             currentLocation = location
-            guard state == .running else { continue }
+            guard state == .running,
+                  location.timestamp >= pauseIntervals.last?.endedAt ?? .distantPast else { continue }
             if let last = lastAcceptedLocation {
                 let delta = location.distance(from: last)
                 let dt = location.timestamp.timeIntervalSince(last.timestamp)
@@ -408,23 +449,27 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        errorMessage = error.localizedDescription
+        weakGPS = true
     }
 
     private func startTimer() {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self, let startedAt = self.startedAt else { return }
-                self.elapsedSeconds = Date().timeIntervalSince(startedAt)
-                if self.state == .running {
-                    let now = Date()
-                    self.movingSeconds += now.timeIntervalSince(self.lastTick)
-                    self.lastTick = now
-                }
+                guard let self else { return }
+                self.tick()
                 self.persistDraft(force: false)
             }
         }
+    }
+
+    private func tick() {
+        guard let startedAt else { return }
+        let now = Date()
+        elapsedSeconds = now.timeIntervalSince(startedAt) - pauseIntervals.seconds(from: startedAt, through: now)
+        guard state == .running else { return }
+        movingSeconds += now.timeIntervalSince(lastTick)
+        lastTick = now
     }
 
     private func persistDraft(force: Bool) {
@@ -458,6 +503,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
                 to: draftURL(for: ownerID),
                 options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
             )
+            errorMessage = nil
         } catch {
             errorMessage = "The active run could not be protected for recovery."
         }

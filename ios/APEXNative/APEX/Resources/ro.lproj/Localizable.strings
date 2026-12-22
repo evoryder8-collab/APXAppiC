@@ -6267,3 +6267,5 @@
 "This link is no longer valid. Request a new one." = "Acest link nu mai este valabil. Cere unul nou.";
 "This account is blocked and cannot sign in." = "Acest cont este blocat și nu se poate autentifica.";
 "That did not work. Please try again in a moment." = "Nu a funcționat. Încearcă din nou în câteva momente.";
+"Rating: %d / 5" = "Evaluare: %d / 5";
+"Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace." = "Activează „Localizare precisă” pentru FITR MAX în Configurări. Cu o localizare aproximativă nu se pot înregistra distanța și ritmul.";

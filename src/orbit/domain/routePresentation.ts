@@ -102,3 +102,8 @@ export function routePreviewGeometry(
     pointCount: clean.length,
   }
 }
+
+/** The person reads this, never the technical text of the map service or the library. */
+export function mapErrorMessage(status?: number): string {
+  return status === 429 ? 'Too many map requests. Wait a little and try again.' : 'Maps are not available right now. Try again later.'
+}

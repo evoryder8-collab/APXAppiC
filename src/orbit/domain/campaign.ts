@@ -1,3 +1,4 @@
+import { format } from 'date-fns'
 import { CAMPAIGN_CONFIG, DEMANDING_MISSIONS, ORBIT_PLAN_VERSION } from './config.ts'
 import { orbitUuid } from './ids.ts'
 import type {
@@ -54,7 +55,7 @@ export interface InductionAssessment {
 }
 
 function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10)
+  return format(date, 'yyyy-MM-dd')
 }
 
 function parseIso(value: string): Date {
@@ -400,6 +401,20 @@ export function coordinateCampaignWithEvents(
     return { ...session, date: movedDate, adaptation_reason: reason, updated_at: new Date().toISOString(), sync_state: 'queued' as const }
   })
   return { campaign: { ...campaign, adaptations, updated_at: new Date().toISOString(), sync_state: 'queued' }, sessions: next.sort((a, b) => a.date.localeCompare(b.date)) }
+}
+
+/** The newest one: an account can still hold several from before a new plan closed the old one. */
+export function activeCampaign(campaigns: MarathonCampaign[]): MarathonCampaign | null {
+  return campaigns.filter((campaign) => campaign.status === 'active').sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
+}
+
+/** A new plan replaces every planned session of the old one. Completed, missed and skipped sessions
+ * are history: they stay, and the new plan adds nothing on their days. */
+export function replacePlan(existing: CampaignSession[], generated: CampaignSession[]): { planned: CampaignSession[]; removed: CampaignSession[] } {
+  const takenDays = new Set(existing.filter((session) => session.status !== 'planned').map((session) => session.date))
+  const planned = generated.filter((session) => !takenDays.has(session.date))
+  const plannedIds = new Set(planned.map((session) => session.id))
+  return { planned, removed: existing.filter((session) => session.status === 'planned' && !plannedIds.has(session.id)) }
 }
 
 export function readinessComponents(runs: OrbitRun[], sessions: CampaignSession[], campaign: MarathonCampaign): ReadinessComponent[] {

@@ -1,5 +1,6 @@
 import { geographicDistanceM, polylineDistanceM, simplifyTrack } from '../domain/geo.ts'
 import { explainRoute, scoreRouteCandidate } from '../domain/missions.ts'
+import { mapErrorMessage } from '../domain/routePresentation.ts'
 import type { Geocoder, GeocoderResult, RouteProvider } from '../domain/ports.ts'
 import type { GeoPoint, RouteCandidate, RouteRequest, RouteTerrain } from '../domain/types.ts'
 import { supabase } from '../../lib/supabase.ts'
@@ -85,7 +86,7 @@ async function directBrouter(points: GeoPoint[], _surface: RouteRequest['surface
     format: 'geojson',
   })
   const response = await fetch(`${BROUTER_URL}?${params.toString()}`, { headers: { Accept: 'application/geo+json' } })
-  if (!response.ok) throw new Error(`Routing unavailable (${response.status})`)
+  if (!response.ok) throw new Error(mapErrorMessage(response.status))
   const data = await response.json() as BRouterGeoJson
   const feature = data.features?.[0]
   const coordinates = feature?.geometry?.coordinates ?? []
@@ -100,7 +101,7 @@ async function directBrouter(points: GeoPoint[], _surface: RouteRequest['surface
 async function edgeRequest(operation: 'route' | 'geocode', payload: unknown): Promise<unknown> {
   if (!supabase) throw new Error('Edge Function is unavailable in local mode.')
   const { data, error } = await supabase.functions.invoke('orbit-geo', { body: { operation, payload } })
-  if (error) throw error
+  if (error) throw new Error(mapErrorMessage(error.context?.status))
   return data
 }
 
@@ -134,7 +135,10 @@ export class OpenOrbitRouteProvider implements RouteProvider {
       .filter((result): result is PromiseFulfilledResult<RouteCandidate> => result.status === 'fulfilled')
       .map((result) => result.value)
       .sort((a, b) => b.score - a.score)
-    if (successful.length === 0) throw new Error('Automatic routing is unavailable. Draw a route manually, import GPX or begin a free run.')
+    if (successful.length === 0) {
+      const limited = candidates.some((result) => result.status === 'rejected' && result.reason instanceof Error && result.reason.message === mapErrorMessage(429))
+      throw new Error(limited ? mapErrorMessage(429) : 'Automatic routing is unavailable. Draw a route manually, import GPX or begin a free run.')
+    }
     return successful
   }
 }
@@ -150,7 +154,7 @@ export class OpenStreetMapGeocoder implements Geocoder {
     }
     const params = new URLSearchParams({ q: query, format: 'jsonv2', limit: '5' })
     const response = await fetch(`${NOMINATIM_URL}?${params.toString()}`, { headers: { Accept: 'application/json' } })
-    if (!response.ok) throw new Error('Geocoding is unavailable. Use current location or draw directly on the map.')
+    if (!response.ok) throw new Error(mapErrorMessage(response.status))
     const data = await response.json() as Array<{ display_name: string; lat: string; lon: string }>
     return data.map((item) => ({ label: item.display_name, point: { lat: Number(item.lat), lng: Number(item.lon) } }))
   }

@@ -983,6 +983,122 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(scrollUntilVisible(app.staticTexts["How regularly you eat"], in: app))
     }
 
+    /// A refused location used to start an empty run. The person now reads it before the start, at every text size.
+    func testOrbitSaysThatLocationIsRefusedBeforeARunCanStart() {
+        let fresh = XCUIApplication()
+        fresh.resetAuthorizationStatus(for: .location)
+        for (index, size) in ["L", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"].enumerated() {
+            let app = openFreeRun(size: size) { alert in
+                if index == 0 { alert.buttons["Don’t Allow"].tap() }
+            }
+            let notice = app.staticTexts["Location permission was denied. You can still plan manually or import GPX."]
+            XCTAssertTrue(notice.waitForExistence(timeout: 5), size)
+            let settings = app.descendants(matching: .any)["Open Settings"].firstMatch
+            XCTAssertTrue(settings.isHittable, size)
+            XCTAssertGreaterThanOrEqual(settings.frame.height, 44, size)
+            XCTAssertTrue(app.frame.contains(notice.frame), "\(size) \(notice.frame)")
+            XCTAssertTrue(app.frame.contains(settings.frame), "\(size) \(settings.frame)")
+            XCTAssertFalse(settings.frame.intersects(app.buttons["portal-logout"].frame), "\(size) \(settings.frame)")
+            XCTAssertFalse(app.buttons["Play"].exists, size)
+            capture("orbit-location-refused-\(size)")
+            app.terminate()
+        }
+    }
+
+    /// The link leads to iOS Settings, and the answer given there counts as soon as the person comes back.
+    func testOrbitSaysThatAnApproximateLocationCannotRecordARun() {
+        XCUIApplication().resetAuthorizationStatus(for: .location)
+        let app = openFreeRun(size: "L") { $0.buttons["Don’t Allow"].tap() }
+        app.descendants(matching: .any)["Open Settings"].firstMatch.tap()
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 8))
+        func choose(_ text: String) {
+            let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+            for _ in 0..<12 where !(row.waitForExistence(timeout: 1) && row.isHittable) { settings.swipeUp() }
+            XCTAssertTrue(row.isHittable, settings.debugDescription)
+            row.tap()
+        }
+        // A simulator stops at the first page of Settings, a phone goes straight to the page of the app.
+        if settings.buttons["General"].waitForExistence(timeout: 4) {
+            choose("Apps")
+            choose("FITR MAX")
+        }
+        choose("Location")
+        choose("While Using")
+        app.activate()
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 8), "with a precise location the run can start")
+        settings.activate()
+        let precise = settings.switches["Precise Location"].firstMatch
+        XCTAssertTrue(precise.waitForExistence(timeout: 6), settings.debugDescription)
+        capture("orbit-location-settings")
+        precise.switches.firstMatch.exists ? precise.switches.firstMatch.tap() : precise.tap()
+        app.activate()
+        XCTAssertTrue(app.staticTexts["Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace."].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Play"].exists)
+        capture("orbit-location-approximate")
+        XCUIApplication().resetAuthorizationStatus(for: .location)
+    }
+
+    func testThePosterIsMadeAgainWhenTheHeartRateSwitchChanges() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-orbit-track")
+        app.launch()
+        openOrbit(in: app)
+        let run = app.buttons.matching(NSPredicate(format: "label CONTAINS '5.12'")).firstMatch
+        scrollPastMap(to: run, in: app)
+        tapClearOfDock(run)
+        let poster = app.buttons["Create route poster"]
+        XCTAssertTrue(poster.waitForExistence(timeout: 4))
+        scrollPastMap(to: poster, in: app)
+        tapClearOfDock(poster)
+        let heartRate = app.switches["Include recorded heart rate"]
+        XCTAssertTrue(heartRate.waitForExistence(timeout: 4))
+        XCTAssertTrue(scrollUntilVisible(app.buttons["Prepare share"], in: app, attempts: 8))
+        func flip() { heartRate.switches.firstMatch.exists ? heartRate.switches.firstMatch.tap() : heartRate.tap() }
+        flip()
+        app.buttons["Prepare share"].tap()
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 6))
+        capture("orbit-poster-with-heart-rate")
+        flip()
+        XCTAssertTrue(app.buttons["Prepare share"].waitForExistence(timeout: 3), "the picture with the heart rate must not stay shareable")
+        XCTAssertFalse(app.buttons["Share"].exists)
+        capture("orbit-poster-without-heart-rate")
+    }
+
+    private func openOrbit(in app: XCUIApplication) {
+        let orbit = app.buttons["portal.orbit"]
+        XCTAssertTrue(scrollUntilVisible(orbit, in: app))
+        tapClearOfDock(orbit)
+        XCTAssertTrue(app.staticTexts["FITR MAX ORBIT · RUN INTELLIGENCE"].waitForExistence(timeout: 5))
+    }
+
+    /// A map keeps a drag that starts on it. Two starting heights further apart than the map is high get past it.
+    private func scrollPastMap(to element: XCUIElement, in app: XCUIApplication) {
+        func isClear() -> Bool { isReachable(element) && element.frame.maxY < app.frame.height * 0.85 }
+        for attempt in 0..<40 where !isClear() {
+            let start = attempt.isMultiple(of: 2) ? 0.72 : 0.3
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: start)).press(
+                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: start - 0.2)),
+                withVelocity: 300, thenHoldForDuration: 0.1
+            )
+        }
+        XCTAssertTrue(isClear())
+    }
+
+    /// Orbit asks for the location when it opens. `answer` gets that question while the choice is still open.
+    private func openFreeRun(size: String, answer: (XCUIElement) -> Void) -> XCUIApplication {
+        let app = configuredApp()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size]
+        app.launch()
+        openOrbit(in: app)
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 3) { answer(alert) }
+        let run = app.buttons["Free run"]
+        scrollPastMap(to: run, in: app)
+        tapClearOfDock(run)
+        return app
+    }
+
     func testSimpleModeTrainingWidgetProjectsBespokeMainPhase() {
         let app = configuredApp()
         app.launch()

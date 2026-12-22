@@ -6267,3 +6267,5 @@
 "This link is no longer valid. Request a new one." = "ลิงก์นี้ใช้ไม่ได้แล้ว โปรดขอลิงก์ใหม่";
 "This account is blocked and cannot sign in." = "บัญชีนี้ถูกระงับและเข้าสู่ระบบไม่ได้";
 "That did not work. Please try again in a moment." = "ดำเนินการไม่สำเร็จ โปรดลองอีกครั้งในอีกสักครู่";
+"Rating: %d / 5" = "คะแนน: %d / 5";
+"Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace." = "เปิด “ตำแหน่งที่ตั้งจริง” ให้ FITR MAX ในการตั้งค่า ตำแหน่งโดยประมาณบันทึกระยะทางและเพซไม่ได้";

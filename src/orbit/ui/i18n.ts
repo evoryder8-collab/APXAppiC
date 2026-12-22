@@ -514,7 +514,6 @@ const copy: OrbitCopy = {
   'PLANNED': { ro: 'PLANIFICAT', th: 'ตามแผน' },
   'ORBIT COACH': { ro: 'ANTRENOR ORBIT', th: 'โค้ช ORBIT' },
   'Manual lap marked.': { ro: 'Tură manuală marcată.', th: 'ทำเครื่องหมายรอบเองแล้ว' },
-  'Very little GPS data was recorded. Finish this run anyway?': { ro: 'Au fost înregistrate foarte puține date GPS. Închei totuși alergarea?', th: 'บันทึกข้อมูล GPS ได้น้อยมาก ต้องการจบการวิ่งอยู่หรือไม่?' },
   'Cancel this run and permanently discard its recorded track?': { ro: 'Anulezi alergarea și ștergi definitiv traseul înregistrat?', th: 'ยกเลิกการวิ่งและลบเส้นทางที่บันทึกไว้อย่างถาวรหรือไม่?' },
   'Finish at the current distance? Orbit will analyse the useful work completed.': { ro: 'Închei la distanța actuală? Orbit va analiza munca utilă realizată.', th: 'จบที่ระยะปัจจุบันหรือไม่ Orbit จะวิเคราะห์งานที่มีประโยชน์ซึ่งทำเสร็จแล้ว' },
   'Waiting for a precise GPS sample.': { ro: 'Se așteaptă un semnal GPS precis.', th: 'กำลังรอสัญญาณ GPS ที่แม่นยำ' },
@@ -823,6 +822,22 @@ const copy: OrbitCopy = {
   'Removing…': { ro: 'Se elimină…', th: 'กำลังลบ…' },
   'Campaign cancelled. Planned runs were removed.': { ro: 'Campania a fost anulată. Alergările planificate au fost eliminate.', th: 'ยกเลิกแผนแล้ว และลบการวิ่งที่วางไว้แล้ว' },
   'The campaign could not be removed. Try again.': { ro: 'Campania nu a putut fi eliminată. Încearcă din nou.', th: 'ไม่สามารถลบแผนได้ กรุณาลองอีกครั้ง' },
+  'Continue north on the planned route.': { ro: 'Continuă spre nord pe traseul planificat.', th: 'ไปทางทิศเหนือตามเส้นทางที่วางไว้' },
+  'Continue northeast on the planned route.': { ro: 'Continuă spre nord-est pe traseul planificat.', th: 'ไปทางทิศตะวันออกเฉียงเหนือตามเส้นทางที่วางไว้' },
+  'Continue east on the planned route.': { ro: 'Continuă spre est pe traseul planificat.', th: 'ไปทางทิศตะวันออกตามเส้นทางที่วางไว้' },
+  'Continue southeast on the planned route.': { ro: 'Continuă spre sud-est pe traseul planificat.', th: 'ไปทางทิศตะวันออกเฉียงใต้ตามเส้นทางที่วางไว้' },
+  'Continue south on the planned route.': { ro: 'Continuă spre sud pe traseul planificat.', th: 'ไปทางทิศใต้ตามเส้นทางที่วางไว้' },
+  'Continue southwest on the planned route.': { ro: 'Continuă spre sud-vest pe traseul planificat.', th: 'ไปทางทิศตะวันตกเฉียงใต้ตามเส้นทางที่วางไว้' },
+  'Continue west on the planned route.': { ro: 'Continuă spre vest pe traseul planificat.', th: 'ไปทางทิศตะวันตกตามเส้นทางที่วางไว้' },
+  'Continue northwest on the planned route.': { ro: 'Continuă spre nord-vest pe traseul planificat.', th: 'ไปทางทิศตะวันตกเฉียงเหนือตามเส้นทางที่วางไว้' },
+  'Orbit option': { ro: 'Opțiunea Orbit', th: 'ตัวเลือก Orbit' },
+  'Drawn route': { ro: 'Traseu desenat', th: 'เส้นทางที่วาด' },
+  'Delete this route and its private segments? This cannot be undone.': { ro: 'Ștergi acest traseu și segmentele lui private? Acțiunea nu poate fi anulată.', th: 'ลบเส้นทางนี้และช่วงส่วนตัวของเส้นทางหรือไม่ การลบนี้ย้อนกลับไม่ได้' },
+  'Orbit sync paused. Your change remains safely queued.': { ro: 'Sincronizarea Orbit este în pauză. Modificarea ta rămâne salvată și va fi trimisă mai târziu.', th: 'Orbit หยุดซิงก์ชั่วคราว การเปลี่ยนแปลงของคุณถูกเก็บไว้และจะส่งภายหลัง' },
+  'Orbit sync will retry automatically.': { ro: 'Sincronizarea Orbit va reîncerca automat.', th: 'Orbit จะลองซิงก์ใหม่โดยอัตโนมัติ' },
+  'Too many map requests. Wait a little and try again.': { ro: 'Prea multe căutări pe hartă. Așteaptă puțin și încearcă din nou.', th: 'ค้นหาแผนที่บ่อยเกินไป กรุณารอสักครู่แล้วลองอีกครั้ง' },
+  'Maps are not available right now. Try again later.': { ro: 'Hărțile nu sunt disponibile acum. Încearcă din nou mai târziu.', th: 'ตอนนี้ใช้แผนที่ไม่ได้ กรุณาลองอีกครั้งภายหลัง' },
+  'Automatic routing is unavailable. Draw a route manually, import GPX or begin a free run.': { ro: 'Rutarea automată nu este disponibilă. Desenează un traseu, importă un fișier GPX sau începe o alergare liberă.', th: 'ไม่สามารถสร้างเส้นทางอัตโนมัติได้ คุณวาดเส้นทางเอง นำเข้า GPX หรือเริ่มวิ่งอิสระได้' },
 }
 
 registerInterfaceTranslations(copy)
@@ -834,9 +849,18 @@ export function translateOrbit(source: string, language: IntroLanguage): string 
   return (copy[value] ?? foldedOrbitCopy.get(value.toLocaleLowerCase('en')))?.[language] ?? value
 }
 
+function movedSession(value: string, language: IntroLanguage): string | null {
+  const moved = language === 'en' ? null : value.match(/^(.+) moved from (\S+) to (\S+) because (.+) occupies the original date\. The original prescription remains visible\.$/)
+  if (!moved) return null
+  const title = translateInterfaceText(moved[1], language)
+  return language === 'ro'
+    ? `${title} a fost mutată din ${moved[2]} în ${moved[3]} deoarece ${moved[4]} ocupă data inițială. Planul original rămâne vizibil.`
+    : `ย้าย ${title} จาก ${moved[2]} ไป ${moved[3]} เพราะ ${moved[4]} อยู่ในวันเดิม แผนเดิมยังมองเห็นได้`
+}
+
 export function useOrbitText(): (value: string) => string {
   const { language } = useLanguage()
-  return (value: string) => translateInterfaceText(value, language)
+  return (value: string) => movedSession(value, language) ?? translateInterfaceText(value, language)
 }
 
 export const ORBIT_TRANSLATIONS = copy

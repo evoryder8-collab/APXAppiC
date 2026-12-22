@@ -53,6 +53,8 @@ export interface RunMetrics {
   splits: RunSplit[]
   rejected_samples: number
   gps_confidence: 'high' | 'moderate' | 'low'
+  /** Missing on runs saved before build 476. Their stored numbers still contain the pauses. */
+  pauses_excluded?: boolean
 }
 
 export interface RunCheckIn {

@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createSessionBoundSupabase, supabase } from '../../lib/supabase.ts'
+import { todayIso } from '../../lib/plan.ts'
 import { useStore } from '../../store/AppStore.tsx'
+import { replacePlan } from '../domain/campaign.ts'
 import { EMPTY_ORBIT_STATE, type ActiveRun, type CampaignSession, type MarathonCampaign, type MarathonInduction, type OrbitRoute, type OrbitRun, type OrbitState, type PersonalSegment, type RoutePoster, type RunningShoe } from '../domain/types.ts'
 import {
   acknowledgeOrbitOutbox,
@@ -13,6 +15,7 @@ import {
   orbitPut,
   orbitReplaceForUser,
   recordOrbitOutboxFailure,
+  replacePlanAtomically,
   saveActiveRun,
   saveEntityAtomically,
   saveRunAtomically,
@@ -40,6 +43,7 @@ interface OrbitStoreValue {
   savePoster: (poster: RoutePoster) => Promise<void>
   saveInduction: (induction: MarathonInduction) => Promise<void>
   saveCampaign: (campaign: MarathonCampaign, sessions: CampaignSession[]) => Promise<void>
+  replaceCampaign: (campaign: MarathonCampaign, sessions: CampaignSession[]) => Promise<void>
   cancelCampaign: (campaignId: string) => Promise<void>
   saveSession: (session: CampaignSession) => Promise<void>
   setActiveRun: (run: ActiveRun | null) => Promise<void>
@@ -163,7 +167,7 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
           if (retained) await markEntitySyncState(syncUserId, op.store, op.entity_id, 'failed')
           if (Date.now() - lastSyncToastAt.current > 15_000) {
             lastSyncToastAt.current = Date.now()
-            toast(`Orbit sync paused. Your change remains safely queued: ${error.message}`)
+            toast('Orbit sync paused. Your change remains safely queued.')
           }
           continue
         }
@@ -177,10 +181,10 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
           }
         }
       }
-    } catch (syncError) {
+    } catch {
       if (Date.now() - lastSyncToastAt.current > 15_000) {
         lastSyncToastAt.current = Date.now()
-        toast(`Orbit sync will retry automatically: ${syncError instanceof Error ? syncError.message : 'private storage is unavailable'}`)
+        toast('Orbit sync will retry automatically.')
       }
     } finally {
       syncingUsers.current.delete(syncUserId)
@@ -406,12 +410,54 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
     for (const session of sessions) await saveEntity('sessions', session)
   }, [saveEntity])
 
+  const replaceCampaign = useCallback(async (campaign: MarathonCampaign, sessions: CampaignSession[]) => {
+    if (!userId || [campaign, ...sessions].some((row) => row.user_id !== userId)) throw new Error('Orbit refused a cross-account write.')
+    mutationRevision.current += 1
+    const plan = replacePlan(stateRef.current.sessions, sessions)
+    const removed = new Set(plan.removed.map((session) => session.id))
+    const sync_state = supabase ? 'queued' as const : 'local' as const
+    const planned = plan.planned.map((session) => ({ ...session, sync_state }))
+    const campaigns = [campaign, ...stateRef.current.campaigns
+      .filter((item) => item.id !== campaign.id && item.status === 'active')
+      .map((item) => ({ ...item, status: 'completed' as const, updated_at: campaign.updated_at })),
+    ].map((item) => ({ ...item, sync_state }))
+    // An interrupted run keeps its track. Only the link to the session that no longer exists goes.
+    const activeRun = stateRef.current.active_run
+    if (activeRun?.campaign_session_id && removed.has(activeRun.campaign_session_id)) await setActiveRun({ ...activeRun, campaign_session_id: null })
+
+    const now = Date.now()
+    const operation = (store: EntityStore, id: string, entity: OrbitEntity | null, index: number): OrbitOutboxOp => ({
+      id: crypto.randomUUID(), user_id: userId, store, table: TABLES[store], operation: entity ? 'upsert' : 'delete', entity_id: id,
+      // The queue is sent in this order: the campaign has to be there before its sessions.
+      payload: entity ? withoutSyncState(entity) : { id, user_id: userId }, attempts: 0, created_at: new Date(now + index).toISOString(),
+    })
+    const outbox = supabase ? [
+      ...campaigns.map((item) => ['campaigns', item.id, item] as const),
+      ...planned.map((item) => ['sessions', item.id, item] as const),
+      ...[...removed].map((id) => ['sessions', id, null] as const),
+    ].map(([store, id, entity], index) => operation(store, id, entity, index)) : []
+    await replacePlanAtomically(userId, campaigns, planned, [...removed], outbox)
+
+    const written = new Set([...campaigns, ...planned].map((item) => item.id))
+    const next = {
+      ...stateRef.current,
+      campaigns: [...stateRef.current.campaigns.filter((item) => !written.has(item.id)), ...campaigns],
+      sessions: [...stateRef.current.sessions.filter((item) => !written.has(item.id) && !removed.has(item.id)), ...planned],
+    }
+    stateRef.current = next
+    setState(next)
+    if (supabase) {
+      await refreshQueueLength(userId)
+      void syncNow()
+    }
+  }, [refreshQueueLength, setActiveRun, syncNow, userId])
+
   const cancelCampaign = useCallback(async (campaignId: string) => {
     const campaignSessions = stateRef.current.sessions.filter((session) => session.campaign_id === campaignId)
     const sessionIds = new Set(campaignSessions.map((session) => session.id))
-    if (stateRef.current.active_run?.campaign_session_id && sessionIds.has(stateRef.current.active_run.campaign_session_id)) {
-      await setActiveRun(null)
-    }
+    // As in replaceCampaign: a run that is still open keeps its track and loses only the link.
+    const activeRun = stateRef.current.active_run
+    if (activeRun?.campaign_session_id && sessionIds.has(activeRun.campaign_session_id)) await setActiveRun({ ...activeRun, campaign_session_id: null })
     for (const session of campaignSessions) await removeEntity('sessions', session.id)
     await removeEntity('campaigns', campaignId)
   }, [removeEntity, setActiveRun])
@@ -422,7 +468,7 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = `apex-orbit-${new Date().toISOString().slice(0, 10)}.json`
+    anchor.download = `apex-orbit-${todayIso()}.json`
     anchor.click()
     URL.revokeObjectURL(url)
   }, [userId])
@@ -452,9 +498,9 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
     saveRoute: (route) => saveEntity('routes', route), saveRun,
     saveSegment: (segment) => saveEntity('segments', segment), saveShoe: (shoe) => saveEntity('shoes', shoe),
     savePoster: (poster) => saveEntity('posters', poster), saveInduction: (induction) => saveEntity('inductions', induction),
-    saveCampaign, cancelCampaign, saveSession: (session) => saveEntity('sessions', session), setActiveRun, removeEntity, syncNow,
+    saveCampaign, replaceCampaign, cancelCampaign, saveSession: (session) => saveEntity('sessions', session), setActiveRun, removeEntity, syncNow,
     exportPrivateData, deleteAllPrivateData,
-  }), [cancelCampaign, deleteAllPrivateData, exportPrivateData, queueLength, ready, removeEntity, saveCampaign, saveEntity, saveRun, setActiveRun, state, syncNow])
+  }), [cancelCampaign, deleteAllPrivateData, exportPrivateData, queueLength, ready, removeEntity, replaceCampaign, saveCampaign, saveEntity, saveRun, setActiveRun, state, syncNow])
 
   return <OrbitContext.Provider value={value}>{children}</OrbitContext.Provider>
 }

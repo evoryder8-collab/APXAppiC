@@ -47,6 +47,7 @@ struct OrbitRunMetrics: Hashable, Sendable {
             "splits": .array(splits.map(\.json)),
             "rejected_samples": .number(Double(rejectedSampleCount)),
             "gps_confidence": .string(gpsConfidence),
+            "pauses_excluded": .bool(true),
             "source": .string("ios_native")
         ]
     }
@@ -65,22 +66,23 @@ enum OrbitRunMetricsEngine {
         samples rawSamples: [OrbitLocationSample],
         elapsedSeconds fallbackElapsed: Double,
         movingSeconds fallbackMoving: Double,
+        pauses: [OrbitPauseInterval] = [],
         weightKG: Double?
     ) -> OrbitRunMetrics {
-        let filtered = filter(rawSamples)
+        let filtered = filter(rawSamples, pauses)
         let samples = filtered.accepted
-        let distance = polylineDistance(samples)
+        let distance = polylineDistance(samples, pauses)
         let recordedElapsed: Double
-        if let first = samples.first, let last = samples.last {
-            recordedElapsed = max(0, last.timestamp.timeIntervalSince(first.timestamp))
+        if let first = samples.first?.timestamp, let last = samples.last?.timestamp {
+            recordedElapsed = max(0, last.timeIntervalSince(first) - pauses.seconds(from: first, through: last))
         } else {
             recordedElapsed = max(0, fallbackElapsed)
         }
-        let measuredMoving = movingTime(samples)
+        let measuredMoving = movingTime(samples, pauses)
         let moving = measuredMoving > 0 ? measuredMoving : max(0, fallbackMoving)
         let denominator = moving > 0 ? moving : recordedElapsed
         let averagePace = distance >= 100 && denominator > 0 ? denominator / (distance / 1_000) : nil
-        let splits = kilometreSplits(samples)
+        let splits = kilometreSplits(samples, pauses)
         let fullSplitPaces = splits.filter { $0.distanceM >= 900 }.map(\.paceSecondsPerKM)
         let bestPace = fullSplitPaces.min() ?? averagePace
         let averageAccuracy = mean(samples.map(\.horizontalAccuracy))
@@ -101,7 +103,7 @@ enum OrbitRunMetricsEngine {
             movingSeconds: moving.rounded(),
             averagePaceSecondsPerKM: averagePace?.rounded(),
             bestPaceSecondsPerKM: bestPace?.rounded(),
-            elevationGainM: elevationGain(samples)?.rounded(),
+            elevationGainM: elevationGain(samples, pauses)?.rounded(),
             caloriesKcal: weightKG.map { ($0 * distance / 1_000).rounded() },
             splits: splits,
             gpsConfidence: confidence
@@ -123,7 +125,10 @@ enum OrbitRunMetricsEngine {
         return minimum.isFinite ? minimum : nil
     }
 
-    private static func filter(_ rawSamples: [OrbitLocationSample]) -> (accepted: [OrbitLocationSample], rejected: [OrbitLocationSample]) {
+    private static func filter(
+        _ rawSamples: [OrbitLocationSample],
+        _ pauses: [OrbitPauseInterval]
+    ) -> (accepted: [OrbitLocationSample], rejected: [OrbitLocationSample]) {
         var accepted: [OrbitLocationSample] = []
         var rejected: [OrbitLocationSample] = []
         for sample in rawSamples.sorted(by: { $0.timestamp < $1.timestamp }) {
@@ -144,6 +149,10 @@ enum OrbitRunMetricsEngine {
                 rejected.append(sample)
                 continue
             }
+            guard pauses.separate(previous.timestamp, sample.timestamp) == false else {
+                accepted.append(sample)
+                continue
+            }
             let distance = geographicDistance(previous.coordinate, sample.coordinate)
             let speed = distance / elapsed
             let impossibleJump = distance > jumpDistanceM && elapsed < jumpWindowSeconds
@@ -156,22 +165,26 @@ enum OrbitRunMetricsEngine {
         return (accepted, rejected)
     }
 
-    private static func polylineDistance(_ samples: [OrbitLocationSample]) -> Double {
+    private static func polylineDistance(_ samples: [OrbitLocationSample], _ pauses: [OrbitPauseInterval]) -> Double {
         zip(samples, samples.dropFirst()).reduce(0) { result, pair in
-            result + geographicDistance(pair.0.coordinate, pair.1.coordinate)
+            pauses.separate(pair.0.timestamp, pair.1.timestamp)
+                ? result
+                : result + geographicDistance(pair.0.coordinate, pair.1.coordinate)
         }
     }
 
-    private static func movingTime(_ samples: [OrbitLocationSample]) -> Double {
+    private static func movingTime(_ samples: [OrbitLocationSample], _ pauses: [OrbitPauseInterval]) -> Double {
         zip(samples, samples.dropFirst()).reduce(0) { result, pair in
             let elapsed = pair.1.timestamp.timeIntervalSince(pair.0.timestamp)
-            guard elapsed > 0, elapsed <= maximumMovingGapSeconds else { return result }
+            guard elapsed > 0, elapsed <= maximumMovingGapSeconds,
+                  pauses.separate(pair.0.timestamp, pair.1.timestamp) == false
+            else { return result }
             let speed = geographicDistance(pair.0.coordinate, pair.1.coordinate) / elapsed
             return speed >= movingSpeedMPS && speed <= impossibleSpeedMPS ? result + elapsed : result
         }
     }
 
-    private static func kilometreSplits(_ samples: [OrbitLocationSample]) -> [OrbitSplit] {
+    private static func kilometreSplits(_ samples: [OrbitLocationSample], _ pauses: [OrbitPauseInterval]) -> [OrbitSplit] {
         guard samples.count >= 2, let first = samples.first else { return [] }
         var result: [OrbitSplit] = []
         var cumulativeM = 0.0
@@ -182,6 +195,13 @@ enum OrbitRunMetricsEngine {
         for index in 1..<samples.count {
             let previous = samples[index - 1]
             let current = samples[index]
+            if pauses.separate(previous.timestamp, current.timestamp) {
+                splitStartTime += current.timestamp.timeIntervalSince(previous.timestamp)
+                splitStartElevation = splitStartElevation.flatMap {
+                    previous.altitude.isFinite && current.altitude.isFinite ? $0 + current.altitude - previous.altitude : nil
+                }
+                continue
+            }
             let segmentM = geographicDistance(previous.coordinate, current.coordinate)
             guard segmentM > 0 else { continue }
 
@@ -232,28 +252,39 @@ enum OrbitRunMetricsEngine {
         return result
     }
 
-    private static func elevationGain(_ samples: [OrbitLocationSample]) -> Double? {
-        let elevations: [Double?] = samples.enumerated().map { index, sample in
+    private static func elevationGain(_ samples: [OrbitLocationSample], _ pauses: [OrbitPauseInterval]) -> Double? {
+        var legs: [[OrbitLocationSample]] = []
+        for sample in samples {
+            if let previous = legs.last?.last, pauses.separate(previous.timestamp, sample.timestamp) == false {
+                legs[legs.count - 1].append(sample)
+            } else {
+                legs.append([sample])
+            }
+        }
+        let elevations = legs.map(smoothedElevations)
+        guard elevations.joined().count >= 3 else { return nil }
+        var anchor: Double?
+        var latest = 0.0
+        var gain = 0.0
+        for leg in elevations {
+            for (index, elevation) in leg.enumerated() {
+                let previous = anchor.map { index == 0 ? $0 + elevation - latest : $0 } ?? elevation
+                latest = elevation
+                let delta = elevation - previous
+                if delta >= 2.5 { gain += delta }
+                anchor = abs(delta) >= 2.5 ? elevation : previous
+            }
+        }
+        return gain
+    }
+
+    private static func smoothedElevations(_ samples: [OrbitLocationSample]) -> [Double] {
+        samples.enumerated().compactMap { index, sample in
             guard sample.altitude.isFinite else { return nil }
             let lower = max(0, index - 2)
             let upper = min(samples.count, index + 3)
-            let values = samples[lower..<upper].map(\.altitude).filter(\.isFinite)
-            return mean(values)
+            return mean(samples[lower..<upper].map(\.altitude).filter(\.isFinite))
         }
-        guard elevations.compactMap({ $0 }).count >= 3 else { return nil }
-        var anchor: Double?
-        var gain = 0.0
-        for elevation in elevations.compactMap({ $0 }) {
-            guard let previous = anchor else {
-                anchor = elevation
-                continue
-            }
-            let delta = elevation - previous
-            guard abs(delta) >= 2.5 else { continue }
-            if delta > 0 { gain += delta }
-            anchor = elevation
-        }
-        return gain
     }
 
     private static func elevationDelta(from: Double?, to: Double?) -> Double? {
