@@ -1310,7 +1310,7 @@ struct AvatarStartingPointsEditor: View {
     @FocusState private var editing: String?
     private var points: [String: Int] {
         entries.compactMapValues { text in
-            guard let value = Int(text), (0...100).contains(value) else { return nil }
+            guard let value = Int(typed: text), (0...100).contains(value) else { return nil }
             return value
         }
     }

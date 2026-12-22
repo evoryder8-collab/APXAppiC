@@ -682,7 +682,7 @@ private struct WorkoutTimingEditor: View {
             return String(max(1, Int((finish.timeIntervalSince(start) / 60).rounded())))
         }, set: { next in
             errorKey = nil
-            if let begun = WorkoutReceipt.start(finishing: finish, afterMinutes: Int(next.filter(\.isNumber)) ?? 0) {
+            if let begun = WorkoutReceipt.start(finishing: finish, afterMinutes: Int(typed: next.filter(\.isNumber)) ?? 0) {
                 includeStart = true
                 start = begun
                 workoutDay = begun

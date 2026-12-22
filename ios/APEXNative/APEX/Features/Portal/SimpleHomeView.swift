@@ -1731,7 +1731,7 @@ private struct HydrationManagementSheet: View {
                         TextField(
                             "Exact litres",
                             value: $draft.targetLiters,
-                            format: .number.precision(.fractionLength(0...2))
+                            format: TypedNumberStyle(fraction: 0...2)
                         )
                         .keyboardType(.decimalPad)
                         Stepper(value: $draft.targetLiters, in: 1...6, step: 0.1) {
@@ -2737,7 +2737,7 @@ private struct WearableActivityEditor: View {
             Text(language.text("Wearable activity")).font(APEXFont.display(25))
             HStack { field("Steps", text: $steps); field("Active kcal", text: $calories); field("Exercise min", text: $minutes) }
             Button(language.text("Save and use suggested mode")) {
-                let record = WearableActivityRecord(date: date.apexDateKey, steps: Int(steps) ?? 0, activeCalories: Int(calories) ?? 0, exerciseMinutes: Int(minutes) ?? 0, source: "manual", updatedAt: Date().ISO8601Format())
+                let record = WearableActivityRecord(date: date.apexDateKey, steps: Int(typed: steps) ?? 0, activeCalories: Int(typed: calories) ?? 0, exerciseMinutes: Int(typed: minutes) ?? 0, source: "manual", updatedAt: Date().ISO8601Format())
                 guard let operation = session.accountOperationLease() else { return }
                 Task { [record] in
                     await session.saveWearableActivity(record, operation: operation)

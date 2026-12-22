@@ -377,6 +377,7 @@ final class ProfileIntegrityTests: XCTestCase {
 
     func testASetupBegunWithATypedBirthdateKeepsIt() {
         XCTAssertEqual(InductionView.birthdate(day: "18", month: "3", year: "1994"), "1994-03-18")
+        XCTAssertEqual(InductionView.birthdate(day: "١٨", month: "٣", year: "١٩٩٤"), "1994-03-18")
         for typed in [("", "", ""), ("31", "2", "1994"), ("eighteen", "3", "1994")] {
             XCTAssertEqual(InductionView.birthdate(day: typed.0, month: typed.1, year: typed.2), "", "\(typed)")
         }

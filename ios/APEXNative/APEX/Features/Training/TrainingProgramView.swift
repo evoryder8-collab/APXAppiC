@@ -1040,21 +1040,14 @@ enum TrackedWorkout {
     }
 
     static func optionalWholeNumber(from text: String, maximum: Int) -> Int? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
-              let value = Int(trimmed),
-              (-maximum...maximum).contains(value) else {
+        guard let value = Int(typed: text), (-maximum...maximum).contains(value) else {
             return nil
         }
         return value
     }
 
     static func optionalDecimal(from text: String, maximum: Double) -> Double? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
-              let value = Double(trimmed.replacingOccurrences(of: ",", with: ".")),
-              value.isFinite,
-              (0...maximum).contains(value) else {
+        guard let value = Double(typed: text), (0...maximum).contains(value) else {
             return nil
         }
         return value

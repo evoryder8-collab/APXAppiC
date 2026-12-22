@@ -586,6 +586,8 @@ final class ExerciseLoggingTests: XCTestCase {
     func testNumericFactDraftSeparatesCommittedValuesFromIncompleteTyping() {
         XCTAssertEqual(NumericFactDraft.resolve("12", integer: true, allowsNegative: false), .value(12))
         XCTAssertEqual(NumericFactDraft.resolve("12,5", integer: false, allowsNegative: false), .value(12.5))
+        XCTAssertEqual(NumericFactDraft.resolve("٤٢٫٥", integer: false, allowsNegative: false), .value(42.5))
+        XCTAssertEqual(NumericFactDraft.resolve("-۱۲", integer: true, allowsNegative: true), .value(-12))
         XCTAssertEqual(NumericFactDraft.resolve("", integer: false, allowsNegative: false), .clear)
         XCTAssertEqual(NumericFactDraft.resolve("-", integer: false, allowsNegative: true), .incomplete)
         XCTAssertEqual(NumericFactDraft.resolve("-5", integer: false, allowsNegative: false), .incomplete)

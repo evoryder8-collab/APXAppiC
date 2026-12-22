@@ -234,7 +234,7 @@ private struct ActivityEntryForm: View {
                     .font(APEXFont.mono(10))
                     .tracking(1.2)
                 HStack {
-                    TextField(language.text("Distance"), value: $distanceKM, format: .number.precision(.fractionLength(1)))
+                    TextField(language.text("Distance"), value: $distanceKM, format: TypedNumberStyle(fraction: 1...1))
                         .keyboardType(.decimalPad)
                         .textFieldStyle(.roundedBorder)
                     Text("km").font(APEXFont.mono(12))

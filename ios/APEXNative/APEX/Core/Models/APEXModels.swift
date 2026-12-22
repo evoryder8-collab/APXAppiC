@@ -320,12 +320,46 @@ enum PersonName {
 extension Double {
     /// A number as a person types it: with a comma or a point, in the digits of any keyboard.
     init?(typed text: String) {
-        let plain = text.trimmingCharacters(in: .whitespacesAndNewlines).map { character in
-            if let digit = character.wholeNumberValue, (0...9).contains(digit) { return String(digit) }
-            return ",٫".contains(character) ? "." : String(character)
-        }.joined()
+        let plain = text.plainDigits.map { ",٫".contains($0) ? "." : String($0) }.joined()
         guard let value = Double(plain), value.isFinite else { return nil }
         self = value
+    }
+}
+
+extension Int {
+    /// A whole number as a person types it, in the digits of any keyboard.
+    init?(typed text: String) { self.init(text.plainDigits) }
+}
+
+private extension String {
+    /// The typed text with 0 to 9 for the digits of any keyboard.
+    var plainDigits: String {
+        trimmingCharacters(in: .whitespacesAndNewlines).map { character in
+            character.wholeNumberValue.flatMap { (0...9).contains($0) ? String($0) : nil } ?? String(character)
+        }.joined()
+    }
+}
+
+/// For a number field. The system's own style drops the fraction when the decimal sign of the phone's keyboard is not
+/// the one of the app's language: "4,5" was 4 in English, "4.5" was 4 in German. It groups nothing, so that what it
+/// shows reads back as the same number.
+struct TypedNumberStyle: ParseableFormatStyle {
+    var fraction: ClosedRange<Int>
+    var locale = Locale.autoupdatingCurrent
+
+    func format(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(fraction)).grouping(.never).locale(locale))
+    }
+
+    func locale(_ locale: Locale) -> Self { Self(fraction: fraction, locale: locale) }
+
+    var parseStrategy: Strategy { Strategy() }
+
+    struct Strategy: ParseStrategy {
+        func parse(_ text: String) throws -> Double {
+            guard let number = Double(typed: text) else { throw CocoaError(.formatting) }
+            return number
+        }
     }
 }
 

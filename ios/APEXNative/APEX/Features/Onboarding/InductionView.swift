@@ -83,7 +83,7 @@ struct InductionView: View {
 
     /// A setup begun on an earlier build kept the day, month and year as they were typed.
     static func birthdate(day: String, month: String, year: String) -> String {
-        guard let day = Int(day), let month = Int(month), let year = Int(year) else { return "" }
+        guard let day = Int(typed: day), let month = Int(typed: month), let year = Int(typed: year) else { return "" }
         let value = String(format: "%04d-%02d-%02d", year, month, day)
         return FBDate.validDate(value) == nil ? "" : value
     }

@@ -76,14 +76,18 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(clear.isEnabled)
         rir.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2))
-        rir.typeText("3")
+        // The digits of an Arabic keyboard.
+        rir.typeText("٣")
         XCTAssertEqual(rir.value as? String, "3")
+        load.tap()
+        load.typeText("٤٢٫٥")
 
         let zero = app.buttons["exercise-fact-rir-option-0"]
         XCTAssertTrue(scrollUntilVisible(zero, in: app, attempts: 5))
         zero.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 2))
         XCTAssertEqual(rir.value as? String, "0")
+        XCTAssertEqual(load.value as? String, "42.5")
         capture("quick-log-rir-zero")
         clear.tap()
         XCTAssertFalse(clear.isEnabled)
@@ -177,8 +181,9 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["induction-next"].tap()
         XCTAssertTrue(health.waitForExistence(timeout: 5))
         health.coordinate(withNormalizedOffset: CGVector(dx: 0.83, dy: 0.5)).doubleTap()
-        health.typeText("100")
-        XCTAssertEqual(health.value as? String, "100")
+        // The digits of a Persian keyboard count too.
+        health.typeText("۱۰۰")
+        XCTAssertEqual(health.value as? String, "۱۰۰")
         app.buttons["Done"].tap()
         let savePoints = app.buttons["avatar.starting-points.save"]
         XCTAssertFalse(savePoints.isEnabled)
@@ -1005,7 +1010,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(save.isEnabled)
 
         app.textFields["calibration.result.dexa-body-fat"].tap()
-        app.textFields["calibration.result.dexa-body-fat"].typeText("18.4")
+        app.textFields["calibration.result.dexa-body-fat"].typeText("١٨٫٤")
         app.textFields["calibration.result.dexa-resting-energy"].tap()
         app.textFields["calibration.result.dexa-resting-energy"].typeText("1683")
         let keyboardDone = app.buttons["Done"].firstMatch
@@ -2120,6 +2125,9 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertEqual(quantity.value as? String, "0.25")
         XCTAssertEqual(app.buttons["food-amount-confirm"].label, "Add food · 12 kcal")
         capture("quarter-serving")
+        retype(quantity, "٠٫٥")
+        XCTAssertEqual(app.buttons["food-amount-confirm"].label, "Add food · 24 kcal")
+        app.buttons["food-amount-keyboard-done"].tap()
         app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last(where: \.isHittable)?.tap()
         XCTAssertTrue(quantity.waitForNonExistence(timeout: 3))
 
@@ -2134,6 +2142,37 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Nutrition is incomplete. Review it manually before logging."].exists)
         XCTAssertFalse(app.buttons["food-amount-confirm"].isEnabled)
         capture("food-without-calories")
+    }
+
+    /// The keyboard follows the phone and the field follows the app: the half was lost when their decimal signs differ.
+    func testAMealAmountKeepsItsHalfInAnyDigitsAndWithAnyDecimalSign() {
+        let app = configuredApp()
+        app.launch()
+        XCTAssertTrue(app.buttons["portal.nutrition"].waitForExistence(timeout: 4))
+        app.buttons["portal.nutrition"].tap()
+        let breakfast = app.staticTexts["meal-dayline-title-breakfast"]
+        XCTAssertTrue(scrollUntilVisible(breakfast, in: app))
+        tapClearOfDock(breakfast)
+        XCTAssertTrue(app.staticTexts["Build this meal"].waitForExistence(timeout: 3))
+
+        let amounts = app.textFields.matching(NSPredicate(format: "label == 'Amount' OR placeholderValue == 'Amount'"))
+        XCTAssertTrue(scrollUntilVisible(amounts.element(boundBy: 1), in: app))
+        let oats = amounts.element(boundBy: 0), milk = amounts.element(boundBy: 1)
+        XCTAssertEqual(oats.value as? String, "60")
+        for (typed, shown) in [("٤٢٫٥", "42.5"), ("7,5", "7.5")] {
+            scrollAboveKeyboard(oats, in: app)
+            retype(oats, typed)
+            scrollAboveKeyboard(milk, in: app)
+            milk.tap()
+            XCTAssertEqual(oats.value as? String, shown, typed)
+        }
+        capture("meal-amount-keeps-its-half")
+    }
+
+    /// Replaces a short number: the caret goes behind it first.
+    private func retype(_ field: XCUIElement, _ text: String) {
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + text)
     }
 
     func testFoodAmountDecimalPadHasDoneAndCanAddFood() {
