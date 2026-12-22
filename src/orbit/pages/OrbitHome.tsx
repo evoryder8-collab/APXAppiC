@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { addDays, differenceInCalendarDays, format, parseISO, subDays } from 'date-fns'
 import { motion } from 'framer-motion'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
+import { readableError } from '../../lib/i18n.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { todayIso } from '../../lib/plan.ts'
 import { useStore } from '../../store/AppStore.tsx'
@@ -172,7 +173,10 @@ export function OrbitHome() {
           </div>
           <div className="mt-3 rounded-2xl bg-slate-50/70 p-3"><p className="text-xs font-bold text-ink">{t('Private by design')}</p><p className="mt-1 text-[11px] leading-relaxed text-ink-soft">{t('Routes, tracks, readiness answers and campaign notes remain user-scoped. There is no public feed, leaderboard or follower graph.')}</p><div className="mt-3 flex flex-wrap gap-2"><GhostButton onClick={exportPrivateData}>{t('Export Orbit data')}</GhostButton><GhostButton onClick={() => {
             if (!window.confirm(t('Permanently delete all Orbit routes, runs, campaign answers and shoe records for this profile?'))) return
-            void deleteAllPrivateData().then(() => toast(t('Orbit data deleted'), 'ok'))
+            void deleteAllPrivateData().then(
+              () => toast(t('Orbit data deleted'), 'ok'),
+              (error: unknown) => toast(t(readableError(error, 'Orbit data could not be deleted. Try again.')), 'error'),
+            )
           }}>{t('Delete Orbit data')}</GhostButton></div></div>
         </details>
       </div>

@@ -12,7 +12,23 @@ import {
   type CoachRosterEntry,
 } from './coachPlatform'
 
-export class CoachAPIError extends Error {}
+/** What the server refuses, in words a coach or client can act on. Everything else gets the page's own sentence. */
+const SERVER_SENTENCES: Record<string, string> = {
+  'sign in with the invited email address': 'Sign in with the email address that was invited.',
+  'invitation has expired': 'This invitation has expired. Ask your coach for a new one.',
+  'invitation is invalid': 'This invitation is no longer valid. Ask your coach for a new one.',
+  'invitation is unavailable': 'This invitation is no longer valid. Ask your coach for a new one.',
+  'coach cannot accept own invitation': 'You cannot accept your own invitation.',
+  'client already has a live coach relationship': 'You already have a coach. End that connection first.',
+  'no sponsored seat available': 'All your client places are taken.',
+  'coach has no sponsored seat available': 'Your coach has no free place right now.',
+  'valid invitee email required': 'Enter a valid email address.',
+  'plan changed on another device': 'This plan changed on another device. Open it again before saving.',
+}
+
+export class CoachAPIError extends Error {
+  constructor(message: string) { super(SERVER_SENTENCES[message] ?? message) }
+}
 
 async function sessionClient(): Promise<SupabaseClient> {
   if (!supabase) throw new CoachAPIError('Coach tools need an online signed-in account.')

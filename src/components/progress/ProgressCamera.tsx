@@ -11,7 +11,7 @@ import {
   type ProgressFramingMode,
   type ProgressPose,
 } from '../../lib/progressPhoto'
-import { useLanguage } from '../../lib/i18n'
+import { readableError, useLanguage } from '../../lib/i18n'
 import type { JourneyFigure } from '../../lib/progressComparison'
 import { JourneyStrip } from './PhotoComparison'
 
@@ -285,7 +285,7 @@ export function ProgressCamera({
       processedCaptureRef.current = null
       setCaptured(null)
       setPreview(null)
-      setError(progressPhotoSaveError(cause).message)
+      setError(readableError(progressPhotoSaveError(cause), 'This photo could not be decoded. Try a JPEG, PNG, or WebP image.'))
     } finally {
       if (requestId === libraryRequestRef.current) setImporting(false)
       if (libraryInputRef.current) libraryInputRef.current.value = ''
@@ -315,7 +315,7 @@ export function ProgressCamera({
     try {
       await onSave(captured, pose, framingMode, processedCaptureRef.current ?? undefined)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The photo could not be saved. It remains on this review screen so you can retry.')
+      setError(readableError(cause, 'The photo could not be saved. It remains on this review screen so you can retry.'))
     } finally {
       setSaving(false)
     }

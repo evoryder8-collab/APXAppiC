@@ -15,11 +15,13 @@ import type { WorkoutLog } from '../src/lib/types.ts'
 
 let vite: ViteDevServer
 let translate: (source: string, language: 'en' | 'ro' | 'th') => string
+let readable: (error: unknown, fallback: string) => string
 
 before(async () => {
   vite = await createServer({ configFile: false, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true }, root: fileURLToPath(new URL('..', import.meta.url)) })
-  translate = (await vite.ssrLoadModule('/src/lib/i18n.tsx')).translateInterfaceText
+  ;({ translateInterfaceText: translate, readableError: readable } = await vite.ssrLoadModule('/src/lib/i18n.tsx') as never)
+  await vite.ssrLoadModule('/src/orbit/ui/i18n.ts')
 })
 
 after(() => vite.close())
@@ -66,6 +68,19 @@ test('Thai dates count the same year as every other screen', () => {
   assert.equal(dayLabel('2026-12-21', 'ro'), '21 dec. 2026')
   assert.equal(dayLabel('not a day', 'th'), 'not a day')
   assert.match(datedChartAxis(['2025-01-01', '2026-12-21'], 'th').ticks.at(-1)!.label, /26$/)
+})
+
+test('a failure is told in our own words, never in technical text', () => {
+  const said = 'Could not save this plan.'
+  for (const cause of [new TypeError("Cannot read properties of null (reading 'requested_scopes')"), { message: 'permission denied for table coach_plans' },
+    new Error('new row violates row-level security policy'), new Error(''), null, 'boom']) assert.equal(readable(cause, said), said)
+  for (const words of ['Failed to fetch', 'TypeError: Load failed', 'NetworkError when attempting to fetch resource.', 'Failed to send a request to the Edge Function']) {
+    assert.match(readable({ message: words }, said), /^The connection is unavailable/, words)
+    assert.match(localizedLoginError(words, 'ro'), /^Conexiunea nu este disponibilă/, words)
+  }
+  assert.equal(readable(new Error('This meal changed. Reopen it before removing it.'), said), 'This meal changed. Reopen it before removing it.')
+  assert.equal(readable(new Error('Location timed out. Move to an open area and try again.'), said), 'Location timed out. Move to an open area and try again.')
+  for (const language of ['ro', 'th'] as const) assert.notEqual(translate(readable({ message: 'Failed to fetch' }, said), language), readable({ message: 'Failed to fetch' }, said))
 })
 
 test('language selector always exposes English, Thai, and Romanian', () => {

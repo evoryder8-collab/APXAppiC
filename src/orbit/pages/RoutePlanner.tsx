@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/Icons.tsx'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
+import { readableError } from '../../lib/i18n.tsx'
 import { todayIso } from '../../lib/plan.ts'
 import { ACCENTS } from '../../lib/theme.ts'
 import { useStore } from '../../store/AppStore.tsx'
@@ -129,7 +130,7 @@ export function RoutePlanner() {
       setSearchOpen(false)
       setMessage('Starting point set from your current location.')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Location is unavailable.')
+      setMessage(readableError(error, 'Location is unavailable.'))
     } finally { setBusy(false) }
   }
 
@@ -141,7 +142,7 @@ export function RoutePlanner() {
       setSearchResults(results)
       if (results.length === 0) setMessage('No matching location was found.')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Search is unavailable.')
+      setMessage(readableError(error, 'Search is unavailable.'))
     } finally { setBusy(false) }
   }
 
@@ -182,7 +183,7 @@ export function RoutePlanner() {
       setManual(false)
       setMessage('')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('Automatic routing unavailable'))
+      setMessage(readableError(error, 'Automatic routing unavailable'))
     } finally { setBusy(false) }
   }
 
@@ -221,7 +222,7 @@ export function RoutePlanner() {
       setAttempted(true)
       setMessage('GPX imported locally. Review it before saving or starting.')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'GPX import failed.')
+      setMessage(readableError(error, 'GPX import failed.'))
     }
   }
 

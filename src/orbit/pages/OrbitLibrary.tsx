@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
+import { readableError } from '../../lib/i18n.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { todayIso } from '../../lib/plan.ts'
 import { useStore } from '../../store/AppStore.tsx'
@@ -142,7 +143,7 @@ export function OrbitLibrary() {
       }
       await orbit.saveRoute(route)
       toast(t('GPX route imported privately.'), 'ok')
-    } catch (error) { toast(t(error instanceof Error ? error.message : 'GPX import failed.')) }
+    } catch (error) { toast(t(readableError(error, 'GPX import failed.'))) }
   }
 
   const editRoute = async (route: OrbitRoute, action: 'rename' | 'note' | 'prefer' | 'avoid' | 'reverse' | 'duplicate' | 'favourite' | 'rate' | 'tag'): Promise<void> => {

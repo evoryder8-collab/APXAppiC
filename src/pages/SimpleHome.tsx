@@ -35,7 +35,7 @@ import { DialogPanel, GlassCard, GradientButton } from '../components/ui'
 import { AvatarIcon, DropletIcon, DumbbellIcon, OrbitIcon } from '../components/Icons'
 import { PortalLanguageMenu } from '../components/PortalLanguageMenu'
 import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, isDaySwipeInteractiveTarget, parseWaterAmountToLitres, rankSimpleMacroContributors, selectNextSimpleAction, simpleActivityProgress, simpleDailyProgress, simpleDaySwipeOffset, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, weightUnitFromSettings, type SimpleMacroKey } from '../lib/simpleMode'
-import { translateInterfaceText, useLanguage } from '../lib/i18n'
+import { readableError, translateInterfaceText, useLanguage } from '../lib/i18n'
 import { useOrbitStore } from '../orbit/store/OrbitStore'
 import { missionLabel } from '../orbit/domain/analysis'
 import { NutritionGlance } from '../components/food/NutritionGlance'
@@ -762,7 +762,7 @@ export function SimpleHome() {
     try {
       await commitOwnerBoundMutation(profile.user_id, current => editWebDrinks(current, profile.user_id, selectedDate, { addML: litres * 1_000 }))
     } catch (error) {
-      toast(t(error instanceof Error ? error.message : 'Could not save water.'), 'error')
+      toast(t(readableError(error, 'Could not save water.')), 'error')
       return
     }
     setQuickPanel(null)
@@ -861,7 +861,7 @@ export function SimpleHome() {
       setSelectingCopyMeals(false)
       setSelectedCopyMealIds(new Set())
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('Could not paste this day.'), 'error')
+      toast(readableError(error, 'Could not paste this day.'), 'error')
     } finally {
       setCalendarBusy(false)
     }
@@ -877,7 +877,7 @@ export function SimpleHome() {
       setCalendarContextDate(null)
       if (copiedDay === date) setCopiedDay(null)
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('Could not clear this day.'), 'error')
+      toast(readableError(error, 'Could not clear this day.'), 'error')
     } finally {
       setCalendarBusy(false)
     }

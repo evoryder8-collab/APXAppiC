@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from 'react'
 import {
   getIntroLanguage,
+  isConnectionError,
   isSelectableIntroLanguage,
   LANGUAGE_CHANGE_EVENT,
   setIntroLanguage,
@@ -461,6 +462,13 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
 
 function exactTranslation(value: string, language: Exclude<IntroLanguage, 'en'>): string | undefined {
   return (exactTranslations[value] ?? foldedTranslations.get(value.toLocaleLowerCase('en')))?.[language]
+}
+
+/** What a person may read after a failure: a sentence from our own tables, never the technical text behind it. */
+export function readableError(error: unknown, fallback: string): string {
+  const message = displayBrand(String((error as { message?: unknown } | null)?.message ?? ''))
+  if (exactTranslation(message, 'ro')) return message
+  return isConnectionError(message) ? 'The connection is unavailable. Check your internet and try again.' : fallback
 }
 
 export function translateInterfaceText(source: string, language: IntroLanguage): string {

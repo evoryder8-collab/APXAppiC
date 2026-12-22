@@ -4,7 +4,7 @@ import { CoachScopePicker } from '../components/coach/CoachScopePicker'
 import { coachAPI } from '../lib/coachApi'
 import { coachText } from '../lib/coachCopy'
 import type { CoachConsentScope, CoachInvitationPreview } from '../lib/coachPlatform'
-import { useLanguage } from '../lib/i18n'
+import { readableError, useLanguage } from '../lib/i18n'
 import { useStore } from '../store/AppStore'
 
 export function CoachInvitation() {
@@ -26,7 +26,7 @@ export function CoachInvitation() {
       setPreview(result)
       setScopes(result.requested_scopes.filter((scope) => scope !== 'visual_progress'))
     }).catch((error) => {
-      if (current) toast(error instanceof Error ? error.message : 'Invitation unavailable.', 'error')
+      if (current) toast(readableError(error, 'Invitation unavailable.'), 'error')
     }).finally(() => { if (current) setLoading(false) })
     return () => { current = false }
   }, [toast, token])
@@ -40,7 +40,7 @@ export function CoachInvitation() {
       toast(t('Invitation accepted'), 'ok')
       navigate('/coach-plan', { replace: true })
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'Could not accept this invitation.', 'error')
+      toast(readableError(error, 'Could not accept this invitation.'), 'error')
     } finally {
       setAccepting(false)
     }

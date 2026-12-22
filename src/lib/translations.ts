@@ -3425,6 +3425,17 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['Elevation not recorded', 'Altitudine neînregistrată', 'ไม่ได้บันทึกความสูง'],
   ['Start and finish trimmed', 'Startul și finalul sunt ascunse', 'ตัดจุดเริ่มและจุดจบออก'],
   ['Private by default', 'Privat din start', 'เป็นส่วนตัวตั้งแต่แรก'],
+  ['Sign in with the email address that was invited.', 'Conectează-te cu adresa de e-mail care a primit invitația.', 'เข้าสู่ระบบด้วยอีเมลที่ได้รับเชิญ'],
+  ['This invitation has expired. Ask your coach for a new one.', 'Invitația a expirat. Cere-i antrenorului una nouă.', 'คำเชิญนี้หมดอายุแล้ว ขอคำเชิญใหม่จากโค้ชของคุณ'],
+  ['This invitation is no longer valid. Ask your coach for a new one.', 'Invitația nu mai este valabilă. Cere-i antrenorului una nouă.', 'คำเชิญนี้ใช้ไม่ได้แล้ว ขอคำเชิญใหม่จากโค้ชของคุณ'],
+  ['You cannot accept your own invitation.', 'Nu poți accepta propria invitație.', 'คุณตอบรับคำเชิญของตัวเองไม่ได้'],
+  ['You already have a coach. End that connection first.', 'Ai deja un antrenor. Încheie mai întâi acea legătură.', 'คุณมีโค้ชอยู่แล้ว ยกเลิกการเชื่อมต่อนั้นก่อน'],
+  ['All your client places are taken.', 'Toate locurile tale pentru clienți sunt ocupate.', 'ที่ว่างสำหรับลูกค้าของคุณเต็มแล้ว'],
+  ['Your coach has no free place right now.', 'Antrenorul tău nu are niciun loc liber acum.', 'ตอนนี้โค้ชของคุณไม่มีที่ว่าง'],
+  ['Enter a valid email address.', 'Introdu o adresă de e-mail validă.', 'กรอกอีเมลให้ถูกต้อง'],
+  ['This plan changed on another device. Open it again before saving.', 'Planul s-a schimbat pe alt dispozitiv. Deschide-l din nou înainte să salvezi.', 'แผนนี้มีการเปลี่ยนแปลงบนอุปกรณ์อื่น เปิดใหม่อีกครั้งก่อนบันทึก'],
+  ['Orbit data could not be deleted. Try again.', 'Datele Orbit nu au putut fi șterse. Încearcă din nou.', 'ลบข้อมูล Orbit ไม่สำเร็จ ลองอีกครั้ง'],
+  ['The connection is unavailable. Check your internet and try again.', 'Conexiunea nu este disponibilă. Verifică internetul și încearcă din nou.', 'ไม่สามารถเชื่อมต่อได้ โปรดตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง'],
 ]
 
 const romanian = interfaceLocales.indexOf('ro')

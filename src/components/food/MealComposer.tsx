@@ -31,7 +31,7 @@ import { DecimalInput } from '../DecimalInput'
 import { ErrorBoundary } from '../Recovery'
 import { DialogPanel, GlassCard } from '../ui'
 import { BarcodeIcon } from '../Icons'
-import { translateInterfaceText, useLanguage } from '../../lib/i18n'
+import { readableError, translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { mealBlockIdempotencyKey, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
 import { useStore } from '../../store/AppStore'
 import { rankMealHistoryRecommendations } from '../../lib/mealExperience'
@@ -593,7 +593,7 @@ export function MealComposer({
       const trackableFood = await materializeFood(food)
       await store.setPreference(trackableFood.id, { favourite: !favourite })
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('This food could not be added. Please try again.'))
+      setMessage(readableError(error, 'This food could not be added. Please try again.'))
     }
   }
 
@@ -617,7 +617,7 @@ export function MealComposer({
       setRemoteResults([])
       setSelection(null)
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'This food could not be added. Please try again.')
+      setMessage(readableError(error, 'This food could not be added. Please try again.'))
     } finally {
       setAddingSelection(false)
     }
@@ -683,7 +683,7 @@ export function MealComposer({
         })
         setManualOpen(true)
         setMessage('This provider record is incomplete. Review the missing values before saving your private corrected copy.')
-      } else setMessage(result.message ?? (result.state === 'not_found' ? 'Product not found. Add it manually and keep it private.' : 'Nutrition is incomplete. Review it manually before logging.'))
+      } else setMessage(readableError(result, result.state === 'not_found' ? 'Product not found. Add it manually and keep it private.' : 'Nutrition is incomplete. Review it manually before logging.'))
     } catch {
       setMessage('Barcode lookup is temporarily unavailable. Search by name or create a private food instead.')
     } finally {
@@ -741,7 +741,7 @@ export function MealComposer({
         setQuickAddedLabel('')
       }, 1_300)
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'This food could not be added. Please try again.')
+      setMessage(readableError(error, 'This food could not be added. Please try again.'))
     } finally {
       setQuickAddingFoodId((current) => current === food.id ? null : current)
     }
@@ -807,7 +807,7 @@ export function MealComposer({
       openFoodSelection(food)
       setManualOpen(false)
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('This food could not be added. Please try again.'))
+      setMessage(readableError(error, 'This food could not be added. Please try again.'))
     } finally {
       setSavingFood(false)
     }
@@ -894,7 +894,7 @@ export function MealComposer({
       }
       return saved
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('Preset could not be saved.'))
+      setMessage(readableError(error, 'Preset could not be saved.'))
       return null
     } finally {
       setSavingPreset(false)
@@ -975,7 +975,7 @@ export function MealComposer({
       onLogged?.()
       onClose()
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Meal could not be logged.')
+      setMessage(readableError(error, 'Meal could not be logged.'))
     } finally {
       setSaving(false)
     }

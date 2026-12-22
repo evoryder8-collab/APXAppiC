@@ -16,7 +16,7 @@ import {
   type CoachRosterEntry,
   type CoachSessionTemplate,
 } from '../lib/coachPlatform'
-import { useLanguage } from '../lib/i18n'
+import { readableError, useLanguage } from '../lib/i18n'
 import { useStore } from '../store/AppStore'
 
 const DEFAULT_SCOPES: CoachConsentScope[] = [
@@ -124,7 +124,7 @@ export function CoachWorkspace() {
     try {
       setRoster(await coachAPI.roster(search))
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'Could not load clients.', 'error')
+      toast(readableError(error, 'Could not load clients.'), 'error')
     } finally {
       setLoadingRoster(false)
     }
@@ -142,7 +142,7 @@ export function CoachWorkspace() {
       setExpectedVersion(result.current_plan?.version ?? 0)
     } catch (error) {
       setOverview(null)
-      toast(error instanceof Error ? error.message : 'Could not open this client.', 'error')
+      toast(readableError(error, 'Could not open this client.'), 'error')
     } finally {
       setLoadingClient(false)
     }
@@ -158,7 +158,7 @@ export function CoachWorkspace() {
       setInviteEmail('')
       toast(t('Invite copied'), 'ok')
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'Could not create invitation.', 'error')
+      toast(readableError(error, 'Could not create invitation.'), 'error')
     } finally {
       setInviting(false)
     }
@@ -199,7 +199,7 @@ export function CoachWorkspace() {
       await loadRoster(query)
       await openClient(selectedID)
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'Could not save this plan.', 'error')
+      toast(readableError(error, 'Could not save this plan.'), 'error')
     } finally {
       setSaving(false)
     }

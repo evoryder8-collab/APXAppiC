@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
+import { readableError } from '../../lib/i18n.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { dailyLogId } from '../../lib/ids.ts'
 import { useStore } from '../../store/AppStore.tsx'
@@ -161,7 +162,7 @@ export function RunDebrief() {
       if (kind === 'svg') downloadText(`apex-orbit-${run.local_date}.svg`, svg, 'image/svg+xml')
       else await downloadPng(`apex-orbit-${run.local_date}.png`, svg)
     } catch (error) {
-      app.toast(t(error instanceof Error ? error.message : 'Route poster failed.'))
+      app.toast(t(readableError(error, 'Route poster failed.')))
     }
   }
 

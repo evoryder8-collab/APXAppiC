@@ -6,7 +6,7 @@ import { clientPolicyForAccount } from '../lib/coachAccess'
 import { coachText } from '../lib/coachCopy'
 import type { CoachConsentScope } from '../lib/coachPlatform'
 import { dayLabel } from '../lib/dayLabel'
-import { useLanguage } from '../lib/i18n'
+import { readableError, useLanguage } from '../lib/i18n'
 import { useStore } from '../store/AppStore'
 
 const WEEKDAYS: Record<'en' | 'ro' | 'th', string[]> = {
@@ -40,7 +40,7 @@ export function CoachPlan() {
       toast(t(success), 'ok')
       return true
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'Could not update your coach plan.', 'error')
+      toast(readableError(error, 'Could not update your coach plan.'), 'error')
       return false
     } finally {
       setBusy(null)

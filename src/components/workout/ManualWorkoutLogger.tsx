@@ -11,7 +11,7 @@ import {
 } from '../../data/exerciseCatalog'
 import { descriptorForExercise } from '../../lib/exerciseLogging'
 import { dayLabel } from '../../lib/dayLabel'
-import { translateInterfaceText, useLanguage } from '../../lib/i18n'
+import { readableError, translateInterfaceText, useLanguage } from '../../lib/i18n'
 import {
   manualExerciseTimelineForDate,
   manualFirstSetNumbers,
@@ -266,7 +266,7 @@ export function ManualWorkoutLogger({
       onClose()
       onSaved?.()
     } catch (error) {
-      if (activeOwner.current === ownerId && draftReceiptID.current === sessionID) toast(t(error instanceof Error ? error.message : 'Could not save workout.'), 'error')
+      if (activeOwner.current === ownerId && draftReceiptID.current === sessionID) toast(t(readableError(error, 'Could not save workout.')), 'error')
     } finally {
       if (draftReceiptID.current === sessionID) { savingRef.current = false; setIsSaving(false) }
     }
