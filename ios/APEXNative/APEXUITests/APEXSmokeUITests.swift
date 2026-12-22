@@ -566,29 +566,30 @@ final class APEXSmokeUITests: XCTestCase {
         }
     }
 
-    func testTheLogOutButtonAndEveryControlOfSettingsAreClearOfEachOther() {
+    func testTheLogOutButtonAndEveryControlOfSettingsAreClearOfEachOther() throws {
+        func controls(_ element: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] {
+            ([.button, .switch].contains(element.elementType) && !element.frame.isEmpty ? [element] : [])
+                + element.children.flatMap(controls)
+        }
         let app = configuredApp()
         app.launch()
         let settings = app.buttons["portal.settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 8))
         settings.tap()
-        let logOut = app.buttons["portal-logout"]
         XCTAssertTrue(app.staticTexts["settings-active-identity-name"].waitForExistence(timeout: 4))
         var last: [CGRect] = []
         for _ in 0..<40 {
-            let controls = (app.buttons.allElementsBoundByIndex + app.switches.allElementsBoundByIndex)
-                .filter { $0.exists && $0.identifier != "portal-logout" && !$0.frame.isEmpty }
-            let frames = controls.map(\.frame)
-            if frames == last { break }
-            last = frames
-            if logOut.exists, logOut.isHittable {
-                for (control, frame) in zip(controls, frames) where frame.intersects(logOut.frame) {
+            let page = controls(try app.snapshot())
+            if page.map(\.frame) == last { break }
+            last = page.map(\.frame)
+            if let logOut = page.first(where: { $0.identifier == "portal-logout" }) {
+                for control in page where control.identifier != "portal-logout" && control.frame.intersects(logOut.frame) {
                     XCTFail("log out lies over \(control.identifier) \(control.label)")
                 }
             }
             app.swipeUp()
         }
-        XCTAssertTrue(logOut.isHittable, "log out stays at the end of the page")
+        XCTAssertTrue(app.buttons["portal-logout"].isHittable, "log out stays at the end of the page")
         capture("settings-end")
     }
 
