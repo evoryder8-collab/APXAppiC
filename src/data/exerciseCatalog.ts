@@ -10,6 +10,7 @@ import {
   type Movement,
 } from './movements.ts'
 import { HYROX_STATIONS } from '../lib/eventCampaign.ts'
+import { UI_TRANSLATIONS } from '../lib/translations.ts'
 import { interfaceLocales, productInterfaceCopy } from '../../shared/productInterfaceCopy.ts'
 
 export type ExerciseCategory =
@@ -446,17 +447,19 @@ function humaniseEquipment(equipment: string[], equipmentAnyOf: string[][] = [])
 function localisations(canonicalID: string, name: string): Pick<ExerciseCatalogItem, 'names' | 'aliases'> {
   const legacy = legacyByCanonicalID.get(canonicalID) ?? []
   const preferred = legacy.find((item) => normalise(item.name) === normalise(name)) ?? legacy[0]
+  // The table translates this very name. The old row it took over can be another exercise (a barbell curl for the dumbbell curl).
+  const names = {
+    en: name,
+    ro: UI_TRANSLATIONS[name]?.ro ?? preferred?.names.ro ?? name,
+    th: UI_TRANSLATIONS[name]?.th ?? preferred?.names.th ?? name,
+  }
   const aliasesFor = (language: IntroLanguage): string[] => [...new Set([
     ...(language === 'en' ? authoredAliasesByCanonicalID.get(canonicalID) ?? [] : []),
     ...legacy.flatMap((item) => [item.names[language], ...item.aliases[language]]),
-  ].filter((alias) => normalise(alias) !== normalise(preferred?.names[language] ?? name)))]
+  ].filter((alias) => normalise(alias) !== normalise(language === 'en' ? preferred?.names.en ?? name : names[language])))]
 
   return {
-    names: {
-      en: name,
-      ro: preferred?.names.ro ?? name,
-      th: preferred?.names.th ?? name,
-    },
+    names,
     aliases: {
       en: aliasesFor('en'),
       ro: aliasesFor('ro'),
@@ -649,11 +652,19 @@ export function catalogExerciseByName(name: string): ExerciseCatalogItem | null 
   const option = hingeOptions.find(item => item.name === name || item.id === name || Object.values(item.names).includes(name))
   if (option) return option
   const normalized = searchable(name.split(' · ')[0])
-  return EXERCISE_CATALOG.find((item) =>
+  return EXERCISE_CATALOG.find((item) => item.name === name) ?? EXERCISE_CATALOG.find((item) =>
     searchable(item.id) === normalized || searchable(item.movementID) === normalized ||
     Object.values(item.names).some((value) => searchable(value) === normalized) ||
     Object.values(item.aliases).flat().some((value) => searchable(value) === normalized),
   ) ?? null
+}
+
+/** The name a person reads and hears for a planned or saved exercise, or null when the library does not know it.
+ *  An alias only links the history: a Weighted Vest Squat counts as a Bodyweight Squat, but it is not called one. */
+export function shownExerciseName(name: string, language: IntroLanguage): string | null {
+  const item = catalogExerciseByName(name)
+  if (!item || Object.values(item.names).includes(name)) return item && displayExerciseName(item, language)
+  return language === 'en' ? name : UI_TRANSLATIONS[name]?.[language] ?? displayExerciseName(item, language)
 }
 
 export function searchExerciseCatalog(

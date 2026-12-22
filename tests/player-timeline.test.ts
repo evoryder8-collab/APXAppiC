@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { buildTimeline, canAdvanceRest, canJumpToCheckpoint, estimatedTimelineMinutes } from '../src/lib/playerTimeline.ts'
+import { buildTimeline, canAdvanceRest, canJumpToCheckpoint, estimatedTimelineMinutes, translatedNextLabel } from '../src/lib/playerTimeline.ts'
 import { estimateSessionSeconds } from '../src/lib/sessionShape.ts'
 import type { PlannedDay, PlannedExercise } from '../src/lib/plan.ts'
 
@@ -213,6 +213,11 @@ test('linked exercises run as labelled rounds with recovery after the pair', () 
   assert.equal((recovery as typeof recovery & { workGroupTransition?: boolean }).workGroupTransition, false)
   assert.equal(recovery.duration, 90, 'the long recovery belongs after the complete pair')
   assert.match(recovery.nextLabel, /^A1 · Machine Chest Press, round 2$/)
+  // The rest screen shows it and the voice says it.
+  const words: Record<string, string> = { 'Seated Cable Row': 'Ramat la cablu din șezut', Round: 'Runda', Set: 'Setul' }
+  const translate = (value: string) => words[value] ?? value
+  assert.equal(translatedNextLabel(transition.nextLabel, translate), 'A2 · Ramat la cablu din șezut, Runda 1')
+  assert.equal(translatedNextLabel('Seated Cable Row, set 2', translate), 'Ramat la cablu din șezut, Setul 2')
 })
 
 test('an orphaned group id remains an ordinary sequential exercise', () => {

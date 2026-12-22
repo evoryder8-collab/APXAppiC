@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { EXERCISE_CHOICES, catalogExerciseByName, displayExerciseName } from '../../data/exerciseCatalog'
+import { shownExerciseName } from '../../data/exerciseCatalog'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import {
   QUICK_WORKOUT_PRESET_LIMIT,
@@ -28,18 +28,11 @@ function DumbbellIcon({ className }: { className?: string }) {
   )
 }
 
-function localizedExerciseName(exercise: ManualExerciseDraft, language: 'en' | 'ro' | 'th'): string {
-  const catalog = exercise.catalogId
-    ? EXERCISE_CHOICES.find((item) => item.id === exercise.catalogId)
-    : catalogExerciseByName(exercise.canonicalName)
-  return catalog ? displayExerciseName(catalog, language) : exercise.canonicalName
-}
-
 function presetTitle(preset: ManualWorkoutPreset, language: 'en' | 'ro' | 'th', fallback: string): string {
   if (!preset.automaticTitle) return preset.title
   return preset.exercises
     .slice(0, 2)
-    .map((exercise) => localizedExerciseName(exercise, language))
+    .map(({ canonicalName }) => shownExerciseName(canonicalName, language) ?? canonicalName)
     .filter(Boolean)
     .join(' + ') || fallback
 }
