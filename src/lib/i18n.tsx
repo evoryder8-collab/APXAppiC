@@ -138,7 +138,8 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   const assessmentSummary = translateAvatarAssessmentSummary(value, language)
   if (assessmentSummary) return assessmentSummary
   const counted = value.match(/^(?:([~≈+-]?\s?\d[\d.,:×–-]*)\s)?(.+?)(\*?)$/)
-  const unit = counted && COUNTED_UNITS.find(([one, many]) => counted[2] === one || counted[2] === many)
+  // "minute" alone is the Romanian plural that a page has already written, not the English singular.
+  const unit = counted && value !== 'minute' && COUNTED_UNITS.find(([one, many]) => counted[2] === one || counted[2] === many)
   if (unit) {
     const template = unit[language === 'th' ? 4 : (counted[1] ? counted[1] === '1' : counted[2] !== unit[1]) ? 2 : 3]
     // Romanian says 20 de seturi, but 119 zile and 25 kg. A unit sign has one form, a noun has two.

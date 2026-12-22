@@ -3,6 +3,7 @@ import test, { after, before } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer, type ViteDevServer } from 'vite'
 import { isSelectableIntroLanguage, LANGUAGE_OPTIONS, localizedLoginError } from '../src/lib/introLanguage.ts'
+import { coachText } from '../src/lib/coachCopy.ts'
 import { ACTIVITY_TRANSLATIONS, UI_TRANSLATIONS } from '../src/lib/translations.ts'
 import { translateAvatarAssessmentSummary } from '../src/lib/avatarLocalization.ts'
 import { replaceInterfaceSegment } from '../src/lib/translationSegments.ts'
@@ -46,6 +47,9 @@ test('a saved set reads in the person’s language, one or many', () => {
   for (const [english, romanian] of [['1 set', '1 set'], ['8 sets', '8 seturi'], ['25 days', '25 de zile'], ['100 reps', '100 de repetări'], ['119 days', '119 zile'], ['1,200 steps', '1,200 de pași'], ['8–20 reps', '8–20 repetări'], ['25 kg', '25 kg'], ['1 day remaining', '1 zi rămasă'], ['1 working set', '1 set de lucru'], ['3 sets', '3 seturi'], ['1 exercise', '1 exercițiu'], ['1 day', '1 zi'], ['1 workout', '1 antrenament'], ['1 round', '1 rundă'], ['~42 min · 1 exercise', '~42 min · 1 exercițiu'], ['1 photo · newest first', '1 fotografie · cele mai noi primele'], ['1 day · 2 completed workouts between', '1 zi · 2 antrenamente finalizate']]) {
     assert.equal(translate(english, 'ro'), romanian, english)
   }
+  // A coach page writes 45 and "minute" next to each other, and the page translator reads both again.
+  assert.equal(translate(coachText('minutes', 'ro'), 'ro'), 'minute')
+  assert.equal(translate('1 minute', 'ro'), '1 minut')
 })
 
 test('a sentence with a number, a unit or a name in it leaves no English behind', () => {
