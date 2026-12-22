@@ -7,6 +7,7 @@ import {
   buildPlanBriefing,
   type PlanBriefingInput,
 } from '../src/lib/planBriefing.ts'
+import { UI_TRANSLATIONS } from '../src/lib/translations.ts'
 
 const input: PlanBriefingInput = {
   language: 'en',
@@ -160,4 +161,15 @@ test('web and native completion paths present a swipeable, reduce-motion-aware d
   assert.match(native, /accessibilityReduceMotion/)
   const nativeInstall = native.slice(native.indexOf('private func install()'))
   assert.ok(nativeInstall.indexOf('await session.installInductionPlan') < nativeInstall.indexOf('showBriefing = true'))
+})
+
+test('the plan guide shows one app name and translated energy choices and sources', () => {
+  for (const goal of ['rebuild', 'muscle', 'fat_loss', 'strength', 'endurance'] as const) {
+    for (const language of ['en', 'ro', 'th'] as const) {
+      const { slides } = buildPlanBriefing({ ...input, goal, language })
+      assert.doesNotMatch(slides.flatMap(slide => slide.bullets.map(bullet => bullet.text)).join(), /APEX/)
+      const labels = slides[0].energyPresets!.map(preset => preset.label)
+      assert.deepEqual([...labels, 'Your answers · FITR MAX plan engine'].filter(label => !UI_TRANSLATIONS[label]), [])
+    }
+  }
 })

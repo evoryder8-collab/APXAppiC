@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import type { Goal, ProgramSlug, TrainingGoal, TrainingInactivity, TrainingPainArea, TrainingPlanWeeks, TrainingVenue } from '../../lib/types'
-import { useLanguage } from '../../lib/i18n'
+import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { accountDay } from '../../lib/mealTiming'
 import {
   EQUIPMENT_CATALOG,
@@ -57,6 +57,7 @@ const COPY = {
     cautiousBody: 'Volume is reduced and every movement begins with 3 to 4 reps in reserve.',
     clearanceBody: 'Recent surgery needs clinician clearance. FITR MAX installs only gentle preparation until loaded training is cleared.',
     phases4: 'Weeks 1-4 restore consistency', phases8: 'Weeks 1-4 restore · 5-8 build', phases12: 'Weeks 1-4 restore · 5-8 build · 9-12 progress', phases26: 'Weeks 1-12 foundation · 13-26 main phase', installed: 'Your personalized plan is installed.',
+    replaceConfirm: 'This installs a generated beginner plan and shows it instead of your current programme. Your existing programme is kept and returns from Settings, Restore my original programme. Continue?', close: 'Close',
   },
   ro: {
     eyebrow: 'TRASEU PERSONAL DE ÎNCEPUT', transitionTitle: 'Planul tău, construit pentru perioada aleasă', mainTitle: 'Următoarea etapă este deja pregătită',
@@ -80,6 +81,7 @@ const COPY = {
     cautiousBody: 'Volumul este redus, iar fiecare mișcare începe cu 3 sau 4 repetări în rezervă.',
     clearanceBody: 'O operație recentă necesită aviz medical. FITR MAX instalează doar pregătire ușoară până când efortul cu greutăți este permis.',
     phases4: 'Săpt. 1-4 refacerea consecvenței', phases8: 'Săpt. 1-4 refacere · 5-8 construcție', phases12: 'Săpt. 1-4 refacere · 5-8 construcție · 9-12 progres', phases26: 'Săpt. 1-12 fundație · 13-26 faza principală', installed: 'Planul personalizat a fost instalat.',
+    replaceConfirm: 'Se instalează un plan generat pentru începători și îl vei vedea în locul programului actual. Programul tău existent rămâne salvat și revine din Setări, Restaurează programul meu original. Continui?', close: 'Închide',
   },
   th: {
     eyebrow: 'เส้นทางเริ่มต้นส่วนตัว', transitionTitle: 'แผนที่สร้างตามช่วงเวลาของคุณ', mainTitle: 'ช่วงถัดไปของคุณพร้อมแล้ว',
@@ -103,6 +105,7 @@ const COPY = {
     cautiousBody: 'ลดปริมาณฝึก และเริ่มทุกท่าโดยเหลือแรงอีก 3 ถึง 4 ครั้ง',
     clearanceBody: 'การผ่าตัดล่าสุดต้องได้รับอนุญาตจากแพทย์ FITR MAX จะติดตั้งเฉพาะการเตรียมตัวเบา ๆ จนกว่าจะได้รับอนุญาตให้ฝึกแรงต้าน',
     phases4: 'สัปดาห์ 1-4 กลับมาสม่ำเสมอ', phases8: 'สัปดาห์ 1-4 ฟื้นพื้นฐาน · 5-8 สร้าง', phases12: 'สัปดาห์ 1-4 ฟื้นพื้นฐาน · 5-8 สร้าง · 9-12 พัฒนา', phases26: 'สัปดาห์ 1-12 พื้นฐาน · 13-26 ช่วงหลัก', installed: 'ติดตั้งแผนส่วนตัวแล้ว',
+    replaceConfirm: 'ระบบจะสร้างแผนสำหรับผู้เริ่มต้นและแสดงแทนโปรแกรมปัจจุบันของคุณ โปรแกรมเดิมยังถูกเก็บไว้และเรียกคืนได้ที่ การตั้งค่า > กู้คืนโปรแกรมเดิมของฉัน ดำเนินการต่อไหม', close: 'ปิด',
   },
 } satisfies Record<Language, Record<string, string>>
 
@@ -231,9 +234,9 @@ function PlanBriefingDeck({ briefing, language, selectedEnergyGoal, onSelectEner
   const trackRef = useRef<HTMLDivElement>(null)
   const reduceMotion = useReducedMotion()
   const controls = {
-    en: { title: 'Plan essentials', hint: 'Five quick cards before you begin', next: 'Next tip', done: 'Open my plan', close: 'Close plan briefing' },
-    ro: { title: 'Esențialul planului', hint: 'Cinci carduri scurte înainte de start', next: 'Următorul sfat', done: 'Deschide planul', close: 'Închide ghidul planului' },
-    th: { title: 'สิ่งสำคัญในแผน', hint: 'การ์ดสั้น 5 ใบก่อนเริ่ม', next: 'เคล็ดลับถัดไป', done: 'เปิดแผนของฉัน', close: 'ปิดคำแนะนำแผน' },
+    en: { title: 'Plan essentials', hint: 'Five quick cards before you begin', next: 'Next tip', done: 'Open my plan', close: 'Close plan briefing', energy: 'Your energy choices', selected: 'Selected', recommended: 'Recommended', choose: 'Choose', evidence: 'Evidence' },
+    ro: { title: 'Esențialul planului', hint: 'Cinci carduri scurte înainte de start', next: 'Următorul sfat', done: 'Deschide planul', close: 'Închide ghidul planului', energy: 'Opțiunile tale de energie', selected: 'Selectat', recommended: 'Recomandat', choose: 'Alege', evidence: 'Dovezi' },
+    th: { title: 'สิ่งสำคัญในแผน', hint: 'การ์ดสั้น 5 ใบก่อนเริ่ม', next: 'เคล็ดลับถัดไป', done: 'เปิดแผนของฉัน', close: 'ปิดคำแนะนำแผน', energy: 'ตัวเลือกพลังงานของคุณ', selected: 'เลือกแล้ว', recommended: 'แนะนำ', choose: 'เลือก', evidence: 'หลักฐาน' },
   }[language]
   const isLastSlide = activeSlide === briefing.slides.length - 1
   const advance = (): void => {
@@ -295,7 +298,7 @@ function PlanBriefingDeck({ briefing, language, selectedEnergyGoal, onSelectEner
             </div>
             {slide.energyPresets && (
               <div className="mt-5 rounded-2xl border border-violet-200/70 bg-white/80 p-3">
-                <p className="font-mono text-[9px] font-black tracking-[.14em] text-violet-700 uppercase">Your energy choices</p>
+                <p className="font-mono text-[9px] font-black tracking-[.14em] text-violet-700 uppercase">{controls.energy}</p>
                 <div className="mt-2 grid grid-cols-3 gap-2">
                   {slide.energyPresets.map((preset) => {
                     const recommended = preset.goal === slide.recommendedGoal
@@ -309,10 +312,10 @@ function PlanBriefingDeck({ briefing, language, selectedEnergyGoal, onSelectEner
                         onClick={() => onSelectEnergy(preset.goal)}
                         className={`rounded-xl border px-2 py-2.5 text-center transition ${selected ? 'border-violet-600 bg-violet-700 text-white shadow-md' : recommended ? 'border-violet-400 bg-violet-100 text-violet-950' : 'border-violet-100 bg-white text-ink-soft'}`}
                       >
-                        <p className="text-[10px] font-black leading-tight">{preset.label}</p>
+                        <p className="text-[10px] font-black leading-tight">{translateInterfaceText(preset.label, language)}</p>
                         <p className="mt-1 font-mono text-[9px] font-bold">{delta > 0 ? '+' : ''}{delta}%</p>
                         <p className={`mt-1 text-[8px] font-black tracking-wide uppercase ${selected ? 'text-white' : 'text-violet-700'}`}>
-                          {selected ? 'Selected' : recommended ? 'Recommended' : 'Choose'}
+                          {selected ? controls.selected : recommended ? controls.recommended : controls.choose}
                         </p>
                       </button>
                     )
@@ -329,10 +332,10 @@ function PlanBriefingDeck({ briefing, language, selectedEnergyGoal, onSelectEner
             </ul>
             {slide.evidenceURL ? (
               <a href={slide.evidenceURL} target="_blank" rel="noreferrer" className="mt-4 inline-flex font-mono text-[9px] font-bold tracking-[.08em] text-violet-700 uppercase underline decoration-violet-300 underline-offset-4">
-                Evidence · {slide.evidenceLabel}
+                {controls.evidence} · {translateInterfaceText(slide.evidenceLabel, language)}
               </a>
             ) : (
-              <p className="mt-4 font-mono text-[9px] font-bold tracking-[.08em] text-ink-faint uppercase">Evidence · {slide.evidenceLabel}</p>
+              <p className="mt-4 font-mono text-[9px] font-bold tracking-[.08em] text-ink-faint uppercase">{controls.evidence} · {translateInterfaceText(slide.evidenceLabel, language)}</p>
             )}
           </motion.article>
         ))}
@@ -452,9 +455,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
      * Confirm before that happens, and say plainly that it is reversible.
      */
     const replacingExistingPlan = hasTrainingPhaseDays(data) && !settings.addons.training_induction
-    if (replacingExistingPlan && !window.confirm(
-      'This installs a generated beginner plan and shows it instead of your current programme. Your existing programme is kept and returns from Settings, Restore my original programme. Continue?',
-    )) return
+    if (replacingExistingPlan && !window.confirm(copy.replaceConfirm)) return
     let addons = protectOriginalTrainingProgrammeAddons(data) ?? settings.addons
     if (settings.addons.training_induction) {
       addons = invalidateTrainingPlanAddons(addons)
@@ -541,7 +542,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
               <p className="font-mono text-[9px] font-black tracking-[.2em] text-violet-700 uppercase">{copy.step} {step + 1} / 6</p>
               <h2 className="mt-1 font-display text-2xl font-bold text-ink">{copy.wizard}</h2>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="grid h-10 w-10 place-items-center rounded-full bg-ink/5 text-lg font-bold text-ink-soft" aria-label="Close">×</button>
+            <button type="button" onClick={() => setOpen(false)} className="grid h-10 w-10 place-items-center rounded-full bg-ink/5 text-lg font-bold text-ink-soft" aria-label={copy.close}>×</button>
           </div>
           <div className="mt-4 grid grid-cols-6 gap-1.5" aria-hidden>
             {[0, 1, 2, 3, 4, 5].map((item) => <div key={item} className="h-1.5 rounded-full transition" style={{ background: item <= step ? ACCENTS.violet.gradient : 'rgba(26,26,34,.08)' }} />)}

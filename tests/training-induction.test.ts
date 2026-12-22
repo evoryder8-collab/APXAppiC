@@ -41,6 +41,7 @@ import {
   type TrainingInductionInput,
   type TrainingInductionRequiredAnswer,
 } from '../src/lib/trainingInduction.ts'
+import { UI_TRANSLATIONS, translatePlanBadge } from '../src/lib/translations.ts'
 
 const userId = '19191919-aaaa-4bbb-8ccc-292929292929'
 
@@ -859,4 +860,43 @@ test('website source contains no em dash characters or entities', () => {
     assert.equal(source.includes('—'), false, `em dash in ${path}`)
     assert.equal(/&mdash;|&#8212;/.test(source), false, `em dash entity in ${path}`)
   }
+})
+
+test('every badge above the exercises of a day has Romanian and Thai wording', () => {
+  for (const badge of ['Lite: first two exercises only', 'Lite day: every set 0-1 RIR', 'Championship rule: no leg training in the final 7 days',
+    'Final 72 h: heavy pulling and spinal loading swapped for thoracic work', 'Return from layoff: deload week. Minus 1 set, 3-4 RIR, lighter loads',
+    'Deload day: two controlled sets per exercise, 3-4 RIR, lighter', 'Endurance Phase 1: biweekly max test']) {
+    assert.ok(UI_TRANSLATIONS[badge]?.ro && UI_TRANSLATIONS[badge]?.th, badge)
+  }
+  for (const [badge, ro, th] of [
+    ['V8.5 · week 6', 'V8.5 · săptămâna 6', 'V8.5 · สัปดาห์ 6'],
+    ['Spring Cup: recovery micro-session', 'Spring Cup: micro-sesiune de recuperare', 'Spring Cup: เซสชันฟื้นตัวสั้น'],
+    ['Taper: 60% fewer sets, 1 day to Spring Cup', 'Reducerea volumului: cu 60% mai puține serii, 1 zi până la Spring Cup', 'ช่วงเทเปอร์: ลดเซตลง 60% อีก 1 วันถึง Spring Cup'],
+    ['Taper: 40% fewer sets, 5 days to Spring Cup', 'Reducerea volumului: cu 40% mai puține serii, 5 zile până la Spring Cup', 'ช่วงเทเปอร์: ลดเซตลง 40% อีก 5 วันถึง Spring Cup'],
+  ]) {
+    assert.equal(translatePlanBadge(badge, 'ro'), ro)
+    assert.equal(translatePlanBadge(badge, 'th'), th)
+  }
+  assert.equal(translatePlanBadge('Home Full Body A', 'ro'), null)
+})
+
+test('every name and text of a generated plan has Romanian and Thai wording', () => {
+  const texts = new Set<string>()
+  for (const goal of ['rebuild', 'muscle', 'fat_loss', 'strength', 'endurance'] as const) {
+    for (const venue of ['home', 'gym', 'outdoors'] as const) {
+      for (const sessions_per_week of [2, 3, 4, 5, 6, 7] as const) {
+        for (const plan_weeks of [4, 8, 12, 26] as const) {
+          for (const recent_operation of [false, true]) {
+            const plan = generateTrainingPlan(userId, { ...baseInput, goal, venue, sessions_per_week, plan_weeks, recent_operation })
+            for (const day of plan.program_days) texts.add(day.name)
+            for (const program of plan.programs) texts.add(program.name).add(program.description)
+            for (const exercise of plan.exercises) texts.add(exercise.notes)
+          }
+        }
+      }
+    }
+  }
+  texts.delete('')
+  assert.ok(texts.size > 40)
+  assert.deepEqual([...texts].filter(text => !UI_TRANSLATIONS[text]?.ro || !UI_TRANSLATIONS[text]?.th), [])
 })

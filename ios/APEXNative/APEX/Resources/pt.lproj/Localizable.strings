@@ -1751,7 +1751,6 @@
 
 /* Translation coverage closure 1-35 · 2026-08-27 */
 "    supported the planned training day" = "    sustentou o dia de treino planeado";
-"    ·   sessions/week" = "    ·   sessões/semana";
 "  - Set  :  " = "  - Série  :  ";
 "  - Set  : skipped" = "  - Série  : ignorada";
 "  Capacity & Core" = "  Capacidade e core";
@@ -2609,7 +2608,7 @@
 "Tap to open a day. Hold any day to copy or clear its meals and snacks." = "Toca para abrir um dia. Mantém premido um dia para copiar ou limpar as refeições e snacks.";
 "Taper swap" = "Troca do afinamento";
 "Taper swap: keeps the mid-back fresh without loading" = "Troca do afinamento: mantém o meio das costas ativo sem carga";
-"Taper:  % fewer sets,     to  " = "Afinamento:  % menos séries,     para  ";
+"Taper:  % fewer sets,     to  " = "Afinamento:  % menos séries,   para  ";
 "Target mode" = "Modo de objetivo";
 "Tea" = "Chá";
 "%d of %d taken" = "%d de %d tomados";
@@ -2787,7 +2786,6 @@
 "Your records remain private under Supabase row-level security and are shared only between your authenticated FITR MAX clients." = "Os teus registos continuam privados com a segurança ao nível da linha do Supabase e só são partilhados entre os teus clientes FITR MAX autenticados.";
 "Your searchable exercise studio, saved privately." = "O teu estúdio de exercícios pesquisável, guardado em privado.";
 "Your session" = "O teu treino";
-"Your starting target:  " = "O teu objetivo inicial:  ";
 "^no loaded warm-up" = "^sem aquecimento com carga";
 "adaptation: : " = "adaptation: : ";
 "air bike" = "air bike";
@@ -6281,7 +6279,6 @@
 "Hold the loaded position, breathing steadily. Length under tension is what is being trained." = "Mantém a posição com carga e respira com calma. O que se treina é o alongamento sob tensão.";
 "Strength sessions, plus energy choices for losing fat" = "Sessões de força e opções de energia para perder gordura";
 "Strength sessions with short rests to go with your cardio" = "Sessões de força com descansos curtos para acompanhar o teu cardio";
-"Your goal and answers set the exercises, rest times and energy choices. Built  ." = "O teu objetivo e as tuas respostas definem os exercícios, os descansos e as opções de energia. Criado  .";
 "Barbell Glute Bridge" = "Ponte de glúteos com barra";
 "Barbell Rack Pull" = "Rack pull com barra";
 "Kettlebell Romanian Deadlift" = "Peso morto romeno com kettlebell";
@@ -6296,3 +6293,37 @@
 "Chair Step-Up" = "Step-up numa cadeira";
 "Hip Thrust (Bodyweight)" = "Hip thrust (peso corporal)";
 "Your generated plan is active. Rebuild it any time." = "O teu plano gerado está ativo. Podes refazê-lo quando quiseres.";
+"Outdoor Full Body A" = "Corpo inteiro ao ar livre A";
+"Outdoor Full Body B" = "Corpo inteiro ao ar livre B";
+"Outdoor Full Body C" = "Corpo inteiro ao ar livre C";
+"Outdoor Upper A" = "Superiores ao ar livre A";
+"Outdoor Upper B" = "Superiores ao ar livre B";
+"Outdoor Lower A" = "Inferiores ao ar livre A";
+"Outdoor Lower B" = "Inferiores ao ar livre B";
+"Mobility & Core" = "Mobilidade e core";
+"Recovery Session" = "Sessão de recuperação";
+"Home Capacity & Core" = "Capacidade e core em casa";
+"Home Mobility & Core" = "Mobilidade e core em casa";
+"Home Recovery Session" = "Sessão de recuperação em casa";
+"Outdoor Capacity & Core" = "Capacidade e core ao ar livre";
+"Outdoor Mobility & Core" = "Mobilidade e core ao ar livre";
+"Outdoor Recovery Session" = "Sessão de recuperação ao ar livre";
+"4-Week Home Foundation" = "Base em casa de 4 semanas";
+"8-Week Home Foundation" = "Base em casa de 8 semanas";
+"4-Week Gym Foundation" = "Base de ginásio de 4 semanas";
+"8-Week Gym Foundation" = "Base de ginásio de 8 semanas";
+"4-Week Outdoor Foundation" = "Base ao ar livre de 4 semanas";
+"8-Week Outdoor Foundation" = "Base ao ar livre de 8 semanas";
+"12-Week Outdoor Foundation" = "Base ao ar livre de 12 semanas";
+"Personal Outdoor Main Phase" = "Fase principal pessoal ao ar livre";
+"%d-week %@ · %d sessions/week" = "%1$d semanas de %2$@ · %3$d sessões/semana";
+"6-month %@ · %d sessions/week" = "6 meses de %1$@ · %2$d sessões/semana";
+"muscle-building" = "ganho muscular";
+"fat-loss" = "perda de gordura";
+"strength" = "força";
+"endurance" = "resistência";
+"outdoors" = "ao ar livre";
+"Your goal and answers set the exercises, rest times and energy choices. Built %@." = "O teu objetivo e as tuas respostas definem os exercícios, os descansos e as opções de energia. Para treinar %@.";
+"Your starting target: %@" = "A tua meta inicial: %@";
+"%.2f L" = "%.2f L";
+"%.2f US gal" = "%.2f US gal";

@@ -1751,7 +1751,6 @@
 
 /* Translation coverage closure 1-35 · 2026-08-27 */
 "    supported the planned training day" = "    hat den geplanten Trainingstag unterstützt";
-"    ·   sessions/week" = "    ·   Einheiten/Woche";
 "  - Set  :  " = "  - Satz  :  ";
 "  - Set  : skipped" = "  - Satz  : übersprungen";
 "  Capacity & Core" = "  Kapazität & Core";
@@ -2204,7 +2203,7 @@
 "HOW FITR MAX ADAPTS" = "WIE FITR MAX SICH ANPASST";
 "HOW WOULD YOU LIKE TO TRAIN?" = "WIE MÖCHTEST DU TRAINIEREN?";
 "HTTP/1.1" = "HTTP/1.1";
-"HYDRATION" = "HYDRATION";
+"HYDRATION" = "FLÜSSIGKEIT";
 "HealthKit exposes measured sleep duration and stages, but not Apple's Sleep Score to third-party apps. Enter the score shown in the Sleep app to use it in FITR MAX." = "HealthKit stellt Drittanbieter-Apps die gemessene Schlafdauer und die Schlafphasen bereit, aber nicht Apples Schlafwert. Gib den Wert aus der Schlaf-App ein, um ihn in FITR MAX zu nutzen.";
 "Hide keyboard" = "Tastatur ausblenden";
 "High-volume fuel" = "Energie für hohes Volumen";
@@ -2609,7 +2608,7 @@
 "Tap to open a day. Hold any day to copy or clear its meals and snacks." = "Tippe, um einen Tag zu öffnen. Halte einen Tag gedrückt, um seine Mahlzeiten und Snacks zu kopieren oder zu löschen.";
 "Taper swap" = "Taper-Swap";
 "Taper swap: keeps the mid-back fresh without loading" = "Taper-Swap: hält den mittleren Rücken frisch, ohne ihn zu belasten";
-"Taper:  % fewer sets,     to  " = "Taper:  % weniger Sätze,     bis  ";
+"Taper:  % fewer sets,     to  " = "Tapering:  % weniger Sätze, noch   bis  ";
 "Target mode" = "Zielmodus";
 "Tea" = "Tee";
 "%d of %d taken" = "%d von %d eingenommen";
@@ -2787,7 +2786,6 @@
 "Your records remain private under Supabase row-level security and are shared only between your authenticated FITR MAX clients." = "Deine Daten bleiben durch Supabase-Sicherheit auf Zeilenebene privat und werden nur zwischen deinen angemeldeten FITR MAX-Clients geteilt.";
 "Your searchable exercise studio, saved privately." = "Dein durchsuchbares Übungsstudio, privat gespeichert.";
 "Your session" = "Deine Einheit";
-"Your starting target:  " = "Dein Startziel:  ";
 "^no loaded warm-up" = "^kein Aufwärmen mit Gewicht";
 "adaptation: : " = "adaptation: : ";
 "air bike" = "Air Bike";
@@ -6281,7 +6279,6 @@
 "Hold the loaded position, breathing steadily. Length under tension is what is being trained." = "Halte die belastete Position und atme ruhig weiter. Trainiert wird die Dehnung unter Spannung.";
 "Strength sessions, plus energy choices for losing fat" = "Krafteinheiten und dazu Energieoptionen zum Abnehmen";
 "Strength sessions with short rests to go with your cardio" = "Krafteinheiten mit kurzen Pausen, passend zu deinem Ausdauertraining";
-"Your goal and answers set the exercises, rest times and energy choices. Built  ." = "Dein Ziel und deine Antworten bestimmen Übungen, Pausen und Energieoptionen. Erstellt  .";
 "Barbell Glute Bridge" = "Gesäßbrücke mit Langhantel";
 "Barbell Rack Pull" = "Rack Pull mit Langhantel";
 "Kettlebell Romanian Deadlift" = "Rumänisches Kreuzheben mit Kettlebell";
@@ -6296,3 +6293,37 @@
 "Chair Step-Up" = "Step-Up auf einen Stuhl";
 "Hip Thrust (Bodyweight)" = "Hip Thrust (Körpergewicht)";
 "Your generated plan is active. Rebuild it any time." = "Dein generierter Plan ist aktiv. Du kannst ihn jederzeit neu erstellen.";
+"Outdoor Full Body A" = "Ganzkörper im Freien A";
+"Outdoor Full Body B" = "Ganzkörper im Freien B";
+"Outdoor Full Body C" = "Ganzkörper im Freien C";
+"Outdoor Upper A" = "Oberkörper im Freien A";
+"Outdoor Upper B" = "Oberkörper im Freien B";
+"Outdoor Lower A" = "Unterkörper im Freien A";
+"Outdoor Lower B" = "Unterkörper im Freien B";
+"Mobility & Core" = "Beweglichkeit & Core";
+"Recovery Session" = "Erholungseinheit";
+"Home Capacity & Core" = "Kapazität & Core zu Hause";
+"Home Mobility & Core" = "Beweglichkeit & Core zu Hause";
+"Home Recovery Session" = "Erholungseinheit zu Hause";
+"Outdoor Capacity & Core" = "Kapazität & Core im Freien";
+"Outdoor Mobility & Core" = "Beweglichkeit & Core im Freien";
+"Outdoor Recovery Session" = "Erholungseinheit im Freien";
+"4-Week Home Foundation" = "4-Wochen-Basis zu Hause";
+"8-Week Home Foundation" = "8-Wochen-Basis zu Hause";
+"4-Week Gym Foundation" = "4-Wochen-Basis Studio";
+"8-Week Gym Foundation" = "8-Wochen-Basis Studio";
+"4-Week Outdoor Foundation" = "4-Wochen-Basis im Freien";
+"8-Week Outdoor Foundation" = "8-Wochen-Basis im Freien";
+"12-Week Outdoor Foundation" = "12-Wochen-Basis im Freien";
+"Personal Outdoor Main Phase" = "Eigenes Outdoor-Training · Hauptphase";
+"%d-week %@ · %d sessions/week" = "%1$d Wochen %2$@ · %3$d Einheiten/Woche";
+"6-month %@ · %d sessions/week" = "6 Monate %1$@ · %2$d Einheiten/Woche";
+"muscle-building" = "Muskelaufbau";
+"fat-loss" = "Fettabbau";
+"strength" = "Kraft";
+"endurance" = "Ausdauer";
+"outdoors" = "im Freien";
+"Your goal and answers set the exercises, rest times and energy choices. Built %@." = "Dein Ziel und deine Antworten bestimmen Übungen, Pausen und Energieoptionen. Fürs Training %@.";
+"Your starting target: %@" = "Dein Startziel: %@";
+"%.2f L" = "%.2f L";
+"%.2f US gal" = "%.2f US gal";

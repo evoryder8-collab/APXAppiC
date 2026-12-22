@@ -2,6 +2,7 @@ import type { TrainingGoal, TrainingPlanWeeks, TrainingVenue } from './types.ts'
 import { resolveHydrationTarget, type HydrationTargetMode } from './hydration.ts'
 import { goalPresetsForPlan, recommendedGoalForTrainingGoal, type NutritionGoalPreset } from './nutrition.ts'
 import type { Goal } from './types.ts'
+import { displayBrand } from './brand.ts'
 
 export type PlanBriefingLanguage = 'en' | 'ro' | 'th'
 export type PlanBriefingSlideKind = 'overview' | 'safety' | 'hydration' | 'sleep' | 'supplements'
@@ -117,7 +118,7 @@ const BULLET_ICONS = {
 } as const satisfies Record<PlanBriefingSlideKind, readonly PlanBriefingBulletIcon[]>
 
 function bulletsFor(kind: PlanBriefingSlideKind, texts: readonly string[]): PlanBriefingBullet[] {
-  return texts.map((text, index) => ({ text, icon: BULLET_ICONS[kind][index] }))
+  return texts.map((text, index) => ({ text: displayBrand(text), icon: BULLET_ICONS[kind][index] }))
 }
 
 function durationLabel(weeks: TrainingPlanWeeks, language: PlanBriefingLanguage): string {

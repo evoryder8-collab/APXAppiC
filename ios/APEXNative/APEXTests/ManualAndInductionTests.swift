@@ -2428,26 +2428,77 @@ final class TrainingInductionTests: XCTestCase {
         XCTAssertEqual(try firstRest("strength", cautious: true), 90, "care comes before the goal")
     }
 
-    func testEveryPaceNoteOfAGeneratedPlanIsTranslated() throws {
+    func testEveryTextOfAGeneratedPlanIsTranslated() throws {
         var notes: Set<String> = []
         for goal in TrainingInduction.canonicalTrainingGoals {
-            for venue in ["home", "gym"] {
+            for venue in ["home", "gym", "outdoors"] {
                 for count in 2...7 {
-                    let plan = TrainingInduction.generate(userID: user, input: input {
-                        $0.goal = goal
-                        $0.venue = venue
-                        $0.sessionsPerWeek = count
-                    })
-                    notes.formUnion(plan.exercises.map(\.tempoNote))
+                    for weeks in [4, 8, 12, 26] {
+                        let plan = TrainingInduction.generate(userID: user, input: input {
+                            $0.goal = goal
+                            $0.venue = venue
+                            $0.sessionsPerWeek = count
+                            $0.planWeeks = weeks
+                        })
+                        notes.formUnion(plan.exercises.flatMap { [$0.tempoNote, $0.notes] })
+                        notes.formUnion(plan.programDays.flatMap { [$0.name, $0.warmupNote] })
+                        notes.formUnion(plan.programs.flatMap { [$0.name, $0.description] })
+                    }
                 }
             }
         }
         notes.remove("")
-        XCTAssertGreaterThan(notes.count, 5)
+        XCTAssertGreaterThan(notes.count, 40)
         for language in ["de", "de-CH", "es", "it", "ja", "pt", "ro", "th"] {
             let url = try XCTUnwrap(Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: language))
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
             XCTAssertEqual(notes.filter { table[$0] == nil }, [], language)
+        }
+    }
+
+    @MainActor
+    func testThePlanGuideSpeaksThePersonsLanguage() throws {
+        let language = LanguageState.shared
+        let previous = language.language
+        defer { language.language = previous }
+        let answers = input {
+            $0.goal = "fat_loss"
+            $0.planWeeks = 12
+            $0.sessionsPerWeek = 3
+            $0.venue = "home"
+        }
+        func guide(_ input: TrainingInduction.Input) -> [[String]] {
+            TrainingInduction.planBriefing(
+                input: input, caution: "standard", sex: "male", weightKG: 80, plannedExerciseMinutes: 45,
+                hydrationMode: .custom, customHydrationTargetML: 2_550, displayUnit: "liters",
+                locale: language.language.locale, text: { language.text($0) }
+            ).slides.map { slide in
+                ([slide.eyebrow, slide.title, slide.body] + slide.bullets.map(\.text) + slide.energyPresets.map(\.label))
+                    .map { language.text($0) }
+            }
+        }
+        language.language = .german
+        XCTAssertEqual(guide(answers)[0][1], "12 Wochen Fettabbau · 3 Einheiten/Woche")
+        XCTAssertEqual(
+            guide(answers)[0][2],
+            "Dein Ziel und deine Antworten bestimmen Übungen, Pausen und Energieoptionen. Fürs Training zu Hause."
+        )
+        XCTAssertEqual(guide(answers)[2][1], "Dein Startziel: 2,55 L")
+
+        for goal in TrainingInduction.canonicalTrainingGoals {
+            for (venue, weeks) in [("home", 12), ("gym", 26), ("outdoors", 4)] {
+                var answers = answers
+                answers.goal = goal
+                answers.venue = venue
+                answers.planWeeks = weeks
+                language.language = .english
+                let english = guide(answers).flatMap { $0 }
+                for other in AppLanguage.allCases where other != .english {
+                    language.language = other
+                    let kept = zip(guide(answers).flatMap { $0 }, english).filter { $0 == $1 }.map(\.0)
+                    XCTAssertEqual(kept, [], "\(other) \(goal) \(venue)")
+                }
+            }
         }
     }
 

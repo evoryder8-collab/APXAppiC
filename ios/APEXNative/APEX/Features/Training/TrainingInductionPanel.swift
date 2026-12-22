@@ -205,7 +205,9 @@ struct TrainingInductionPanel: View {
             plannedExerciseMinutes: plannedMinutes,
             hydrationMode: preferences?.effectiveTargetMode ?? .automatic,
             customHydrationTargetML: preferences?.targetML,
-            displayUnit: preferences?.displayUnit ?? "liters"
+            displayUnit: preferences?.displayUnit ?? "liters",
+            locale: language.language.locale,
+            text: { language.text($0) }
         )
     }
 

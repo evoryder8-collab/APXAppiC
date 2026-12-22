@@ -526,7 +526,7 @@ final class LocalisationCoverageTests: XCTestCase {
             }
             let data = try Data(contentsOf: url)
             let table = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String]
-            XCTAssertEqual(table?.count, 104, "Unexpected compact-label count for \(language)")
+            XCTAssertEqual(table?.count, 106, "Unexpected compact-label count for \(language)")
             for key in ["Manage water access", "Enable water sharing", "Open Health"] {
                 XCTAssertNotNil(table?[key], "Missing water-access label: \(key) / \(language)")
             }

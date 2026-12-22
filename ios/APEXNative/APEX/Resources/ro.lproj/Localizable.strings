@@ -4199,7 +4199,6 @@
 
 /* Translation coverage closure 1-35 · 2026-08-27 */
 "    supported the planned training day" = "    a susținut ziua de antrenament planificată";
-"    ·   sessions/week" = "    ·   sesiuni/săptămână";
 "  - Set  :  " = "  - Set  :  ";
 "  - Set  : skipped" = "  - Set  : omis";
 "  Capacity & Core" = "  Capacitate și zona centrală";
@@ -4835,7 +4834,7 @@
 "TRAINING RHYTHM" = "RITMUL ANTRENAMENTELOR";
 "Taper swap" = "Înlocuire pentru taper";
 "Taper swap: keeps the mid-back fresh without loading" = "Înlocuire pentru taper: menține mijlocul spatelui odihnit, fără încărcare";
-"Taper:  % fewer sets,     to  " = "Taper:  % mai puține seturi,     la  ";
+"Taper:  % fewer sets,     to  " = "Reducerea volumului:  % mai puține serii,   până la  ";
 "Tea" = "Ceai";
 "%d of %d taken" = "%d din %d administrate";
 "Add %d millilitres of %@" = "Adaugă %d ml: %@";
@@ -4953,7 +4952,6 @@
 "Your plan is not fully synced yet. Please try again." = "Planul tău nu este încă sincronizat complet. Încearcă din nou.";
 "Your programme and meal definitions are from an earlier release. Open FITR MAX on the web once to bring them up to date; your logged history is untouched." = "Programul și definițiile meselor provin dintr-o versiune anterioară. Deschide o dată FITR MAX pe web ca să le actualizezi; istoricul înregistrat rămâne neatins.";
 "Your session" = "Sesiunea ta";
-"Your starting target:  " = "Ținta ta de pornire:  ";
 "^no loaded warm-up" = "^fără încălzire cu greutăți";
 "adaptation: : " = "adaptare: :";
 "air bike" = "air bike";
@@ -6263,7 +6261,6 @@
 "Hold the loaded position, breathing steadily. Length under tension is what is being trained." = "Menține poziția sub sarcină și respiră calm. Se antrenează întinderea sub tensiune.";
 "Strength sessions, plus energy choices for losing fat" = "Sesiuni de forță și opțiuni de energie pentru pierderea grăsimii";
 "Strength sessions with short rests to go with your cardio" = "Sesiuni de forță cu pauze scurte, pe lângă antrenamentul tău cardio";
-"Your goal and answers set the exercises, rest times and energy choices. Built  ." = "Obiectivul și răspunsurile tale stabilesc exercițiile, pauzele și opțiunile de energie. Creat  .";
 "Barbell Glute Bridge" = "Podul fesier cu haltera";
 "Barbell Rack Pull" = "Rack pull cu haltera";
 "Kettlebell Romanian Deadlift" = "Îndreptări românești cu kettlebell";
@@ -6278,3 +6275,37 @@
 "Chair Step-Up" = "Urcare pe scaun";
 "Hip Thrust (Bodyweight)" = "Împins de șold (greutatea corpului)";
 "Your generated plan is active. Rebuild it any time." = "Planul tău generat e activ. Îl poți reconstrui oricând.";
+"Outdoor Full Body A" = "Tot corpul în aer liber A";
+"Outdoor Full Body B" = "Tot corpul în aer liber B";
+"Outdoor Full Body C" = "Tot corpul în aer liber C";
+"Outdoor Upper A" = "Partea superioară în aer liber A";
+"Outdoor Upper B" = "Partea superioară în aer liber B";
+"Outdoor Lower A" = "Partea inferioară în aer liber A";
+"Outdoor Lower B" = "Partea inferioară în aer liber B";
+"Mobility & Core" = "Mobilitate și zona centrală";
+"Recovery Session" = "Sesiune de recuperare";
+"Home Capacity & Core" = "Capacitate și zona centrală acasă";
+"Home Mobility & Core" = "Mobilitate și zona centrală acasă";
+"Home Recovery Session" = "Sesiune de recuperare acasă";
+"Outdoor Capacity & Core" = "Capacitate și zona centrală în aer liber";
+"Outdoor Mobility & Core" = "Mobilitate și zona centrală în aer liber";
+"Outdoor Recovery Session" = "Sesiune de recuperare în aer liber";
+"4-Week Home Foundation" = "Bază de 4 săptămâni acasă";
+"8-Week Home Foundation" = "Bază de 8 săptămâni acasă";
+"4-Week Gym Foundation" = "Bază de 4 săptămâni la sală";
+"8-Week Gym Foundation" = "Bază de 8 săptămâni la sală";
+"4-Week Outdoor Foundation" = "Bază de 4 săptămâni în aer liber";
+"8-Week Outdoor Foundation" = "Bază de 8 săptămâni în aer liber";
+"12-Week Outdoor Foundation" = "Bază de 12 săptămâni în aer liber";
+"Personal Outdoor Main Phase" = "Fază principală personală în aer liber";
+"%d-week %@ · %d sessions/week" = "%1$d săptămâni · %2$@ · %3$d sesiuni/săpt.";
+"6-month %@ · %d sessions/week" = "6 luni · %1$@ · %2$d sesiuni/săpt.";
+"muscle-building" = "masă musculară";
+"fat-loss" = "pierdere de grăsime";
+"strength" = "forță";
+"endurance" = "rezistență";
+"outdoors" = "în aer liber";
+"Your goal and answers set the exercises, rest times and energy choices. Built %@." = "Obiectivul și răspunsurile tale stabilesc exercițiile, pauzele și opțiunile de energie. Pentru antrenament %@.";
+"Your starting target: %@" = "Ținta ta inițială: %@";
+"%.2f L" = "%.2f L";
+"%.2f US gal" = "%.2f US gal";

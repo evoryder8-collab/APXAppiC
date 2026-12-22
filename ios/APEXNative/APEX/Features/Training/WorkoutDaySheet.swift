@@ -11,6 +11,7 @@ import SwiftUI
 struct WorkoutDaySheet: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var language = LanguageState.shared
 
     let date: String
@@ -102,7 +103,7 @@ struct WorkoutDaySheet: View {
         guard let date = ISO8601DateFormatter.apexDateOnly.date(from: date) else { return self.date }
         let formatter = DateFormatter()
         formatter.locale = language.language.locale
-        formatter.dateFormat = "EEEE, d MMMM"
+        formatter.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
         return formatter.string(from: date)
     }
 
@@ -257,7 +258,7 @@ struct WorkoutDaySheet: View {
                 plan.isRecoveryMicro ? "Recovery micro-session" : (plan.programDay?.name ?? calendarDay.title)
             ))
             .font(APEXFont.display(26))
-            Label(language.text(calendarDay.accessibilityStatus), systemImage: calendarDay.state.symbolName)
+            Label(calendarDay.statusLabels.map(language.text).joined(separator: ", "), systemImage: calendarDay.state.symbolName)
                 .font(APEXFont.mono(10, weight: .bold))
                 .foregroundStyle(accent)
             if let day = plan.programDay, !plan.isRecoveryMicro {
@@ -282,7 +283,7 @@ struct WorkoutDaySheet: View {
                 } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(language.text(candidate.programDay?.name ?? "Rest"))
+                            Text(language.text(candidate.programDay?.name ?? "Rest day"))
                                 .font(APEXFont.body(14, weight: .black))
                                 .foregroundStyle(APEXColor.ink)
                                 .multilineTextAlignment(.leading)
@@ -336,10 +337,17 @@ struct WorkoutDaySheet: View {
         let recommendation = exercise.incrementKG > 0
             ? ProgressionEngine.recommend(session.data, exercise: exercise)
             : nil
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let titleRow = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        let detailRow = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 11))
         return GlassCard(radius: 20, padding: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 GuidedPreviewPhoto(exercise: exercise, height: 150)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                titleRow {
                     Text(language.text(exercise.name))
                         .font(APEXFont.body(14, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
@@ -353,13 +361,14 @@ struct WorkoutDaySheet: View {
                             .font(APEXFont.mono(8, weight: .bold))
                             .foregroundStyle(APEXColor.amberDeep)
                     }
-                    Spacer(minLength: 6)
+                    if !stacked { Spacer(minLength: 6) }
                     Text(prescription(planned))
                         .font(APEXFont.mono(12, weight: .bold))
                         .foregroundStyle(accent)
                         .fixedSize()
                 }
-                HStack(spacing: 11) {
+                detailRow {
+                    if exercise.perSide { Text(language.text("per side")) }
                     if exercise.restSeconds > 0 {
                         Text(language.format("rest %ds", exercise.restSeconds))
                     }
@@ -408,7 +417,7 @@ struct WorkoutDaySheet: View {
         case "minutes": reps = language.format("%d-%d min", exercise.repMin, exercise.repMax)
         default: reps = exercise.repMin == exercise.repMax ? "\(exercise.repMin)" : "\(exercise.repMin)-\(exercise.repMax)"
         }
-        return "\(planned.plannedSets)x\(reps)\(exercise.perSide ? "/side" : "")"
+        return "\(planned.plannedSets)x\(reps)"
     }
 
     private func recordedCard(_ workout: WorkoutSession) -> some View {
@@ -453,9 +462,13 @@ struct WorkoutDaySheet: View {
     }
 
     private var dayControls: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let row = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+        return VStack(alignment: .leading, spacing: 12) {
             Divider()
-            HStack(alignment: .center, spacing: 14) {
+            row {
                 VStack(alignment: .leading, spacing: 5) {
                     Label(language.text("Water · one record with Nutrition"), systemImage: "drop.fill")
                         .font(APEXFont.body(11, weight: .bold))
@@ -472,14 +485,14 @@ struct WorkoutDaySheet: View {
                         }
                     }
                 }
-                Spacer(minLength: 0)
+                if !stacked { Spacer(minLength: 0) }
                 Button {
                     toggleDeload()
                 } label: {
                     Text(language.text(isDeloadMarked ? "Deload day ✓" : "Mark deload"))
                         .font(APEXFont.body(12, weight: .bold))
                         .padding(.horizontal, 13)
-                        .frame(height: 40)
+                        .frame(minHeight: 40)
                         .foregroundStyle(isDeloadMarked ? .white : APEXColor.cyan)
                         .background(
                             isDeloadMarked

@@ -1708,7 +1708,9 @@ enum TrainingInduction {
         plannedExerciseMinutes: Int,
         hydrationMode: HydrationTargetMode,
         customHydrationTargetML: Int?,
-        displayUnit: String
+        displayUnit: String,
+        locale: Locale = AppLanguage.english.locale,
+        text: (String) -> String = { $0 }
     ) -> PlanBriefing {
         let hydration = HydrationTargetPolicy.resolve(
             sex: sex,
@@ -1719,7 +1721,6 @@ enum TrainingInduction {
         )
         let planWeeks = canonicalPlanWeeks(input.planWeeks)
         let trainingGoal = canonicalTrainingGoal(input.goal)
-        let duration = planWeeks == 26 ? "6-month" : "\(planWeeks)-week"
         let goal: String
         switch trainingGoal {
         case "muscle": goal = "muscle-building"
@@ -1728,6 +1729,9 @@ enum TrainingInduction {
         case "endurance": goal = "endurance"
         default: goal = "general fitness"
         }
+        let title = planWeeks == 26
+            ? String(format: text("6-month %@ · %d sessions/week"), locale: locale, text(goal), input.sessionsPerWeek)
+            : String(format: text("%d-week %@ · %d sessions/week"), locale: locale, planWeeks, text(goal), input.sessionsPerWeek)
         let venue: String
         switch input.venue {
         case "gym": venue = "in the gym"
@@ -1736,9 +1740,9 @@ enum TrainingInduction {
         }
         let target: String
         if displayUnit == "gallons" {
-            target = String(format: "%.2f US gal", Double(hydration.targetML) / 3_785.411_784)
+            target = String(format: text("%.2f US gal"), locale: locale, Double(hydration.targetML) / 3_785.411_784)
         } else {
-            target = String(format: "%.2f L", Double(hydration.targetML) / 1_000)
+            target = String(format: text("%.2f L"), locale: locale, Double(hydration.targetML) / 1_000)
         }
         let safetyBody = caution == "clearance"
             ? "Your answers require clinical clearance before loaded training. Start only when the clinician managing your recovery approves it."
@@ -1753,8 +1757,8 @@ enum TrainingInduction {
                 PlanBriefingSlide(
                     kind: .overview,
                     eyebrow: "WHY THIS PLAN FITS",
-                    title: "\(duration) \(goal) · \(input.sessionsPerWeek) sessions/week",
-                    body: "Your goal and answers set the exercises, rest times and energy choices. Built \(venue).",
+                    title: title,
+                    body: String(format: text("Your goal and answers set the exercises, rest times and energy choices. Built %@."), text(venue)),
                     bullets: [
                         PlanBriefingBullet(text: "Your calendar now has real start and end dates.", icon: .calendar),
                         PlanBriefingBullet(text: "Every session respects the equipment and recovery limits you selected.", icon: .dumbbell),
@@ -1785,7 +1789,7 @@ enum TrainingInduction {
                 PlanBriefingSlide(
                     kind: .hydration,
                     eyebrow: "HYDRATION",
-                    title: "Your starting target: \(target)",
+                    title: String(format: text("Your starting target: %@"), target),
                     body: "This includes drinks and water in food. Recorded activity can adjust it later.",
                     bullets: [
                         PlanBriefingBullet(text: "Plain water and regular meals cover most shorter sessions.", icon: .water),

@@ -114,6 +114,7 @@ struct TrainingCalendarView: View {
                     Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(language.text("Previous month"))
                 .accessibilityIdentifier("calendar-previous-month")
                 Spacer()
                 Text(TrainingCalendarDay.monthTitle(month, locale: language.language.locale).uppercased(with: language.language.locale))
@@ -126,6 +127,7 @@ struct TrainingCalendarView: View {
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(language.text("Next month"))
                 .accessibilityIdentifier("calendar-next-month")
             }
             .foregroundStyle(APEXColor.secondaryInk)
@@ -191,8 +193,14 @@ struct TrainingCalendarView: View {
 
                 VStack(spacing: 0) {
                     HStack(alignment: .top, spacing: 2) {
+                        // Seven columns hold no larger digits: past this size the days read "…".
                         Text(dayNumber(key))
-                            .font(APEXFont.mono(10, weight: .bold))
+                            .font(.system(
+                                size: min(UIFontMetrics(forTextStyle: .caption1).scaledValue(for: 10), 16),
+                                weight: .bold,
+                                design: .monospaced
+                            ))
+                            .fixedSize()
                         Spacer(minLength: 0)
                         if inMonth {
                             Image(systemName: day.state.symbolName)
@@ -211,10 +219,15 @@ struct TrainingCalendarView: View {
                     }
                     Spacer(minLength: 0)
                     if inMonth {
-                        Text(day.state.shortLabel)
-                            .font(APEXFont.mono(7, weight: .bold))
-                            .tracking(0.8)
-                            .foregroundStyle(style.code)
+                        // The icon and the legend carry the state where large text leaves no room for the word.
+                        ViewThatFits(in: .horizontal) {
+                            Text(language.shortText(day.state.shortLabel))
+                                .font(APEXFont.mono(7, weight: .bold))
+                                .tracking(0.8)
+                                .foregroundStyle(style.code)
+                                .fixedSize()
+                            Color.clear.frame(width: 0, height: 0)
+                        }
                     }
                 }
                 .foregroundStyle(style.ink)
@@ -400,8 +413,7 @@ struct TrainingCalendarView: View {
         var parts = [
             TrainingCalendarDay.spokenDate(day.date, locale: language.language.locale),
             language.text(day.title),
-            language.text(day.accessibilityStatus),
-        ]
+        ] + day.statusLabels.map(language.text)
         if waterDates.contains(day.date) { parts.append(language.text("Water 2.5L+")) }
         if importedDates.contains(day.date) { parts.append(language.text("Imported activity")) }
         return parts.joined(separator: ", ")

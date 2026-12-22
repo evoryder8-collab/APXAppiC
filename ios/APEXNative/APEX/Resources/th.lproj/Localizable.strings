@@ -4199,7 +4199,6 @@
 
 /* Translation coverage closure 1-35 · 2026-08-27 */
 "    supported the planned training day" = "    ช่วยเสริมวันฝึกตามแผน";
-"    ·   sessions/week" = "    ·   เซสชัน/สัปดาห์";
 "  - Set  :  " = "  - เซต  :  ";
 "  - Set  : skipped" = "  - เซต  : ข้าม";
 "  Capacity & Core" = "  ความฟิตและแกนกลางลำตัว";
@@ -4835,7 +4834,7 @@
 "TRAINING RHYTHM" = "จังหวะการฝึก";
 "Taper swap" = "สลับท่าช่วงเทเปอร์";
 "Taper swap: keeps the mid-back fresh without loading" = "สลับท่าช่วงเทเปอร์: ให้หลังส่วนกลางสดชื่นโดยไม่ต้องรับน้ำหนัก";
-"Taper:  % fewer sets,     to  " = "ช่วงเทเปอร์: ลดเซตลง  %,     เป็น  ";
+"Taper:  % fewer sets,     to  " = "ช่วงเทเปอร์: ลดเซตลง  % อีก   ถึง  ";
 "Tea" = "ชา";
 "%d of %d taken" = "รับประทานแล้ว %d จาก %d";
 "Add %d millilitres of %@" = "เพิ่ม %d มิลลิลิตร: %@";
@@ -4953,7 +4952,6 @@
 "Your plan is not fully synced yet. Please try again." = "แผนของคุณยังซิงก์ไม่ครบ โปรดลองอีกครั้ง";
 "Your programme and meal definitions are from an earlier release. Open FITR MAX on the web once to bring them up to date; your logged history is untouched." = "โปรแกรมและข้อมูลมื้ออาหารของคุณมาจากเวอร์ชันก่อนหน้า เปิด FITR MAX บนเว็บหนึ่งครั้งเพื่ออัปเดต ประวัติที่บันทึกไว้จะไม่ได้รับผลกระทบ";
 "Your session" = "เซสชันของคุณ";
-"Your starting target:  " = "เป้าหมายเริ่มต้นของคุณ:  ";
 "^no loaded warm-up" = "^ไม่มีวอร์มอัปแบบใช้น้ำหนัก";
 "adaptation: : " = "ปรับ:";
 "air bike" = "จักรยานลม";
@@ -6263,7 +6261,6 @@
 "Hold the loaded position, breathing steadily. Length under tension is what is being trained." = "ค้างท่าขณะรับน้ำหนัก หายใจสม่ำเสมอ เป็นการฝึกกล้ามเนื้อในช่วงยืดภายใต้แรงต้าน";
 "Strength sessions, plus energy choices for losing fat" = "ฝึกแรงต้าน พร้อมตัวเลือกพลังงานสำหรับลดไขมัน";
 "Strength sessions with short rests to go with your cardio" = "ฝึกแรงต้านแบบพักสั้น ทำควบคู่กับคาร์ดิโอของคุณ";
-"Your goal and answers set the exercises, rest times and energy choices. Built  ." = "เป้าหมายและคำตอบของคุณกำหนดท่าฝึก เวลาพัก และตัวเลือกพลังงาน สร้าง  .";
 "Barbell Glute Bridge" = "สะพานก้นด้วยบาร์เบล";
 "Barbell Rack Pull" = "แร็คพูลด้วยบาร์เบล";
 "Kettlebell Romanian Deadlift" = "โรมาเนียนเดดลิฟต์เคตเทิลเบล";
@@ -6278,3 +6275,37 @@
 "Chair Step-Up" = "ก้าวขึ้นเก้าอี้";
 "Hip Thrust (Bodyweight)" = "ฮิปทรัสต์ (น้ำหนักตัว)";
 "Your generated plan is active. Rebuild it any time." = "แผนที่สร้างไว้กำลังใช้งานอยู่ สร้างใหม่ได้ทุกเมื่อ";
+"Outdoor Full Body A" = "ทั่วร่างกายกลางแจ้ง A";
+"Outdoor Full Body B" = "ทั่วร่างกายกลางแจ้ง B";
+"Outdoor Full Body C" = "ทั่วร่างกายกลางแจ้ง C";
+"Outdoor Upper A" = "ช่วงบนกลางแจ้ง A";
+"Outdoor Upper B" = "ช่วงบนกลางแจ้ง B";
+"Outdoor Lower A" = "ช่วงล่างกลางแจ้ง A";
+"Outdoor Lower B" = "ช่วงล่างกลางแจ้ง B";
+"Mobility & Core" = "ความคล่องตัวและแกนกลางลำตัว";
+"Recovery Session" = "เซสชันฟื้นฟู";
+"Home Capacity & Core" = "ความฟิตและแกนกลางลำตัวที่บ้าน";
+"Home Mobility & Core" = "ความคล่องตัวและแกนกลางลำตัวที่บ้าน";
+"Home Recovery Session" = "เซสชันฟื้นฟูที่บ้าน";
+"Outdoor Capacity & Core" = "ความฟิตและแกนกลางลำตัวกลางแจ้ง";
+"Outdoor Mobility & Core" = "ความคล่องตัวและแกนกลางลำตัวกลางแจ้ง";
+"Outdoor Recovery Session" = "เซสชันฟื้นฟูกลางแจ้ง";
+"4-Week Home Foundation" = "พื้นฐานที่บ้าน 4 สัปดาห์";
+"8-Week Home Foundation" = "พื้นฐานที่บ้าน 8 สัปดาห์";
+"4-Week Gym Foundation" = "พื้นฐานในยิม 4 สัปดาห์";
+"8-Week Gym Foundation" = "พื้นฐานในยิม 8 สัปดาห์";
+"4-Week Outdoor Foundation" = "พื้นฐานกลางแจ้ง 4 สัปดาห์";
+"8-Week Outdoor Foundation" = "พื้นฐานกลางแจ้ง 8 สัปดาห์";
+"12-Week Outdoor Foundation" = "พื้นฐานกลางแจ้ง 12 สัปดาห์";
+"Personal Outdoor Main Phase" = "ช่วงหลักสำหรับฝึกกลางแจ้ง";
+"%d-week %@ · %d sessions/week" = "%2$@ · %1$d สัปดาห์ · %3$d ครั้ง/สัปดาห์";
+"6-month %@ · %d sessions/week" = "%1$@ · 6 เดือน · %2$d ครั้ง/สัปดาห์";
+"muscle-building" = "สร้างกล้ามเนื้อ";
+"fat-loss" = "ลดไขมัน";
+"strength" = "เพิ่มความแข็งแรง";
+"endurance" = "ความทนทาน";
+"outdoors" = "กลางแจ้ง";
+"Your goal and answers set the exercises, rest times and energy choices. Built %@." = "เป้าหมายและคำตอบของคุณกำหนดท่าฝึก เวลาพัก และตัวเลือกพลังงาน สำหรับฝึก%@";
+"Your starting target: %@" = "เป้าหมายเริ่มต้น: %@";
+"%.2f L" = "%.2f ลิตร";
+"%.2f US gal" = "%.2f แกลลอนสหรัฐ";
