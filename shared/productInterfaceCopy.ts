@@ -199,7 +199,7 @@ export const productInterfaceCopy: Array<readonly [string, string, string, strin
   ["Chest Press", "Brustpresse", "Brustpresse", "Chest press", "Press de pecho", "Press de peito", "チェストプレス", "Împins pentru piept", "เชสต์เพรส"],
   ["Overhead Press", "Überkopfpresse", "Überkopfpresse", "Spinte sopra la testa", "Press por encima de la cabeza", "Press acima da cabeça", "オーバーヘッドプレス", "Împins deasupra capului", "โอเวอร์เฮดเพรส"],
   ["Landmine Press", "Landmine Press", "Landmine Press", "Landmine press", "Press landmine", "Press landmine", "ランドマインプレス", "Împins cu bara ancorată", "แลนด์ไมน์เพรส"],
-  ["Pike Push-Up", "Pike Push-Up", "Pike Push-Up", "Pike Push-Up", "Pike Push-Up", "Pike Push-Up", "Pikeプッシュアップ", "Flotare pike", "ไพก์วิดพื้น"],
+  ["Pike Push-Up", "Pike Push-Up", "Pike Push-Up", "Pike Push-Up", "Pike Push-Up", "Pike Push-Up", "パイクプッシュアップ", "Flotare pike", "ไพก์วิดพื้น"],
   ["Dip", "Dips", "Dips", "Dip alle parallele", "Fondos", "Fundos", "ディップス", "Flotări la paralele", "ดิป"],
   ["Biceps Curl", "Bizepscurl", "Bizepscurl", "Curl per bicipiti", "Curl de bíceps", "Curl de bíceps", "アームカール", "Flexii pentru biceps", "ไบเซ็ปส์เคิร์ล"],
   ["Chest Fly", "Fliegende für die Brust", "Fliegendi für d Brust", "Croci per il petto", "Aperturas de pecho", "Aberturas de peito", "チェストフライ", "Fluturări pentru piept", "เชสต์ฟลาย"],
