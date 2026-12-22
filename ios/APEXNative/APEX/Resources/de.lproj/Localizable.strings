@@ -6469,3 +6469,4 @@
 "Mark lap" = "Runde markieren";
 "Show my location" = "Meinen Standort zeigen";
 "mg" = "mg";
+"You increased %@ by %@ kg across %@." = "Du hast %1$@ über %3$@ um %2$@ kg gesteigert.";

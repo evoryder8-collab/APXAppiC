@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { assessJointCheckin, buildExerciseFamilies, buildStrengthSeries, checkinDue, distinctInsightTexts, finishedWorkouts, recordIndex, sessionStrengthInsights, totalRecordedWork, withoutReplays, workingLoads } from '../src/lib/strengthProgress.ts'
+import { assessJointCheckin, buildExerciseFamilies, buildStrengthSeries, checkinDue, distinctInsightTexts, finishedWorkouts, recordIndex, sessionStrengthInsights, strengthInsightText, totalRecordedWork, withoutReplays, workingLoads } from '../src/lib/strengthProgress.ts'
 import { seedProfile } from '../src/data/seed.ts'
 import { exerciseHistory, guardianCheck, recommendLoad, typicalIncrement } from '../src/lib/progression.ts'
 import { EMPTY_DATA, type AppData, type Exercise, type JointCheckin, type ProgramDay } from '../src/lib/types.ts'
@@ -133,6 +133,24 @@ test('tracked history survives regenerated exercise row ids and keeps one point 
   assert.equal(series[0].key, 'movement:forward_lunge')
   assert.deepEqual(series[0].points.map((point) => point.topWeight), [20, 25])
   assert.deepEqual(series[0].points.map((point) => point.volume), [480, 600])
+})
+
+test('the receipt claims a rise in strength only when the estimate rose', () => {
+  // iPhone testInsightTextReportsDirectionInThePersonsLanguage
+  const data = strengthData()
+  const insight = sessionStrengthInsights(data, 's2').find((row) => (row.loadDelta ?? 0) > 0)!
+  const say = (estimated1rmDelta: number | null, language: 'en' | 'ro' | 'th', daysCompared = 31) =>
+    strengthInsightText({ ...insight, name: 'Bench Press', loadDelta: 2.5, daysCompared, estimated1rmDelta }, language)
+  assert.equal(say(6, 'en'), 'You increased Bench Press by 2.5 kg across 31 days. Estimated strength rose 6.0 kg.')
+  assert.equal(say(6, 'ro'), 'Ai crescut greutatea de lucru pentru Bench Press cu 2.5 kg în 31 de zile. Forța estimată a urcat cu 6.0 kg.')
+  assert.equal(say(6, 'th'), 'น้ำหนักฝึก Bench Press เพิ่มขึ้น 2.5 กก. ใน 31 วัน ความแข็งแรงโดยประมาณเพิ่ม 6.0 กก.')
+  for (const change of [0, -3.4, null]) {
+    assert.equal(say(change, 'en'), 'You increased Bench Press by 2.5 kg across 31 days.')
+    assert.equal(say(change, 'ro'), 'Ai crescut greutatea de lucru pentru Bench Press cu 2.5 kg în 31 de zile.')
+    assert.equal(say(change, 'th'), 'น้ำหนักฝึก Bench Press เพิ่มขึ้น 2.5 กก. ใน 31 วัน')
+  }
+  assert.equal(say(null, 'ro', 1), 'Ai crescut greutatea de lucru pentru Bench Press cu 2.5 kg în 1 zi.')
+  assert.equal(strengthInsightText({ ...insight, reference: null }, 'en'), null)
 })
 
 test('workout receipt removes repeated strength signal copy', () => {

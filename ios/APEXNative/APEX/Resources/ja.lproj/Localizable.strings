@@ -6469,3 +6469,4 @@
 "Mark lap" = "ラップを記録";
 "Show my location" = "現在地を表示";
 "mg" = "mg";
+"You increased %@ by %@ kg across %@." = "%1$@の重量が%3$@で%2$@ kg増えました。";
