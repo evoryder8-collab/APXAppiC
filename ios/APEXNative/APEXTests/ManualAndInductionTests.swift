@@ -1933,6 +1933,42 @@ final class TrainingInductionTests: XCTestCase {
         XCTAssertTrue(Set(["mat", "cardio_machine", "rack"]).isSubset(of: ids(["mat", "cardio_machine", "rack"])))
     }
 
+    func testNewPlansAndRowsWithoutAnIDBothFindTheMovementOfAGeneratedName() {
+        var byName: [String: String?] = [:]
+        let kits = [[], ["pullup_bar"], ["weighted_vest"], ["weighted_backpack"], ["resistance_bands"],
+                    TrainingInduction.equipmentCatalog.map(\.id)]
+        for venue in ["home", "outdoors", "gym"] {
+            for equipment in kits {
+                for (sessions, painful, operated) in [(2, false, false), (4, false, false), (7, false, false), (3, true, false), (3, false, true)] {
+                    let plan = TrainingInduction.generate(userID: user, input: input {
+                        $0.venue = venue
+                        $0.equipment = equipment
+                        $0.sessionsPerWeek = sessions
+                        $0.painAreas = painful ? ["knee"] : []
+                        $0.recentOperation = operated
+                    })
+                    for row in plan.exercises { byName[row.name] = .some(row.movementID) }
+                }
+            }
+        }
+        let expected = [
+            "Assisted Pull-Up": "band_assisted_pull_up", "Backpack Front Squat": "goblet_squat", "Band Hip Hinge": "band_good_morning",
+            "Controlled Chair Squat": "sit_to_stand", "Incline Pike Press": "pike_push_up", "Supported Split Squat": "split_squat",
+            "Towel Isometric Row": "towel_door_row", "Weighted Vest Push-Up": "weighted_push_up", "Weighted Vest Squat": "bodyweight_squat",
+        ]
+        for (name, id) in expected {
+            XCTAssertEqual(byName[name], id, name)
+            XCTAssertEqual(MovementTiming.movement(named: name, movementID: nil)?.id, id, "\(name) in an existing row")
+        }
+        XCTAssertEqual(byName.filter { $0.value == nil }.keys.sorted(),
+                       ["Bodyweight Hip Hinge", "Easy Walk", "March in Place", "Walking", "Weighted Vest March"])
+        func dumbbells(_ name: String) -> Int {
+            StrengthProgress.moved(loggedName: name, movement: MovementTiming.movement(named: name, movementID: nil), perSide: true).dumbbells
+        }
+        XCTAssertEqual(dumbbells("Supported Split Squat"), 1, "the other hand holds the support")
+        XCTAssertEqual(dumbbells("Split Squat"), 2)
+    }
+
     func testHighFrequencyWarningExplainsAdaptationRecoveryAndLimits() throws {
         XCTAssertNil(TrainingInduction.highFrequencyAdvisory(for: 5))
         let guidance = try XCTUnwrap(TrainingInduction.highFrequencyAdvisory(for: 7))

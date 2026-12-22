@@ -6,9 +6,11 @@ import test from 'node:test'
 import { MOVEMENTS } from '../src/data/movements.ts'
 import { buildSeedData } from '../src/data/seed.ts'
 import { followAlongFields } from '../src/lib/sessionShape.ts'
+import { descriptorForExercise } from '../src/lib/exerciseLogging.ts'
 import { planForDate } from '../src/lib/plan.ts'
 import { estimatedTimelineMinutes } from '../src/lib/playerTimeline.ts'
 import { repairSeedDefinitions } from '../src/lib/seedRepair.ts'
+import { dumbbellsMoved } from '../src/lib/strengthProgress.ts'
 import {
   EQUIPMENT_CATALOG,
   activeTrainingProgramDays,
@@ -297,6 +299,31 @@ test('every chosen item leads to an exercise that uses it and no plan needs more
     }
     assert.ok(plan.exercises.every(row => MOVEMENTS.find(item => item.id === row.movement_id)?.needsSpotter !== true))
   }
+})
+
+test('new plans and rows without an id both find the movement of a generated name', () => {
+  const byName = new Map<string, string | null>()
+  const kits = [[], ['pullup_bar'], ['weighted_vest'], ['weighted_backpack'], ['resistance_bands'], EQUIPMENT_CATALOG.map(item => item.id)]
+  for (const venue of ['home', 'outdoors', 'gym'] as const) for (const equipment of kits) {
+    for (const [health, sessions_per_week] of [[{}, 2], [{}, 4], [{}, 7], [{ pain_areas: ['knee'] }, 3], [{ recent_operation: true }, 3]] as const) {
+      const plan = generateTrainingPlan(userId, { ...baseInput, ...health, venue, equipment, sessions_per_week } as TrainingInductionInput)
+      for (const row of plan.exercises) byName.set(row.name, row.movement_id ?? null)
+    }
+  }
+  const expected = {
+    'Assisted Pull-Up': 'band_assisted_pull_up', 'Backpack Front Squat': 'goblet_squat', 'Band Hip Hinge': 'band_good_morning',
+    'Controlled Chair Squat': 'sit_to_stand', 'Incline Pike Press': 'pike_push_up', 'Supported Split Squat': 'split_squat',
+    'Towel Isometric Row': 'towel_door_row', 'Weighted Vest Push-Up': 'weighted_push_up', 'Weighted Vest Squat': 'bodyweight_squat',
+  }
+  for (const [name, id] of Object.entries(expected)) {
+    assert.equal(byName.get(name), id, name)
+    assert.equal(descriptorForExercise({ name, movement_id: null }).movementId, id, `${name} in an existing row`)
+  }
+  // The library has no unloaded hinge, its march is an interval drill that asks for rounds, and walks are cardio.
+  assert.deepEqual([...byName].filter(([, id]) => !id).map(([name]) => name).sort(),
+    ['Bodyweight Hip Hinge', 'Easy Walk', 'March in Place', 'Walking', 'Weighted Vest March'])
+  assert.equal(dumbbellsMoved('Supported Split Squat', null), 1, 'the other hand holds the support')
+  assert.equal(dumbbellsMoved('Split Squat', null), 2)
 })
 
 test('the equipment step offers only what can change a plan and keeps saved choices', () => {

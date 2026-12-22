@@ -121,6 +121,8 @@ enum StrengthProgress {
 
     /// Preserve an explicitly logged implement count separately from the number of working limbs.
     static func oneDumbbellBase(_ name: String) -> String? {
+        // The other hand holds the support.
+        if name == "Supported Split Squat" { return "Split Squat" }
         guard let option = ExerciseCatalog.hingeOption(named: name), option.id != option.movementID else { return nil }
         return "Single-Leg Romanian Deadlift"
     }
