@@ -207,7 +207,7 @@ struct FoodAmountSheet: View {
             let start = FoodPortionMath.defaultSelection(food, preference: preference, remembered: remembered)
             quantity = start.quantity
             unit = start.unit
-            quantityText = formatted(start.quantity)
+            quantityText = FoodQuantity.formatQuantity(start.quantity)
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -357,6 +357,8 @@ struct FoodAmountSheet: View {
                     .frame(height: 46)
                     .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .onChange(of: quantityText) { _, value in
+                        // The text is rounded for reading; only what is typed changes the amount.
+                        guard value != FoodQuantity.formatQuantity(quantity) else { return }
                         let normalized = value.replacingOccurrences(of: ",", with: ".")
                         quantity = max(0, Double(normalized) ?? 0)
                     }
@@ -374,7 +376,7 @@ struct FoodAmountSheet: View {
                             unit = option
                             let next: Double = (option == .grams || option == .millilitres) ? 100 : 1
                             quantity = next
-                            quantityText = formatted(next)
+                            quantityText = FoodQuantity.formatQuantity(next)
                         } label: {
                             Text(unitLabel(option))
                         }

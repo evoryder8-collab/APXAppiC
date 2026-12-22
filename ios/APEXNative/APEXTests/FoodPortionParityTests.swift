@@ -196,6 +196,13 @@ final class FoodPortionParityTests: XCTestCase {
         FoodLookupEnvelope(state: food == nil ? "not_found" : "found", source: nil, food: food, results: nil, message: nil)
     }
 
+    func testAnAmountReadsAsItIsLogged() {
+        for (amount, shown) in [(0.25, "0.25"), (0.5, "0.5"), (0.75, "0.75"), (1, "1"), (1.5, "1.5"), (37.5, "37.5"),
+                                (100, "100"), (1_250, "1250"), (1.0 / 3, "0.33"), (1e20, "—"), (.nan, "—")] {
+            XCTAssertEqual(FoodQuantity.formatQuantity(amount), shown)
+        }
+    }
+
     /* Parity: beginFoodSelection. A real piece opens as one piece; provider
        "serving_quantity" weights stay on the basis unit. */
     func testDefaultSelectionRules() {

@@ -981,6 +981,13 @@ enum FoodQuantity {
         return value == value.rounded() ? String(format: "%.0f", value) : String(format: "%.1f", value)
     }
 
+    /// An amount as it is logged. A quarter of a serving reads 0.25, never 0.2.
+    static func formatQuantity(_ value: Double) -> String {
+        guard isRepresentableTotal(value) else { return "—" }
+        return value.formatted(
+            .number.precision(.fractionLength(0...2)).grouping(.never).locale(Locale(identifier: "en_US_POSIX"))
+        )
+    }
 }
 
 struct FoodNutrients: Codable, Hashable, Sendable {

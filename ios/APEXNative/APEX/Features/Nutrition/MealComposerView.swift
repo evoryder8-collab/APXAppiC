@@ -1196,7 +1196,7 @@ private struct MealComposerItemCard: View {
                         TextField(language.text("Amount"), value: Binding(
                             get: { item.quantity },
                             set: { item.setQuantity($0, food: food) }
-                        ), format: .number.precision(.fractionLength(0...1)))
+                        ), format: .number.precision(.fractionLength(0...2)))
                             .keyboardType(.decimalPad)
                             .font(APEXFont.mono(16))
                             .multilineTextAlignment(.center)
@@ -1287,7 +1287,7 @@ private struct MealComposerItemCard: View {
                     TextField(language.text("Amount"), value: Binding(
                         get: { item.quantity },
                         set: { item.setQuantity($0, food: food) }
-                    ), format: .number.precision(.fractionLength(0...1)))
+                    ), format: .number.precision(.fractionLength(0...2)))
                         .keyboardType(.decimalPad)
                         .font(APEXFont.mono(density == .compact ? 18 : 22))
                         .multilineTextAlignment(.center)
@@ -1651,8 +1651,7 @@ private struct MealFoodPicker: View {
     }
 
     private func describeAmount(_ food: Food, _ quantity: Double, _ unit: FoodUnitKind) -> String {
-        let rounded = (quantity * 10).rounded() / 10
-        let number = FoodQuantity.formatAmount(rounded)
+        let number = FoodQuantity.formatQuantity(quantity)
         switch unit {
         case .serving, .piece:
             let equivalent = FoodPortionMath.equivalentAmount(food, quantity: quantity, unit: unit)
