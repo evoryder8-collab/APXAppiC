@@ -302,6 +302,18 @@ final class LocalisationCoverageTests: XCTestCase {
         }
     }
 
+    /// The built app keeps the later of two entries for one key, so a correction of the earlier one changed nothing.
+    func testNoTableHoldsAKeyTwice() throws {
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("APEX/Resources")
+        for language in AppLanguage.allCases where language != .english {
+            let table = try String(contentsOf: resources.appendingPathComponent("\(language.rawValue).lproj/Localizable.strings"), encoding: .utf8)
+            let keys = table.matches(of: /(?m)^\s*"((?:[^"\\]|\\.)*)"\s*=/).map { String($0.1) }
+            XCTAssertGreaterThan(keys.count, 6_000, language.rawValue)
+            XCTAssertEqual(Dictionary(grouping: keys, by: { $0 }).filter { $0.value.count > 1 }.keys.sorted(), [], language.rawValue)
+        }
+    }
+
     /// An English word must not be left stranded inside a non-Latin translation.
     ///
     /// Latin letters belong in Japanese and Thai all the time: product names,

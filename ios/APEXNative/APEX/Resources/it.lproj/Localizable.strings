@@ -89,7 +89,6 @@
 "Wearable activity" = "Attività dal dispositivo";
 "No wearable data for this day" = "Nessun dato del dispositivo per questo giorno";
 "Refresh Apple Health" = "Aggiorna Apple Health";
-"Today’s checklist" = "Checklist di oggi";
 "Good morning" = "Buongiorno";
 "Good afternoon" = "Buon pomeriggio";
 "Good evening" = "Buonasera";
@@ -250,7 +249,6 @@
 "Actual intake" = "Assunzione effettiva";
 "Actual reps" = "Ripetizioni effettive";
 "Adapted" = "Adattato";
-"Add another" = "Aggiungi un altro";
 "Add set" = "Aggiungi serie";
 "Add to day" = "Aggiungi al giorno";
 "Add to today" = "Aggiungi a oggi";
@@ -475,7 +473,6 @@
 "Completed" = "Completato";
 "Configure" = "Configura";
 "Configure amount" = "Configura la quantità";
-"Connect Apple Health" = "Collega Apple Health";
 "Consistency" = "Costanza";
 "Body signals" = "Segnali del corpo";
 "Best working load" = "Carico di lavoro migliore";
@@ -1442,7 +1439,6 @@
 
 /* Chrome: format strings, where placeholders may need to move */
 "%d steps" = "%d passi";
-"%d sessions" = "%d sessioni";
 "%d sessions a week" = "%d sessioni a settimana";
 "%d foods" = "%d alimenti";
 "%d supplements" = "%d integratori";
@@ -2526,7 +2522,6 @@
 "Sedentary" = "Sedentario";
 "Select every relevant constraint. FITR MAX calendar events are also considered automatically." = "Seleziona ogni vincolo rilevante. Anche gli eventi del calendario FITR MAX vengono considerati automaticamente.";
 "Serving type %@" = "Tipo di porzione %@";
-"Session style" = "Stile di sessione";
 "Set a stable foot position, brace before descending and keep the knees tracking with the toes. Use the deepest pain-free range you can control." = "Trova un appoggio stabile, attiva il tronco prima di scendere e mantieni le ginocchia in linea con le dita dei piedi. Usa la massima profondità che controlli senza dolore.";
 "Set the rear foot comfortably, keep the front foot fully planted and lower under control. Drive through the whole front foot without letting the knee collapse inward." = "Sistema il piede posteriore in una posizione comoda, tieni tutta la pianta del piede anteriore a terra e scendi sotto controllo. Spingi con tutto il piede davanti senza lasciare che il ginocchio ceda verso l’interno.";
 "Sets completed in this unfinished session have not been saved." = "Le serie completate in questa sessione non conclusa non sono state salvate.";
@@ -3071,7 +3066,6 @@
 "Cadence" = "Cadenza";
 "Cadence unavailable" = "Cadenza non disponibile";
 "Caffeine" = "Caffeina";
-"Calcium" = "Calcio";
 "Calendar context" = "Contesto calendario";
 "Calendar day actions" = "Azioni del giorno del calendario";
 "Calendar, strength and nutrition signals" = "Segnali di calendario, forza e nutrizione";
@@ -3187,7 +3181,6 @@
 "Conversational effort only; this session protects Monday instead of competing with it" = "Solo sforzo da conversazione: questa sessione protegge il lunedì invece di competere con esso";
 "Cooked" = "Cotto";
 "Cooldown" = "Defaticamento";
-"Copper" = "Rame";
 "Copy day" = "Copia giorno";
 "Cordyceps" = "Cordyceps";
 "Corrective work, never to failure" = "Lavoro correttivo, mai a cedimento";
@@ -3422,7 +3415,6 @@
 "Focus T25 · Speed 1.0" = "Focus T25 · Speed 1.0";
 "Focus T25 · Speed 2.0" = "Focus T25 · Speed 2.0";
 "Focus T25 · Speed 3.0" = "Focus T25 · Speed 3.0";
-"Focus T25 · Stretch" = "Focus T25 · Stretch";
 "Focus T25 · The Pyramid" = "Focus T25 · The Pyramid";
 "Focus T25 · Tuesday core" = "Focus T25 · Core del martedì";
 "Focus T25 · Wednesday lower and speed" = "Focus T25 · Mercoledì: parte inferiore e velocità";
@@ -3595,7 +3587,6 @@
 "Intervention methods and athlete populations vary. Orbit coordinates load rather than promising a specific performance gain." = "Metodi di intervento e popolazioni di atleti variano. Orbit coordina il carico invece di promettere uno specifico miglioramento della performance.";
 "Inulin (prebiotic fibre)" = "Inulina (fibra prebiotica)";
 "Inverted Row" = "Rematore inverso";
-"Iodine" = "Iodio";
 "Alpha-linolenic acid (ALA)" = "Acido alfa-linolenico (ALA)";
 "Docosahexaenoic acid (DHA)" = "Acido docosaesaenoico (DHA)";
 "Docosapentaenoic acid (DPA)" = "Acido docosapentaenoico (DPA)";
@@ -3738,7 +3729,6 @@
 "Saturated fat" = "Grassi saturi";
 "Iodised salt" = "Sale iodato";
 "Iodised sodium" = "Sodio iodato";
-"Iron" = "Ferro";
 "Is the expected climate familiar to you?" = "Il clima previsto ti è familiare?";
 "Item" = "Voce";
 "Its extracts are used adjunctively in oncology in some countries. That is not the same as a benefit for healthy people." = "I suoi estratti sono usati come terapia complementare in oncologia in alcuni paesi. Non equivale a un beneficio per le persone sane.";
@@ -3879,7 +3869,6 @@
 "MSM" = "MSM";
 "Maca" = "Maca";
 "Machine Hip Thrust" = "Hip thrust alla macchina";
-"Magnesium" = "Magnesio";
 "Magnesium Glycinate" = "Glicinato di magnesio";
 "Magnesium L-Threonate" = "Magnesio L-treonato";
 "Magnesium bisglycinate" = "Bisglicinato di magnesio";
@@ -3923,7 +3912,6 @@
 "Migros Oh! protein-rich milk" = "Latte Migros Oh! ricco di proteine";
 "Mileage is factual. Orbit does not declare footwear unsafe from a generic threshold." = "Il chilometraggio è un dato di fatto. Orbit non dichiara le scarpe non sicure in base a una soglia generica.";
 "Milk Thistle" = "Cardo mariano";
-"Minerals" = "Minerali";
 "Minimal exports show only FITR MAX, Before/After, and each photo’s date and time." = "Le esportazioni minime mostrano solo FITR MAX, Prima/Dopo, e data e ora di ogni foto.";
 "Minutes × reported effort." = "Minuti × sforzo segnalato.";
 "Missed / not logged" = "Saltato / non registrato";
@@ -4164,7 +4152,6 @@
 "Portal" = "Portale";
 "Portions recalculate with your activity and goal selection." = "Le porzioni si ricalcolano in base all'attività e all'obiettivo selezionati.";
 "Post Marathon" = "Post maratona";
-"Potassium" = "Potassio";
 "Power becoming visible" = "La potenza diventa visibile";
 "Power breakfast" = "Colazione energetica";
 "Practise familiar fueling before race day" = "Prova l'alimentazione abituale prima del giorno di gara";
@@ -4229,7 +4216,6 @@
 "Push A + Focus T25 Core" = "Push A + Focus T25 Core";
 "Push A · Calisthenics" = "Push A · Calistenica";
 "Push B" = "Push B";
-"Push B · Strength" = "Push B · Forza";
 "Push-Up" = "Piegamento sulle braccia";
 "Push-Ups" = "Piegamenti sulle braccia";
 "Push-ups, squats, rows/pull-ups and carries" = "Push-up, squat, rematori/trazioni e trasporti";
@@ -4442,7 +4428,6 @@
 "Selected foods" = "Alimenti selezionati";
 "Selected meals pasted" = "Pasti selezionati incollati";
 "Selected-food preset saved." = "Preset degli alimenti selezionati salvato.";
-"Selenium" = "Selenio";
 "Serotonin syndrome risk with antidepressants." = "Rischio di sindrome serotoninergica con antidepressivi.";
 "Serving type" = "Tipo di porzione";
 "Session checkpoints" = "Punti di controllo della sessione";
@@ -4755,18 +4740,13 @@
 "Vertical bars" = "Barre verticali";
 "Very little GPS data was recorded. Finish this run anyway?" = "Sono stati registrati pochissimi dati GPS. Vuoi terminare comunque questa corsa?";
 "View workout stats" = "Visualizza statistiche di allenamento";
-"Vitamin A" = "Vitamina A";
 "Vitamin B Complex" = "Complesso vitaminico B";
 "Vitamin B1" = "Vitamina B1";
-"Vitamin B12" = "Vitamina B12";
-"Vitamin B6" = "Vitamina B6";
-"Vitamin C" = "Vitamina C";
 "Vitamin C, low dose" = "Vitamina C, a basso dosaggio";
 "Vitamin D3" = "Vitamina D3";
 "Vitamin D3 + K2" = "Vitamina D3 + K2";
 "Vitamin D3 + K2 (MK-7)" = "Vitamina D3 + K2 (MK-7)";
 "Vitamin D3 + MK-7" = "Vitamina D3 + MK-7";
-"Vitamin E" = "Vitamina E";
 "Vitamin K2" = "Vitamina K2";
 "Vitamins" = "Vitamine";
 "Voice coach" = "Coach vocale";
@@ -4868,7 +4848,6 @@
 "Your saved morning weigh-ins across weeks and months." = "Le tue pesate mattutine salvate nel corso di settimane e mesi.";
 "Your synced information is safe. You will return to the animated profile selector and must sign in again." = "Le tue informazioni sincronizzate sono al sicuro. Tornerai al selettore animato dei profili e dovrai accedere di nuovo.";
 "You’re about to log out. Are you sure?" = "Stai per uscire. Sei sicuro?";
-"Zinc" = "Zinco";
 "Zinc bisglycinate" = "Bisglicinato di zinco";
 "Zoom in" = "Ingrandisci";
 "Zoom out" = "Riduci ingrandimento";

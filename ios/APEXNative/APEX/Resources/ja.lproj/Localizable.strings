@@ -89,7 +89,6 @@
 "Wearable activity" = "ウェアラブルの記録";
 "No wearable data for this day" = "この日のデータはありません";
 "Refresh Apple Health" = "Apple Healthを更新";
-"Today’s checklist" = "今日のチェックリスト";
 "Good morning" = "おはようございます";
 "Good afternoon" = "こんにちは";
 "Good evening" = "こんばんは";
@@ -250,7 +249,6 @@
 "Actual intake" = "実際の摂取量";
 "Actual reps" = "実際のレップ数";
 "Adapted" = "調整済み";
-"Add another" = "もう一つ追加";
 "Add set" = "セットを追加";
 "Add to day" = "その日に追加";
 "Add to today" = "今日に追加";
@@ -475,7 +473,6 @@
 "Completed" = "完了";
 "Configure" = "設定";
 "Configure amount" = "量を設定";
-"Connect Apple Health" = "Apple Healthに接続";
 "Consistency" = "継続性";
 "Body signals" = "身体のシグナル";
 "Best working load" = "最適な使用重量";
@@ -1442,7 +1439,6 @@
 
 /* Chrome: format strings, where placeholders may need to move */
 "%d steps" = "%d 歩";
-"%d sessions" = "%d セッション";
 "%d sessions a week" = "週 %d セッション";
 "%d foods" = "%d 件の食品";
 "%d supplements" = "%d 種のサプリメント";
@@ -2526,7 +2522,6 @@
 "Sedentary" = "座りがち";
 "Select every relevant constraint. FITR MAX calendar events are also considered automatically." = "当てはまる制約をすべて選んでください。FITR MAXのカレンダーの予定も自動的に考慮されます。";
 "Serving type %@" = "分量の単位 %@";
-"Session style" = "セッションスタイル";
 "Set a stable foot position, brace before descending and keep the knees tracking with the toes. Use the deepest pain-free range you can control." = "足元を安定させ、下ろす前に体幹を固めます。膝はつま先と同じ方向へ。痛みがなくコントロールできる範囲で、できるだけ深くしゃがみましょう。";
 "Set the rear foot comfortably, keep the front foot fully planted and lower under control. Drive through the whole front foot without letting the knee collapse inward." = "後ろ足は無理のない位置に置き、前足裏全体を床につけます。膝をつま先と同じ方向に保ちながらゆっくり下ろし、前足全体で押し返しましょう。";
 "Sets completed in this unfinished session have not been saved." = "この未完了のセッションで終えたセットは保存されていません。";
@@ -3071,7 +3066,6 @@
 "Cadence" = "ケイデンス";
 "Cadence unavailable" = "ケイデンスを取得できません";
 "Caffeine" = "カフェイン";
-"Calcium" = "カルシウム";
 "Calendar context" = "カレンダー情報";
 "Calendar day actions" = "カレンダーの日付操作";
 "Calendar, strength and nutrition signals" = "カレンダー、筋力、栄養のシグナル";
@@ -3187,7 +3181,6 @@
 "Conversational effort only; this session protects Monday instead of competing with it" = "会話できる強度のみ。このセッションは月曜と競合せず、月曜を守るためのものです";
 "Cooked" = "調理済み";
 "Cooldown" = "クールダウン";
-"Copper" = "銅";
 "Copy day" = "日をコピー";
 "Cordyceps" = "冬虫夏草（コルディセプス）";
 "Corrective work, never to failure" = "矯正エクササイズ。限界まで追い込まない";
@@ -3422,7 +3415,6 @@
 "Focus T25 · Speed 1.0" = "フォーカスT25 · スピード1.0";
 "Focus T25 · Speed 2.0" = "フォーカスT25・スピード2.0";
 "Focus T25 · Speed 3.0" = "フォーカスT25 · スピード3.0";
-"Focus T25 · Stretch" = "フォーカスT25・ストレッチ";
 "Focus T25 · The Pyramid" = "フォーカスT25・ピラミッド";
 "Focus T25 · Tuesday core" = "フォーカスT25・火曜コア";
 "Focus T25 · Wednesday lower and speed" = "フォーカスT25 · 水曜：下半身とスピード";
@@ -3595,7 +3587,6 @@
 "Intervention methods and athlete populations vary. Orbit coordinates load rather than promising a specific performance gain." = "介入方法やアスリートの集団はさまざまです。Orbitは特定のパフォーマンス向上を約束するのではなく、負荷を調整します。";
 "Inulin (prebiotic fibre)" = "イヌリン（プレバイオティクス食物繊維）";
 "Inverted Row" = "インバーテッドロウ";
-"Iodine" = "ヨウ素";
 "Alpha-linolenic acid (ALA)" = "α-リノレン酸 (ALA)";
 "Docosahexaenoic acid (DHA)" = "ドコサヘキサエン酸 (DHA)";
 "Docosapentaenoic acid (DPA)" = "ドコサペンタエン酸 (DPA)";
@@ -3738,7 +3729,6 @@
 "Saturated fat" = "飽和脂肪";
 "Iodised salt" = "ヨウ素添加塩";
 "Iodised sodium" = "ヨウ化ナトリウム";
-"Iron" = "鉄";
 "Is the expected climate familiar to you?" = "予想される気候に慣れていますか？";
 "Item" = "アイテム";
 "Its extracts are used adjunctively in oncology in some countries. That is not the same as a benefit for healthy people." = "その抽出物は一部の国でがん治療の補助として使われています。それは健康な人にとっての効果と同じではありません。";
@@ -3879,7 +3869,6 @@
 "MSM" = "MSM";
 "Maca" = "マカ";
 "Machine Hip Thrust" = "マシンヒップスラスト";
-"Magnesium" = "マグネシウム";
 "Magnesium Glycinate" = "グリシン酸マグネシウム";
 "Magnesium L-Threonate" = "L-スレオナートマグネシウム";
 "Magnesium bisglycinate" = "ビスグリシン酸マグネシウム";
@@ -3923,7 +3912,6 @@
 "Migros Oh! protein-rich milk" = "ミグロス Oh! たんぱく質が豊富なミルク";
 "Mileage is factual. Orbit does not declare footwear unsafe from a generic threshold." = "走行距離は事実に基づく数値です。Orbitが一般的な基準値だけでシューズを危険と判断することはありません。";
 "Milk Thistle" = "ミルクシスル";
-"Minerals" = "ミネラル";
 "Minimal exports show only FITR MAX, Before/After, and each photo’s date and time." = "最小限の書き出しでは、FITR MAX、Before/After、各写真の日時のみが表示されます。";
 "Minutes × reported effort." = "時間（分）× 自己申告の強度。";
 "Missed / not logged" = "未実施／未記録";
@@ -4164,7 +4152,6 @@
 "Portal" = "ポータル";
 "Portions recalculate with your activity and goal selection." = "活動と目標の選択に合わせて量が再計算されます。";
 "Post Marathon" = "マラソン後";
-"Potassium" = "カリウム";
 "Power becoming visible" = "パワーが見え始めています";
 "Power breakfast" = "パワー朝食";
 "Practise familiar fueling before race day" = "レース当日までに、慣れた補給を練習";
@@ -4229,7 +4216,6 @@
 "Push A + Focus T25 Core" = "プッシュA+フォーカスT25コア";
 "Push A · Calisthenics" = "プッシュA・カリステニクス";
 "Push B" = "プッシュB";
-"Push B · Strength" = "プッシュB · 筋力";
 "Push-Up" = "プッシュアップ";
 "Push-Ups" = "プッシュアップ";
 "Push-ups, squats, rows/pull-ups and carries" = "プッシュアップ、スクワット、ロー／プルアップ、キャリー";
@@ -4442,7 +4428,6 @@
 "Selected foods" = "選択した食品";
 "Selected meals pasted" = "選択した食事を貼り付けました";
 "Selected-food preset saved." = "選択した食品のプリセットを保存しました。";
-"Selenium" = "セレン";
 "Serotonin syndrome risk with antidepressants." = "抗うつ薬によるセロトニン症候群のリスクがある。";
 "Serving type" = "1回分の単位";
 "Session checkpoints" = "セッションチェックポイント";
@@ -4755,18 +4740,13 @@
 "Vertical bars" = "縦棒";
 "Very little GPS data was recorded. Finish this run anyway?" = "GPSデータがほとんど記録されていません。それでもこのランを終了しますか？";
 "View workout stats" = "ワークアウトの統計を表示";
-"Vitamin A" = "ビタミンA";
 "Vitamin B Complex" = "ビタミンB群";
 "Vitamin B1" = "ビタミンB1";
-"Vitamin B12" = "ビタミンB12";
-"Vitamin B6" = "ビタミンB6";
-"Vitamin C" = "ビタミンC";
 "Vitamin C, low dose" = "ビタミンC、低用量";
 "Vitamin D3" = "ビタミンD3";
 "Vitamin D3 + K2" = "ビタミンD3+K2";
 "Vitamin D3 + K2 (MK-7)" = "ビタミンD3+K2(MK-7)";
 "Vitamin D3 + MK-7" = "ビタミンD3+MK-7";
-"Vitamin E" = "ビタミンE";
 "Vitamin K2" = "ビタミンK2";
 "Vitamins" = "ビタミン";
 "Voice coach" = "ボイスコーチ";
@@ -4868,7 +4848,6 @@
 "Your saved morning weigh-ins across weeks and months." = "これまでの朝の体重記録（週・月単位）。";
 "Your synced information is safe. You will return to the animated profile selector and must sign in again." = "同期済みの情報は安全です。アニメーション付きのプロフィール選択画面に戻るので、もう一度サインインしてください。";
 "You’re about to log out. Are you sure?" = "ログアウトしようとしています。よろしいですか？";
-"Zinc" = "亜鉛";
 "Zinc bisglycinate" = "ビスグリシン酸亜鉛";
 "Zoom in" = "ズームイン";
 "Zoom out" = "ズームアウト";

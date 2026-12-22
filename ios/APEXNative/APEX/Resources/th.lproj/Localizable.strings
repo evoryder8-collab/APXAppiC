@@ -192,7 +192,6 @@
 "Add" = "เพิ่ม";
 "Add activity block" = "เพิ่มกิจกรรม";
 "Add an activity block" = "เพิ่มกิจกรรม";
-"Add another" = "เพิ่มอีก";
 "Add at least one exercise and give the workout a name." = "เพิ่มอย่างน้อยหนึ่งท่าและตั้งชื่อการฝึก";
 "Add at least one exercise." = "เพิ่มอย่างน้อยหนึ่งท่า";
 "Add food" = "เพิ่มอาหาร";
@@ -617,7 +616,6 @@
 "Configure amount" = "ตั้งค่าปริมาณ";
 "Configure food amount" = "ตั้งค่าปริมาณอาหาร";
 "confirm label dose" = "ตรวจขนาดจากฉลาก";
-"Connect Apple Health" = "เชื่อมต่อ Apple Health";
 "Consistency" = "ความสม่ำเสมอ";
 "Consistency matters more than one impressive session." = "ความสม่ำเสมอสำคัญกว่าการฝึกเด่นเพียงครั้งเดียว";
 "Continue induction" = "ทำแบบประเมินต่อ";
@@ -1021,7 +1019,6 @@
 "Focus T25 · Speed 1.0" = "Focus T25 · ความเร็ว 1.0";
 "Focus T25 · Speed 2.0" = "Focus T25 · ความเร็ว 2.0";
 "Focus T25 · Speed 3.0" = "Focus T25 · ความเร็ว 3.0";
-"Focus T25 · Stretch" = "Focus T25 · ยืดเหยียด";
 "Focus T25 · The Pyramid" = "Focus T25 · เดอะพีระมิด";
 "Focus T25 · Tuesday core" = "Focus T25 · แกนกลางวันอังคาร";
 "Focus T25 · Wednesday lower and speed" = "Focus T25 · ช่วงล่างและความเร็ววันพุธ";
@@ -1457,7 +1454,6 @@
 "Machine Chest Press" = "เครื่องดันอก";
 "Machine Hip Thrust" = "ฮิปทรัสต์ด้วยเครื่อง";
 "Machine Shoulder Press" = "เครื่องดันไหล่";
-"Magnesium" = "แมกนีเซียม";
 "Magnesium bisglycinate" = "แมกนีเซียมบิสไกลซิเนต";
 "Magnesium citrate" = "แมกนีเซียมซิเตรต";
 "Main phase" = "ช่วงหลัก";
@@ -2077,7 +2073,6 @@
 "Push A · Calisthenics" = "ดัน A · คาลิสเทนิกส์";
 "Push A + Focus T25 Core" = "ดัน A + Focus T25 แกนกลาง";
 "Push B" = "ดัน B";
-"Push B · Strength" = "ดัน B · เน้นแรง";
 "Push-Up" = "วิดพื้น";
 "Push-Ups" = "วิดพื้น";
 "Push-ups, squats, rows/pull-ups and carries" = "วิดพื้น สควอต โรว์หรือดึงข้อ และเดินถือของ";
@@ -2189,7 +2184,6 @@
 "Rest day" = "วันพัก";
 "Rest over." = "หมดเวลาพัก";
 "Rest seconds" = "เวลาพัก (วินาที)";
-"Restore" = "กู้คืน";
 "Restore one focused cardio session this week and arrive hydrated; endurance is the quickest quality to detrain." = "กลับมาทำคาร์ดิโอแบบตั้งใจ 1 ครั้งในสัปดาห์นี้และดื่มน้ำให้พอ ความอดทนลดลงเร็วที่สุดเมื่อหยุดฝึก";
 "Resume" = "วิ่งต่อ";
 "Retail, teaching, reception, or another mostly standing shift." = "งานร้านค้า สอนหนังสือ ต้อนรับ หรืองานกะที่ยืนเป็นส่วนใหญ่";
@@ -2640,7 +2634,6 @@
 "The recent attempt was faster than your typical private baseline." = "ครั้งล่าสุดเร็วกว่าค่าพื้นฐานส่วนตัวตามปกติ";
 "The recent attempt was slower; effort and conditions provide the missing context." = "ครั้งล่าสุดช้าลง ต้องดูแรงที่ใช้และสภาพแวดล้อมประกอบ";
 "The reviewed nutrition adjustment was added to that day." = "เพิ่มการปรับโภชนาการที่ตรวจแล้วลงในวันนั้น";
-"The right run,\nfor this body, today." = "การวิ่งที่เหมาะ\nกับร่างกายวันนี้";
 "The route poster could not be rendered." = "สร้างโปสเตอร์เส้นทางไม่สำเร็จ";
 "The run carried high recovery cost. Orbit proposes easy running next instead of another demanding run." = "การวิ่งนี้ต้องใช้การฟื้นตัวมาก Orbit เสนอให้วิ่งเบาครั้งถัดไปแทนการวิ่งหนักอีกครั้ง";
 "The run does not require a strength-programme change." = "การวิ่งนี้ไม่จำเป็นต้องเปลี่ยนโปรแกรมฝึกแรง";
@@ -2862,9 +2855,6 @@
 "View workout stats" = "ดูสถิติการฝึก";
 "Visual Progress" = "ภาพความก้าวหน้า";
 "Vitamin B1" = "วิตามินบี1";
-"Vitamin B12" = "วิตามินบี12";
-"Vitamin B6" = "วิตามินบี6";
-"Vitamin C" = "วิตามินซี";
 "Vitamin C, low dose" = "วิตามินซี ขนาดต่ำ";
 "Vitamin D3 + K2" = "วิตามินดี3 + เค2";
 "Vitamin D3 + K2 (MK-7)" = "วิตามิน D3 + K2 (MK-7)";
@@ -3034,7 +3024,6 @@
 "Your saved morning weigh-ins across weeks and months." = "น้ำหนักตอนเช้าที่บันทึกไว้ในช่วงหลายสัปดาห์และหลายเดือน";
 "Your searchable exercise studio, saved privately." = "คลังท่าที่ค้นหาได้และบันทึกแบบส่วนตัว";
 "Your synced information is safe. You will return to the animated profile selector and must sign in again." = "ข้อมูลที่ซิงก์ไว้ยังปลอดภัย คุณจะกลับไปหน้าเลือกโปรไฟล์และต้องเข้าสู่ระบบอีกครั้ง";
-"Zinc" = "สังกะสี";
 "Zinc bisglycinate" = "สังกะสีบิสไกลซิเนต";
 "Zoom in" = "ซูมเข้า";
 "Zoom out" = "ซูมออก";
@@ -3224,7 +3213,6 @@
 "Joints and connective tissue" = "ข้อต่อและเนื้อเยื่อเกี่ยวพัน";
 "Gut" = "ระบบทางเดินอาหาร";
 "Vitamins" = "วิตามิน";
-"Minerals" = "แร่ธาตุ";
 "Other" = "อื่น ๆ";
 
 /* Evidence strength */
@@ -3263,8 +3251,6 @@
 "Probiotic" = "โพรไบโอติก";
 "Vitamin K2" = "วิตามินเค 2";
 "Folate" = "โฟเลต";
-"Iron" = "ธาตุเหล็ก";
-"Iodine" = "ไอโอดีน";
 "Alpha-linolenic acid (ALA)" = "กรดแอลฟา-ไลโนเลนิก (ALA)";
 "Docosahexaenoic acid (DHA)" = "กรดโดโคซาเฮกซาอีโนอิก (DHA)";
 "Docosapentaenoic acid (DPA)" = "กรดโดโคซาเพนตาอีโนอิก (DPA)";
@@ -3286,13 +3272,11 @@
 "Recovery rhythm" = "จังหวะการฟื้นตัว";
 "RECOVERY RHYTHM" = "จังหวะการฟื้นตัว";
 "Four weeks, two short sessions each week. FITR MAX favours lower-load days and never replaces your current programme." = "สี่สัปดาห์ สัปดาห์ละสองเซสชันสั้น ๆ FITR MAX จะเลือกวันที่มีภาระเบากว่าและจะไม่แทนที่โปรแกรมปัจจุบันของคุณ";
-"Session style" = "รูปแบบเซสชัน";
 "FITR MAX guided" = "FITR MAX นำฝึก";
 "A short follow-along routine using reviewed movements." = "กิจวัตรนำฝึกสั้น ๆ ที่ใช้ท่าซึ่งผ่านการตรวจทานแล้ว";
 "My own session" = "เซสชันของฉัน";
 "Follow a mobility or recovery video or routine you trust, then log it honestly." = "ทำตามวิดีโอหรือกิจวัตรเคลื่อนไหวหรือฟื้นตัวที่คุณไว้ใจ แล้วบันทึกตามจริงเมื่อทำเสร็จ";
 "Your proposed dates" = "วันที่แนะนำ";
-"%d sessions" = "%d เซสชัน";
 "General movement support, not diagnosis or injury treatment. Use a comfortable range, stop if pain worsens, and seek qualified care for persistent or new symptoms." = "ใช้เพื่อสนับสนุนการเคลื่อนไหวทั่วไป ไม่ใช่การวินิจฉัยหรือรักษาอาการบาดเจ็บ เคลื่อนไหวในช่วงที่สบาย หยุดหากปวดมากขึ้น และปรึกษาผู้เชี่ยวชาญเมื่อมีอาการใหม่หรืออาการต่อเนื่อง";
 "Your coach manages this plan. Ask them to add the recovery rhythm for you." = "โค้ชเป็นผู้ดูแลแผนนี้ โปรดขอให้โค้ชเพิ่มจังหวะการฟื้นตัวให้คุณ";
 "Add recovery sessions" = "เพิ่มเซสชันฟื้นตัว";
@@ -3405,9 +3389,6 @@
 "Dietary fibre" = "ใยอาหาร";
 "Total sugars" = "น้ำตาลทั้งหมด";
 "Saturated fat" = "ไขมันอิ่มตัว";
-"Selenium" = "ซีลีเนียม";
-"Potassium" = "โพแทสเซียม";
-"Calcium" = "แคลเซียม";
 "NAC (N-Acetyl Cysteine)" = "NAC (เอ็น-อะเซทิลซิสเทอีน)";
 "Inositol" = "อิโนซิทอล";
 "Berberine" = "เบอร์เบอรีน";
@@ -3474,12 +3455,9 @@
 "Pea Protein" = "โปรตีนถั่วลันเตา";
 "Egg White Protein" = "โปรตีนไข่ขาว";
 "Vitamin B Complex" = "วิตามินบีรวม";
-"Vitamin E" = "วิตามินอี";
-"Vitamin A" = "วิตามินเอ";
 "Biotin" = "ไบโอติน";
 "Choline" = "โคลีน";
 "Chromium" = "โครเมียม";
-"Copper" = "ทองแดง";
 "MSM" = "MSM";
 "Boswellia" = "บอสเวลเลีย";
 "Hyaluronic Acid" = "กรดไฮยาลูรอนิก";
@@ -3913,7 +3891,6 @@
 "Cautious start" = "เริ่มอย่างระมัดระวัง";
 "Championship" = "การแข่งขัน";
 "Collapse" = "ย่อ";
-"Collapsed" = "ย่อแล้ว";
 "Core" = "แกนกลางลำตัว";
 "Could not save meal" = "บันทึกมื้ออาหารไม่สำเร็จ";
 "Could not save preset" = "บันทึกพรีเซ็ตไม่สำเร็จ";
@@ -3955,7 +3932,6 @@
 "Substantial meal" = "มื้อหนัก";
 "Long" = "ยาว";
 "Low" = "ต่ำ";
-"Very low" = "ต่ำมาก";
 "Medium" = "ปานกลาง";
 "Strong" = "แข็งแรง";
 "Steady" = "สม่ำเสมอ";

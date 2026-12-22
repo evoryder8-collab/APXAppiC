@@ -192,7 +192,6 @@
 "Add" = "Adaugă";
 "Add activity block" = "Adaugă activitate";
 "Add an activity block" = "Adaugă o activitate";
-"Add another" = "Adaugă altul";
 "Add at least one exercise and give the workout a name." = "Adaugă cel puțin un exercițiu și denumește antrenamentul.";
 "Add at least one exercise." = "Adaugă cel puțin un exercițiu.";
 "Add food" = "Adaugă aliment";
@@ -617,7 +616,6 @@
 "Configure amount" = "Configurează cantitatea";
 "Configure food amount" = "Configurează cantitatea alimentului";
 "confirm label dose" = "confirmă doza de pe etichetă";
-"Connect Apple Health" = "Conectează Apple Health";
 "Consistency" = "Consecvență";
 "Consistency matters more than one impressive session." = "Consecvența contează mai mult decât o singură sesiune impresionantă.";
 "Continue induction" = "Continuă evaluarea";
@@ -1021,7 +1019,6 @@
 "Focus T25 · Speed 1.0" = "Focus T25 · Viteză 1.0";
 "Focus T25 · Speed 2.0" = "Focus T25 · Viteză 2.0";
 "Focus T25 · Speed 3.0" = "Focus T25 · Viteză 3.0";
-"Focus T25 · Stretch" = "Focus T25 · Stretch";
 "Focus T25 · The Pyramid" = "Focus T25 · Piramida";
 "Focus T25 · Tuesday core" = "Focus T25 · Core marți";
 "Focus T25 · Wednesday lower and speed" = "Focus T25 · Partea inferioară și viteză miercuri";
@@ -1457,7 +1454,6 @@
 "Machine Chest Press" = "Împins la aparat pentru piept";
 "Machine Hip Thrust" = "Hip thrust la aparat";
 "Machine Shoulder Press" = "Împins pentru umeri la aparat";
-"Magnesium" = "Magneziu";
 "Magnesium bisglycinate" = "Magneziu bisglicinat";
 "Magnesium citrate" = "Magneziu citrat";
 "Main phase" = "Faza principală";
@@ -2077,7 +2073,6 @@
 "Push A · Calisthenics" = "Împins A · Calistenie";
 "Push A + Focus T25 Core" = "Împins A + Focus T25 Core";
 "Push B" = "Împins B";
-"Push B · Strength" = "Împins B · Forță";
 "Push-Up" = "Flotare";
 "Push-Ups" = "Flotări";
 "Push-ups, squats, rows/pull-ups and carries" = "Flotări, genuflexiuni, ramat sau tracțiuni și mers cu greutăți";
@@ -2189,7 +2184,6 @@
 "Rest day" = "Zi de odihnă";
 "Rest over." = "Pauza s-a terminat.";
 "Rest seconds" = "Secunde de pauză";
-"Restore" = "Restaurează";
 "Restore one focused cardio session this week and arrive hydrated; endurance is the quickest quality to detrain." = "Fă o sesiune cardio concentrată săptămâna aceasta și începe bine hidratat. Anduranța scade cel mai repede.";
 "Resume" = "Continuă";
 "Retail, teaching, reception, or another mostly standing shift." = "Vânzări, predare, recepție sau altă tură petrecută mai ales în picioare.";
@@ -2640,7 +2634,6 @@
 "The recent attempt was faster than your typical private baseline." = "Încercarea recentă a fost mai rapidă decât reperul tău privat obișnuit.";
 "The recent attempt was slower; effort and conditions provide the missing context." = "Încercarea recentă a fost mai lentă; efortul și condițiile oferă contextul lipsă.";
 "The reviewed nutrition adjustment was added to that day." = "Ajustarea nutrițională verificată a fost adăugată în ziua respectivă.";
-"The right run,\nfor this body, today." = "Alergarea potrivită,\npentru corpul tău, azi.";
 "The route poster could not be rendered." = "Afișul traseului nu a putut fi generat.";
 "The run carried high recovery cost. Orbit proposes easy running next instead of another demanding run." = "Alergarea a avut un cost mare de recuperare. Orbit propune o alergare ușoară în continuare, nu încă una solicitantă.";
 "The run does not require a strength-programme change." = "Alergarea nu necesită schimbarea programului de forță.";
@@ -2862,9 +2855,6 @@
 "View workout stats" = "Vezi statisticile antrenamentului";
 "Visual Progress" = "Progres vizual";
 "Vitamin B1" = "Vitamina B1";
-"Vitamin B12" = "Vitamina B12";
-"Vitamin B6" = "Vitamina B6";
-"Vitamin C" = "Vitamina C";
 "Vitamin C, low dose" = "Vitamina C, doză mică";
 "Vitamin D3 + K2" = "Vitamina D3 + K2";
 "Vitamin D3 + K2 (MK-7)" = "Vitamina D3 + K2 (MK-7)";
@@ -3034,7 +3024,6 @@
 "Your saved morning weigh-ins across weeks and months." = "Cântăririle de dimineață salvate, urmărite pe săptămâni și luni.";
 "Your searchable exercise studio, saved privately." = "Studioul tău de exerciții cu căutare, salvat privat.";
 "Your synced information is safe. You will return to the animated profile selector and must sign in again." = "Datele sincronizate rămân în siguranță. Vei reveni la alegerea profilului și va trebui să te autentifici din nou.";
-"Zinc" = "Zinc";
 "Zinc bisglycinate" = "Zinc bisglicinat";
 "Zoom in" = "Mărește";
 "Zoom out" = "Micșorează";
@@ -3224,7 +3213,6 @@
 "Joints and connective tissue" = "Articulații și țesut conjunctiv";
 "Gut" = "Digestie";
 "Vitamins" = "Vitamine";
-"Minerals" = "Minerale";
 "Other" = "Altele";
 
 /* Evidence strength */
@@ -3263,8 +3251,6 @@
 "Probiotic" = "Probiotic";
 "Vitamin K2" = "Vitamina K2";
 "Folate" = "Folat";
-"Iron" = "Fier";
-"Iodine" = "Iod";
 "Alpha-linolenic acid (ALA)" = "Acid alfa-linolenic (ALA)";
 "Docosahexaenoic acid (DHA)" = "Acid docosahexaenoic (DHA)";
 "Docosapentaenoic acid (DPA)" = "Acid docosapentaenoic (DPA)";
@@ -3286,13 +3272,11 @@
 "Recovery rhythm" = "Ritm de recuperare";
 "RECOVERY RHYTHM" = "RITM DE RECUPERARE";
 "Four weeks, two short sessions each week. FITR MAX favours lower-load days and never replaces your current programme." = "Patru săptămâni, cu două sesiuni scurte pe săptămână. FITR MAX preferă zilele cu solicitare mai mică și nu înlocuiește niciodată programul tău actual.";
-"Session style" = "Tipul sesiunii";
 "FITR MAX guided" = "Ghidată de FITR MAX";
 "A short follow-along routine using reviewed movements." = "O rutină ghidată scurtă, cu mișcări verificate.";
 "My own session" = "Sesiunea mea";
 "Follow a mobility or recovery video or routine you trust, then log it honestly." = "Urmează un videoclip sau o rutină de mobilitate ori recuperare în care ai încredere, apoi înregistreaz-o corect.";
 "Your proposed dates" = "Datele propuse";
-"%d sessions" = "%d sesiuni";
 "General movement support, not diagnosis or injury treatment. Use a comfortable range, stop if pain worsens, and seek qualified care for persistent or new symptoms." = "Sprijin general pentru mișcare, nu diagnostic sau tratament al accidentărilor. Folosește o amplitudine confortabilă, oprește-te dacă durerea crește și cere ajutor calificat pentru simptome noi sau persistente.";
 "Your coach manages this plan. Ask them to add the recovery rhythm for you." = "Antrenorul tău gestionează acest plan. Roagă-l să adauge ritmul de recuperare.";
 "Add recovery sessions" = "Adaugă sesiuni de recuperare";
@@ -3405,9 +3389,6 @@
 "Dietary fibre" = "Fibre alimentare";
 "Total sugars" = "Zaharuri totale";
 "Saturated fat" = "Grăsimi saturate";
-"Selenium" = "Seleniu";
-"Potassium" = "Potasiu";
-"Calcium" = "Calciu";
 "NAC (N-Acetyl Cysteine)" = "NAC (N-acetilcisteină)";
 "Inositol" = "Inozitol";
 "Berberine" = "Berberină";
@@ -3474,12 +3455,9 @@
 "Pea Protein" = "Proteină din mazăre";
 "Egg White Protein" = "Proteină din albuș";
 "Vitamin B Complex" = "Complex de vitamine B";
-"Vitamin E" = "Vitamina E";
-"Vitamin A" = "Vitamina A";
 "Biotin" = "Biotină";
 "Choline" = "Colină";
 "Chromium" = "Crom";
-"Copper" = "Cupru";
 "MSM" = "MSM";
 "Boswellia" = "Boswellia";
 "Hyaluronic Acid" = "Acid hialuronic";
@@ -3913,7 +3891,6 @@
 "Cautious start" = "Start prudent";
 "Championship" = "Competiție";
 "Collapse" = "Restrânge";
-"Collapsed" = "Restrâns";
 "Core" = "Zona centrală";
 "Could not save meal" = "Masa nu a putut fi salvată";
 "Could not save preset" = "Presetarea nu a putut fi salvată";
@@ -3955,7 +3932,6 @@
 "Substantial meal" = "Masă consistentă";
 "Long" = "Lung";
 "Low" = "Scăzut";
-"Very low" = "Foarte scăzut";
 "Medium" = "Mediu";
 "Strong" = "Puternic";
 "Steady" = "Constant";
