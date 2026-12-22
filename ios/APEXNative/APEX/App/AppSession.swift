@@ -1737,6 +1737,8 @@ final class AppSession {
         for key in defaults.dictionaryRepresentation().keys where key.lowercased().contains(ownerKey) {
             defaults.removeObject(forKey: key)
         }
+        // Leaving the account above wrote an unfinished run to its draft once more.
+        OrbitLocationManager.shared.clearPersistedDraft(for: operation.ownerID)
         try await offlineStore.eraseAccount(operation.ownerID)
     }
 

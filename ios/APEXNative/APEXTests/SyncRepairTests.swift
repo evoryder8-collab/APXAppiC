@@ -2569,4 +2569,35 @@ final class SignedInStartTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(requests.last { $0.contains(next.id.uuidString) }).contains("missed"), "The last change arrives last.")
         await app.signOut()
     }
+
+    // MARK: Deleting the account
+
+    func testDeletingTheAccountRemovesItsUnfinishedRunFromThePhoneAndNobodyElses() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        let account = APEXDebugFixture.dashboard(userID: phone.owner)
+        let recorder = OrbitLocationManager.shared, other = UUID()
+        func interruptedRun(of owner: UUID) {
+            recorder.prepare(ownerID: owner, mission: "easy", routeID: nil)
+            recorder.startedAt = Date(timeIntervalSince1970: 1_788_225_200)
+            recorder.samples = [OrbitLocationSample(latitude: 47.3769, longitude: 8.5417, altitude: 408, horizontalAccuracy: 4,
+                                                    timestamp: Date(timeIntervalSince1970: 1_788_225_205))]
+            recorder.state = .paused
+        }
+        func kept(for owner: UUID) -> Bool {
+            recorder.releaseForAccountBoundary()
+            recorder.restoreDraft(for: owner)
+            return recorder.hasRecoverableRun(for: owner)
+        }
+        interruptedRun(of: other)
+        recorder.releaseForAccountBoundary()
+        interruptedRun(of: phone.owner)
+        let (app, operation) = try openApp(phone, showing: account)
+        try phone.serverAnswers(account) { path, _ in path.hasSuffix("/my_account_file_batch") ? .json(200, "[]") : nil }
+        try await app.deleteMyAccount(operation: operation)
+        XCTAssertEqual(app.route, .welcome)
+        XCTAssertFalse(kept(for: phone.owner))
+        XCTAssertTrue(kept(for: other))
+        recorder.cancel()
+        XCTAssertFalse(kept(for: other))
+    }
 }
