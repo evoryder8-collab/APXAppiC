@@ -303,7 +303,7 @@ export function RoutePlanner() {
         </section>
 
         {selected && !manual && <GlassCard accent={ACCENTS.ice} className="p-5">
-          <div className="flex items-start justify-between gap-3"><div><p className="font-display text-xl font-bold text-ink">{t(selected.name)}</p><p className="mt-1 text-xs font-medium text-ink-soft">{selected.provider} · {selected.attribution}</p></div><OrbitPill tone="emerald">{t('Private').toUpperCase()}</OrbitPill></div>
+          <div className="flex items-start justify-between gap-3"><div><p className="font-display text-xl font-bold text-ink">{t(selected.name)}</p><p className="mt-1 text-xs font-medium text-ink-soft">{selected.provider} · {selected.attribution}</p></div><OrbitPill contrast tone="emerald">{t('Private').toUpperCase()}</OrbitPill></div>
           {'explanation' in selected && <p className="mt-3 text-sm leading-relaxed text-ink-soft">{t(selected.explanation)}</p>}
           <p className="mt-3 text-xs leading-relaxed text-ink-faint">{t('Orbit describes map-supported characteristics, not guaranteed safety, lighting, access or traffic conditions. Verify the route before running.')}</p>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:flex">
