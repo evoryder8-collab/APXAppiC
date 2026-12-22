@@ -1095,8 +1095,8 @@ private struct TrainingProfileCard: View {
                     Text(language.text("Matched working load")).font(APEXFont.body(15, weight: .bold))
                     Text(language.text(comparison.exercise) + " · " + language.count(comparison.reps, one: "1 rep", many: "%d reps"))
                         .font(APEXFont.body(14, weight: .semibold))
-                    LabeledContent(language.text("Previous 45 days"), value: formattedLoad(comparison.earlierKG))
-                    LabeledContent(language.text("Last 45 days"), value: formattedLoad(comparison.recentKG))
+                    LabeledContent(language.text("Previous 45 days"), value: language.decimal(unit.format(kilograms: comparison.earlierKG)))
+                    LabeledContent(language.text("Last 45 days"), value: language.decimal(unit.format(kilograms: comparison.recentKG)))
                     Text(language.text("Median session-best load at the same rep count."))
                         .font(APEXFont.body(12)).foregroundStyle(APEXColor.secondaryInk)
                 }
