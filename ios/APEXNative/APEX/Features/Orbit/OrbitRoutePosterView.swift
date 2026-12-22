@@ -97,6 +97,7 @@ struct OrbitRoutePosterSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Done")) { dismiss() } } }
             .onChange(of: style) { _, _ in renderedURL = nil }
             .onChange(of: trimM) { _, _ in renderedURL = nil }
+            .onChange(of: includeHeartRate) { _, _ in renderedURL = nil }
             .onChange(of: note) { _, _ in renderedURL = nil }
         }
     }

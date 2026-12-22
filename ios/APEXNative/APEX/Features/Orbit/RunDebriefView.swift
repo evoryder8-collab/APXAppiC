@@ -237,6 +237,7 @@ struct RunDebriefView: View {
                                 Image(systemName: "arrow.up.right")
                                     .font(.system(size: 15, weight: .bold))
                             }
+                            .accessibilityLabel(language.text("Create route poster"))
                             .buttonStyle(.borderedProminent)
                             .tint(APEXColor.cyan)
                         }

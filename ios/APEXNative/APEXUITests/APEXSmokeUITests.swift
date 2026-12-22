@@ -1007,6 +1007,32 @@ final class APEXSmokeUITests: XCTestCase {
         XCUIApplication().resetAuthorizationStatus(for: .location)
     }
 
+    func testThePosterIsMadeAgainWhenTheHeartRateSwitchChanges() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-orbit-track")
+        app.launch()
+        openOrbit(in: app)
+        let run = app.buttons.matching(NSPredicate(format: "label CONTAINS '5.12'")).firstMatch
+        scrollPastMap(to: run, in: app)
+        tapClearOfDock(run)
+        let poster = app.buttons["Create route poster"]
+        XCTAssertTrue(poster.waitForExistence(timeout: 4))
+        scrollPastMap(to: poster, in: app)
+        tapClearOfDock(poster)
+        let heartRate = app.switches["Include recorded heart rate"]
+        XCTAssertTrue(heartRate.waitForExistence(timeout: 4))
+        XCTAssertTrue(scrollUntilVisible(app.buttons["Prepare share"], in: app, attempts: 8))
+        func flip() { heartRate.switches.firstMatch.exists ? heartRate.switches.firstMatch.tap() : heartRate.tap() }
+        flip()
+        app.buttons["Prepare share"].tap()
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 6))
+        capture("orbit-poster-with-heart-rate")
+        flip()
+        XCTAssertTrue(app.buttons["Prepare share"].waitForExistence(timeout: 3), "the picture with the heart rate must not stay shareable")
+        XCTAssertFalse(app.buttons["Share"].exists)
+        capture("orbit-poster-without-heart-rate")
+    }
+
     private func openOrbit(in app: XCUIApplication) {
         let orbit = app.buttons["portal.orbit"]
         XCTAssertTrue(scrollUntilVisible(orbit, in: app))

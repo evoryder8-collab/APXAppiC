@@ -253,6 +253,32 @@ final class OrbitRunMetricsTests: XCTestCase {
         XCTAssertNotNil(manager.finish(for: owner))
     }
 
+    @MainActor
+    func testThePosterHidesStartAndFinishAndCarriesHeartRateOnlyWhenAsked() throws {
+        func run(heartRate: JSONValue, detourM: Double) -> OrbitRunRecord {
+            let samples = (0..<200).map { (index: Int) -> OrbitLocationSample in
+                let detour: Double = index == 3 || index == 196 ? detourM / 75_800 : 0
+                let seconds = 1_800_000_000 + Double(index) * 4
+                return sample(lat: 47 + Double(index) * 0.0001, lng: 8 + detour, at: Date(timeIntervalSince1970: seconds))
+            }
+            return record(samples, pauses: [], metrics: ["distance_m": .number(2_212), "moving_s": .number(796), "heart_rate_avg": heartRate])
+        }
+        let measured = run(heartRate: .number(148), detourM: 0)
+        let points = OrbitPosterRenderer.trimmedPoints(run: measured, trimM: 300)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(points.first).distanceM, 300)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(points.last).distanceM, 2_213 - 300)
+
+        func poster(_ run: OrbitRunRecord, heartRate: Bool) throws -> Data {
+            try Data(contentsOf: OrbitPosterRenderer.render(
+                run: run, profileName: "Runner", style: "minimal", privacyTrimM: 300, includeHeartRate: heartRate, note: ""
+            ))
+        }
+        let quiet = try poster(measured, heartRate: false)
+        XCTAssertNotEqual(try poster(measured, heartRate: true), quiet)
+        XCTAssertEqual(try poster(run(heartRate: .null, detourM: 0), heartRate: false), quiet, "as if heart rate was never measured")
+        XCTAssertEqual(try poster(run(heartRate: .null, detourM: 3), heartRate: false), quiet, "a detour near the start and finish stays hidden")
+    }
+
     private func record(
         _ samples: [OrbitLocationSample], pauses: [OrbitPauseInterval], metrics: [String: JSONValue],
         routeID: UUID? = nil, startedAt: String = ""
