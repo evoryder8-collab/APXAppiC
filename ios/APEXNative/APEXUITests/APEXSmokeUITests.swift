@@ -4065,6 +4065,10 @@ final class APEXSmokeUITests: XCTestCase {
 
         let openCalendar = app.buttons["Kalender öffnen"]
         for _ in 0..<12 where !isReachable(openCalendar) { app.swipeDown() }
+        // The day it shows is read out too, not only what a tap does.
+        let spokenDay = Date().formatted(Date.FormatStyle(locale: Locale(identifier: "de_DE"), calendar: Calendar(identifier: .gregorian))
+            .weekday(.wide).day().month(.wide))
+        XCTAssertEqual(openCalendar.value as? String, spokenDay + ", Heute")
         openCalendar.tap()
         XCTAssertTrue(app.descendants(matching: .any)["nutrition-calendar-today"].firstMatch.waitForExistence(timeout: 4))
         let month = String(calendarKey(offset: 0).prefix(7))
