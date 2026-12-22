@@ -4,6 +4,7 @@ import UIKit
 
 struct OrbitHomeView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var nudges = NudgeCenter.shared
     @State private var showNudges = false
     @State private var location = OrbitLocationManager.shared
@@ -41,19 +42,23 @@ struct OrbitHomeView: View {
 
                 GlassCard(radius: 32, padding: 21) {
                     VStack(alignment: .leading, spacing: 15) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
                                 Text(language.format("Today · %@", language.text(recommendedMission).uppercased(with: language.language.locale)))
                                     .font(APEXFont.mono(10))
                                     .tracking(1.4)
-                                    .foregroundStyle(APEXColor.cyan)
-                                Text(language.text(recommendedPrescription))
-                                    .font(APEXFont.display(25))
+                                Spacer()
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 25))
+                                    .accessibilityHidden(true)
                             }
-                            Spacer()
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 25))
-                                .foregroundStyle(APEXColor.cyan)
+                            .foregroundStyle(APEXColor.cyan)
+                            // 33 points is the most at which "Kampagneneinheit" still fits a 375 point phone whole.
+                            Text(language.text(recommendedPrescription))
+                                .font(.system(
+                                    size: min(UIFontMetrics(forTextStyle: .title2).scaledValue(for: 25), 33),
+                                    weight: .bold, design: .rounded
+                                ))
                         }
 
                         Text(language.text(recommendationReason))
@@ -76,7 +81,8 @@ struct OrbitHomeView: View {
                     }
                 }
 
-                HStack(spacing: 12) {
+                let actions = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                actions {
                     OrbitActionCard(icon: "map.fill", title: "Plan", color: APEXColor.violet) {
                         RoutePlannerView()
                     }
@@ -398,7 +404,8 @@ private struct OrbitActionCard<Destination: View>: View {
                     .foregroundStyle(APEXColor.ink)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 112)
+            .padding(.vertical, 14)
+            .frame(minHeight: 112)
             .background(.ultraThinMaterial.opacity(0.92), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).stroke(.white.opacity(0.9)))
         }

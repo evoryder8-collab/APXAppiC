@@ -28,6 +28,7 @@ struct RunningShoesView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(APEXColor.cyan)
+                    .accessibilityLabel(language.text("Add shoes"))
                 }
 
                 if activeShoes.isEmpty {

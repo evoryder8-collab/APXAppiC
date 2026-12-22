@@ -786,7 +786,6 @@
 "Completed one" = "1回完走";
 "Completed several" = "複数回完走";
 "Completed training" = "完了したトレーニング";
-"Constellation" = "コンステレーション";
 "Marathon-pace durability" = "マラソンペースの持続力";
 "Marathon-specific campaigns" = "マラソン特化キャンペーン";
 "Marathon Personal Best" = "マラソン自己ベスト";
@@ -6487,3 +6486,6 @@
 "1 recent long run is available for comparison." = "比較できる最近のロングランは 1 件です。";
 "1 recent run was completed at controlled perceived effort." = "最近のランのうち 1 件を、抑えた体感強度で完了しました。";
 "1 long-run note mentions fueling practice." = "ロングランのメモ 1 件に補給の練習が書かれています。";
+"Stars" = "星座";
+"Mark lap" = "ラップを記録";
+"Show my location" = "現在地を表示";

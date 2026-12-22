@@ -275,18 +275,10 @@ struct RoutePlannerView: View {
                 .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.cyan))
                 .disabled(isGenerating || location.currentLocation == nil)
 
-                HStack(spacing: 10) {
-                    NavigationLink {
-                        ManualRouteEditorView()
-                    } label: {
-                        Label(language.text("Draw"), systemImage: "pencil.and.outline")
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button { importingGPX = true } label: {
-                        Label(language.text("Import GPX"), systemImage: "square.and.arrow.down")
-                    }
-                    .buttonStyle(.bordered)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { ownRouteButtons }
+                    VStack(alignment: .leading, spacing: 10) { ownRouteButtons }
+                    VStack(alignment: .leading, spacing: 10) { ownRouteButtons }.labelStyle(.titleOnly)
                 }
 
                 if location.currentLocation == nil {
@@ -302,6 +294,21 @@ struct RoutePlannerView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var ownRouteButtons: some View {
+        NavigationLink {
+            ManualRouteEditorView()
+        } label: {
+            Label(language.text("Draw"), systemImage: "pencil.and.outline")
+        }
+        .buttonStyle(.bordered)
+
+        Button { importingGPX = true } label: {
+            Label(language.text("Import GPX"), systemImage: "square.and.arrow.down")
+        }
+        .buttonStyle(.bordered)
     }
 
     @MainActor

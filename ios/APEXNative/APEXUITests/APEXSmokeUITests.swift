@@ -1034,7 +1034,7 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertTrue(app.frame.contains(notice.frame), "\(size) \(notice.frame)")
             XCTAssertTrue(app.frame.contains(settings.frame), "\(size) \(settings.frame)")
             XCTAssertFalse(settings.frame.intersects(app.buttons["portal-logout"].frame), "\(size) \(settings.frame)")
-            XCTAssertFalse(app.buttons["Play"].exists, size)
+            XCTAssertFalse(app.buttons["Start run"].exists, size)
             capture("orbit-location-refused-\(size)")
             app.terminate()
         }
@@ -1061,7 +1061,7 @@ final class APEXSmokeUITests: XCTestCase {
         choose("Location")
         choose("While Using")
         app.activate()
-        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 8), "with a precise location the run can start")
+        XCTAssertTrue(app.buttons["Start run"].waitForExistence(timeout: 8), "with a precise location the run can start")
         settings.activate()
         let precise = settings.switches["Precise Location"].firstMatch
         XCTAssertTrue(precise.waitForExistence(timeout: 6), settings.debugDescription)
@@ -1069,8 +1069,25 @@ final class APEXSmokeUITests: XCTestCase {
         precise.switches.firstMatch.exists ? precise.switches.firstMatch.tap() : precise.tap()
         app.activate()
         XCTAssertTrue(app.staticTexts["Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace."].waitForExistence(timeout: 8))
-        XCTAssertFalse(app.buttons["Play"].exists)
+        XCTAssertFalse(app.buttons["Start run"].exists)
         capture("orbit-location-approximate")
+        XCUIApplication().resetAuthorizationStatus(for: .location)
+    }
+
+    /// VoiceOver read the symbols: "Play", "Pause", "Flag", "Stop".
+    func testTheRunningScreenNamesItsButtons() {
+        XCUIApplication().resetAuthorizationStatus(for: .location)
+        let app = openFreeRun(size: "L") { $0.buttons["Allow While Using App"].tap() }
+        XCTAssertTrue(app.buttons["Start run"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Show my location"].exists)
+        app.buttons["Start run"].tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Mark lap"].exists)
+        XCTAssertTrue(app.buttons["Finish"].exists)
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 4))
+        app.buttons["Close"].tap()
+        app.buttons["Discard run"].firstMatch.tap()
         XCUIApplication().resetAuthorizationStatus(for: .location)
     }
 

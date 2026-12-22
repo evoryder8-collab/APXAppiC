@@ -620,7 +620,6 @@
 "Connect Apple Health" = "เชื่อมต่อ Apple Health";
 "Consistency" = "ความสม่ำเสมอ";
 "Consistency matters more than one impressive session." = "ความสม่ำเสมอสำคัญกว่าการฝึกเด่นเพียงครั้งเดียว";
-"Constellation" = "กลุ่มดาว";
 "Continue induction" = "ทำแบบประเมินต่อ";
 "Continue interrupted run" = "วิ่งต่อจากที่ค้างไว้";
 "Continue run" = "วิ่งต่อ";
@@ -6469,3 +6468,6 @@
 "1 recent long run is available for comparison." = "มีการวิ่งยาวล่าสุดให้เปรียบเทียบ 1 ครั้ง";
 "1 recent run was completed at controlled perceived effort." = "วิ่งล่าสุด 1 ครั้งเสร็จด้วยความเหนื่อยที่ควบคุมได้";
 "1 long-run note mentions fueling practice." = "บันทึกการวิ่งยาว 1 รายการกล่าวถึงการฝึกเติมพลังงาน";
+"Stars" = "ดวงดาว";
+"Mark lap" = "บันทึกรอบ";
+"Show my location" = "แสดงตำแหน่งของฉัน";

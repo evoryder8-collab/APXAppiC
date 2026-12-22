@@ -786,7 +786,6 @@
 "Completed one" = "Ne ho completata una";
 "Completed several" = "Ne ho completate diverse";
 "Completed training" = "Allenamento completato";
-"Constellation" = "Costellazione";
 "Marathon-pace durability" = "Tenuta al ritmo maratona";
 "Marathon-specific campaigns" = "Campagne specifiche per la maratona";
 "Marathon Personal Best" = "Record personale in maratona";
@@ -6488,3 +6487,6 @@
 "1 recent long run is available for comparison." = "1 lungo recente disponibile per il confronto.";
 "1 recent run was completed at controlled perceived effort." = "1 corsa recente completata con uno sforzo percepito controllato.";
 "1 long-run note mentions fueling practice." = "1 nota sui lunghi cita la prova dell'alimentazione.";
+"Stars" = "Stelle";
+"Mark lap" = "Segna giro";
+"Show my location" = "Mostra la mia posizione";

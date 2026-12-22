@@ -537,7 +537,7 @@
 "Edit shoes" = "Schuhe bearbeiten";
 "Edit the score" = "Wert bearbeiten";
 "Done editing" = "Bearbeitung beenden";
-"Elevation" = "Höhenmeter";
+"Elevation" = "Höhe";
 "End" = "Ende";
 "Equipment" = "Ausrüstung";
 "Exercise" = "Übung";
@@ -786,7 +786,6 @@
 "Completed one" = "Einen abgeschlossen";
 "Completed several" = "Mehrere abgeschlossen";
 "Completed training" = "Abgeschlossenes Training";
-"Constellation" = "Konstellation";
 "Marathon-pace durability" = "Belastbarkeit im Marathontempo";
 "Marathon-specific campaigns" = "Marathonspezifische Kampagnen";
 "Marathon Personal Best" = "Marathon-Bestzeit";
@@ -6487,3 +6486,6 @@
 "1 recent long run is available for comparison." = "1 aktueller langer Lauf steht zum Vergleich bereit.";
 "1 recent run was completed at controlled perceived effort." = "1 aktueller Lauf wurde mit kontrolliertem Belastungsempfinden abgeschlossen.";
 "1 long-run note mentions fueling practice." = "1 Notiz zu einem langen Lauf erwähnt das Üben der Verpflegung.";
+"Stars" = "Sterne";
+"Mark lap" = "Runde markieren";
+"Show my location" = "Meinen Standort zeigen";

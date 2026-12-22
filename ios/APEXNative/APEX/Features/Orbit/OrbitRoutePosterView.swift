@@ -35,7 +35,7 @@ struct OrbitRoutePosterSheet: View {
 
                     Picker(language.text("Style"), selection: $style) {
                         Text(language.text("Map")).tag("map")
-                        Text(language.text("Constellation")).tag("constellation")
+                        Text(language.text("Stars")).tag("constellation")
                         Text(language.text("Elevation")).tag("elevation")
                         Text(language.text("Minimal")).tag("minimal")
                     }
