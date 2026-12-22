@@ -3,6 +3,7 @@ import Foundation
 extension Locale {
     /// German writes litres with a small l, the other languages of the app with a capital one.
     var litre: String { language.languageCode == .german ? "l" : "L" }
+    var millilitre: String { "m" + litre }
 }
 
 struct WatchHydrationPreferences: Codable, Equatable, Sendable {

@@ -1388,7 +1388,7 @@ private struct WaterQuickAddSheet: View {
                         HStack(spacing: 8) {
                             ForEach(Array(composition.enumerated()), id: \.offset) { _, band in
                                 Label {
-                                    Text("\(hydrationBandName(band.kind)) · \(band.milliliters) m\(language.language.locale.litre)")
+                                    Text("\(hydrationBandName(band.kind)) · \(band.milliliters) \(language.language.locale.millilitre)")
                                 } icon: {
                                     Image(systemName: band.iconToken)
                                 }
@@ -1443,7 +1443,7 @@ private struct WaterQuickAddSheet: View {
                                     .submitLabel(.done)
                                     .focused($customIsFocused)
                                     .accessibilityIdentifier("hydration-custom-ml")
-                                Text("m\(language.language.locale.litre)")
+                                Text(language.language.locale.millilitre)
                                     .font(APEXFont.mono(12, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
                                     .allowsHitTesting(false)
@@ -1621,7 +1621,7 @@ private struct WaterQuickAddSheet: View {
             VStack(spacing: 3) {
                 Image(systemName: preset.iconToken)
                 Text(displayName).lineLimit(1)
-                Text("\(preset.amountML) m\(language.language.locale.litre)")
+                Text("\(preset.amountML) \(language.language.locale.millilitre)")
                     .font(APEXFont.mono(9, weight: .medium))
             }
             .font(APEXFont.body(11, weight: .bold))
@@ -1772,7 +1772,7 @@ private struct HydrationManagementSheet: View {
                                     Text(language.hydrationPresetName(preset.name))
                                         .font(APEXFont.body(14, weight: .bold))
                                     HStack(spacing: 0) {
-                                        Text("\(preset.amountML) m\(language.language.locale.litre)")
+                                        Text("\(preset.amountML) \(language.language.locale.millilitre)")
                                         Text(" · ")
                                         Text(language.text(preset.kind.rawValue.capitalized))
                                     }
@@ -1826,7 +1826,7 @@ private struct HydrationManagementSheet: View {
                                 .foregroundStyle(hydrationColor(event.paletteToken))
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 0) {
-                                    Text("\(event.amountML) m\(language.language.locale.litre)")
+                                    Text("\(event.amountML) \(language.language.locale.millilitre)")
                                     Text(" · ")
                                     Text(language.text(event.kind.rawValue.capitalized))
                                 }
@@ -1958,7 +1958,7 @@ private struct HydrationPresetEditor: View {
         NavigationStack {
             Form {
                 TextField("Preset name", text: $name)
-                Stepper("\(amountML) m\(language.language.locale.litre)", value: $amountML, in: 10...5_000, step: 10)
+                Stepper("\(amountML) \(language.language.locale.millilitre)", value: $amountML, in: 10...5_000, step: 10)
                 Picker("Drink type", selection: $kind) {
                     ForEach(kinds, id: \.self) { value in
                         Text(language.text(value.rawValue.capitalized)).tag(value)
