@@ -54,9 +54,8 @@ enum TrainingInduction {
             guard ["female", "male"].contains(sex),
                   (30...300).contains(weightKG),
                   (120...230).contains(heightCM),
-                  let date = ISO8601DateFormatter.apexDateOnly.date(from: birthdate)
+                  let age = FitnessBrainTargets.validAgeFrom(birthdate: birthdate, asOf: Date().apexDateKey)
             else { return false }
-            let age = Calendar.current.dateComponents([.year], from: date, to: .now).year ?? 0
             return (19...100).contains(age)
         }
     }

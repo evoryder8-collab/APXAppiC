@@ -382,7 +382,6 @@
 "%d %@ %@" = "%d %@ %@";
 "%d g" = "%d g";
 "%d kcal" = "%d kcal";
-"%d kcal / 100" = "%d kcal / 100";
 "%d m" = "%d m";
 "%d min" = "%d分";
 "%d min · %@" = "%d分 · %@";
@@ -476,7 +475,6 @@
 "Completed" = "完了";
 "Configure" = "設定";
 "Configure amount" = "量を設定";
-"Confirm food" = "食品を確認";
 "Connect Apple Health" = "Apple Healthに接続";
 "Consistency" = "継続性";
 "Body signals" = "身体のシグナル";
@@ -507,7 +505,6 @@
 "Create preset" = "プリセットを作成";
 "Create a custom meal" = "カスタムの食事を作成";
 "Create your own workout" = "自分のワークアウトを作成";
-"Could not log food" = "食品を記録できませんでした";
 "Could not save meal" = "食事を保存できませんでした";
 "Could not save preset" = "プリセットを保存できませんでした";
 "Could not save checkpoint" = "チェックポイントを保存できませんでした";
@@ -693,7 +690,6 @@
 "Light meal" = "軽い食事";
 "Large meal" = "大きめの食事";
 "Lock" = "ロック";
-"Log food" = "食事を記録";
 "Log out" = "ログアウト";
 "Log as planned" = "予定どおり記録";
 "Log what you actually ate" = "実際に食べたものを記録";
@@ -826,7 +822,6 @@
 "More from Orbit" = "Orbitのその他";
 "More information needed" = "もう少し情報が必要です";
 "Needs clearance" = "医師の許可が必要";
-"No food found" = "食品が見つかりません";
 "No stats yet" = "まだデータがありません";
 "No subject" = "被写体なし";
 "No saved routes yet" = "保存したルートはまだありません";
@@ -1278,7 +1273,6 @@
 "The run stayed appropriately controlled for recovery." = "ランは回復に適した強度に収まっていました。";
 "The run does not require a strength-programme change." = "このランに合わせて筋力プログラムを変える必要はありません。";
 "Training and Avatar remain coordinated" = "トレーニングとアバターは連動したままです";
-"Try the exact product name or scan its barcode." = "正確な商品名で検索するか、バーコードを読み取ってください。";
 "Three 60-minute sessions + normal errands" = "60分のマッサージ施術3件＋普段の用事";
 "Under 5k steps · under 2h on feet" = "5,000歩未満・立つ／歩く時間2時間未満";
 "Best realistic performance" = "現実的なベストの成績";
@@ -1783,7 +1777,6 @@
 "  recent runs were completed at controlled perceived effort." = "  件の最近のランを、コントロールした主観的強度で完了しました。";
 "  sec recovery" = "  秒 回復";
 "  sec work" = "  秒 ワーク";
-"  steps ·  " = "  歩 ·  ";
 
 /* Translation coverage closure 36-70 · 2026-08-27 */
 "  was   kg below the  -day reference. Deload context, reps and RIR matter before the next increase." = "  は  日間の基準より   kg 低めでした。次の増量の前に、ディロードの状況、レップ数、RIRを確認しましょう。";
@@ -1807,8 +1800,6 @@
 " Mobility & Core" = " モビリティ＆コア";
 " Recovery Session" = " 回復セッション";
 " T00:00:00.000Z" = " T00:00:00.000Z";
-" · exercise +  mL" = " · 運動 +  mL";
-" · wearable +  mL" = " · ウェアラブル +  mL";
 " – s" = " – 秒";
 "# FITR MAX training report:  " = "# FITR MAX トレーニングレポート:  ";
 "## Calendar overview" = "## カレンダーの概要";
@@ -1917,7 +1908,6 @@
 "FITR MAX PLAN INTELLIGENCE" = "FITR MAX プラン分析";
 "FITR MAX aims to preserve and sync your records but cannot promise uninterrupted beta availability. Swiss law applies, without limiting mandatory consumer rights where you live." = "FITR MAXは記録の保存と同期に努めますが、ベータ版を常に途切れなく利用できることは約束できません。スイス法が適用されますが、お住まいの地域の消費者保護に関する強行規定は制限されません。";
 "FITR MAX cannot personalise without permission" = "FITR MAXは許可がないと個別化できません";
-"FITR MAX could not preserve that change offline.  " = "FITR MAXはその変更をオフラインで保存できませんでした。  ";
 "FITR MAX could not sync that change. Please try again after refreshing your account." = "FITR MAXはその変更を同期できませんでした。アカウントを更新してから、もう一度お試しください。";
 "FITR MAX could not verify this account's beta access yet. Try again." = "FITR MAXはこのアカウントのベータアクセスをまだ確認できていません。もう一度お試しください。";
 "FITR MAX counts 80% because wrist estimates commonly run hot. If distance is also present, FITR MAX uses the larger estimate, never both." = "手首での推定値は高めに出やすいため、FITR MAXは80%として計算します。距離のデータもある場合は、大きいほうの推定値だけを使い、両方を合算することはありません。";
@@ -1987,7 +1977,6 @@
 "Below last time" = "前回より低い";
 "Berries or apple" = "ベリーやリンゴ";
 "Best default; use measured trends instead of cutting harder too soon." = "最もおすすめ。早まって減量を強めず、測定した推移をもとに判断しましょう。";
-"Body baseline   mL" = "身体のベースライン   mL";
 "Bodyweight and only the equipment you select" = "自重と、選んだ器具だけ";
 "Bottle" = "ボトル";
 "Brace the ribs down, drive through the feet and finish with the glutes. Stop when the hips are fully extended without arching the lower back." = "肋骨が開かないよう体幹を固め、足で床を押してお尻で持ち上げます。股関節が伸び切ったら止め、腰は反らさないように。";
@@ -2681,7 +2670,6 @@
 "Units" = "単位";
 "Upper and lower loading alternate so the same muscle group is not trained hard on consecutive days." = "上半身と下半身の負荷を交互にするので、同じ部位を連日ハードに鍛えることはありません。";
 "Upper body" = "上半身トレーニング";
-"Use  " = "使用  ";
 "Use %d training days" = "トレーニング日を %d 日にする";
 "Use a controlled, pain-free range with stable alignment. Follow the prescribed tempo, stop on sharp pain and leave the planned repetitions in reserve." = "姿勢を安定させ、痛みのない範囲を丁寧に動かします。指定のテンポを守り、鋭い痛みが出たら中止。予定された回数分の余力を残しましょう。";
 "Use a familiar saved breakfast. Do not introduce a new race-day product." = "食べ慣れた保存済みの朝食を使いましょう。レース当日に新しい商品を試さないでください。";
@@ -2754,7 +2742,6 @@
 "YOUR ENERGY CHOICES" = "エネルギー設定";
 "YOUR EQUIPMENT" = "あなたの器具";
 "YOUR PLAN LOGIC" = "プランの組み立て方";
-"YYYY" = "YYYY";
 "Yesterday included demanding lower-body work, so Orbit protects adaptation with a short, controlled run." = "昨日はきつい下半身トレーニングがあったため、Orbitは短くコントロールしたランで適応を守ります。";
 "Yoga" = "ヨガ";
 "You are %d g under. Do not try to repay all of it in one go: a single sitting can use about %d g for muscle, and the rest is mostly burned for energy instead. Have around %d g now and start tomorrow on target rather than behind." = "目標まであと%d gです。一度に全部埋め合わせる必要はありません。1食で筋肉づくりに活かせる目安は約%d gで、それを超えた分の多くはエネルギーとして使われます。今は%d gほど取り、明日は最初から目標どおりに進めましょう。";
@@ -3355,7 +3342,6 @@
 "English, ไทย, Română" = "English, ไทย, Română";
 "Enter a valid EAN-8, UPC-A, or EAN-13 barcode." = "有効なEAN-8、UPC-A、またはEAN-13バーコードを入力してください。";
 "Enter a valid weight." = "有効な体重を入力してください。";
-"Enter a weight between 25 and 300 kg." = "25〜300kgの体重を入力してください。";
 "Enter barcode manually" = "手動でバーコードを入力";
 "Enter ml or litres" = "mlまたはリットルで入力";
 "Enter ml or litres." = "mlまたはリットルで入力してください。";
@@ -4964,7 +4950,6 @@
 "Activity change" = "アクティビティの変更";
 "Profile change" = "プロフィールの変更";
 "App change" = "アプリ内の変更";
-"Technical reason" = "技術情報";
 "Your sign-in expired before this change could upload. FITR MAX will retry it after authentication recovers." = "この変更を送信する前にログインの有効期限が切れました。認証が回復すると、FITR MAX が自動でもう一度試します。";
 "The server already has this change." = "この変更はすでにサーバーに保存されています。";
 "A required part of this change had not synced yet." = "この変更に必要なデータがまだ同期されていませんでした。";
@@ -6366,3 +6351,21 @@
 "Your starting target: %@" = "最初の目標: %@";
 "%.2f L" = "%.2f L";
 "%.2f US gal" = "%.2f 米ガロン";
+"FITR MAX is made for ages 19 to 100." = "FITR MAXは19歳から100歳までの方を対象としています。";
+"Use 1 to 40 characters for your name." = "名前は1〜40文字で入力してください。";
+"Body baseline %d mL" = "身体のベースライン %d mL";
+" · exercise +%d mL" = " · 運動 +%d mL";
+" · wearable +%d mL" = " · ウェアラブル +%d mL";
+"Enter a weight between 30 and 300 kg." = "30〜300kgの体重を入力してください。";
+"Enter a weight between 67 and 661 lb." = "67〜661lbの体重を入力してください。";
+"Drinks %.2f L · Food %.2f L" = "飲み物 %.2f L · 食事 %.2f L";
+"%.0f%% of today's target" = "今日の目標の%.0f%%";
+"Hydration %.2f of %.2f litres" = "水分補給 %.2f / %.2f リットル";
+"Enter a score from 0 to 100." = "0から100までのスコアを入力してください。";
+"A food in this preset did not load. Close this meal, pull down to refresh and try again." = "このプリセットの食品を読み込めませんでした。この食事を閉じ、下に引いて更新してから、もう一度お試しください。";
+"Min." = "最小";
+"Max." = "最大";
+"%@ steps · %@" = "%@歩 · %@";
+"Use %@" = "%@を使う";
+"%.2f L" = "%.2f L";
+"/ %.2f L" = "/ %.2f L";

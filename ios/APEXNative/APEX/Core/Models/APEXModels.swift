@@ -282,10 +282,27 @@ struct Profile: Codable, Identifiable, Hashable, Sendable {
         try container.encode(updatedAt, forKey: .updatedAt)
     }
 
-    var age: Int {
-        let formatter = ISO8601DateFormatter.apexDateOnly
-        guard let date = formatter.date(from: birthdate) else { return 0 }
-        return Calendar.current.dateComponents([.year], from: date, to: .now).year ?? 0
+    var age: Int { FitnessBrainTargets.ageFrom(birthdate: birthdate, asOf: Date().apexDateKey) }
+
+    /// What the app calls an account until its owner gives a name.
+    var hasDefaultName: Bool { displayName.hasPrefix("APEX ") }
+
+    /// A typed name as it is stored, or nil when it has no letter or more than 40.
+    static func acceptedName(_ typed: String) -> String? {
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (1...40).contains(name.count) ? name : nil
+    }
+}
+
+extension Double {
+    /// A number as a person types it: with a comma or a point, in the digits of any keyboard.
+    init?(typed text: String) {
+        let plain = text.trimmingCharacters(in: .whitespacesAndNewlines).map { character in
+            if let digit = character.wholeNumberValue, (0...9).contains(digit) { return String(digit) }
+            return ",٫".contains(character) ? "." : String(character)
+        }.joined()
+        guard let value = Double(plain), value.isFinite else { return nil }
+        self = value
     }
 }
 
@@ -1065,6 +1082,36 @@ struct MealPreset: Codable, Identifiable, Hashable, Sendable {
         case userID = "user_id"
         case mealSlot = "meal_slot"
         case sourcePlannedMealID = "source_planned_meal_id"
+    }
+}
+
+extension MealPreset {
+    struct Refusal: Error, Equatable {
+        /// The food's name, when it is known.
+        var foodName: String?
+        /// A key of the language tables.
+        let reason: String
+    }
+
+    /// The preset's foods for a meal: all of them or, with the reason, none. A food left out, or counted as 0 kcal
+    /// because its calories are unknown, would make the meal smaller than what was eaten.
+    func mealItems(rows: [MealPresetItem], foods: [Food]) throws -> [MealComposerItem] {
+        let rows = rows.filter { $0.presetID == id }.sorted { $0.sortOrder < $1.sortOrder }
+        let wanted = Set(rows.map(\.foodID))
+        let known = Dictionary(foods.compactMap { food in
+            UUID(uuidString: food.id).flatMap { wanted.contains($0) ? ($0, food) : nil }
+        }, uniquingKeysWith: { first, _ in first })
+        guard !rows.isEmpty, known.count == wanted.count else {
+            throw Refusal(reason: "A food in this preset did not load. Close this meal, pull down to refresh and try again.")
+        }
+        return try rows.compactMap { row in
+            guard let food = known[row.foodID] else { return nil }
+            let item = MealComposerItem(food: food, preset: row)
+            guard FoodPortionMath.isComplete(food), item.equivalentAmount > 0 else {
+                throw Refusal(foodName: food.name, reason: FoodPortionMath.problem(food))
+            }
+            return item
+        }
     }
 }
 

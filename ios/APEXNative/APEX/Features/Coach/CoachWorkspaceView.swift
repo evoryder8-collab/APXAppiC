@@ -629,9 +629,9 @@ private struct CoachExerciseEditor: View {
             HStack {
                 Stepper("\(exercise.sets) \(language.text("sets"))", value: $exercise.sets, in: 1...12)
                 Spacer()
-                TextField("min", value: $exercise.targetMin, format: .number).frame(width: 45).textFieldStyle(.roundedBorder)
+                TextField(language.text("Min."), value: $exercise.targetMin, format: .number).frame(width: 45).textFieldStyle(.roundedBorder)
                 Text("–")
-                TextField("max", value: $exercise.targetMax, format: .number).frame(width: 45).textFieldStyle(.roundedBorder)
+                TextField(language.text("Max."), value: $exercise.targetMax, format: .number).frame(width: 45).textFieldStyle(.roundedBorder)
             }
             .font(APEXFont.body(11, weight: .semibold))
             Toggle(language.text("Per side"), isOn: $exercise.perSide)

@@ -32,7 +32,7 @@ enum WeightTrend {
     }
 
     /// Outside this band the value is a typo or a unit mix-up, not a weigh-in.
-    private static let plausible: ClosedRange<Double> = 25...300
+    private static let plausible = MorningCheckLogic.weightLimitsKG
 
     static func build(logs: [DailyLog], anchorDate: String, range: Range) -> [Point] {
         guard let anchor = APEXDateMath.date(from: anchorDate) else { return [] }

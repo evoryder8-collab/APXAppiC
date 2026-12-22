@@ -330,10 +330,21 @@ enum SimpleHomeLogic {
 }
 
 enum MorningCheckLogic {
+    /// The weights every target accepts, so no weight field takes one that would later stop the calculation.
+    static let weightLimitsKG = 30.0...300.0
+
+    static func weightRefusal(_ unit: WeightUnit) -> String {
+        unit == .pounds ? "Enter a weight between 67 and 661 lb." : "Enter a weight between 30 and 300 kg."
+    }
+
+    enum Field: Hashable { case sleep, recovery, weight }
+
     struct Entry: Equatable {
-        let sleepScore: Double?
-        let recoveryScore: Double?
-        let weightKG: Double?
+        var sleepScore: Double?
+        var recoveryScore: Double?
+        var weightKG: Double?
+        /// The fields that still need an answer. What is valid beside them is saved.
+        var refused: Set<Field> = []
     }
 
     static func entry(
@@ -342,34 +353,32 @@ enum MorningCheckLogic {
         weight: String,
         source: String,
         weightUnit: WeightUnit
-    ) -> Entry? {
-        let sleepText = normalized(sleep)
-        let recoveryText = normalized(recovery)
-        let weightText = normalized(weight)
-        let hasScoreInput = !sleepText.isEmpty || (source == "other" && !recoveryText.isEmpty)
-        let hasWeightInput = !weightText.isEmpty
+    ) -> Entry {
+        let needsRecovery = source == "other"
+        let sleepText = trimmed(sleep)
+        let recoveryText = needsRecovery ? trimmed(recovery) : ""
+        let weightText = trimmed(weight)
+        let nothingTyped = sleepText.isEmpty && recoveryText.isEmpty && weightText.isEmpty
+        var entry = Entry()
 
-        var sleepScore: Double?
-        var recoveryScore: Double?
-        if hasScoreInput {
-            guard let parsedSleep = score(sleepText) else { return nil }
-            sleepScore = parsedSleep
-            if source == "other" {
-                guard let parsedRecovery = score(recoveryText) else { return nil }
-                recoveryScore = parsedRecovery
+        // A watch or app that gives a recovery score is only read with it, so the two scores are saved together.
+        if nothingTyped || !sleepText.isEmpty || !recoveryText.isEmpty {
+            entry.sleepScore = score(sleepText)
+            if entry.sleepScore == nil { entry.refused.insert(.sleep) }
+            if needsRecovery {
+                entry.recoveryScore = score(recoveryText)
+                if entry.recoveryScore == nil { entry.refused.insert(.recovery) }
             }
+            if !entry.refused.isEmpty { (entry.sleepScore, entry.recoveryScore) = (nil, nil) }
         }
 
-        var weightKG: Double?
-        if hasWeightInput {
-            guard let value = Double(weightText), value.isFinite else { return nil }
-            let kilograms = weightUnit.kilograms(fromValue: value)
-            guard (25...350).contains(kilograms) else { return nil }
-            weightKG = kilograms
+        if nothingTyped || !weightText.isEmpty {
+            entry.weightKG = Double(typed: weightText)
+                .map(weightUnit.kilograms(fromValue:))
+                .flatMap { weightLimitsKG.contains($0) ? $0 : nil }
+            if entry.weightKG == nil { entry.refused.insert(.weight) }
         }
-
-        guard sleepScore != nil || weightKG != nil else { return nil }
-        return Entry(sleepScore: sleepScore, recoveryScore: recoveryScore, weightKG: weightKG)
+        return entry
     }
 
     /// A stored weight as the weight fields show it, in the account's unit.
@@ -411,14 +420,12 @@ enum MorningCheckLogic {
         )
     }
 
-    private static func normalized(_ value: String) -> String {
+    private static func trimmed(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ",", with: ".")
     }
 
     private static func score(_ value: String) -> Double? {
-        guard let parsed = Double(value), parsed.isFinite, (0...100).contains(parsed) else { return nil }
-        return parsed
+        Double(typed: value).flatMap { (0...100).contains($0) ? $0 : nil }
     }
 }
 

@@ -168,6 +168,16 @@ final class LocalisationCoverageTests: XCTestCase {
             (try refusal("user_banned", "User is banned"), "This account is blocked and cannot sign in."),
             (try refusal("unexpected_failure", "Database error saving new user"), "That did not work. Please try again in a moment."),
             (URLError(.notConnectedToInternet), "Could not reach FITR MAX. Try again when you are online."),
+            (PostgrestError(code: "23514", message: "new row for relation \"profile\" violates check constraint"),
+             "That did not work. Please try again in a moment."),
+            (CocoaError(.fileWriteOutOfSpace), "That did not work. Please try again in a moment."),
+            // The app's own errors already say what to do.
+            (APEXServiceError.staleMeal, "This meal changed or its full ingredient list is unavailable. Refresh and reopen it before editing."),
+            (StructuredMealDeletionError.targetChanged, "That meal changed before it could be removed. Refresh and try again."),
+            (StructuredMealDeletionError.durabilityUnavailable, "That meal could not be removed safely. Refresh and try again."),
+            (HealthWaterWriteError.unavailable, "Apple Health water tracking is unavailable."),
+            (HealthWaterWriteError.denied, "Apple Health water sharing is off."),
+            (WatchHydrationPreferences.ValidationError.targetOutOfRange, "Choose a daily target from 1.00 to 6.00 litres."),
         ]
         for (error, key) in failures {
             XCTAssertEqual(AuthFailureCopy.key(for: error), key)

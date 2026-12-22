@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, floatingActiveDateVisible, isPrimaryDailySupplement, parseWaterAmountToLitres, planBriefingExit, rankSimpleMacroContributors, selectNextSimpleAction, settingsForUiMode, simpleActivityProgress, simpleCompletion, simpleDailyProgress, simpleDaySwipeOffset, simpleGuidedProgramSlug, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, toggleSimpleWaterTarget, uiModeFromSettings, weightFromKg, weightToKg, weightUnitFromSettings } from '../src/lib/simpleMode.ts'
+import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, floatingActiveDateVisible, isPrimaryDailySupplement, parseWaterAmountToLitres, planBriefingExit, rankSimpleMacroContributors, selectNextSimpleAction, settingsForUiMode, simpleActivityProgress, simpleCompletion, simpleDailyProgress, simpleDaySwipeOffset, simpleGuidedProgramSlug, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, toggleSimpleWaterTarget, uiModeFromSettings, weightFromKg, weightRefusal, weightToKg, weightUnitFromSettings } from '../src/lib/simpleMode.ts'
 import type { Settings } from '../src/lib/types.ts'
 import { seedSettings } from '../src/data/seed.ts'
 
@@ -190,4 +190,11 @@ test('macro details combine duplicate foods and rank their daily contribution', 
     { name: 'Oats', amount: 10 },
   ])
   assert.deepEqual(rankSimpleMacroContributors(rows, 'carbs_g', 1), [{ name: 'Oats', amount: 60 }])
+})
+
+test('every weight field takes the weights the daily targets accept', () => {
+  for (const kg of [30, 72.4, 300]) assert.equal(weightRefusal(kg, 'kg'), null)
+  for (const kg of [null, 27, 29.9, 300.1, 900]) assert.equal(weightRefusal(kg, 'kg'), 'Enter a weight between 30 and 300 kg.')
+  for (const lb of [67, 661]) assert.equal(weightRefusal(weightToKg(lb, 'lb'), 'lb'), null)
+  for (const lb of [66, 662]) assert.equal(weightRefusal(weightToKg(lb, 'lb'), 'lb'), 'Enter a weight between 67 and 661 lb.')
 })

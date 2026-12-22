@@ -1154,11 +1154,17 @@ enum APEXServiceError: LocalizedError {
     }
 }
 
-/// The server's sign-in answers are English sentences for developers. This is the sentence a person reads,
+/// What the server and the system answer are English sentences for developers. This is the sentence a person reads,
 /// as a key of the language tables.
 enum AuthFailureCopy {
     static func key(for error: any Error) -> String {
-        if let error = error as? APEXServiceError { return error.localizedDescription }
+        switch error {
+        case is APEXServiceError, is StructuredMealDeletionError, is HealthWaterWriteError,
+             is WatchHydrationPreferences.ValidationError:
+            // The app's own errors are written for the person already.
+            return error.localizedDescription
+        default: break
+        }
         if error is URLError { return "Could not reach FITR MAX. Try again when you are online." }
         guard let error = error as? AuthError else { return "That did not work. Please try again in a moment." }
         if case .pkceGrantCodeExchange = error { return "This link is no longer valid. Request a new one." }

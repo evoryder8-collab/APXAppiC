@@ -156,6 +156,9 @@ final class SupplementCatalogueTests: XCTestCase {
             return XCTFail("Whey missing")
         }
         XCTAssertEqual(whey.formattedDose(30), "30 g")
+        XCTAssertEqual(whey.formattedDose(4.5), "4.5 g")
+        XCTAssertEqual(whey.formattedDose(0.25), "0.25 g", "a small dose must not be rounded to another one")
+        XCTAssertEqual(whey.formattedDose(1_500), "1500 g")
     }
 }
 

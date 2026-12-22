@@ -1,4 +1,5 @@
 import AVFoundation
+import SwiftUI
 import XCTest
 @testable import APEX
 
@@ -1412,8 +1413,8 @@ final class TrainingInductionTests: XCTestCase {
             settingsView.components(
                 separatedBy: "Task { await session.restoreOriginalProgramme(operation: operation) }"
             ).count - 1,
-            2,
-            "both switching starter mode off and the explicit Restore action must archive generated rows"
+            1,
+            "only the confirmed Restore action archives generated rows"
         )
         XCTAssertFalse(
             settingsView.contains("setAddon(\"training_induction\", .null)"),

@@ -125,7 +125,7 @@ struct ProfileAvatarPicker: View {
         } catch {
             guard uploadID == requestID,
                   session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 }

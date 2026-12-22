@@ -340,7 +340,7 @@ final class ProgressParityTests: XCTestCase {
     /// taken. Filed under today, every "days apart" and BEFORE/AFTER built on
     /// it is wrong.
     func testAnImportedPhotoIsFiledUnderTheDayItWasTaken() throws {
-        let now = try XCTUnwrap(Calendar.apexGregorian.date(from: DateComponents(year: 2026, month: 11, day: 10, hour: 12)))
+        let now = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: "2026-11-10"))
         let taken = try XCTUnwrap(
             ProgressPhotoEngine.takenAt(imageData: try jpeg(takenAt: "2025:06:14 08:30:00"), now: now),
             "the date the file carries was not read"
@@ -515,7 +515,7 @@ final class ProgressParityTests: XCTestCase {
     func testOlderPhotosLoadAPageAtATimeUntilTheFirstOne() async throws {
         let owner = UUID()
         func photo(daysAfterStart days: Double) throws -> ProgressPhoto {
-            let start = try XCTUnwrap(Calendar.apexGregorian.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 12)))
+            let start = try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: "2026-01-01"))
             return ProgressPhotoEngine.checkpoint(
                 id: UUID(), userID: owner, takenAt: start.addingTimeInterval(days * 86_400), pose: "front",
                 framing: .full, width: 3, height: 4, referencePhotoID: nil, weightKG: nil, note: ""

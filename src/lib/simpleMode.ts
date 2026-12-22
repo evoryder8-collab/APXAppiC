@@ -68,6 +68,15 @@ export function weightUnitFromSettings(settings: Settings | null): WeightUnit {
   return settings?.addons.weight_unit === 'lb' ? 'lb' : 'kg'
 }
 
+/** What the daily targets can use, so no weight field takes more or less. The phone has the same limits. */
+export const WEIGHT_LIMITS_KG = { min: 30, max: 300 }
+
+/** Why a typed weight is refused, or null when it can be saved. */
+export function weightRefusal(kg: number | null, unit: WeightUnit): string | null {
+  if (kg != null && kg >= WEIGHT_LIMITS_KG.min && kg <= WEIGHT_LIMITS_KG.max) return null
+  return unit === 'lb' ? 'Enter a weight between 67 and 661 lb.' : 'Enter a weight between 30 and 300 kg.'
+}
+
 export function weightFromKg(weightKg: number, unit: WeightUnit): number {
   return unit === 'lb' ? weightKg * 2.2046226218 : weightKg
 }

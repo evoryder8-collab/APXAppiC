@@ -343,7 +343,8 @@ struct SimpleHomeView: View {
                    AttributeGraph layout cycle. This screen has only a handful
                    of cards, so eager layout is both bounded and stable. */
                 VStack(spacing: 15) {
-                    RecoveryMorningCard(date: selectedDate)
+                    // A card for each day, so nothing typed or loaded for one day is saved on another.
+                    RecoveryMorningCard(date: selectedDate).id(today)
 
                     if let targets {
                         NutritionGlanceCard(
@@ -894,7 +895,7 @@ struct SimpleHomeView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -914,7 +915,7 @@ struct SimpleHomeView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -1290,7 +1291,7 @@ private struct WaterQuickAddSheet: View {
     private var totalLiters: Double { drinkLiters + foodLiters }
     private var progress: Double { targetLiters > 0 ? min(1, max(0, totalLiters / targetLiters)) : 0 }
     private var customAmountML: Double? {
-        guard let amount = Double(customML), amount > 0 else { return nil }
+        guard let amount = Double(typed: customML), amount > 0 else { return nil }
         return min(3_000, amount)
     }
 
@@ -1318,7 +1319,7 @@ private struct WaterQuickAddSheet: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(language.text("Water quick add")).font(APEXFont.display(24))
-                    Text(String(format: "Drinks %.2f L · Food %.2f L", drinkLiters, foodLiters))
+                    Text(language.format("Drinks %.2f L · Food %.2f L", drinkLiters, foodLiters))
                         .font(APEXFont.body(10, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
@@ -1352,12 +1353,12 @@ private struct WaterQuickAddSheet: View {
 
             VStack(spacing: 11) {
                 HStack(alignment: .lastTextBaseline, spacing: 7) {
-                    Text(String(format: "%.2f", totalLiters))
+                    Text(language.format("%.2f", totalLiters))
                         .font(APEXFont.mono(30, weight: .bold))
                         .foregroundStyle(APEXColor.ink)
                         .contentTransition(.numericText())
                         .scaleEffect(pulse ? 1.06 : 1)
-                    Text(String(format: "/ %.2f L", targetLiters))
+                    Text(language.format("/ %.2f L", targetLiters))
                         .font(APEXFont.mono(18, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
@@ -1373,7 +1374,7 @@ private struct WaterQuickAddSheet: View {
                 .frame(height: 8)
 
                 Text(targetLiters > 0
-                     ? String(format: "%.0f%% of today's target", min(1, totalLiters / targetLiters) * 100)
+                     ? language.format("%.0f%% of today's target", min(1, totalLiters / targetLiters) * 100)
                      : "")
                     .font(APEXFont.body(11, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -1573,7 +1574,7 @@ private struct WaterQuickAddSheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -1593,7 +1594,7 @@ private struct WaterQuickAddSheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -1711,11 +1712,11 @@ private struct HydrationManagementSheet: View {
                         Text(draft.formattedAmount(liters: Double(automaticTarget.targetML) / 1_000))
                             .font(APEXFont.display(20))
                         Text(
-                            "Body baseline \(automaticTarget.baselineML) mL"
+                            language.format("Body baseline %d mL", automaticTarget.baselineML)
                                 + (automaticTarget.exerciseAdjustmentML > 0
-                                    ? " · exercise +\(automaticTarget.exerciseAdjustmentML) mL" : "")
+                                    ? language.format(" · exercise +%d mL", automaticTarget.exerciseAdjustmentML) : "")
                                 + (automaticTarget.wearableAdjustmentML > 0
-                                    ? " · wearable +\(automaticTarget.wearableAdjustmentML) mL" : "")
+                                    ? language.format(" · wearable +%d mL", automaticTarget.wearableAdjustmentML) : "")
                         )
                         .font(APEXFont.body(11))
                         .foregroundStyle(APEXColor.secondaryInk)
@@ -1730,7 +1731,7 @@ private struct HydrationManagementSheet: View {
                         )
                         .keyboardType(.decimalPad)
                         Stepper(value: $draft.targetLiters, in: 1...6, step: 0.1) {
-                            Text("\(draft.targetLiters.formatted(.number.precision(.fractionLength(2)))) L")
+                            Text(language.format("%.2f L", draft.targetLiters))
                         }
                     }
                     Picker("Units", selection: $draft.unit) {
@@ -1789,7 +1790,7 @@ private struct HydrationManagementSheet: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = error.localizedDescription
+                                        session.alertMessage = AuthFailureCopy.key(for: error)
                                     }
                                 }
                             }
@@ -1849,7 +1850,7 @@ private struct HydrationManagementSheet: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.alertMessage = AuthFailureCopy.key(for: error)
                                         }
                                     }
                                 }
@@ -1859,7 +1860,7 @@ private struct HydrationManagementSheet: View {
                 }
 
                 if let validationMessage {
-                    Text(validationMessage).foregroundStyle(APEXColor.danger)
+                    Text(language.text(validationMessage)).foregroundStyle(APEXColor.danger)
                 }
             }
             .navigationTitle("Hydration")
@@ -1909,11 +1910,11 @@ private struct HydrationManagementSheet: View {
                     return
                 } catch {
                     guard session.accountOperationIsCurrent(operation) else { return }
-                    validationMessage = error.localizedDescription
+                    validationMessage = AuthFailureCopy.key(for: error)
                 }
             }
         } catch {
-            validationMessage = error.localizedDescription
+            validationMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -2024,7 +2025,7 @@ private struct HydrationPresetEditor: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -2042,6 +2043,7 @@ private struct HydrationPresetEditor: View {
  * exactly on the body: 0 L at the feet, the target at the crown.
  */
 private struct HydrationFigureGauge: View {
+    @State private var language = LanguageState.shared
     let totalLiters: Double
     let targetLiters: Double
     let sex: String
@@ -2108,8 +2110,8 @@ private struct HydrationFigureGauge: View {
                             Spacer(minLength: 0)
                             if labelled {
                                 Text(isTarget || value == 0
-                                     ? String(format: "%.2fL", value)
-                                     : String(format: "%.1f", value))
+                                     ? language.format("%.2fL", value)
+                                     : language.format("%.1f", value))
                                     .font(APEXFont.mono(isTarget ? 11 : 10, weight: isTarget ? .bold : .medium))
                                     .foregroundStyle(isTarget ? APEXColor.cyan : APEXColor.secondaryInk)
                                     .fixedSize()
@@ -2125,7 +2127,7 @@ private struct HydrationFigureGauge: View {
                     /* Where the level actually stands right now */
                     if progress > 0 {
                         let y = feetY - CGFloat(progress) * span
-                        Text(String(format: "%.2f", totalLiters))
+                        Text(language.format("%.2f", totalLiters))
                             .font(APEXFont.mono(10, weight: .bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
@@ -2149,7 +2151,7 @@ private struct HydrationFigureGauge: View {
             .frame(width: available.width, height: available.height, alignment: .center)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(format: "Hydration %.2f of %.2f litres", totalLiters, targetLiters))
+        .accessibilityLabel(language.format("Hydration %.2f of %.2f litres", totalLiters, targetLiters))
     }
 }
 
@@ -2229,7 +2231,7 @@ struct SupplementStackEditor: View {
                                 return
                             } catch {
                                 guard session.accountOperationIsCurrent(operation) else { return }
-                                session.alertMessage = error.localizedDescription
+                                session.alertMessage = AuthFailureCopy.key(for: error)
                             }
                         }
                     } label: {
@@ -2319,7 +2321,7 @@ struct SupplementStackEditor: View {
                         return
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
+                        session.alertMessage = AuthFailureCopy.key(for: error)
                     }
                 }
             }
@@ -2345,7 +2347,7 @@ struct SupplementStackEditor: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.alertMessage = AuthFailureCopy.key(for: error)
                         }
                     }
                 }
@@ -2664,7 +2666,9 @@ private struct WearableActivityCard: View {
                 if expanded {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(record.map { "\($0.steps.formatted()) steps · \(level.title)" } ?? "No wearable data for this day")
+                        Text(record.map {
+                            language.format("%@ steps · %@", $0.steps.formatted(.number.locale(language.language.locale)), language.text(level.title))
+                        } ?? language.text("No wearable data for this day"))
                             .font(APEXFont.body(10, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
                     }
                     Spacer()
@@ -2676,7 +2680,7 @@ private struct WearableActivityCard: View {
                         wearableMetric("Active kcal", record.activeCalories)
                         wearableMetric("Exercise min", record.exerciseMinutes)
                     }
-                    Button("Use \(level.title)") {
+                    Button(language.format("Use %@", language.text(level.title))) {
                         guard let operation = session.accountOperationLease() else { return }
                         Task {
                             do {
@@ -2692,10 +2696,10 @@ private struct WearableActivityCard: View {
                 } else if session.isDeveloperSandbox {
                     DeveloperSandboxNotice()
                 } else if date.apexDateKey == session.data.accountDay() {
-                    Button(
+                    Button(language.text(
                         session.healthImportIsEnabledForCurrentAccount
                             ? "Refresh Apple Health" : "Connect Apple Health"
-                    ) {
+                    )) {
                         guard let operation = session.accountOperationLease() else { return }
                         Task { _ = await session.connectHealth(operation: operation) }
                     }.buttonStyle(.borderedProminent).tint(APEXColor.cyan)
@@ -2707,7 +2711,7 @@ private struct WearableActivityCard: View {
     }
 
     private func wearableMetric(_ label: String, _ value: Int) -> some View {
-        VStack(spacing: 3) { Text(value.formatted()).font(APEXFont.mono(12)); Text(label).font(APEXFont.body(8)).foregroundStyle(APEXColor.secondaryInk) }
+        VStack(spacing: 3) { Text(value.formatted(.number.locale(language.language.locale))).font(APEXFont.mono(12)); Text(language.text(label)).font(APEXFont.body(8)).foregroundStyle(APEXColor.secondaryInk) }
             .frame(maxWidth: .infinity).padding(.vertical, 10).background(.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 13))
     }
 }
@@ -2738,7 +2742,7 @@ private struct WearableActivityEditor: View {
         }.padding(22).onAppear { steps = existing.map { String($0.steps) } ?? ""; calories = existing.map { String($0.activeCalories) } ?? ""; minutes = existing.map { String($0.exerciseMinutes) } ?? "" }
     }
     private func field(_ label: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading) { Text(label).font(APEXFont.body(9, weight: .bold)); TextField("0", text: text).keyboardType(.numberPad).font(APEXFont.mono(14)).padding(11).background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 13)) }
+        VStack(alignment: .leading) { Text(language.text(label)).font(APEXFont.body(9, weight: .bold)); TextField("0", text: text).accessibilityLabel(language.text(label)).keyboardType(.numberPad).font(APEXFont.mono(14)).padding(11).background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 13)) }
     }
 }
 
@@ -2750,6 +2754,8 @@ private struct RecoveryMorningCard: View {
     @State private var recovery = ""
     @State private var weight = ""
     @State private var expanded = false
+    @State private var refused: Set<MorningCheckLogic.Field> = []
+    @State private var saving = false
     @FocusState private var morningFieldFocused: Bool
     let date: Date
     private var source: String { session.data.settings?.addons["recovery_data_source"]?.stringValue ?? "apple" }
@@ -2901,16 +2907,18 @@ private struct RecoveryMorningCard: View {
                 .foregroundStyle(statusTint)
                 .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
+            HStack(alignment: .bottom) {
                 scoreField(
                     language.text(source == "other" ? "Sleep" : "Watch Sleep Score"),
                     text: $sleep,
+                    field: .sleep,
                     identifier: "morning-sleep-score"
                 )
                 if source == "other" {
-                    scoreField("Recovery", text: $recovery, identifier: "morning-recovery-score")
+                    scoreField(language.text("Recovery"), text: $recovery, field: .recovery, identifier: "morning-recovery-score")
                 }
             }
+            if !refused.isDisjoint(with: [.sleep, .recovery]) { refusal("Enter a score from 0 to 100.") }
             VStack(alignment: .leading, spacing: 5) {
                 Text(language.text("Morning weight"))
                     .font(APEXFont.body(9, weight: .bold))
@@ -2928,14 +2936,16 @@ private struct RecoveryMorningCard: View {
                 }
                 .padding(11)
                 .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
+                .overlay { refusedOutline(.weight) }
+                if refused.contains(.weight) { refusal(MorningCheckLogic.weightRefusal(weightUnit)) }
             }
             Text(language.text(source == "other" ? "Enter the 0 to 100 score your own watch or app gives you. Apple Health context is still imported automatically." : "HealthKit exposes measured sleep duration and stages, but not Apple's Sleep Score to third-party apps. Enter the score shown in the Sleep app to use it in FITR MAX."))
                 .font(APEXFont.body(9)).foregroundStyle(APEXColor.secondaryInk)
             Button(language.text("Save morning check")) {
                 morningFieldFocused = false
                 save()
-                expanded = false
             }
+                .disabled(saving)
                 .accessibilityIdentifier("morning-save")
                 .buttonStyle(.borderedProminent)
                 .tint(APEXColor.green)
@@ -2949,8 +2959,32 @@ private struct RecoveryMorningCard: View {
             }
         }
     }
-    private func scoreField(_ title: String, text: Binding<String>, identifier: String) -> some View {
-        VStack(alignment: .leading) { Text(title).font(APEXFont.body(9, weight: .bold)); TextField("%", text: text).keyboardType(.numberPad).focused($morningFieldFocused).accessibilityIdentifier(identifier).font(APEXFont.mono(15)).multilineTextAlignment(.center).padding(11).background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14)) }
+    private func scoreField(_ title: String, text: Binding<String>, field: MorningCheckLogic.Field, identifier: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(title).font(APEXFont.body(9, weight: .bold))
+            TextField("%", text: text)
+                .keyboardType(.numberPad)
+                .focused($morningFieldFocused)
+                .accessibilityLabel(title)
+                .accessibilityIdentifier(identifier)
+                .font(APEXFont.mono(15))
+                .multilineTextAlignment(.center)
+                .padding(11)
+                .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
+                .overlay { refusedOutline(field) }
+        }
+    }
+    @ViewBuilder
+    private func refusedOutline(_ field: MorningCheckLogic.Field) -> some View {
+        if refused.contains(field) {
+            RoundedRectangle(cornerRadius: 14).stroke(APEXColor.danger, lineWidth: 1.5)
+        }
+    }
+    private func refusal(_ message: String) -> some View {
+        Label(language.text(message), systemImage: "exclamationmark.triangle.fill")
+            .font(APEXFont.body(11, weight: .semibold))
+            .foregroundStyle(APEXColor.danger)
+            .fixedSize(horizontal: false, vertical: true)
     }
     private func load() {
         if let kilograms = session.data.dailyLogs.last(where: { $0.date == date.apexDateKey })?.weightKG {
@@ -2971,14 +3005,19 @@ private struct RecoveryMorningCard: View {
         recovery = row["recovery_pct"]?.numberValue.map { String(Int($0)) } ?? ""
     }
     private func save() {
-        guard let entry = MorningCheckLogic.entry(
+        let entry = MorningCheckLogic.entry(
             sleep: sleep,
             recovery: recovery,
             weight: weight,
             source: source,
             weightUnit: weightUnit
-        ), let operation = session.accountOperationLease() else { return }
+        )
+        refused = entry.refused
+        guard entry.sleepScore != nil || entry.weightKG != nil,
+              let operation = session.accountOperationLease() else { return }
+        saving = true
         Task {
+            defer { saving = false }
             do {
                 if let weightKG = entry.weightKG {
                     try await session.saveMorningWeight(
@@ -2987,25 +3026,27 @@ private struct RecoveryMorningCard: View {
                         operation: operation
                     )
                 }
-                guard let sleepValue = entry.sleepScore else { return }
-                try await session.updateSettings({ settings in
-                    var rows = settings.addons["recovery_history"]?.arrayValue ?? []
-                    rows.removeAll { $0.objectValue?["date"]?.stringValue == date.apexDateKey }
-                    rows.append(.object([
-                        "date": .string(date.apexDateKey),
-                        "source": .string(source),
-                        "sleep_score": source == "apple" ? .number(sleepValue) : .null,
-                        "sleep_pct": source == "other" ? .number(sleepValue) : .null,
-                        "recovery_pct": source == "other" ? (entry.recoveryScore.map(JSONValue.number) ?? .null) : .null,
-                        "updated_at": .string(Date().ISO8601Format()),
-                    ]))
-                    settings.addons["recovery_history"] = .array(Array(rows.suffix(730)))
-                }, operation: operation)
+                if let sleepValue = entry.sleepScore {
+                    try await session.updateSettings({ settings in
+                        var rows = settings.addons["recovery_history"]?.arrayValue ?? []
+                        rows.removeAll { $0.objectValue?["date"]?.stringValue == date.apexDateKey }
+                        rows.append(.object([
+                            "date": .string(date.apexDateKey),
+                            "source": .string(source),
+                            "sleep_score": source == "apple" ? .number(sleepValue) : .null,
+                            "sleep_pct": source == "other" ? .number(sleepValue) : .null,
+                            "recovery_pct": source == "other" ? (entry.recoveryScore.map(JSONValue.number) ?? .null) : .null,
+                            "updated_at": .string(Date().ISO8601Format()),
+                        ]))
+                        settings.addons["recovery_history"] = .array(Array(rows.suffix(730)))
+                    }, operation: operation)
+                }
+                expanded = !entry.refused.isEmpty
             } catch is CancellationError {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -3123,7 +3164,8 @@ private struct SupplementPickerRow: View {
     private var warning: String? { isFemale ? entry.femaleWarning : nil }
 
     private var dose: Double {
-        if typingCustom, let value = Double(custom), value > 0 { return value }
+        // Never the ready-made dose under a typed one: what is not a number leaves nothing to add.
+        if typingCustom { return max(0, Double(typed: custom) ?? 0) }
         return chosen ?? entry.presetDoses.first ?? 0
     }
 

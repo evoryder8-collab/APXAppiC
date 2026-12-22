@@ -382,7 +382,6 @@
 "%d %@ %@" = "%d %@ %@";
 "%d g" = "%d g";
 "%d kcal" = "%d kcal";
-"%d kcal / 100" = "%d kcal / 100";
 "%d m" = "%d m";
 "%d min" = "%d min";
 "%d min · %@" = "%d min · %@";
@@ -476,7 +475,6 @@
 "Completed" = "Completato";
 "Configure" = "Configura";
 "Configure amount" = "Configura la quantità";
-"Confirm food" = "Conferma l'alimento";
 "Connect Apple Health" = "Collega Apple Health";
 "Consistency" = "Costanza";
 "Body signals" = "Segnali del corpo";
@@ -507,7 +505,6 @@
 "Create preset" = "Crea preset";
 "Create a custom meal" = "Crea un pasto personalizzato";
 "Create your own workout" = "Crea il tuo allenamento";
-"Could not log food" = "Impossibile registrare l'alimento";
 "Could not save meal" = "Impossibile salvare il pasto";
 "Could not save preset" = "Impossibile salvare il preset";
 "Could not save checkpoint" = "Impossibile salvare il checkpoint";
@@ -693,7 +690,6 @@
 "Light meal" = "Pasto leggero";
 "Large meal" = "Pasto abbondante";
 "Lock" = "Blocca";
-"Log food" = "Registra il cibo";
 "Log out" = "Esci";
 "Log as planned" = "Registra come previsto";
 "Log what you actually ate" = "Registra ciò che hai davvero mangiato";
@@ -826,7 +822,6 @@
 "More from Orbit" = "Altro da Orbit";
 "More information needed" = "Servono altre informazioni";
 "Needs clearance" = "Serve il via libera medico";
-"No food found" = "Nessun alimento trovato";
 "No stats yet" = "Ancora nessun dato";
 "No subject" = "Nessun soggetto";
 "No saved routes yet" = "Ancora nessun percorso salvato";
@@ -1278,7 +1273,6 @@
 "The run stayed appropriately controlled for recovery." = "La corsa è rimasta controllata per il recupero.";
 "The run does not require a strength-programme change." = "La corsa non richiede modifiche al programma di forza.";
 "Training and Avatar remain coordinated" = "Allenamento e Avatar restano coordinati";
-"Try the exact product name or scan its barcode." = "Prova il nome esatto del prodotto o scansiona il codice.";
 "Three 60-minute sessions + normal errands" = "3 sessioni da 60 minuti + commissioni quotidiane";
 "Under 5k steps · under 2h on feet" = "Meno di 5.000 passi · meno di 2 h in piedi";
 "Best realistic performance" = "Migliore prestazione realistica";
@@ -1783,7 +1777,6 @@
 "  recent runs were completed at controlled perceived effort." = "  corse recenti completate a uno sforzo percepito controllato.";
 "  sec recovery" = "  s di recupero";
 "  sec work" = "  s di lavoro";
-"  steps ·  " = "  passi ·  ";
 
 /* Translation coverage closure 36-70 · 2026-08-27 */
 "  was   kg below the  -day reference. Deload context, reps and RIR matter before the next increase." = "  era   kg sotto il riferimento a  giorni. Prima del prossimo aumento contano contesto di scarico, ripetizioni e RIR.";
@@ -1807,8 +1800,6 @@
 " Mobility & Core" = " Mobilità e core";
 " Recovery Session" = " Sessione di recupero";
 " T00:00:00.000Z" = "T00:00:00.000Z";
-" · exercise +  mL" = " · esercizio +  mL";
-" · wearable +  mL" = " · dispositivo indossabile +  mL";
 " – s" = " – s";
 "# FITR MAX training report:  " = "# Report di allenamento FITR MAX:  ";
 "## Calendar overview" = "## Panoramica del calendario";
@@ -1917,7 +1908,6 @@
 "FITR MAX PLAN INTELLIGENCE" = "INTELLIGENZA DEL PIANO FITR MAX";
 "FITR MAX aims to preserve and sync your records but cannot promise uninterrupted beta availability. Swiss law applies, without limiting mandatory consumer rights where you live." = "FITR MAX si impegna a conservare e sincronizzare i tuoi dati, ma non può garantire una disponibilità ininterrotta durante la beta. Si applica il diritto svizzero, fatti salvi i diritti inderogabili dei consumatori del tuo paese di residenza.";
 "FITR MAX cannot personalise without permission" = "FITR MAX non può personalizzare senza permesso";
-"FITR MAX could not preserve that change offline.  " = "FITR MAX non è riuscito a salvare questa modifica offline.  ";
 "FITR MAX could not sync that change. Please try again after refreshing your account." = "FITR MAX non è riuscito a sincronizzare questa modifica. Aggiorna l'account e riprova.";
 "FITR MAX could not verify this account's beta access yet. Try again." = "FITR MAX non è ancora riuscito a verificare l'accesso beta di questo account. Riprova.";
 "FITR MAX counts 80% because wrist estimates commonly run hot. If distance is also present, FITR MAX uses the larger estimate, never both." = "FITR MAX conta l'80% perché le stime da polso tendono a essere per eccesso. Se è presente anche la distanza, FITR MAX usa la stima più alta, mai entrambe.";
@@ -1987,7 +1977,6 @@
 "Below last time" = "Sotto l'ultima volta";
 "Berries or apple" = "Frutti di bosco o mela";
 "Best default; use measured trends instead of cutting harder too soon." = "Scelta predefinita consigliata: segui l'andamento misurato invece di tagliare di più troppo presto.";
-"Body baseline   mL" = "Fabbisogno di base   mL";
 "Bodyweight and only the equipment you select" = "Corpo libero e solo l'attrezzatura che selezioni";
 "Bottle" = "Bottiglia";
 "Brace the ribs down, drive through the feet and finish with the glutes. Stop when the hips are fully extended without arching the lower back." = "Tieni raccolte le costole, spingi con i piedi e contrai i glutei per chiudere. Fermati quando le anche sono estese, prima che la zona lombare si inarchi.";
@@ -2681,7 +2670,6 @@
 "Units" = "Unità";
 "Upper and lower loading alternate so the same muscle group is not trained hard on consecutive days." = "Carichi per parte alta e parte bassa si alternano, così lo stesso gruppo muscolare non viene allenato duramente in giorni consecutivi.";
 "Upper body" = "Parte superiore";
-"Use  " = "Usa  ";
 "Use %d training days" = "Usa %d giorni di allenamento";
 "Use a controlled, pain-free range with stable alignment. Follow the prescribed tempo, stop on sharp pain and leave the planned repetitions in reserve." = "Usa un’escursione controllata e senza dolore, mantenendo un buon allineamento. Segui il tempo indicato, fermati in caso di dolore acuto e mantieni il margine di ripetizioni previsto.";
 "Use a familiar saved breakfast. Do not introduce a new race-day product." = "Usa una colazione salvata che conosci. Non introdurre prodotti nuovi il giorno della gara.";
@@ -2754,7 +2742,6 @@
 "YOUR ENERGY CHOICES" = "LE TUE SCELTE ENERGETICHE";
 "YOUR EQUIPMENT" = "LA TUA ATTREZZATURA";
 "YOUR PLAN LOGIC" = "LA LOGICA DEL TUO PIANO";
-"YYYY" = "AAAA";
 "Yesterday included demanding lower-body work, so Orbit protects adaptation with a short, controlled run." = "Ieri hai fatto un lavoro impegnativo per le gambe, quindi Orbit protegge l'adattamento con una corsa breve e controllata.";
 "Yoga" = "Yoga";
 "You are %d g under. Do not try to repay all of it in one go: a single sitting can use about %d g for muscle, and the rest is mostly burned for energy instead. Have around %d g now and start tomorrow on target rather than behind." = "Ti mancano %d g. Non provare a recuperarli tutti in una volta: in un solo pasto, circa %d g sono utili alla sintesi muscolare; il resto viene usato soprattutto come energia. Assumine circa %d g ora e domani torna al tuo obiettivo abituale, senza compensare.";
@@ -3355,7 +3342,6 @@
 "English, ไทย, Română" = "English, ไทย, Română";
 "Enter a valid EAN-8, UPC-A, or EAN-13 barcode." = "Inserire un codice a barre EAN-8, UPC-A o EAN-13 valido.";
 "Enter a valid weight." = "Inserire un peso valido.";
-"Enter a weight between 25 and 300 kg." = "Inserire un peso compreso tra 25 e 300 kg.";
 "Enter barcode manually" = "Inserisci codice a barre manualmente";
 "Enter ml or litres" = "Inserisci ml o litri";
 "Enter ml or litres." = "Inserire ml o litri.";
@@ -4964,7 +4950,6 @@
 "Activity change" = "Modifica a un'attività";
 "Profile change" = "Modifica al profilo";
 "App change" = "Modifica nell'app";
-"Technical reason" = "Motivo tecnico";
 "Your sign-in expired before this change could upload. FITR MAX will retry it after authentication recovers." = "La sessione era scaduta prima che questa modifica potesse essere caricata. FITR MAX riproverà quando l'accesso sarà di nuovo attivo.";
 "The server already has this change." = "Questa modifica è già presente sul server.";
 "A required part of this change had not synced yet." = "Una parte necessaria di questa modifica non era ancora stata sincronizzata.";
@@ -6367,3 +6352,21 @@
 "Your starting target: %@" = "Il tuo obiettivo iniziale: %@";
 "%.2f L" = "%.2f L";
 "%.2f US gal" = "%.2f US gal";
+"FITR MAX is made for ages 19 to 100." = "FITR MAX è pensato per persone dai 19 ai 100 anni.";
+"Use 1 to 40 characters for your name." = "Usa da 1 a 40 caratteri per il tuo nome.";
+"Body baseline %d mL" = "Fabbisogno di base %d mL";
+" · exercise +%d mL" = " · esercizio +%d mL";
+" · wearable +%d mL" = " · dispositivo indossabile +%d mL";
+"Enter a weight between 30 and 300 kg." = "Inserire un peso compreso tra 30 e 300 kg.";
+"Enter a weight between 67 and 661 lb." = "Inserire un peso compreso tra 67 e 661 lb.";
+"Drinks %.2f L · Food %.2f L" = "Bevande %.2f L · Cibo %.2f L";
+"%.0f%% of today's target" = "%.0f%% dell'obiettivo di oggi";
+"Hydration %.2f of %.2f litres" = "Idratazione: %.2f di %.2f litri";
+"Enter a score from 0 to 100." = "Inserisci un punteggio da 0 a 100.";
+"A food in this preset did not load. Close this meal, pull down to refresh and try again." = "Un alimento di questo preset non è stato caricato. Chiudi questo pasto, trascina verso il basso per aggiornare e riprova.";
+"Min." = "Min.";
+"Max." = "Max.";
+"%@ steps · %@" = "%@ passi · %@";
+"Use %@" = "Usa %@";
+"%.2f L" = "%.2f L";
+"/ %.2f L" = "/ %.2f L";

@@ -26,7 +26,6 @@
 "%d kcal   P %d   F %d   C %d" = "%d กิโลแคลอรี   โปรตีน %d   ไขมัน %d   คาร์บ %d";
 "%d kcal · P %d · C %d · F %d" = "%d กิโลแคลอรี · โปรตีน %d · คาร์บ %d · ไขมัน %d";
 "%d kcal · P %d · C %d · F %d per 100" = "%d กิโลแคลอรี · โปรตีน %d · คาร์บ %d · ไขมัน %d ต่อ 100";
-"%d kcal / 100" = "%d กิโลแคลอรี / 100";
 "%d kcal target · %d g protein" = "เป้าหมาย %d กิโลแคลอรี · โปรตีน %d กรัม";
 "%d kcal TDEE · PAL %.2f · %@" = "TDEE %d กิโลแคลอรี · PAL %.2f · %@";
 "%d km · paused and protected" = "%d กม. · หยุดไว้และเก็บข้อมูลแล้ว";
@@ -617,7 +616,6 @@
 "Configure" = "ตั้งค่า";
 "Configure amount" = "ตั้งค่าปริมาณ";
 "Configure food amount" = "ตั้งค่าปริมาณอาหาร";
-"Confirm food" = "ยืนยันอาหาร";
 "confirm label dose" = "ตรวจขนาดจากฉลาก";
 "Connect Apple Health" = "เชื่อมต่อ Apple Health";
 "Consistency" = "ความสม่ำเสมอ";
@@ -652,7 +650,6 @@
 "Corrective work, never to failure" = "งานปรับแก้ท่าทาง ห้ามเล่นจนหมดแรง";
 "Couch Stretch" = "คาวช์สเตรตช์";
 "Could not clear this day." = "ไม่สามารถล้างข้อมูลของวันนี้ได้";
-"Could not log food" = "บันทึกอาหารไม่สำเร็จ";
 "Could not paste this day." = "ไม่สามารถวางข้อมูลของวันนี้ได้";
 "Could not save checkpoint" = "บันทึกจุดความก้าวหน้าไม่สำเร็จ";
 "Count in 30-minute blocks." = "นับเป็นช่วงละ 30 นาที";
@@ -880,7 +877,6 @@
 "English, ไทย, Română" = "English, ไทย, Română";
 "Enter a valid EAN-8, UPC-A, or EAN-13 barcode." = "ป้อนบาร์โค้ด EAN-8, UPC-A หรือ EAN-13 ที่ถูกต้อง";
 "Enter a valid weight." = "กรอกน้ำหนักที่ถูกต้อง";
-"Enter a weight between 25 and 300 kg." = "กรอกน้ำหนักระหว่าง 25 ถึง 300 กก.";
 "Enter barcode manually" = "ป้อนบาร์โค้ดเอง";
 "Enter ml or litres" = "กรอกเป็น มล. หรือลิตร";
 "Enter ml or litres." = "กรอกเป็น มล. หรือลิตร";
@@ -1417,7 +1413,6 @@
 "Log as planned" = "บันทึกตามแผน";
 "Log at least five of the next seven days; more intake and hydration evidence will make this assessment materially sharper." = "บันทึกอย่างน้อย 5 ใน 7 วันข้างหน้า ข้อมูลอาหารและน้ำที่มากขึ้นจะทำให้ประเมินได้แม่นขึ้น";
 "Log exercises, sets, reps and weight after training." = "บันทึกท่า เซต จำนวนครั้ง และน้ำหนักหลังฝึก";
-"Log food" = "บันทึกอาหาร";
 "Log history" = "ประวัติบันทึก";
 "Log meal" = "บันทึกมื้อนี้";
 "Log out" = "ออกจากระบบ";
@@ -1626,7 +1621,6 @@
 "Activity change" = "การแก้ไขกิจกรรม";
 "Profile change" = "การแก้ไขโปรไฟล์";
 "App change" = "การแก้ไขในแอป";
-"Technical reason" = "รายละเอียดทางเทคนิค";
 "Your sign-in expired before this change could upload. FITR MAX will retry it after authentication recovers." = "เซสชันการเข้าสู่ระบบหมดอายุก่อนส่งการเปลี่ยนแปลงนี้ FITR MAX จะลองอีกครั้งเมื่อยืนยันตัวตนได้ตามปกติ";
 "The server already has this change." = "มีการเปลี่ยนแปลงนี้อยู่บนเซิร์ฟเวอร์แล้ว";
 "A required part of this change had not synced yet." = "ข้อมูลที่จำเป็นสำหรับการเปลี่ยนแปลงนี้บางส่วนยังซิงค์ไม่เสร็จ";
@@ -1663,7 +1657,6 @@
 "No exact saved food matched this guide item. Search results are ready for you to choose the correct label." = "ไม่พบอาหารที่บันทึกไว้ตรงกับรายการนี้ ผลการค้นหาพร้อมให้เลือกฉลากที่ถูกต้อง";
 "No exercises found" = "ไม่พบท่าออกกำลังกาย";
 "No exercises selected yet" = "ยังไม่ได้เลือกท่า";
-"No food found" = "ไม่พบอาหาร";
 "No guided workout is planned for this day." = "วันนี้ไม่มีแผนฝึกแบบมีผู้แนะนำ";
 "No HR" = "ไม่มีข้อมูลหัวใจ";
 "No intake logged yet" = "ยังไม่ได้บันทึกอาหาร";
@@ -2778,7 +2771,6 @@
 "Triceps" = "ไตรเซปส์";
 "Tripod shoot" = "ถ่ายด้วยขาตั้ง";
 "Try a brand, another spelling, or create a private food from the package label." = "ลองค้นหาด้วยยี่ห้อ การสะกดแบบอื่น หรือสร้างอาหารส่วนตัวจากฉลากบรรจุภัณฑ์";
-"Try the exact product name or scan its barcode." = "ลองค้นหาชื่อสินค้าที่ตรงหรือสแกนบาร์โค้ด";
 "Tu" = "อ.";
 "TUE SHORT" = "อ";
 "Tune this block" = "ปรับกิจกรรมนี้";
@@ -4231,7 +4223,6 @@
 "  recent runs were completed at controlled perceived effort." = "  การวิ่งล่าสุดที่ทำเสร็จด้วยความหนักที่รู้สึกว่าคุมได้";
 "  sec recovery" = "  วิ พัก";
 "  sec work" = "  วิ ออกแรง";
-"  steps ·  " = "  ก้าว ·  ";
 
 /* Translation coverage closure 36-70 · 2026-08-27 */
 "  was   kg below the  -day reference. Deload context, reps and RIR matter before the next increase." = "  ต่ำกว่า   kg เทียบกับค่าอ้างอิง  วัน บริบทการลดโหลด จำนวนครั้ง และ RIR สำคัญก่อนเพิ่มน้ำหนักครั้งถัดไป";
@@ -4255,8 +4246,6 @@
 " Mobility & Core" = " โมบิลิตีและแกนกลางลำตัว";
 " Recovery Session" = " เซสชันฟื้นตัว";
 " T00:00:00.000Z" = " T00:00:00.000Z";
-" · exercise +  mL" = " · ออกกำลังกาย +  mL";
-" · wearable +  mL" = " · อุปกรณ์สวมใส่ +  mL";
 " – s" = " – วิ";
 "# FITR MAX training report:  " = "# รายงานการฝึก FITR MAX:  ";
 "## Calendar overview" = "## ภาพรวมปฏิทิน";
@@ -4353,7 +4342,6 @@
 "FITR MAX PLAN INTELLIGENCE" = "ระบบวิเคราะห์แผน FITR MAX";
 "FITR MAX aims to preserve and sync your records but cannot promise uninterrupted beta availability. Swiss law applies, without limiting mandatory consumer rights where you live." = "FITR MAX มุ่งรักษาและซิงก์ข้อมูลของคุณ แต่ไม่สามารถรับประกันว่าเวอร์ชันเบต้าจะใช้งานได้ต่อเนื่องโดยไม่สะดุด ใช้กฎหมายสวิตเซอร์แลนด์ โดยไม่จำกัดสิทธิผู้บริโภคตามกฎหมายบังคับในประเทศที่คุณอาศัยอยู่";
 "FITR MAX cannot personalise without permission" = "FITR MAX ปรับให้เหมาะกับคุณไม่ได้หากไม่ได้รับอนุญาต";
-"FITR MAX could not preserve that change offline.  " = "FITR MAX เก็บการเปลี่ยนแปลงนี้แบบออฟไลน์ไม่ได้  ";
 "FITR MAX could not sync that change. Please try again after refreshing your account." = "FITR MAX ซิงก์การเปลี่ยนแปลงนี้ไม่ได้ โปรดรีเฟรชบัญชีแล้วลองอีกครั้ง";
 "FITR MAX could not verify this account's beta access yet. Try again." = "FITR MAX ยังตรวจสอบสิทธิ์เบต้าของบัญชีนี้ไม่ได้ โปรดลองอีกครั้ง";
 "FITR MAX derives age from your birthdate so it stays accurate. These facts initialise nutrition; they never become public profile text." = "FITR MAX คำนวณอายุจากวันเกิดของคุณเพื่อให้ถูกต้องอยู่เสมอ ข้อมูลเหล่านี้ใช้ตั้งค่าโภชนาการเริ่มต้น และจะไม่ถูกแสดงเป็นข้อความสาธารณะในโปรไฟล์";
@@ -4400,7 +4388,6 @@
 "Below last time" = "ต่ำกว่าครั้งที่แล้ว";
 "Berries or apple" = "เบอร์รี่หรือแอปเปิ้ล";
 "Best default; use measured trends instead of cutting harder too soon." = "ค่าเริ่มต้นที่ดีที่สุด ใช้แนวโน้มที่วัดได้แทนการลดหนักขึ้นเร็วเกินไป";
-"Body baseline   mL" = "ค่าพื้นฐานร่างกาย   mL";
 "Bodyweight and only the equipment you select" = "บอดี้เวตและเฉพาะอุปกรณ์ที่คุณเลือก";
 "Bottle" = "ขวด";
 "Brace the ribs down, drive through the feet and finish with the glutes. Stop when the hips are fully extended without arching the lower back." = "เก็บซี่โครง ดันผ่านเท้าและบีบก้น หยุดเมื่อสะโพกเหยียดสุดโดยไม่แอ่นหลังส่วนล่าง";
@@ -4882,7 +4869,6 @@
 "Units" = "หน่วย";
 "Upper and lower loading alternate so the same muscle group is not trained hard on consecutive days." = "สลับฝึกช่วงบนและช่วงล่าง เพื่อไม่ให้กล้ามเนื้อกลุ่มเดียวกันถูกฝึกหนักติดต่อกันสองวัน";
 "Upper body" = "วันฝึกร่างกายส่วนบน";
-"Use  " = "ใช้  ";
 "Use %d training days" = "ใช้ %d วันฝึก";
 "Use a controlled, pain-free range with stable alignment. Follow the prescribed tempo, stop on sharp pain and leave the planned repetitions in reserve." = "ใช้ช่วงการเคลื่อนไหวที่ควบคุมได้และไม่เจ็บ รักษาแนวร่างกาย ทำตามจังหวะ หยุดเมื่อเจ็บแปลบ และเหลือจำนวนครั้งตามแผน";
 "Use a small surplus to support muscle gain and harder sessions." = "กินเกินเล็กน้อยเพื่อช่วยเพิ่มกล้ามเนื้อและรองรับการฝึกที่หนักขึ้น";
@@ -4935,7 +4921,6 @@
 "YOUR ENERGY CHOICES" = "ตัวเลือกพลังงานของคุณ";
 "YOUR EQUIPMENT" = "อุปกรณ์ของคุณ";
 "YOUR PLAN LOGIC" = "แนวคิดแผนของคุณ";
-"YYYY" = "YYYY";
 "Yoga" = "โยคะ";
 "You can correct entries, revoke Apple Health access, export records and request account deletion. Withdrawing consent stops future optional processing but cannot undo processing already required to deliver your request." = "คุณสามารถแก้ไขรายการ เพิกถอนสิทธิ์ Apple Health ส่งออกบันทึก และขอลบบัญชีได้ การถอนความยินยอมจะหยุดการประมวลผลที่ไม่บังคับในอนาคต แต่ไม่สามารถย้อนการประมวลผลที่จำเป็นต่อการดำเนินการตามคำขอของคุณซึ่งเกิดขึ้นแล้ว";
 "You can leave setup without sharing these details. A personalised plan, calories and macros require the measurements and goal you choose to provide." = "คุณออกจากการตั้งค่าได้โดยไม่ต้องให้ข้อมูลเหล่านี้ แต่แผนเฉพาะบุคคล แคลอรี และสารอาหารหลักต้องใช้ค่าที่วัดและเป้าหมายที่คุณเลือกให้";
@@ -6348,3 +6333,21 @@
 "Your starting target: %@" = "เป้าหมายเริ่มต้น: %@";
 "%.2f L" = "%.2f ลิตร";
 "%.2f US gal" = "%.2f แกลลอนสหรัฐ";
+"FITR MAX is made for ages 19 to 100." = "FITR MAX ออกแบบมาสำหรับผู้ที่มีอายุ 19 ถึง 100 ปี";
+"Use 1 to 40 characters for your name." = "ใช้ชื่อยาว 1 ถึง 40 ตัวอักษร";
+"Body baseline %d mL" = "ค่าพื้นฐานร่างกาย %d mL";
+" · exercise +%d mL" = " · ออกกำลังกาย +%d mL";
+" · wearable +%d mL" = " · อุปกรณ์สวมใส่ +%d mL";
+"Enter a weight between 30 and 300 kg." = "กรอกน้ำหนักระหว่าง 30 ถึง 300 กก.";
+"Enter a weight between 67 and 661 lb." = "กรอกน้ำหนักระหว่าง 67 ถึง 661 ปอนด์";
+"Drinks %.2f L · Food %.2f L" = "เครื่องดื่ม %.2f ลิตร · อาหาร %.2f ลิตร";
+"%.0f%% of today's target" = "%.0f%% ของเป้าหมายวันนี้";
+"Hydration %.2f of %.2f litres" = "ดื่มน้ำ %.2f จาก %.2f ลิตร";
+"Enter a score from 0 to 100." = "กรอกคะแนนตั้งแต่ 0 ถึง 100";
+"A food in this preset did not load. Close this meal, pull down to refresh and try again." = "โหลดอาหารบางรายการในพรีเซ็ตนี้ไม่สำเร็จ ปิดมื้อนี้ ดึงหน้าจอลงเพื่อรีเฟรช แล้วลองอีกครั้ง";
+"Min." = "ต่ำสุด";
+"Max." = "สูงสุด";
+"%@ steps · %@" = "%@ ก้าว · %@";
+"Use %@" = "ใช้ %@";
+"%.2f L" = "%.2f ลิตร";
+"/ %.2f L" = "/ %.2f ลิตร";

@@ -9,9 +9,7 @@ struct ProgressCaptureIntent: Hashable, Sendable, Identifiable {
     var note: String = ""
 
     var resolvedWeightKG: Double? {
-        guard let value = Double(weightKG.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")),
-              value.isFinite, value > 0 else { return nil }
-        return value
+        Double(typed: weightKG).flatMap { MorningCheckLogic.weightLimitsKG.contains($0) ? $0 : nil }
     }
 
     /// The weight to save with a photo taken at this moment, or now when it
@@ -104,6 +102,13 @@ struct ProgressCaptureBriefing: View {
                 .font(APEXFont.mono(14))
                 .padding(11)
                 .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 14))
+
+            if !intent.weightKG.isEmpty, intent.resolvedWeightKG == nil {
+                Text(language.text(MorningCheckLogic.weightRefusal(.kilograms)))
+                    .font(APEXFont.body(12, weight: .semibold))
+                    .foregroundStyle(APEXColor.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             TextField(language.text("Short note (optional)"), text: $intent.note)
                 .font(APEXFont.body(13))

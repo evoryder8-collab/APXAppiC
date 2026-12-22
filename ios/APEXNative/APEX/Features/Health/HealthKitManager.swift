@@ -615,7 +615,7 @@ final class HealthKitManager {
             return snapshot
         } catch {
             if accountGeneration == requestGeneration {
-                message = error.localizedDescription
+                message = AuthFailureCopy.key(for: error)
             }
             return nil
         }
@@ -669,7 +669,7 @@ final class HealthKitManager {
             refreshWaterWriteState()
         } catch {
             if accountGeneration == requestGeneration {
-                message = error.localizedDescription
+                message = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -872,7 +872,7 @@ final class HealthKitManager {
         } catch {
             guard accountGeneration == requestGeneration else { return }
             refreshWaterWriteState()
-            message = error.localizedDescription
+            message = AuthFailureCopy.key(for: error)
         }
     }
 

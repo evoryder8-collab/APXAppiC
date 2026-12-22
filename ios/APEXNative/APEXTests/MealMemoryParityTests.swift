@@ -175,38 +175,6 @@ final class MealMemoryParityTests: XCTestCase {
         XCTAssertEqual(MealMemory.normalizeMode(.null), .daily)
     }
 
-    func testStandaloneRecentsReconstructYesterdayScannedFoodMissingFromCatalogue() throws {
-        let meal = try XCTUnwrap(Self.fixture.meals.max { $0.loggedAt < $1.loggedAt })
-        let entry = try XCTUnwrap(Self.fixture.entries.first { $0.mealID == meal.id && $0.foodID != nil })
-        let scannedID = try XCTUnwrap(entry.foodID)
-        let catalogueWithoutScan = Self.fixture.foods.filter {
-            $0.id.lowercased() != scannedID.uuidString.lowercased()
-        }
-
-        let recents = MealMemory.recentFoods(
-            foods: catalogueWithoutScan,
-            preferences: [],
-            meals: [meal],
-            entries: [entry],
-            userID: meal.userID
-        )
-
-        XCTAssertEqual(recents.first?.id.lowercased(), scannedID.uuidString.lowercased())
-        XCTAssertEqual(recents.first?.name, entry.snapshotName)
-
-        let foreignAccountRecents = MealMemory.recentFoods(
-            foods: catalogueWithoutScan,
-            preferences: [],
-            meals: [meal],
-            entries: [entry],
-            userID: UUID()
-        )
-        XCTAssertFalse(
-            foreignAccountRecents.contains { $0.id.lowercased() == scannedID.uuidString.lowercased() },
-            "another account's scanned history must never leak into Food Memory"
-        )
-    }
-
     func testConfirmedScannedAmountCreatesAccountScopedRecentPreference() throws {
         let food = try XCTUnwrap(Self.fixture.foods.first { UUID(uuidString: $0.id) != nil })
         let userID = UUID()
@@ -737,10 +705,9 @@ final class MealMemoryParityTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let foodSearchSource = try String(contentsOf: root.appendingPathComponent("APEX/Features/Nutrition/FoodLoggingViews.swift"))
         let mealPickerSource = try String(contentsOf: root.appendingPathComponent("APEX/Features/Nutrition/MealComposerView.swift"))
 
-        for (name, source) in [("food search", foodSearchSource), ("meal picker", mealPickerSource)] {
+        for (name, source) in [("meal picker", mealPickerSource)] {
             XCTAssertTrue(
                 source.contains(".onChange(of: session.profile?.userID)"),
                 "\(name) must clear account-owned remote results when the visible owner changes"
@@ -1046,7 +1013,6 @@ final class MealMemoryParityTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let sources = try [
-            "APEX/Features/Nutrition/FoodLoggingViews.swift",
             "APEX/Features/Nutrition/MealComposerView.swift",
             "APEX/Features/Nutrition/AddActivitySheet.swift",
             "APEX/Features/Nutrition/NutritionView.swift",

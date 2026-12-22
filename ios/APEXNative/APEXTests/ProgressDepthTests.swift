@@ -211,19 +211,14 @@ final class ProgressDepthTests: XCTestCase {
                          sourceBundleIdentifier: "com.apple.health")
     }
 
-    /// Noon on the phone's own clock, so the day is the same one everywhere.
-    private func noon(_ year: Int, _ month: Int, _ day: Int) throws -> Date {
-        try XCTUnwrap(Calendar.apexGregorian.date(from: DateComponents(year: year, month: month, day: day, hour: 12)))
-    }
-
-    private func joinedOnTheFirstOfSeptember() throws -> DashboardData.AccountCreation {
-        .init(userID: journeyOwner, date: try noon(2026, 9, 1))
+    private func joined(_ day: String) throws -> DashboardData.AccountCreation {
+        .init(userID: journeyOwner, date: try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: day)))
     }
 
     /// Apple Health hands over every walk it holds on the first sync, years before the account existed.
     func testAWatchWalkFromBeforeThePersonJoinedAddsNoDistance() throws {
         var data = DashboardData.empty
-        data.accountCreation = try joinedOnTheFirstOfSeptember()
+        data.accountCreation = try joined("2026-09-01")
         data.importedActivities = [walk("2024-05-03", km: 6), walk("2026-08-31", km: 4)]
         XCTAssertEqual(ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-30", data: data).distanceKM, 0,
                        "walks from before the person joined were counted")
@@ -231,7 +226,7 @@ final class ProgressDepthTests: XCTestCase {
 
     func testAWatchWalkOnTheDayThePersonJoinedCounts() throws {
         var data = DashboardData.empty
-        data.accountCreation = try joinedOnTheFirstOfSeptember()
+        data.accountCreation = try joined("2026-09-01")
         data.importedActivities = [walk("2026-08-31", km: 4), walk("2026-09-01", km: 5), walk("2026-09-20", km: 3)]
         XCTAssertEqual(ProgressPhotoEngine.journey(ownerID: journeyOwner, through: "2026-09-30", data: data).distanceKM,
                        8, accuracy: 0.001)
@@ -240,7 +235,7 @@ final class ProgressDepthTests: XCTestCase {
     /// What the person typed into the app is theirs whatever day they gave it.
     func testADistanceTypedIntoASetBeforeThePersonJoinedStillCounts() throws {
         var data = DashboardData.empty
-        data.accountCreation = try joinedOnTheFirstOfSeptember()
+        data.accountCreation = try joined("2026-09-01")
         let backfilled = receipt("2026-08-20")
         var rowed = set(backfilled, "Rowing", kg: 0, reps: 0)
         rowed.weightKG = nil
@@ -256,7 +251,7 @@ final class ProgressDepthTests: XCTestCase {
     func testAPhotosDateIsWrittenInThePersonsLanguage() throws {
         let photo = ProgressPhoto(
             id: UUID(), userID: journeyOwner, localDate: "2026-05-04",
-            capturedAt: try noon(2026, 5, 4).ISO8601Format(), pose: "front",
+            capturedAt: try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: "2026-05-04")).ISO8601Format(), pose: "front",
             storagePath: "a", thumbnailPath: "b", width: 3, height: 4, aspectRatio: 0.75, cropX: 0.5, cropY: 0.5,
             cropScale: 1, referencePhotoID: nil, weightKG: nil, note: "", clientIdempotencyKey: "moment")
         let english = ProgressPhotoEngine.moment(photo, language: .english)

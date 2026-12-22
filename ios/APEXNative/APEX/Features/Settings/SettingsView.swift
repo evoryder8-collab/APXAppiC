@@ -430,8 +430,7 @@ struct SettingsView: View {
                             // Without an original there is only the generated week to lose, so it stays.
                             setAddon("newbie_mode", .bool(false))
                         } else {
-                            guard let operation = session.accountOperationLease() else { return }
-                            Task { await session.restoreOriginalProgramme(operation: operation) }
+                            confirmRestorePlan = true
                         }
                     }
                     .disabled(session.isBusy)
@@ -838,7 +837,7 @@ struct SettingsView: View {
     }
 
     private func saveMeasuredBMR() {
-        guard let value = Double(measuredBMRDraft),
+        guard let value = Double(typed: measuredBMRDraft),
               RestingEnergyPolicy.validRange.contains(value) else {
             measuredBMRStatus = "Enter a resting-energy value from 800 to 4000 kcal/day."
             measuredBMRStatusIsError = true
@@ -861,7 +860,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -882,7 +881,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -895,7 +894,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -909,7 +908,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -923,7 +922,7 @@ struct SettingsView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.alertMessage = AuthFailureCopy.key(for: error)
             }
         }
     }
@@ -1013,7 +1012,7 @@ struct DeleteAccountButton: View {
                 Task {
                     defer { deleting = false }
                     do { try await session.deleteMyAccount(operation: owner) }
-                    catch { if session.accountOperationIsCurrent(owner) { session.alertMessage = error.localizedDescription } }
+                    catch { if session.accountOperationIsCurrent(owner) { session.alertMessage = AuthFailureCopy.key(for: error) } }
                 }
             }
             Button(language.text("Cancel"), role: .cancel) {}

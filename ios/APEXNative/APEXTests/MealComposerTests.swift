@@ -862,6 +862,34 @@ final class MealComposerTests: XCTestCase {
         XCTAssertNotEqual(firstApplication.id, secondApplication.id)
     }
 
+    func testAPresetGoesIntoTheMealWholeOrNotAtAll() throws {
+        let oats = food(name: "Oats", kcal100: 370, protein100: 13, carbs100: 60, fat100: 7)
+        let milk = food(name: "Milk", kcal100: 64, protein100: 3, carbs100: 5, fat100: 4)
+        var bar = food(name: "Bar", kcal100: 0, protein100: 10, carbs100: 40, fat100: 20)
+        bar.kcal100 = nil
+        let preset = MealPreset(id: UUID(), userID: UUID(), name: "Fast breakfast", mealSlot: "breakfast",
+                                sourcePlannedMealID: nil, archived: false, version: 1)
+        func row(_ food: Food, _ order: Int) throws -> MealPresetItem {
+            MealPresetItem(
+                id: UUID(), presetID: preset.id, userID: preset.userID, foodID: try XCTUnwrap(UUID(uuidString: food.id)),
+                sortOrder: order, quantity: 60, unit: "g", optional: false, locked: false, adjustable: true,
+                minimumAmount: nil, maximumAmount: nil, stepAmount: nil, adjustmentRole: "carb"
+            )
+        }
+        let rows = [try row(milk, 1), try row(oats, 0)]
+        XCTAssertEqual(try preset.mealItems(rows: rows, foods: [milk, oats]).map(\.name), ["Oats", "Milk"])
+
+        func refusal(_ rows: [MealPresetItem], _ foods: [Food]) -> MealPreset.Refusal? {
+            do { _ = try preset.mealItems(rows: rows, foods: foods); return nil }
+            catch { return error as? MealPreset.Refusal }
+        }
+        let missing = "A food in this preset did not load. Close this meal, pull down to refresh and try again."
+        XCTAssertEqual(refusal(rows, [oats]), .init(reason: missing))
+        XCTAssertEqual(refusal([], [oats]), .init(reason: missing))
+        XCTAssertEqual(refusal(rows + [try row(bar, 2)], [milk, oats, bar]),
+                       .init(foodName: "Bar", reason: FoodPortionMath.problem(bar)))
+    }
+
     func testEachComposerSessionGetsANewSaveOperationKeyForTheSameMeal() {
         let mealID = UUID()
         let firstDraft = draft(id: mealID)

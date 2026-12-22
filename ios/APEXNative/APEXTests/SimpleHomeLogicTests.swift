@@ -535,9 +535,10 @@ final class SimpleHomeLogicTests: XCTestCase {
             weightUnit: .kilograms
         )
 
-        XCTAssertEqual(metric?.weightKG, 87.4)
-        XCTAssertNil(metric?.sleepScore)
-        XCTAssertNil(metric?.recoveryScore)
+        XCTAssertEqual(metric.weightKG, 87.4)
+        XCTAssertNil(metric.sleepScore)
+        XCTAssertNil(metric.recoveryScore)
+        XCTAssertEqual(metric.refused, [])
 
         let imperial = MorningCheckLogic.entry(
             sleep: "57",
@@ -546,12 +547,52 @@ final class SimpleHomeLogicTests: XCTestCase {
             source: "apple",
             weightUnit: .pounds
         )
-        XCTAssertEqual(imperial?.sleepScore, 57)
-        XCTAssertEqual(imperial?.weightKG ?? 0, 87.41, accuracy: 0.02)
-        XCTAssertNil(MorningCheckLogic.entry(
-            sleep: "70", recovery: "", weight: "",
-            source: "other", weightUnit: .kilograms
-        ))
+        XCTAssertEqual(imperial.sleepScore, 57)
+        XCTAssertEqual(imperial.weightKG ?? 0, 87.41, accuracy: 0.02)
+    }
+
+    func testMorningCheckKeepsWhatIsValidAndNamesTheRest() {
+        func entry(_ sleep: String, _ recovery: String, _ weight: String, source: String = "other") -> MorningCheckLogic.Entry {
+            MorningCheckLogic.entry(sleep: sleep, recovery: recovery, weight: weight, source: source, weightUnit: .kilograms)
+        }
+        XCTAssertEqual(entry("70", "", "87,4"), .init(weightKG: 87.4, refused: [.recovery]))
+        XCTAssertEqual(entry("", "64", "87,4"), .init(weightKG: 87.4, refused: [.sleep]))
+        XCTAssertEqual(entry("70", "64", "900"), .init(sleepScore: 70, recoveryScore: 64, refused: [.weight]))
+        XCTAssertEqual(entry("170", "", "87.4", source: "apple"), .init(weightKG: 87.4, refused: [.sleep]))
+        XCTAssertEqual(entry("70", "", "", source: "apple"), .init(sleepScore: 70))
+        XCTAssertEqual(entry("", "", ""), .init(refused: [.sleep, .recovery, .weight]))
+    }
+
+    @MainActor
+    func testEveryWeightFieldTakesTheWeightsTheTargetsAccept() async throws {
+        func weight(_ typed: String, _ unit: WeightUnit) -> Double? {
+            MorningCheckLogic.entry(sleep: "", recovery: "", weight: typed, source: "apple", weightUnit: unit).weightKG
+        }
+        for typed in ["30", "300", "300,0"] { XCTAssertNotNil(weight(typed, .kilograms), typed) }
+        for typed in ["29.9", "300.1", "340"] { XCTAssertNil(weight(typed, .kilograms), typed) }
+        for typed in ["67", "661"] { XCTAssertNotNil(weight(typed, .pounds), typed) }
+        for typed in ["66", "662"] { XCTAssertNil(weight(typed, .pounds), typed) }
+
+        var briefing = ProgressCaptureIntent()
+        briefing.weightKG = "340"
+        XCTAssertNil(briefing.resolvedWeightKG)
+
+        let session = AppSession(developerSandboxRole: .coach)
+        defer { session.invalidateDeveloperSandbox() }
+        let operation = try XCTUnwrap(session.accountOperationLease())
+        session.data = APEXDebugFixture.dashboard(userID: operation.ownerID)
+        let before = session.data.dailyLogs
+        try await session.saveMorningWeight(340, on: .now, operation: operation)
+        XCTAssertEqual(session.data.dailyLogs, before)
+    }
+
+    func testATypedNumberIsReadWithACommaAPointOrTheDigitsOfThePhone() {
+        for typed in ["4,5", "4.5", " 4,5 ", "٤٫٥", "๔.๕"] {
+            XCTAssertEqual(Double(typed: typed), 4.5, typed)
+        }
+        for typed in ["", ",", "4,5,6", "four", "inf", "NaN"] {
+            XCTAssertNil(Double(typed: typed), typed)
+        }
     }
 
     func testMorningWeightPreservesExistingDailyNutritionFacts() {
