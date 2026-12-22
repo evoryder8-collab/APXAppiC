@@ -586,20 +586,23 @@ struct InductionView: View {
         field: BaselineField,
         keyboard: UIKeyboardType
     ) -> some View {
-        HStack(spacing: 12) {
+        StackingRow(spacing: 12) {
             Text(label)
                 .font(APEXFont.body(14, weight: .bold))
-            Spacer(minLength: 8)
-            TextField(placeholder, text: text)
-                .keyboardType(keyboard)
-                .multilineTextAlignment(.trailing)
-                .font(APEXFont.mono(17, weight: .bold))
-                .frame(width: 84)
-                .focused($baselineField, equals: field)
-                .accessibilityIdentifier("induction-baseline-\(field.rawValue)")
-            Text(unit)
-                .font(APEXFont.mono(13, weight: .bold))
-                .foregroundStyle(APEXColor.secondaryInk)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 12) {
+                TextField(placeholder, text: text)
+                    .keyboardType(keyboard)
+                    .multilineTextAlignment(.trailing)
+                    .font(APEXFont.mono(17, weight: .bold))
+                    .frame(maxWidth: textSize.isAccessibilitySize ? .infinity : 84)
+                    .focused($baselineField, equals: field)
+                    .accessibilityIdentifier("induction-baseline-\(field.rawValue)")
+                Text(unit)
+                    .font(APEXFont.mono(13, weight: .bold))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .fixedSize()
+            }
         }
         .padding(15)
         .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 18))

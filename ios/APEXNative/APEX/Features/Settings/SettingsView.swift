@@ -429,20 +429,24 @@ struct SettingsView: View {
                 settingGroup(title: "Meal blocks", subtitle: "Choose the meals that define daily completion and their usual times.", tint: APEXColor.amber) {
                     VStack(spacing: 9) {
                         ForEach(mealBlocks, id: \.id) { block in
-                            HStack(spacing: 10) {
-                                Button { updateMealBlock(block.id, enabled: !block.enabled) } label: {
-                                    Image(systemName: block.enabled ? "checkmark.square.fill" : "square")
-                                        .foregroundStyle(block.enabled ? APEXColor.amber : APEXColor.secondaryInk)
-                                }.buttonStyle(.plain)
-                                .accessibilityLabel(language.text(block.label))
-                                .accessibilityAddTraits(block.enabled ? .isSelected : [])
-                                Text(language.text(block.label)).font(APEXFont.body(13, weight: .bold))
-                                Spacer()
-                                Button { moveMealBlock(block.id, minutes: -15) } label: { Image(systemName: "minus") }.buttonStyle(.bordered)
-                                    .accessibilityLabel(language.stepLabel(block.label, up: false))
-                                Text(block.time).font(APEXFont.mono(12)).frame(width: 52)
-                                Button { moveMealBlock(block.id, minutes: 15) } label: { Image(systemName: "plus") }.buttonStyle(.bordered)
-                                    .accessibilityLabel(language.stepLabel(block.label, up: true))
+                            StackingRow(spacing: 10) {
+                                HStack(spacing: 10) {
+                                    Button { updateMealBlock(block.id, enabled: !block.enabled) } label: {
+                                        Image(systemName: block.enabled ? "checkmark.square.fill" : "square")
+                                            .foregroundStyle(block.enabled ? APEXColor.amber : APEXColor.secondaryInk)
+                                    }.buttonStyle(.plain)
+                                    .accessibilityLabel(language.text(block.label))
+                                    .accessibilityAddTraits(block.enabled ? .isSelected : [])
+                                    Text(language.text(block.label)).font(APEXFont.body(13, weight: .bold))
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                HStack(spacing: 10) {
+                                    Button { moveMealBlock(block.id, minutes: -15) } label: { Image(systemName: "minus") }.buttonStyle(.bordered)
+                                        .accessibilityLabel(language.stepLabel(block.label, up: false))
+                                    Text(block.time).font(APEXFont.mono(12)).fixedSize().frame(minWidth: 52)
+                                    Button { moveMealBlock(block.id, minutes: 15) } label: { Image(systemName: "plus") }.buttonStyle(.bordered)
+                                        .accessibilityLabel(language.stepLabel(block.label, up: true))
+                                }
                             }
                             .padding(11)
                             .background(.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
@@ -825,7 +829,7 @@ struct SettingsView: View {
     }
 
     private func choiceRow(options: [(String, String)], selected: String, onSelect: @escaping (String) -> Void) -> some View {
-        HStack(spacing: 3) {
+        StackingRow(spacing: 3) {
             ForEach(options, id: \.1) { option in
                 Button { onSelect(option.1) } label: {
                     Text(language.text(option.0)).font(APEXFont.body(11, weight: .bold))
@@ -879,15 +883,17 @@ struct SettingsView: View {
     }
 
     private func profileStepper(_ title: String, value: Double, unit: String, step: Double, adjust: @escaping (Double) -> Void) -> some View {
-        HStack {
-            Text(language.text(title)).font(APEXFont.display(17)); Spacer()
-            Button { adjust(-step) } label: { Image(systemName: "minus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
-                .accessibilityLabel(language.stepLabel(title, up: false))
-            Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")
-                .font(APEXFont.mono(16)).frame(minWidth: 82)
-                .accessibilityIdentifier("settings-value-\(title)")
-            Button { adjust(step) } label: { Image(systemName: "plus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
-                .accessibilityLabel(language.stepLabel(title, up: true))
+        StackingRow {
+            Text(language.text(title)).font(APEXFont.display(17)).frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                Button { adjust(-step) } label: { Image(systemName: "minus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
+                    .accessibilityLabel(language.stepLabel(title, up: false))
+                Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")
+                    .font(APEXFont.mono(16)).fixedSize().frame(minWidth: 82)
+                    .accessibilityIdentifier("settings-value-\(title)")
+                Button { adjust(step) } label: { Image(systemName: "plus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
+                    .accessibilityLabel(language.stepLabel(title, up: true))
+            }
         }
     }
 

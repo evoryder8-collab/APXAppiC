@@ -2262,8 +2262,12 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(nutrition.waitForExistence(timeout: 8))
         check(nutrition, "Food")
         tapClearOfDock(nutrition)
-        let breakfast = app.staticTexts["meal-dayline-title-breakfast"]
-        XCTAssertTrue(scrollUntilVisible(breakfast, in: app))
+        let breakfast = app.buttons["meal-dayline-breakfast"]
+        check(breakfast, "Breakfast")
+        let lunch = app.buttons["meal-dayline-lunch"]
+        XCTAssertTrue(lunch.exists)
+        XCTAssertGreaterThanOrEqual(lunch.frame.minY, breakfast.frame.maxY, "meals of the day cover each other")
+        capture("largest-day")
         tapClearOfDock(breakfast)
         let picker = app.buttons["meal-food-picker-open"]
         XCTAssertTrue(picker.waitForExistence(timeout: 4))

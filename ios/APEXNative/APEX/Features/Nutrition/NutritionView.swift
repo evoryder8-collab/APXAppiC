@@ -390,7 +390,7 @@ private struct TodaysActivitiesPanel: View {
                                     .font(APEXFont.body(12, weight: .semibold))
                                     .lineLimit(1)
                                     .padding(.horizontal, 13)
-                                    .frame(height: 40)
+                                    .frame(minHeight: 40)
                                     .background(.white.opacity(0.66), in: Capsule())
                                     .overlay(Capsule().stroke(.white.opacity(0.9)))
                             }
@@ -957,7 +957,8 @@ private struct FoodLoggingCard: View {
                                 .tracking(1)
                         }
                         .foregroundStyle(.white)
-                        .frame(width: 76, height: 72)
+                        .padding(6)
+                        .frame(minWidth: 76, minHeight: 72)
                         .background(APEXColor.ink, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
                     }
                     .buttonStyle(.plain)

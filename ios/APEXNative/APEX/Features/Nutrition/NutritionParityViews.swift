@@ -864,6 +864,7 @@ enum DaylineAxisLabels {
 /// planned meal moments and actual finish times distinct and opens the same
 /// structured meal editor from either state.
 struct APEXDaylineView: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
     @State private var dragPreview: [String: Int] = [:]
@@ -1120,7 +1121,7 @@ struct APEXDaylineView: View {
 
     private func recoveryCard(_ card: MealTimingEngine.RecoveryCard) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 10) {
+            StackingRow(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(language.text("RECOVERY NUTRITION"))
                         .font(APEXFont.mono(8))
@@ -1173,7 +1174,7 @@ struct APEXDaylineView: View {
                         .font(APEXFont.body(10, weight: .bold))
                         .foregroundStyle(Color.cyan.opacity(0.9))
                         .padding(.horizontal, 12)
-                        .frame(height: 34)
+                        .frame(minHeight: 34)
                         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
@@ -1213,7 +1214,7 @@ struct APEXDaylineView: View {
 
     private func daylineBody(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top) {
+            StackingRow(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(language.text("LIVE METABOLIC DAYLINE"))
                         .font(APEXFont.mono(9))
@@ -1223,7 +1224,7 @@ struct APEXDaylineView: View {
                         .font(APEXFont.display(27))
                         .foregroundStyle(.white)
                 }
-                Spacer()
+                if !textSize.isAccessibilitySize { Spacer() }
                 VStack(spacing: 2) {
                     Text(clockText(now))
                         .font(APEXFont.mono(15))
@@ -1241,21 +1242,21 @@ struct APEXDaylineView: View {
             if let context = activeComfortContext(at: now) {
                 let window = context.anchor.window
                 let label = comfortLabel(window.load)
-                HStack(spacing: 7) {
-                    Circle().fill(Color.red.opacity(0.9)).frame(width: 7, height: 7)
+                StackingRow(spacing: 7) {
+                    if !textSize.isAccessibilitySize { Circle().fill(Color.red.opacity(0.9)).frame(width: 7, height: 7) }
                     Text(language.format("%@ settling", label))
-                    Image(systemName: "arrow.right")
+                    if !textSize.isAccessibilitySize { Image(systemName: "arrow.right") }
                     Text(language.format("trade-off at %@", clock(lineClockMinute(context.anchor.startMinute + window.transitionAfterMinutes))))
-                    Image(systemName: "arrow.right")
+                    if !textSize.isAccessibilitySize { Image(systemName: "arrow.right") }
                     Text(language.format("ready at %@", clock(lineClockMinute(context.anchor.startMinute + window.readyAfterMinutes))))
                 }
                 .font(APEXFont.mono(7))
                 .foregroundStyle(.white.opacity(0.72))
-                .lineLimit(2)
+                .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 8)
-                .background(.white.opacity(0.055), in: Capsule())
+                .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
             }
 
             if let latestWorkout = workoutEntries.last {
@@ -1267,11 +1268,12 @@ struct APEXDaylineView: View {
                     Label(language.text("Add your first meal moment"), systemImage: "plus")
                         .font(APEXFont.body(14, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 64)
+                        .frame(maxWidth: .infinity, minHeight: 64)
                         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 20))
                 }
                 .buttonStyle(.plain)
+            } else if textSize.isAccessibilitySize {
+                largeTextDay
             } else {
                 GeometryReader { proxy in
                     let railX: CGFloat = 56
@@ -1469,8 +1471,8 @@ struct APEXDaylineView: View {
                 Label(language.text("Add meal"), systemImage: "plus")
                     .font(APEXFont.body(13, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 48)
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, minHeight: 48)
                     .background(.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 16))
             }
             .buttonStyle(.plain)
@@ -1491,6 +1493,50 @@ struct APEXDaylineView: View {
             WorkoutReceiptSheet(sessionID: finished.id) { openedWorkout = nil }
                 .environment(session)
         }
+    }
+
+    /// The rail draws every row 72 points high. At the accessibility text sizes the same day is a list that grows
+    /// with its words; a finish time is changed inside the meal, a planned one in Settings.
+    private var largeTextDay: some View {
+        let meals = visibleEntries.map { entry in
+            (minute: entry.minute, card: AnyView(largeTextRow(
+                time: entry.minute, title: entry.title,
+                detail: entry.recorded
+                    ? entry.loggedMeal.map { language.format("%d kcal · finish recorded", Int($0.totalKcal.rounded())) }
+                    : nil,
+                tint: entry.recorded ? APEXColor.green : .white, identifier: "meal-dayline-\(entry.slot)"
+            ) { open(entry) }))
+        }
+        let workouts = workoutEntries.map { workout in
+            (minute: workout.minute, card: AnyView(largeTextRow(
+                time: workout.minute, title: "Workout completed", detail: language.text("finish recorded"),
+                tint: APEXColor.violet, identifier: "dayline-workout-completed"
+            ) { openedWorkout = FinishedSession(id: workout.id) }))
+        }
+        let rows = (meals + workouts).sorted { lineMinute($0.minute) < lineMinute($1.minute) }
+        return VStack(spacing: 10) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { $0.element.card }
+        }
+    }
+
+    private func largeTextRow(
+        time: Int, title: String, detail: String?, tint: Color, identifier: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(clock(time)).font(APEXFont.mono(10)).foregroundStyle(tint)
+                Text(language.text(title)).font(APEXFont.display(16)).foregroundStyle(.white)
+                Text(detail ?? language.text("Add meal"))
+                    .font(APEXFont.body(10, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(15)
+            .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 19))
+            .overlay(RoundedRectangle(cornerRadius: 19).stroke(tint.opacity(0.26)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 
     private func daylineCable(from start: CGPoint, to end: CGPoint, color: Color, dashed: Bool) -> some View {
@@ -1996,12 +2042,14 @@ struct MealSlotPickerSheet: View {
                             dismiss()
                         } label: {
                             HStack {
-                                Text(language.text(slot.name))
-                                    .font(APEXFont.display(19))
-                                Spacer()
-                                Text(slot.time)
-                                    .font(APEXFont.mono(11))
-                                    .foregroundStyle(APEXColor.secondaryInk)
+                                StackingRow {
+                                    Text(language.text(slot.name))
+                                        .font(APEXFont.display(19))
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(slot.time)
+                                        .font(APEXFont.mono(11))
+                                        .foregroundStyle(APEXColor.secondaryInk)
+                                }
                                 Image(systemName: "chevron.right")
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
@@ -2104,85 +2152,91 @@ struct NutritionCalendarSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                VStack(spacing: 20) {
-                    HStack {
-                        Button { changeMonth(-1) } label: { Image(systemName: "chevron.left") }
-                            .buttonStyle(CalendarArrowStyle())
-                            .accessibilityLabel(language.text("Previous month"))
-                        Spacer()
-                        VStack(spacing: 4) {
-                            Text(month.formatted(.dateTime.month(.wide).year().gregorian(language.language.locale)))
-                                .font(APEXFont.display(22))
-                            if copiedSource == nil {
-                                Button(language.text("Jump to today")) {
-                                    let today = session.data.accountCalendarDate()
-                                    month = calendar.dateInterval(of: .month, for: today)?.start ?? today
-                                    onSelect(today)
-                                    dismiss()
-                                }
-                                .font(APEXFont.mono(9))
-                                .foregroundStyle(APEXColor.violet)
-                            } else {
-                                Text(language.text("CHOOSE WHERE TO PASTE"))
-                                    .font(APEXFont.mono(9))
-                                    .tracking(1.15)
-                                    .foregroundStyle(APEXColor.cyan)
-                            }
-                        }
-                        Spacer()
-                        Button { changeMonth(1) } label: { Image(systemName: "chevron.right") }
-                            .buttonStyle(CalendarArrowStyle())
-                            .accessibilityLabel(language.text("Next month"))
-                    }
-
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 10) {
-                        /* Keyed by position, not by the letter: Tuesday and
-                           Thursday are both "T", and identical ids made one of
-                           them disappear from the header. */
-                        ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
-                            Text(symbol)
-                                .font(APEXFont.mono(9))
-                                .foregroundStyle(APEXColor.secondaryInk)
-                        }
-                        ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
-                            if let date = cell {
-                                calendarCell(date)
-                            } else {
-                                Color.clear.frame(height: 48)
-                            }
-                        }
-                    }
-
-                    if let copiedSource {
-                        HStack(spacing: 8) {
-                            Image(systemName: "doc.on.doc.fill")
-                            Text(language.format(
-                                "Copied %@. Tap a different day to continue.",
-                                copiedSource.formatted(.dateTime.day().month(.abbreviated).gregorian(language.language.locale))
-                            ))
+                ScrollView {
+                    VStack(spacing: 20) {
+                        HStack {
+                            Button { changeMonth(-1) } label: { Image(systemName: "chevron.left") }
+                                .buttonStyle(CalendarArrowStyle())
+                                .accessibilityLabel(language.text("Previous month"))
                             Spacer()
-                            Button(language.text("Cancel")) { self.copiedSource = nil }
-                                .font(APEXFont.body(10, weight: .bold))
+                            VStack(spacing: 4) {
+                                Text(month.formatted(.dateTime.month(.wide).year().gregorian(language.language.locale)))
+                                    .font(APEXFont.display(22, cap: 34))
+                                    .multilineTextAlignment(.center)
+                                if copiedSource == nil {
+                                    Button(language.text("Jump to today")) {
+                                        let today = session.data.accountCalendarDate()
+                                        month = calendar.dateInterval(of: .month, for: today)?.start ?? today
+                                        onSelect(today)
+                                        dismiss()
+                                    }
+                                    .font(APEXFont.mono(9))
+                                    .foregroundStyle(APEXColor.violet)
+                                } else {
+                                    Text(language.text("CHOOSE WHERE TO PASTE"))
+                                        .font(APEXFont.mono(9))
+                                        .tracking(1.15)
+                                        .foregroundStyle(APEXColor.cyan)
+                                }
+                            }
+                            Spacer()
+                            Button { changeMonth(1) } label: { Image(systemName: "chevron.right") }
+                                .buttonStyle(CalendarArrowStyle())
+                                .accessibilityLabel(language.text("Next month"))
                         }
-                        .font(APEXFont.body(10, weight: .semibold))
-                        .foregroundStyle(APEXColor.cyan)
-                        .padding(12)
-                        .background(APEXColor.cyan.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
-                    } else {
-                        Text(language.text("Tap to open a day. Hold any day to copy or clear its meals and snacks."))
-                            .font(APEXFont.body(11, weight: .medium))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 10) {
+                            /* Keyed by position, not by the letter: Tuesday and
+                               Thursday are both "T", and identical ids made one of
+                               them disappear from the header. */
+                            ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
+                                Text(symbol)
+                                    .font(APEXFont.mono(9, cap: 20))
+                                    .foregroundStyle(APEXColor.secondaryInk)
+                            }
+                            ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
+                                if let date = cell {
+                                    calendarCell(date)
+                                } else {
+                                    Color.clear.frame(height: 48)
+                                }
+                            }
+                        }
+
+                        if let copiedSource {
+                            HStack(spacing: 8) {
+                                Image(systemName: "doc.on.doc.fill")
+                                Text(language.format(
+                                    "Copied %@. Tap a different day to continue.",
+                                    copiedSource.formatted(.dateTime.day().month(.abbreviated).gregorian(language.language.locale))
+                                ))
+                                Spacer()
+                                Button(language.text("Cancel")) { self.copiedSource = nil }
+                                    .font(APEXFont.body(10, weight: .bold))
+                            }
+                            .font(APEXFont.body(10, weight: .semibold))
+                            .foregroundStyle(APEXColor.cyan)
+                            .padding(12)
+                            .background(APEXColor.cyan.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
+                        } else {
+                            Text(language.text("Tap to open a day. Hold any day to copy or clear its meals and snacks."))
+                                .font(APEXFont.body(11, weight: .medium))
+                                .foregroundStyle(APEXColor.secondaryInk)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
-                    Spacer()
+                    .padding(20)
                 }
-                .padding(20)
+                .scrollBounceBehavior(.basedOnSize)
 
                 if workflow != nil {
                     Color.black.opacity(0.24)
                         .ignoresSafeArea()
                         .onTapGesture { workflow = nil }
-                    workflowOverlay
+                    ViewThatFits(in: .vertical) {
+                        workflowOverlay
+                        ScrollView { workflowOverlay }
+                    }
                         .padding(18)
                         .transition(.scale(scale: 0.96).combined(with: .opacity))
                 }
@@ -2220,7 +2274,7 @@ struct NutritionCalendarSheet: View {
                         .stroke(selected || source ? .white.opacity(0.9) : APEXColor.violet, lineWidth: 2)
                 }
                 Text("\(calendar.component(.day, from: date))")
-                    .font(APEXFont.mono(12))
+                    .font(APEXFont.mono(12, cap: 20))
             }
             .frame(width: 28, height: 28)
             Circle()
