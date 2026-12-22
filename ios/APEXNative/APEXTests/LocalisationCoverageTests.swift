@@ -1,3 +1,4 @@
+import Supabase
 import XCTest
 @testable import APEX
 
@@ -142,6 +143,41 @@ final class LocalisationCoverageTests: XCTestCase {
     }
 
     @MainActor
+    /// The server answers in English only, and an unread answer keeps a person out of the app.
+    func testEverySignInFailureReadsInTheLanguageOfTheApp() throws {
+        func refusal(_ code: String, _ message: String) throws -> AuthError {
+            let url = try XCTUnwrap(URL(string: "https://example.test"))
+            let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 400, httpVersion: nil, headerFields: nil))
+            return .api(message: message, errorCode: ErrorCode(code), underlyingData: Data(), underlyingResponse: response)
+        }
+        let failures: [(any Error, String)] = [
+            (try refusal("invalid_credentials", "Invalid login credentials"), "The email address or password is incorrect."),
+            (try refusal("user_already_exists", "User already registered"), "This email address already has an account. Sign in instead."),
+            (try refusal("email_exists", "A user with this email address has already been registered"), "This email address already has an account. Sign in instead."),
+            (try refusal("email_not_confirmed", "Email not confirmed"), "Confirm your email first. Open the link we sent you, then sign in here."),
+            (AuthError.weakPassword(message: "Password should be at least 8 characters.", reasons: ["length"]), "Choose a longer password that is hard to guess."),
+            (try refusal("same_password", "New password should be different from the old password."), "Choose a password that is different from your old one."),
+            (try refusal("email_address_invalid", "Email address \"a@b\" is invalid"), "This email address cannot be used. Check it or try another one."),
+            (try refusal("validation_failed", "Unable to validate email address: invalid format"), "Check your email address and password, then try again."),
+            (try refusal("signup_disabled", "Signups not allowed for this instance"), "New accounts cannot be created right now. Please try again later."),
+            (try refusal("over_email_send_rate_limit", "For security purposes, you can only request this after 42 seconds."), "Too many attempts. Wait a few minutes, then try again."),
+            (try refusal("over_request_rate_limit", "Request rate limit reached"), "Too many attempts. Wait a few minutes, then try again."),
+            (try refusal("otp_expired", "Email link is invalid or has expired"), "This link is no longer valid. Request a new one."),
+            (AuthError.pkceGrantCodeExchange(message: "Email link is invalid or has expired"), "This link is no longer valid. Request a new one."),
+            (AuthError.sessionMissing, "Sign in again to continue."),
+            (try refusal("user_banned", "User is banned"), "This account is blocked and cannot sign in."),
+            (try refusal("unexpected_failure", "Database error saving new user"), "That did not work. Please try again in a moment."),
+            (URLError(.notConnectedToInternet), "Could not reach FITR MAX. Try again when you are online."),
+        ]
+        for (error, key) in failures {
+            XCTAssertEqual(AuthFailureCopy.key(for: error), key)
+            for language in languages {
+                let translation = try XCTUnwrap(table(language)?[key], "\(language) has no \(key)")
+                XCTAssertNotEqual(translation, key, language)
+            }
+        }
+    }
+
     func testFoodDataAcknowledgementLinksUseThePublishedDatasetLicenceAndDisclaimer() {
         let source = FoodDataAcknowledgementsView.sourceURL.absoluteString
         let licence = FoodDataAcknowledgementsView.licenceURL.absoluteString

@@ -6255,3 +6255,15 @@
 "A newer edit has synced. Discard this older change." = "O modificare mai recentă a fost sincronizată. Renunță la această modificare mai veche.";
 "Your weight is low for your height. This target keeps your weight instead of lowering it." = "Greutatea ta este mică pentru înălțimea ta. Această țintă îți menține greutatea, nu o scade.";
 "These foods cannot be kept in a preset: %@" = "Aceste alimente nu pot fi păstrate într-o presetare: %@";
+"The email address or password is incorrect." = "Adresa de e-mail sau parola sunt incorecte.";
+"Confirm your email first. Open the link we sent you, then sign in here." = "Confirmă mai întâi adresa de e-mail. Deschide linkul pe care ți l-am trimis, apoi autentifică-te aici.";
+"This email address already has an account. Sign in instead." = "Există deja un cont cu această adresă de e-mail. Autentifică-te cu el.";
+"Choose a longer password that is hard to guess." = "Alege o parolă mai lungă, greu de ghicit.";
+"Choose a password that is different from your old one." = "Alege o parolă diferită de cea veche.";
+"This email address cannot be used. Check it or try another one." = "Această adresă de e-mail nu poate fi folosită. Verific-o sau încearcă alta.";
+"Check your email address and password, then try again." = "Verifică adresa de e-mail și parola, apoi încearcă din nou.";
+"New accounts cannot be created right now. Please try again later." = "Momentan nu se pot crea conturi noi. Încearcă mai târziu.";
+"Too many attempts. Wait a few minutes, then try again." = "Prea multe încercări. Așteaptă câteva minute și încearcă din nou.";
+"This link is no longer valid. Request a new one." = "Acest link nu mai este valabil. Cere unul nou.";
+"This account is blocked and cannot sign in." = "Acest cont este blocat și nu se poate autentifica.";
+"That did not work. Please try again in a moment." = "Nu a funcționat. Încearcă din nou în câteva momente.";

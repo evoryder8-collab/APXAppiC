@@ -312,7 +312,6 @@ private enum AccountAccessValidationError: Error, Sendable {
 
 private struct PendingHydrationMutationRetry: Codable, Sendable {
     let mutation: HydrationCompanionMutation
-    var attempts: Int
 }
 
 typealias FoodSearchProvider = @Sendable (String) async throws -> FoodLookupEnvelope
@@ -451,6 +450,11 @@ final class AppSession {
 
     func debugHandleWatchHydrationMutation(_ mutation: HydrationCompanionMutation) async {
         await handleHydrationMutation(mutation)
+    }
+
+    func debugRetryPendingWatchHydration() async {
+        guard let operation = accountOperationLease() else { return }
+        await retryPendingHydrationMutations(operation: operation)
     }
     #endif
     private var customWorkoutMutationGate = CustomWorkoutMutationGate()
@@ -1335,6 +1339,7 @@ final class AppSession {
                        day's steps unread. */
                     askHealthLinkIfNeeded(ownerID: userID, moment: .launch)
                     guard let operation = accountOperationLease() else { return }
+                    await retryPendingHydrationMutations(operation: operation)
                     await importHealthQuietly(operation: operation)
                     return
                 }
@@ -1392,7 +1397,7 @@ final class AppSession {
                 accountToken = completeAccountBoundary()
                 boundaryCompleted = true
             }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -1442,7 +1447,7 @@ final class AppSession {
                 accountToken = completeAccountBoundary()
                 boundaryCompleted = true
             }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -1479,7 +1484,7 @@ final class AppSession {
                 accountToken = completeAccountBoundary()
                 boundaryCompleted = true
             }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -3001,7 +3006,7 @@ final class AppSession {
                 route = .welcome
             }
             guard accountGeneration.accepts(accountToken) else { return }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -4851,7 +4856,7 @@ final class AppSession {
         guard !hydrationMutationWasProcessed(mutation) else { return }
         var values = pendingHydrationMutationRetries(ownerID: mutation.ownerID)
         guard !values.contains(where: { $0.mutation.id == mutation.id }) else { return }
-        values.append(PendingHydrationMutationRetry(mutation: mutation, attempts: 0))
+        values.append(PendingHydrationMutationRetry(mutation: mutation))
         saveHydrationMutationRetries(values, ownerID: mutation.ownerID)
     }
 
@@ -4894,12 +4899,11 @@ final class AppSession {
     }
 
     private func handleHydrationMutation(_ mutation: HydrationCompanionMutation) async {
-        guard let operation = accountOperationLease() else {
-            enqueueHydrationMutationRetry(mutation)
-            return
-        }
-        guard accountAccessAllowsPrivateWork(for: operation.ownerID) else { return }
-        guard mutation.ownerID == operation.ownerID else {
+        // Kept until this account has access and its own day is loaded: a drink added to an empty day replaces its total.
+        guard let operation = accountOperationLease(),
+              mutation.ownerID == operation.ownerID,
+              accountAccessAllowsPrivateWork(for: operation.ownerID),
+              profile?.userID == operation.ownerID else {
             enqueueHydrationMutationRetry(mutation)
             return
         }
@@ -9460,23 +9464,16 @@ final class AppSession {
         guard !Task.isCancelled,
               accountAccessAllowsPrivateWork(for: operation.ownerID),
               accountOperationIsCurrent(operation) else { return }
-        var pending = pendingHydrationMutationRetries(ownerID: operation.ownerID)
+        let pending = pendingHydrationMutationRetries(ownerID: operation.ownerID)
             .filter { !hydrationMutationWasProcessed($0.mutation) }
         saveHydrationMutationRetries(pending, ownerID: operation.ownerID)
-        let retryable = pending.filter { $0.attempts < 1 }
-        for candidate in retryable {
+        // One that was cut off stays in the list for the next start. Adding the same drink twice changes nothing.
+        for candidate in pending {
             guard !Task.isCancelled,
                   accountAccessAllowsPrivateWork(for: operation.ownerID),
                   accountOperationIsCurrent(operation),
                   candidate.mutation.ownerID == operation.ownerID else { return }
-            if let index = pending.firstIndex(where: {
-                $0.mutation.id == candidate.mutation.id
-            }) {
-                pending[index].attempts += 1
-                saveHydrationMutationRetries(pending, ownerID: operation.ownerID)
-            }
             await handleHydrationMutation(candidate.mutation, operation: operation)
-            pending = pendingHydrationMutationRetries(ownerID: operation.ownerID)
         }
     }
 

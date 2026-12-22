@@ -125,7 +125,7 @@ struct EmailAuthView: View {
                             do {
                                 try await session.requestPasswordReset(email.trimmingCharacters(in: .whitespacesAndNewlines))
                                 recoveryStatus = "If an account uses this email, open the reset link on this iPhone."
-                            } catch { recoveryStatus = error.localizedDescription }
+                            } catch { recoveryStatus = AuthFailureCopy.key(for: error) }
                         }
                     }.disabled(sendingRecovery || !email.contains("@"))
                     if let recoveryStatus { Text(language.text(recoveryStatus)).font(.footnote) }
@@ -207,7 +207,7 @@ struct PasswordResetCompletionView: View {
                 Task {
                     defer { busy = false }
                     do { try await session.finishPasswordReset(password) }
-                    catch { session.alertMessage = error.localizedDescription }
+                    catch { session.alertMessage = AuthFailureCopy.key(for: error) }
                 }
             }.buttonStyle(APEXPrimaryButtonStyle()).disabled(password.count < 6 || busy)
             Button(language.text("Cancel")) { Task { await session.signOut() } }.disabled(busy)

@@ -8,7 +8,7 @@ final class WatchWorkoutSessionController: NSObject, ObservableObject {
     static let shared = WatchWorkoutSessionController()
 
     @Published private(set) var isActive = false
-    @Published private(set) var activityName = "Workout"
+    @Published private(set) var activityName = String(localized: "Workout")
 
     private let healthStore = HKHealthStore()
     private let defaults: UserDefaults
@@ -273,13 +273,13 @@ final class WatchWorkoutSessionController: NSObject, ObservableObject {
 
     private static func label(for type: HKWorkoutActivityType) -> String {
         switch type {
-        case .traditionalStrengthTraining: "Strength"
-        case .yoga: "Yoga"
-        case .highIntensityIntervalTraining: "HIIT"
-        case .running: "Running"
-        case .cycling: "Cycling"
-        case .walking: "Walking"
-        default: "Workout"
+        case .traditionalStrengthTraining: String(localized: "Strength")
+        case .yoga: String(localized: "Yoga")
+        case .highIntensityIntervalTraining: String(localized: "HIIT")
+        case .running: String(localized: "Running")
+        case .cycling: String(localized: "Cycling")
+        case .walking: String(localized: "Walking")
+        default: String(localized: "Workout")
         }
     }
 }

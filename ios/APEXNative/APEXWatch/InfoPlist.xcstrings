@@ -1,0 +1,112 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSHealthShareUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX liest die heutige Wassermenge, damit Watch und iPhone übereinstimmen."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX liest die heutige Wassermenge, damit Watch und iPhone übereinstimmen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX lee el agua de hoy para que el Watch y el iPhone coincidan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX legge l’acqua di oggi perché Watch e iPhone restino allineati."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAXは、WatchとiPhoneの表示を揃えるために今日の水分量を読み取ります。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A FITR MAX lê a água de hoje para que o Watch e o iPhone coincidam."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX citește cantitatea de apă de azi, pentru ca Watch și iPhone să arate la fel."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX อ่านปริมาณน้ำของวันนี้ เพื่อให้ Watch และ iPhone ตรงกัน"
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX trägt Wasser in Apple Health ein, wenn du auf der Watch eine Menge antippst."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX trägt Wasser in Apple Health ein, wenn du auf der Watch eine Menge antippst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX añade agua a Apple Health cuando tocas una cantidad en el Watch."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX aggiunge acqua ad Apple Health quando tocchi una quantità su Watch."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAXは、Watchで量をタップしたときにApple Healthへ水分を追加します。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A FITR MAX adiciona água à Apple Health quando tocas numa quantidade no Watch."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX adaugă apă în Apple Health când atingi o cantitate pe Watch."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX จะเพิ่มน้ำลงใน Apple Health เมื่อคุณแตะปริมาณบน Watch"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

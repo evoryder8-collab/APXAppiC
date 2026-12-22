@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 
 const audit = 'ios/APEXNative/Tools/audit-translation-coverage.mjs'
@@ -75,4 +75,83 @@ test('the Portuguese table consistently uses the documented pt-PT market vocabul
     values,
     /\b(?:usuári[oa]s?|aplicativos?|telas?|salvar|salvando|planejamento|planejad[oa]s?|equipes?|sucos?|gerenciar|compartilh(?:ar|ad[oa]s?|ável)|carboidratos?|controle|registros?|treinamentos?)\b/i,
   )
+})
+
+const native = 'ios/APEXNative'
+const watchLanguages = offeredLanguages.filter((language) => language !== 'en')
+
+type Catalogue = Record<string, Record<string, string>>
+
+function catalogue(path: string): Catalogue {
+  const { strings } = JSON.parse(readFileSync(`${native}/${path}`, 'utf8'))
+  return Object.fromEntries(Object.entries<any>(strings).map(([key, entry]) => [key, Object.fromEntries(
+    Object.entries<any>(entry.localizations).map(([language, value]) => [
+      language,
+      value.stringUnit?.value ?? value.variations.plural.other.stringUnit.value,
+    ]),
+  )]))
+}
+
+/** A Swift interpolation, with the brackets of its own calls up to five deep. */
+const value = String.raw`\\` + Array.from({ length: 5 }).reduce<string>(
+  (inner) => String.raw`\((?:[^()]|${inner})*\)`, String.raw`\([^()]*\)`,
+)
+
+/** "Add \(amount) milliliters" and "Add %lld milliliters" are one text; `{}` stands for the value. */
+const shape = (text: string) => text
+  .replace(new RegExp(`${value}|%(?:\\d\\$)?(?:lld|@)`, 'g'), '{}')
+  .replace(/%%/g, '%')
+
+const slots = (text: string) => [...text.matchAll(/%(?:\d\$)?(lld|@)/g)].map((match) => match[1]).sort().join()
+
+test('every text on the Watch and its watch face is translated into every offered language', () => {
+  const tables: Record<string, Catalogue> = Object.fromEntries(
+    ['Localizable', 'WatchAmount', 'WatchMeals', 'WatchSupplements']
+      .map((name) => [name, catalogue(`APEXWatch/${name}.xcstrings`)]),
+  )
+  const sources = ['APEXWatch', 'APEXWatchWidgets'].flatMap((folder) =>
+    readdirSync(`${native}/${folder}`).filter((name) => name.endsWith('.swift')).map((name) => `${native}/${folder}/${name}`))
+  const shown = new RegExp(
+    String.raw`(?:\b(?:Text|Label|Button|Toggle|Picker|TextField|DatePicker|Section|ContentUnavailableView|IntentDescription)\(\s*`
+    + String.raw`|\.(?:navigationTitle|confirmationDialog|accessibilityLabel|accessibilityHint|description)\(\s*`
+    + String.raw`|localized: |\btitle: |DisplayRepresentation \{ |\.(?:percent|liters|gallons|progress): )`
+    + String.raw`"((?:${value}|\\.|[^"\\])*)"([^\n]*)`,
+    'g',
+  )
+  const missing: string[] = []
+  let count = 0
+  for (const path of sources) {
+    for (const [, text, rest] of readFileSync(path, 'utf8').matchAll(shown)) {
+      const words = shape(text).replace(/FITR MAX Watch|\bmL\b|\bL\b|\{\}/g, '')
+      if (!/[A-Za-z]{2}/.test(words)) continue
+      const named = rest.match(/(?:table|tableName): "(\w+)"/)?.[1]
+      const candidates = named ? [tables[named]] : Object.values(tables)
+      const entry = candidates.flatMap((table) => Object.entries(table)).find(([key]) => shape(key) === shape(text))
+      count += 1
+      for (const language of watchLanguages) {
+        if (!entry?.[1][language]) missing.push(`${language}: ${text}`)
+      }
+    }
+  }
+  assert.ok(count > 100, `only ${count} texts were found`)
+  assert.deepEqual(missing, [])
+  for (const table of Object.values(tables)) {
+    for (const [key, values] of Object.entries(table)) {
+      for (const value of Object.values(values)) assert.equal(slots(value), slots(key), `${key} -> ${value}`)
+    }
+  }
+})
+
+test('every permission question is translated into every offered language', () => {
+  for (const [plist, translations] of [
+    ['APEX/Info.plist', 'APEX/Resources/InfoPlist.xcstrings'],
+    ['APEXWatch/Info.plist', 'APEXWatch/InfoPlist.xcstrings'],
+    ['APEXWatchWidgets/Info.plist', 'APEXWatchWidgets/InfoPlist.xcstrings'],
+  ]) {
+    const asked = [...readFileSync(`${native}/${plist}`, 'utf8').matchAll(/<key>(NS\w+UsageDescription)<\/key>/g)].map((match) => match[1])
+    const texts = catalogue(translations)
+    assert.ok(asked.length > 0)
+    assert.deepEqual(Object.keys(texts).sort(), asked.sort())
+    for (const key of asked) assert.deepEqual(Object.keys(texts[key]).sort(), [...watchLanguages].sort(), `${plist} ${key}`)
+  }
 })

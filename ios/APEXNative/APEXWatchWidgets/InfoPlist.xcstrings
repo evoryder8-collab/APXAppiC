@@ -1,0 +1,59 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSHealthShareUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX liest die heutige Wassermenge, damit die Komplikation aktuell bleibt."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX liest die heutige Wassermenge, damit die Komplikation aktuell bleibt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX lee el agua de hoy para mantener la complicación al día."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX legge l’acqua di oggi perché la complicazione resti aggiornata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAXは、コンプリケーションを最新に保つために今日の水分量を読み取ります。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A FITR MAX lê a água de hoje para manter a complicação atualizada."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX citește cantitatea de apă de azi, pentru ca informația de pe cadran să fie la zi."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX อ่านปริมาณน้ำของวันนี้ เพื่อให้ข้อมูลบนหน้าปัดเป็นปัจจุบัน"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

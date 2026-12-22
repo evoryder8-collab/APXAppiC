@@ -6273,3 +6273,15 @@
 "A newer edit has synced. Discard this older change." = "Eine neuere Änderung wurde synchronisiert. Verwirf diese ältere Änderung.";
 "Your weight is low for your height. This target keeps your weight instead of lowering it." = "Dis Gwicht isch tüüf für dini Grössi. Das Ziel haltet dis Gwicht, statt es z senke.";
 "These foods cannot be kept in a preset: %@" = "Die Läbesmittel chönd nöd in ere Vorlag gsicheret werde: %@";
+"The email address or password is incorrect." = "Die E-Mail-Adresse oder das Passwort ist falsch.";
+"Confirm your email first. Open the link we sent you, then sign in here." = "Bestätige zuerst deine E-Mail-Adresse. Öffne den Link, den wir dir geschickt haben, und melde dich dann hier an.";
+"This email address already has an account. Sign in instead." = "Zu dieser E-Mail-Adresse gibt es schon ein Konto. Melde dich damit an.";
+"Choose a longer password that is hard to guess." = "Wähle ein längeres Passwort, das schwer zu erraten ist.";
+"Choose a password that is different from your old one." = "Wähle ein Passwort, das sich vom alten unterscheidet.";
+"This email address cannot be used. Check it or try another one." = "Diese E-Mail-Adresse kann nicht verwendet werden. Prüfe sie oder nimm eine andere.";
+"Check your email address and password, then try again." = "Prüfe E-Mail-Adresse und Passwort und versuche es erneut.";
+"New accounts cannot be created right now. Please try again later." = "Zurzeit können keine neuen Konten erstellt werden. Bitte versuche es später erneut.";
+"Too many attempts. Wait a few minutes, then try again." = "Zu viele Versuche. Warte ein paar Minuten und versuche es erneut.";
+"This link is no longer valid. Request a new one." = "Dieser Link ist nicht mehr gültig. Fordere einen neuen an.";
+"This account is blocked and cannot sign in." = "Dieses Konto ist gesperrt. Eine Anmeldung ist nicht möglich.";
+"That did not work. Please try again in a moment." = "Das hat nicht geklappt. Bitte versuche es gleich noch einmal.";

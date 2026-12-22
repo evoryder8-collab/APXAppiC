@@ -192,6 +192,7 @@ targets:
     deploymentTarget: "10.0"
     sources:
       - path: APEXWatchWidgets
+      - path: APEXWatch/Localizable.xcstrings
       - path: APEX/Core/Engine/HydrationLedger.swift
       - path: APEX/Core/Engine/WatchHydrationFillState.swift
       - path: APEX/Core/Engine/WatchHydrationPreferences.swift

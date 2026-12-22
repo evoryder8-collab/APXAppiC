@@ -92,8 +92,7 @@ final class WatchHydrationStore: ObservableObject {
     private static let pendingPreferenceRevisionKey =
         "ch.apexperformance.APEX.watch.hydration.pending-preference-revision.v1"
     private static let reminderIdentifierPrefix = "ch.apexperformance.APEX.hydration.reminder."
-    private static let reminderCountDayKey = "ch.apexperformance.APEX.watch.hydration.reminder.day"
-    private static let reminderCountKey = "ch.apexperformance.APEX.watch.hydration.reminder.count"
+    private static let reminderLedgerKey = "ch.apexperformance.APEX.watch.hydration.reminder.ledger.v1"
 
     init(defaults: UserDefaults = .standard) {
         #if DEBUG
@@ -315,7 +314,7 @@ final class WatchHydrationStore: ObservableObject {
                 options: [.alert, .sound]
             )) ?? false
             if !granted {
-                message = "Watch notifications are off. Enable FITR MAX in Notification settings."
+                message = String(localized: "Watch notifications are off. Enable FITR MAX in Notification settings.")
             }
         }
         guard operationScope?.matches(
@@ -343,7 +342,7 @@ final class WatchHydrationStore: ObservableObject {
         guard HKHealthStore.isHealthDataAvailable(),
               let waterType = HKObjectType.quantityType(forIdentifier: .dietaryWater)
         else {
-            message = "Apple Health is unavailable."
+            message = String(localized: "Apple Health is unavailable.")
             return
         }
 
@@ -388,7 +387,7 @@ final class WatchHydrationStore: ObservableObject {
               let waterType = HKObjectType.quantityType(forIdentifier: .dietaryWater)
         else { return }
         guard let activeOwnerID else {
-            message = "Open FITR MAX on iPhone once to connect this Watch."
+            message = String(localized: "Open FITR MAX on iPhone once to connect this Watch.")
             return
         }
         let localDate = dayClock.day()
@@ -499,11 +498,11 @@ final class WatchHydrationStore: ObservableObject {
         if isSupplementUITestFixture { return }
         #endif
         guard entry.canDelete else {
-            message = "Only water added by FITR MAX on this Watch can be removed here."
+            message = String(localized: "Only water added by FITR MAX on this Watch can be removed here.")
             return
         }
         guard let activeOwnerID else {
-            message = "Open FITR MAX on iPhone once to connect this Watch."
+            message = String(localized: "Open FITR MAX on iPhone once to connect this Watch.")
             return
         }
         let localDate = dayClock.day()
@@ -556,7 +555,7 @@ final class WatchHydrationStore: ObservableObject {
             if preferences.confirmationHaptics {
                 WKInterfaceDevice.current().play(.click)
             }
-            message = "Entry removed"
+            message = String(localized: "Entry removed")
         } catch {
             healthMutationsInFlight.remove(entry.id)
             message = error.localizedDescription
@@ -573,7 +572,7 @@ final class WatchHydrationStore: ObservableObject {
             liters = 0
             entries = []
             composition = []
-            message = "Open FITR MAX on iPhone once to connect this Watch."
+            message = String(localized: "Open FITR MAX on iPhone once to connect this Watch.")
             return
         }
         defer {
@@ -638,7 +637,7 @@ final class WatchHydrationStore: ObservableObject {
                 )
                 let sourceName: String
                 if isFood {
-                    sourceName = "FITR MAX food"
+                    sourceName = String(localized: "FITR MAX food")
                 } else if canDelete {
                     sourceName = "FITR MAX Watch"
                 } else if bundle == "ch.apexperformance.APEX" {
@@ -716,7 +715,7 @@ final class WatchHydrationStore: ObservableObject {
             await synchronizeReminderSchedule()
         } catch {
             if !(error is CancellationError) {
-                message = "Using the last water total."
+                message = String(localized: "Using the last water total.")
             }
         }
     }
@@ -1200,7 +1199,7 @@ final class WatchHydrationStore: ObservableObject {
         let existing = pending.filter { $0.identifier.hasPrefix(Self.reminderIdentifierPrefix) }
 
         guard preferences.remindersEnabled,
-              let reminderDate = WatchHydrationReminderPolicy.nextReminderDate(
+              let reminderDate = reminderLedger.nextReminderDate(
                 now: now,
                 liters: liters,
                 lastDrinkAt: entries.first?.date,
@@ -1209,25 +1208,26 @@ final class WatchHydrationStore: ObservableObject {
               )
         else {
             center.removePendingNotificationRequests(withIdentifiers: existing.map(\.identifier))
+            planReminder(nil)
             return
         }
 
         let signature = reminderSignature(date: reminderDate)
         if existing.contains(where: { $0.content.userInfo["signature"] as? String == signature }) {
+            planReminder(reminderDate)
             return
         }
         center.removePendingNotificationRequests(withIdentifiers: existing.map(\.identifier))
+        planReminder(nil)
 
         let status = await center.notificationSettings().authorizationStatus
         guard [.authorized, .provisional].contains(status) else { return }
 
-        let day = reminderDayKey(reminderDate)
-        let count = scheduledReminderCount(for: day)
-        guard count < 3 else { return }
-
         let content = UNMutableNotificationContent()
-        content.title = "A gentle hydration check"
-        content.body = "You are behind your current hydration pace. A few sips can close the gap."
+        content.title = String(localized: "A gentle hydration check")
+        content.body = String(
+            localized: "You are behind your current hydration pace. A few sips can close the gap."
+        )
         content.sound = .default
         content.userInfo = ["signature": signature, "kind": "hydration"]
 
@@ -1236,16 +1236,16 @@ final class WatchHydrationStore: ObservableObject {
             from: reminderDate
         )
         let request = UNNotificationRequest(
-            identifier: Self.reminderIdentifierPrefix + day + ".\(count + 1)",
+            identifier: Self.reminderIdentifierPrefix + reminderDayKey(reminderDate)
+                + ".\(reminderLedger.shownCount(on: reminderDate) + 1)",
             content: content,
             trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         )
         do {
             try await center.add(request)
-            defaults.set(day, forKey: Self.reminderCountDayKey)
-            defaults.set(count + 1, forKey: Self.reminderCountKey)
+            planReminder(reminderDate)
         } catch {
-            message = "Hydration reminder could not be scheduled."
+            message = String(localized: "Hydration reminder could not be scheduled.")
         }
     }
 
@@ -1257,6 +1257,7 @@ final class WatchHydrationStore: ObservableObject {
                 .filter { $0.identifier.hasPrefix(Self.reminderIdentifierPrefix) }
                 .map(\.identifier)
         )
+        planReminder(nil)
     }
 
     private func reminderSignature(date: Date) -> String {
@@ -1270,13 +1271,20 @@ final class WatchHydrationStore: ObservableObject {
         return "\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
     }
 
-    private func scheduledReminderCount(for day: String) -> Int {
-        guard defaults.string(forKey: Self.reminderCountDayKey) == day else { return 0 }
-        return defaults.integer(forKey: Self.reminderCountKey)
+    private var reminderLedger: WatchHydrationReminderLedger {
+        defaults.data(forKey: Self.reminderLedgerKey)
+            .flatMap { try? JSONDecoder().decode(WatchHydrationReminderLedger.self, from: $0) }
+            ?? WatchHydrationReminderLedger()
+    }
+
+    private func planReminder(_ date: Date?) {
+        var ledger = reminderLedger
+        ledger.plan(date, now: Date())
+        defaults.set(try? JSONEncoder().encode(ledger), forKey: Self.reminderLedgerKey)
     }
 
     private var permissionMessage: String {
-        "Water access is off. On iPhone open Health > profile > Apps and Services > FITR MAX, then enable Water."
+        String(localized: "Water is off. Allow it on iPhone: Health > profile > Apps and Services > FITR MAX.")
     }
 
     private func refreshAuthorizationStatus(_ waterType: HKQuantityType) {

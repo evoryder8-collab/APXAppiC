@@ -564,4 +564,103 @@ final class HydrationDayTests: XCTestCase {
         XCTAssertEqual(session.data.dailyLogs.first { $0.date == "2026-12-16" }?.waterL, 0.35)
         XCTAssertNil(session.data.dailyLogs.first { $0.date == "2026-12-17" })
     }
+
+    private func watchDrink(_ owner: UUID, amountML: Int, on day: String) -> HydrationEvent {
+        let id = UUID()
+        return HydrationEvent(
+            id: id, userID: owner, clientIdempotencyKey: "healthkit:\(id.uuidString.lowercased())",
+            localDate: day, occurredAt: day + "T10:00:00Z", amountML: amountML, kind: .water,
+            paletteToken: "water", iconToken: "drop.fill", source: .watch, healthKitSampleID: id,
+            createdAt: day + "T10:00:00Z", updatedAt: day + "T10:00:00Z"
+        )
+    }
+
+    private func account(_ owner: UUID, drinks: [HydrationEvent] = []) -> DashboardData {
+        var fixture = APEXDebugFixture.dashboard(userID: owner)
+        fixture.settings?.addons["time_zone"] = .string("Europe/Zurich")
+        fixture.hydrationEvents = drinks
+        fixture.dailyLogs = []
+        return fixture
+    }
+
+    func testAWatchDrinkThatArrivesBeforeAccessIsConfirmedIsKeptForItsOwnerAndAddedOnce() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root); EntitlementStore.shared.resetAccount() }
+        let owner = UUID(), other = UUID(), day = "2026-12-16"
+        let session = AppSession(offlineStore: OfflineStore(rootURL: root))
+        session.debugReplayOverride = { _ in }
+        let mutation = HydrationCompanionMutation.upserting(watchDrink(owner, amountML: 350, on: day))
+
+        session.data = account(owner)
+        session.debugConfigureSignedInOwner(owner)
+        EntitlementStore.shared.resetAccount()
+        // The Watch sends a drink twice: at once, and through the background transfer.
+        for _ in 0..<2 { await session.debugHandleWatchHydrationMutation(mutation) }
+        XCTAssertEqual(session.data.hydrationEvents, [], "Nothing is written before access is confirmed.")
+
+        session.data = account(other)
+        session.debugConfigureSignedInOwner(other)
+        await session.debugRetryPendingWatchHydration()
+        XCTAssertEqual(session.data.hydrationEvents, [], "Another account must never receive the drink.")
+
+        session.data = account(owner)
+        session.debugConfigureSignedInOwner(owner)
+        await session.debugRetryPendingWatchHydration()
+        XCTAssertEqual(session.data.hydrationEvents?.map(\.amountML), [350], "The drink was dropped.")
+        XCTAssertEqual(session.data.dailyLogs.first { $0.date == day }?.waterL, 0.35)
+
+        await session.debugRetryPendingWatchHydration()
+        await session.debugHandleWatchHydrationMutation(mutation)
+        XCTAssertEqual(session.data.hydrationEvents?.map(\.amountML), [350], "The drink was added twice.")
+        XCTAssertEqual(session.data.dailyLogs.first { $0.date == day }?.waterL, 0.35)
+    }
+
+    func testAKeptWatchDrinkWhoseFirstTryWasCutOffIsTriedAgain() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let owner = UUID(), day = "2026-12-16"
+        let key = "apex.watch.hydration.pending-retry.\(owner.uuidString.lowercased())"
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            EntitlementStore.shared.resetAccount()
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        let session = AppSession(offlineStore: OfflineStore(rootURL: root))
+        session.debugReplayOverride = { _ in }
+        // What build 475 leaves behind when the app is closed during its only try.
+        let mutation = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(HydrationCompanionMutation.upserting(watchDrink(owner, amountML: 350, on: day)))
+        )
+        UserDefaults.standard.set(
+            try JSONSerialization.data(withJSONObject: [["mutation": mutation, "attempts": 1]]), forKey: key
+        )
+        session.data = account(owner)
+        session.debugConfigureSignedInOwner(owner)
+
+        await session.debugRetryPendingWatchHydration()
+        XCTAssertEqual(session.data.hydrationEvents?.map(\.amountML), [350])
+        XCTAssertNil(UserDefaults.standard.data(forKey: key), "A drink that was added leaves the list.")
+    }
+
+    func testAWatchDrinkWaitsForTheAccountsDayInsteadOfReplacingItsTotal() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root); EntitlementStore.shared.resetAccount() }
+        let owner = UUID(), day = "2026-12-16"
+        let session = AppSession(offlineStore: OfflineStore(rootURL: root))
+        let writes = WaterWrites()
+        session.debugReplayOverride = { operation in
+            guard operation.table == "daily_logs", let payload = operation.payload else { return }
+            await writes.record(try JSONDecoder().decode(DailyLogWrite.self, from: payload))
+        }
+        // Access is confirmed, but the account's own data is still on its way.
+        session.data = .empty
+        session.debugConfigureSignedInOwner(owner)
+        await session.debugHandleWatchHydrationMutation(.upserting(watchDrink(owner, amountML: 250, on: day)))
+
+        session.data = account(owner, drinks: [watchDrink(owner, amountML: 1_000, on: day)])
+        await session.debugRetryPendingWatchHydration()
+        await session.debugDrainQueue(for: owner)
+        XCTAssertEqual(session.data.dailyLogs.first { $0.date == day }?.waterL, 1.25)
+        let sent = await writes.rows
+        XCTAssertEqual(Set(sent.compactMap(\.waterL)), [1.25], "The day's total was sent without the earlier litre.")
+    }
 }

@@ -191,8 +191,8 @@ final class WatchHydrationFillStateTests: XCTestCase {
     func testComplicationModesDeriveFromLitersWithoutStoringConvertedValues() {
         let state = WatchHydrationFillState(liters: 1.375, targetLiters: 2.75)
         XCTAssertEqual(WatchHydrationDisplayMode.percent.shortValue(for: state), "50%")
-        XCTAssertEqual(WatchHydrationDisplayMode.liters.shortValue(for: state), "1.38L")
-        XCTAssertEqual(WatchHydrationDisplayMode.gallons.shortValue(for: state), "0.36gal")
+        XCTAssertEqual(WatchHydrationDisplayMode.liters.shortValue(for: state), "1.38L".inThisRegion)
+        XCTAssertEqual(WatchHydrationDisplayMode.gallons.shortValue(for: state), "0.36gal".inThisRegion)
     }
 
     @MainActor
@@ -1540,7 +1540,7 @@ final class WatchHydrationFillStateTests: XCTestCase {
     func testPrimaryWatchAmountKeepsTheUnitBesideTheValueWithoutARedundantDayLabel() {
         let state = WatchHydrationFillState(liters: 1.375, targetLiters: 2.75)
 
-        XCTAssertEqual(state.primaryAmount, "1.38 L")
+        XCTAssertEqual(state.primaryAmount, "1.38 L".inThisRegion)
         XCTAssertFalse(state.primaryAmount.localizedCaseInsensitiveContains("today"))
     }
 
@@ -1784,11 +1784,11 @@ final class WatchHydrationPreferencesTests: XCTestCase {
 
     func testSelectedUnitsDeriveDisplayWithoutChangingStoredLiters() {
         var preferences = WatchHydrationPreferences.default
-        XCTAssertEqual(preferences.formattedAmount(liters: 1), "1.00 L")
+        XCTAssertEqual(preferences.formattedAmount(liters: 1), "1.00 L".inThisRegion)
 
         preferences.unit = .gallons
-        XCTAssertEqual(preferences.formattedAmount(liters: 1), "0.26 gal")
-        XCTAssertEqual(preferences.formattedTarget, "0.73 gal")
+        XCTAssertEqual(preferences.formattedAmount(liters: 1), "0.26 gal".inThisRegion)
+        XCTAssertEqual(preferences.formattedTarget, "0.73 gal".inThisRegion)
         XCTAssertEqual(preferences.targetLiters, 2.75)
     }
 }
@@ -2011,7 +2011,66 @@ final class WatchHydrationReminderPolicyTests: XCTestCase {
         XCTAssertEqual(next(date(hour: 12)), date(hour: 12, minute: 1))
     }
 
+    func testDrinksThatOnlyMoveTheReminderNeverUseUpTheDay() throws {
+        var preferences = WatchHydrationPreferences.default
+        preferences.remindersEnabled = true
+        var ledger = WatchHydrationReminderLedger()
+        // A drink every hour moves the reminder each time. None is ever shown.
+        for (index, hour) in (8...12).enumerated() {
+            let now = date(hour: hour)
+            let next = ledger.nextReminderDate(
+                now: now, liters: 0.2 * Double(index), lastDrinkAt: now, preferences: preferences, calendar: calendar
+            )
+            XCTAssertEqual(next, date(hour: hour + 1, minute: 30), "after the drink at \(hour):00")
+            ledger.plan(next, now: now)
+        }
+        XCTAssertEqual(ledger.shownCount(on: date(hour: 12), calendar: calendar), 0)
+    }
+
+    func testThreeRemindersAreShownADayWithTheChosenGapBetweenThem() throws {
+        var preferences = WatchHydrationPreferences.default
+        preferences.remindersEnabled = true
+        var ledger = WatchHydrationReminderLedger()
+        func next(_ now: Date) -> Date? {
+            ledger.nextReminderDate(
+                now: now, liters: 0, lastDrinkAt: nil, preferences: preferences, calendar: calendar
+            )
+        }
+        var now = date(hour: 8)
+        for time in [date(hour: 9, minute: 30), date(hour: 11), date(hour: 12, minute: 30)] {
+            // Waking the Watch again before the reminder is due keeps the same one and counts nothing.
+            for _ in 0..<2 {
+                XCTAssertEqual(next(now), time)
+                ledger.plan(next(now), now: now)
+            }
+            now = time
+        }
+        XCTAssertNil(next(date(hour: 13)), "The settings promise a maximum of three a day.")
+        ledger.plan(nil, now: date(hour: 13))
+        XCTAssertEqual(ledger.shownCount(on: now, calendar: calendar), 3)
+        XCTAssertEqual(next(date(hour: 24 + 8)), date(hour: 24 + 9, minute: 30), "The next day starts again.")
+    }
+
+    func testTheLedgerKnowsTheMinuteTheNotificationIsDue() throws {
+        var preferences = WatchHydrationPreferences.default
+        preferences.remindersEnabled = true
+        var ledger = WatchHydrationReminderLedger()
+        let now = date(hour: 10).addingTimeInterval(40)
+        let next = ledger.nextReminderDate(
+            now: now, liters: 0, lastDrinkAt: date(hour: 8), preferences: preferences, calendar: calendar
+        )
+        XCTAssertEqual(next, date(hour: 10, minute: 1))
+        ledger.plan(next, now: now)
+        ledger.plan(nil, now: date(hour: 10, minute: 1))
+        XCTAssertEqual(ledger.shownCount(on: now, calendar: calendar), 1)
+    }
+
     private func date(hour: Int, minute: Int = 0) -> Date {
         calendar.date(from: DateComponents(year: 2026, month: 8, day: 25, hour: hour, minute: minute))!
     }
+}
+
+private extension String {
+    /// "1.38 L" reads "1,38 L" on a phone set to Germany.
+    var inThisRegion: String { replacingOccurrences(of: ".", with: Locale.current.decimalSeparator ?? ".") }
 }
