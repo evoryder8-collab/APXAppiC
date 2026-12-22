@@ -137,27 +137,36 @@ declare
   v_free constant uuid := gen_random_uuid();
 begin
   execute format('select user_id from public.%I where id = $1', tg_table_name) into v_holder using new.id;
-  if v_holder is null or v_holder = new.user_id or not public.row_id_is_own(tg_table_name, to_jsonb(new)) then
+  -- Ordinary saves end here and pay for nothing below.
+  if v_holder is null or v_holder = new.user_id then
     return new;
   end if;
-  -- The other account keeps its row and everything below it. One statement, so the foreign keys see both sides moved.
-  case tg_table_name
-  when 'programs' then
-    with moved as (update public.programs set id = v_free where id = new.id)
-    update public.program_days set program_id = v_free where program_id = new.id;
-  when 'program_days' then
-    with moved as (update public.program_days set id = v_free where id = new.id),
-      sessions as (update public.workout_sessions set program_day_id = v_free where program_day_id = new.id)
-    update public.exercises set program_day_id = v_free where program_day_id = new.id;
-  when 'exercises' then
-    with moved as (update public.exercises set id = v_free where id = new.id)
-    update public.workout_logs set exercise_id = v_free where exercise_id = new.id;
-  when 'workout_sessions' then
-    with moved as (update public.workout_sessions set id = v_free where id = new.id)
-    update public.workout_logs set session_id = v_free where session_id = new.id;
-  else
-    execute format('update public.%I set id = $1 where id = $2', tg_table_name) using v_free, new.id;
-  end case;
+  begin
+    if not public.row_id_is_own(tg_table_name, to_jsonb(new)) then
+      return new;
+    end if;
+    -- The other account keeps its row and everything below it. One statement, so the foreign keys see both sides moved.
+    case tg_table_name
+    when 'programs' then
+      with moved as (update public.programs set id = v_free where id = new.id)
+      update public.program_days set program_id = v_free where program_id = new.id;
+    when 'program_days' then
+      with moved as (update public.program_days set id = v_free where id = new.id),
+        sessions as (update public.workout_sessions set program_day_id = v_free where program_day_id = new.id)
+      update public.exercises set program_day_id = v_free where program_day_id = new.id;
+    when 'exercises' then
+      with moved as (update public.exercises set id = v_free where id = new.id)
+      update public.workout_logs set exercise_id = v_free where exercise_id = new.id;
+    when 'workout_sessions' then
+      with moved as (update public.workout_sessions set id = v_free where id = new.id)
+      update public.workout_logs set session_id = v_free where session_id = new.id;
+    else
+      execute format('update public.%I set id = $1 where id = $2', tg_table_name) using v_free, new.id;
+    end case;
+  exception when others then
+    -- Nothing has moved, and the insert meets the primary key as it did before this trigger.
+    return new;
+  end;
   return new;
 end;
 $$;

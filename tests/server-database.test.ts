@@ -286,6 +286,23 @@ describe('server database', { skip: !postgresAvailable }, () => {
       assert.deepEqual(stored(owner), kept)
     })
 
+    test('a surprise while the other row moves leaves everything as it was before', () => {
+      const id = scopedUuid('custom-workout-program', 'custom', roommate)
+      const program = (who: string) => ({ id, user_id: who, slug: `spare-${who}`, name: 'Spare' })
+      db.sql(`delete from public.programs where user_id = '${roommate}' and slug = 'custom'`)
+      db.as(owner, save('programs', [program(owner)]))
+      const day = randomUUID()
+      db.as(owner, save('program_days', [{ id: day, user_id: owner, program_id: id, weekday: 1, name: 'Day', day_type: 'custom' }]))
+      const insert = `insert into public.programs (id, user_id, slug, name) values ('${id}', '${roommate}', 'custom', 'Custom')`
+      db.sql(`alter table public.program_days add constraint test_surprise check (id <> '${day}' or program_id = '${id}')`)
+      assert.throws(() => db.as(roommate, insert), /duplicate key value violates unique constraint "programs_pkey"/)
+      assert.equal(db.sql(`select program.user_id from public.program_days day join public.programs program on program.id = day.program_id
+        where day.id = '${day}' and program.id = '${id}'`), owner)
+      db.sql('alter table public.program_days drop constraint test_surprise')
+      db.as(roommate, insert)
+      assert.equal(db.sql(`select user_id from public.programs where id = '${id}'`), roommate)
+    })
+
     test('an id that proves nothing is treated as before', () => {
       const row = { id: randomUUID(), user_id: owner, date: '2026-12-27' }
       db.as(owner, save('daily_logs', [row], 'user_id,date'))
