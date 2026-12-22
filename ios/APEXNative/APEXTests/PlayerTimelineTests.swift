@@ -965,6 +965,56 @@ final class PlayerTimelineTests: XCTestCase {
         ))
     }
 
+    func testATrackedDraftBelongsToOneAccountDayDateAndVersionAndTheSetsItWasTypedFor() throws {
+        let suite = "PlayerTimelineTests.tracked.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let owner = UUID(), dayID = UUID(), date = "2026-12-23"
+        let bench = exercise("Bench Press", sets: 3)
+        let check = exercise("Session done", sets: 1, repMin: 1, repMax: 1, repUnit: "check")
+        var inputs = TrackedWorkout.setInputs(for: [bench, check])
+        inputs[0].reps = 12
+        inputs[0].weightKG = 22.5
+        inputs[1].skipped = true
+        inputs[3] = TrackedWorkout.applying(.completed, to: inputs[3])
+        let draft = PlayerTimeline.TrackedDraft(
+            userID: owner, dayID: dayID, date: date, lite: false, setInputs: inputs,
+            checkDecisions: [TrackedWorkout.setKey(for: inputs[3]): .completed],
+            startedAt: Date(timeIntervalSince1970: 1_000)
+        )
+        func load(
+            _ exercises: [Exercise]? = nil, user: UUID? = nil, on day: String? = nil, lite: Bool = false
+        ) -> PlayerTimeline.TrackedDraft? {
+            PlayerTimeline.DraftStore.loadTracked(
+                userID: user ?? owner, dayID: dayID, date: day ?? date, lite: lite,
+                exercises: exercises ?? [bench, check], defaults: defaults
+            )
+        }
+        PlayerTimeline.DraftStore.save(draft, defaults: defaults)
+        XCTAssertEqual(load(), draft, "The same sets, decisions and start time come back.")
+        XCTAssertNil(load(user: UUID()), "Another account sees an empty form.")
+        XCTAssertNil(load(on: "2026-12-24"))
+        XCTAssertNil(load(lite: true))
+        XCTAssertNil(PlayerTimeline.DraftStore.load(
+            userID: owner, dayID: dayID, date: date, lite: false, exerciseIDs: [bench.id, check.id], defaults: defaults
+        ), "The guided player and Continue on the home page never see it.")
+
+        // The day was edited in between: a set more, another movement, another unit, another order.
+        var changed = bench
+        changed.sets = 4
+        XCTAssertNil(load([changed, check]))
+        changed = bench
+        changed.name = "Incline Bench Press"
+        XCTAssertNil(load([changed, check]))
+        changed = bench
+        changed.repUnit = "seconds"
+        XCTAssertNil(load([changed, check]))
+        XCTAssertNil(load([check, bench]))
+
+        PlayerTimeline.DraftStore.clearTracked(userID: owner, dayID: dayID, date: date, lite: false, defaults: defaults)
+        XCTAssertNil(load())
+    }
+
     func testSideSwitchTimerUsesWallTimeButDoesNotCompleteTheRightSide() throws {
         let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-02T12:01:00Z"))
         var execution = GuidedSetExecution(perSide: true)

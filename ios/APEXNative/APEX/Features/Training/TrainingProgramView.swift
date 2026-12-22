@@ -952,7 +952,7 @@ enum TrackedWorkout {
         case check
     }
 
-    enum CheckDecision: Equatable {
+    enum CheckDecision: String, Codable, Equatable {
         case completed
         case skipped
     }
@@ -1189,6 +1189,10 @@ struct TrackedWorkoutView: View {
     @State private var setInputs: [WorkoutSetInput]
     @State private var checkDecisions: [String: TrackedWorkout.CheckDecision] = [:]
     @State private var startedAt = Date()
+    @State private var didRestoreDraft = false
+    @State private var draftCleared = false
+    @State private var showExit = false
+    @State private var completionError = false
     @State private var isSaving = false
     @State private var completedSession: FinishedSession?
     @State private var watchWorkoutRequested = false
@@ -1266,10 +1270,28 @@ struct TrackedWorkoutView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(language.text("Exit")) { dismiss() }
+                    Button(language.text("Exit")) { if hasProgress { showExit = true } else { dismiss() } }
+                        .accessibilityIdentifier("tracked-workout-exit")
                 }
             }
         }
+        .confirmationDialog(language.text("Leave this workout?"), isPresented: $showExit, titleVisibility: .visible) {
+            Button(language.text("Leave workout")) { dismiss() }
+            Button(language.text("Delete"), role: .destructive) {
+                clearDraft()
+                dismiss()
+            }
+            Button(language.text("Keep training"), role: .cancel) {}
+        } message: {
+            Text(language.text("Your progress is saved on this device."))
+        }
+        .alert(language.text("Workout"), isPresented: $completionError) {
+            Button(language.text("OK"), role: .cancel) {}
+        } message: {
+            Text(language.text("Could not save workout. Your progress is saved on this device. Try again."))
+        }
+        .onChange(of: setInputs) { _, _ in persistDraft() }
+        .onChange(of: checkDecisions) { _, _ in persistDraft() }
         .fullScreenCover(item: $completedSession) { finished in
             WorkoutReceiptSheet(sessionID: finished.id, justFinished: true) {
                 completedSession = nil
@@ -1279,6 +1301,7 @@ struct TrackedWorkoutView: View {
         }
         .onAppear {
             session.openWorkoutScreens += 1
+            restoreDraft()
             guard !watchWorkoutRequested,
                   let operation = session.accountOperationLease() else { return }
             let launchID = UUID()
@@ -1305,6 +1328,41 @@ struct TrackedWorkoutView: View {
             watchWorkoutOperation = nil
             watchWorkoutLaunchID = nil
         }
+    }
+
+    private var hasProgress: Bool {
+        !checkDecisions.isEmpty || setInputs != TrackedWorkout.setInputs(for: exercises)
+    }
+
+    private var draftOwnerID: UUID? { TrainingInduction.workoutOwnerID(in: session.data, day: day) }
+
+    private func restoreDraft() {
+        guard !didRestoreDraft, let ownerID = draftOwnerID else { return }
+        didRestoreDraft = true
+        guard let draft = PlayerTimeline.DraftStore.loadTracked(
+            userID: ownerID, dayID: day.id, date: date, lite: lite, exercises: exercises
+        ) else { return }
+        setInputs = draft.setInputs
+        checkDecisions = draft.checkDecisions
+        startedAt = draft.startedAt
+    }
+
+    private func persistDraft() {
+        guard !draftCleared, let ownerID = draftOwnerID else { return }
+        guard hasProgress else {
+            PlayerTimeline.DraftStore.clearTracked(userID: ownerID, dayID: day.id, date: date, lite: lite)
+            return
+        }
+        PlayerTimeline.DraftStore.save(PlayerTimeline.TrackedDraft(
+            userID: ownerID, dayID: day.id, date: date, lite: lite,
+            setInputs: setInputs, checkDecisions: checkDecisions, startedAt: startedAt
+        ))
+    }
+
+    private func clearDraft() {
+        draftCleared = true
+        guard let ownerID = draftOwnerID else { return }
+        PlayerTimeline.DraftStore.clearTracked(userID: ownerID, dayID: day.id, date: date, lite: lite)
     }
 
     private func trackedSetRow(_ input: Binding<WorkoutSetInput>) -> some View {
@@ -1429,6 +1487,7 @@ struct TrackedWorkoutView: View {
               let operation = session.accountOperationLease() else { return }
         isSaving = true
         Task {
+            defer { isSaving = false }
             do {
                 let finished = try await session.completeWorkout(
                     day: day,
@@ -1440,7 +1499,11 @@ struct TrackedWorkoutView: View {
                     operation: operation
                 )
                 guard session.accountOperationIsCurrent(operation) else { return }
-                isSaving = false
+                guard let finished else {
+                    completionError = true
+                    return
+                }
+                clearDraft()
                 watchWorkoutStartTask?.cancel()
                 watchWorkoutStartTask = nil
                 if let watchOperation = watchWorkoutOperation,
@@ -1449,17 +1512,13 @@ struct TrackedWorkoutView: View {
                 }
                 watchWorkoutOperation = nil
                 watchWorkoutLaunchID = nil
-                if let finished {
-                    completedSession = FinishedSession(id: finished)
-                } else {
-                    dismiss()
-                }
+                completedSession = FinishedSession(id: finished)
             } catch is CancellationError {
+                if session.accountOperationIsCurrent(operation) { completionError = true }
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                isSaving = false
-                session.alertMessage = error.localizedDescription
+                completionError = true
             }
         }
     }
