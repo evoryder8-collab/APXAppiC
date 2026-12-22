@@ -507,6 +507,10 @@ private struct ProfilePortalTile: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shine = false
 
+    private var name: Text {
+        Text((session.profile?.displayName ?? "PROFILE").uppercased()).font(APEXFont.display(20))
+    }
+
     var body: some View {
         Button {
             session.openPortalDestination(.avatar)
@@ -532,9 +536,7 @@ private struct ProfilePortalTile: View {
                 .frame(width: 70, height: 70)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text((session.profile?.displayName ?? "PROFILE").uppercased())
-                        .font(APEXFont.display(20))
-                        .tracking(2.3)
+                    ViewThatFits(in: .horizontal) { name.tracking(2.3); name }
                         .foregroundStyle(APEXColor.ink)
                     Text(LanguageState.shared.text(.statsBodyNeeds))
                         .font(APEXFont.body(15, weight: .medium))

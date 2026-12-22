@@ -2,7 +2,6 @@ import SwiftUI
 
 struct PortalShellView: View {
     @Environment(AppSession.self) private var session
-    @State private var showLogout = false
     @State private var showBaselineCalibration = false
 
     var body: some View {
@@ -39,24 +38,6 @@ struct PortalShellView: View {
                 }
         }
         .trainTogetherFlow()
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack {
-                Spacer()
-                LogoutDockButton(showConfirmation: $showLogout)
-            }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 5)
-        }
-        .confirmationDialog(
-            LanguageState.shared.text(.logoutWarning),
-            isPresented: $showLogout,
-            titleVisibility: .visible
-        ) {
-            Button(LanguageState.shared.text(.yesLogout), role: .destructive) {
-                Task { await session.signOut() }
-            }
-            Button(LanguageState.shared.text(.cancel), role: .cancel) {}
-        }
         .sheet(isPresented: $showBaselineCalibration) {
             BaselineCalibrationSheet()
                 .presentationDetents([.medium, .large])
@@ -110,20 +91,27 @@ private struct CoachFeatureLockedView: View {
     }
 }
 
-/// The compact sign-out action still needs a little bottom breathing room,
-/// but no longer covers a full row of otherwise tappable content.
+/// The sign-out button sits in its own room at the end of a screen and scrolls with it, so it is never over a control.
 enum APEXDock {
     static let height: CGFloat = 52
     static let clearance: CGFloat = 62
 }
 
 extension View {
-    /// Bottom room for the compact sign-out action, on top of screen padding.
-    func dockClearance() -> some View { padding(.bottom, APEXDock.clearance) }
+    /// Adds the sign-out button below everything else in a scrolling screen.
+    func dockClearance() -> some View {
+        padding(.bottom, APEXDock.clearance)
+            .overlay(alignment: .bottomTrailing) {
+                LogoutDockButton()
+                    .padding(.trailing, 20)
+                    .padding(.bottom, 5)
+            }
+    }
 }
 
 private struct LogoutDockButton: View {
-    @Binding var showConfirmation: Bool
+    @Environment(AppSession.self) private var session
+    @State private var showConfirmation = false
 
     var body: some View {
         Button {
@@ -138,7 +126,17 @@ private struct LogoutDockButton: View {
                 .shadow(color: .black.opacity(0.09), radius: 16, y: 7)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(LanguageState.shared.text(.logoutWarning))
+        .accessibilityLabel(LanguageState.shared.text("Log out"))
         .accessibilityIdentifier("portal-logout")
+        .confirmationDialog(
+            LanguageState.shared.text(.logoutWarning),
+            isPresented: $showConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button(LanguageState.shared.text(.yesLogout), role: .destructive) {
+                Task { await session.signOut() }
+            }
+            Button(LanguageState.shared.text(.cancel), role: .cancel) {}
+        }
     }
 }
