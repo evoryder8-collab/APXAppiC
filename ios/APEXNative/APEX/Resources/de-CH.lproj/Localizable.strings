@@ -128,8 +128,8 @@
 "Lats" = "Latissimus";
 "Upper back" = "Obere Rugge";
 "Lower back" = "Untere Rugge";
-"Abs" = "Buch";
-"Obliques" = "Schrägi Buchmuskle";
+"Abs" = "Buuch";
+"Obliques" = "Schrägi Buuchmuskle";
 "Traps" = "Trapez";
 "Forearms" = "Underarm";
 "Hip flexors" = "Hüftbüger";
@@ -267,9 +267,9 @@
 "30D" = "30T";
 "90D" = "90T";
 "14-day change" = "Veränderig über 14 Täg";
-"Abs finisher" = "Buch-Finisher";
-"Ab wheel" = "Buchroller";
-"Abdominal machine" = "Buchmaschine";
+"Abs finisher" = "Buuch-Finisher";
+"Ab wheel" = "Buuchroller";
+"Abdominal machine" = "Buuchmaschine";
 "← Exit" = "← Beände";
 "↻ Repeat yesterday" = "↻ Geschter wiederhole";
 "+ 250 ml" = "+ 250 ml";
@@ -1458,7 +1458,7 @@
 "%d recorded · %d total reps" = "%d erfasst · %d Wiederholige gsamt";
 "%d kcal · finish recorded" = "%d kcal · Ändi erfasst";
 "%d km · paused and protected" = "%d km · pausiert und gsicheret";
-"%d completed workouts between" = "%d abgschlossni Workouts zwüschet";
+"%d completed workouts between" = "%d abgschlossni Workouts dezwüsche";
 "%d planned sessions completed in the last 14 days." = "%d planti Einheite i de letzte 14 Täg abgschlosse.";
 "%d structured meals recorded · %.0f kcal." = "%d strukturierti Mahlzite erfasst · %.0f kcal.";
 "Add food · %d kcal" = "Zuegeh · %d kcal";
@@ -1574,7 +1574,7 @@
 "good morning" = "Good Morning";
 "face pull" = "Face Pull";
 "leg curl" = "Beinbüger";
-"ab " = "Buch ";
+"ab " = "Buuch ";
 "bulgur snack" = "Bulgur-Snack";
 "casein shake" = "Casein-Shake";
 "nut mix" = "Nussmischig";
@@ -1656,7 +1656,7 @@
 "Diaphragmatic Breathing" = "Zwerchfellatmig";
 "Gentle Mobility Flow" = "Sanfte Mobility-Flow";
 "Easy Walk" = "Lockere Spaziergang";
-"Ab Intervals" = "Buch-Intervall";
+"Ab Intervals" = "Buuch-Intervall";
 "Upper A" = "Oberkörper A";
 "Upper B" = "Oberkörper B";
 "Lower A" = "Underkörper A";

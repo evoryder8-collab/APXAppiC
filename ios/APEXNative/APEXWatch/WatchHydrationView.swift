@@ -404,7 +404,7 @@ struct WatchHydrationView: View {
                     Button {
                         showsCustomAmount = true
                     } label: {
-                        drinkLabel(icon: "slider.horizontal.3", title: String(localized: "Other"), detail: "mL", tint: .white)
+                        drinkLabel(icon: "slider.horizontal.3", title: String(localized: "Other"), detail: Locale.current.millilitre, tint: .white)
                     }
                     .buttonStyle(WatchGlassButtonStyle(tint: .white, cornerRadius: 16))
                     .accessibilityLabel("Custom amount")
@@ -454,7 +454,7 @@ struct WatchHydrationView: View {
             drinkLabel(
                 icon: preset.iconToken,
                 title: "+\(preset.amountML)",
-                detail: hydration.preferences.showsPresetNames ? preset.name : "mL",
+                detail: hydration.preferences.showsPresetNames ? preset.name : Locale.current.millilitre,
                 tint: tint
             )
         }
@@ -984,7 +984,7 @@ private struct HydrationHistoryRow: View {
     var body: some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(Int(entry.milliliters.rounded())) mL")
+                Text(verbatim: "\(Int(entry.milliliters.rounded()).formatted()) \(Locale.current.millilitre)")
                     .font(.headline)
                     .bold()
                 Text(entry.date, style: .time)

@@ -3663,7 +3663,7 @@
 "%@ · %@ %d" = "%@ · %@ %d";
 "%@, %@ %d" = "%@, %@ %d";
 "%@. %@ %d of %d." = "%@. %@ %d din %d.";
-"%d completed workouts between" = "%d antrenamente finalizate între";
+"%d completed workouts between" = "%d antrenamente finalizate între ele";
 "%d days apart" = "la %d zile distanță";
 "%d kcal · %@ · %@" = "%d kcal · %@ · %@";
 "%d recorded" = "%d înregistrate";
@@ -5896,7 +5896,7 @@
 "Build the streak" = "Construiește-ți seria";
 "Creatine pays off when taken every day. Pair it with something you already do daily." = "Creatina dă rezultate când e luată zilnic. Asociaz-o cu ceva ce faci deja în fiecare zi.";
 "Taken on %d of %d days · longest streak %d days" = "Luată în %d din %d zile · cea mai lungă serie %d zile";
-"Logged on %d days" = "Înregistrate în %d zile";
+"Logged on %d days" = "Înregistrată în %d zile";
 "Next: %@" = "Următorul: %@";
 "About the same volume" = "Cam același volum";
 "Enough to fill %@" = "Suficient pentru a umple %@";

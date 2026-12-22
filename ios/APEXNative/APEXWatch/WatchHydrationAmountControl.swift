@@ -27,7 +27,7 @@ struct WatchHydrationAmountControl: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity)
-              Text(verbatim: "mL")
+              Text(verbatim: Locale.current.millilitre)
                 .font(.caption2.bold())
                 .foregroundStyle(.cyan)
             }

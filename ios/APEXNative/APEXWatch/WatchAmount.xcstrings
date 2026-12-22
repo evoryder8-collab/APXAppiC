@@ -131,13 +131,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld mL hinzufügen"
+            "value": "%lld ml hinzufügen"
           }
         },
         "de-CH": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld mL dezue"
+            "value": "%lld ml dezue"
           }
         },
         "es": {
@@ -249,13 +249,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld mL"
+            "value": "%lld ml"
           }
         },
         "de-CH": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld mL"
+            "value": "%lld ml"
           }
         },
         "es": {
@@ -308,13 +308,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Änderung in Schritten von 10 mL."
+            "value": "Änderung in Schritten von 10 ml."
           }
         },
         "de-CH": {
           "stringUnit": {
             "state": "translated",
-            "value": "Änderig i Schritt vo 10 mL."
+            "value": "Änderig i Schritt vo 10 ml."
           }
         },
         "es": {

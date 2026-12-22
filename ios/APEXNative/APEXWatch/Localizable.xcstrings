@@ -3807,13 +3807,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld mL entfernen"
+            "value": "%lld ml entfernen"
           }
         },
         "de-CH": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld mL entferne"
+            "value": "%lld ml entferne"
           }
         },
         "es": {

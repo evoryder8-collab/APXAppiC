@@ -483,7 +483,7 @@ final class WatchHydrationStore: ObservableObject {
             if preferences.confirmationHaptics {
                 WKInterfaceDevice.current().play(.success)
             }
-            message = "+\(Int(milliliters)) mL"
+            message = "+\(Int(milliliters)) \(Locale.current.millilitre)"
             try? await Task.sleep(for: .seconds(1.2))
             message = nil
         } catch {
