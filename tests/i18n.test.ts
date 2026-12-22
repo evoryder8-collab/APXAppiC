@@ -43,7 +43,7 @@ test('a saved set reads in the person’s language, one or many', () => {
     assert.equal(translate(english, 'ro'), romanian, english)
     assert.equal(translate(english, 'th'), thai, english)
   }
-  for (const [english, romanian] of [['1 set', '1 set'], ['8 sets', '8 seturi'], ['25 days', '25 de zile'], ['100 reps', '100 de repetări'], ['119 days', '119 zile'], ['1,200 steps', '1,200 de pași'], ['8–20 reps', '8–20 repetări'], ['25 kg', '25 kg'], ['1 day remaining', '1 zi rămasă'], ['1 working set', '1 set de lucru'], ['3 sets', '3 seturi'], ['1 exercise', '1 exercițiu'], ['1 day', '1 zi'], ['1 workout', '1 antrenament'], ['1 round', '1 rundă'], ['~42 min · 1 exercise', '~42 min · 1 exercițiu'], ['1 photo · newest first', '1 fotografie · cele mai noi primele'], ['1 day · 2 completed workouts between', '1 zi · 2 antrenamente finalizate']]) {
+  for (const [english, romanian] of [['1 set', '1 set'], ['8 sets', '8 seturi'], ['25 days', '25 de zile'], ['100 reps', '100 de repetări'], ['119 days', '119 zile'], ['1,200 steps', '1,200 de pași'], ['8–20 reps', '8–20 de repetări'], ['8–12 reps', '8–12 repetări'], ['20 YEARS', '20 DE ANI'], ['22.5 minutes', '22.5 minute'], ['25 days since mobility work', '25 de zile de la ultima sesiune de mobilitate'], ['12 days since mobility work', '12 zile de la ultima sesiune de mobilitate'], ['Joint Health down 22.5 points', 'Sănătatea articulațiilor a scăzut cu 22.5 puncte'], ['25 kg', '25 kg'], ['1 day remaining', '1 zi rămasă'], ['1 working set', '1 set de lucru'], ['3 sets', '3 seturi'], ['1 exercise', '1 exercițiu'], ['1 day', '1 zi'], ['1 workout', '1 antrenament'], ['1 round', '1 rundă'], ['~42 min · 1 exercise', '~42 min · 1 exercițiu'], ['1 photo · newest first', '1 fotografie · cele mai noi primele'], ['1 day · 2 completed workouts between', '1 zi · 2 antrenamente finalizate']]) {
     assert.equal(translate(english, 'ro'), romanian, english)
   }
 })
@@ -55,7 +55,7 @@ test('a sentence with a number, a unit or a name in it leaves no English behind'
     ['chest, shoulders', 'Piept, umeri', 'หน้าอก, ไหล่'], ['Nutrition· Settings', 'Nutriție· Setări', 'โภชนาการ· ตั้งค่า'],
     ['1 supplement checked', 'Suplimente bifate: 1', 'ติ๊กอาหารเสริมแล้ว 1 รายการ'], ['4 supplements reopened', 'Suplimente redeschise: 4', 'เปิดอาหารเสริมใหม่ 4 รายการ'],
     ['Breakfast time', 'Este ora pentru: Mic dejun', 'ได้เวลาอาหารเช้า'], ['Vitamin D3 reopened', 'Vitamina D3: redeschis', 'เปิด วิตามินดี 3 ใหม่แล้ว'],
-    ['Calibrated for Sam: age 30, 80 kg and 180 cm. ', 'Calibrat pentru Sam: 30 ani, 80 kg și 180 cm.  ', 'ปรับเทียบสำหรับ Sam: อายุ 30 ปี น้ำหนัก 80 กก. และส่วนสูง 180 ซม.  '],
+    ['Calibrated for Sam: age 30, 80 kg and 180 cm. ', 'Calibrat pentru Sam: 30 de ani, 80 kg și 180 cm.  ', 'ปรับเทียบสำหรับ Sam: อายุ 30 ปี น้ำหนัก 80 กก. และส่วนสูง 180 ซม.  '],
   ]) {
     assert.equal(translate(english, 'ro'), romanian, english)
     assert.equal(translate(english, 'th'), thai, english)

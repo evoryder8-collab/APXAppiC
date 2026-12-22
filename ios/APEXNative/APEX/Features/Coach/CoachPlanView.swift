@@ -426,7 +426,9 @@ private struct CoachPublishedSessionCard: View {
                         .font(APEXFont.body(12, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Text("\(exercise.sets) × \(exercise.targetMin == exercise.targetMax ? "\(exercise.targetMin)" : "\(exercise.targetMin)–\(exercise.targetMax)") \(language.text(MovementTiming.unit(exercise.unit, for: exercise.targetMax)))")
+                    let target = exercise.targetMin == exercise.targetMax ? "\(exercise.targetMin)" : "\(exercise.targetMin)–\(exercise.targetMax)"
+                    let unit = language.text(MovementTiming.unit(exercise.unit, for: exercise.targetMax))
+                    Text("\(exercise.sets) × \(target) \(language.language.locale.noun(unit, after: target))")
                         .font(APEXFont.mono(9, weight: .bold))
                         .foregroundStyle(APEXColor.violet)
                 }

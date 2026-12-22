@@ -1012,7 +1012,9 @@ struct AvatarReport: Transferable {
                 if first.value == last.value, let start = first.reps, let end = last.reps, end != start {
                     let reps = end - start
                     improved = reps > 0
-                    delta = (improved ? "+" : "−") + number(Double(abs(reps))) + " " + language.text(abs(reps) == 1 ? "rep" : "reps")
+                    let amount = number(Double(abs(reps)))
+                    delta = (improved ? "+" : "−") + amount + " "
+                        + language.language.locale.noun(language.text(abs(reps) == 1 ? "rep" : "reps"), after: amount)
                     caption = language.text("Same weight")
                 }
                 let fontSize: CGFloat = measure(delta, size: 21, weight: .heavy, rounded: true) <= 124 ? 21 : 16

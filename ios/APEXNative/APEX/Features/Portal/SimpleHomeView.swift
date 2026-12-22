@@ -2648,11 +2648,10 @@ private struct WearableActivityCard: View {
                                 .font(APEXFont.display(18))
                                 .foregroundStyle(APEXColor.ink)
                             if let record {
-                                Text(
-                                    "\(record.steps.formatted()) \(language.text("Steps").lowercased(with: language.language.locale))"
-                                        + " · \(record.activeCalories.formatted()) \(language.text("Active kcal"))"
-                                        + " · \(record.exerciseMinutes.formatted()) \(language.text("Exercise min"))"
-                                )
+                                let locale = language.language.locale
+                                Text(language.format("%@ steps · %@", record.steps.formatted(.number.locale(locale)),
+                                                     "\(record.activeCalories.formatted(.number.locale(locale))) \(language.text("Active kcal")) · "
+                                                         + language.format("%d min", record.exerciseMinutes)))
                                 .font(APEXFont.body(9, weight: .semibold))
                                 .foregroundStyle(APEXColor.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -3278,7 +3277,7 @@ private struct SupplementPickerRow: View {
                enough that a fixed list is always wrong for somebody, and
                asking for the brand name to get a number would be worse. */
             dosePill(
-                label: typingCustom && !custom.isEmpty ? "\(custom) \(language.text(entry.unit))" : language.text("Yours"),
+                label: typingCustom && !custom.isEmpty ? "\(custom) \(language.language.locale.noun(language.text(entry.unit), after: custom))" : language.text("Yours"),
                 selected: typingCustom
             ) {
                 typingCustom = true
@@ -3389,7 +3388,7 @@ private struct DailyTrainingSessionPreviewCard: View {
                         .foregroundStyle(APEXColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     // A finished workout has its real duration on its receipt, so the estimate leaves.
-                    Text("\(exercises.count) \(language.text(exercises.count == 1 ? "exercise" : "exercises")) · \(language.text("Sets")): \(exercises.reduce(0) { $0 + $1.sets })"
+                    Text("\(language.count(exercises.count, one: "1 exercise", many: "%d exercises")) · \(language.text("Sets")): \(exercises.reduce(0) { $0 + $1.sets })"
                          + (completed || exercises.isEmpty ? "" : " · " + language.format("~%d min", minutes)))
                         .accessibilityIdentifier("simple-training-summary-\(identifier)")
                         .font(APEXFont.body(12, weight: .semibold))
@@ -3465,7 +3464,7 @@ private struct DailyTrainingSessionPreviewCard: View {
         switch exercise.repUnit {
         case "check": target = language.text("DONE")
         case "max": target = language.text("MAX")
-        default: target = "\(range) \(language.text(exercise.repUnit))"
+        default: target = "\(range) \(language.language.locale.noun(language.text(exercise.repUnit), after: range))"
         }
         var result = "\(exercise.sets) × \(target)"
         if exercise.perSide { result += " · " + language.text("per side") }

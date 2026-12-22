@@ -1766,6 +1766,13 @@ const rows: Array<[string, string, string]> = [
   ['Any new skill or balance drill earns Bronze.', 'Orice exercițiu nou de îndemânare sau de echilibru îți aduce bronzul.', 'ฝึกท่าสกิลหรือท่าทรงตัวท่าใหม่ รับเหรียญทองแดง'],
 ]
 
+/** Romanian says 19 zile, but 20 de zile and 120 de zile: the joint between a shown amount and its noun.
+    In a range the last number decides, and an amount with decimals takes none. */
+export function romanianJoint(amount: string | number): '' | ' de' {
+  const last = Number(String(amount).replace(/^.*[–-](?=\d)|^[~≈+]?\s?|,/g, ''))
+  return new Intl.PluralRules('ro').select(last || 0) === 'other' ? ' de' : ''
+}
+
 /** A figure with what it counts: [one, many, Romanian one, Romanian many, Thai]. "#" is the figure. */
 export const COUNTED_UNITS: Array<[string, string, string, string, string]> = [
   ['rep', 'reps', '# repetare', '# repetări', '# ครั้ง'],
@@ -2790,8 +2797,8 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['25–40 g in 5 g increments when workload or the remaining carbohydrate gap requires it', '25-40 g, crescute în trepte de 5 g când efortul sau deficitul de carbohidrați o cere', '25-40 กรัม เพิ่มทีละ 5 กรัม เมื่อปริมาณการฝึกหรือคาร์บที่ยังขาดจำเป็นต้องเพิ่ม'],
   ['10–15 g collagen plus a small vitamin C source before tendon-focused work', '10-15 g colagen și o sursă mică de vitamina C înainte de lucrul axat pe tendoane', 'คอลลาเจน 10-15 กรัม พร้อมวิตามินซีปริมาณเล็กน้อยก่อนฝึกที่เน้นเอ็น'],
   ['Bulgarian Split Squat (backpack)', 'Genuflexiune bulgărească (rucsac)', 'บัลแกเรียนสปลิตสควอต (กระเป๋าเป้)'],
-  ['Rest 90-120s', 'Pauză 90-120 secunde', 'พัก 90-120 วินาที'],
-  ['Or single-leg RDL if load feels light. Hams at max stretch, flat spine. Rest 90-120s', 'Sau RDL pe un picior dacă greutatea pare mică. Întinde bine posteriorii, spatele drept. Pauză 90-120 secunde', 'ถ้าน้ำหนักเบาให้ทำ RDL ขาเดียว ยืดต้นขาหลังเต็มที่ หลังตรง พัก 90-120 วินาที'],
+  ['Rest 90-120s', 'Pauză 90-120 de secunde', 'พัก 90-120 วินาที'],
+  ['Or single-leg RDL if load feels light. Hams at max stretch, flat spine. Rest 90-120s', 'Sau RDL pe un picior dacă greutatea pare mică. Întinde bine posteriorii, spatele drept. Pauză 90-120 de secunde', 'ถ้าน้ำหนักเบาให้ทำ RDL ขาเดียว ยืดต้นขาหลังเต็มที่ หลังตรง พัก 90-120 วินาที'],
   ['Backpack RDL', 'Îndreptări românești cu rucsacul', 'RDL กระเป๋าเป้'],
   ['Explode in, 3s eccentric out', 'Trage exploziv, revino controlat în 3 secunde', 'ดึงเข้าเร็ว ปล่อยกลับช้า 3 วินาที'],
   ['On back, hips bridged', 'Pe spate, cu șoldurile ridicate', 'นอนหงาย ยกสะโพกค้าง'],
@@ -2800,7 +2807,7 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['2s deep stretch pause every rep', 'Pauză de 2 secunde în întindere la fiecare repetare', 'ค้างช่วงยืดลึก 2 วินาทีทุกครั้ง'],
   ['Lite: every set 0-1 RIR', 'Scurt: fiecare set cu 0-1 repetări în rezervă', 'แบบสั้น: ทุกเซตเหลือแรง 0-1 ครั้ง'],
   ['1s down, explode up', 'Coboară o secundă, urcă exploziv', 'ลง 1 วินาที ดันขึ้นเร็ว'],
-  ['Deep ROM. Rest 90-120s', 'Amplitudine mare. Pauză 90-120 secunde', 'ลงลึกเต็มช่วง พัก 90-120 วินาที'],
+  ['Deep ROM. Rest 90-120s', 'Amplitudine mare. Pauză 90-120 de secunde', 'ลงลึกเต็มช่วง พัก 90-120 วินาที'],
   ['Weighted Pushups (handles, backpack)', 'Flotări cu greutate (mânere, rucsac)', 'วิดพื้นถ่วงน้ำหนัก (ด้ามจับ กระเป๋าเป้)'],
   ['Home OHP. Raise feet as you progress', 'Împins deasupra capului acasă. Ridică picioarele pe măsură ce progresezi', 'โอเวอร์เฮดเพรสที่บ้าน พัฒนาโดยยกเท้าให้สูงขึ้น'],
   ['Pike Pushups (feet on chair)', 'Flotări pike (picioarele pe scaun)', 'ไพก์วิดพื้น (เท้าบนเก้าอี้)'],

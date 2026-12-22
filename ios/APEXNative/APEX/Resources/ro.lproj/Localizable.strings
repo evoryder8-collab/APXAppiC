@@ -720,7 +720,7 @@
 "decrease water" = "micșorează apa";
 "Decrease water" = "Scade cantitatea de apă";
 "Deep calorie deficit under a strength session. XP tempered -15%, recovery costs energy" = "Deficit caloric mare într-o zi de forță. XP redus cu 15%; recuperarea consumă energie";
-"Deep ROM. Rest 90-120s" = "Amplitudine mare. Pauză 90-120 secunde";
+"Deep ROM. Rest 90-120s" = "Amplitudine mare. Pauză 90-120 de secunde";
 "Deep stretch" = "Întindere profundă";
 "Deep tissue" = "Masaj profund";
 "Default training time" = "Ora obișnuită de antrenament";
@@ -1786,7 +1786,7 @@
 "OPTIONS" = "OPȚIUNI";
 "Or DB OHP" = "Sau împins cu gantere deasupra capului";
 "Or inverted row under table" = "Sau ramat invers sub masă";
-"Or single-leg RDL if load feels light. Hams at max stretch, flat spine. Rest 90-120s" = "Sau RDL pe un picior dacă greutatea pare mică. Întinde bine posteriorii, spatele drept. Pauză 90-120 secunde";
+"Or single-leg RDL if load feels light. Hams at max stretch, flat spine. Rest 90-120s" = "Sau RDL pe un picior dacă greutatea pare mică. Întinde bine posteriorii, spatele drept. Pauză 90-120 de secunde";
 "Orbit" = "Orbit";
 "Orbit asks about timing only. It does not interpret a procedure." = "Orbit întreabă doar despre moment. Nu interpretează procedura.";
 "Orbit can match route characteristics during specific training." = "Orbit poate potrivi caracteristicile traseului în antrenamentul specific.";
@@ -2180,7 +2180,7 @@
 "Resistance band" = "Bandă elastică";
 "rest" = "pauză";
 "Rest" = "Pauză";
-"Rest 90-120s" = "Pauză 90-120 secunde";
+"Rest 90-120s" = "Pauză 90-120 de secunde";
 "Rest day" = "Zi de odihnă";
 "Rest over." = "Pauza s-a terminat.";
 "Rest seconds" = "Secunde de pauză";

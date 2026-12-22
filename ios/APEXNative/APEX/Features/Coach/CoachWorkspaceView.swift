@@ -573,7 +573,7 @@ private struct CoachSessionEditor: View {
                 Text(language.text("Tracked")).tag(WorkoutSessionMode.tracked)
             }
             .pickerStyle(.segmented)
-            Stepper("\(session.estimatedMinutes) \(language.text("minutes"))", value: $session.estimatedMinutes, in: 5...360, step: 5)
+            Stepper("\(session.estimatedMinutes) \(language.language.locale.noun(language.text("minutes"), after: "\(session.estimatedMinutes)"))", value: $session.estimatedMinutes, in: 5...360, step: 5)
                 .font(APEXFont.body(12, weight: .bold))
             CoachTextField(title: language.text("Warm-up note"), text: $session.warmupNote, axis: .vertical)
 

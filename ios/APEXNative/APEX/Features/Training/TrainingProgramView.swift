@@ -1435,7 +1435,9 @@ struct TrackedWorkoutView: View {
         return language.format(
             "Plan · %@ %@",
             planned,
-            language.text(MovementTiming.unit(unit.rawValue, for: TrackedWorkout.plannedWork(for: exercise)))
+            language.language.locale.noun(
+                language.text(MovementTiming.unit(unit.rawValue, for: TrackedWorkout.plannedWork(for: exercise))), after: planned
+            )
         )
     }
 
@@ -1767,8 +1769,9 @@ struct WorkoutDayView: View {
 
     static func prescription(_ exercise: Exercise, sets: Int, language: LanguageState) -> String {
         let reps = exercise.repUnit == "max" ? language.text("MAX") : exercise.repMin == exercise.repMax ? "\(exercise.repMax)" : "\(exercise.repMin)–\(exercise.repMax)"
-        let unit = language.text(MovementTiming.unit(exercise.repUnit, for: max(exercise.repMin, exercise.repMax)))
-            .uppercased(with: language.language.locale)
+        let unit = language.language.locale.noun(
+            language.text(MovementTiming.unit(exercise.repUnit, for: max(exercise.repMin, exercise.repMax))), after: reps
+        ).uppercased(with: language.language.locale)
         let movement = MovementTiming.movement(named: exercise.name)
         let noun = language.text(
             (sets == 1
