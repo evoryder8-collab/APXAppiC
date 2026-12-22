@@ -1404,7 +1404,7 @@ private struct MealFoodPicker: View {
     private var history: MealMemory.Recommendations {
         MealMemory.rank(
             context: MealMemory.Context(
-                date: APEXDateMath.key(from: date),
+                day: date,
                 slot: slot,
                 mode: memoryMode,
                 blockID: blockID,

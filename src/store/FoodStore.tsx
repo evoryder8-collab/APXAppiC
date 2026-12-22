@@ -59,7 +59,6 @@ import {
   type PrivateOutboxOp,
 } from '../lib/privateDb'
 import { createSessionBoundSupabase, isLocalMode, supabase } from '../lib/supabase'
-import { todayIso } from '../lib/plan'
 import { dailyLogId } from '../lib/ids'
 import { mealBlockIdempotencyKey, mealMomentIdFromIdempotencyKey } from '../lib/mealBlocks'
 import { buildMealRhythmDay, mealRhythmRefreshDates, normalizeMealRhythmHistory } from '../lib/mealRhythm'
@@ -70,7 +69,7 @@ import {
 } from '../../shared/openFoodFacts'
 
 interface LogMealInput {
-  date?: string
+  date: string
   slot: MealSlot
   name: string
   items: ComposerFoodItem[]
@@ -768,7 +767,6 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
       if (existing) return existing
     }
     mutationRevision.current += 1
-    const date = input.date ?? todayIso()
     const now = new Date().toISOString()
     const parsedFinishedAt = input.finishedAt ? new Date(input.finishedAt) : null
     if (parsedFinishedAt && !Number.isFinite(parsedFinishedAt.getTime())) {
@@ -780,7 +778,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     const meal: LoggedMeal = {
       id,
       user_id: userId,
-      local_date: date,
+      local_date: input.date,
       meal_slot: input.slot,
       display_name: input.name,
       source_preset_id: input.sourcePresetId ?? null,
@@ -835,7 +833,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     const nextMeals = addLoggedMealToHistory(mealsRef.current, meal, input.replaceMealId ?? null)
     mealsRef.current = nextMeals
     setMeals(nextMeals)
-    applyDayAggregate(date, nextMeals)
+    applyDayAggregate(input.date, nextMeals)
     setEntries((current) => [...snapshots, ...current.filter((value) => value.meal_id !== input.replaceMealId)])
     const updatedFoodIds = new Set(preferenceUpdates.map((preference) => preference.food_id))
     const nextPreferences = [...preferencesRef.current.filter((value) => !updatedFoodIds.has(value.food_id)), ...preferenceUpdates]

@@ -322,6 +322,18 @@ final class MealMemoryParityTests: XCTestCase {
         }
     }
 
+    /// East of Greenwich the first hours of a day still belong to yesterday in UTC.
+    func testFoodMemoryRanksForTheDayOnThePhone() throws {
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "Asia/Bangkok"))
+        let earlyTuesday = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-21T19:00:00Z"))
+        XCTAssertEqual(
+            MealMemory.Context(day: earlyTuesday, slot: "breakfast", mode: .weekly, blockID: nil, targetTime: nil, excludeMealID: nil).date,
+            earlyTuesday.apexDateKey
+        )
+    }
+
     func testFoodMemorySearchMatchesLocalizedNamesAndPrivateAliasesOffline() throws {
         let food = try XCTUnwrap(Self.fixture.foods.first { UUID(uuidString: $0.id) != nil })
         var localizedFood = food
