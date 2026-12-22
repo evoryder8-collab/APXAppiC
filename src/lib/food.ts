@@ -313,6 +313,7 @@ function loggedFoodSignature(entry: LoggedFoodEntry): string {
  * meal is sent to the server. */
 export function foodFromLoggedEntry(entry: LoggedFoodEntry): FoodRecord {
   const signature = loggedFoodSignature(entry) || entry.id
+  const massPerUnit = entry.equivalent_amount / (entry.quantity > 0 ? entry.quantity : 1)
   return {
     id: entry.food_id ?? `history:${signature}`,
     owner_user_id: null,
@@ -339,8 +340,8 @@ export function foodFromLoggedEntry(entry: LoggedFoodEntry): FoodRecord {
     water_source_id: entry.snapshot_water_source_id ?? null,
     serving_amount: entry.unit === 'serving' ? 1 : null,
     serving_unit: entry.unit === 'serving' ? 'serving' : null,
-    serving_grams_or_ml: entry.unit === 'serving' ? entry.equivalent_amount / Math.max(1, entry.quantity) : null,
-    piece_grams_or_ml: entry.unit === 'piece' ? entry.equivalent_amount / Math.max(1, entry.quantity) : null,
+    serving_grams_or_ml: entry.unit === 'serving' ? massPerUnit : null,
+    piece_grams_or_ml: entry.unit === 'piece' ? massPerUnit : null,
     provider_updated_at: entry.created_at,
     confidence: 'complete',
     created_at: entry.created_at,

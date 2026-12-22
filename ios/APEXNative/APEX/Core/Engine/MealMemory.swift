@@ -136,7 +136,7 @@ enum MealMemory {
             String(entry.snapshotCarbs100),
             String(entry.snapshotFat100),
         ].joined(separator: "|")
-        let divisor = max(1, entry.quantity)
+        let divisor = entry.quantity > 0 ? entry.quantity : 1
         return Food(
             id: entry.foodID?.uuidString.lowercased() ?? "history:\(signature)",
             ownerUserID: nil,
