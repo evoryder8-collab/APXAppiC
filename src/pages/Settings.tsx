@@ -7,6 +7,7 @@ import { isLocalMode } from '../lib/supabase'
 import { ageFrom, validateMeasuredRestingEnergySubmission } from '../lib/nutrition'
 import { todaysNutrition } from '../lib/todaysNutrition'
 import { ensurePermission } from '../lib/notify'
+import { WEIGHT_LIMITS_KG } from '../lib/simpleMode'
 import { buildImportRows, parseHealthFile, type ImportResult } from '../lib/healthImport'
 import { clearEntryGrant, clearSelectedPersona } from '../lib/persona'
 import { bespokeProtocolFor } from '../lib/profilePolicy'
@@ -710,7 +711,7 @@ export function Settings() {
           <div className="mt-3 divide-y divide-ink/8">
             <div className={row}>
               <span className={label}>Weight</span>
-              <Stepper accent={violet} label="Weight" value={profile.weight_kg} step={0.5} unit="kg" onChange={(v) => setProfile({ weight_kg: v })} />
+              <Stepper accent={violet} label="Weight" value={profile.weight_kg} step={0.5} min={WEIGHT_LIMITS_KG.min} max={WEIGHT_LIMITS_KG.max} unit="kg" onChange={(v) => setProfile({ weight_kg: v })} />
             </div>
             <div className={`${row} items-start`}>
               <div className="max-w-[52%]">

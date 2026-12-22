@@ -24,6 +24,7 @@ test('weight trend is chronological, deduplicated and computes the range change'
     { date: '2026-07-01', weight_kg: 80 },
     { date: '2026-07-15', weight_kg: 79.1 },
     { date: '2026-07-11', weight_kg: 500 },
+    { date: '2026-07-12', weight_kg: 27 },
   ], '2026-07-15', 30)
   assert.deepEqual(points, [
     { date: '2026-07-01', weightKg: 80 },

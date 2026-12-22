@@ -1,4 +1,5 @@
 import type { DailyLog } from './types'
+import { WEIGHT_LIMITS_KG } from './simpleMode.ts'
 
 export type WeightTrendRange = 7 | 30 | 90 | 365
 
@@ -32,7 +33,7 @@ export function buildWeightTrend(
     const dateTime = timestamp(log.date)
     const weight = Number(log.weight_kg)
     if (!Number.isFinite(dateTime) || dateTime < start || dateTime > anchor) continue
-    if (!Number.isFinite(weight) || weight < 25 || weight > 300) continue
+    if (!Number.isFinite(weight) || weight < WEIGHT_LIMITS_KG.min || weight > WEIGHT_LIMITS_KG.max) continue
     byDate.set(log.date, Math.round(weight * 10) / 10)
   }
 

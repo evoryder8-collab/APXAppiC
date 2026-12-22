@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { parseDecimalInput } from '../lib/food'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
-import { weightFromKg, weightToKg, type WeightUnit } from '../lib/simpleMode'
+import { weightFromKg, weightRefusal, weightToKg, type WeightUnit } from '../lib/simpleMode'
 import { useStore } from '../store/AppStore'
 
 const shown = (kg: number | null | undefined, unit: WeightUnit): string =>
@@ -29,9 +29,10 @@ export function MorningWeightInput({ kg, unit, onSave, className }: {
     }
     const value = parseDecimalInput(text)
     const next = value == null ? null : weightToKg(value, unit)
-    if (next == null || next < 25 || next > 300) {
+    const refusal = weightRefusal(next, unit)
+    if (next == null || refusal) {
       setText(saved)
-      toast(t('Enter a weight between 25 and 300 kg.'), 'error')
+      toast(t(refusal ?? ''), 'error')
       return
     }
     setText(shown(next, unit))

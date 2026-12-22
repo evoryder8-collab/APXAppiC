@@ -265,10 +265,10 @@ describe('the website for a stranger', () => {
       await waitFor(() => saved() === stored)
       assert.equal(await weight.inputValue(), String(stored))
     }
-    for (const typed of ['724', '0', '-70', 'abc']) {
+    for (const typed of ['724', '0', '-70', '27', 'abc']) {
       await typeOver(weight, typed)
       await weight.press('Enter')
-      await page.getByText('Enter a weight between 25 and 300 kg.').first().waitFor()
+      await page.getByText('Enter a weight between 30 and 300 kg.').first().waitFor()
       assert.equal(await weight.inputValue(), '72.4')
     }
     await page.waitForTimeout(1_500)

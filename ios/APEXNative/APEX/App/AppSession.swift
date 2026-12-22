@@ -3598,7 +3598,8 @@ final class AppSession {
         /* Stepped from the weight on record now, not the one on screen when the tap began, and
            kept to what the targets accept. The weigh-in goes first: it is on the day before
            this first waits on a save, so a tap that follows at once steps from it. */
-        let weightKG = min(300, max(30, recorded + delta))
+        let limits = MorningCheckLogic.weightLimitsKG
+        let weightKG = min(limits.upperBound, max(limits.lowerBound, recorded + delta))
         try await saveMorningWeight(weightKG, on: data.accountCalendarDate(), operation: operation)
         // Saves can finish out of order, so the profile takes whichever weight is on record by now.
         let newest = data.weighedProfile()?.weightKG ?? weightKG
@@ -3611,8 +3612,7 @@ final class AppSession {
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
-        guard weightKG.isFinite,
-              (25...350).contains(weightKG) else { return }
+        guard MorningCheckLogic.weightLimitsKG.contains(weightKG) else { return }
         let day = date.apexDateKey
         let existing = data.dailyLogs.first {
             $0.userID == operation.ownerID && $0.date == day

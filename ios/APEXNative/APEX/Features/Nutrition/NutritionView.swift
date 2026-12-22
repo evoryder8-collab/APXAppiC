@@ -1206,8 +1206,11 @@ private struct DailyLogCard: View {
         // The same parser the Home morning check uses: the chosen unit in, kilograms out.
         guard let weight = MorningCheckLogic.entry(
             sleep: "", recovery: "", weight: morningWeightText, source: "apple", weightUnit: weightUnit
-        )?.weightKG,
-              let operation = session.accountOperationLease() else { return }
+        ).weightKG else {
+            session.alertMessage = MorningCheckLogic.weightRefusal(weightUnit)
+            return
+        }
+        guard let operation = session.accountOperationLease() else { return }
         Task {
             do {
                 try await session.saveMorningWeight(weight, on: date, operation: operation)

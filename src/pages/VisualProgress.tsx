@@ -10,6 +10,7 @@ import {
   type ProgressPose,
 } from '../lib/progressPhoto'
 import { parseDecimalInput } from '../lib/food'
+import { weightRefusal } from '../lib/simpleMode'
 import { localDay } from '../lib/wearableWorkoutLinking'
 import { useProgressPhotoStore } from '../store/ProgressPhotoStore'
 import { useStore } from '../store/AppStore'
@@ -115,13 +116,15 @@ export function VisualProgress() {
     setDeleteSelectionConfirm(false)
     setSelecting(false)
   }
+  const typedWeight = parseDecimalInput(weight)
+  const weightProblem = weight.trim() ? weightRefusal(typedWeight, 'kg') : null
   const saveCapture = async (blob: Blob, capturedPose: ProgressPose, capturedFramingMode: ProgressFramingMode, processed?: ProcessedProgressPhoto) => {
     await store.savePhoto({
       raw: blob,
       processed,
       pose: capturedPose,
       framingMode: capturedFramingMode,
-      weightKg: parseDecimalInput(weight),
+      weightKg: weightProblem ? null : typedWeight,
       note,
       // The alignment guide can remain local, but server metadata may only
       // reference a row that has already crossed the sync boundary.
@@ -225,7 +228,8 @@ export function VisualProgress() {
             <div className="mt-3 grid grid-cols-3 gap-2" aria-label={t('Photo framing')}>
               {(['full', 'torso', 'free'] as const).map((value) => <button key={value} type="button" onClick={() => setFramingMode(value)} aria-pressed={framingMode === value} className={`rounded-xl px-2 py-2.5 text-[10px] font-bold uppercase ${framingMode === value ? 'bg-ink text-white' : 'bg-white/70 text-ink-soft'}`}>{t(value === 'full' ? 'Full body' : value === 'torso' ? 'Torso only' : 'Free')}</button>)}
             </div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2"><input inputMode="decimal" value={weight} onChange={(event) => setWeight(event.target.value)} placeholder={t('Weight kg (optional)')} className="rounded-xl bg-white/70 px-3 py-2.5 text-sm outline-none" /><input value={note} onChange={(event) => setNote(event.target.value)} placeholder={t('Short note (optional)')} className="rounded-xl bg-white/70 px-3 py-2.5 text-sm outline-none" /></div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2"><input inputMode="decimal" value={weight} onChange={(event) => setWeight(event.target.value)} placeholder={t('Weight kg (optional)')} aria-invalid={weightProblem != null} className="rounded-xl bg-white/70 px-3 py-2.5 text-sm outline-none" /><input value={note} onChange={(event) => setNote(event.target.value)} placeholder={t('Short note (optional)')} className="rounded-xl bg-white/70 px-3 py-2.5 text-sm outline-none" /></div>
+            {weightProblem && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{t(weightProblem)}</p>}
             <p className="mt-4 text-[10px] leading-relaxed font-medium text-ink-faint">{t('Camera access begins only after you confirm below. Nothing is uploaded until you review and save.')}</p>
             <div className="mt-auto flex gap-2 pt-5"><button type="button" onClick={() => setGuide(false)} className="rounded-2xl bg-white/75 px-4 py-3 text-sm font-bold text-ink">{t('Cancel')}</button><GradientButton accent={violet} onClick={openCamera} className="flex-1">{t('Got it, open camera')}</GradientButton></div>
           </GlassCard>
