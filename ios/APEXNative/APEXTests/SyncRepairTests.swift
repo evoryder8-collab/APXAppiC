@@ -2237,4 +2237,217 @@ final class SignedInStartTests: XCTestCase {
             await app.signOut()
         }
     }
+
+    // MARK: A refresh
+
+    /// The app open on this account, with these rows on screen.
+    private func openApp(_ phone: StubPhone, showing rows: DashboardData) throws -> (AppSession, AccountOperationLease) {
+        let app = phone.app()
+        app.data = rows
+        app.debugConfigureSignedInOwner(phone.owner)
+        return (app, try XCTUnwrap(app.accountOperationLease()))
+    }
+
+    private func copy<Row: Codable>(_ row: Row, _ changes: [String: Any]) throws -> Row {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(row)) as? [String: Any])
+        json.merge(changes) { $1 }
+        return try JSONDecoder().decode(Row.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    /// One row of every kind the queue can hold, each still as the server has it.
+    private func everyKind(owner: UUID) throws -> DashboardData {
+        var rows = APEXDebugFixture.dashboard(userID: owner)
+        let now = "2026-12-01T10:00:00Z", day = "2026-12-01"
+        let campaign = OrbitCampaignEngine.createCampaign(induction: marathon(owner: owner), programDays: [], events: [])
+        rows.deloadMarks = [DeloadMark(id: UUID(), userID: owner, date: day)]
+        rows.importedActivities = [ImportedActivity(id: UUID(), userID: owner, date: day, kind: "strength", activity: "Strength",
+                                                    durationMinutes: 60, source: "Apple Watch", healthKitWorkoutID: UUID())]
+        rows.healthMetrics = [HealthMetric(id: UUID(), userID: owner, date: day, weightKG: 70, vo2Max: 44, restingHeartRate: 56)]
+        rows.orbitRoutes = [OrbitRouteRecord(
+            id: UUID(), userID: owner, clientIdempotencyKey: "route", name: "Lake", note: "", points: [], distanceM: 5_000,
+            surface: "road", terrain: "flat", shape: "loop", navigationComplexity: "simple", favourite: false, missionTags: [],
+            preferredSections: [], avoidedSections: [], provider: "", attribution: "", createdAt: now, updatedAt: now)]
+        rows.orbitRuns = [try copy(rows.orbitRuns[0], ["samples": [["lat": 47.3, "lng": 8.5]]])]
+        rows.orbitShoes = [OrbitShoe(id: UUID(), userID: owner, name: "Daily", brand: "", firstUseDate: day, preferredSurfaces: [],
+                                     notes: "", archived: false, createdAt: now, updatedAt: now)]
+        rows.orbitSegments = [OrbitSegment(id: UUID(), userID: owner, routeID: rows.orbitRoutes[0].id, name: "Hill",
+                                           startDistanceM: 0, endDistanceM: 500, createdAt: now, updatedAt: now)]
+        rows.orbitPosters = [OrbitPoster(id: UUID(), userID: owner, runID: rows.orbitRuns[0].id, style: "night", privacyTrimM: 200,
+                                         includeHeartRate: false, note: "", createdAt: now)]
+        rows.orbitInductions = [marathon(owner: owner)]
+        rows.orbitCampaigns = [campaign.campaign]
+        rows.orbitCampaignSessions = [try XCTUnwrap(campaign.sessions.first)]
+        return rows
+    }
+
+    private func marathon(owner: UUID) -> OrbitInduction {
+        var answers = OrbitCampaignEngine.emptyAnswers
+        for (key, value) in [
+            "race_name": "Marathon", "race_date": Date.now.addingTimeInterval(200 * 86_400).apexDateKey,
+            "race_goal": "finish_comfortably", "course_profile": "rolling", "course_surface": "road", "climate_familiar": "yes",
+            "running_frequency": "four", "weekly_distance": "20_35", "longest_run": "10_15", "consistency": "over_six_months",
+            "race_experience": "half", "marathon_experience": "never", "structured_plan": "completed_one",
+            "running_style": "continuous", "available_days": "four", "long_run_day": "sunday", "previous_issue": "none",
+            "previous_surgery": "no", "issue_status": "resolved", "medication": "none",
+        ] { answers[key] = .string(value) }
+        answers["strength_days_per_week"] = .number(2)
+        return OrbitInduction(id: UUID(), userID: owner, answers: answers, currentStep: 24, completed: true, outcome: "ready",
+                              outcomeReason: "", createdAt: "2026-12-01T10:00:00Z", updatedAt: "2026-12-01T10:00:00Z")
+    }
+
+    /// Changes one row, removes one and adds one, on screen and in the queue. The server keeps the first two as they were.
+    private func edit<Row: Codable & Hashable & Identifiable & Sendable>(
+        _ list: WritableKeyPath<DashboardData, [Row]>, _ table: String, _ field: String, _ value: Any,
+        key: (String, [String])? = nil, onConflict: String? = nil,
+        server: inout DashboardData, phone: inout DashboardData, queue: inout [OfflineOperation]
+    ) throws where Row.ID == UUID {
+        func own(_ index: Int) -> [String: Any] {
+            var changes: [String: Any] = ["id": UUID().uuidString]
+            if let key { changes[key.0] = key.1[index] }
+            return changes
+        }
+        let base = try XCTUnwrap(server[keyPath: list].first)
+        let changed = try copy(base, own(0)), removed = try copy(base, own(1)), added = try copy(base, own(2))
+        let edited = try copy(changed, [field: value])
+        XCTAssertNotEqual(edited, changed, table)
+        server[keyPath: list] = [changed, removed]
+        phone[keyPath: list] = [added, edited]
+        queue += [
+            try .upsert(edited, table: table, onConflict: onConflict), .delete(table: table, id: removed.id),
+            try .upsert(added, table: table, onConflict: onConflict),
+        ]
+    }
+
+    private func editEveryKind(_ server: inout DashboardData) throws -> (phone: DashboardData, queue: [OfflineOperation]) {
+        var phone = server, queue: [OfflineOperation] = []
+        let days = ("date", ["2026-12-02", "2026-12-03", "2026-12-04"]), ids = (0..<3).map { _ in UUID().uuidString }
+        try edit(\.programs, "programs", "name", "Renamed", key: ("slug", ids), server: &server, phone: &phone, queue: &queue)
+        try edit(\.programDays, "program_days", "name", "Renamed", server: &server, phone: &phone, queue: &queue)
+        try edit(\.exercises, "exercises", "sets", 9, server: &server, phone: &phone, queue: &queue)
+        try edit(\.supplements, "supplements", "archived", true, onConflict: "id", server: &server, phone: &phone, queue: &queue)
+        try edit(\.healthMetrics, "health_metrics", "vo2max", 51, key: days, onConflict: "user_id,date",
+                 server: &server, phone: &phone, queue: &queue)
+        try edit(\.importedActivities, "imported_activities", "hidden_at", "2026-12-02T08:00:00Z", key: ("healthkit_workout_id", ids),
+                 onConflict: "user_id,healthkit_workout_id", server: &server, phone: &phone, queue: &queue)
+        let keys = ("client_idempotency_key", ids), byKey = "user_id,client_idempotency_key"
+        try edit(\.orbitRoutes, "orbit_routes", "favourite", true, key: keys, onConflict: byKey, server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitRuns, "orbit_runs", "check_in", ["note": "Good"], key: keys, onConflict: byKey,
+                 server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitShoes, "orbit_shoes", "archived", true, server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitSegments, "orbit_segments", "name", "Renamed", server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitPosters, "orbit_posters", "note", "Mine", server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitInductions, "orbit_inductions", "completed", false, server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitCampaigns, "orbit_campaigns", "status", "paused", key: keys, onConflict: byKey,
+                 server: &server, phone: &phone, queue: &queue)
+        try edit(\.orbitCampaignSessions, "orbit_campaign_sessions", "status", "missed", server: &server, phone: &phone, queue: &queue)
+        let marks = (0..<2).map { DeloadMark(id: UUID(), userID: server.programs[0].userID, date: "2026-12-0\($0 + 2)") }
+        server.deloadMarks = [marks[0]]
+        phone.deloadMarks = [marks[1]]
+        queue += [.delete(table: "deload_marks", id: marks[0].id), try .upsert(marks[1], table: "deload_marks", onConflict: "user_id,date")]
+        return (phone, queue)
+    }
+
+    private func assertSame(_ shown: DashboardData, _ expected: DashboardData, line: UInt = #line) {
+        func check<Row: Hashable>(_ list: KeyPath<DashboardData, [Row]>, _ name: String) {
+            XCTAssertEqual(Set(shown[keyPath: list]), Set(expected[keyPath: list]), name, line: line)
+            XCTAssertEqual(shown[keyPath: list].count, expected[keyPath: list].count, "\(name), each row once", line: line)
+        }
+        check(\.programs, "programmes"); check(\.programDays, "days"); check(\.exercises, "exercises")
+        check(\.supplements, "supplements"); check(\.healthMetrics, "body values"); check(\.importedActivities, "recordings")
+        check(\.orbitRoutes, "routes"); check(\.orbitRuns, "runs"); check(\.orbitShoes, "shoes"); check(\.orbitSegments, "segments")
+        check(\.orbitPosters, "posters"); check(\.orbitInductions, "marathon answers"); check(\.orbitCampaigns, "marathon plans")
+        check(\.orbitCampaignSessions, "marathon days")
+        XCTAssertEqual(Set(shown.deloadMarks ?? []), Set(expected.deloadMarks ?? []), "deload marks", line: line)
+    }
+
+    func testARefreshKeepsEveryKindOfRowThatStillWaitsToBeSent() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        var server = try everyKind(owner: phone.owner)
+        let (shown, queue) = try editEveryKind(&server)
+        // The tables can be read, but take no changes yet.
+        try phone.serverAnswers(server) { path, method in
+            method != "GET" && path.hasPrefix("/rest/v1/") && !path.contains("/rpc/") ? .json(503, #"{"message":"busy"}"#) : nil
+        }
+        let (app, _) = try openApp(phone, showing: shown)
+        for write in queue { try await phone.store.enqueue(write, for: phone.owner) }
+        try await app.refreshDashboard(expectedUserID: phone.owner, refreshAccess: false)
+        assertSame(app.data, shown)
+        let saved = try await phone.store.loadDashboard(for: phone.owner)
+        assertSame(try XCTUnwrap(saved), shown)
+        XCTAssertGreaterThanOrEqual(app.pendingSyncCount, queue.count)
+        await app.signOut()
+    }
+
+    func testARefreshThatStartedBeforeTheRowsWereSentKeepsThemToo() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        var server = try everyKind(owner: phone.owner)
+        let (shown, queue) = try editEveryKind(&server)
+        let old = String(decoding: try JSONEncoder().encode(server.deloadMarks), as: UTF8.self)
+        // This copy is read before the queue goes out, and arrives after it.
+        try phone.serverAnswers(server) { path, method in
+            if method != "GET", path.hasPrefix("/rest/v1/"), !path.contains("/rpc/") { return .json(503, #"{"message":"busy"}"#) }
+            return method == "GET" && path.hasSuffix("/deload_marks") ? .late(6, .json(200, old)) : nil
+        }
+        let (app, operation) = try openApp(phone, showing: shown)
+        for write in queue { try await phone.store.enqueue(write, for: phone.owner) }
+        let refresh = Task { try await app.refreshDashboard(expectedUserID: phone.owner, refreshAccess: false) }
+        let reading = await eventually { phone.server.seen.contains { $0.hasPrefix("GET /rest/v1/deload_marks") } }
+        XCTAssertTrue(reading)
+        try phone.serverAnswers(server)
+        // And one more change made while it is read.
+        try await app.addSupplement(name: "Creatine", dose: "5 g", groupLabel: "Wake", operation: operation)
+        await app.debugDrainQueue(for: phone.owner)
+        let left = try await phone.store.pendingOperations(for: phone.owner)
+        XCTAssertTrue(left.isEmpty)
+        var expected = shown
+        expected.supplements = app.data.supplements
+        XCTAssertEqual(expected.supplements.count, shown.supplements.count + 1)
+        try await refresh.value
+        assertSame(app.data, expected)
+        await app.signOut()
+    }
+
+    func testAStrengthResultWaitingToBeSentStaysOnceAfterARefresh() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        let account = APEXDebugFixture.dashboard(userID: phone.owner)
+        func result(_ key: String) -> FitnessEvidenceRecord {
+            FitnessEvidenceRecord(
+                id: UUID(), userID: phone.owner, metric: .vo2Max, value: 44, unit: "ml/kg/min", source: .userEnteredExternalResult,
+                protocol: nil, device: nil, measuredAt: "2026-12-01T10:00:00Z", importedAt: "2026-12-01T10:00:00Z",
+                confidence: .low, metadata: [:], supersedesID: nil, clientIdempotencyKey: key)
+        }
+        let arrived = result("arrived"), waiting = result("waiting")
+        let known = String(decoding: try JSONEncoder().encode([arrived]), as: UTF8.self)
+        try phone.serverAnswers(account) { path, method in
+            if path.hasSuffix("/record_user_fitness_evidence") { return .json(503, #"{"message":"busy"}"#) }
+            return path.hasSuffix("/fitness_evidence") ? .json(200, known) : nil
+        }
+        var shown = account
+        shown.fitnessEvidence = [waiting, result("arrived")]
+        let (app, _) = try openApp(phone, showing: shown)
+        for key in ["arrived", "waiting"] {
+            try await phone.store.enqueue(.rpc("record_user_fitness_evidence", params: ["p_client_idempotency_key": key]), for: phone.owner)
+        }
+        try await app.refreshDashboard(expectedUserID: phone.owner, refreshAccess: false)
+        XCTAssertEqual(Set((app.data.fitnessEvidence ?? []).map(\.id)), [arrived.id, waiting.id])
+        await app.signOut()
+    }
+
+    func testRemovingAllOrbitDataWithoutNetworkQueuesEveryRemovalAtOnce() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        let account = try everyKind(owner: phone.owner)
+        let (app, operation) = try openApp(phone, showing: account)
+        // Sending takes a while: the first request is still on its way when the app is closed.
+        try phone.serverAnswers(account) { path, method in method == "DELETE" ? .late(3, .noNetwork) : nil }
+        let removal = Task { try await app.deleteAllOrbitData(operation: operation) }
+        let sending = await eventually { phone.server.seen.contains { $0.hasPrefix("DELETE ") } }
+        XCTAssertTrue(sending)
+        let queued = try await phone.store.pendingOperations(for: phone.owner)
+        XCTAssertEqual(Set(queued.map(\.table)), [
+            "orbit_posters", "orbit_segments", "orbit_runs", "orbit_campaign_sessions", "orbit_campaigns", "orbit_inductions",
+            "orbit_routes", "orbit_shoes",
+        ])
+        try await removal.value
+        await app.signOut()
+    }
 }

@@ -827,7 +827,7 @@ final class WorkoutReceiptTests: XCTestCase {
         server.workoutSessions = [uploaded]
         server.workoutLogs = [kept, removed]
 
-        let refreshed = try server.keepingPendingWorkoutRows([
+        let refreshed = try server.keepingPendingRows([
             OfflineOperation.upsert(waiting, table: "workout_sessions", onConflict: nil),
             OfflineOperation.upsert(new, table: "workout_logs", onConflict: nil),
             OfflineOperation.upsert(corrected, table: "workout_logs", onConflict: nil),
@@ -848,7 +848,7 @@ final class WorkoutReceiptTests: XCTestCase {
         phone.workoutLogs = [again]
         var late = server
         late.workoutSessions.append(waiting)
-        let settled = try late.keepingPendingWorkoutRows([], ownerID: owner, sentDuringRead: ([
+        let settled = try late.keepingPendingRows([], ownerID: owner, sentDuringRead: ([
             OfflineOperation.upsert(corrected, table: "workout_logs", onConflict: nil),
             OfflineOperation.upsert(waiting, table: "workout_sessions", onConflict: nil),
         ], phone))

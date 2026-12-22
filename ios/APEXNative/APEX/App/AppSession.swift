@@ -1810,9 +1810,12 @@ final class AppSession {
         while true {
         let readID = UUID()
         writesDuringRefresh[readID] = DashboardRefreshWrites(owner: ownerID)
-        defer { writesDuringRefresh[readID] = nil }
+        defer {
+            writesDuringRefresh[readID] = nil
+            Task { [offlineStore] in await offlineStore.endRead(readID) }
+        }
         let supplementRefreshRevision = watchSupplementJournal(ownerID: ownerID).revision
-        let pendingAtStart = (try? await offlineStore.pendingOperations(for: ownerID)) ?? []
+        let pendingAtStart = await offlineStore.beginRead(readID, for: ownerID)
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
         var next = try await service.loadDashboard()
         var keptCachedDashboard = false
@@ -3354,7 +3357,7 @@ final class AppSession {
         pendingAtStart: [OfflineOperation]
     ) async -> DashboardData {
         let token = accountGeneration.token
-        let (pendingNow, failedNow) = await offlineStore.dashboardOutbox(for: ownerID)
+        let (pendingNow, failedNow, accepted) = await offlineStore.dashboardOutbox(for: ownerID, read: readID)
         guard accountGeneration.accepts(token),
               authenticatedOwnerID == ownerID || verifiedPersistenceOwnerID(ownerID) == ownerID else { return incoming }
         var next = incoming
@@ -3366,16 +3369,16 @@ final class AppSession {
             if verifiedPersistenceOwnerID(ownerID) == ownerID {
                 next.supplementLogs = data.supplementLogs.filter { $0.userID == ownerID }
             }
-            return next.keepingPendingWorkoutRows(pendingAtStart, ownerID: ownerID).freeingRecordingsOfMissingWorkouts()
+            return next.keepingPendingRows(pendingAtStart, ownerID: ownerID).freeingRecordingsOfMissingWorkouts()
         }
         let initialIDs = Set(pendingAtStart.map(\.id))
         let operations = pendingAtStart + pendingNow.filter { !initialIDs.contains($0.id) }
         let stillWaiting = Set(pendingNow.map(\.id))
-        let sent = pendingAtStart.filter { !stillWaiting.contains($0.id) }
+        let sent = pendingAtStart.filter { !stillWaiting.contains($0.id) } + accepted.filter { !initialIDs.contains($0.id) }
         // A row sent meanwhile is taken as it stands on screen, when the screen holds this account's data.
         next = (verifiedPersistenceOwnerID(ownerID) == ownerID
-            ? next.keepingPendingWorkoutRows(pendingNow, ownerID: ownerID, sentDuringRead: (sent, data))
-            : next.keepingPendingWorkoutRows(sent + pendingNow, ownerID: ownerID)
+            ? next.keepingPendingRows(pendingNow, ownerID: ownerID, sentDuringRead: (sent, data))
+            : next.keepingPendingRows(sent + pendingNow, ownerID: ownerID)
         ).freeingRecordingsOfMissingWorkouts()
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -6933,7 +6936,7 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
         if !waiting.isEmpty {
             // Sets still waiting to upload are the real ones: back on the receipt, never written over by the plan.
-            data = data.keepingPendingWorkoutRows(waiting, ownerID: ownerID)
+            data = data.keepingPendingRows(waiting, ownerID: ownerID)
         }
         guard let parent = data.workoutSessions.first(where: {
             $0.id == sessionID && $0.userID == ownerID && $0.completed
@@ -7274,16 +7277,17 @@ final class AppSession {
         deletions += inductions.map { ("orbit_inductions", $0.id, [:]) }
         deletions += routes.map { ("orbit_routes", $0.id, [:]) }
         deletions += shoes.map { ("orbit_shoes", $0.id, [:]) }
-        for (table, id, links) in deletions {
+        if let (table, id, links) = deletions.first {
             try requireCurrentAccountOperation(operation)
+            // Queued together: a refresh or a closed app halfway must not bring the rest back.
             await persistDelete(
                 table: table,
                 id: id,
                 links: links,
+                dependents: deletions.dropFirst().map { .delete(table: $0.0, id: $0.1, links: $0.2) },
                 ownerID: operation.ownerID,
                 expectedAccountToken: operation.generation
             )
-            try requireCurrentAccountOperation(operation)
         }
         try requireCurrentAccountOperation(operation)
         alertMessage = "Orbit data deleted for this profile."
@@ -9101,6 +9105,7 @@ final class AppSession {
         table: String,
         id: UUID,
         links: [String: UUID]? = nil,
+        dependents: [OfflineOperation] = [],
         ownerID: UUID? = nil,
         expectedAccountToken: UInt64? = nil,
         surfacePermanentFailure: Bool = true
@@ -9126,7 +9131,8 @@ final class AppSession {
             do {
                 try await stageWrite(
                     .delete(table: table, id: id, links: links, surfacePermanentFailure: surfacePermanentFailure),
-                    for: persistenceOwnerID
+                    for: persistenceOwnerID,
+                    dependents: dependents
                 )
                 guard verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 if let expectedAccountToken, !accountGeneration.accepts(expectedAccountToken) { return }
