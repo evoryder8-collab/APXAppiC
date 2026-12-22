@@ -6271,3 +6271,4 @@
 "This meal preset changed on another device. Refresh before editing it again." = "Este modelo de refeição mudou noutro dispositivo. Atualiza os dados antes de voltares a editá-lo.";
 "Discard together" = "Descartar em conjunto";
 "A newer edit has synced. Discard this older change." = "Já foi sincronizada uma alteração mais recente. Descarta esta alteração anterior.";
+"Rating: %d / 5" = "Avaliação: %d / 5";

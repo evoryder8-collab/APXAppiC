@@ -30,7 +30,7 @@ struct MarathonCampaignView: View {
         .navigationTitle(language.text("Marathon Campaign"))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
-            "Mark this session missed?",
+            language.text("Mark this session missed?"),
             isPresented: Binding(
                 get: { missedCandidate != nil },
                 set: { if $0 == false { missedCandidate = nil } }
@@ -135,7 +135,7 @@ struct MarathonCampaignView: View {
                         .padding(13)
                         .background(APEXColor.amber.opacity(0.11), in: RoundedRectangle(cornerRadius: 17))
                 }
-                NavigationLink("Review induction") { MarathonInductionView() }
+                NavigationLink(language.text("Review induction")) { MarathonInductionView() }
                     .buttonStyle(.bordered)
             }
         }
@@ -218,7 +218,7 @@ struct MarathonCampaignView: View {
 
             CampaignWeekView(sessions: sessions)
 
-            DisclosureGroup("View remaining campaign") {
+            DisclosureGroup(language.text("View remaining campaign")) {
                 VStack(spacing: 7) {
                     ForEach(sessions.filter { $0.date >= Date().apexDateKey }.prefix(80)) { item in
                         HStack {
@@ -254,7 +254,7 @@ struct MarathonCampaignView: View {
                     Text(language.text("Predominantly controlled running, progressive exposure, purposeful quality, long-run development, recovery, strength coordination, fueling rehearsal and tapering. The rules are versioned and their limitations remain visible."))
                         .font(APEXFont.body(11, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
-                    NavigationLink("Open Science Ledger") { OrbitScienceView() }
+                    NavigationLink(language.text("Open Science Ledger")) { OrbitScienceView() }
                         .buttonStyle(.bordered)
                 }
             }
@@ -286,7 +286,7 @@ struct MarathonCampaignView: View {
                 detail("PURPOSE", item.adapted["purpose"]?.stringValue ?? "")
                 detail("ROUTE", item.adapted["route_characteristics"]?.stringValue ?? "")
 
-                DisclosureGroup("Why?") {
+                DisclosureGroup(language.text("Why?")) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(language.text(item.adapted["why"]?.stringValue ?? ""))
                         detail("WARM-UP", item.adapted["warmup"]?.stringValue ?? "")

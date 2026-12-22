@@ -6271,3 +6271,4 @@
 "This meal preset changed on another device. Refresh before editing it again." = "別のデバイスでこの食事テンプレートが変更されました。再編集の前にデータを更新してください。";
 "Discard together" = "まとめて破棄";
 "A newer edit has synced. Discard this older change." = "新しい変更が同期されました。この古い変更を破棄してください。";
+"Rating: %d / 5" = "評価: %d / 5";

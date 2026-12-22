@@ -167,7 +167,7 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
           if (retained) await markEntitySyncState(syncUserId, op.store, op.entity_id, 'failed')
           if (Date.now() - lastSyncToastAt.current > 15_000) {
             lastSyncToastAt.current = Date.now()
-            toast(`Orbit sync paused. Your change remains safely queued: ${error.message}`)
+            toast('Orbit sync paused. Your change remains safely queued.')
           }
           continue
         }
@@ -181,10 +181,10 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
           }
         }
       }
-    } catch (syncError) {
+    } catch {
       if (Date.now() - lastSyncToastAt.current > 15_000) {
         lastSyncToastAt.current = Date.now()
-        toast(`Orbit sync will retry automatically: ${syncError instanceof Error ? syncError.message : 'private storage is unavailable'}`)
+        toast('Orbit sync will retry automatically.')
       }
     } finally {
       syncingUsers.current.delete(syncUserId)

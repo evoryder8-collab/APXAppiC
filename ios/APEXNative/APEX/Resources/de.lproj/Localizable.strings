@@ -6271,3 +6271,4 @@
 "This meal preset changed on another device. Refresh before editing it again." = "Diese Mahlzeitenvorlage wurde auf einem anderen Gerät geändert. Aktualisiere die Daten vor der nächsten Bearbeitung.";
 "Discard together" = "Zusammen verwerfen";
 "A newer edit has synced. Discard this older change." = "Eine neuere Änderung wurde synchronisiert. Verwirf diese ältere Änderung.";
+"Rating: %d / 5" = "Bewertung: %d / 5";

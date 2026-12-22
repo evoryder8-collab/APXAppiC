@@ -6272,3 +6272,4 @@
 "This meal preset changed on another device. Refresh before editing it again." = "Questo modello di pasto è stato modificato su un altro dispositivo. Aggiorna i dati prima di modificarlo di nuovo.";
 "Discard together" = "Scarta insieme";
 "A newer edit has synced. Discard this older change." = "È stata sincronizzata una modifica più recente. Scarta questa modifica precedente.";
+"Rating: %d / 5" = "Valutazione: %d / 5";

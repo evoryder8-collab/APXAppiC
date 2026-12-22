@@ -203,7 +203,7 @@ export function OrbitLibrary() {
   }
 
   const removeRoute = async (route: OrbitRoute): Promise<void> => {
-    if (!window.confirm(t(`Delete “${route.name}” and its private segments? This cannot be undone.`))) return
+    if (!window.confirm(`${route.name}\n\n${t('Delete this route and its private segments? This cannot be undone.')}`)) return
     const segments = orbit.state.segments.filter((segment) => segment.route_id === route.id)
     for (const segment of segments) await orbit.removeEntity('segments', segment.id)
     await orbit.removeEntity('routes', route.id)

@@ -65,12 +65,12 @@ struct ManualRouteEditorView: View {
                 TextField(language.text("Route name"), text: $name)
                     .textFieldStyle(.roundedBorder)
                 HStack {
-                    Picker("Mission", selection: $mission) {
+                    Picker(language.text("Mission"), selection: $mission) {
                         ForEach(["recovery", "easy", "tempo", "hills", "long_run", "exploration"], id: \.self) {
                             Text(language.text($0.replacingOccurrences(of: "_", with: " ").capitalized)).tag($0)
                         }
                     }
-                    Picker("Surface", selection: $surface) {
+                    Picker(language.text("Surface"), selection: $surface) {
                         ForEach(["road", "path", "trail", "mixed"], id: \.self) { Text(language.text($0.capitalized)).tag($0) }
                     }
                 }
@@ -107,7 +107,7 @@ struct ManualRouteEditorView: View {
         do {
             _ = try await session.saveOrbitRoute(
                 candidate,
-                name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Drawn route" : name,
+                name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? language.text("Drawn route") : name,
                 mission: mission,
                 surface: surface,
                 shape: "point_to_point",

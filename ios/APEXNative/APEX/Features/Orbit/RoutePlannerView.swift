@@ -243,23 +243,23 @@ struct RoutePlannerView: View {
                     Text(language.format("%.1f km", distanceKM)).font(APEXFont.display(19))
                 }
                 Slider(value: $distanceKM, in: 1...42.2, step: 0.5).tint(APEXColor.cyan)
-                Picker("Shape", selection: $shape) {
+                Picker(language.text("Shape"), selection: $shape) {
                     Text(language.text("Loop")).tag("loop")
                     Text(language.text("Out & back")).tag("out_back")
                     Text(language.text("Point to point")).tag("point_to_point")
                 }.pickerStyle(.segmented)
-                Picker("Terrain", selection: $terrain) {
+                Picker(language.text("Terrain"), selection: $terrain) {
                     Text(language.text("Flat")).tag("flat")
                     Text(language.text("Rolling")).tag("rolling")
                     Text(language.text("Hilly")).tag("hilly")
                 }.pickerStyle(.segmented)
-                Picker("Surface", selection: $surface) {
+                Picker(language.text("Surface"), selection: $surface) {
                     Text(language.text("Road")).tag("road")
                     Text(language.text("Path")).tag("path")
                     Text(language.text("Trail")).tag("trail")
                     Text(language.text("Mixed")).tag("mixed")
                 }.pickerStyle(.menu)
-                Picker("Mission", selection: $mission) {
+                Picker(language.text("Mission"), selection: $mission) {
                     ForEach(["Recovery", "Easy", "Tempo", "Hills", "Long run"], id: \.self) { Text(language.text($0)).tag($0) }
                 }.pickerStyle(.menu)
                 Toggle(language.text("Prefer simpler navigation"), isOn: $simpleNavigation)
@@ -343,7 +343,7 @@ struct RoutePlannerView: View {
         do {
             return try await session.saveOrbitRoute(
                 candidate,
-                name: "Orbit \(mission) · \(Date().apexDateKey)",
+                name: "Orbit \(language.text(mission)) · \(language.dateKey(Date().apexDateKey))",
                 mission: mission,
                 surface: surface,
                 shape: shape,

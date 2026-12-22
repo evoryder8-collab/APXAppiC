@@ -33,7 +33,7 @@ struct OrbitRoutePosterSheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: 24))
                     .shadow(color: .black.opacity(0.24), radius: 20, y: 12)
 
-                    Picker("Style", selection: $style) {
+                    Picker(language.text("Style"), selection: $style) {
                         Text(language.text("Map")).tag("map")
                         Text(language.text("Constellation")).tag("constellation")
                         Text(language.text("Elevation")).tag("elevation")

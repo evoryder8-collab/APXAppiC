@@ -7683,7 +7683,7 @@ final class AppSession {
             id: id,
             userID: operation.ownerID,
             clientIdempotencyKey: "ios-route-\(id.uuidString.lowercased())",
-            name: "\(route.name) copy",
+            name: "\(route.name) \(LanguageState.shared.text("copy"))",
             note: route.note,
             points: route.points,
             distanceM: route.distanceM,

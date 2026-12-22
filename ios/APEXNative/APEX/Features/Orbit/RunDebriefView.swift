@@ -259,7 +259,7 @@ struct RunDebriefView: View {
                             ), in: 1...10, step: 1)
                             .tint(APEXColor.cyan)
 
-                            Picker("Legs", selection: $legs) {
+                            Picker(language.text("Legs"), selection: $legs) {
                                 Text(language.text("Fresh")).tag("fresh")
                                 Text(language.text("Normal")).tag("normal")
                                 Text(language.text("Heavy")).tag("heavy")
@@ -267,7 +267,7 @@ struct RunDebriefView: View {
                             }
                             .pickerStyle(.segmented)
 
-                            Picker("Discomfort", selection: $discomfort) {
+                            Picker(language.text("Discomfort"), selection: $discomfort) {
                                 Text(language.text("None")).tag("none")
                                 Text(language.text("Noticeable")).tag("noticeable")
                                 Text(language.text("Changed movement")).tag("changed_movement")
@@ -386,7 +386,7 @@ struct RunDebriefView: View {
 
     private var distanceLabel: String { language.format("%.2f km", distanceM / 1_000) }
     private var elevationLabel: String {
-        guard let value = run.metrics["elevation_gain_m"]?.numberValue else { return "Unavailable" }
+        guard let value = run.metrics["elevation_gain_m"]?.numberValue else { return language.text("Unavailable") }
         return language.format("%d m", Int(value.rounded()))
     }
 

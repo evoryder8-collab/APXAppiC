@@ -95,7 +95,7 @@ struct OrbitHomeView: View {
                         Text(language.text("Recent runs"))
                             .font(APEXFont.display(25))
                         Spacer()
-                        NavigationLink("Library") { OrbitLibraryView() }
+                        NavigationLink(language.text("Library")) { OrbitLibraryView() }
                             .font(APEXFont.body(13, weight: .bold))
                     }
                     if session.data.orbitRuns.isEmpty {
@@ -425,7 +425,7 @@ private struct OrbitContextCard: View {
 
     private var lastRun: String {
         guard let date = session.data.orbitRuns.first?.localDate,
-              let parsed = ISO8601DateFormatter.apexDateOnly.date(from: date) else { return "None" }
+              let parsed = ISO8601DateFormatter.apexDateOnly.date(from: date) else { return language.text("None") }
         return parsed.formatted(.relative(presentation: .named).locale(language.language.locale))
     }
 

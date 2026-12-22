@@ -92,7 +92,7 @@ struct RunningShoesView: View {
                 }
 
                 if archivedShoes.isEmpty == false {
-                    DisclosureGroup("Archived pairs") {
+                    DisclosureGroup(language.text("Archived pairs")) {
                         ForEach(archivedShoes) { shoe in
                             HStack {
                                 Text(shoe.name).font(APEXFont.body(11, weight: .semibold))
@@ -162,7 +162,7 @@ private struct ShoeEditorView: View {
                 Section(language.text("Pair")) {
                     TextField(language.text("Name"), text: $name)
                     TextField(language.text("Brand"), text: $brand)
-                    DatePicker("First used", selection: $firstUseDate, displayedComponents: .date)
+                    DatePicker(language.text("First used"), selection: $firstUseDate, displayedComponents: .date)
                 }
                 Section(language.text("Preferred surfaces")) {
                     ForEach(["road", "path", "trail", "mixed"], id: \.self) { surface in

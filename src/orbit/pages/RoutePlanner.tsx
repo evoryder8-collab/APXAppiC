@@ -175,7 +175,7 @@ export function RoutePlanner() {
         const updated = { ...candidate, familiarity_pct: sampled.length > 0 ? Math.round(familiar / sampled.length * 100) : 0 }
         return { ...updated, score: scoreRouteCandidate(updated, request) }
       }).sort((a, b) => b.score - a.score)
-        .map((candidate, index) => ({ ...candidate, name: `Orbit option ${index + 1}` }))
+        .map((candidate, index) => ({ ...candidate, name: `${t('Orbit option')} ${index + 1}` }))
       setCandidates(enriched)
       setSelected(enriched[0] ?? null)
       setManual(false)
@@ -226,7 +226,7 @@ export function RoutePlanner() {
 
   const commitManual = (): void => {
     if (!userId || manualPoints.length < 2) return setMessage('Tap at least two map points to draw a route.')
-    const route = routeFromPoints(userId, `Drawn route · ${new Date().toLocaleDateString()}`, manualPoints, mission)
+    const route = routeFromPoints(userId, `${t('Drawn route')} · ${new Date().toLocaleDateString()}`, manualPoints, mission)
     setSelected(route)
     setCandidates([])
     setManual(false)

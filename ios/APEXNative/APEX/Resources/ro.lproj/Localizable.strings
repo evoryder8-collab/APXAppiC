@@ -6253,3 +6253,4 @@
 "This meal preset changed on another device. Refresh before editing it again." = "Acest șablon de masă a fost modificat pe alt dispozitiv. Actualizează datele înainte de a-l edita din nou.";
 "Discard together" = "Renunță la ambele";
 "A newer edit has synced. Discard this older change." = "O modificare mai recentă a fost sincronizată. Renunță la această modificare mai veche.";
+"Rating: %d / 5" = "Evaluare: %d / 5";
