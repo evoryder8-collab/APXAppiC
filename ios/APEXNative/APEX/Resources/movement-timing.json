@@ -1,5 +1,1295 @@
 {
  "generated_note": "Generated from src/data/movements.ts. Do not edit by hand.",
+ "pacings": [
+  {
+   "tempo_down_s": 4,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 4,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 180
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "Drive up as fast as you can",
+   "rest_sec": 300
+  },
+  {
+   "tempo_down_s": 1,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "",
+   "rest_sec": 75
+  },
+  {
+   "tempo_down_s": 4,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "Drive up as fast as you can",
+   "rest_sec": 210
+  },
+  {
+   "tempo_down_s": 1,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 180
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "Drive up as fast as you can",
+   "rest_sec": 300
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s squeeze at the top",
+   "rest_sec": 81
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s squeeze at the top",
+   "rest_sec": 135
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s squeeze at the top",
+   "rest_sec": 189
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s squeeze at the top",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s squeeze at the top",
+   "rest_sec": 108
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 36
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 72
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "",
+   "rest_sec": 120
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "Drive up as fast as you can",
+   "rest_sec": 168
+  },
+  {
+   "tempo_down_s": 1,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "",
+   "rest_sec": 48
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped when the bar slows",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped when the bar slows",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped when the bar slows",
+   "rest_sec": 210
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped when the bar slows",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "Drive up as fast as you can",
+   "rest_sec": 210
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the hardest point",
+   "rest_sec": 42
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the hardest point",
+   "rest_sec": 63
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "Drive up as fast as you can",
+   "rest_sec": 84
+  },
+  {
+   "tempo_down_s": 1,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "",
+   "rest_sec": 28
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the hardest point",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the hardest point",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold the loaded position, breathing steadily. Length under tension is what is being trained.",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold the loaded position, breathing steadily. Length under tension is what is being trained.",
+   "rest_sec": 120
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold the loaded position, breathing steadily. Length under tension is what is being trained.",
+   "rest_sec": 45
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "Drive up as fast as you can",
+   "rest_sec": 120
+  },
+  {
+   "tempo_down_s": 1,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "",
+   "rest_sec": 40
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 210
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Tall and square, ribs down. The set ends when the posture goes, not when the grip does.",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Tall and square, ribs down. The set ends when the posture goes, not when the grip does.",
+   "rest_sec": 120
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Tall and square, ribs down. The set ends when the posture goes, not when the grip does.",
+   "rest_sec": 45
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold the shape rather than the clock. Stop the moment the position starts to sag.",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold the shape rather than the clock. Stop the moment the position starts to sag.",
+   "rest_sec": 120
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold the shape rather than the clock. Stop the moment the position starts to sag.",
+   "rest_sec": 45
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "Drive up as fast as you can",
+   "rest_sec": 126
+  },
+  {
+   "tempo_down_s": 1,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "",
+   "rest_sec": 36
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with opposite arm and leg extended",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with opposite arm and leg extended",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the hardest point",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the hardest point",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 42
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 63
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 36
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 72
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 24
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 42
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 63
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 30
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 45
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 20
+  },
+  {
+   "tempo_down_s": 4,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "Drive up as fast as you can",
+   "rest_sec": 120
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s in the stretch",
+   "rest_sec": 42
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s in the stretch",
+   "rest_sec": 63
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s in the stretch",
+   "rest_sec": 84
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 28
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s in the stretch",
+   "rest_sec": 36
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s in the stretch",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s in the stretch",
+   "rest_sec": 72
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 24
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 180
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 300
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 75
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold a pace that survives the last round",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold a pace that survives the last round",
+   "rest_sec": 180
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold a pace that survives the last round",
+   "rest_sec": 300
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold a pace that survives the last round",
+   "rest_sec": 75
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold a pace that survives the last round",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold a pace that survives the last round",
+   "rest_sec": 210
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold a pace that survives the last round",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on landing quality",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on landing quality",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on landing quality",
+   "rest_sec": 210
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on landing quality",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Paced by the breath, not by a count",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Paced by the breath, not by a count",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Paced by the breath, not by a count",
+   "rest_sec": 120
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Paced by the breath, not by a count",
+   "rest_sec": 40
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Paced by the breath, not by a count",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Paced by the breath, not by a count",
+   "rest_sec": 81
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Paced by the breath, not by a count",
+   "rest_sec": 108
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Paced by the breath, not by a count",
+   "rest_sec": 36
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 120
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 40
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the hardest point",
+   "rest_sec": 36
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the hardest point",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the hardest point",
+   "rest_sec": 72
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the hardest point",
+   "rest_sec": 24
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with one knee in and other leg long",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with one knee in and other leg long",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with one leg high and one low",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with one leg high and one low",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s on returning to the side-lying start",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s on returning to the side-lying start",
+   "rest_sec": 81
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s on returning to the side-lying start",
+   "rest_sec": 108
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s on returning to the side-lying start",
+   "rest_sec": 36
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s in the stretch",
+   "rest_sec": 81
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 2,
+   "tempo_up_s": 1,
+   "tempo_note": "2s in the stretch",
+   "rest_sec": 108
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 36
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with the carriage in and knees tucked",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with the carriage in and knees tucked",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped when the bar slows",
+   "rest_sec": 180
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped when the bar slows",
+   "rest_sec": 300
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped when the bar slows",
+   "rest_sec": 75
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on landing quality",
+   "rest_sec": 180
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on landing quality",
+   "rest_sec": 300
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on landing quality",
+   "rest_sec": 75
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with the bar lowered beside the hip",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with the bar lowered beside the hip",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with both hands back on the floor",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with both hands back on the floor",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s squeeze at the top",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s back in the high plank",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s back in the high plank",
+   "rest_sec": 180
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 30
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 45
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "Drive up as fast as you can",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 1,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "",
+   "rest_sec": 20
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Full range, unhurried",
+   "rest_sec": 30
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Full range, unhurried",
+   "rest_sec": 45
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Full range, unhurried",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Full range, unhurried",
+   "rest_sec": 20
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 30
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 45
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 20
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "Drive up as fast as you can",
+   "rest_sec": 72
+  },
+  {
+   "tempo_down_s": 1,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 1,
+   "tempo_note": "",
+   "rest_sec": 24
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s on the floor with the bell overhead",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s on the floor with the bell overhead",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s as the bell returns in front",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s as the bell returns in front",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with one arm up and other elbow down",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with one arm up and other elbow down",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with one bell up and one racked",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with one bell up and one racked",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with the bell beside the hip",
+   "rest_sec": 36
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with the bell beside the hip",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with the bell back beside the hip",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with the bell back beside the hip",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s when both knees return to the floor",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s when both knees return to the floor",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the side with opposite arm long",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the side with opposite arm long",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the low foothold with feet clamped",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the low foothold with feet clamped",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the lower hand position",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the lower hand position",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with legs low and arms overhead",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with legs low and arms overhead",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 126
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Stopped on quality, not on the count",
+   "rest_sec": 36
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold a pace that survives the last round",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold a pace that survives the last round",
+   "rest_sec": 108
+  },
+  {
+   "tempo_down_s": 0,
+   "tempo_pause_s": 0,
+   "tempo_up_s": 0,
+   "tempo_note": "Hold a pace that survives the last round",
+   "rest_sec": 45
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the opposite shoulder",
+   "rest_sec": 54
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the opposite shoulder",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 60
+  },
+  {
+   "tempo_down_s": 2,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s in the stretch",
+   "rest_sec": 20
+  },
+  {
+   "tempo_down_s": 4,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with the sandbag back on the floor",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 4,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s with the sandbag back on the floor",
+   "rest_sec": 150
+  },
+  {
+   "tempo_down_s": 4,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the floor before the next pickup",
+   "rest_sec": 90
+  },
+  {
+   "tempo_down_s": 4,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the floor before the next pickup",
+   "rest_sec": 180
+  },
+  {
+   "tempo_down_s": 3,
+   "tempo_pause_s": 1,
+   "tempo_up_s": 1,
+   "tempo_note": "1s at the hardest point",
+   "rest_sec": 60
+  }
+ ],
  "movements": [
   {
    "id": "barbell_romanian_deadlift",
@@ -19,7 +1309,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 1,
+    "strength": 2,
+    "endurance": 3
+   }
   },
   {
    "id": "dumbbell_romanian_deadlift",
@@ -39,7 +1335,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "single_leg_romanian_deadlift",
@@ -59,7 +1361,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "conventional_deadlift",
@@ -80,7 +1388,13 @@
     "erectors"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "trap_bar_deadlift",
@@ -101,7 +1415,13 @@
     "hamstrings"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 1,
+    "strength": 2,
+    "endurance": 3
+   }
   },
   {
    "id": "hip_thrust_barbell",
@@ -120,7 +1440,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "hip_thrust_dumbbell",
@@ -139,7 +1465,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "machine_hip_thrust",
@@ -158,7 +1490,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "b_stance_hip_thrust",
@@ -177,7 +1515,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "glute_bridge",
@@ -197,7 +1541,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 14,
+    "hypertrophy": 10,
+    "strength": 15,
+    "endurance": 16
+   }
   },
   {
    "id": "frog_pump",
@@ -217,7 +1567,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 14,
+    "hypertrophy": 10,
+    "strength": 15,
+    "endurance": 16
+   }
   },
   {
    "id": "back_extension",
@@ -237,7 +1593,13 @@
     "glutes"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 17,
+    "hypertrophy": 18,
+    "strength": 19,
+    "endurance": 20
+   }
   },
   {
    "id": "kettlebell_swing",
@@ -259,7 +1621,13 @@
     "hamstrings"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 22,
+    "strength": 23,
+    "endurance": 24
+   }
   },
   {
    "id": "good_morning",
@@ -279,7 +1647,13 @@
     "erectors"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "backpack_rdl",
@@ -299,7 +1673,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "barbell_back_squat",
@@ -319,7 +1699,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "barbell_front_squat",
@@ -338,7 +1724,13 @@
     "quadriceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "goblet_squat",
@@ -358,7 +1750,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "heel_elevated_goblet_squat",
@@ -377,7 +1775,13 @@
     "quadriceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "hack_squat",
@@ -396,7 +1800,13 @@
     "quadriceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "leg_press",
@@ -416,7 +1826,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "bodyweight_squat",
@@ -437,7 +1853,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "sit_to_stand",
@@ -457,7 +1879,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "pistol_squat",
@@ -477,7 +1905,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "smith_machine_squat",
@@ -497,7 +1931,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "bulgarian_split_squat",
@@ -517,7 +1957,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "split_squat",
@@ -537,7 +1983,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "reverse_lunge",
@@ -557,7 +2009,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "walking_lunge",
@@ -577,7 +2035,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "forward_lunge",
@@ -597,7 +2061,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "step_up",
@@ -617,7 +2087,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "smith_split_squat",
@@ -637,7 +2113,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "barbell_bench_press",
@@ -656,7 +2138,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "dumbbell_bench_press",
@@ -675,7 +2163,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "incline_dumbbell_press",
@@ -695,7 +2189,13 @@
     "front_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "dumbbell_floor_press",
@@ -715,7 +2215,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "machine_chest_press",
@@ -734,7 +2240,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "incline_smith_press",
@@ -754,7 +2266,13 @@
     "front_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "push_up",
@@ -776,7 +2294,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "incline_push_up",
@@ -797,7 +2321,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "knee_push_up",
@@ -817,7 +2347,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "feet_elevated_push_up",
@@ -838,7 +2374,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "weighted_push_up",
@@ -859,7 +2401,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "diamond_push_up",
@@ -879,7 +2427,13 @@
     "chest"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "dip",
@@ -900,7 +2454,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "cable_fly",
@@ -919,7 +2479,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 27,
+    "hypertrophy": 28,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "barbell_overhead_press",
@@ -938,7 +2504,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "dumbbell_overhead_press",
@@ -957,7 +2529,13 @@
     "front_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "machine_shoulder_press",
@@ -976,7 +2554,13 @@
     "front_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "landmine_press",
@@ -995,7 +2579,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "pike_push_up",
@@ -1014,7 +2604,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "elevated_pike_push_up",
@@ -1033,7 +2629,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "handstand_push_up",
@@ -1053,7 +2655,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "barbell_row",
@@ -1073,7 +2681,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "one_arm_dumbbell_row",
@@ -1093,7 +2707,13 @@
     "upper_back"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "chest_supported_row",
@@ -1113,7 +2733,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "machine_row",
@@ -1133,7 +2759,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "t_bar_row",
@@ -1153,7 +2785,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "cable_row",
@@ -1173,7 +2811,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 31,
+    "hypertrophy": 32,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "single_arm_cable_row",
@@ -1193,7 +2837,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 31,
+    "hypertrophy": 32,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "inverted_row",
@@ -1214,7 +2864,13 @@
     "lats"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "band_row",
@@ -1234,7 +2890,13 @@
     "lats"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 31,
+    "hypertrophy": 32,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "backpack_row",
@@ -1254,7 +2916,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "pull_up",
@@ -1274,7 +2942,13 @@
     "lats"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "chin_up",
@@ -1295,7 +2969,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "band_assisted_pull_up",
@@ -1315,7 +2995,13 @@
     "lats"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "lat_pulldown",
@@ -1334,7 +3020,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "band_lat_pulldown",
@@ -1353,7 +3045,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "dead_hang",
@@ -1373,7 +3071,13 @@
     "forearms"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 33,
+    "hypertrophy": 33,
+    "strength": 34,
+    "endurance": 35
+   }
   },
   {
    "id": "scapular_pull_up",
@@ -1392,7 +3096,13 @@
     "lower_traps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 36,
+    "hypertrophy": 7,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "muscle_up_practice",
@@ -1412,7 +3122,13 @@
     "chest"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "suitcase_carry",
@@ -1432,7 +3148,13 @@
     "forearms"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "farmers_carry",
@@ -1452,7 +3174,13 @@
     "traps"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "plank",
@@ -1473,7 +3201,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 46,
+    "hypertrophy": 46,
+    "strength": 47,
+    "endurance": 48
+   }
   },
   {
    "id": "rkc_plank",
@@ -1492,7 +3226,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 46,
+    "hypertrophy": 46,
+    "strength": 47,
+    "endurance": 48
+   }
   },
   {
    "id": "side_plank",
@@ -1512,7 +3252,13 @@
     "obliques"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 46,
+    "hypertrophy": 46,
+    "strength": 47,
+    "endurance": 48
+   }
   },
   {
    "id": "dead_bug",
@@ -1531,7 +3277,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "bird_dog",
@@ -1552,7 +3304,13 @@
     "erectors"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 53,
+    "hypertrophy": 54,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "pallof_press",
@@ -1572,7 +3330,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 55,
+    "hypertrophy": 56,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "hanging_knee_raise",
@@ -1592,7 +3356,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "hollow_body_hold",
@@ -1611,7 +3381,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 46,
+    "hypertrophy": 46,
+    "strength": 47,
+    "endurance": 48
+   }
   },
   {
    "id": "dumbbell_curl",
@@ -1630,7 +3406,13 @@
     "biceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 27,
+    "hypertrophy": 28,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "incline_dumbbell_curl",
@@ -1649,7 +3431,13 @@
     "biceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "hammer_curl",
@@ -1669,7 +3457,13 @@
     "forearms"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 27,
+    "hypertrophy": 28,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "cable_curl",
@@ -1688,7 +3482,13 @@
     "biceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 27,
+    "hypertrophy": 28,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "band_curl",
@@ -1707,7 +3507,13 @@
     "biceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 27,
+    "hypertrophy": 28,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "overhead_triceps_extension",
@@ -1726,7 +3532,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "lateral_raise",
@@ -1745,7 +3557,13 @@
     "side_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 59,
+    "hypertrophy": 60,
+    "strength": 61,
+    "endurance": 62
+   }
   },
   {
    "id": "cable_lateral_raise",
@@ -1764,7 +3582,13 @@
     "side_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 59,
+    "hypertrophy": 60,
+    "strength": 61,
+    "endurance": 62
+   }
   },
   {
    "id": "band_lateral_raise",
@@ -1783,7 +3607,13 @@
     "side_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 59,
+    "hypertrophy": 60,
+    "strength": 61,
+    "endurance": 62
+   }
   },
   {
    "id": "face_pull",
@@ -1803,7 +3633,13 @@
     "lower_traps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "band_face_pull",
@@ -1823,7 +3659,13 @@
     "lower_traps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "band_pull_apart",
@@ -1843,7 +3685,13 @@
     "lower_traps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "reverse_pec_deck",
@@ -1862,7 +3710,13 @@
     "rear_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "cable_external_rotation",
@@ -1881,7 +3735,13 @@
     "rotator_cuff"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 65,
+    "hypertrophy": 66,
+    "strength": 67,
+    "endurance": 68
+   }
   },
   {
    "id": "lying_leg_curl",
@@ -1900,7 +3760,13 @@
     "hamstrings"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 69,
+    "hypertrophy": 0,
+    "strength": 70,
+    "endurance": 38
+   }
   },
   {
    "id": "seated_leg_curl",
@@ -1919,7 +3785,13 @@
     "hamstrings"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 69,
+    "hypertrophy": 0,
+    "strength": 70,
+    "endurance": 38
+   }
   },
   {
    "id": "sliding_leg_curl",
@@ -1939,7 +3811,13 @@
     "hamstrings"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 69,
+    "hypertrophy": 0,
+    "strength": 70,
+    "endurance": 38
+   }
   },
   {
    "id": "nordic_curl",
@@ -1959,7 +3837,13 @@
     "hamstrings"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 69,
+    "hypertrophy": 0,
+    "strength": 70,
+    "endurance": 38
+   }
   },
   {
    "id": "leg_extension",
@@ -1978,7 +3862,13 @@
     "quadriceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "hip_abduction",
@@ -1997,7 +3887,13 @@
     "glute_medius"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 14,
+    "hypertrophy": 10,
+    "strength": 15,
+    "endurance": 16
+   }
   },
   {
    "id": "standing_calf_raise",
@@ -2016,7 +3912,13 @@
     "calves"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 71,
+    "hypertrophy": 72,
+    "strength": 73,
+    "endurance": 74
+   }
   },
   {
    "id": "seated_calf_raise",
@@ -2035,7 +3937,13 @@
     "soleus"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 75,
+    "hypertrophy": 76,
+    "strength": 77,
+    "endurance": 78
+   }
   },
   {
    "id": "single_leg_calf_raise",
@@ -2055,7 +3963,13 @@
     "calves"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 71,
+    "hypertrophy": 72,
+    "strength": 73,
+    "endurance": 74
+   }
   },
   {
    "id": "l_sit",
@@ -2075,7 +3989,13 @@
     "hip_flexors"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "tuck_planche_hold",
@@ -2095,7 +4015,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 79,
+    "strength": 80,
+    "endurance": 81
+   }
   },
   {
    "id": "wall_handstand_hold",
@@ -2115,7 +4041,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "archer_push_up",
@@ -2135,7 +4067,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "ring_dip",
@@ -2155,7 +4093,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "burpee",
@@ -2175,7 +4119,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "squat_thrust",
@@ -2195,7 +4145,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 86,
+    "strength": 87,
+    "endurance": 88
+   }
   },
   {
    "id": "mountain_climber",
@@ -2216,7 +4172,13 @@
     "hip_flexors"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 86,
+    "strength": 87,
+    "endurance": 88
+   }
   },
   {
    "id": "high_knees",
@@ -2237,7 +4199,13 @@
     "calves"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 86,
+    "strength": 87,
+    "endurance": 88
+   }
   },
   {
    "id": "marching_in_place",
@@ -2257,7 +4225,13 @@
     "hip_flexors"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 86,
+    "strength": 87,
+    "endurance": 88
+   }
   },
   {
    "id": "jumping_jack",
@@ -2277,7 +4251,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 86,
+    "strength": 87,
+    "endurance": 88
+   }
   },
   {
    "id": "box_jump",
@@ -2298,7 +4278,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "squat_jump",
@@ -2319,7 +4305,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "broad_jump",
@@ -2339,7 +4331,13 @@
     "quadriceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "battle_ropes",
@@ -2360,7 +4358,13 @@
     "core"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 86,
+    "strength": 87,
+    "endurance": 88
+   }
   },
   {
    "id": "downward_dog",
@@ -2381,7 +4385,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "childs_pose",
@@ -2401,7 +4411,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "cat_cow",
@@ -2421,7 +4437,13 @@
     "erectors"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "cobra_pose",
@@ -2441,7 +4463,13 @@
     "erectors"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "warrior_two",
@@ -2461,7 +4489,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "triangle_pose",
@@ -2481,7 +4515,13 @@
     "obliques"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "pigeon_pose",
@@ -2502,7 +4542,13 @@
     "hips"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "forward_fold",
@@ -2522,7 +4568,13 @@
     "hamstrings"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "bridge_pose",
@@ -2542,7 +4594,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 97,
+    "hypertrophy": 98,
+    "strength": 99,
+    "endurance": 100
+   }
   },
   {
    "id": "sun_salutation",
@@ -2562,7 +4620,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "ninety_ninety_hip",
@@ -2582,7 +4646,13 @@
     "hips"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "figure_four_stretch",
@@ -2603,7 +4673,13 @@
     "hips"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "couch_stretch",
@@ -2623,7 +4699,13 @@
     "quadriceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "hip_flexor_stretch",
@@ -2643,7 +4725,13 @@
     "hip_flexors"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "thoracic_extension",
@@ -2662,7 +4750,13 @@
     "thoracic_spine"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "wall_slide",
@@ -2682,7 +4776,13 @@
     "rotator_cuff"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "mobility_flow",
@@ -2702,7 +4802,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "rounds_duration"
+   "prescription": "rounds_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "diaphragmatic_breathing",
@@ -2722,7 +4828,13 @@
     "diaphragm"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "joint_circles",
@@ -2741,7 +4853,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "pec_deck",
@@ -2760,7 +4878,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 27,
+    "hypertrophy": 28,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "incline_chest_press_machine",
@@ -2780,7 +4904,13 @@
     "front_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "converging_row_machine",
@@ -2800,7 +4930,13 @@
     "upper_back"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "straight_arm_pulldown",
@@ -2819,7 +4955,13 @@
     "lats"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 27,
+    "hypertrophy": 28,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "pullover_machine",
@@ -2838,7 +4980,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "assisted_pull_up_machine",
@@ -2857,7 +5005,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "preacher_curl_machine",
@@ -2876,7 +5030,13 @@
     "biceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 27,
+    "hypertrophy": 28,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "triceps_pushdown",
@@ -2895,7 +5055,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 27,
+    "hypertrophy": 28,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "dip_machine",
@@ -2914,7 +5080,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "shrug",
@@ -2933,7 +5105,13 @@
     "traps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "upright_row",
@@ -2953,7 +5131,13 @@
     "traps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 103,
+    "hypertrophy": 104,
+    "strength": 105,
+    "endurance": 106
+   }
   },
   {
    "id": "machine_lateral_raise",
@@ -2972,7 +5156,13 @@
     "side_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 59,
+    "hypertrophy": 60,
+    "strength": 61,
+    "endurance": 62
+   }
   },
   {
    "id": "hip_adduction",
@@ -2991,7 +5181,13 @@
     "adductors"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "copenhagen_plank",
@@ -3010,7 +5206,13 @@
     "adductors"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 33,
+    "hypertrophy": 33,
+    "strength": 34,
+    "endurance": 35
+   }
   },
   {
    "id": "cable_kickback",
@@ -3029,7 +5231,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 14,
+    "hypertrophy": 10,
+    "strength": 15,
+    "endurance": 16
+   }
   },
   {
    "id": "cable_pull_through",
@@ -3048,7 +5256,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "belt_squat",
@@ -3068,7 +5282,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "pendulum_squat",
@@ -3087,7 +5307,13 @@
     "quadriceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "calf_press_leg_press",
@@ -3106,7 +5332,13 @@
     "calves"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 71,
+    "hypertrophy": 72,
+    "strength": 73,
+    "endurance": 74
+   }
   },
   {
    "id": "machine_crunch",
@@ -3125,7 +5357,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "cable_crunch",
@@ -3144,7 +5382,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "back_extension_machine",
@@ -3163,7 +5407,13 @@
     "erectors"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 17,
+    "hypertrophy": 18,
+    "strength": 19,
+    "endurance": 20
+   }
   },
   {
    "id": "hip_thrust_smith",
@@ -3182,7 +5432,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "landmine_row",
@@ -3202,7 +5458,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "landmine_squat",
@@ -3222,7 +5484,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "pilates_hundred",
@@ -3241,7 +5509,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 46,
+    "hypertrophy": 46,
+    "strength": 47,
+    "endurance": 48
+   }
   },
   {
    "id": "pilates_roll_up",
@@ -3260,7 +5534,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "pilates_single_leg_circle",
@@ -3280,7 +5560,13 @@
     "hips"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "pilates_single_leg_stretch",
@@ -3299,7 +5585,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 107,
+    "hypertrophy": 108,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "pilates_double_leg_stretch",
@@ -3318,7 +5610,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "pilates_scissors",
@@ -3337,7 +5635,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 109,
+    "hypertrophy": 110,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "pilates_teaser",
@@ -3356,7 +5660,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "pilates_swan",
@@ -3376,7 +5686,13 @@
     "erectors"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "pilates_saw",
@@ -3397,7 +5713,13 @@
     "hamstrings"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "pilates_spine_stretch",
@@ -3418,7 +5740,13 @@
     "hamstrings"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "pilates_side_kick",
@@ -3437,7 +5765,13 @@
     "glute_medius"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 111,
+    "hypertrophy": 112,
+    "strength": 113,
+    "endurance": 114
+   }
   },
   {
    "id": "pilates_clam",
@@ -3456,7 +5790,13 @@
     "glute_medius"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 76,
+    "hypertrophy": 115,
+    "strength": 116,
+    "endurance": 117
+   }
   },
   {
    "id": "pilates_swimming",
@@ -3476,7 +5816,13 @@
     "glutes"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 46,
+    "hypertrophy": 46,
+    "strength": 47,
+    "endurance": 48
+   }
   },
   {
    "id": "reformer_footwork",
@@ -3496,7 +5842,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "reformer_long_stretch",
@@ -3515,7 +5867,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "reformer_elephant",
@@ -3536,7 +5894,13 @@
     "core"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "reformer_knee_stretch",
@@ -3555,7 +5919,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 118,
+    "hypertrophy": 119,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "reformer_short_box",
@@ -3574,7 +5944,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "reformer_mermaid",
@@ -3594,7 +5970,13 @@
     "obliques"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "chair_pose",
@@ -3614,7 +5996,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "tree_pose",
@@ -3633,7 +6021,13 @@
     "glute_medius"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "warrior_one",
@@ -3653,7 +6047,13 @@
     "hip_flexors"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "warrior_three",
@@ -3673,7 +6073,13 @@
     "hamstrings"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "half_moon",
@@ -3693,7 +6099,13 @@
     "obliques"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "extended_side_angle",
@@ -3713,7 +6125,13 @@
     "adductors"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "revolved_triangle",
@@ -3734,7 +6152,13 @@
     "obliques"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "crow_pose",
@@ -3755,7 +6179,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "boat_pose",
@@ -3775,7 +6205,13 @@
     "hip_flexors"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 46,
+    "hypertrophy": 46,
+    "strength": 47,
+    "endurance": 48
+   }
   },
   {
    "id": "camel_pose",
@@ -3796,7 +6232,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "bow_pose",
@@ -3816,7 +6258,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "locust_pose",
@@ -3836,7 +6284,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "seated_forward_fold",
@@ -3856,7 +6310,13 @@
     "hamstrings"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "butterfly_stretch",
@@ -3877,7 +6337,13 @@
     "hips"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "happy_baby",
@@ -3898,7 +6364,13 @@
     "adductors"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "supine_twist",
@@ -3919,7 +6391,13 @@
     "obliques"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "legs_up_wall",
@@ -3939,7 +6417,13 @@
     "hamstrings"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "corpse_pose",
@@ -3958,7 +6442,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "chaturanga",
@@ -3978,7 +6468,13 @@
     "chest"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "upward_dog",
@@ -3998,7 +6494,13 @@
     "hip_flexors"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "low_lunge",
@@ -4018,7 +6520,13 @@
     "hip_flexors"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "lizard_pose",
@@ -4039,7 +6547,13 @@
     "adductors"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "garland_pose",
@@ -4060,7 +6574,13 @@
     "adductors"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "eagle_pose",
@@ -4079,7 +6599,13 @@
     "glute_medius"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "dancer_pose",
@@ -4099,7 +6625,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "hold_breaths_or_duration"
+   "prescription": "hold_breaths_or_duration",
+   "pacing": {
+    "rebuild": 93,
+    "hypertrophy": 94,
+    "strength": 95,
+    "endurance": 96
+   }
   },
   {
    "id": "sled_push",
@@ -4120,7 +6652,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "sled_pull",
@@ -4141,7 +6679,13 @@
     "upper_back"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "burpee_broad_jump",
@@ -4161,7 +6705,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "sandbag_lunge",
@@ -4182,7 +6732,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "wall_ball",
@@ -4205,7 +6761,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "thruster",
@@ -4226,7 +6788,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "power_clean",
@@ -4248,7 +6816,13 @@
     "traps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "power_snatch",
@@ -4270,7 +6844,13 @@
     "traps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "clean_and_jerk",
@@ -4292,7 +6872,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "push_press",
@@ -4312,7 +6898,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "overhead_squat",
@@ -4331,7 +6923,13 @@
     "quadriceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "front_rack_lunge",
@@ -4352,7 +6950,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "double_under",
@@ -4372,7 +6976,13 @@
     "calves"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 86,
+    "strength": 87,
+    "endurance": 88
+   }
   },
   {
    "id": "single_under",
@@ -4393,7 +7003,13 @@
     "calves"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 86,
+    "strength": 87,
+    "endurance": 88
+   }
   },
   {
    "id": "toes_to_bar",
@@ -4413,7 +7029,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "kettlebell_clean",
@@ -4435,7 +7057,13 @@
     "hamstrings"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 22,
+    "strength": 23,
+    "endurance": 24
+   }
   },
   {
    "id": "turkish_get_up",
@@ -4456,7 +7084,13 @@
     "front_delts"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "devils_press",
@@ -4476,7 +7110,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "man_maker",
@@ -4496,7 +7136,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "sandbag_clean",
@@ -4517,7 +7163,13 @@
     "hamstrings"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "tire_flip",
@@ -4537,7 +7189,13 @@
     "quadriceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 33,
+    "hypertrophy": 33,
+    "strength": 34,
+    "endurance": 35
+   }
   },
   {
    "id": "bear_crawl",
@@ -4560,7 +7218,13 @@
     "front_delts"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 86,
+    "strength": 87,
+    "endurance": 88
+   }
   },
   {
    "id": "sled_drag",
@@ -4580,7 +7244,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "overhead_carry",
@@ -4600,7 +7270,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "front_rack_carry",
@@ -4620,7 +7296,13 @@
     "upper_back"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "sandbag_carry",
@@ -4641,7 +7323,13 @@
     "upper_back"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "yoke_walk",
@@ -4661,7 +7349,13 @@
     "traps"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "zercher_carry",
@@ -4682,7 +7376,13 @@
     "upper_back"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "waiter_walk",
@@ -4701,7 +7401,13 @@
     "front_delts"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "bottoms_up_carry",
@@ -4721,7 +7427,13 @@
     "forearms"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "mixed_carry",
@@ -4741,7 +7453,13 @@
     "forearms"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "depth_jump",
@@ -4761,7 +7479,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 123,
+    "strength": 124,
+    "endurance": 125
+   }
   },
   {
    "id": "bounding",
@@ -4781,7 +7505,13 @@
     "hamstrings"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 123,
+    "strength": 124,
+    "endurance": 125
+   }
   },
   {
    "id": "lateral_bound",
@@ -4801,7 +7531,13 @@
     "quadriceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "lateral_hop",
@@ -4821,7 +7557,13 @@
     "glute_medius"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "pogo_hop",
@@ -4840,7 +7582,13 @@
     "calves"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "tuck_jump",
@@ -4861,7 +7609,13 @@
     "hip_flexors"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "split_jump",
@@ -4881,7 +7635,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "single_leg_hop",
@@ -4901,7 +7661,13 @@
     "quadriceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "hurdle_hop",
@@ -4921,7 +7687,13 @@
     "calves"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "medicine_ball_slam",
@@ -4942,7 +7714,13 @@
     "lats"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "medicine_ball_chest_pass",
@@ -4962,7 +7740,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "medicine_ball_rotational_throw",
@@ -4982,7 +7766,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 90,
+    "strength": 91,
+    "endurance": 92
+   }
   },
   {
    "id": "broad_jump_repeat",
@@ -5002,7 +7792,13 @@
     "quadriceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 123,
+    "strength": 124,
+    "endurance": 125
+   }
   },
   {
    "id": "landmine_rotation",
@@ -5022,7 +7818,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 126,
+    "hypertrophy": 127,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "cable_chop",
@@ -5042,7 +7844,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 55,
+    "hypertrophy": 56,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "cable_lift",
@@ -5062,7 +7870,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 55,
+    "hypertrophy": 56,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "renegade_row",
@@ -5082,7 +7896,13 @@
     "obliques"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "suitcase_deadlift",
@@ -5102,7 +7922,13 @@
     "glutes"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "half_kneeling_press",
@@ -5122,7 +7948,13 @@
     "front_delts"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "plank_pull_through",
@@ -5142,7 +7974,13 @@
     "obliques"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 128,
+    "hypertrophy": 129,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "bird_dog_row",
@@ -5162,7 +8000,13 @@
     "lats"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "single_arm_dumbbell_press",
@@ -5181,7 +8025,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "single_arm_floor_press",
@@ -5201,7 +8051,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "single_arm_bench_press",
@@ -5220,7 +8076,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "single_arm_landmine_press",
@@ -5239,7 +8101,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "single_arm_machine_press",
@@ -5258,7 +8126,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "arnold_press",
@@ -5277,7 +8151,13 @@
     "front_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "front_raise",
@@ -5296,7 +8176,13 @@
     "front_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "svend_press",
@@ -5315,7 +8201,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "decline_press",
@@ -5334,7 +8226,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "ab_wheel_rollout",
@@ -5353,7 +8251,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "reverse_crunch",
@@ -5372,7 +8276,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "decline_sit_up",
@@ -5391,7 +8301,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "front_lever_row",
@@ -5411,7 +8327,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "human_flag_progression",
@@ -5431,7 +8353,13 @@
     "lats"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 79,
+    "strength": 80,
+    "endurance": 81
+   }
   },
   {
    "id": "worlds_greatest_stretch",
@@ -5451,7 +8379,13 @@
     "thoracic_spine"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "band_shoulder_dislocate",
@@ -5471,7 +8405,13 @@
     "front_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "lower_body_foam_roll",
@@ -5491,7 +8431,13 @@
     "calves"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 42,
+    "hypertrophy": 39,
+    "strength": 101,
+    "endurance": 102
+   }
   },
   {
    "id": "single_leg_stand",
@@ -5511,7 +8457,13 @@
     "ankle_stabilisers"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "tandem_stance",
@@ -5530,7 +8482,13 @@
     "ankle_stabilisers"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "heel_toe_walk",
@@ -5549,7 +8507,13 @@
     "ankle_stabilisers"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "single_leg_reach",
@@ -5568,7 +8532,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "airplane_balance",
@@ -5588,7 +8558,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "eyes_closed_balance",
@@ -5607,7 +8583,13 @@
     "ankle_stabilisers"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "step_down_control",
@@ -5627,7 +8609,13 @@
     "quadriceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "bent_over_dumbbell_row",
@@ -5647,7 +8635,13 @@
     "mid_traps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_bent_over_row",
@@ -5667,7 +8661,13 @@
     "mid_traps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "band_bent_over_row",
@@ -5687,7 +8687,13 @@
     "mid_traps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 31,
+    "hypertrophy": 32,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "prone_floor_row",
@@ -5707,7 +8713,13 @@
     "rear_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 130,
+    "hypertrophy": 131,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "table_row",
@@ -5727,7 +8739,13 @@
     "mid_traps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "towel_door_row",
@@ -5747,7 +8765,13 @@
     "mid_traps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "band_lat_pullover",
@@ -5766,7 +8790,13 @@
     "lats"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 36,
+    "hypertrophy": 7,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "dumbbell_pullover",
@@ -5785,7 +8815,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 36,
+    "hypertrophy": 7,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "floor_pullover",
@@ -5804,7 +8840,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 36,
+    "hypertrophy": 7,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "towel_door_pulldown",
@@ -5823,7 +8865,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 36,
+    "hypertrophy": 7,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "band_straight_arm_pulldown",
@@ -5842,7 +8890,13 @@
     "lats"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 36,
+    "hypertrophy": 7,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "wall_sit",
@@ -5861,7 +8915,13 @@
     "quadriceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 33,
+    "hypertrophy": 33,
+    "strength": 34,
+    "endurance": 35
+   }
   },
   {
    "id": "cossack_squat",
@@ -5882,7 +8942,13 @@
     "adductors"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "lateral_lunge",
@@ -5902,7 +8968,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "shrimp_squat",
@@ -5922,7 +8994,13 @@
     "quadriceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 8,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "chair_step_up",
@@ -5942,7 +9020,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "single_leg_glute_bridge",
@@ -5961,7 +9045,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "nordic_eccentric",
@@ -5980,7 +9070,13 @@
     "hamstrings"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 1,
+    "strength": 2,
+    "endurance": 3
+   }
   },
   {
    "id": "hamstring_walkout",
@@ -5999,7 +9095,13 @@
     "hamstrings"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "band_good_morning",
@@ -6019,7 +9121,13 @@
     "glutes"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "band_overhead_press",
@@ -6038,7 +9146,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "wall_walk",
@@ -6058,7 +9172,13 @@
     "front_delts"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 132,
+    "hypertrophy": 133,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "backpack_carry",
@@ -6078,7 +9198,13 @@
     "forearms"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "suitcase_hold",
@@ -6098,7 +9224,13 @@
     "forearms"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "tibialis_raise",
@@ -6117,7 +9249,13 @@
     "tibialis"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 134,
+    "hypertrophy": 135,
+    "strength": 136,
+    "endurance": 137
+   }
   },
   {
    "id": "heel_walk",
@@ -6136,7 +9274,13 @@
     "tibialis"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 138,
+    "hypertrophy": 139,
+    "strength": 140,
+    "endurance": 141
+   }
   },
   {
    "id": "short_foot",
@@ -6156,7 +9300,13 @@
     "foot_intrinsics"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 142,
+    "hypertrophy": 143,
+    "strength": 42,
+    "endurance": 144
+   }
   },
   {
    "id": "plate_pinch",
@@ -6175,7 +9325,13 @@
     "forearms"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 33,
+    "hypertrophy": 33,
+    "strength": 34,
+    "endurance": 35
+   }
   },
   {
    "id": "towel_hang",
@@ -6194,7 +9350,13 @@
     "forearms"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 33,
+    "hypertrophy": 33,
+    "strength": 34,
+    "endurance": 35
+   }
   },
   {
    "id": "wrist_roller",
@@ -6213,7 +9375,13 @@
     "forearms"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 138,
+    "hypertrophy": 139,
+    "strength": 140,
+    "endurance": 141
+   }
   },
   {
    "id": "neck_isometric",
@@ -6232,7 +9400,13 @@
     "neck"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 33,
+    "hypertrophy": 33,
+    "strength": 34,
+    "endurance": 35
+   }
   },
   {
    "id": "chin_tuck",
@@ -6251,7 +9425,13 @@
     "deep_neck_flexors"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 142,
+    "hypertrophy": 143,
+    "strength": 42,
+    "endurance": 144
+   }
   },
   {
    "id": "side_plank_knees",
@@ -6270,7 +9450,13 @@
     "obliques"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 46,
+    "hypertrophy": 46,
+    "strength": 47,
+    "endurance": 48
+   }
   },
   {
    "id": "dumbbell_side_bend",
@@ -6289,7 +9475,13 @@
     "obliques"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 117,
+    "hypertrophy": 49,
+    "strength": 145,
+    "endurance": 146
+   }
   },
   {
    "id": "kettlebell_turkish_get_up",
@@ -6310,7 +9502,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 147,
+    "hypertrophy": 148,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "half_turkish_get_up",
@@ -6330,7 +9528,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 147,
+    "hypertrophy": 148,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_windmill",
@@ -6351,7 +9555,13 @@
     "hamstrings"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_around_the_world",
@@ -6370,7 +9580,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 149,
+    "hypertrophy": 150,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "kettlebell_halo",
@@ -6390,7 +9606,13 @@
     "rotator_cuff"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "kettlebell_figure_8",
@@ -6410,7 +9632,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "kettlebell_figure_8_to_hold",
@@ -6430,7 +9658,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "dual_kettlebell_clean",
@@ -6452,7 +9686,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "kettlebell_clean_and_jerk",
@@ -6474,7 +9714,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "kettlebell_clean_and_push_press",
@@ -6495,7 +9741,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "kettlebell_snatch",
@@ -6517,7 +9769,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "kettlebell_snatch_to_overhead_carry",
@@ -6538,7 +9796,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "kettlebell_swing_to_squat",
@@ -6559,7 +9823,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "kettlebell_squat_to_press",
@@ -6580,7 +9850,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_front_rack_squat",
@@ -6601,7 +9877,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_lateral_squat",
@@ -6621,7 +9903,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_curtsy_lunge",
@@ -6641,7 +9929,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_lunge_with_rotation",
@@ -6661,7 +9955,13 @@
     "glutes"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_reverse_lunge_to_press",
@@ -6682,7 +9982,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_step_up",
@@ -6703,7 +10009,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_walking_lunge",
@@ -6723,7 +10035,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "kettlebell_suitcase_deadlift",
@@ -6743,7 +10061,13 @@
     "glutes"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_romanian_deadlift",
@@ -6763,7 +10087,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "single_leg_kettlebell_deadlift",
@@ -6783,7 +10113,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_sumo_deadlift",
@@ -6803,7 +10139,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_good_morning",
@@ -6823,7 +10165,13 @@
     "glutes"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_row",
@@ -6843,7 +10191,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_renegade_row",
@@ -6864,7 +10218,13 @@
     "chest"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_gorilla_row",
@@ -6884,7 +10244,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_suitcase_row",
@@ -6904,7 +10270,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_chest_supported_row",
@@ -6924,7 +10296,13 @@
     "upper_back"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_floor_press",
@@ -6944,7 +10322,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_alternating_floor_press",
@@ -6964,7 +10348,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 151,
+    "hypertrophy": 152,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_bench_press",
@@ -6984,7 +10374,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_incline_bench_press",
@@ -7004,7 +10400,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_see_saw_press",
@@ -7025,7 +10427,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 153,
+    "hypertrophy": 154,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_bottoms_up_press",
@@ -7045,7 +10453,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_bottoms_up_clean",
@@ -7065,7 +10479,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "kettlebell_bottoms_up_carry",
@@ -7085,7 +10505,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "kettlebell_overhead_carry",
@@ -7105,7 +10531,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "double_overhead_kettlebell_carry",
@@ -7125,7 +10557,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "kettlebell_rack_carry",
@@ -7145,7 +10583,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "kettlebell_farmers_walk",
@@ -7167,7 +10611,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "kettlebell_cross_body_carry",
@@ -7187,7 +10637,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "kettlebell_crush_grip_push_up",
@@ -7207,7 +10663,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_push_up_to_row",
@@ -7228,7 +10690,13 @@
     "chest"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_pullover",
@@ -7247,7 +10715,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 36,
+    "hypertrophy": 7,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "kettlebell_russian_twist",
@@ -7267,7 +10741,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 155,
+    "hypertrophy": 156,
+    "strength": 145,
+    "endurance": 146
+   }
   },
   {
    "id": "kettlebell_side_bend",
@@ -7287,7 +10767,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 117,
+    "hypertrophy": 49,
+    "strength": 145,
+    "endurance": 146
+   }
   },
   {
    "id": "kettlebell_dead_bug",
@@ -7306,7 +10792,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 117,
+    "hypertrophy": 49,
+    "strength": 145,
+    "endurance": 146
+   }
   },
   {
    "id": "kettlebell_hollow_body_hold",
@@ -7325,7 +10817,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 46,
+    "hypertrophy": 46,
+    "strength": 47,
+    "endurance": 48
+   }
   },
   {
    "id": "kettlebell_sit_up",
@@ -7344,7 +10842,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 117,
+    "hypertrophy": 49,
+    "strength": 145,
+    "endurance": 146
+   }
   },
   {
    "id": "kettlebell_v_up",
@@ -7363,7 +10867,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 117,
+    "hypertrophy": 49,
+    "strength": 145,
+    "endurance": 146
+   }
   },
   {
    "id": "kettlebell_woodchopper",
@@ -7383,7 +10893,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "kettlebell_slasher_to_halo",
@@ -7402,7 +10918,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 157,
+    "hypertrophy": 158,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "kettlebell_armbar",
@@ -7422,7 +10944,13 @@
     "rotator_cuff"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "kettlebell_surrender",
@@ -7441,7 +10969,13 @@
     "full_body"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 159,
+    "hypertrophy": 160,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "kettlebell_deck_squat",
@@ -7461,7 +10995,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "kettlebell_man_maker",
@@ -7481,7 +11021,13 @@
     "full_body"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 132,
+    "hypertrophy": 133,
+    "strength": 9,
+    "endurance": 3
+   }
   },
   {
    "id": "split_squat_jump",
@@ -7501,7 +11047,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 123,
+    "strength": 124,
+    "endurance": 125
+   }
   },
   {
    "id": "jumping_lunge",
@@ -7521,7 +11073,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 123,
+    "strength": 124,
+    "endurance": 125
+   }
   },
   {
    "id": "box_step_up_bodyweight",
@@ -7541,7 +11099,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "curtsy_lunge_bodyweight",
@@ -7561,7 +11125,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "single_leg_box_squat",
@@ -7582,7 +11152,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "assisted_pistol_squat",
@@ -7603,7 +11179,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "jumping_pistol_squat",
@@ -7624,7 +11206,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 123,
+    "strength": 124,
+    "endurance": 125
+   }
   },
   {
    "id": "sissy_squat_unloaded",
@@ -7644,7 +11232,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "glute_ham_walkout",
@@ -7664,7 +11258,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "hip_thrust_bodyweight",
@@ -7684,7 +11284,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "single_leg_hip_thrust_bodyweight",
@@ -7704,7 +11310,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "reverse_lunge_to_knee_drive",
@@ -7724,7 +11336,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "step_back_lunge_with_twist",
@@ -7744,7 +11362,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "lateral_step_up",
@@ -7764,7 +11388,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "calf_raise_on_step",
@@ -7783,7 +11413,13 @@
     "calves"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "donkey_calf_raise",
@@ -7802,7 +11438,13 @@
     "calves"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "wall_calf_raise",
@@ -7821,7 +11463,13 @@
     "calves"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 63,
+    "hypertrophy": 64,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "decline_push_up_high_feet",
@@ -7842,7 +11490,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "clap_push_up",
@@ -7863,7 +11517,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 123,
+    "strength": 124,
+    "endurance": 125
+   }
   },
   {
    "id": "wide_grip_push_up",
@@ -7884,7 +11544,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "close_grip_push_up",
@@ -7905,7 +11571,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "clock_push_up",
@@ -7926,7 +11598,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "planche_lean",
@@ -7947,7 +11625,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "planche_push_up",
@@ -7968,7 +11652,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "hindu_push_up",
@@ -7988,7 +11678,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "divebomber_push_up",
@@ -8008,7 +11704,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "spiderman_push_up",
@@ -8029,7 +11731,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "ring_push_up",
@@ -8051,7 +11759,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "ring_archer_push_up",
@@ -8073,7 +11787,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "ring_fly",
@@ -8095,7 +11815,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 36,
+    "hypertrophy": 7,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "bench_dip_feet_on_floor",
@@ -8115,7 +11841,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "bench_dip_feet_elevated",
@@ -8135,7 +11867,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "ring_dip_forward_lean",
@@ -8157,7 +11895,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "assisted_ring_dip",
@@ -8179,7 +11923,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "isometric_dip_hold",
@@ -8201,7 +11951,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 33,
+    "hypertrophy": 33,
+    "strength": 34,
+    "endurance": 35
+   }
   },
   {
    "id": "mixed_grip_pull_up",
@@ -8223,7 +11979,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "archer_pull_up",
@@ -8245,7 +12007,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "typewriter_pull_up",
@@ -8267,7 +12035,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 161,
+    "hypertrophy": 162,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "commando_pull_up",
@@ -8289,7 +12063,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "behind_the_neck_pull_up",
@@ -8309,7 +12089,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "one_arm_pull_up_assisted",
@@ -8330,7 +12116,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "false_grip_pull_up",
@@ -8352,7 +12144,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "chest_to_bar_pull_up_strict",
@@ -8374,7 +12172,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "inverted_row_underhand",
@@ -8395,7 +12199,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "inverted_row_wide_grip",
@@ -8416,7 +12226,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "ring_row_supinated",
@@ -8438,7 +12254,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "rope_climb_feet_clamp",
@@ -8459,7 +12281,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 163,
+    "hypertrophy": 164,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "rope_climb_legless",
@@ -8480,7 +12308,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 165,
+    "hypertrophy": 166,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "towel_pull_up",
@@ -8501,7 +12335,13 @@
     "biceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "skin_the_cat",
@@ -8522,7 +12362,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "german_hang",
@@ -8542,7 +12388,13 @@
     "hips"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "front_lever_tuck_hold",
@@ -8563,7 +12415,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "front_lever_advanced_tuck",
@@ -8584,7 +12442,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "back_lever_tuck_hold",
@@ -8605,7 +12469,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "back_lever_full_hold",
@@ -8626,7 +12496,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "hollow_rock",
@@ -8648,7 +12524,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 167,
+    "hypertrophy": 168,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "v_sit_hold",
@@ -8668,7 +12550,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 169,
+    "hypertrophy": 39,
+    "strength": 170,
+    "endurance": 171
+   }
   },
   {
    "id": "straddle_l_sit",
@@ -8688,7 +12576,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 169,
+    "hypertrophy": 39,
+    "strength": 170,
+    "endurance": 171
+   }
   },
   {
    "id": "open_tuck_l_sit",
@@ -8708,7 +12602,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 169,
+    "hypertrophy": 39,
+    "strength": 170,
+    "endurance": 171
+   }
   },
   {
    "id": "manna_progression_hold",
@@ -8728,7 +12628,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_quality"
+   "prescription": "sets_duration_quality",
+   "pacing": {
+    "rebuild": 169,
+    "hypertrophy": 39,
+    "strength": 170,
+    "endurance": 171
+   }
   },
   {
    "id": "dragon_flag_eccentrics",
@@ -8748,7 +12654,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "dragon_flag_full",
@@ -8768,7 +12680,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "hip_raise_on_bench",
@@ -8787,7 +12705,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "jackknife_sit_up",
@@ -8806,7 +12730,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 117,
+    "hypertrophy": 49,
+    "strength": 145,
+    "endurance": 146
+   }
   },
   {
    "id": "bicycle_crunch",
@@ -8825,7 +12755,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "cross_body_mountain_climber",
@@ -8845,7 +12781,13 @@
     "core"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 172,
+    "hypertrophy": 173,
+    "strength": 83,
+    "endurance": 174
+   }
   },
   {
    "id": "plank_with_shoulder_tap",
@@ -8865,7 +12807,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 175,
+    "hypertrophy": 176,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "single_arm_single_leg_plank",
@@ -8884,7 +12832,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 53,
+    "hypertrophy": 54,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "side_plank_with_leg_lift",
@@ -8904,7 +12858,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "copenhagen_side_plank_long_lever",
@@ -8924,7 +12884,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 49,
+    "hypertrophy": 50,
+    "strength": 51,
+    "endurance": 52
+   }
   },
   {
    "id": "crab_walk",
@@ -8943,7 +12909,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "inchworm_walkout",
@@ -8962,7 +12934,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "walkout_to_push_up",
@@ -8981,7 +12959,13 @@
     "full_body"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 82,
+    "hypertrophy": 83,
+    "strength": 84,
+    "endurance": 85
+   }
   },
   {
    "id": "hollow_body_arch_rock",
@@ -9003,7 +12987,13 @@
     "core"
    ],
    "core_credit": "none",
-   "prescription": "rounds_work_rest"
+   "prescription": "rounds_work_rest",
+   "pacing": {
+    "rebuild": 172,
+    "hypertrophy": 173,
+    "strength": 83,
+    "endurance": 174
+   }
   },
   {
    "id": "barbell_rack_pull",
@@ -9024,7 +13014,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "deficit_romanian_deadlift",
@@ -9044,7 +13040,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "snatch_grip_romanian_deadlift",
@@ -9065,7 +13067,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "barbell_hip_thrust_single_leg",
@@ -9085,7 +13093,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "barbell_glute_bridge",
@@ -9105,7 +13119,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "barbell_step_up",
@@ -9125,7 +13145,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "barbell_walking_lunge_front_rack",
@@ -9146,7 +13172,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "barbell_split_jerk",
@@ -9168,7 +13200,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "barbell_push_jerk",
@@ -9190,7 +13228,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "barbell_power_jerk",
@@ -9212,7 +13256,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 120,
+    "strength": 121,
+    "endurance": 122
+   }
   },
   {
    "id": "barbell_floor_row",
@@ -9232,7 +13282,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "landmine_reverse_lunge",
@@ -9252,7 +13308,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "landmine_lateral_lunge",
@@ -9272,7 +13334,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "landmine_single_arm_row",
@@ -9292,7 +13360,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "landmine_meadows_row",
@@ -9312,7 +13386,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "landmine_single_arm_press_half_kneeling",
@@ -9332,7 +13412,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "dumbbell_sumo_squat",
@@ -9352,7 +13438,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "dumbbell_step_up_with_knee_drive",
@@ -9372,7 +13464,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "dumbbell_curtsy_lunge",
@@ -9392,7 +13490,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "dumbbell_rdl_to_row",
@@ -9412,7 +13516,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "dumbbell_renegade_row_with_push_up",
@@ -9433,7 +13543,13 @@
     "chest"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "dumbbell_pullover_to_press",
@@ -9452,7 +13568,13 @@
     "lats"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 36,
+    "hypertrophy": 7,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "alternating_dumbbell_bench_press",
@@ -9472,7 +13594,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "dumbbell_cross_body_hammer_curl",
@@ -9491,7 +13619,13 @@
     "biceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "dumbbell_zottman_curl",
@@ -9510,7 +13644,13 @@
     "biceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "dumbbell_concentration_curl",
@@ -9529,7 +13669,13 @@
     "biceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "dumbbell_reverse_fly_incline",
@@ -9548,7 +13694,13 @@
     "rear_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "dumbbell_y_raise",
@@ -9567,7 +13719,13 @@
     "lower_traps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "dumbbell_cuban_press",
@@ -9587,7 +13745,13 @@
     "rear_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 134,
+    "hypertrophy": 135,
+    "strength": 177,
+    "endurance": 178
+   }
   },
   {
    "id": "dumbbell_tate_press",
@@ -9606,7 +13770,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "dumbbell_floor_fly",
@@ -9625,7 +13795,13 @@
     "chest"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "dumbbell_squeeze_press",
@@ -9645,7 +13821,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "farmers_walk_with_trap_bar",
@@ -9666,7 +13848,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "suitcase_carry_single_dumbbell",
@@ -9687,7 +13875,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "front_rack_carry_barbell",
@@ -9708,7 +13902,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "sandbag_bear_hug_carry",
@@ -9729,7 +13929,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "sandbag_shouldering",
@@ -9751,7 +13957,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 179,
+    "hypertrophy": 180,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "sandbag_over_the_shoulder_throw",
@@ -9772,7 +13984,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_quality"
+   "prescription": "sets_reps_quality",
+   "pacing": {
+    "rebuild": 89,
+    "hypertrophy": 123,
+    "strength": 124,
+    "endurance": 125
+   }
   },
   {
    "id": "atlas_stone_to_platform",
@@ -9794,7 +14012,13 @@
     "upper_back"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 181,
+    "hypertrophy": 182,
+    "strength": 2,
+    "endurance": 3
+   }
   },
   {
    "id": "smith_machine_back_squat",
@@ -9814,7 +14038,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "smith_machine_bench_press",
@@ -9834,7 +14064,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "smith_machine_incline_bench_press",
@@ -9854,7 +14090,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "smith_machine_shoulder_press",
@@ -9874,7 +14116,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "hack_squat_reverse",
@@ -9894,7 +14142,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "pendulum_squat_machine",
@@ -9914,7 +14168,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "vertical_leg_press_machine",
@@ -9934,7 +14194,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "reverse_hyper_machine",
@@ -9954,7 +14220,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 10,
+    "hypertrophy": 11,
+    "strength": 12,
+    "endurance": 13
+   }
   },
   {
    "id": "cable_cross_over_high_to_low",
@@ -9974,7 +14246,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 31,
+    "hypertrophy": 32,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "cable_cross_over_low_to_high",
@@ -9994,7 +14272,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 31,
+    "hypertrophy": 32,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "single_arm_cable_chest_press",
@@ -10014,7 +14298,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 31,
+    "hypertrophy": 32,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "standing_cable_fly",
@@ -10034,7 +14324,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 183,
+    "hypertrophy": 31,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "single_arm_cable_lateral_raise",
@@ -10053,7 +14349,13 @@
     "side_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 103,
+    "hypertrophy": 104,
+    "strength": 105,
+    "endurance": 106
+   }
   },
   {
    "id": "cable_rear_delt_fly_standing",
@@ -10072,7 +14374,13 @@
     "rear_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 27,
+    "hypertrophy": 28,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "cable_rope_overhead_triceps_extension",
@@ -10091,7 +14399,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "cable_overhead_curl",
@@ -10110,7 +14424,13 @@
     "biceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "cable_rope_hammer_curl",
@@ -10129,7 +14449,13 @@
     "biceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 27,
+    "hypertrophy": 28,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "cable_hip_flexion",
@@ -10148,7 +14474,13 @@
     "hip_flexors"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "cable_kickback_glutes",
@@ -10167,7 +14499,13 @@
     "glutes"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 14,
+    "hypertrophy": 10,
+    "strength": 15,
+    "endurance": 16
+   }
   },
   {
    "id": "cable_deadlift",
@@ -10187,7 +14525,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 0,
+    "hypertrophy": 4,
+    "strength": 5,
+    "endurance": 6
+   }
   },
   {
    "id": "cable_squat_row",
@@ -10206,7 +14550,13 @@
     "full_body"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "lat_pulldown_single_arm",
@@ -10226,7 +14576,13 @@
     "biceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "machine_chest_fly",
@@ -10246,7 +14602,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 36,
+    "hypertrophy": 7,
+    "strength": 37,
+    "endurance": 38
+   }
   },
   {
    "id": "machine_reverse_fly",
@@ -10265,7 +14627,13 @@
     "rear_delts"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 57,
+    "hypertrophy": 58,
+    "strength": 29,
+    "endurance": 30
+   }
   },
   {
    "id": "hammer_strength_row_machine",
@@ -10285,7 +14653,13 @@
     "upper_back"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "hammer_strength_incline_press",
@@ -10305,7 +14679,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "seated_machine_shoulder_press_neutral",
@@ -10325,7 +14705,13 @@
     "triceps"
    ],
    "core_credit": "none",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "standing_hip_cars",
@@ -10344,7 +14730,13 @@
     "hips"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "shoulder_cars",
@@ -10364,7 +14756,13 @@
     "rotator_cuff"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "ankle_cars",
@@ -10383,7 +14781,13 @@
     "ankle_stabilisers"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "90_90_shin_box_switch",
@@ -10402,7 +14806,13 @@
     "hips"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "frog_stretch",
@@ -10421,7 +14831,13 @@
     "hips"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "pigeon_stretch",
@@ -10440,7 +14856,13 @@
     "hips"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "thread_the_needle_stretch",
@@ -10460,7 +14882,13 @@
     "rotator_cuff"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "brettzel_stretch",
@@ -10480,7 +14908,13 @@
     "rotator_cuff"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "jefferson_curl",
@@ -10500,7 +14934,13 @@
     "hamstrings"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "single_leg_balance_reach",
@@ -10520,7 +14960,13 @@
     "glute_medius"
    ],
    "core_credit": "none",
-   "prescription": "sets_duration_or_reps"
+   "prescription": "sets_duration_or_reps",
+   "pacing": {
+    "rebuild": 39,
+    "hypertrophy": 40,
+    "strength": 41,
+    "endurance": 42
+   }
   },
   {
    "id": "steel_mace_360",
@@ -10542,7 +14988,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 22,
+    "strength": 23,
+    "endurance": 24
+   }
   },
   {
    "id": "steel_mace_10_to_2",
@@ -10564,7 +15016,13 @@
     "core"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 22,
+    "strength": 23,
+    "endurance": 24
+   }
   },
   {
    "id": "steel_mace_uppercut",
@@ -10585,7 +15043,13 @@
     "front_delts"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 22,
+    "strength": 23,
+    "endurance": 24
+   }
   },
   {
    "id": "steel_mace_offset_press",
@@ -10606,7 +15070,13 @@
     "triceps"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "steel_mace_offset_squat",
@@ -10627,7 +15097,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "steel_mace_rotational_lunge",
@@ -10649,7 +15125,13 @@
     "obliques"
    ],
    "core_credit": "direct",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "steel_mace_single_arm_swing",
@@ -10670,7 +15152,13 @@
     "hamstrings"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 21,
+    "hypertrophy": 22,
+    "strength": 23,
+    "endurance": 24
+   }
   },
   {
    "id": "steel_mace_overhead_carry",
@@ -10691,7 +15179,13 @@
     "front_delts"
    ],
    "core_credit": "direct",
-   "prescription": "sets_duration_load"
+   "prescription": "sets_duration_load",
+   "pacing": {
+    "rebuild": 43,
+    "hypertrophy": 43,
+    "strength": 44,
+    "endurance": 45
+   }
   },
   {
    "id": "flying_lunge",
@@ -10712,7 +15206,13 @@
     "glutes"
    ],
    "core_credit": "indirect",
-   "prescription": "sets_reps_load"
+   "prescription": "sets_reps_load",
+   "pacing": {
+    "rebuild": 7,
+    "hypertrophy": 25,
+    "strength": 26,
+    "endurance": 6
+   }
   },
   {
    "id": "cycle_stationary",
@@ -10729,7 +15229,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "cycle_outdoor",
@@ -10746,7 +15247,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "treadmill",
@@ -10763,7 +15265,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "run_outdoor",
@@ -10780,7 +15283,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "walk",
@@ -10797,7 +15301,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "incline_walk",
@@ -10814,7 +15319,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "row_erg",
@@ -10831,7 +15337,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "ski_erg",
@@ -10848,7 +15355,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "air_bike",
@@ -10865,7 +15373,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "elliptical",
@@ -10882,7 +15391,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "stair_climber",
@@ -10899,7 +15409,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "swim",
@@ -10916,7 +15427,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "jump_rope",
@@ -10933,7 +15445,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "sled_push_drag",
@@ -10950,7 +15463,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   },
   {
    "id": "shadow_box",
@@ -10967,7 +15481,8 @@
    ],
    "primary_muscles": [],
    "core_credit": "none",
-   "prescription": "duration_distance"
+   "prescription": "duration_distance",
+   "pacing": {}
   }
  ],
  "aliases": {

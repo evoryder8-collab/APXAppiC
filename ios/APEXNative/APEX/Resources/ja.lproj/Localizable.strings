@@ -2194,7 +2194,6 @@
 "Gentle cut" = "ゆるやか減量";
 "Gentle reminders" = "控えめなリマインダー";
 "Give %@ two focused exposures this week, separated by enough recovery." = "今週は %@ を2回、十分な回復を挟んで集中的に鍛えましょう。";
-"Give aerobic capacity a clear place in the week" = "週の中に有酸素能力のための時間をしっかり確保する";
 "Give the plan an honest starting point" = "正直な現状からプランを始める";
 "Glass" = "コップ";
 "Greek yoghurt, plain" = "ギリシャヨーグルト（無糖）";
@@ -2419,7 +2418,6 @@
 "PROTEIN SOURCES" = "タンパク源";
 "Pacing remained controlled and matched the selected mission well." = "ペース配分はコントロールされ、選んだミッションによく合っていました。";
 "Pain-free range. Stop with at least 3 reps in reserve." = "痛みのない範囲で。少なくとも3レップの余力を残して止めます。";
-"Pair resistance work with sustainable activity" = "筋トレと、続けやすい日常の活動を組み合わせる";
 "Partial workout" = "部分的なワークアウト";
 "Partially completed" = "部分的に完了";
 "Partner-sync order: shared strength first, profile-specific finishers last" = "パートナー同期の順番: 共通の筋トレを先に、プロフィールごとの仕上げ種目を最後に";
@@ -2778,7 +2776,6 @@
 "Your existing web progress photos will appear here as soon as their private signed previews are loaded." = "Webの既存の進捗写真は、非公開の署名付きプレビューが読み込まれ次第ここに表示されます。";
 "Your follow-on strength and muscle phase, using the same equipment, recovery limits and weekly rhythm." = "同じ器具、回復の制限、週のリズムで続ける、次の筋力・筋肥大フェーズです。";
 "Your generated plan is active. Rebuild it any time, or restore your original programme from Settings." = "自動作成されたプランが有効です。いつでも作り直せるほか、設定から元のプログラムに戻せます。";
-"Your goal and answers set the training load, recovery spacing and energy choices. Built  ." = "目標と回答から、トレーニング負荷、回復の間隔、エネルギー設定を決めています。作成日  .";
 "Your gym floor is assumed. Select personal tools you reliably have so the plan can prefer them." = "ジムの設備は使える前提です。確実に使える自分の道具を選ぶと、プランで優先的に使います。";
 "Your normal meal pattern is sufficient unless hunger or timing says otherwise." = "空腹感やタイミングに問題がなければ、普段の食事パターンで十分です。";
 "Your personal training plan" = "パーソナルトレーニングプラン";
@@ -6271,3 +6268,17 @@
 "This meal preset changed on another device. Refresh before editing it again." = "別のデバイスでこの食事テンプレートが変更されました。再編集の前にデータを更新してください。";
 "Discard together" = "まとめて破棄";
 "A newer edit has synced. Discard this older change." = "新しい変更が同期されました。この古い変更を破棄してください。";
+"1s in the stretch" = "伸ばしたところで1秒キープ";
+"2s in the stretch" = "伸ばしたところで2秒キープ";
+"1s at the hardest point" = "一番きついところで1秒キープ";
+"1s squeeze at the top" = "トップで1秒収縮";
+"1s with opposite arm and leg extended" = "対角の腕と脚を伸ばして1秒キープ";
+"Drive up as fast as you can" = "できるだけ速く押し上げる";
+"Stopped on quality, not on the count" = "回数ではなく、動きの質が落ちたら終了";
+"Paced by the breath, not by a count" = "数ではなく、呼吸に合わせて動く";
+"Tall and square, ribs down. The set ends when the posture goes, not when the grip does." = "背すじを伸ばして正面を向き、肋骨を下げる。握力ではなく姿勢が崩れたらセット終了。";
+"Hold the shape rather than the clock. Stop the moment the position starts to sag." = "時間よりも形を保つ。姿勢が崩れ始めたらすぐに終了。";
+"Hold the loaded position, breathing steadily. Length under tension is what is being trained." = "負荷のかかった姿勢を保ち、落ち着いて呼吸する。伸ばした状態での緊張を鍛えます。";
+"Strength sessions, plus energy choices for losing fat" = "筋トレと、脂肪を落とすためのエネルギー設定";
+"Strength sessions with short rests to go with your cardio" = "休憩の短い筋トレ。普段の有酸素運動と組み合わせて";
+"Your goal and answers set the exercises, rest times and energy choices. Built  ." = "目標と回答から、種目、休憩時間、エネルギー設定を決めています。作成  .";

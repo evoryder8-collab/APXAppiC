@@ -160,9 +160,9 @@ const FREQUENCY_COPY = {
 const GOAL_PRESENTATION: Record<TrainingGoal, { symbol: string; detail: Record<Language, string> }> = {
   rebuild: { symbol: '↻', detail: { en: 'Build a balanced, repeatable training rhythm', ro: 'Construiește un ritm echilibrat și repetabil', th: 'สร้างจังหวะการฝึกที่สมดุลและทำซ้ำได้' } },
   muscle: { symbol: 'M', detail: { en: 'Prioritize progressive resistance work', ro: 'Prioritizează rezistența progresivă', th: 'เน้นแรงต้านที่พัฒนาอย่างต่อเนื่อง' } },
-  fat_loss: { symbol: '◇', detail: { en: 'Pair resistance work with sustainable activity', ro: 'Combină rezistența cu activitate sustenabilă', th: 'ผสานแรงต้านกับกิจกรรมที่ทำต่อเนื่องได้' } },
+  fat_loss: { symbol: '◇', detail: { en: 'Strength sessions, plus energy choices for losing fat', ro: 'Sesiuni de forță și opțiuni de energie pentru pierderea grăsimii', th: 'ฝึกแรงต้าน พร้อมตัวเลือกพลังงานสำหรับลดไขมัน' } },
   strength: { symbol: '↑', detail: { en: 'Keep load progression prominent and measurable', ro: 'Păstrează progresia greutății clară și măsurabilă', th: 'ทำให้การเพิ่มน้ำหนักชัดเจนและวัดผลได้' } },
-  endurance: { symbol: '∞', detail: { en: 'Give aerobic capacity a clear place in the week', ro: 'Oferă capacității aerobe un loc clar în săptămână', th: 'จัดพื้นที่ชัดเจนให้ความทนทานในแต่ละสัปดาห์' } },
+  endurance: { symbol: '∞', detail: { en: 'Strength sessions with short rests to go with your cardio', ro: 'Sesiuni de forță cu pauze scurte, pe lângă antrenamentul tău cardio', th: 'ฝึกแรงต้านแบบพักสั้น ทำควบคู่กับคาร์ดิโอของคุณ' } },
 }
 
 const INACTIVITY: Array<{ value: TrainingInactivity; en: string; ro: string; th: string }> = [

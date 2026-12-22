@@ -64,7 +64,7 @@ const COPY = {
   en: {
     goals: { rebuild: 'general fitness', muscle: 'muscle-building', fat_loss: 'fat-loss', strength: 'strength', endurance: 'endurance' },
     venues: { home: 'at home', gym: 'in the gym', outdoors: 'outdoors' },
-    ready: 'WHY THIS PLAN FITS', overviewBody: (_sessions: number, venue: string) => `Your goal and answers set the training load, recovery spacing and energy choices. Built ${venue}.`,
+    ready: 'WHY THIS PLAN FITS', overviewBody: (_sessions: number, venue: string) => `Your goal and answers set the exercises, rest times and energy choices. Built ${venue}.`,
     overviewBullets: ['The calendar has real start and finish dates.', 'Every session matches the equipment you selected.', 'Log the work you complete; APEX adapts from it.'],
     safetyEyebrow: 'TRAIN SMART', safetyTitle: 'Know when to stop', safetyBody: 'Training effort is normal. Stop for sharp pain, chest pressure, fainting, or sudden breathlessness.',
     safetyBullets: ['Stop any movement that causes sharp or worsening pain.', 'For chest pressure, fainting, or sudden breathlessness, call emergency services.', 'For milder symptoms that persist or return, pause training and seek clinical advice.'],
@@ -79,7 +79,7 @@ const COPY = {
   ro: {
     goals: { rebuild: 'fitness general', muscle: 'masă musculară', fat_loss: 'pierdere de grăsime', strength: 'forță', endurance: 'rezistență' },
     venues: { home: 'acasă', gym: 'la sală', outdoors: 'în aer liber' },
-    ready: 'DE CE ȚI SE POTRIVEȘTE', overviewBody: (_sessions: number, venue: string) => `Obiectivul și răspunsurile tale stabilesc efortul, recuperarea și energia. Creat ${venue}.`,
+    ready: 'DE CE ȚI SE POTRIVEȘTE', overviewBody: (_sessions: number, venue: string) => `Obiectivul și răspunsurile tale stabilesc exercițiile, pauzele și energia. Creat ${venue}.`,
     overviewBullets: ['Calendarul are date reale de început și final.', 'Fiecare sesiune folosește echipamentul selectat.', 'Înregistrează ce faci; APEX se adaptează din date reale.'],
     safetyEyebrow: 'ANTRENEAZĂ-TE INTELIGENT', safetyTitle: 'Știi când să te oprești', safetyBody: 'Efortul este normal. Durerea ascuțită, presiunea toracică, leșinul sau lipsa bruscă de aer nu sunt.',
     safetyBullets: ['Oprește orice mișcare ce provoacă durere ascuțită sau crescândă.', 'Pentru presiune toracică, leșin sau lipsă bruscă de aer, sună la urgențe (144 în Elveția).', 'Dacă simptomele ușoare persistă sau revin, oprește antrenamentul și cere sfat medical.'],
@@ -94,7 +94,7 @@ const COPY = {
   th: {
     goals: { rebuild: 'สมรรถภาพทั่วไป', muscle: 'สร้างกล้ามเนื้อ', fat_loss: 'ลดไขมัน', strength: 'เพิ่มความแข็งแรง', endurance: 'ความทนทาน' },
     venues: { home: 'ที่บ้าน', gym: 'ในยิม', outdoors: 'กลางแจ้ง' },
-    ready: 'ทำไมแผนนี้เหมาะกับคุณ', overviewBody: (_sessions: number, venue: string) => `เป้าหมายและคำตอบของคุณกำหนดภาระ การฟื้นตัว และพลังงาน สร้างสำหรับ${venue}`,
+    ready: 'ทำไมแผนนี้เหมาะกับคุณ', overviewBody: (_sessions: number, venue: string) => `เป้าหมายและคำตอบของคุณกำหนดท่าฝึก เวลาพัก และพลังงาน สร้างสำหรับ${venue}`,
     overviewBullets: ['ปฏิทินมีวันเริ่มและวันสิ้นสุดจริง', 'ทุกเซสชันใช้อุปกรณ์ที่คุณเลือก', 'บันทึกสิ่งที่ทำจริง แล้ว APEX จะปรับตามข้อมูลนั้น'],
     safetyEyebrow: 'ฝึกอย่างฉลาด', safetyTitle: 'รู้ว่าเมื่อไรควรหยุด', safetyBody: 'ความเหนื่อยเป็นเรื่องปกติ แต่ความเจ็บแปลบ แน่นหน้าอก หน้ามืด หรือหายใจลำบากฉับพลันไม่ใช่',
     safetyBullets: ['หยุดท่าที่ทำให้เจ็บแปลบหรือเจ็บมากขึ้น', 'หากแน่นหน้าอก หมดสติ หรือหายใจลำบากฉับพลัน ให้โทรฉุกเฉิน (144 ในสวิตเซอร์แลนด์)', 'หากอาการเล็กน้อยไม่หายหรือกลับมา ให้พักการฝึกและปรึกษาแพทย์'],

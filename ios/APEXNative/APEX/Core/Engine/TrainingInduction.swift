@@ -1341,6 +1341,16 @@ enum TrainingInduction {
 
     // MARK: - Generation
 
+    /// The website's GOAL_INTENT. Anyone training under caution is paced like a rebuild block whatever the goal.
+    private static func trainingIntent(goal: String, caution: String) -> String {
+        guard caution == "standard" else { return "rebuild" }
+        switch goal {
+        case "muscle": return "hypertrophy"
+        case "strength", "endurance": return goal
+        default: return "rebuild"
+        }
+    }
+
     struct GeneratedPlan: Sendable {
         let programs: [Program]
         let programDays: [ProgramDay]
@@ -1354,14 +1364,14 @@ enum TrainingInduction {
         guard (15...180).contains(minutes) else { return original }
         var result = original
         func key(_ exercise: Exercise) -> UUID { exercise.workGroupID ?? exercise.id }
-        func estimate() -> Int {
-            PlayerTimeline.estimatedMinutes(PlannedDay(
+        func estimate() -> Double {
+            PlayerTimeline.estimatedSeconds(PlannedDay(
                 programDay: day,
                 exercises: result.map { PlannedExercise(exercise: $0, plannedSets: $0.sets, swapped: false) },
                 warmup: day.warmupNote, warmupDuration: 180
             ))
         }
-        while !result.isEmpty && estimate() > minutes {
+        while !result.isEmpty && estimate() > Double(minutes * 60) {
             if let optional = result.reversed().first(where: { candidate in
                 candidate.optional && result.filter { key($0) == key(candidate) }.allSatisfy(\.optional)
             }), result.contains(where: { key($0) != key(optional) }) {
@@ -1390,6 +1400,7 @@ enum TrainingInduction {
         let count = assessment.sessionsPerWeek
         let planWeeks = canonicalPlanWeeks(input.planWeeks)
         let trainingGoal = canonicalTrainingGoal(input.goal)
+        let intent = trainingIntent(goal: trainingGoal, caution: assessment.caution)
         let transitionWeeks = min(12, planWeeks)
         let mainStart = APEXDateMath.adding(days: transitionWeeks * 7, to: input.startDate)
         let endDate = APEXDateMath.adding(days: planWeeks * 7, to: input.startDate)
@@ -1466,6 +1477,10 @@ enum TrainingInduction {
                 )
 
                 func add(_ spec: ExerciseSpec, index: Int, lite: Bool) {
+                    let movement = MovementTiming.movement(named: spec.name)
+                    let pacing = movement.flatMap { MovementTiming.pacing(of: $0, intent: intent) }
+                    // A drill without a counted tempo still gets a calm pace: the player turns no tempo into 1.6 s per rep.
+                    let uncounted = spec.unit == "reps" && (pacing?.tempoDown ?? 0) == 0
                     exercises.append(
                         Exercise(
                             id: APEXStableID.inductionUUID(
@@ -1475,6 +1490,8 @@ enum TrainingInduction {
                             userID: userID,
                             programDayID: dayID,
                             name: spec.name,
+                            // The server knows no cardio ids yet, so a walk stays without one, as on the website.
+                            movementID: pacing == nil ? nil : movement?.id,
                             workGroupID: spec.workGroupKey.map { key in
                                 APEXStableID.inductionUUID(
                                     userID: userID,
@@ -1486,12 +1503,12 @@ enum TrainingInduction {
                             repMin: spec.repMin,
                             repMax: spec.repMax,
                             repUnit: spec.unit,
-                            perSide: spec.perSide,
-                            restSeconds: spec.rest,
-                            tempoUp: 1,
-                            tempoDown: assessment.caution == "standard" ? 2 : 3,
-                            tempoPause: 0,
-                            tempoNote: "",
+                            perSide: spec.perSide || (pacing != nil && movement?.unilateral == true),
+                            restSeconds: pacing?.restSeconds ?? spec.rest,
+                            tempoUp: uncounted ? 1 : pacing?.tempoUp ?? 1,
+                            tempoDown: uncounted ? 2 : pacing?.tempoDown ?? 2,
+                            tempoPause: pacing?.tempoPause ?? 0,
+                            tempoNote: pacing?.tempoNote ?? "",
                             notes: spec.notes ?? (assessment.caution == "cautious"
                                 ? "Pain-free range. Stop with at least 3 reps in reserve."
                                 : "Progress only after every rep is controlled."),
@@ -1701,7 +1718,7 @@ enum TrainingInduction {
                     kind: .overview,
                     eyebrow: "WHY THIS PLAN FITS",
                     title: "\(duration) \(goal) · \(input.sessionsPerWeek) sessions/week",
-                    body: "Your goal and answers set the training load, recovery spacing and energy choices. Built \(venue).",
+                    body: "Your goal and answers set the exercises, rest times and energy choices. Built \(venue).",
                     bullets: [
                         PlanBriefingBullet(text: "Your calendar now has real start and end dates.", icon: .calendar),
                         PlanBriefingBullet(text: "Every session respects the equipment and recovery limits you selected.", icon: .dumbbell),

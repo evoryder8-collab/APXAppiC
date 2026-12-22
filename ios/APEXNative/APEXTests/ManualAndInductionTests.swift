@@ -2278,6 +2278,124 @@ final class TrainingInductionTests: XCTestCase {
         XCTAssertEqual(generated.exercises.first?.id, fixture.expected.first_exercise_id)
     }
 
+    private struct PlanParityFixture: Decodable {
+        struct Case: Decodable {
+            let input: Answers
+            let days: [String]
+            let exercises: [String]
+        }
+
+        struct Answers: Decodable {
+            let start_date: String
+            let inactivity: String
+            let venue: String
+            let equipment: [String]
+            let pain_areas: [String]
+            let recent_operation: Bool
+            let chronic_lower_back_pain: Bool
+            let acute_symptoms: Bool
+            let sessions_per_week: Int
+            let plan_weeks: Int
+            let goal: String
+            let available_minutes: Int?
+
+            var native: TrainingInduction.Input {
+                var input = TrainingInduction.Input(startDate: start_date)
+                input.inactivity = inactivity
+                input.venue = venue
+                input.equipment = equipment
+                input.painAreas = pain_areas
+                input.recentOperation = recent_operation
+                input.chronicLowerBackPain = chronic_lower_back_pain
+                input.acuteSymptoms = acute_symptoms
+                input.sessionsPerWeek = sessions_per_week
+                input.planWeeks = plan_weeks
+                input.goal = goal
+                input.availableMinutes = available_minutes ?? 0
+                return input
+            }
+        }
+
+        let user_id: UUID
+        let cases: [Case]
+    }
+
+    /// The same lines as `planLines` in tests/training-induction.test.ts.
+    private func planLines(_ plan: TrainingInduction.GeneratedPlan) -> (days: [String], exercises: [String]) {
+        func number(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(value) }
+        let dayNumber = Dictionary(uniqueKeysWithValues: plan.programDays.enumerated().map { ($1.id, $0) })
+        return (
+            plan.programDays.map {
+                [$0.id.uuidString.lowercased(), String($0.weekday), $0.name, $0.dayType, "\($0.estimatedMinutes) min"].joined(separator: " | ")
+            },
+            plan.exercises.map { row in
+                let tempo = "\(number(row.tempoDown))-\(number(row.tempoPause))-\(number(row.tempoUp)) \(row.tempoNote)"
+                let group = row.workGroupID.map { "pair \($0.uuidString.lowercased().prefix(8))/\(row.workGroupPosition ?? 0)" }
+                return [
+                    String(dayNumber[row.programDayID] ?? -1), row.isLite ? "lite" : "full", String(row.sortOrder), row.name,
+                    row.movementID ?? "no id", "\(row.sets) x \(row.repMin)-\(row.repMax) \(row.repUnit)",
+                    row.perSide ? "per side" : "both sides", "rest \(row.restSeconds)",
+                    tempo.trimmingCharacters(in: .whitespaces), "+\(number(row.incrementKG)) kg", group ?? "alone",
+                ].joined(separator: " | ")
+            }
+        )
+    }
+
+    func testTheIPhoneBuildsTheWebsitesPlanFromTheSameAnswers() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/fixtures/training-plan-parity.json")
+        let fixture = try JSONDecoder().decode(PlanParityFixture.self, from: Data(contentsOf: url))
+        XCTAssertGreaterThan(fixture.cases.count, 10)
+        for item in fixture.cases {
+            let answers = item.input.native
+            let plan = planLines(TrainingInduction.generate(userID: fixture.user_id, input: answers))
+            XCTAssertEqual(plan.days, item.days, "\(answers)")
+            for (built, website) in zip(plan.exercises, item.exercises) { XCTAssertEqual(built, website, "\(answers)") }
+            XCTAssertEqual(plan.exercises.count, item.exercises.count, "\(answers)")
+        }
+    }
+
+    func testTheGoalSetsTheRestBetweenSets() throws {
+        func firstRest(_ goal: String, cautious: Bool = false) throws -> Int {
+            let plan = TrainingInduction.generate(userID: user, input: input {
+                $0.goal = goal
+                $0.equipment = ["adjustable_dumbbells"]
+                $0.chronicLowerBackPain = cautious
+            })
+            return try XCTUnwrap(plan.exercises.first).restSeconds
+        }
+        XCTAssertEqual(try firstRest("endurance"), 60)
+        XCTAssertEqual(try firstRest("rebuild"), 90)
+        XCTAssertEqual(try firstRest("fat_loss"), 90)
+        XCTAssertEqual(try firstRest("muscle"), 150)
+        XCTAssertEqual(try firstRest("strength"), 210)
+        XCTAssertEqual(try firstRest("strength", cautious: true), 90, "care comes before the goal")
+    }
+
+    func testEveryPaceNoteOfAGeneratedPlanIsTranslated() throws {
+        var notes: Set<String> = []
+        for goal in TrainingInduction.canonicalTrainingGoals {
+            for venue in ["home", "gym"] {
+                for count in 2...7 {
+                    let plan = TrainingInduction.generate(userID: user, input: input {
+                        $0.goal = goal
+                        $0.venue = venue
+                        $0.sessionsPerWeek = count
+                    })
+                    notes.formUnion(plan.exercises.map(\.tempoNote))
+                }
+            }
+        }
+        notes.remove("")
+        XCTAssertGreaterThan(notes.count, 5)
+        for language in ["de", "de-CH", "es", "it", "ja", "pt", "ro", "th"] {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: language))
+            let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+            XCTAssertEqual(notes.filter { table[$0] == nil }, [], language)
+        }
+    }
+
     func testGenerationNeverReusesAnotherAccountsProgram() throws {
         let foreign = Program(
             id: UUID(),
@@ -2698,10 +2816,21 @@ final class TrainingInductionTests: XCTestCase {
     }
 
     func testCautionSlowsTheTempoAndSaysWhy() {
-        let plan = TrainingInduction.generate(userID: user, input: input { $0.chronicLowerBackPain = true })
-        XCTAssertTrue(plan.programDays.allSatisfy { $0.warmupNote.contains("pain-free") })
-        XCTAssertTrue(plan.exercises.allSatisfy { $0.tempoDown == 3 })
-        XCTAssertEqual(plan.induction["caution"]?.stringValue, "cautious")
+        func plan(_ goal: String, cautious: Bool) -> TrainingInduction.GeneratedPlan {
+            TrainingInduction.generate(userID: user, input: input {
+                $0.goal = goal
+                $0.chronicLowerBackPain = cautious
+            })
+        }
+        let careful = plan("strength", cautious: true)
+        XCTAssertTrue(careful.programDays.allSatisfy { $0.warmupNote.contains("pain-free") })
+        XCTAssertEqual(careful.induction["caution"]?.stringValue, "cautious")
+        XCTAssertEqual(careful.exercises.map(\.tempoDown), plan("rebuild", cautious: true).exercises.map(\.tempoDown),
+                       "care paces every goal like a return to training")
+        XCTAssertFalse(careful.exercises.contains { $0.tempoNote == "Drive up as fast as you can" })
+        let usual = plan("strength", cautious: false)
+        XCTAssertTrue(zip(careful.exercises, usual.exercises).allSatisfy { $0.tempoDown + $0.tempoPause >= $1.tempoDown + $1.tempoPause })
+        XCTAssertGreaterThan(careful.exercises.reduce(0) { $0 + $1.tempoDown }, usual.exercises.reduce(0) { $0 + $1.tempoDown })
     }
 
     func testEveryDayCarriesALightVariant() {

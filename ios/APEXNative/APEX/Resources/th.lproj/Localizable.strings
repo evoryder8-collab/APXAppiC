@@ -4548,7 +4548,6 @@
 "Full selected: complete prescribed sets. Choose Light for the opening-week ramp" = "เลือกแบบเต็ม: ทำครบทุกเซตตามโปรแกรม เลือกแบบเบาสำหรับช่วงไต่ระดับสัปดาห์แรก";
 "Gentle cut" = "ลดไขมันแบบเบา ๆ";
 "Gentle reminders" = "แจ้งเตือนอย่างอ่อนโยน";
-"Give aerobic capacity a clear place in the week" = "ให้การฝึกแอโรบิกมีที่ทางชัดเจนในสัปดาห์";
 "Give the plan an honest starting point" = "เริ่มแผนจากข้อมูลจริงของคุณ";
 "Glass" = "แก้ว";
 "Greek yoghurt, plain" = "กรีกโยเกิร์ต รสธรรมชาติ";
@@ -4688,7 +4687,6 @@
 "PART" = "บางส่วน";
 "PROTEIN SOURCES" = "แหล่งโปรตีน";
 "Pain-free range. Stop with at least 3 reps in reserve." = "ใช้ช่วงที่ไม่เจ็บ หยุดเมื่อยังเหลือแรงทำได้อีกอย่างน้อย 3 ครั้ง";
-"Pair resistance work with sustainable activity" = "ฝึกแรงต้านควบคู่กับกิจกรรมที่ทำได้ต่อเนื่อง";
 "Partial workout" = "ฝึกได้บางส่วน";
 "Partially completed" = "เสร็จสมบูรณ์บางส่วน";
 "Partner-sync order: shared strength first, profile-specific finishers last" = "ลำดับซิงก์กับคู่ฝึก: ฝึกความแข็งแรงร่วมกันก่อน ท่าปิดท้ายเฉพาะโปรไฟล์ไว้ท้ายสุด";
@@ -4951,7 +4949,6 @@
 "Your calendar now has real start and end dates." = "ปฏิทินของคุณตอนนี้ มีวันเริ่มต้นและวันสิ้นสุดจริง ๆ";
 "Your control" = "การควบคุมของคุณ";
 "Your data. Your decision." = "ข้อมูลของคุณ การตัดสินใจของคุณ";
-"Your goal and answers set the training load, recovery spacing and energy choices. Built  ." = "เป้าหมายและคำตอบของคุณกำหนดน้ำหนักการฝึก ระยะการฟื้นตัว และตัวเลือกพลังงาน สร้างเมื่อ  .";
 "Your gym floor is assumed. Select personal tools you reliably have so the plan can prefer them." = "ถือว่าคุณมีอุปกรณ์มาตรฐานในยิม เลือกอุปกรณ์ส่วนตัวที่มีใช้แน่นอน เพื่อให้แผนเลือกใช้เป็นหลัก";
 "Your plan is not fully synced yet. Please try again." = "แผนของคุณยังซิงก์ไม่ครบ โปรดลองอีกครั้ง";
 "Your programme and meal definitions are from an earlier release. Open FITR MAX on the web once to bring them up to date; your logged history is untouched." = "โปรแกรมและข้อมูลมื้ออาหารของคุณมาจากเวอร์ชันก่อนหน้า เปิด FITR MAX บนเว็บหนึ่งครั้งเพื่ออัปเดต ประวัติที่บันทึกไว้จะไม่ได้รับผลกระทบ";
@@ -6253,3 +6250,17 @@
 "This meal preset changed on another device. Refresh before editing it again." = "มีการแก้ไขมื้ออาหารที่บันทึกไว้นี้บนอุปกรณ์อื่น โปรดรีเฟรชข้อมูลก่อนแก้ไขอีกครั้ง";
 "Discard together" = "ทิ้งพร้อมกัน";
 "A newer edit has synced. Discard this older change." = "ซิงค์การแก้ไขที่ใหม่กว่าแล้ว โปรดทิ้งการเปลี่ยนแปลงเก่านี้";
+"1s in the stretch" = "ค้างในจังหวะยืด 1 วินาที";
+"2s in the stretch" = "ค้างในจังหวะยืด 2 วินาที";
+"1s at the hardest point" = "ค้างตรงจุดที่หนักที่สุด 1 วินาที";
+"1s squeeze at the top" = "บีบค้างด้านบน 1 วินาที";
+"1s with opposite arm and leg extended" = "เหยียดแขนและขาข้างตรงข้ามค้าง 1 วินาที";
+"Drive up as fast as you can" = "ดันขึ้นให้เร็วที่สุดเท่าที่ทำได้";
+"Stopped on quality, not on the count" = "หยุดเมื่อท่าเริ่มเสีย ไม่ใช่เมื่อครบจำนวน";
+"Paced by the breath, not by a count" = "ใช้ลมหายใจกำหนดจังหวะ ไม่ใช่การนับ";
+"Tall and square, ribs down. The set ends when the posture goes, not when the grip does." = "ยืดตัวตรง หน้าตรง เก็บซี่โครง จบเซตเมื่อท่าเสีย ไม่ใช่เมื่อมือหมดแรงจับ";
+"Hold the shape rather than the clock. Stop the moment the position starts to sag." = "รักษาท่าให้ดีสำคัญกว่าเวลา หยุดทันทีที่ท่าเริ่มตก";
+"Hold the loaded position, breathing steadily. Length under tension is what is being trained." = "ค้างท่าขณะรับน้ำหนัก หายใจสม่ำเสมอ เป็นการฝึกกล้ามเนื้อในช่วงยืดภายใต้แรงต้าน";
+"Strength sessions, plus energy choices for losing fat" = "ฝึกแรงต้าน พร้อมตัวเลือกพลังงานสำหรับลดไขมัน";
+"Strength sessions with short rests to go with your cardio" = "ฝึกแรงต้านแบบพักสั้น ทำควบคู่กับคาร์ดิโอของคุณ";
+"Your goal and answers set the exercises, rest times and energy choices. Built  ." = "เป้าหมายและคำตอบของคุณกำหนดท่าฝึก เวลาพัก และตัวเลือกพลังงาน สร้าง  .";

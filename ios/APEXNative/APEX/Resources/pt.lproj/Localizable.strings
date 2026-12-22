@@ -2194,7 +2194,6 @@
 "Gentle cut" = "Corte suave";
 "Gentle reminders" = "Lembretes suaves";
 "Give %@ two focused exposures this week, separated by enough recovery." = "Dá a %@ duas exposições focadas esta semana, com recuperação suficiente entre elas.";
-"Give aerobic capacity a clear place in the week" = "Dá à capacidade aeróbia um lugar claro na semana";
 "Give the plan an honest starting point" = "Dá ao plano um ponto de partida honesto";
 "Glass" = "Copo";
 "Greek yoghurt, plain" = "Iogurte grego natural";
@@ -2419,7 +2418,6 @@
 "PROTEIN SOURCES" = "FONTES DE PROTEÍNA";
 "Pacing remained controlled and matched the selected mission well." = "O ritmo manteve-se controlado e adequado à missão escolhida.";
 "Pain-free range. Stop with at least 3 reps in reserve." = "Amplitude sem dor. Para com pelo menos 3 repetições em reserva.";
-"Pair resistance work with sustainable activity" = "Combinar treino de força com atividade sustentável";
 "Partial workout" = "Treino parcial";
 "Partially completed" = "Concluído parcialmente";
 "Partner-sync order: shared strength first, profile-specific finishers last" = "Ordem sincronizada a dois: força partilhada primeiro, finalizadores de cada perfil no fim";
@@ -2778,7 +2776,6 @@
 "Your existing web progress photos will appear here as soon as their private signed previews are loaded." = "As tuas fotos de progresso da versão web aparecem aqui assim que as pré-visualizações privadas forem carregadas.";
 "Your follow-on strength and muscle phase, using the same equipment, recovery limits and weekly rhythm." = "A tua fase seguinte de força e músculo, com o mesmo equipamento, limites de recuperação e ritmo semanal.";
 "Your generated plan is active. Rebuild it any time, or restore your original programme from Settings." = "O teu plano gerado está ativo. Refá-lo quando quiseres ou restaura o teu programa original nas Definições.";
-"Your goal and answers set the training load, recovery spacing and energy choices. Built  ." = "O teu objetivo e as tuas respostas definem a carga de treino, o espaçamento da recuperação e as opções de energia. Criado  .";
 "Your gym floor is assumed. Select personal tools you reliably have so the plan can prefer them." = "Partimos do princípio de que tens o equipamento do ginásio. Seleciona o material pessoal com que podes sempre contar para o plano lhe dar preferência.";
 "Your normal meal pattern is sufficient unless hunger or timing says otherwise." = "O teu padrão normal de refeições é suficiente, a não ser que a fome ou os horários indiquem o contrário.";
 "Your personal training plan" = "O teu plano de treino pessoal";
@@ -6271,3 +6268,17 @@
 "This meal preset changed on another device. Refresh before editing it again." = "Este modelo de refeição mudou noutro dispositivo. Atualiza os dados antes de voltares a editá-lo.";
 "Discard together" = "Descartar em conjunto";
 "A newer edit has synced. Discard this older change." = "Já foi sincronizada uma alteração mais recente. Descarta esta alteração anterior.";
+"1s in the stretch" = "1 s no alongamento";
+"2s in the stretch" = "2 s no alongamento";
+"1s at the hardest point" = "1 s no ponto mais difícil";
+"1s squeeze at the top" = "1 s de contração no topo";
+"1s with opposite arm and leg extended" = "1 s com o braço e a perna oposta esticados";
+"Drive up as fast as you can" = "Sobe o mais rápido que conseguires";
+"Stopped on quality, not on the count" = "Para quando a qualidade cair, não pelo número";
+"Paced by the breath, not by a count" = "O ritmo é o da respiração, não o da contagem";
+"Tall and square, ribs down. The set ends when the posture goes, not when the grip does." = "Direito e alinhado, costelas para baixo. A série acaba quando a postura cede, não a pega.";
+"Hold the shape rather than the clock. Stop the moment the position starts to sag." = "Conta a forma, não o relógio. Para assim que a posição começar a ceder.";
+"Hold the loaded position, breathing steadily. Length under tension is what is being trained." = "Mantém a posição com carga e respira com calma. O que se treina é o alongamento sob tensão.";
+"Strength sessions, plus energy choices for losing fat" = "Sessões de força e opções de energia para perder gordura";
+"Strength sessions with short rests to go with your cardio" = "Sessões de força com descansos curtos para acompanhar o teu cardio";
+"Your goal and answers set the exercises, rest times and energy choices. Built  ." = "O teu objetivo e as tuas respostas definem os exercícios, os descansos e as opções de energia. Criado  .";

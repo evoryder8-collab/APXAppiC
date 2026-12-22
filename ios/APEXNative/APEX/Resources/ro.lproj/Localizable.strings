@@ -4548,7 +4548,6 @@
 "Full selected: complete prescribed sets. Choose Light for the opening-week ramp" = "Varianta completă selectată: faci toate seturile prescrise. Alege Ușor pentru o primă săptămână progresivă";
 "Gentle cut" = "Deficit ușor";
 "Gentle reminders" = "Mementouri discrete";
-"Give aerobic capacity a clear place in the week" = "Oferă capacității aerobe un loc clar în săptămână";
 "Give the plan an honest starting point" = "Oferă planului un punct de plecare realist";
 "Glass" = "Pahar";
 "Greek yoghurt, plain" = "Iaurt grecesc, simplu";
@@ -4688,7 +4687,6 @@
 "PART" = "PARȚ.";
 "PROTEIN SOURCES" = "SURSE DE PROTEINE";
 "Pain-free range. Stop with at least 3 reps in reserve." = "Amplitudine fără durere. Oprește-te cu cel puțin 3 repetări în rezervă.";
-"Pair resistance work with sustainable activity" = "Combină antrenamentul de forță cu activitate susținută";
 "Partial workout" = "Antrenament parțial";
 "Partially completed" = "Completat parțial";
 "Partner-sync order: shared strength first, profile-specific finishers last" = "Ordine sincronizată cu partenerul: întâi forța comună, la final finisherele specifice fiecărui profil";
@@ -4951,7 +4949,6 @@
 "Your calendar now has real start and end dates." = "Calendarul tău are acum date reale de început și de sfârșit.";
 "Your control" = "Controlul tău";
 "Your data. Your decision." = "Datele tale. Decizia ta.";
-"Your goal and answers set the training load, recovery spacing and energy choices. Built  ." = "Obiectivul și răspunsurile tale stabilesc încărcarea antrenamentului, spațierea recuperării și opțiunile de energie. Creat  .";
 "Your gym floor is assumed. Select personal tools you reliably have so the plan can prefer them." = "Echipamentul de bază al sălii este considerat disponibil. Selectează echipamentul personal pe care îl ai mereu, ca planul să îl poată prefera.";
 "Your plan is not fully synced yet. Please try again." = "Planul tău nu este încă sincronizat complet. Încearcă din nou.";
 "Your programme and meal definitions are from an earlier release. Open FITR MAX on the web once to bring them up to date; your logged history is untouched." = "Programul și definițiile meselor provin dintr-o versiune anterioară. Deschide o dată FITR MAX pe web ca să le actualizezi; istoricul înregistrat rămâne neatins.";
@@ -6253,3 +6250,17 @@
 "This meal preset changed on another device. Refresh before editing it again." = "Acest șablon de masă a fost modificat pe alt dispozitiv. Actualizează datele înainte de a-l edita din nou.";
 "Discard together" = "Renunță la ambele";
 "A newer edit has synced. Discard this older change." = "O modificare mai recentă a fost sincronizată. Renunță la această modificare mai veche.";
+"1s in the stretch" = "Menține 1 secundă în întindere";
+"2s in the stretch" = "Menține 2 secunde în întindere";
+"1s at the hardest point" = "Menține 1 secundă în punctul cel mai greu";
+"1s squeeze at the top" = "Contractă 1 secundă sus";
+"1s with opposite arm and leg extended" = "Menține 1 secundă cu brațul și piciorul opus întinse";
+"Drive up as fast as you can" = "Ridică cât de repede poți";
+"Stopped on quality, not on the count" = "Te oprești când scade calitatea, nu după număr";
+"Paced by the breath, not by a count" = "Ritmul îl dă respirația, nu numărătoarea";
+"Tall and square, ribs down. The set ends when the posture goes, not when the grip does." = "Drept și aliniat, cu coastele coborâte. Seria se încheie când cedează postura, nu priza.";
+"Hold the shape rather than the clock. Stop the moment the position starts to sag." = "Contează forma, nu cronometrul. Oprește-te imediat ce poziția începe să cedeze.";
+"Hold the loaded position, breathing steadily. Length under tension is what is being trained." = "Menține poziția sub sarcină și respiră calm. Se antrenează întinderea sub tensiune.";
+"Strength sessions, plus energy choices for losing fat" = "Sesiuni de forță și opțiuni de energie pentru pierderea grăsimii";
+"Strength sessions with short rests to go with your cardio" = "Sesiuni de forță cu pauze scurte, pe lângă antrenamentul tău cardio";
+"Your goal and answers set the exercises, rest times and energy choices. Built  ." = "Obiectivul și răspunsurile tale stabilesc exercițiile, pauzele și opțiunile de energie. Creat  .";

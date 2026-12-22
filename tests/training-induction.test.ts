@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { buildSeedData } from '../src/data/seed.ts'
+import { followAlongFields } from '../src/lib/sessionShape.ts'
 import { planForDate } from '../src/lib/plan.ts'
 import { estimatedTimelineMinutes } from '../src/lib/playerTimeline.ts'
 import { repairSeedDefinitions } from '../src/lib/seedRepair.ts'
@@ -30,6 +31,7 @@ import {
   trainingInductionAcuteSymptomsText,
   trainingInputFromProfile,
   trainingGenerationRevision,
+  type GeneratedTrainingPlan,
   type TrainingInductionInput,
   type TrainingInductionRequiredAnswer,
 } from '../src/lib/trainingInduction.ts'
@@ -642,6 +644,39 @@ test('web generation matches the shared native revision fixture', () => {
 
   assert.equal(generated.program_days[0].id, fixture.expected.first_day_id)
   assert.equal(generated.exercises[0].id, fixture.expected.first_exercise_id)
+})
+
+/* One line per row. ManualAndInductionTests.swift builds the same lines from the iPhone's plan.
+ * Regenerate after a wanted change: WRITE_PLAN_FIXTURE=1 node --test tests/training-induction.test.ts */
+const planParityUrl = new URL('./fixtures/training-plan-parity.json', import.meta.url)
+function planLines(plan: GeneratedTrainingPlan): { days: string[]; exercises: string[] } {
+  const dayNumber = new Map(plan.program_days.map((day, index) => [day.id, index]))
+  return {
+    days: plan.program_days.map(day => [day.id, day.weekday, day.name, day.day_type, `${day.est_minutes} min`].join(' | ')),
+    exercises: plan.exercises.map(e => [
+      dayNumber.get(e.program_day_id), e.is_lite ? 'lite' : 'full', e.sort_order, e.name, e.movement_id ?? 'no id',
+      `${e.sets} x ${e.rep_min}-${e.rep_max} ${e.rep_unit}`, e.per_side ? 'per side' : 'both sides', `rest ${e.rest_sec}`,
+      `${e.tempo_down_s}-${e.tempo_pause_s}-${e.tempo_up_s} ${e.tempo_note}`.trim(), `+${e.increment_kg} kg`,
+      e.work_group_id ? `pair ${e.work_group_id.slice(0, 8)}/${e.work_group_position}` : 'alone',
+    ].join(' | ')),
+  }
+}
+
+test('the website and the iPhone build the same plan from the same answers', () => {
+  const fixture = JSON.parse(readFileSync(planParityUrl, 'utf8')) as {
+    user_id: string
+    cases: Array<{ input: TrainingInductionInput; days: string[]; exercises: string[] }>
+  }
+  const built = fixture.cases.map(({ input }) => ({ input, ...planLines(generateTrainingPlan(fixture.user_id, input)) }))
+  if (process.env.WRITE_PLAN_FIXTURE) writeFileSync(planParityUrl, `${JSON.stringify({ ...fixture, cases: built }, null, 1)}\n`)
+  else assert.deepEqual(built, fixture.cases)
+})
+
+test('a reps drill without a counted tempo keeps a calm pace', () => {
+  const plan = generateTrainingPlan(userId, { ...baseInput, sessions_per_week: 7, goal: 'strength' })
+  const catCow = plan.exercises.find(e => e.name === 'Cat-Cow')!
+  assert.deepEqual([catCow.tempo_down_s, catCow.tempo_pause_s, catCow.tempo_up_s], [2, 0, 1])
+  assert.equal(catCow.rest_sec, followAlongFields('Cat-Cow', 'strength').rest_sec)
 })
 
 test('an empty legacy induction marker remains safely restorable', () => {

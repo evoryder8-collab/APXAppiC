@@ -1042,12 +1042,14 @@ export function generateTrainingPlan(
           per_side: spec.perSide ?? false,
           increment_kg: spec.increment ?? 0,
         })
+        // A drill without a counted tempo still gets a calm pace: the player turns no tempo into 1.6 s per rep.
+        const uncounted = (spec.unit ?? 'reps') === 'reps' && fields.tempo_down_s === 0
         return {
           movement_id: fields.movement_id,
           per_side: fields.per_side,
           rest_sec: fields.rest_sec,
-          tempo_up_s: fields.tempo_up_s,
-          tempo_down_s: fields.tempo_down_s,
+          tempo_up_s: uncounted ? 1 : fields.tempo_up_s,
+          tempo_down_s: uncounted ? 2 : fields.tempo_down_s,
           tempo_pause_s: fields.tempo_pause_s,
           tempo_note: fields.tempo_note,
         }

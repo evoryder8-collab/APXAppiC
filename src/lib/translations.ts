@@ -2170,6 +2170,18 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['Breathe easily and stop if symptoms worsen.', 'Respiră ușor și oprește-te dacă simptomele se agravează.', 'หายใจสบาย ๆ และหยุดหากอาการแย่ลง'],
   ['Follow a mobility or recovery routine you trust. Log it only after you complete it.', 'Urmează o rutină de mobilitate sau recuperare în care ai încredere. Înregistreaz-o doar după ce o finalizezi.', 'ทำกิจวัตรเคลื่อนไหวหรือฟื้นตัวที่คุณไว้ใจ และบันทึกหลังทำเสร็จเท่านั้น'],
   ['Controlled, comfortable movement', 'Mișcare controlată și confortabilă', 'การเคลื่อนไหวที่ควบคุมได้และสบาย'],
+  ['1s in the stretch', 'Menține 1 secundă în întindere', 'ค้างในจังหวะยืด 1 วินาที'],
+  ['2s in the stretch', 'Menține 2 secunde în întindere', 'ค้างในจังหวะยืด 2 วินาที'],
+  ['1s at the hardest point', 'Menține 1 secundă în punctul cel mai greu', 'ค้างตรงจุดที่หนักที่สุด 1 วินาที'],
+  ['1s squeeze at the top', 'Contractă 1 secundă sus', 'บีบค้างด้านบน 1 วินาที'],
+  ['1s with opposite arm and leg extended', 'Menține 1 secundă cu brațul și piciorul opus întinse', 'เหยียดแขนและขาข้างตรงข้ามค้าง 1 วินาที'],
+  ['Drive up as fast as you can', 'Ridică cât de repede poți', 'ดันขึ้นให้เร็วที่สุดเท่าที่ทำได้'],
+  ['Stopped on quality, not on the count', 'Te oprești când scade calitatea, nu după număr', 'หยุดเมื่อท่าเริ่มเสีย ไม่ใช่เมื่อครบจำนวน'],
+  ['Paced by the breath, not by a count', 'Ritmul îl dă respirația, nu numărătoarea', 'ใช้ลมหายใจกำหนดจังหวะ ไม่ใช่การนับ'],
+  ['Tall and square, ribs down. The set ends when the posture goes, not when the grip does.', 'Drept și aliniat, cu coastele coborâte. Seria se încheie când cedează postura, nu priza.', 'ยืดตัวตรง หน้าตรง เก็บซี่โครง จบเซตเมื่อท่าเสีย ไม่ใช่เมื่อมือหมดแรงจับ'],
+  ['Hold the shape rather than the clock. Stop the moment the position starts to sag.', 'Contează forma, nu cronometrul. Oprește-te imediat ce poziția începe să cedeze.', 'รักษาท่าให้ดีสำคัญกว่าเวลา หยุดทันทีที่ท่าเริ่มตก'],
+  ['Hold the loaded position, breathing steadily. Length under tension is what is being trained.', 'Menține poziția sub sarcină și respiră calm. Se antrenează întinderea sub tensiune.', 'ค้างท่าขณะรับน้ำหนัก หายใจสม่ำเสมอ เป็นการฝึกกล้ามเนื้อในช่วงยืดภายใต้แรงต้าน'],
+  ['2s squeeze at the top', 'Contractă 2 secunde sus', 'บีบค้างด้านบน 2 วินาที'],
 ]
 
 const romanian = interfaceLocales.indexOf('ro')
