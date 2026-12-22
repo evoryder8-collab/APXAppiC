@@ -615,6 +615,32 @@ final class HydrationDayTests: XCTestCase {
         XCTAssertEqual(session.data.dailyLogs.first { $0.date == day }?.waterL, 0.35)
     }
 
+    func testAKeptWatchDrinkWhoseFirstTryWasCutOffIsTriedAgain() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let owner = UUID(), day = "2026-12-16"
+        let key = "apex.watch.hydration.pending-retry.\(owner.uuidString.lowercased())"
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            EntitlementStore.shared.resetAccount()
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        let session = AppSession(offlineStore: OfflineStore(rootURL: root))
+        session.debugReplayOverride = { _ in }
+        // What build 475 leaves behind when the app is closed during its only try.
+        let mutation = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(HydrationCompanionMutation.upserting(watchDrink(owner, amountML: 350, on: day)))
+        )
+        UserDefaults.standard.set(
+            try JSONSerialization.data(withJSONObject: [["mutation": mutation, "attempts": 1]]), forKey: key
+        )
+        session.data = account(owner)
+        session.debugConfigureSignedInOwner(owner)
+
+        await session.debugRetryPendingWatchHydration()
+        XCTAssertEqual(session.data.hydrationEvents?.map(\.amountML), [350])
+        XCTAssertNil(UserDefaults.standard.data(forKey: key), "A drink that was added leaves the list.")
+    }
+
     func testAWatchDrinkWaitsForTheAccountsDayInsteadOfReplacingItsTotal() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root); EntitlementStore.shared.resetAccount() }
