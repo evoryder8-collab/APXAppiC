@@ -476,12 +476,15 @@ export function* performedWorkoutObservations(data: WorkoutHistoryInput, range?:
     // Early players stored the completed quantity in reps, including seconds and checkmarks.
     const historicalQuantity = episode || unit === 'check' || (timed && (kind === 'strength' || kind === 'bodyweight' || kind === 'isometric'))
     const quantity = log.duration_seconds ?? reps
-    const performed = historicalQuantity ? quantity != null && Number.isFinite(quantity) && quantity > 0 : isValidExerciseFacts({
-      weight, reps, rir: log.rir, contacts: log.contacts, rounds: log.rounds,
-      workSeconds: log.work_seconds, recoverySeconds: log.recovery_seconds,
-      durationSeconds: log.duration_seconds ?? (treadmill && treadmill.metrics.durationMin * 60),
-      distanceMeters: log.distance_meters ?? (treadmill && treadmill.metrics.distanceKm * 1_000),
-    }, movement.descriptor)
+    const distance = log.distance_meters ?? (treadmill && treadmill.metrics.distanceKm * 1_000)
+    // A walk saves on its time alone, but cardio counts as training only with its distance, as the credit rule has it.
+    const performed = historicalQuantity ? quantity != null && Number.isFinite(quantity) && quantity > 0
+      : (kind !== 'cardio' || (distance ?? 0) > 0) && isValidExerciseFacts({
+        weight, reps, rir: log.rir, contacts: log.contacts, rounds: log.rounds,
+        workSeconds: log.work_seconds, recoverySeconds: log.recovery_seconds,
+        durationSeconds: log.duration_seconds ?? (treadmill && treadmill.metrics.durationMin * 60),
+        distanceMeters: distance,
+      }, movement.descriptor)
     // Old strength receipts sometimes recorded a working load without reps.
     if (!performed && !(loaded && log.reps == null)) continue
 

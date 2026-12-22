@@ -882,6 +882,64 @@ final class LocalisationCoverageTests: XCTestCase {
         }
     }
 
+    /// The player joins these at run time, so no scan of the source finds one that is missing.
+    @MainActor
+    func testEveryNounAndUnitThePlayerBuildsASentenceFromIsInEveryTable() throws {
+        let units = ["reps", "seconds", "minutes", "metres", "steps", "rounds", "contacts", "check"]
+        let keys = Set(
+            ["set", "sets", "hold", "holds", "exercise", "exercises", "round", "rounds", "Round", "ROUND", "OF", "of", "MAX", "side"]
+                + units + units.map { MovementTiming.unit($0, for: 1) }
+                + units.map(CustomWorkoutBuilder.workLabel) + ["sec", "sec work", "sec recovery"]
+                + ["Skip %@", "%@ %d OF %d", "%@, %@ %d", "%@ · %@", "%@ · %@ %@", "%@ · %@ %@ / SIDE",
+                   "%@ target · tap Done when completed", "Plan · %@ %@", "Plan · %@"]
+        )
+        for language in languages {
+            let missing = keys.subtracting(try XCTUnwrap(table(language)).keys)
+            XCTAssertTrue(missing.isEmpty, "\(language) is missing \(missing.sorted())")
+        }
+    }
+
+    @MainActor
+    func testThePlayerNamesOneOfSomethingInTheSingularInThePersonsLanguage() throws {
+        let state = LanguageState.shared
+        let original = state.language
+        defer { state.language = original }
+        func planned(_ name: String, sets: Int, _ amount: Int, _ unit: String, perSide: Bool = false) -> String {
+            WorkoutDayView.prescription(
+                Exercise(
+                    id: UUID(), userID: UUID(), programDayID: UUID(), name: name, sets: sets, repMin: amount, repMax: amount,
+                    repUnit: unit, perSide: perSide, restSeconds: 60, tempoUp: 1, tempoDown: 2, tempoPause: 0, tempoNote: "",
+                    notes: "", incrementKG: 0, isLite: false, optional: false, sortOrder: 0
+                ), sets: sets, language: state
+            )
+        }
+        let boxJump = try XCTUnwrap(MovementTiming.movement(named: "Box Jump", movementID: "box_jump"))
+
+        state.language = .english
+        XCTAssertEqual(planned("Bench Press", sets: 2, 1, "rounds"), "2 SETS · 1 ROUND")
+        XCTAssertEqual(planned("Plank", sets: 3, 30, "seconds"), "3 HOLDS · 30 SECONDS")
+        XCTAssertEqual(planned("Dead Hang", sets: 2, 0, "max"), "2 HOLDS · MAX")
+        XCTAssertEqual(planned("Bench Press", sets: 2, 0, "max", perSide: true), "2 SETS · MAX / SIDE")
+        XCTAssertEqual(TrainingProgramView.dayLength(minutes: 20, exercises: 1, language: state), "~20 min · 1 exercise")
+        XCTAssertEqual(TrainingProgramView.dayLength(minutes: 20, exercises: 4, language: state), "~20 min · 4 exercises")
+        for (fact, shown) in [("1 reps", "1 rep"), ("12 reps", "12 reps"), ("1 rounds", "1 round"), ("40 sec", "40 sec"),
+                              ("22.5 kg", "22.5 kg"), ("RIR 1", "RIR 1"), ("5:00 /km", "5:00 /km")] {
+            XCTAssertEqual(ExerciseLogging.localized(fact, language: state), shown)
+        }
+
+        state.language = .german
+        XCTAssertEqual(state.format("Skip %@", state.text(boxJump.setNoun)), "Runde überspringen")
+        XCTAssertEqual(planned("Plank", sets: 3, 30, "seconds"), "3 HALTEN · 30 SEKUNDEN")
+        XCTAssertEqual(planned("Bench Press", sets: 1, 1, "rounds"), "1 SATZ · 1 RUNDE")
+        XCTAssertEqual(ExerciseLogging.localized("12 reps", language: state), "12 Wdh")
+        XCTAssertEqual(ExerciseLogging.localized("Not completed", language: state), "Nicht abgeschlossen")
+        state.language = .spanish
+        XCTAssertEqual(state.format("Skip %@", state.text(boxJump.setNoun)), "Saltar ronda")
+        XCTAssertEqual(state.format("Skip %@", state.text("hold")), "Saltar aguante")
+        state.language = .japanese
+        XCTAssertEqual(state.format("Skip %@", state.text(boxJump.setNoun)), "ラウンド をスキップ")
+    }
+
     @MainActor
     func testTheMealHeadingSpeaksThePersonsLanguage() {
         let state = LanguageState.shared

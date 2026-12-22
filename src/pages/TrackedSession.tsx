@@ -75,7 +75,7 @@ function TrackedForm({ identity, plan }: { identity: WorkoutDraftIdentity; plan:
     const seed: Record<number, ExerciseEntry> = {}
     plan.exercises.forEach((e, index) => {
       const known = data.exercises.some((x) => x.id === e.id)
-      const descriptor = descriptorForExercise({ name: e.name, movement_id: e.movement_id })
+      const descriptor = descriptorForExercise(e)
       const suggested = known ? recommendLoad(data, e).weight : null
       const saved = draft?.entries?.[index]
       seed[index] = {
@@ -167,13 +167,13 @@ function TrackedForm({ identity, plan }: { identity: WorkoutDraftIdentity; plan:
   const list = Object.values(entries)
   const setsLogged = list.reduce((sum, entry) => {
     if (entry.skipped) return sum
-    const descriptor = descriptorForExercise({ name: entry.name, movement_id: entry.movementId })
+    const descriptor = descriptorForExercise({ name: entry.name, movement_id: entry.movementId, rep_unit: entry.repUnit })
     return sum + entry.sets.filter((set) => hasLoggedFact(set, descriptor)).length
   }, 0)
   const setsPlanned = list.reduce((sum, e) => sum + e.plannedSets, 0)
   const canFinish = list.length > 0 && list.every((entry) => {
     if (entry.skipped) return true
-    const descriptor = descriptorForExercise({ name: entry.name, movement_id: entry.movementId })
+    const descriptor = descriptorForExercise({ name: entry.name, movement_id: entry.movementId, rep_unit: entry.repUnit })
     return entry.sets.length === entry.plannedSets
       && entry.sets.every((set) => isValidExerciseFacts(set, descriptor))
   })
@@ -229,7 +229,7 @@ function TrackedForm({ identity, plan }: { identity: WorkoutDraftIdentity; plan:
         {plan.exercises.map((exercise, exIdx) => {
           const entry = entries[exIdx]
           const movement = movementForExercise(exercise)
-          const descriptor = descriptorForExercise({ name: exercise.name, movement_id: exercise.movement_id })
+          const descriptor = descriptorForExercise(exercise)
           const groupLabel = groupLabels.get(exIdx)
           const target = exercise.rep_min === exercise.rep_max
             ? `${exercise.rep_min}`

@@ -647,8 +647,10 @@ enum StrengthProgress {
             // Early players stored the completed quantity in reps, including seconds and checkmarks.
             let historicalQuantity = episode || storedUnit == "check"
                 || (timed && [.strength, .bodyweight, .isometric].contains(descriptor.kind))
+            // A walk saves on its time alone, but cardio counts as training only with its distance, as the credit rule has it.
             let performed = historicalQuantity ? (log.durationSeconds ?? log.reps ?? 0) > 0
-                : ExerciseLogging.isValid(facts, descriptor: descriptor)
+                : (descriptor.kind != .cardio || (facts.distanceMeters ?? 0) > 0)
+                    && ExerciseLogging.isValid(facts, descriptor: descriptor)
             guard performed || (hasLoad && log.reps == nil) else { continue }
             // Historical aliases sometimes point different implements at the same movement ID.
             let key = movement.flatMap { single == nil && !isComposite && !substitute && loggedEquipment.isSubset(of: canonicalEquipment) ? "movement:" + $0.id : nil }

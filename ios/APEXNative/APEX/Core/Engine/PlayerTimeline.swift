@@ -578,6 +578,17 @@ enum PlayerTimeline {
         var watchLaunchID: UUID? = nil
     }
 
+    /// The tracked form has every set on one page: what was typed or decided is all there is to keep.
+    struct TrackedDraft: Codable, Equatable, Sendable {
+        let userID: UUID
+        let dayID: UUID
+        let date: String
+        let lite: Bool
+        var setInputs: [WorkoutSetInput]
+        var checkDecisions: [String: TrackedWorkout.CheckDecision]
+        var startedAt: Date
+    }
+
     enum DraftStore {
         #if DEBUG
         // The bespoke UI fixture reuses the same owner and exercise IDs on every launch.
@@ -586,12 +597,14 @@ enum PlayerTimeline {
         #else
         private static let prefix = "apex.guided-workout.v1"
         #endif
+        private static let trackedPrefix = "apex.tracked-workout.v1"
 
         private static func key(
             userID: UUID,
             dayID: UUID,
             date: String,
-            lite: Bool
+            lite: Bool,
+            prefix: String = prefix
         ) -> String {
             "\(prefix).\(userID.uuidString.lowercased()).\(dayID.uuidString.lowercased()).\(date).\(lite ? "lite" : "full")"
         }
@@ -648,6 +661,37 @@ enum PlayerTimeline {
                 dayID: dayID,
                 date: date,
                 lite: lite
+            ))
+        }
+
+        static func save(_ draft: TrackedDraft, defaults: UserDefaults = .standard) {
+            guard let data = try? JSONEncoder().encode(draft) else { return }
+            defaults.set(data, forKey: key(
+                userID: draft.userID, dayID: draft.dayID, date: draft.date, lite: draft.lite, prefix: trackedPrefix
+            ))
+        }
+
+        /// Nothing when the day's sets are no longer the ones the draft was typed for.
+        static func loadTracked(
+            userID: UUID, dayID: UUID, date: String, lite: Bool, exercises: [Exercise],
+            defaults: UserDefaults = .standard
+        ) -> TrackedDraft? {
+            func sets(_ inputs: [WorkoutSetInput]) -> [[String?]] {
+                inputs.map { [TrackedWorkout.setKey(for: $0), $0.exerciseName, $0.repUnit] }
+            }
+            guard let data = defaults.data(forKey: key(
+                      userID: userID, dayID: dayID, date: date, lite: lite, prefix: trackedPrefix
+                  )),
+                  let draft = try? JSONDecoder().decode(TrackedDraft.self, from: data),
+                  sets(draft.setInputs) == sets(TrackedWorkout.setInputs(for: exercises)) else { return nil }
+            return draft
+        }
+
+        static func clearTracked(
+            userID: UUID, dayID: UUID, date: String, lite: Bool, defaults: UserDefaults = .standard
+        ) {
+            defaults.removeObject(forKey: key(
+                userID: userID, dayID: dayID, date: date, lite: lite, prefix: trackedPrefix
             ))
         }
     }

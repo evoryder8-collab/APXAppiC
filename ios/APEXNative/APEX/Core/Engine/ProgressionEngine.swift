@@ -157,10 +157,7 @@ enum ProgressionEngine {
         return compare(
             previous: previous,
             current: current,
-            descriptor: ExerciseLogging.descriptor(
-                movementNamed: current.exerciseName,
-                movementID: current.movementID
-            )
+            descriptor: ExerciseLogging.descriptor(for: current)
         )
     }
 

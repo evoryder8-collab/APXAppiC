@@ -6,6 +6,7 @@ import { oneDumbbellBase, pairedHingeName } from '../data/exerciseCatalog.ts'
 import {
   derivePaceSecondsPerKilometre,
   descriptorForExercise,
+  descriptorForWorkoutLog,
   type ExerciseLoggingDescriptor,
 } from './exerciseLogging.ts'
 
@@ -121,7 +122,7 @@ export function progressForWorkoutLog(data: AppData, current: WorkoutLog): Exerc
   return compareExerciseProgress(
     previous,
     current,
-    descriptorForExercise({ name: current.exercise_name, movement_id: current.movement_id }),
+    descriptorForWorkoutLog(current),
   )
 }
 

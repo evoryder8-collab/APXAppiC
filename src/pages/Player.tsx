@@ -483,7 +483,7 @@ export function Player() {
 
   const saveExerciseLog = (exIdx: number, entries: SetEntry[], skippedAll: boolean, override: boolean, advanceAfter = true): void => {
     const e = plan.exercises[exIdx]
-    const descriptor = descriptorForExercise({ name: e.name, movement_id: e.movement_id })
+    const descriptor = descriptorForExercise(e)
     if (!skippedAll && (
       entries.length !== e.planned_sets
       || entries.some((entry) => !isValidExerciseFacts(entry, descriptor))
@@ -1282,7 +1282,7 @@ function BlockView(props: {
       targetReps,
     )
     const captureReps = block.exercise.rep_unit === 'reps'
-    const descriptor = descriptorForExercise({ name: block.exercise.name, movement_id: block.exercise.movement_id })
+    const descriptor = descriptorForExercise(block.exercise)
     const captureRir = (captureReps || block.exercise.rep_unit === 'max') && descriptor.fields.includes('rir')
     return (
       <CenterCard accent={accent}>
@@ -1608,7 +1608,7 @@ function LogCard(props: {
   const t = (value: string): string => translateInterfaceText(value, language)
   const rec = props.recFor(exIdx)
   const existing = props.results[exIdx]
-  const descriptor = descriptorForExercise({ name: e.name, movement_id: e.movement_id })
+  const descriptor = descriptorForExercise(e)
   const timed = timedSeconds(e) != null
   const [sets, setSets] = useState<SetEntry[]>(() => [...Array(e.planned_sets)].map((_, index) => {
     const counted = countedRepsForSet(props.counted, exIdx, index + 1, e.per_side)
