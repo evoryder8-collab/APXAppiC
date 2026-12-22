@@ -66,6 +66,17 @@ test('a sentence with a number, a unit or a name in it leaves no English behind'
   }
 })
 
+test('words that said something else say what the English says', () => {
+  for (const [english, language, right] of [
+    ['Wearable data is active', 'th', 'ข้อมูลจากอุปกรณ์สวมใส่เปิดใช้งานอยู่'], ['With caffeine', 'ro', 'Cu cofeină'],
+    ['Below last time', 'ro', 'Mai puțin decât data trecută'], ['Lean dinner', 'ro', 'Cină ușoară'],
+    ['Partner-sync block 2 of 3.', 'ro', 'Blocul 2 din 3, sincronizat cu partenerul.'],
+  ] as const) assert.equal(translate(english, language), right)
+  // The coach pages have their own table. A second set here said "Plan confirmed" on the button that confirms it.
+  assert.equal(coachText('Coach note', 'ro'), 'Notă de la antrenor')
+  assert.equal(UI_TRANSLATIONS['Acknowledge plan'], undefined)
+})
+
 test('a name that a person typed is not read as a sentence or a list of ours', () => {
   for (const name of ['Back, Biceps', 'Family time', 'Banana, fresh']) for (const language of ['ro', 'th'] as const) {
     assert.equal(translate(name, language), name)
