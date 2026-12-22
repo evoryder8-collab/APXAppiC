@@ -477,7 +477,9 @@ export function translateInterfaceText(source: string, language: IntroLanguage):
   if (dynamic) return `${leading}${dynamic}${trailing}`
   if (core.includes('·') && core !== '·') return `${leading}${core.split('·').map((part) => translateInterfaceText(part, language)).join('·')}${trailing}`
   const list = core.split(/(, | or )/)
-  const known = list.map((part, index) => index % 2 ? (part === ', ' ? part : language === 'ro' ? ' sau ' : ' หรือ ') : exactTranslation(part, language))
+  // "Back" is a button and "Fresh" a feeling in the table. In a list they are a muscle or a food that a person typed.
+  const known = list.map((part, index) => index % 2 ? (part === ', ' ? part : language === 'ro' ? ' sau ' : ' หรือ ')
+    : /^(?:back|fresh)$/i.test(part) ? undefined : exactTranslation(part, language))
   if (list.length > 1 && known.every((part) => part != null)) return `${leading}${known.join('')}${trailing}`
 
   /* June is a person's immutable name throughout FITR MAX. Mask it from the

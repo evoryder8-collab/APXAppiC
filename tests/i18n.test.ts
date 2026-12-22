@@ -54,11 +54,17 @@ test('a sentence with a number, a unit or a name in it leaves no English behind'
     ['1,234 kg*', '1,234 kg*', '1,234 กก.*'], ['1 h 43 min', '1 h 43 min', '1 ชม. 43 นาที'], ['1 YEAR', '1 an', '1 ปี'],
     ['chest, shoulders', 'Piept, umeri', 'หน้าอก, ไหล่'], ['Nutrition· Settings', 'Nutriție· Setări', 'โภชนาการ· ตั้งค่า'],
     ['1 supplement checked', 'Suplimente bifate: 1', 'ติ๊กอาหารเสริมแล้ว 1 รายการ'], ['4 supplements reopened', 'Suplimente redeschise: 4', 'เปิดอาหารเสริมใหม่ 4 รายการ'],
-    ['Breakfast time', 'Este ora pentru: Mic dejun', 'ได้เวลาอาหารเช้า'], ['Vitamin D3 reopened', 'Vitamina D3: redeschis', 'เปิด วิตามินดี 3 ใหม่แล้ว'],
+    ['{meal} time', 'Este ora pentru: {meal}', 'ได้เวลา{meal}'], ['Vitamin D3 reopened', 'Vitamina D3: redeschis', 'เปิด วิตามินดี 3 ใหม่แล้ว'],
     ['Calibrated for Sam: age 30, 80 kg and 180 cm. ', 'Calibrat pentru Sam: 30 ani, 80 kg și 180 cm.  ', 'ปรับเทียบสำหรับ Sam: อายุ 30 ปี น้ำหนัก 80 กก. และส่วนสูง 180 ซม.  '],
   ]) {
     assert.equal(translate(english, 'ro'), romanian, english)
     assert.equal(translate(english, 'th'), thai, english)
+  }
+})
+
+test('a name that a person typed is not read as a sentence or a list of ours', () => {
+  for (const name of ['Back, Biceps', 'Family time', 'Banana, fresh']) for (const language of ['ro', 'th'] as const) {
+    assert.equal(translate(name, language), name)
   }
 })
 

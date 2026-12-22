@@ -3474,6 +3474,7 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['Hammer-Strength Row Machine', 'Ramat la aparat cu discuri', 'เครื่องโรว์แบบใส่แผ่นน้ำหนัก'],
   ['Hammer-Strength Incline Press', 'Împins înclinat la aparat cu discuri', 'เครื่องอินไคลน์เพรสแบบใส่แผ่นน้ำหนัก'],
   ['Sled Push or Drag', 'Sanie împinsă sau trasă', 'ดันหรือลากสเลด'],
+  ['{meal} time', 'Este ora pentru: {meal}', 'ได้เวลา{meal}'],
 ]
 
 const romanian = interfaceLocales.indexOf('ro')
@@ -3520,7 +3521,6 @@ const PLAN_BADGES: Array<[RegExp, string, string]> = [
   [/^All planned meals were logged, but their timing rhythm was (\d+)\/100$/, 'Toate mesele planificate au fost notate, dar ritmul orelor a fost $1/100', 'บันทึกมื้ออาหารครบ แต่จังหวะเวลาอยู่ที่ $1/100'],
   [/^(.+) moved from (\S+) to (\S+) because (.+) occupies the original date\. The original prescription remains visible\.$/, '$1 s-a mutat de pe $2 pe $3, pentru că $4 ocupă data inițială. Antrenamentul inițial rămâne vizibil.', 'ย้าย $1 จาก $2 ไป $3 เพราะ $4 ตรงกับวันเดิม แผนเดิมยังดูได้'],
   [/^(.+) logged$/, '$1: înregistrat', 'บันทึก $1 แล้ว'],
-  [/^(.+) time$/, 'Este ora pentru: $1', 'ได้เวลา$1'],
 ]
 
 export function translatePlanBadge(value: string, language: 'ro' | 'th', name = (part: string): string => part): string | null {
