@@ -2170,6 +2170,12 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['Breathe easily and stop if symptoms worsen.', 'Respiră ușor și oprește-te dacă simptomele se agravează.', 'หายใจสบาย ๆ และหยุดหากอาการแย่ลง'],
   ['Follow a mobility or recovery routine you trust. Log it only after you complete it.', 'Urmează o rutină de mobilitate sau recuperare în care ai încredere. Înregistreaz-o doar după ce o finalizezi.', 'ทำกิจวัตรเคลื่อนไหวหรือฟื้นตัวที่คุณไว้ใจ และบันทึกหลังทำเสร็จเท่านั้น'],
   ['Controlled, comfortable movement', 'Mișcare controlată și confortabilă', 'การเคลื่อนไหวที่ควบคุมได้และสบาย'],
+  ['This page could not open', 'Această pagină nu s-a putut deschide', 'เปิดหน้านี้ไม่ได้'],
+  ['Check your connection, then reload. Everything you saved is safe.', 'Verifică conexiunea, apoi reîncarcă. Tot ce ai salvat este în siguranță.', 'ตรวจสอบการเชื่อมต่อแล้วโหลดใหม่ ทุกอย่างที่คุณบันทึกไว้ยังอยู่ครบ'],
+  ['Still no connection. Try again when you are online.', 'Încă nu există conexiune. Încearcă din nou când ești online.', 'ยังไม่มีการเชื่อมต่อ ลองอีกครั้งเมื่อคุณออนไลน์'],
+  ['Finish your setup on the iPhone', 'Finalizează configurarea pe iPhone', 'ตั้งค่าให้เสร็จบน iPhone'],
+  ['This account is not set up yet. Open FITR MAX on your iPhone, sign in with the same account and complete the setup. Then reload this page.', 'Acest cont nu este configurat încă. Deschide FITR MAX pe iPhone, conectează-te cu același cont și finalizează configurarea. Apoi reîncarcă această pagină.', 'บัญชีนี้ยังตั้งค่าไม่เสร็จ เปิด FITR MAX บน iPhone ลงชื่อเข้าใช้ด้วยบัญชีเดียวกันแล้วตั้งค่าให้เสร็จ จากนั้นโหลดหน้านี้ใหม่'],
+  ['The barcode scanner could not open. Search for the food by name.', 'Scanerul de coduri de bare nu s-a putut deschide. Caută alimentul după nume.', 'เปิดเครื่องสแกนบาร์โค้ดไม่ได้ ค้นหาอาหารด้วยชื่อแทน'],
 ]
 
 const romanian = interfaceLocales.indexOf('ro')

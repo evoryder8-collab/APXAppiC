@@ -28,6 +28,7 @@ import {
 } from '../../lib/food'
 import { useFoodStore } from '../../store/FoodStore'
 import { DecimalInput } from '../DecimalInput'
+import { ErrorBoundary } from '../Recovery'
 import { GlassCard } from '../ui'
 import { BarcodeIcon } from '../Icons'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
@@ -1872,7 +1873,11 @@ export function MealComposer({
           />
         )}
       </AnimatePresence>
-      {scanner && <Suspense fallback={null}><BarcodeScanner allowFrontCamera={data.settings?.addons.food_scanner_front_camera ?? false} onDetected={(code) => void lookupCode(code)} onClose={() => setScanner(false)} /></Suspense>}
+      {scanner && (
+        <ErrorBoundary fallback={null} onError={() => { setScanner(false); setMessage(t('The barcode scanner could not open. Search for the food by name.')) }}>
+          <Suspense fallback={null}><BarcodeScanner allowFrontCamera={data.settings?.addons.food_scanner_front_camera ?? false} onDetected={(code) => void lookupCode(code)} onClose={() => setScanner(false)} /></Suspense>
+        </ErrorBoundary>
+      )}
     </div>
   )
 }

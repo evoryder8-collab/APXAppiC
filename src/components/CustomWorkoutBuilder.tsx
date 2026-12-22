@@ -17,6 +17,7 @@ import {
   type ExerciseCatalogItem,
   type ExerciseCategory,
 } from '../data/exerciseCatalog'
+import { ErrorBoundary } from './Recovery'
 import { GhostButton, GradientButton, Sheet } from './ui'
 import { followAlongFields, suggestedRestSeconds } from '../lib/sessionShape'
 import {
@@ -380,9 +381,11 @@ export function CustomWorkoutBuilder({
             <p className="mt-1 text-[10px] leading-relaxed text-ink-faint">{t('If that day already has a workout, FITR MAX will ask before replacing it.')}</p>
           </div>
         </div>
-        <Suspense fallback={<div className="h-[188px] animate-pulse rounded-3xl bg-slate-900" />}>
-          <HologramStage dayType="custom" accent={accent} height={188} exerciseNames={selectedNames} />
-        </Suspense>
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={<div className="h-[188px] animate-pulse rounded-3xl bg-slate-900" />}>
+            <HologramStage dayType="custom" accent={accent} height={188} exerciseNames={selectedNames} />
+          </Suspense>
+        </ErrorBoundary>
       </div>
 
       <div className="mt-5">

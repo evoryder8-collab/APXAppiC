@@ -186,6 +186,8 @@ interface StoreValue {
   coachContext: CoachAccountContext
   appAccess: AccountAccessResolution
   ready: boolean
+  /** The signed-in account was read from the server, so a missing profile really is missing. */
+  accountLoaded: boolean
   dailyLogsReady: boolean
   authed: boolean
   accountCreatedAt?: string
@@ -474,7 +476,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [serverOwner, setServerOwner] = useState<string | null>(null)
   const serverOwnerRef = useRef<string | null>(null)
   serverOwnerRef.current = serverOwner
-  const dailyLogsReady = isLocalMode || (!!session && serverOwner === session.user.id && serverOwner === data.profile?.user_id)
+  const accountLoaded = isLocalMode || (!!session && serverOwner === session.user.id)
+  const dailyLogsReady = isLocalMode || (accountLoaded && serverOwner === data.profile?.user_id)
   const [appAccess, setAppAccess] = useState<AccountAccessResolution>(() =>
     isLocalMode ? localAccountAccess(LOCAL_USER) : pendingAccountAccess(null),
   )
@@ -1880,6 +1883,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     coachContext,
     appAccess,
     ready,
+    accountLoaded,
     dailyLogsReady,
     authed: isLocalMode || !!session,
     accountCreatedAt: session && session.user.id === data.profile?.user_id ? session.user.created_at : undefined,
@@ -1918,6 +1922,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     engine,
     avatarDomainScores,
     ready,
+    accountLoaded,
     dailyLogsReady,
     remove,
     recordFitnessEvidence,

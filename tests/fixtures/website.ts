@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { readdirSync, renameSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -163,6 +164,8 @@ export interface Website {
   open: (backend: Backend, options?: {
     email?: string; hash?: string; language?: string; storage?: Record<string, string>; timezone?: string
   }) => Promise<Page>
+  /** Takes the file of a page off the server, as a new deploy does. Returns how to put it back. */
+  remove: (chunk: string) => () => void
   close: () => Promise<void>
 }
 
@@ -174,7 +177,7 @@ export async function startWebsite(): Promise<Website> {
     define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(HOST), 'import.meta.env.VITE_SUPABASE_ANON_KEY': '"anon"' },
     build: { outDir, minify: false, reportCompressedSize: false, chunkSizeWarningLimit: 9_999 },
   })
-  const server = await preview({ configFile: false, envDir: false, build: { outDir }, preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+  const server = await preview({ configFile: false, envDir: false, appType: 'mpa', build: { outDir }, preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
   const address = server.httpServer.address()
   if (!address || typeof address !== 'object') throw new Error('The preview server has no address')
   const origin = `http://127.0.0.1:${address.port}`
@@ -209,6 +212,11 @@ export async function startWebsite(): Promise<Website> {
       const page = await context.newPage()
       await page.goto(`${origin}/#${hash}`)
       return page
+    },
+    remove(chunk) {
+      const file = join(outDir, 'assets', readdirSync(join(outDir, 'assets')).find(name => name.startsWith(`${chunk}-`) && name.endsWith('.js'))!)
+      renameSync(file, `${file}.gone`)
+      return () => { renameSync(`${file}.gone`, file) }
     },
     async close() {
       await browser.close()

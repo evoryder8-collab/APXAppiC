@@ -223,4 +223,94 @@ describe('the website for a stranger', () => {
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })
+
+  it('a page that cannot load says so and opens again', async () => {
+    const backend = new Backend({ [first]: accountWithPreset() })
+    const page = await open(backend, { email: first })
+    let loads = 0
+    page.on('load', () => { loads += 1 })
+    const home = page.getByRole('button', { name: 'Add water' })
+    const breakfast = page.getByRole('button', { name: /^Breakfast/ }).first()
+    const problem = page.getByRole('heading', { name: 'This page could not open' })
+    const reload = page.getByRole('button', { name: 'Reload FITR MAX' })
+    await home.waitFor()
+
+    // The file never comes back: one reload, then a readable page.
+    const restore = site.remove('Nutrition')
+    await go(page, '/nutrition')
+    await waitFor(() => loads === 1)
+    await problem.waitFor()
+    await page.waitForTimeout(2_000)
+    assert.equal(loads, 1)
+    await page.getByRole('link', { name: 'FITR MAX home' }).click()
+    await home.waitFor()
+    await page.goBack()
+    await problem.waitFor()
+    restore()
+    await reload.click()
+    await breakfast.waitFor()
+    assert.equal(loads, 2)
+
+    // Without a connection the message stays until there is one again.
+    await page.getByRole('link', { name: 'FITR MAX home' }).click()
+    await home.waitFor()
+    await page.context().setOffline(true)
+    await go(page, '/settings')
+    await problem.waitFor()
+    await reload.click()
+    await page.getByText('Still no connection. Try again when you are online.').waitFor()
+    assert.equal(loads, 2)
+    await page.context().setOffline(false)
+    await reload.click()
+    await page.getByRole('heading', { name: 'Settings' }).waitFor()
+    await page.context().close()
+
+    // After a deploy the old files are gone, but the new page has them.
+    const tab = await open(backend, { email: first })
+    await tab.getByRole('button', { name: 'Add water' }).waitFor()
+    const deployed = site.remove('Nutrition')
+    tab.on('request', request => { if (request.isNavigationRequest()) deployed() })
+    await go(tab, '/nutrition')
+    await tab.getByRole('button', { name: /^Breakfast/ }).first().waitFor()
+
+    // A missing scanner must not take the typed meal with it.
+    const scanner = site.remove('BarcodeScanner')
+    const meal = await openBreakfast(tab)
+    await meal.getByRole('button', { name: /My eggs/ }).click()
+    await tab.getByRole('button', { name: /^Add preset items/ }).click()
+    await meal.getByRole('button', { name: 'Scan a food barcode' }).click()
+    await tab.getByText('The barcode scanner could not open. Search for the food by name.').waitFor()
+    assert.equal(await meal.getByLabel('Amount for Whole egg, raw').inputValue(), '120')
+    scanner()
+    await tab.context().close()
+  })
+
+  it('an account without a finished setup is told where to finish it', async () => {
+    const skipped = newAccount(SECOND)
+    const finished = '00000000-0000-4000-8000-000000000004'
+    const backend = new Backend({
+      [first]: { id: FIRST, rows: {} },
+      [second]: { id: SECOND, rows: { settings: [{ ...skipped.rows.settings[0], addons: { training_induction_skipped: true } }] } },
+      'finished@example.test': newAccount(finished),
+    })
+    const notice = { name: 'Finish your setup on the iPhone' }
+    for (const [email, routes] of [[first, ['/', '/nutrition', '/settings']], [second, ['/nutrition', '/settings']]] as const) {
+      const page = await open(backend, { email, hash: routes[0] })
+      for (const route of routes) {
+        await go(page, route)
+        await page.getByRole('heading', notice).waitFor()
+      }
+      await page.getByRole('button', { name: 'Sign out' }).click()
+      await page.getByText('Enter APEX').waitFor()
+      assert.deepEqual(page.errors, [])
+      await page.context().close()
+    }
+
+    backend.latency = 800
+    const page = await open(backend, { email: 'finished@example.test' })
+    const seen = page.getByRole('heading', notice).waitFor({ timeout: 6_000 }).then(() => true, () => false)
+    await page.getByRole('button', { name: 'Add water' }).waitFor()
+    assert.equal(await seen, false)
+    await page.context().close()
+  })
 })
