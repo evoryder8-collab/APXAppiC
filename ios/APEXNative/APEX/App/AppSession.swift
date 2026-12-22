@@ -458,6 +458,8 @@ final class AppSession {
     @ObservationIgnored private var lastShadowObservationSignature: String?
     @ObservationIgnored private var suspendedAccessOwnerID: UUID?
     @ObservationIgnored private var accessServiceSuspensionTask: Task<Void, Never>?
+    /// Live updates could not start, for example without signal. The next return to the app starts them.
+    @ObservationIgnored private var liveSyncWaiting = false
 
     #if DEBUG
     private static let firstRunFixtureOwnerID = UUID(
@@ -468,13 +470,14 @@ final class AppSession {
     init(
         developerSandboxRole: DeveloperSandboxRole? = nil,
         offlineStore: OfflineStore? = nil,
+        service injected: SupabaseService? = nil,
         foodSearchProvider: @escaping FoodSearchProvider = { query in
             try await SupabaseService.shared.searchFoods(query: query)
         }
     ) {
         self.developerSandboxRole = developerSandboxRole
         let isSandbox = developerSandboxRole != nil
-        service = isSandbox ? SupabaseService(localOnly: true) : .shared
+        service = injected ?? (isSandbox ? SupabaseService(localOnly: true) : .shared)
         self.offlineStore = offlineStore ?? (isSandbox ? OfflineStore(memoryOnly: true) : .shared)
         let suiteName = isSandbox ? "apex.developer-sandbox.\(UUID().uuidString)" : nil
         sandboxDefaultsSuiteName = suiteName
@@ -528,6 +531,7 @@ final class AppSession {
         accountGeneration.advance()
         authenticatedOwnerID = nil
         healthLinkQuestion = nil
+        liveSyncWaiting = false
         browsingDate = .now
         followedToday = browsingDate.apexDateKey
         browsingDateHeld = false
@@ -1207,8 +1211,9 @@ final class AppSession {
         }
         #endif
 
-        if let userID = await service.currentUserID() {
-            guard accountGeneration.accepts(accountToken) else { return }
+        // Only the stored sign-in decides what opens. Renewing it can take a minute on a slow network, so that
+        // goes on behind the saved data.
+        if let userID = service.storedUserID {
             authenticatedOwnerID = userID
             EntitlementStore.shared.prepareForAccount(userID)
             if let cachedAccess = try? await offlineStore.loadAccountAccess(for: userID) {
@@ -1238,6 +1243,8 @@ final class AppSession {
                 }
             }
             do {
+                try await service.renewSignIn()
+                guard accountGeneration.accepts(accountToken) else { return }
                 do {
                     try await refreshAccountAccess(expectedUserID: userID)
                 } catch {
@@ -1280,11 +1287,19 @@ final class AppSession {
                 return
             } catch {
                 guard accountGeneration.accepts(accountToken) else { return }
+                if SupabaseService.endedSignIn(error), await leaveEndedSignIn() { return }
+                EntitlementStore.shared.markUnavailable(expectedUserID: userID)
                 guard accountAccessAllowsPrivateWork(for: userID) else {
                     routeToAccessRecoveryBoundary(for: userID)
                     return
                 }
                 if TrainingInduction.belongsToAccount(data, userID: userID) {
+                    liveSyncWaiting = true
+                    let waiting = try? await offlineStore.pendingOperations(for: userID).count
+                    guard accountGeneration.accepts(accountToken) else { return }
+                    pendingSyncCount = waiting ?? pendingSyncCount
+                    await refreshFailedSyncOperations()
+                    guard accountGeneration.accepts(accountToken) else { return }
                     /* No alert: the sync indicator already shows this, and a modal on
                        every launch without signal trains people to dismiss modals. */
                     /* Health still imports. It comes off the phone, not the
@@ -1730,6 +1745,28 @@ final class AppSession {
                resurrecting the account or trapping them behind recovery. */
             guard accountGeneration.accepts(accountToken) else { return }
         }
+    }
+
+    /// The server ended this sign-in, so nothing can be read or saved any more: back to Welcome. The phone keeps
+    /// the account's copy and its unsent changes for the next sign-in. An open workout or run is finished first.
+    private func leaveEndedSignIn() async -> Bool {
+        guard openWorkoutScreens == 0,
+              [.idle, .finished].contains(OrbitLocationManager.shared.state) else { return false }
+        beginAccountBoundary()
+        let accountToken = completeAccountBoundary()
+        route = .welcome
+        alertMessage = "Sign in again to continue."
+        isBusy = true
+        try? await service.signOut()
+        if accountGeneration.accepts(accountToken) { isBusy = false }
+        return true
+    }
+
+    /// The same, when the server ended it while the app was open or in the background.
+    private func leftEndedSignIn() async -> Bool {
+        guard authenticatedOwnerID != nil, service.client != nil, service.storedUserID == nil,
+              !APEXRuntimeEnvironment.usesLocalUITestFixture() else { return false }
+        return await leaveEndedSignIn()
     }
 
     func refreshDashboard(
@@ -2691,6 +2728,7 @@ final class AppSession {
     private func refresh(includeAccess: Bool) async {
         if isDeveloperSandbox { return }
         if includeAccess { await resolveEntitlements() }
+        if await leftEndedSignIn() { return }
         guard let ownerID = authenticatedOwnerID else { return }
         guard accountAccessAllowsPrivateWork(for: ownerID) else {
             routeToAccessRecoveryBoundary(for: ownerID)
@@ -2741,6 +2779,7 @@ final class AppSession {
         if ProcessInfo.processInfo.arguments.contains("-apex-ui-test") { return }
         #endif
         await resolveEntitlements()
+        if await leftEndedSignIn() { return }
         guard let ownerID = authenticatedOwnerID else { return }
         guard accountAccessAllowsPrivateWork(for: ownerID) else {
             routeToAccessRecoveryBoundary(for: ownerID)
@@ -2763,6 +2802,7 @@ final class AppSession {
         await importHealthQuietly(operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
         try? await refreshNudges(operation: operation)
+        if liveSyncWaiting { await startRealtimeSync(operation: operation) }
     }
 
     func handleAuthCallback(_ url: URL) async {
@@ -9434,6 +9474,7 @@ final class AppSession {
         await retryPendingHydrationMutations(operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
         bindHealthBackgroundMonitoring(operation: operation)
+        liveSyncWaiting = false
         do {
             try await service.startRealtime { [weak self, operation] in
                 Task { @MainActor [weak self] in
@@ -9444,6 +9485,7 @@ final class AppSession {
         } catch {
             // Foreground refresh and the offline outbox remain available if
             // Realtime is temporarily unavailable.
+            if accountOperationIsCurrent(operation) { liveSyncWaiting = true }
         }
     }
 

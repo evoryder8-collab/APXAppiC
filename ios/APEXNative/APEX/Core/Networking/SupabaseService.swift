@@ -228,9 +228,29 @@ actor SupabaseService {
         }
     }
 
+    /// Whose sign-in this phone holds, without asking the server. Nil once it has been ended.
+    nonisolated var storedUserID: UUID? { client?.auth.currentUser?.id }
+
+    /// Who is signed in. Without an answer from the server that is still the person of the stored sign-in.
     func currentUserID() async -> UUID? {
         guard let client else { return nil }
-        return try? await client.auth.session.user.id
+        do { return try await client.auth.session.user.id }
+        catch { return Self.endedSignIn(error) ? nil : storedUserID }
+    }
+
+    /// Renews an expired sign-in. A valid one needs no network.
+    func renewSignIn() async throws {
+        _ = try await client?.auth.session
+    }
+
+    /// The server said no to the stored sign-in. No signal, a slow or busy server and the login page of
+    /// somebody's Wi-Fi are not a no.
+    nonisolated static func endedSignIn(_ error: Error) -> Bool {
+        switch error as? AuthError {
+        case .sessionMissing: true
+        case let .api(_, code, _, _): code == .userBanned || code == .userNotFound
+        default: false
+        }
     }
 
     func loadWorkoutSessionIdentities(
@@ -697,6 +717,10 @@ actor SupabaseService {
 
     func replay(_ operation: OfflineOperation, ownerID: UUID? = nil) async throws {
         assertRemoteMutationAllowed()
+        // Without a sign-in a request goes out as nobody, and a removal sent as nobody is answered with success.
+        if let client, let ownerID {
+            guard try await client.auth.session.user.id == ownerID else { throw CancellationError() }
+        }
         switch operation.kind {
         case .upsert:
             guard let payload = operation.payload else { throw APEXServiceError.invalidOfflineOperation }
