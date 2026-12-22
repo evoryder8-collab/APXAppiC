@@ -254,7 +254,7 @@ struct WelcomeView: View {
         case .failure(let error):
             /* A cancelled sheet is not a failure worth an alert. */
             if (error as? ASAuthorizationError)?.code == .canceled { return }
-            session.alertMessage = error.localizedDescription
+            session.alertMessage = "Apple did not return a usable sign-in. Please try again."
         case .success(let authorization):
             guard
                 let credential = authorization.credential as? ASAuthorizationAppleIDCredential,

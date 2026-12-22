@@ -6253,3 +6253,15 @@
 "This meal preset changed on another device. Refresh before editing it again." = "มีการแก้ไขมื้ออาหารที่บันทึกไว้นี้บนอุปกรณ์อื่น โปรดรีเฟรชข้อมูลก่อนแก้ไขอีกครั้ง";
 "Discard together" = "ทิ้งพร้อมกัน";
 "A newer edit has synced. Discard this older change." = "ซิงค์การแก้ไขที่ใหม่กว่าแล้ว โปรดทิ้งการเปลี่ยนแปลงเก่านี้";
+"The email address or password is incorrect." = "อีเมลหรือรหัสผ่านไม่ถูกต้อง";
+"Confirm your email first. Open the link we sent you, then sign in here." = "ยืนยันอีเมลของคุณก่อน เปิดลิงก์ที่เราส่งให้ แล้วเข้าสู่ระบบที่นี่";
+"This email address already has an account. Sign in instead." = "อีเมลนี้มีบัญชีอยู่แล้ว โปรดเข้าสู่ระบบแทน";
+"Choose a longer password that is hard to guess." = "เลือกรหัสผ่านที่ยาวขึ้นและเดาได้ยาก";
+"Choose a password that is different from your old one." = "เลือกรหัสผ่านที่ไม่ซ้ำกับรหัสเดิม";
+"This email address cannot be used. Check it or try another one." = "ใช้อีเมลนี้ไม่ได้ โปรดตรวจสอบหรือลองอีเมลอื่น";
+"Check your email address and password, then try again." = "ตรวจสอบอีเมลและรหัสผ่าน แล้วลองอีกครั้ง";
+"New accounts cannot be created right now. Please try again later." = "ขณะนี้ยังสร้างบัญชีใหม่ไม่ได้ โปรดลองอีกครั้งภายหลัง";
+"Too many attempts. Wait a few minutes, then try again." = "ลองหลายครั้งเกินไป รอสักครู่แล้วลองอีกครั้ง";
+"This link is no longer valid. Request a new one." = "ลิงก์นี้ใช้ไม่ได้แล้ว โปรดขอลิงก์ใหม่";
+"This account is blocked and cannot sign in." = "บัญชีนี้ถูกระงับและเข้าสู่ระบบไม่ได้";
+"That did not work. Please try again in a moment." = "ดำเนินการไม่สำเร็จ โปรดลองอีกครั้งในอีกสักครู่";

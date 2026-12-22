@@ -1075,3 +1075,34 @@ enum APEXServiceError: LocalizedError {
         }
     }
 }
+
+/// The server's sign-in answers are English sentences for developers. This is the sentence a person reads,
+/// as a key of the language tables.
+enum AuthFailureCopy {
+    static func key(for error: any Error) -> String {
+        if let error = error as? APEXServiceError { return error.localizedDescription }
+        if error is URLError { return "Could not reach FITR MAX. Try again when you are online." }
+        guard let error = error as? AuthError else { return "That did not work. Please try again in a moment." }
+        if case .pkceGrantCodeExchange = error { return "This link is no longer valid. Request a new one." }
+        if case .implicitGrantRedirect = error { return "This link is no longer valid. Request a new one." }
+        return switch error.errorCode {
+        case .invalidCredentials: "The email address or password is incorrect."
+        case .emailNotConfirmed: "Confirm your email first. Open the link we sent you, then sign in here."
+        case .userAlreadyExists, .emailExists: "This email address already has an account. Sign in instead."
+        case .weakPassword: "Choose a longer password that is hard to guess."
+        case .samePassword: "Choose a password that is different from your old one."
+        case ErrorCode("email_address_invalid"), .emailAddressNotAuthorized:
+            "This email address cannot be used. Check it or try another one."
+        case .validationFailed: "Check your email address and password, then try again."
+        case .signupDisabled: "New accounts cannot be created right now. Please try again later."
+        case .overRequestRateLimit, .overEmailSendRateLimit: "Too many attempts. Wait a few minutes, then try again."
+        case .otpExpired, .flowStateExpired, .flowStateNotFound, .badCodeVerifier:
+            "This link is no longer valid. Request a new one."
+        case .sessionNotFound, .sessionExpired, .refreshTokenNotFound, .refreshTokenAlreadyUsed, .badJWT, .invalidJWT,
+             .reauthenticationNeeded:
+            "Sign in again to continue."
+        case .userBanned: "This account is blocked and cannot sign in."
+        default: "That did not work. Please try again in a moment."
+        }
+    }
+}

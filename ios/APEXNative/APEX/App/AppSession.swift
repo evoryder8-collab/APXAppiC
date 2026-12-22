@@ -1355,7 +1355,7 @@ final class AppSession {
                 accountToken = completeAccountBoundary()
                 boundaryCompleted = true
             }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -1405,7 +1405,7 @@ final class AppSession {
                 accountToken = completeAccountBoundary()
                 boundaryCompleted = true
             }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -1442,7 +1442,7 @@ final class AppSession {
                 accountToken = completeAccountBoundary()
                 boundaryCompleted = true
             }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -2927,7 +2927,7 @@ final class AppSession {
                 route = .welcome
             }
             guard accountGeneration.accepts(accountToken) else { return }
-            alertMessage = error.localizedDescription
+            alertMessage = AuthFailureCopy.key(for: error)
         }
     }
 

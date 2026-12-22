@@ -6271,3 +6271,15 @@
 "This meal preset changed on another device. Refresh before editing it again." = "別のデバイスでこの食事テンプレートが変更されました。再編集の前にデータを更新してください。";
 "Discard together" = "まとめて破棄";
 "A newer edit has synced. Discard this older change." = "新しい変更が同期されました。この古い変更を破棄してください。";
+"The email address or password is incorrect." = "メールアドレスまたはパスワードが正しくありません。";
+"Confirm your email first. Open the link we sent you, then sign in here." = "先にメールアドレスを確認してください。お送りしたリンクを開いてから、ここでサインインしてください。";
+"This email address already has an account. Sign in instead." = "このメールアドレスのアカウントはすでにあります。サインインしてください。";
+"Choose a longer password that is hard to guess." = "もっと長く、推測されにくいパスワードを選んでください。";
+"Choose a password that is different from your old one." = "以前とは違うパスワードを選んでください。";
+"This email address cannot be used. Check it or try another one." = "このメールアドレスは使えません。確認するか、別のアドレスをお試しください。";
+"Check your email address and password, then try again." = "メールアドレスとパスワードを確認して、もう一度お試しください。";
+"New accounts cannot be created right now. Please try again later." = "現在、新しいアカウントを作成できません。しばらくしてからもう一度お試しください。";
+"Too many attempts. Wait a few minutes, then try again." = "試行回数が多すぎます。数分待ってからもう一度お試しください。";
+"This link is no longer valid. Request a new one." = "このリンクは無効になりました。新しいリンクをリクエストしてください。";
+"This account is blocked and cannot sign in." = "このアカウントはブロックされているため、サインインできません。";
+"That did not work. Please try again in a moment." = "うまくいきませんでした。少ししてからもう一度お試しください。";
