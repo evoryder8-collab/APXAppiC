@@ -2,7 +2,8 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import test from 'node:test'
+import test, { before } from 'node:test'
+import { EXERCISE_CHOICES, shownExerciseName } from '../src/data/exerciseCatalog.ts'
 import { MOVEMENTS } from '../src/data/movements.ts'
 import { buildSeedData } from '../src/data/seed.ts'
 import { followAlongFields } from '../src/lib/sessionShape.ts'
@@ -304,8 +305,10 @@ test('every chosen item leads to an exercise that uses it and no plan needs more
   }
 })
 
-test('new plans and rows without an id both find the movement of a generated name', () => {
-  const byName = new Map<string, string | null>()
+/** Every exercise name the generator can write, with its movement id. */
+const byName = new Map<string, string | null>()
+
+before(() => {
   const kits = [[], ['pullup_bar'], ['weighted_vest'], ['weighted_backpack'], ['resistance_bands'], EQUIPMENT_CATALOG.map(item => item.id)]
   for (const venue of ['home', 'outdoors', 'gym'] as const) for (const equipment of kits) {
     for (const [health, sessions_per_week] of [[{}, 2], [{}, 4], [{}, 7], [{ pain_areas: ['knee'] }, 3], [{ recent_operation: true }, 3]] as const) {
@@ -313,6 +316,22 @@ test('new plans and rows without an id both find the movement of a generated nam
       for (const row of plan.exercises) byName.set(row.name, row.movement_id ?? null)
     }
   }
+})
+
+test('a plan shows and says the exercise it planned, not the one its history counts with', () => {
+  const folded = new Map(Object.entries(UI_TRANSLATIONS).map(([name, words]) => [name.toLowerCase(), words]))
+  const library = new Map(EXERCISE_CHOICES.map(item => [item.name, item.names]))
+  const founders = (['constantine', 'june', 'matthew', 'iulian'] as const).flatMap(persona => buildSeedData(userId, persona).exercises)
+  for (const name of new Set([...byName.keys(), ...founders.map(row => row.name)])) {
+    assert.equal((shownExerciseName(name, 'en') ?? name).toLowerCase(), name.toLowerCase())
+    const words = UI_TRANSLATIONS[name] ?? library.get(name) ?? folded.get(name.toLowerCase())
+    assert.ok(words, `${name} has no translation`)
+    for (const language of ['ro', 'th'] as const) assert.equal(shownExerciseName(name, language) ?? words[language], words[language], name)
+  }
+  assert.equal(shownExerciseName('Controlled Chair Squat', 'ro'), null, 'the table has its own words for it')
+})
+
+test('new plans and rows without an id both find the movement of a generated name', () => {
   const expected = {
     'Assisted Pull-Up': 'band_assisted_pull_up', 'Backpack Front Squat': 'goblet_squat', 'Band Hip Hinge': 'band_good_morning',
     'Controlled Chair Squat': 'sit_to_stand', 'Incline Pike Press': 'pike_push_up', 'Supported Split Squat': 'split_squat',

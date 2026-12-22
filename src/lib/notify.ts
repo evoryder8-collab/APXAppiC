@@ -62,7 +62,7 @@ export function startReminderLoop(
       const t = minutesOf(meal.time)
       if (now >= t && now < t + 2 && !firedToday(`meal-${meal.id}`)) {
         markFired(`meal-${meal.id}`)
-        new Notification(translate(`${meal.name} time`), {
+        new Notification(translate('{meal} time').replace('{meal}', () => translate(meal.name)), {
           body: translate(meal.foods),
           tag: `meal-${meal.id}`,
         })

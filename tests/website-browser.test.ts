@@ -4,6 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { EXERCISE_CATALOG } from '../src/data/exerciseCatalog.ts'
 import { COMMON_FOODS } from '../src/data/foodSeeds.ts'
 import { todaysNutrition } from '../src/lib/todaysNutrition.ts'
+import { UI_TRANSLATIONS } from '../src/lib/translations.ts'
 import { EMPTY_DATA, type AppData } from '../src/lib/types.ts'
 import { createCampaign, EMPTY_INDUCTION_ANSWERS, generateCampaignSessions } from '../src/orbit/domain/campaign.ts'
 import { calculateRunMetrics } from '../src/orbit/domain/geo.ts'
@@ -276,17 +277,23 @@ describe('the website for a stranger', () => {
     }))
     await page.reload()
     await waitFor(() => live !== undefined)
-    await page.waitForTimeout(1_000)
-    const before = saves()
+    /** The number of saves once none has come for a while, however late the page's own first save is. */
+    const settled = async () => {
+      for (let tries = 0, last = -1; tries < 20 && last !== saves(); tries++) {
+        last = saves()
+        await page.waitForTimeout(1_500)
+      }
+      return saves()
+    }
+    const before = await settled()
     const other = { ...backend.rows('daily_logs').find(row => row.date === TODAY)!, estimated_tdee: 1_234 }
     live!(other)
-    await waitFor(() => saves() === before + 1)
+    await waitFor(() => saves() > before)
     for (let answer = 0; answer < 3; answer++) {
-      await page.waitForTimeout(700)
+      assert.equal(await settled(), before + 1)
       live!(other)
     }
-    await page.waitForTimeout(1_000)
-    assert.equal(saves(), before + 1)
+    assert.equal(await settled(), before + 1)
     await page.context().close()
   })
 
@@ -838,6 +845,69 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
+  // Words an English sentence can hardly do without. Romanian and Thai have none of them.
+  const english = /(?<!\p{L})(the|your|you|this|that|not|from|when|before|after|today|choose|tap|yet|of|with|for|and|sets|reps|workout|meal|week|athlete)(?!\p{L})/iu
+  const technical = /\d{4}-\d\d-\d\d|\b25[67]\d\b|undefined|\bnull\b|NaN|TypeError|Cannot read|permission denied/
+  const names = new Set(EXERCISE_CATALOG.map(exercise => exercise.name))
+  const said = (page: Page) => page.evaluate(() => {
+    const lines: string[] = []
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (walk.nextNode()) if (!walk.currentNode.parentElement?.closest('[data-no-translate], [lang=en], script, style')) lines.push(walk.currentNode.textContent!.trim())
+    for (const name of ['placeholder', 'aria-label', 'title', 'alt']) {
+      for (const element of document.querySelectorAll(`[${name}]`)) if (!element.closest('[data-no-translate]')) lines.push(element.getAttribute(name)!)
+    }
+    return lines.filter(Boolean)
+  })
+  /** The lines of a page that are still English or technical, once `ready` is there. */
+  const untranslated = async (page: Page, route: string, ready: Locator) => {
+    await ready.waitFor()
+    const wrong = async () => (await said(page)).filter(line => !names.has(line) && (english.test(line) || technical.test(line)))
+    // The words change a moment after the page appears.
+    for (let tries = 0; tries < 50 && (await wrong()).length; tries++) await page.waitForTimeout(100)
+    return [...new Set((await wrong()).map(line => `${route}: ${line}`))]
+  }
+
+  it('Lena keeps her first letter, and reads and hears the planned exercise at home and in the guided player', async () => {
+    const profile = { display_name: 'Lena' }
+    const backend = new Backend({ [first]: newAccount(FIRST, { profile }), [second]: newAccount(SECOND, { profile, addons: { uiMode: 'advanced' } }) })
+    const initial = (page: Page) => page.locator('[data-no-translate]', { hasText: /^L$/ }).first().waitFor()
+    const left: string[] = []
+    for (const language of ['en', 'ro', 'th'] as const) {
+      // Its history counts as Sit-to-Stand.
+      const planned = 'Controlled Chair Squat'
+      const squat = language === 'en' ? planned : UI_TRANSLATIONS[planned][language]
+      const page = await open(backend, { email: first, language })
+      const session = page.getByTestId(/^simple-training-session-/).first()
+      await session.getByText(squat, { exact: true }).first().waitFor()
+      await initial(page)
+      if (language !== 'en') left.push(...await untranslated(page, `${language} simple home`, session))
+      await page.evaluate(() => {
+        const heard: string[] = []
+        Object.assign(window, { heard })
+        speechSynthesis.speak = ({ text }) => { heard.push(text) }
+      })
+      await session.getByRole('button').last().click()
+      // The first step is the warm-up, the second is the first set.
+      await page.locator('[role=navigation] button').nth(1).click()
+      const step = page.getByRole('heading', { name: squat, exact: true })
+      await step.waitFor()
+      const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard)
+      assert.ok(heard.some(text => text.startsWith(`${squat}.`)), heard.join(' | '))
+      if (language !== 'en') left.push(...await untranslated(page, `${language} player`, step))
+      assert.deepEqual(page.errors, [])
+      await page.context().close()
+    }
+    assert.deepEqual(left, [])
+
+    const thai = await open(backend, { email: second, language: 'th' })
+    for (const [route, heading] of [['/', 'อรุณสวัสดิ์'], ['/avatar', 'จังหวะเมตาบอลิซึม']]) {
+      await go(thai, route)
+      await thai.getByRole('heading', { name: heading }).first().waitFor()
+      await initial(thai)
+    }
+    await thai.context().close()
+  })
+
   it('the most used pages read as Romanian and as Thai, with a day in words and never a technical text', async () => {
     const account = newAccount(FIRST, { addons: { uiMode: 'advanced', hybrid_athlete_enabled: true } })
     const days = account.rows.program_days as unknown as { id: string; weekday: number }[]
@@ -864,27 +934,7 @@ describe('the website for a stranger', () => {
       archived: false, created_at: NOW, updated_at: NOW,
     }]
     const backend = new Backend({ [first]: account })
-    // Words an English sentence can hardly do without. Romanian and Thai have none of them.
-    const english = /(?<!\p{L})(the|your|you|this|that|not|from|when|before|after|today|choose|tap|yet|of|with|for|and|sets|reps|workout|meal|week|athlete)(?!\p{L})/iu
-    const technical = /\d{4}-\d\d-\d\d|\b25[67]\d\b|undefined|\bnull\b|NaN|TypeError|Cannot read|permission denied/
-    const names = new Set(EXERCISE_CATALOG.map(exercise => exercise.name))
-    const said = (page: Page) => page.evaluate(() => {
-      const lines: string[] = []
-      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-      while (walk.nextNode()) if (!walk.currentNode.parentElement?.closest('[data-no-translate], [lang=en], script, style')) lines.push(walk.currentNode.textContent!.trim())
-      for (const name of ['placeholder', 'aria-label', 'title', 'alt']) {
-        for (const element of document.querySelectorAll(`[${name}]`)) if (!element.closest('[data-no-translate]')) lines.push(element.getAttribute(name)!)
-      }
-      return lines.filter(Boolean)
-    })
     const left: string[] = []
-    const read = async (page: Page, route: string, heading: string) => {
-      await page.getByRole('heading', { name: heading }).first().waitFor()
-      const wrong = async () => (await said(page)).filter(line => !names.has(line) && (english.test(line) || technical.test(line)))
-      // The words change a moment after the page appears.
-      for (let tries = 0; tries < 50 && (await wrong()).length; tries++) await page.waitForTimeout(100)
-      left.push(...new Set((await wrong()).map(line => `${route}: ${line}`)))
-    }
     for (const language of ['ro', 'th'] as const) {
       const page = await open(backend, { email: first, language })
       for (const [route, ro, th] of [
@@ -901,7 +951,7 @@ describe('the website for a stranger', () => {
         ['/coach/invite/gone', 'Acceptă invitația antrenorului', 'ยอมรับคำเชิญจากโค้ช'],
       ]) {
         await go(page, route)
-        await read(page, `${language} ${route}`, language === 'ro' ? ro : th)
+        left.push(...await untranslated(page, `${language} ${route}`, page.getByRole('heading', { name: language === 'ro' ? ro : th }).first()))
       }
       assert.deepEqual(page.errors, [])
       await page.context().close()

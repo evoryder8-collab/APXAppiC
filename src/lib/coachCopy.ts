@@ -28,7 +28,7 @@ const COPY: Record<string, Record<IntroLanguage, string>> = {
   'Plan studio': { en: 'Plan studio', ro: 'Studio de planuri', th: 'สตูดิโอแผน' },
   'Plan title': { en: 'Plan title', ro: 'Titlul planului', th: 'ชื่อแผน' },
   'Objective': { en: 'Objective', ro: 'Obiectiv', th: 'เป้าหมาย' },
-  'Coach note': { en: 'Coach note', ro: 'Nota antrenorului', th: 'บันทึกจากโค้ช' },
+  'Coach note': { en: 'Coach note', ro: 'Notă de la antrenor', th: 'บันทึกจากโค้ช' },
   'Review date': { en: 'Review date', ro: 'Data revizuirii', th: 'วันที่ทบทวน' },
   'Add session': { en: 'Add session', ro: 'Adaugă sesiune', th: 'เพิ่มเซสชัน' },
   'Session name': { en: 'Session name', ro: 'Numele sesiunii', th: 'ชื่อเซสชัน' },

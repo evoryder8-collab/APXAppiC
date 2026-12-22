@@ -138,7 +138,8 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   const assessmentSummary = translateAvatarAssessmentSummary(value, language)
   if (assessmentSummary) return assessmentSummary
   const counted = value.match(/^(?:([~≈+-]?\s?\d[\d.,:×–-]*)\s)?(.+?)(\*?)$/)
-  const unit = counted && COUNTED_UNITS.find(([one, many]) => counted[2] === one || counted[2] === many)
+  // "minute" alone is the Romanian plural that a page has already written, not the English singular.
+  const unit = counted && value !== 'minute' && COUNTED_UNITS.find(([one, many]) => counted[2] === one || counted[2] === many)
   if (unit) {
     const template = unit[language === 'th' ? 4 : (counted[1] ? counted[1] === '1' : counted[2] !== unit[1]) ? 2 : 3]
     // Romanian says 20 de seturi, but 119 zile and 25 kg. A unit sign has one form, a noun has two.
@@ -477,7 +478,9 @@ export function translateInterfaceText(source: string, language: IntroLanguage):
   if (dynamic) return `${leading}${dynamic}${trailing}`
   if (core.includes('·') && core !== '·') return `${leading}${core.split('·').map((part) => translateInterfaceText(part, language)).join('·')}${trailing}`
   const list = core.split(/(, | or )/)
-  const known = list.map((part, index) => index % 2 ? (part === ', ' ? part : language === 'ro' ? ' sau ' : ' หรือ ') : exactTranslation(part, language))
+  // "Back" is a button and "Fresh" a feeling in the table. In a list they are a muscle or a food that a person typed.
+  const known = list.map((part, index) => index % 2 ? (part === ', ' ? part : language === 'ro' ? ' sau ' : ' หรือ ')
+    : /^(?:back|fresh)$/i.test(part) ? undefined : exactTranslation(part, language))
   if (list.length > 1 && known.every((part) => part != null)) return `${leading}${known.join('')}${trailing}`
 
   /* June is a person's immutable name throughout FITR MAX. Mask it from the

@@ -56,7 +56,7 @@ import { MealDayline, type MealDaylineSlot } from '../components/food/MealDaylin
 import { RecoveryCheckinCard } from '../components/RecoveryCheckinCard'
 import { WatchActivityCheckin } from '../components/WatchActivityCheckin'
 import { useAccountPortrait } from '../lib/useAccountPortrait'
-import { catalogExerciseByName, displayExerciseName } from '../data/exerciseCatalog'
+import { shownExerciseName } from '../data/exerciseCatalog'
 import { buildTimeline } from '../lib/playerTimeline'
 import { isFocusT25Name } from '../lib/focusT25'
 import { calendarDayState, loadActiveDate, rememberActiveDate } from '../lib/activeDate'
@@ -442,10 +442,6 @@ export function SimpleHome() {
     (total, candidate) => total + (candidate.exercises.length > 0 ? candidate.programDay?.est_minutes ?? Math.max(15, candidate.exercises.length * 8) : 0),
     0,
   )
-  const localizedExerciseName = (name: string): string => {
-    const catalogExercise = catalogExerciseByName(name)
-    return catalogExercise ? displayExerciseName(catalogExercise, language) : t(name)
-  }
   const trainingPanelTitle = dailyTrainingSessions.length > 0 ? t('Training preview') : workoutDone ? t('Completed training') : t('Training')
   const trainingPanelSubtitle = dailyTrainingSessions.length > 0 ? dayLabel(selectedDate, language) : workoutDone
     ? t(`${completedWorkoutSessions.length} ${completedWorkoutSessions.length === 1 ? 'completed workout' : 'completed workouts'}`)
@@ -1008,7 +1004,7 @@ export function SimpleHome() {
           <DailyTrainingSessionPreview key={`${profile?.user_id}:${selectedDate}:${day.id}`} session={item} trainToday={selectedDate > today}
             lightPlan={lightPlans.find((candidate) => candidate.programDay?.id === day.id)}
             completedLite={completedWorkoutSessions.find((session) => session.id === item.completedSessionID)?.is_lite}
-            translate={t} exerciseName={localizedExerciseName}
+            translate={t} exerciseName={(name) => shownExerciseName(name, language) ?? t(name)}
             onOpen={(lite) => {
               setQuickPanel(null)
               if (item.completedSessionID) setWorkoutStatsSessionId(item.completedSessionID)
@@ -1173,7 +1169,7 @@ export function SimpleHome() {
                   <SimpleMetric icon={<DropletIcon className="h-4 w-4" />} value={`${hydration.totalL.toFixed(1)}L`} label={t('Water')} done={waterDone} onClick={() => { setCustomWaterOpen(false); setQuickPanel('water') }} ariaLabel={t('Add water')} />
                   <SimpleMetric icon="✦" value={`${supplementDoneIds.size}/${data.supplements.length}`} label={t('Supps')} done={data.supplements.length > 0 && supplementDoneIds.size === data.supplements.length} onClick={() => setQuickPanel('supplements')} ariaLabel={t('Open supplements')} />
                   <SimpleMetric
-                    icon={portrait ? <img src={portrait} alt="" className={profile.avatar_path ? "size-full object-cover" : "h-full w-full scale-[2.35] object-contain [transform-origin:50%_32%]"} /> : profile.display_name.charAt(0)}
+                    icon={portrait ? <img src={portrait} alt="" className={profile.avatar_path ? "size-full object-cover" : "h-full w-full scale-[2.35] object-contain [transform-origin:50%_32%]"} /> : <span data-no-translate>{profile.display_name.charAt(0)}</span>}
                     value=""
                     label={t('Stats')}
                     done={false}
