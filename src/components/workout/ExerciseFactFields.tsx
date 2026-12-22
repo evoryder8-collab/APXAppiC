@@ -96,8 +96,10 @@ export function FactNumberInput({
           pattern={allowNegative ? '-?[0-9]*[.,]?[0-9]*' : '[0-9]*[.,]?[0-9]*'}
           disabled={disabled}
           value={inputText}
+          placeholder={value === 0 ? '0' : undefined}
           onFocus={() => {
-            setText(displayValue)
+            // An empty field cannot turn a typed 20 into 200, wherever the cursor lands.
+            setText(value === 0 ? '' : displayValue)
             setFocused(true)
             loadTip?.onFocus()
           }}
@@ -116,7 +118,7 @@ export function FactNumberInput({
             aria-label={`${label} (+/−)`}
             disabled={disabled}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => update(String(-(Number(inputText) || 0)))}
+            onClick={() => { if (Number(inputText)) update(String(-Number(inputText))) }}
             className="absolute inset-y-1 right-1 grid w-7 place-items-center rounded-lg bg-cyan-100 font-mono text-xs font-black text-cyan-900"
           >±</button>
         )}

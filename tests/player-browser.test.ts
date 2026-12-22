@@ -338,6 +338,30 @@ test('guided player in local mode', async t => {
     assert.ok(state.idx === 1 && state.elapsed > 0)
   })
 
+  await t.test('the rest card types over a zero wherever the cursor lands', async () => {
+    await mount({ name: 'Goblet Squat', movement_id: 'goblet_squat', increment_kg: 2.5 })
+    await click('End set at 1')
+    await run(500)
+    const weight = page.getByLabel('Weight used in kilograms')
+    const reps = page.getByRole('spinbutton', { name: 'Actual reps' })
+    const leave = () => weight.evaluate(() => (document.activeElement as HTMLElement).blur())
+    for (const [field, typed, shown] of [[weight, '10', '10'], [weight, '22,5', '22.5'], [reps, '12', '12']] as const) {
+      for (const at of [0.1, 0.5, 0.75]) {
+        await field.fill('0')
+        await leave()
+        const box = (await field.boundingBox())!
+        await field.click({ position: { x: box.width * at, y: box.height / 2 }, timeout: 5000 })
+        assert.equal(await field.inputValue(), '')
+        await leave()
+        assert.equal(await field.inputValue(), '0')
+        await field.click({ position: { x: box.width * at, y: box.height / 2 } })
+        await page.keyboard.type(typed)
+        await leave()
+        assert.equal(await field.inputValue(), shown)
+      }
+    }
+  })
+
   await t.test('switching leg order at the same index preserves the deadline', async () => {
     await mount(lunge)
     await run(1000)

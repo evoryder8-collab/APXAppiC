@@ -120,6 +120,34 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
+  it('a weight typed over a zero is the weight that was typed', async () => {
+    const page = await open(new Backend({ [first]: newAccount(FIRST) }), { email: first, hash: `/log/transition/${TODAY}` })
+    const weight = page.getByLabel('Load kg (+/−)', { exact: true }).first()
+    await weight.waitFor()
+    for (const [typed, shown] of [['10', '10'], ['22.5', '22.5'], ['22,5', '22.5']]) {
+      for (const at of [0.05, 0.3, 0.5]) { // the ± button takes the right end
+        await weight.fill('0')
+        await weight.blur()
+        const box = (await weight.boundingBox())!
+        const tap = () => weight.click({ position: { x: box.width * at, y: box.height / 2 } })
+        await tap()
+        assert.equal(await weight.inputValue(), '')
+        await weight.blur()
+        assert.equal(await weight.inputValue(), '0')
+        await tap()
+        await page.keyboard.type(typed)
+        await weight.blur()
+        assert.equal(await weight.inputValue(), shown)
+      }
+    }
+    await weight.focus()
+    assert.equal(await weight.inputValue(), '22.5')
+    await page.getByRole('button', { name: 'Load kg (+/−) (+/−)' }).first().click()
+    await weight.blur()
+    assert.equal(await weight.inputValue(), '-22.5')
+    await page.context().close()
+  })
+
   it('the four food amounts keep what is typed', async () => {
     const backend = new Backend({ [first]: accountWithPreset() })
     const page = await open(backend, { email: first, hash: '/nutrition' })
