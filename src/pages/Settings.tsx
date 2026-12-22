@@ -838,7 +838,7 @@ export function Settings() {
               <span className={label}>Height</span>
               <Stepper accent={violet} value={profile.height_cm} step={1} unit="cm" onChange={(v) => setProfile({ height_cm: v })} />
             </div>
-            <div className={row}>
+            <label className={row}>
               <span className={label}>Birthdate</span>
               <input
                 type="date"
@@ -849,8 +849,8 @@ export function Settings() {
                 }}
                 className="glass rounded-xl px-3 py-2 font-mono text-sm font-bold text-ink"
               />
-            </div>
-            <div className={row}>
+            </label>
+            <label className={row}>
               <span className={label}>Default training time</span>
               <input
                 type="time"
@@ -858,7 +858,7 @@ export function Settings() {
                 onChange={(e) => setProfile({ training_time: e.target.value })}
                 className="glass rounded-xl px-3 py-2 font-mono text-sm font-bold text-ink"
               />
-            </div>
+            </label>
           </div>
         </GlassCard>
 
