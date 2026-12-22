@@ -164,7 +164,10 @@ struct ExerciseFactFieldsView: View {
     private var rirText: Binding<String> {
         Binding(
             get: { values.rir.map(String.init) ?? "" },
-            set: { text in
+            set: { typed in
+                var text = typed
+                // A stored 0 gives way to what is typed beside it.
+                if values.rir == 0, text.count > 1, let zero = text.firstIndex(of: "0") { text.remove(at: zero) }
                 if text.isEmpty {
                     setRIR(nil)
                 } else if let rir = Int32(text), rir >= 0 {
@@ -351,6 +354,7 @@ private struct NumericFactField: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             TextField("0", text: Binding(get: { text }, set: { next in
+                guard next != text else { return }
                 text = next
                 edited = true
                 queueCommit(next)
@@ -370,10 +374,15 @@ private struct NumericFactField: View {
         }
         .onChange(of: focused) { _, next in
             focusChanged?(next)
-            if !next, edited {
+            if next {
+                // A stored 0 steps aside for the caret: typed before or after it, "10" became "010" or "100".
+                if value == 0 { text = "" }
+            } else if edited {
                 pendingCommit?.cancel()
                 commit(text)
                 edited = false
+            } else {
+                text = NumericFactDraft.display(value)
             }
         }
         .onDisappear {
