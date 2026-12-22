@@ -392,16 +392,19 @@ export function netKcalForBlock(block: ActivityBlock, weightKg: number, catalog 
   return type.supportsWatch ? Math.max(metEstimate, discountedWatch) : metEstimate
 }
 
+/* A whole-day Watch figure and the logged activities describe the same effort, so they are never added. The larger
+   one is the day's: a Watch that was off for part of the day must not shrink what was logged. */
+function dayActivityEnergy(wearableActiveCalories: number | null | undefined, logged: number): number {
+  return Math.max(Number.isFinite(wearableActiveCalories) ? Number(wearableActiveCalories) : 0, logged)
+}
+
 export function resolveDailyBurnedEnergy(
   wearableActiveCalories: number | null | undefined,
   logs: ReadonlyArray<{ computed_kcal: number }>,
 ): number {
-  if (Number.isFinite(wearableActiveCalories) && Number(wearableActiveCalories) > 0) {
-    return Math.round(Number(wearableActiveCalories))
-  }
-  return Math.round(logs.reduce((total, log) => (
+  return Math.round(dayActivityEnergy(wearableActiveCalories, logs.reduce((total, log) => (
     total + (Number.isFinite(log.computed_kcal) ? Math.max(0, log.computed_kcal) : 0)
-  ), 0))
+  ), 0)))
 }
 
 export function activityLogsForOwnerDate<T extends Pick<ActivityLog, 'user_id' | 'date'>>(
@@ -444,9 +447,7 @@ export function estimateActivityDay(
     estimatedBlockKcal += blockKcal
     if (!Number.isFinite(estimatedBlockKcal)) return unavailableActivityEstimate(targetPolicy)
   }
-  const rawBlockKcal = Number.isFinite(wearableActiveCalories) && Number(wearableActiveCalories) > 0
-    ? Math.round(Number(wearableActiveCalories))
-    : estimatedBlockKcal
+  const rawBlockKcal = dayActivityEnergy(wearableActiveCalories, estimatedBlockKcal)
   const calibrationInput = profile.calibration_k ?? 1
   if (!Number.isFinite(calibrationInput)) return unavailableActivityEstimate(targetPolicy)
   const calibrationK = Math.min(1.15, Math.max(0.85, calibrationInput))

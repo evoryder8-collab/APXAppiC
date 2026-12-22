@@ -129,6 +129,18 @@ test('whole-day wearable burn supersedes rather than adds activity estimates', (
   assert.equal(resolveDailyBurnedEnergy(-20, estimates), 600)
 })
 
+// iPhone testLoggedActivityAboveTheWatchFigureIsTheDaysActivityEnergy
+test('a Watch worn for part of the day does not shrink what was logged', () => {
+  assert.equal(resolveDailyBurnedEnergy(441, [{ computed_kcal: 768.6 }]), 769)
+  assert.equal(resolveDailyBurnedEnergy(769, [{ computed_kcal: 441 }]), 769)
+  assert.equal(resolveDailyBurnedEnergy(Number.NaN, [{ computed_kcal: 441 }, { computed_kcal: Number.NaN }]), 441)
+
+  const logged = [block('massage-session', { quantity: 2, durationMin: 60 })]
+  const withWatch = estimateActivityDay(baseProfile, logged, ACTIVITY_BY_ID, undefined, 100)
+  assert.equal(withWatch.rawBlockKcal, 392)
+  assert.deepEqual(withWatch, estimateActivityDay(baseProfile, logged))
+})
+
 test('precise target math replaces block burn with whole-day wearable burn once', () => {
   const blocks = [
     block('massage-session', { quantity: 2, durationMin: 60 }),
