@@ -3,6 +3,9 @@ import XCTest
 @testable import APEX
 
 final class OrbitRunMetricsTests: XCTestCase {
+    /// What a run saved from build 476 on carries.
+    private let excluded: [String: JSONValue] = ["pauses_excluded": .bool(true)]
+
     @MainActor
     func testSelectedCampaignDurationSurvivesPreparationAndClearsAtAccountBoundary() {
         let manager = OrbitLocationManager.shared
@@ -124,19 +127,19 @@ final class OrbitRunMetricsTests: XCTestCase {
             id: UUID(), userID: UUID(), routeID: UUID(), name: "Bridge", startDistanceM: 2_000, endDistanceM: 3_000,
             createdAt: "", updatedAt: ""
         )
-        let recorded = record(run.samples, pauses: [run.pause], excluded: true)
+        let recorded = record(run.samples, pauses: [run.pause], metrics: excluded)
         let effort = try XCTUnwrap(OrbitAnalysisEngine.segmentEffort(run: recorded, segment: segment))
         XCTAssertEqual(effort.paceSecondsPerKM, 330)
         XCTAssertEqual(effort.durationSeconds, 330, accuracy: 3)
-        let old = record(run.samples, pauses: [run.pause], excluded: false)
+        let old = record(run.samples, pauses: [run.pause], metrics: [:])
         XCTAssertEqual(try XCTUnwrap(OrbitAnalysisEngine.segmentEffort(run: old, segment: segment)).durationSeconds, 598, accuracy: 6)
 
         let steady = (0..<400).map { index in
             sample(lat: 47, lng: 8 + Double(index) * 0.0004, at: Date(timeIntervalSince1970: 1_800_000_000 + Double(index) * 10 + (index < 100 ? 0 : 900)))
         }
         let rest = OrbitPauseInterval(startedAt: steady[99].timestamp + 1, endedAt: steady[100].timestamp - 1)
-        XCTAssertEqual(OrbitAnalysisEngine.analyze(run: record(steady, pauses: [rest], excluded: true)).cardiacDriftPercent, 0)
-        XCTAssertNotEqual(OrbitAnalysisEngine.analyze(run: record(steady, pauses: [rest], excluded: false)).cardiacDriftPercent, 0)
+        XCTAssertEqual(OrbitAnalysisEngine.analyze(run: record(steady, pauses: [rest], metrics: excluded)).cardiacDriftPercent, 0)
+        XCTAssertNotEqual(OrbitAnalysisEngine.analyze(run: record(steady, pauses: [rest], metrics: [:])).cardiacDriftPercent, 0)
     }
 
     @MainActor
@@ -198,15 +201,37 @@ final class OrbitRunMetricsTests: XCTestCase {
         restored.cancel()
     }
 
-    private func record(_ samples: [OrbitLocationSample], pauses: [OrbitPauseInterval], excluded: Bool) -> OrbitRunRecord {
+    func testRecentSegmentTimeIsTheNewestRunInWhateverOrderTheRunsArrive() throws {
+        let route = UUID()
+        let segment = OrbitSegment(
+            id: UUID(), userID: UUID(), routeID: route, name: "Bridge", startDistanceM: 0, endDistanceM: 1_000,
+            createdAt: "", updatedAt: ""
+        )
+        // Newest first is the order the server sends.
+        let runs = [("2027-01-20T07:00:00Z", 5.0), ("2027-01-12T07:00:00Z", 4), ("2027-01-02T07:00:00Z", 6)].map { startedAt, step in
+            record((0..<40).map { index in
+                sample(lat: 47 + Double(index) * 0.00027, lng: 8, at: Date(timeIntervalSince1970: 1_800_000_000 + Double(index) * step * 2))
+            }, pauses: [], metrics: excluded, routeID: route, startedAt: startedAt)
+        }
+        for order in [runs, runs.reversed()] {
+            let summary = try XCTUnwrap(OrbitAnalysisEngine.segmentSummary(segment: segment, runs: order))
+            XCTAssertEqual(summary.recent.runID, runs[0].id)
+            XCTAssertEqual(summary.best.runID, runs[1].id)
+        }
+    }
+
+    private func record(
+        _ samples: [OrbitLocationSample], pauses: [OrbitPauseInterval], metrics: [String: JSONValue],
+        routeID: UUID? = nil, startedAt: String = ""
+    ) -> OrbitRunRecord {
         OrbitRunRecord(
-            id: UUID(), userID: UUID(), clientIdempotencyKey: "", localDate: "2027-01-15", startedAt: "", endedAt: "",
-            mission: "easy", routeID: nil, campaignSessionID: nil, shoeID: nil,
+            id: UUID(), userID: UUID(), clientIdempotencyKey: "", localDate: "2027-01-15", startedAt: startedAt, endedAt: "",
+            mission: "easy", routeID: routeID, campaignSessionID: nil, shoeID: nil,
             samples: samples.map { .object([
                 "lat": .number($0.latitude), "lng": .number($0.longitude), "elevation_m": .number($0.altitude),
                 "recorded_at": .number($0.timestamp.timeIntervalSince1970 * 1_000), "heart_rate_bpm": .number(150)
             ]) },
-            pauses: pauses.map(\.json), manualLapsM: [], metrics: excluded ? ["pauses_excluded": .bool(true)] : [:],
+            pauses: pauses.map(\.json), manualLapsM: [], metrics: metrics,
             checkIn: [:], nutritionAdjustmentAppliedAt: nil, status: "completed", createdAt: "", updatedAt: ""
         )
     }

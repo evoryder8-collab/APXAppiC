@@ -223,6 +223,20 @@ export function segmentEffort(run: OrbitRun, segment: PersonalSegment): SegmentE
   }
 }
 
+export function segmentSummary(segment: PersonalSegment, runs: OrbitRun[]): { best: SegmentEffort; recent: SegmentEffort; typical_s: number } | null {
+  const efforts = runs
+    .filter((run) => run.route_id === segment.route_id && run.status === 'completed')
+    .sort((a, b) => a.started_at.localeCompare(b.started_at))
+    .map((run) => segmentEffort(run, segment))
+    .filter((effort) => effort != null)
+  if (efforts.length === 0) return null
+  return {
+    best: efforts.reduce((best, effort) => effort.duration_s < best.duration_s ? effort : best),
+    recent: efforts.at(-1)!,
+    typical_s: Math.round(median(efforts.map((effort) => effort.duration_s))),
+  }
+}
+
 export function missionLabel(mission: RunMission): string {
   return mission.split('_').map((word) => word[0].toUpperCase() + word.slice(1)).join(' ')
 }

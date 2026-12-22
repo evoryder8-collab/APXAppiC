@@ -156,6 +156,7 @@ enum OrbitAnalysisEngine {
     ) -> OrbitSegmentSummary? {
         let efforts = runs
             .filter { $0.routeID == segment.routeID && $0.status == "completed" }
+            .sorted { $0.startedAt < $1.startedAt }
             .compactMap { segmentEffort(run: $0, segment: segment) }
         guard let best = efforts.min(by: { $0.durationSeconds < $1.durationSeconds }),
               let recent = efforts.last

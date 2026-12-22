@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { calculateRunMetrics, filterGpsSamples, geographicDistanceM, routeDeviationM, routeNavigationCue, trimRoutePrivacy } from '../src/orbit/domain/geo.ts'
 import { exportGpx, importGpx } from '../src/orbit/domain/gpx.ts'
 import { posterMetadata, posterSvg } from '../src/orbit/domain/poster.ts'
-import { cardiacDriftPct, segmentEffort } from '../src/orbit/domain/analysis.ts'
+import { cardiacDriftPct, segmentEffort, segmentSummary } from '../src/orbit/domain/analysis.ts'
 import type { OrbitRun, PersonalSegment, TrackSample } from '../src/orbit/domain/types.ts'
 
 function track(count = 180): TrackSample[] {
@@ -134,6 +134,23 @@ test('finishing while paused does not subtract the time after the last fix', () 
   const last = samples.at(-1)!.recorded_at
   assert.equal(calculateRunMetrics(samples, [{ started_at: last + 1_000, ended_at: last + 600_000 }], 70).elapsed_s, 390)
   assert.equal(calculateRunMetrics(samples, [{ started_at: last + 1_000, ended_at: null }], 70).elapsed_s, 390)
+})
+
+test('a segment compares completed runs of its own route and its recent time is the newest run', () => {
+  const segment: PersonalSegment = { id: 'segment', user_id: 'user', route_id: 'route', name: 'Bridge', start_distance_m: 0, end_distance_m: 500, created_at: '', updated_at: '', sync_state: 'local' }
+  const attempt = (id: string, started_at: string, seconds: number, patch: Partial<OrbitRun> = {}): OrbitRun => ({
+    ...runWith(track(90).map((sample, index) => ({ ...sample, recorded_at: 1_800_000_000_000 + index * seconds * 1_000 }))), id, started_at, route_id: 'route', ...patch,
+  })
+  const runs = [
+    attempt('newest', '2027-01-20T07:00:00Z', 3), attempt('fastest', '2027-01-12T07:00:00Z', 2), attempt('oldest', '2027-01-02T07:00:00Z', 7),
+    attempt('elsewhere', '2027-01-25T07:00:00Z', 1, { route_id: null }), attempt('discarded', '2027-01-26T07:00:00Z', 1, { status: 'discarded' }),
+  ]
+  for (const order of [runs, [...runs].reverse()]) {
+    const summary = segmentSummary(segment, order)!
+    assert.deepEqual([summary.recent.run_id, summary.best.run_id], ['newest', 'fastest'])
+    assert.equal(summary.typical_s, summary.recent.duration_s, 'typical is the middle attempt, as on the iPhone')
+  }
+  assert.equal(segmentSummary(segment, runs.slice(3)), null)
 })
 
 test('segments and cardiac drift leave the pause out of a new run and keep the numbers of an old one', () => {
