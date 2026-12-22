@@ -141,3 +141,17 @@ test('every text on the Watch and its watch face is translated into every offere
     }
   }
 })
+
+test('every permission question is translated into every offered language', () => {
+  for (const [plist, translations] of [
+    ['APEX/Info.plist', 'APEX/Resources/InfoPlist.xcstrings'],
+    ['APEXWatch/Info.plist', 'APEXWatch/InfoPlist.xcstrings'],
+    ['APEXWatchWidgets/Info.plist', 'APEXWatchWidgets/InfoPlist.xcstrings'],
+  ]) {
+    const asked = [...readFileSync(`${native}/${plist}`, 'utf8').matchAll(/<key>(NS\w+UsageDescription)<\/key>/g)].map((match) => match[1])
+    const texts = catalogue(translations)
+    assert.ok(asked.length > 0)
+    assert.deepEqual(Object.keys(texts).sort(), asked.sort())
+    for (const key of asked) assert.deepEqual(Object.keys(texts[key]).sort(), [...watchLanguages].sort(), `${plist} ${key}`)
+  }
+})

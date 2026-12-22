@@ -1,0 +1,377 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX nutzt die Kamera, um Barcodes von Lebensmitteln zu scannen und private Fortschrittsfotos aufzunehmen."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX nutzt die Kamera, um Barcodes von Lebensmitteln zu scannen und private Fortschrittsfotos aufzunehmen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX usa la cámara para escanear códigos de barras de alimentos y hacer fotos privadas de tu progreso."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX usa la fotocamera per leggere i codici a barre degli alimenti e scattare foto private dei tuoi progressi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAXは、食品のバーコードの読み取りと、非公開の経過写真の撮影にカメラを使用します。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A FITR MAX usa a câmara para ler códigos de barras de alimentos e tirar fotos privadas do teu progresso."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX folosește camera pentru scanarea codurilor de bare și pentru fotografii private de progres."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX ใช้กล้องเพื่อสแกนบาร์โค้ดอาหารและถ่ายภาพความก้าวหน้าส่วนตัว"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX kann ein Fortschrittsfoto importieren, das du auswählst."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX kann ein Fortschrittsfoto importieren, das du auswählst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX puede importar una foto de progreso que tú elijas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX può importare una foto dei progressi scelta da te."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAXは、あなたが選んだ経過写真を読み込みます。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A FITR MAX pode importar uma foto de progresso que escolheres."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX poate importa o fotografie de progres aleasă de tine."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX สามารถนำเข้าภาพความก้าวหน้าที่คุณเลือก"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX kann Routenposter und Fortschrittsbilder sichern, wenn du das möchtest."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX kann Routenposter und Fortschrittsbilder sichern, wenn du das möchtest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX puede guardar los pósteres de rutas y las imágenes de progreso que pidas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX può salvare i poster dei percorsi e le immagini dei progressi che richiedi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAXは、あなたが書き出したルートポスターや経過画像を保存します。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A FITR MAX pode guardar os pósteres de percursos e as imagens de progresso que pedires."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX poate salva afișele traseelor și exporturile de progres pe care le soliciți."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX สามารถบันทึกโปสเตอร์เส้นทางและไฟล์ความก้าวหน้าที่คุณขอ"
+          }
+        }
+      }
+    },
+    "NSHealthShareUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX liest die Gesundheits- und Aktivitätsdaten, die du auswählst, damit Ernährung, Erholung, Avatar und Orbit zusammenpassen."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX liest die Gesundheits- und Aktivitätsdaten, die du auswählst, damit Ernährung, Erholung, Avatar und Orbit zusammenpassen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX lee los datos de salud y actividad que elijas para coordinar la nutrición, la recuperación, el Avatar y Orbit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX legge i dati di salute e attività che scegli per coordinare alimentazione, recupero, Avatar e Orbit."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAXは、あなたが選んだ健康とアクティビティのデータを読み取り、栄養、回復、アバター、Orbitに反映します。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A FITR MAX lê os dados de saúde e atividade que escolheres para coordenar a nutrição, a recuperação, o Avatar e o Orbit."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX citește datele de sănătate și activitate pe care le alegi pentru a coordona nutriția, recuperarea, Avatarul și Orbit."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX อ่านข้อมูลสุขภาพและกิจกรรมที่คุณอนุญาต เพื่อประสานโภชนาการ การฟื้นตัว Avatar และ Orbit"
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX schreibt abgeschlossene Trainings und Wassereinträge nur dann in Apple Health, wenn du die Synchronisierung wählst."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX schreibt abgeschlossene Trainings und Wassereinträge nur dann in Apple Health, wenn du die Synchronisierung wählst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX guarda en Apple Health los entrenamientos terminados y el agua solo si eliges sincronizarlos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX salva in Apple Health gli allenamenti completati e l’acqua solo se scegli di sincronizzarli."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAXは、あなたがApple Healthとの同期を選んだ場合にのみ、完了したトレーニングと水分の記録を書き込みます。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A FITR MAX só escreve treinos concluídos e registos de água na Apple Health quando escolhes sincronizá-los."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX scrie antrenamentele finalizate și apa doar când alegi sincronizarea cu Apple Health."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX จะเขียนข้อมูลการออกกำลังกายที่เสร็จแล้วและการดื่มน้ำเมื่อคุณเลือกซิงก์กับ Apple Health เท่านั้น"
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit nutzt deinen Standort, um Läufe aufzuzeichnen und Routen zu planen, solange die App geöffnet ist."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit nutzt deinen Standort, um Läufe aufzuzeichnen und Routen zu planen, solange die App geöffnet ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit usa tu ubicación para registrar carreras y planificar rutas mientras la app está abierta."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit usa la tua posizione per registrare le corse e pianificare i percorsi mentre l’app è aperta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbitは、アプリを開いている間、ランの記録とルートの計画に位置情報を使用します。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FITR MAX Orbit usa a tua localização para registar corridas e planear percursos enquanto a app está aberta."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit folosește locația pentru a înregistra alergări și a planifica trasee cât timp aplicația este deschisă."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit ใช้ตำแหน่งเพื่อบันทึกการวิ่งและวางแผนเส้นทางขณะเปิดแอป"
+          }
+        }
+      }
+    },
+    "NSLocationAlwaysAndWhenInUseUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit zeichnet einen aktiven Lauf weiter auf, wenn dein Bildschirm gesperrt ist."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit zeichnet einen aktiven Lauf weiter auf, wenn dein Bildschirm gesperrt ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit sigue registrando una carrera activa con la pantalla bloqueada."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit continua a registrare una corsa attiva quando lo schermo è bloccato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbitは、画面がロックされている間も、進行中のランの記録を続けます。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FITR MAX Orbit continua a registar uma corrida ativa quando o ecrã está bloqueado."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit continuă înregistrarea unei alergări active când ecranul este blocat."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit จะบันทึกการวิ่งต่อเมื่อหน้าจอล็อก"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

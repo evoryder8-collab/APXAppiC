@@ -451,41 +451,4 @@ for (const language of ['ro', 'th']) {
 }
 applyProductInterfaceCopy(pathToFileURL(nativeResources + path.sep))
 
-const info = {
-  NSCameraUsageDescription: {
-    ro: 'APEX folosește camera pentru scanarea codurilor de bare și pentru fotografii private de progres.',
-    th: 'APEX ใช้กล้องเพื่อสแกนบาร์โค้ดอาหารและถ่ายภาพความก้าวหน้าส่วนตัว',
-  },
-  NSPhotoLibraryUsageDescription: {
-    ro: 'APEX poate importa o fotografie de progres aleasă de tine.',
-    th: 'APEX สามารถนำเข้าภาพความก้าวหน้าที่คุณเลือก',
-  },
-  NSPhotoLibraryAddUsageDescription: {
-    ro: 'APEX poate salva afișele traseelor și exporturile de progres pe care le soliciți.',
-    th: 'APEX สามารถบันทึกโปสเตอร์เส้นทางและไฟล์ความก้าวหน้าที่คุณขอ',
-  },
-  NSHealthShareUsageDescription: {
-    ro: 'APEX citește datele de sănătate și activitate pe care le alegi pentru a coordona nutriția, recuperarea, Avatarul și Orbit.',
-    th: 'APEX อ่านข้อมูลสุขภาพและกิจกรรมที่คุณอนุญาต เพื่อประสานโภชนาการ การฟื้นตัว Avatar และ Orbit',
-  },
-  NSHealthUpdateUsageDescription: {
-    ro: 'APEX scrie antrenamentele finalizate și apa doar când alegi sincronizarea cu Apple Health.',
-    th: 'APEX จะเขียนข้อมูลการออกกำลังกายที่เสร็จแล้วและการดื่มน้ำเมื่อคุณเลือกซิงก์กับ Apple Health เท่านั้น',
-  },
-  NSLocationWhenInUseUsageDescription: {
-    ro: 'APEX Orbit folosește locația pentru a înregistra alergări și a planifica trasee cât timp aplicația este deschisă.',
-    th: 'APEX Orbit ใช้ตำแหน่งเพื่อบันทึกการวิ่งและวางแผนเส้นทางขณะเปิดแอป',
-  },
-  NSLocationAlwaysAndWhenInUseUsageDescription: {
-    ro: 'APEX Orbit continuă înregistrarea unei alergări active când ecranul este blocat.',
-    th: 'APEX Orbit จะบันทึกการวิ่งต่อเมื่อหน้าจอล็อก',
-  },
-}
-
-for (const language of ['ro', 'th']) {
-  const directory = path.join(nativeResources, `${language}.lproj`)
-  const lines = Object.entries(info).map(([key, values]) => `"${key}" = "${escapeStrings(branded(values[language]))}";`)
-  fs.writeFileSync(path.join(directory, 'InfoPlist.strings'), `${lines.join('\n')}\n`)
-}
-
 console.log('Updated Romanian and Thai native translations and synchronized shared interface copy.')
