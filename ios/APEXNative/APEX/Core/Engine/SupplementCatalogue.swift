@@ -54,10 +54,9 @@ enum SupplementCatalogue {
         }
 
         func formattedDose(_ value: Double) -> String {
-            let rounded = value.rounded()
-            let number = value == rounded
-                ? String(Int(rounded))
-                : String(format: "%.1f", value)
+            let number = value.formatted(
+                .number.grouping(.never).precision(.fractionLength(0...3)).locale(Locale(identifier: "en_US_POSIX"))
+            )
             return "\(number) \(unit)"
         }
     }

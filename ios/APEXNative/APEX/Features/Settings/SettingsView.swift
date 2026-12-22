@@ -835,7 +835,7 @@ struct SettingsView: View {
     }
 
     private func saveMeasuredBMR() {
-        guard let value = Double(measuredBMRDraft),
+        guard let value = Double(typed: measuredBMRDraft),
               RestingEnergyPolicy.validRange.contains(value) else {
             measuredBMRStatus = "Enter a resting-energy value from 800 to 4000 kcal/day."
             measuredBMRStatusIsError = true

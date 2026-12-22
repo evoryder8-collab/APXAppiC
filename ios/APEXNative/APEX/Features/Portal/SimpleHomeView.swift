@@ -1290,7 +1290,7 @@ private struct WaterQuickAddSheet: View {
     private var totalLiters: Double { drinkLiters + foodLiters }
     private var progress: Double { targetLiters > 0 ? min(1, max(0, totalLiters / targetLiters)) : 0 }
     private var customAmountML: Double? {
-        guard let amount = Double(customML), amount > 0 else { return nil }
+        guard let amount = Double(typed: customML), amount > 0 else { return nil }
         return min(3_000, amount)
     }
 
@@ -3126,7 +3126,8 @@ private struct SupplementPickerRow: View {
     private var warning: String? { isFemale ? entry.femaleWarning : nil }
 
     private var dose: Double {
-        if typingCustom, let value = Double(custom), value > 0 { return value }
+        // Never the ready-made dose under a typed one: what is not a number leaves nothing to add.
+        if typingCustom { return max(0, Double(typed: custom) ?? 0) }
         return chosen ?? entry.presetDoses.first ?? 0
     }
 

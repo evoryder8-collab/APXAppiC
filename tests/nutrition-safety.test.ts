@@ -314,7 +314,7 @@ test('native measured resting-energy editing rejects invalid drafts without clea
   assert.match(nativeSettingsSource, /private func saveMeasuredBMR\(\)/)
   assert.match(
     nativeSettingsSource,
-    /guard let value = Double\(measuredBMRDraft\),\s*RestingEnergyPolicy\.validRange\.contains\(value\) else \{[\s\S]*measuredBMRStatus = "Enter a resting-energy value from 800 to 4000 kcal\/day\."[\s\S]*return/,
+    /guard let value = Double\(typed: measuredBMRDraft\),\s*RestingEnergyPolicy\.validRange\.contains\(value\) else \{[\s\S]*measuredBMRStatus = "Enter a resting-energy value from 800 to 4000 kcal\/day\."[\s\S]*return/,
   )
   assert.match(nativeSettingsSource, /private func clearMeasuredBMR\(\)/)
 })
