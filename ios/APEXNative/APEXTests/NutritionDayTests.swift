@@ -945,4 +945,14 @@ final class NutritionDayTests: XCTestCase {
         }
         XCTAssertLessThan(withWeights, without + oneSort * 20, "The bodyweight is worked out once, not once per water day")
     }
+
+    /// Tiles share a row evenly, a long word takes more of it, and a row that would break a word is no row.
+    func testTilesShareARowOnlyWhileEveryWordIsWhole() {
+        XCTAssertEqual(TileRow.widths(ideal: [40, 90, 60], available: 318, spacing: 9), [100, 100, 100])
+        XCTAssertEqual(TileRow.widths(ideal: [40, 120, 60], available: 318, spacing: 9), [90, 120, 90])
+        XCTAssertEqual(TileRow.widths(ideal: [40, 120, 95], available: 318, spacing: 9), [85, 120, 95])
+        XCTAssertEqual(TileRow.widths(ideal: [80, 120, 100], available: 318, spacing: 9), [80, 120, 100])
+        XCTAssertNil(TileRow.widths(ideal: [81, 120, 100], available: 318, spacing: 9))
+        XCTAssertEqual(TileRow.widths(ideal: [], available: 318, spacing: 9), [])
+    }
 }

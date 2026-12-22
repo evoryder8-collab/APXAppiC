@@ -594,65 +594,79 @@ struct SimpleHomeView: View {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
+    @ViewBuilder
     private var metrics: some View {
-        let columns = textSize.isAccessibilitySize ? 2 : 4
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: columns), spacing: 7) {
-            SimpleMetric(
-                icon: "drop.fill",
-                value: language.format("%.1f L", waterL),
-                label: "Water",
-                done: waterDone,
-                color: APEXColor.cyan,
-                action: { quickPanel = .water }
-            )
-            .accessibilityIdentifier("simple-water-metric")
-            .accessibilityLabel(language.text("Water"))
-            SimpleMetric(
-                icon: "sparkles",
-                value: "\(takenSupplementCount)/\(session.activeSupplements.count)",
-                label: "Supps",
-                done: !session.activeSupplements.isEmpty
-                    && takenSupplementCount == session.activeSupplements.count,
-                color: APEXColor.violet,
-                action: { quickPanel = .supplements }
-            )
-            SimpleMetric(
-                icon: "chart.xyaxis.line",
-                value: latestSnapshot.map { String(Int($0.overall.rounded())) } ?? "—",
-                label: "Stats",
-                done: false,
-                color: APEXColor.green,
-                portrait: profile,
-                action: { quickPanel = .stats }
-            )
-            SimpleMetric(
-                icon: "figure.strengthtraining.traditional",
-                value: !hasUsableTrainingPlan
-                    ? language.text("No plan")
-                    : workoutPlan.exercises.isEmpty
-                        ? language.text("Rest")
-                        : workoutDone
-                            ? language.text("Done")
-                            : dailyTrainingSessions.count > 1
-                                ? "\(dailyTrainingSessions.filter { $0.completedSessionID != nil }.count)/\(dailyTrainingSessions.count)"
-                                : todayProgramDay.map { "\($0.estimatedMinutes)m" } ?? language.text("Rest"),
-                label: "Training",
-                done: workoutDone,
-                color: APEXColor.teal,
-                action: {
-                    showDailyTrainingChooser = !dailyTrainingSessions.isEmpty
-                    quickPanel = .training
-                }
-            )
-            .accessibilityIdentifier("simple-training-metric")
-            .accessibilityLabel(language.text("Training"))
-            .accessibilityValue(
-                dailyTrainingSessions.count > 1
-                    ? "\(dailyTrainingSessions.filter { $0.completedSessionID != nil }.count)/\(dailyTrainingSessions.count)"
-                    : todayProgramDay.map { language.text($0.name) }
-                    ?? language.text(hasUsableTrainingPlan ? "Rest" : "No plan")
-            )
+        if textSize.isAccessibilitySize {
+            VStack(spacing: 7) {
+                TileRow(spacing: 7) { waterAndSupplementTiles }
+                TileRow(spacing: 7) { statsAndTrainingTiles }
+            }
+        } else {
+            TileRow(spacing: 7) { waterAndSupplementTiles; statsAndTrainingTiles }
         }
+    }
+
+    @ViewBuilder
+    private var waterAndSupplementTiles: some View {
+        SimpleMetric(
+            icon: "drop.fill",
+            value: language.format("%.1f L", waterL),
+            label: "Water",
+            done: waterDone,
+            color: APEXColor.cyan,
+            action: { quickPanel = .water }
+        )
+        .accessibilityIdentifier("simple-water-metric")
+        .accessibilityLabel(language.text("Water"))
+        SimpleMetric(
+            icon: "sparkles",
+            value: "\(takenSupplementCount)/\(session.activeSupplements.count)",
+            label: "Supps",
+            done: !session.activeSupplements.isEmpty
+                && takenSupplementCount == session.activeSupplements.count,
+            color: APEXColor.violet,
+            action: { quickPanel = .supplements }
+        )
+    }
+
+    @ViewBuilder
+    private var statsAndTrainingTiles: some View {
+        SimpleMetric(
+            icon: "chart.xyaxis.line",
+            value: latestSnapshot.map { String(Int($0.overall.rounded())) } ?? "—",
+            label: "Stats",
+            done: false,
+            color: APEXColor.green,
+            portrait: profile,
+            action: { quickPanel = .stats }
+        )
+        SimpleMetric(
+            icon: "figure.strengthtraining.traditional",
+            value: !hasUsableTrainingPlan
+                ? language.text("No plan")
+                : workoutPlan.exercises.isEmpty
+                    ? language.text("Rest")
+                    : workoutDone
+                        ? language.text("Done")
+                        : dailyTrainingSessions.count > 1
+                            ? "\(dailyTrainingSessions.filter { $0.completedSessionID != nil }.count)/\(dailyTrainingSessions.count)"
+                            : todayProgramDay.map { "\($0.estimatedMinutes)m" } ?? language.text("Rest"),
+            label: "Training",
+            done: workoutDone,
+            color: APEXColor.teal,
+            action: {
+                showDailyTrainingChooser = !dailyTrainingSessions.isEmpty
+                quickPanel = .training
+            }
+        )
+        .accessibilityIdentifier("simple-training-metric")
+        .accessibilityLabel(language.text("Training"))
+        .accessibilityValue(
+            dailyTrainingSessions.count > 1
+                ? "\(dailyTrainingSessions.filter { $0.completedSessionID != nil }.count)/\(dailyTrainingSessions.count)"
+                : todayProgramDay.map { language.text($0.name) }
+                ?? language.text(hasUsableTrainingPlan ? "Rest" : "No plan")
+        )
     }
 
     private func dailyTrainingList(_ sessions: [SimpleHomeLogic.DailyGuidedSession]) -> some View {
@@ -1057,6 +1071,7 @@ private struct SimpleMetric: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(.horizontal, 3)
         .frame(maxWidth: .infinity)
         .frame(minHeight: 84)
         .background(.ultraThinMaterial.opacity(0.84), in: RoundedRectangle(cornerRadius: 20, style: .continuous))

@@ -511,12 +511,12 @@ private struct DailyTargetsCard: View {
                 }
 
                 if targets.isPublishable {
-                    Grid(horizontalSpacing: 25, verticalSpacing: 20) {
-                        GridRow {
+                    VStack(spacing: 20) {
+                        TileRow(spacing: 25) {
                             targetMetric("CALORIES", "\(targets.targetCalories)", APEXColor.amberDeep)
                             targetMetric("PROTEIN", language.format("%d g", targets.proteinG), APEXColor.ink)
                         }
-                        GridRow {
+                        TileRow(spacing: 25) {
                             targetMetric("FAT", language.format("%d g", targets.fatG), APEXColor.ink)
                             targetMetric("CARBS", language.format("%d g", targets.carbsG), APEXColor.ink)
                         }
@@ -1378,6 +1378,56 @@ private struct LogStepperButtonStyle: ButtonStyle {
             .frame(width: 48, height: 44)
             .background(APEXColor.amber, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
+    }
+}
+
+/// Tiles beside each other: equal widths while every tile keeps its words whole, more for the tile that needs it,
+/// and one below the other when a word would break.
+struct TileRow: Layout {
+    var spacing: CGFloat = 9
+
+    /// The width of each tile, or nil when one row is too narrow for them.
+    static func widths(ideal: [CGFloat], available: CGFloat, spacing: CGFloat) -> [CGFloat]? {
+        var room = available - spacing * CGFloat(max(0, ideal.count - 1))
+        guard ideal.reduce(0, +) <= room else { return nil }
+        // A tile wider than an equal share keeps its width; the others share the rest.
+        var sharing = ideal.count
+        for width in ideal.sorted(by: >) where width > room / CGFloat(max(1, sharing)) {
+            room -= width
+            sharing -= 1
+        }
+        return ideal.map { max($0, room / CGFloat(max(1, sharing))) }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(proposal.width, subviews)
+        return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(bounds.width, subviews)) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.midX, y: bounds.minY + frame.midY),
+                anchor: .center,
+                proposal: ProposedViewSize(frame.size)
+            )
+        }
+    }
+
+    private func frames(_ proposed: CGFloat?, _ subviews: Subviews) -> [CGRect] {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width.rounded(.up) }
+        let whole = ideal.reduce(0, +) + spacing * CGFloat(max(0, ideal.count - 1))
+        let available = proposed.flatMap { $0.isFinite ? $0 : nil } ?? whole
+        let row = Self.widths(ideal: ideal, available: available, spacing: spacing)
+        let sizes = zip(subviews, row ?? ideal.map { _ in available }).map {
+            CGSize(width: $1, height: $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height)
+        }
+        var origin = CGPoint.zero
+        return sizes.map { size in
+            let frame = CGRect(origin: origin, size: row == nil ? size : CGSize(width: size.width, height: sizes.map(\.height).max() ?? 0))
+            if row == nil { origin.y += size.height + spacing } else { origin.x += size.width + spacing }
+            return frame
+        }
     }
 }
 

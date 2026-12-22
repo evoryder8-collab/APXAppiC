@@ -2152,6 +2152,42 @@ final class APEXSmokeUITests: XCTestCase {
         }
     }
 
+    /// On a 375 point phone German read "VERBRANN T" and "Kohlenhydra te".
+    func testTheFoodCardKeepsItsWordsWholeInEveryLanguage() {
+        let words = [
+            "de": ["GEGESSEN", "VERBRANNT", "Protein", "Kohlenhydrate", "Fett"],
+            "es": ["COMIDO", "QUEMADAS", "Proteína", "Carbohidratos", "Grasa"],
+            "it": ["MANGIATO", "BRUCIATE", "Proteine", "Carboidrati", "Grassi"],
+            "pt": ["CONSUMIDO", "GASTAS", "Proteína", "Hidratos", "Gordura"],
+            "ro": ["CONSUMATE", "ARSE", "Proteine", "Carbohidrați", "Grăsimi"],
+        ]
+        for (language, size) in [("de", "L"), ("es", "L"), ("it", "L"), ("pt", "L"), ("ro", "L"), ("de", "XXXL"), ("ro", "XXXL")] {
+            let app = configuredApp()
+            app.launchArguments += [
+                "-apex.ui-test-language", language,
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size,
+            ]
+            app.launch()
+            let nutrition = app.buttons["portal.nutrition"]
+            XCTAssertTrue(nutrition.waitForExistence(timeout: 8), language)
+            XCTAssertTrue(scrollUntilVisible(nutrition, in: app), language)
+            tapClearOfDock(nutrition)
+            let card = app.otherElements["nutrition-glance-card"]
+            XCTAssertTrue(card.waitForExistence(timeout: 5), language)
+            for word in words[language]! {
+                let text = card.staticTexts[word].firstMatch
+                XCTAssertTrue(text.exists, "\(language) \(size): \(word)")
+                // One line of these fonts is far wider than high; a word on two lines is not.
+                XCTAssertGreaterThan(
+                    text.frame.width, text.frame.height * 0.3 * CGFloat(word.count), "\(language) \(size): \(word) is broken"
+                )
+                XCTAssertGreaterThanOrEqual(text.frame.minX, card.frame.minX, "\(language) \(size): \(word)")
+                XCTAssertLessThanOrEqual(text.frame.maxX, card.frame.maxX, "\(language) \(size): \(word)")
+            }
+            capture("food-card-\(language)-\(size)")
+        }
+    }
+
     func testFoodAmountDecimalPadHasDoneAndCanAddFood() {
         let app = configuredApp()
         app.launch()

@@ -185,63 +185,30 @@ struct NutritionGlanceCard: View {
                 }
 
                 if targets.isPublishable {
-                    /* Three columns around a 164pt ring only fit while the text is
-                       small. At accessibility sizes the outer numbers ran into the
-                       ring and their labels were cut off, so the row becomes a
-                       column and each figure gets the full width. */
-                    let layout = dynamicTypeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(spacing: 18))
-                        : AnyLayout(HStackLayout(spacing: 15))
-                    layout {
-                        VStack(spacing: 3) {
-                            /* Four-digit intakes wrapped mid-number, dropping the
-                               last digit onto its own line. The column is narrow by
-                               design, so the figure scales instead of wrapping. */
-                            Text("\(Int(totals.kcal.rounded()))")
-                                .font(APEXFont.display(32))
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .contentTransition(.numericText())
-                            Text(language.text("Eaten").uppercased(with: language.language.locale))
-                                .font(APEXFont.mono(8))
-                                .foregroundStyle(APEXColor.secondaryInk)
+                    /* Three columns around the ring only fit while the words are
+                       short and the text is small. The ring gives way first, then
+                       the two figures go below it; at accessibility sizes every
+                       figure gets the full width. */
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(spacing: 18) {
+                            eaten
+                            calorieRing(240)
+                            CalorieTargetNotes(targets: targets)
+                            burned
                         }
-                        .frame(maxWidth: .infinity)
-
-                        if canEditTargets {
-                            Button(action: onEditTargets) {
-                                calorieRing
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            TileRow(spacing: 15) { eaten; calorieRing(164); burned }
+                            TileRow(spacing: 15) { eaten; calorieRing(140); burned }
+                            VStack(spacing: 15) {
+                                calorieRing(164)
+                                TileRow(spacing: 15) { eaten; burned }
                             }
-                            .buttonStyle(.plain)
-                        } else {
-                            calorieRing
                         }
-
-                        if dynamicTypeSize.isAccessibilitySize { CalorieTargetNotes(targets: targets) }
-
-                        VStack(spacing: 3) {
-                            Text("\(resolvedBurnedCalories)")
-                                .font(APEXFont.display(29))
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .contentTransition(.numericText())
-                            Text(language.shortText("Burned").uppercased(with: language.language.locale))
-                                .font(APEXFont.mono(8))
-                                .foregroundStyle(APEXColor.secondaryInk)
-                            Text(language.shortText(resolvedActivity.level.title).uppercased(with: language.language.locale))
-                                .font(APEXFont.mono(7, weight: .bold))
-                                .foregroundStyle(APEXColor.amberDeep)
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity)
+                        CalorieTargetNotes(targets: targets)
                     }
 
-                    if !dynamicTypeSize.isAccessibilitySize { CalorieTargetNotes(targets: targets) }
-
-                    let macros = dynamicTypeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(spacing: 9))
-                        : AnyLayout(HStackLayout(spacing: 9))
-                    macros {
+                    TileRow {
                         GlanceMacroCard(
                             title: "Protein", value: totals.proteinG,
                             target: Double(targets.proteinG), color: Color(red: 0.87, green: 0.22, blue: 0.52)
@@ -290,7 +257,51 @@ struct NutritionGlanceCard: View {
         .foregroundStyle(APEXColor.ink)
     }
 
-    private var calorieRing: some View {
+    private var eaten: some View {
+        VStack(spacing: 3) {
+            /* Four-digit intakes wrapped mid-number, dropping the
+               last digit onto its own line. */
+            Text("\(Int(totals.kcal.rounded()))")
+                .font(APEXFont.display(32))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .contentTransition(.numericText())
+            Text(language.text("Eaten").uppercased(with: language.language.locale))
+                .font(APEXFont.mono(8))
+                .foregroundStyle(APEXColor.secondaryInk)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var burned: some View {
+        VStack(spacing: 3) {
+            Text("\(resolvedBurnedCalories)")
+                .font(APEXFont.display(29))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .contentTransition(.numericText())
+            Text(language.shortText("Burned").uppercased(with: language.language.locale))
+                .font(APEXFont.mono(8))
+                .foregroundStyle(APEXColor.secondaryInk)
+            Text(language.shortText(resolvedActivity.level.title).uppercased(with: language.language.locale))
+                .font(APEXFont.mono(7, weight: .bold))
+                .foregroundStyle(APEXColor.amberDeep)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func calorieRing(_ size: CGFloat) -> some View {
+        if canEditTargets {
+            Button(action: onEditTargets) { ring(size) }
+                .buttonStyle(.plain)
+        } else {
+            ring(size)
+        }
+    }
+
+    private func ring(_ size: CGFloat) -> some View {
         ZStack {
             Circle()
                 .stroke(
@@ -325,8 +336,7 @@ struct NutritionGlanceCard: View {
                     .foregroundStyle(APEXColor.secondaryInk)
             }
         }
-        .frame(width: dynamicTypeSize.isAccessibilitySize ? 240 : 164,
-               height: dynamicTypeSize.isAccessibilitySize ? 240 : 164)
+        .frame(width: size, height: size)
         .contentShape(Circle())
     }
 }
@@ -624,7 +634,7 @@ struct NutritionTargetSheet: View {
                     }
 
                     if let targets, targets.isPublishable {
-                        HStack(spacing: 12) {
+                        TileRow {
                             targetFooterMetric("PROTEIN", targets.proteinG, "g")
                             targetFooterMetric("CARBS", targets.carbsG, "g")
                             targetFooterMetric("FAT", targets.fatG, "g")
@@ -688,6 +698,7 @@ struct NutritionTargetSheet: View {
             Text("\(value)\(unit)")
                 .font(APEXFont.mono(11))
         }
+        .padding(.horizontal, 6)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .background(.white.opacity(0.65), in: RoundedRectangle(cornerRadius: 15))

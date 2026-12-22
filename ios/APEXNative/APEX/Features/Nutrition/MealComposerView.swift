@@ -437,7 +437,7 @@ struct MealComposerView: View {
                 }
 
                 if let mealTargets {
-                    HStack(spacing: 9) {
+                    TileRow {
                         macroCard("Protein", value: draft.totals.proteinG, target: mealTargets.protein)
                         macroCard("Carbs", value: draft.totals.carbsG, target: mealTargets.carbs)
                         macroCard("Fat", value: draft.totals.fatG, target: mealTargets.fat)
@@ -916,6 +916,7 @@ struct MealComposerView: View {
                 .foregroundStyle(over ? APEXColor.danger : APEXColor.ink)
             ProgressView(value: min(value / max(target, 1), 1))
                 .tint(over ? APEXColor.danger : APEXColor.amber)
+                .frame(idealWidth: 0, maxWidth: .infinity) // the words set the width of the tile
         }
         .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
