@@ -53,21 +53,14 @@ struct ExerciseCatalogItem: Codable, Identifiable, Hashable, Sendable {
         return "\(equipment(in: language)) · \(worked.joined(separator: ", "))"
     }
 
-    /// Matches on the display name and on every alias in every language, so
-    /// "flotari" finds push-ups whichever language the app is set to.
+    /// What a search reads of this movement, a name a line: the one shown in this language and every name and alias in
+    /// every language, so "flotari" finds push-ups whichever language the app is set to. In plain words, so "push up"
+    /// finds "Push-Up" and "flexion" finds "Flexión".
     @MainActor
-    func matches(_ query: String, language: AppLanguage) -> Bool {
-        let needle = query.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
-        guard !needle.isEmpty else { return true }
-        var haystack = [id, movementID, name, equipment, localizedName(language)]
-        haystack.append(LanguageState.shared.text(name))
-        haystack.append(contentsOf: names.values)
-        haystack.append(contentsOf: aliases.values.flatMap { $0 })
-        haystack.append(contentsOf: muscles)
-        haystack.append(contentsOf: categories)
-        return haystack.contains {
-            $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).contains(needle)
-        }
+    fileprivate func searchText(_ language: AppLanguage) -> String {
+        let shown = LanguageState.table(language)?.localizedString(forKey: name, value: name, table: "Localizable") ?? name
+        let texts = [id, movementID, name, equipment, shown] + names.values + aliases.values.flatMap { $0 } + muscles + categories
+        return Set(texts).map(MealMemory.normalizedSearchText).joined(separator: "\n")
     }
 }
 
@@ -256,10 +249,19 @@ enum ExerciseCatalog {
         return matches?.count == 1 ? matches?.first : nil
     }
 
+    /// Prepared at the first letter: every further one would otherwise read thousands of names again.
+    @MainActor private static var searchTexts: [AppLanguage: [String: String]] = [:]
+
     @MainActor
     static func search(_ query: String, category: String, language: AppLanguage) -> [ExerciseCatalogItem] {
+        let needle = MealMemory.normalizedSearchText(query)
+        if !needle.isEmpty, searchTexts[language] == nil {
+            searchTexts[language] = Dictionary(uniqueKeysWithValues: choices.map { ($0.id, $0.searchText(language)) })
+        }
+        let texts = searchTexts[language] ?? [:]
         let matches = choices.filter { item in
-            (category == "all" || item.categories.contains(category)) && item.matches(query, language: language)
+            (category == "all" || item.categories.contains(category))
+                && (needle.isEmpty || texts[item.id, default: ""].contains(needle))
         }
         guard let order = payload.categoryOrders[category] else { return matches }
         let ranks = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })

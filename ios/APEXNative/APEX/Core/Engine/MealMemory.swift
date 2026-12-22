@@ -273,7 +273,7 @@ enum MealMemory {
 
     /// Diacritic, punctuation and token-order tolerant matching mirrors the
     /// forgiving food search used by the web client.
-    private static func normalizedSearchText(_ value: String) -> String {
+    static func normalizedSearchText(_ value: String) -> String {
         let folded = value
             .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
             .lowercased()

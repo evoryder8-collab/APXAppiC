@@ -181,18 +181,19 @@ final class LanguageState {
         return text(resolved)
     }
 
+    static func table(_ language: AppLanguage) -> Bundle? {
+        Bundle.main.path(forResource: language.rawValue, ofType: "lproj").flatMap(Bundle.init(path:))
+    }
+
     /// Translates runtime strings such as Supabase-backed programme names,
     /// exercise notes and adaptive coaching copy. SwiftUI localizes static
     /// literals automatically; this path covers content that arrives as data.
     func text(_ source: String) -> String {
         let value = AppBrand.displayText(source)
-        guard language != .english,
-              let path = Bundle.main.path(forResource: language.rawValue, ofType: "lproj"),
-              let bundle = Bundle(path: path)
-        else { return value }
+        guard language != .english, let bundle = Self.table(language) else { return value }
         let exact = bundle.localizedString(forKey: value, value: value, table: "Localizable")
         if exact != value { return AppBrand.displayText(exact) }
-        // The library comes first: a search reads every movement name, and no name is one of the sentences.
+        // The library comes first: a list of movements asks for every name, and no name is one of the sentences.
         return AppBrand.displayText(ExerciseCatalog.item(named: value)?.localizedName(language)
             ?? translatedPlanBadge(value) ?? translatedRuntimePattern(value) ?? value)
     }

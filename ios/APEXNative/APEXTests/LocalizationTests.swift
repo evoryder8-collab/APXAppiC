@@ -142,7 +142,7 @@ final class LocalizationTests: XCTestCase {
                        "Bench / Plyo Box / Step · Chest, Triceps, Front delts")
     }
 
-    /// A search reads the names of all movements on every letter. Trying the sentence patterns on each took a tenth of a second.
+    /// A list of movements asks for every name. Trying the sentence patterns on each took a tenth of a second.
     func testMovementNamesAreFoundWithoutTryingTheSentencePatterns() {
         let state = LanguageState.shared
         let previous = state.language
