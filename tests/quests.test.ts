@@ -8,7 +8,7 @@ import { accountDay } from '../src/lib/mealTiming.ts'
 import { stageQuest, weeklyQuest, questChoices, questInput } from '../src/lib/quests.ts'
 
 const ownerID = 'owner'
-const base = {...EMPTY_DATA, profile:{user_id: ownerID, sex:'female'}} as AppData
+const base = {...EMPTY_DATA, profile:{user_id: ownerID, sex:'female'}, settings:{user_id: ownerID, addons:{time_zone:'UTC'}}} as AppData
 const input = {ownerID, sessionID:'try', title:'Quest', now:new Date('2026-12-12T12:00Z')}
 const hold = { ...input, id:'single_leg_stand', chapter:1, value:32 }
 function week(data: AppData, today='2026-12-12', owner=ownerID) {
@@ -29,7 +29,7 @@ test('quest and rank receipts change weeks at account midnight while keeping the
   const east = { ...data, settings: { ...data.settings!, addons: { time_zone: 'Pacific/Kiritimati' } } } as AppData
   assert.equal(accountDay(east, before), '2026-12-14')
   const foreign = { ...east, settings: { ...east.settings!, user_id: 'other' } }
-  assert.equal(accountDay(foreign, before), accountDay(base, before))
+  assert.equal(accountDay(foreign, before), accountDay({ ...base, settings: null }, before))
 })
 
 test('quest attempts earn every crossed medal, advance records, stay editable and respect chapter and account', () => {

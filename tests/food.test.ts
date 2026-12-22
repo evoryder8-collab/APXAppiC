@@ -22,6 +22,7 @@ import {
   type ComposerFoodItem,
   type FoodPreference,
   type LoggedMeal,
+  savedFoodIds,
 } from '../src/lib/food.ts'
 import { normalizeBarcode, normalizeOpenFoodFactsProduct } from '../shared/openFoodFacts.ts'
 import { rankFoodLookupResults } from '../shared/foodSearchRanking.ts'
@@ -994,4 +995,11 @@ test('Thai pork leg soup stays first for names and mild typos and logs an estima
     [350, 248, 19.4, 14.5, 12.5])
   assert.match(soup.reference_note!, /350 g of edible soup/)
   assert.equal(soup.salt_100, null)
+})
+
+test('one search result left in the browser does not stop the saved foods from loading', () => {
+  const id = '3f0e8a52-6f0b-4b3a-9d55-0a1c2b3d4e5f'
+  assert.deepEqual(savedFoodIds([
+    { food_id: id }, { food_id: 'off:7610000000000' }, { food_id: 'history:oats' }, { food_id: null }, {}, { food_id: id },
+  ]), [id])
 })

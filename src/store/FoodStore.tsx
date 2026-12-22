@@ -18,6 +18,7 @@ import {
   foodPreferenceUsageUpdates,
   mealTotals,
   mergeExtendedFoodResults,
+  savedFoodIds,
   snapshotEntry,
   type ComposerFoodItem,
   type FoodPreference,
@@ -218,6 +219,7 @@ async function fetchAllOwnedFoodRows(
   client: SupabaseClient,
   table: string,
   userId: string,
+  ownerColumn = 'user_id',
 ): Promise<Record<string, unknown>[]> {
   const pageSize = 500
   const rows: Record<string, unknown>[] = []
@@ -225,14 +227,34 @@ async function fetchAllOwnedFoodRows(
     const { data: page, error } = await client
       .from(table)
       .select('*')
-      .eq('user_id', userId)
+      .eq(ownerColumn, userId)
       .order('id', { ascending: true })
       .range(offset, offset + pageSize - 1)
     if (error) throw error
-    const owned = (page ?? []).filter((row) => row.user_id === userId) as Record<string, unknown>[]
+    const owned = (page ?? []).filter((row) => row[ownerColumn] === userId) as Record<string, unknown>[]
     rows.push(...owned)
     if ((page?.length ?? 0) < pageSize) return rows
   }
+}
+
+/** One answer of the server holds 1,000 rows, fewer than there are shared foods. Foods that saved rows point to are read by id. */
+async function fetchFoods(client: SupabaseClient, userId: string, referencedIds: string[]): Promise<FoodRecord[]> {
+  const [shared, own] = await Promise.all([
+    client.from('foods').select('*').is('owner_user_id', null).order('updated_at', { ascending: false }).order('id'),
+    fetchAllOwnedFoodRows(client, 'foods', userId, 'owner_user_id'),
+  ])
+  if (shared.error) throw shared.error
+  const rows: Record<string, unknown>[] = [...shared.data, ...own]
+  const known = new Set(rows.map((row) => row.id))
+  const missing = referencedIds.filter((id) => !known.has(id))
+  for (let offset = 0; offset < missing.length; offset += 50) {
+    const { data, error } = await client.from('foods').select('*')
+      .in('id', missing.slice(offset, offset + 50))
+      .or(`owner_user_id.is.null,owner_user_id.eq.${userId}`)
+    if (error) throw error
+    rows.push(...data)
+  }
+  return rows.map(normalizeRemoteFood).filter((food) => food.owner_user_id == null || food.owner_user_id === userId)
 }
 
 export function FoodStoreProvider({ children }: { children: ReactNode }) {
@@ -345,8 +367,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
         const hydrationClient = createSessionBoundSupabase(hydrationSession.access_token)
         if (!hydrationClient || !current()) return
         setSyncing(true)
-        const [foodRes, remotePreferences, remotePresets, remotePresetItems, remoteMeals, remoteEntries] = await Promise.all([
-          hydrationClient.from('foods').select('*').or(`owner_user_id.is.null,owner_user_id.eq.${expectedUserId}`),
+        const [remotePreferences, remotePresets, remotePresetItems, remoteMeals, remoteEntries] = await Promise.all([
           fetchAllOwnedFoodRows(hydrationClient, 'food_preferences', expectedUserId),
           fetchAllOwnedFoodRows(hydrationClient, 'meal_presets', expectedUserId),
           fetchAllOwnedFoodRows(hydrationClient, 'meal_preset_items', expectedUserId),
@@ -354,7 +375,10 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
           fetchAllOwnedFoodRows(hydrationClient, 'logged_food_entries', expectedUserId),
         ])
         if (!current()) return
-        if (foodRes.error) throw foodRes.error
+        const remoteFoods = await fetchFoods(hydrationClient, expectedUserId, savedFoodIds([
+          ...remotePreferences, ...remotePresetItems, ...remoteEntries, ...localPreferences, ...localPresetItems, ...localEntries,
+        ]))
+        if (!current()) return
         const latestPending = (await privateGetAllForUser<PrivateOutboxOp>('private_outbox', expectedUserId))
           .filter((operation) => operation.domain === 'food')
         if (!current()) return
@@ -366,9 +390,6 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
           pending.filter((operation) => operation.domain === 'food'),
           latestPending,
         )
-        const remoteFoods = (foodRes.data ?? [])
-          .map((row) => normalizeRemoteFood(row as Record<string, unknown>))
-          .filter((food) => food.owner_user_id == null || food.owner_user_id === expectedUserId)
         const replayed = replayFoodOutbox({
           foods: remoteFoods,
           preferences: remotePreferences as unknown as FoodPreference[],

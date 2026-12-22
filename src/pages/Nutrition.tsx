@@ -23,6 +23,7 @@ import { ensurePermission } from '../lib/notify'
 import { NutritionLogCalendar } from '../components/NutritionLogCalendar'
 import { TodaysActivities } from '../components/TodaysActivities'
 import { FloatingActiveDate } from '../components/FloatingActiveDate'
+import { MorningWeightInput } from '../components/MorningWeightInput'
 import {
   activityCatalogMap,
   activityLogsForOwnerDate,
@@ -53,7 +54,7 @@ import {
 } from '../lib/food'
 import { dailyActivityUpdate, normalizeDailyLogIntegers } from '../lib/sync'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
-import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, isDaySwipeInteractiveTarget, simpleDaySwipeOffset } from '../lib/simpleMode'
+import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, isDaySwipeInteractiveTarget, simpleDaySwipeOffset, weightUnitFromSettings } from '../lib/simpleMode'
 import { mealBlockIdempotencyKey, mealSlotForBlock, normalizeMealBlockSettings, resolveMealBlockStatuses, type MealBlockIdentity, type MealBlockKind } from '../lib/mealBlocks'
 import { loggedMealEditorState } from '../lib/mealExperience'
 import { personalTargetFor, recommendActivityMode } from '../lib/personalProtocol'
@@ -1271,7 +1272,7 @@ export function Nutrition() {
                   <button type="button" onClick={() => setWater(drinkL + 0.25)} className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-400 font-mono text-lg font-bold text-white shadow-[0_10px_24px_-12px_rgba(14,165,233,.8)]" aria-label={tx('Increase water')}>+</button>
                 </div>
               </div>
-              <label className="flex flex-wrap items-center justify-between gap-3"><span><span className="block text-sm font-bold text-ink">{tx('Morning weight')}</span><span className="block text-[10px] font-medium text-ink-faint">{tx('Optional · feeds the 7-day calibration EMA')}</span></span><span className="glass flex items-center rounded-xl px-3 py-2"><input type="number" inputMode="decimal" min="25" max="300" step="0.1" value={selectedLog.weight_kg ?? ''} placeholder={String(profile.weight_kg)} onChange={(event) => patchLog({ weight_kg: event.target.value === '' ? null : Number(event.target.value) })} className="w-16 bg-transparent text-right font-mono text-base font-bold text-ink outline-none" aria-label={tx('Morning weight in kilograms')} /><span className="ml-1 text-xs font-semibold text-ink-soft">kg</span></span></label>
+              <label className="flex flex-wrap items-center justify-between gap-3"><span><span className="block text-sm font-bold text-ink">{tx('Morning weight')}</span><span className="block text-[10px] font-medium text-ink-faint">{tx('Optional · feeds the 7-day calibration EMA')}</span></span><span className="glass flex items-center rounded-xl px-3 py-2"><MorningWeightInput key={selectedLogDate} kg={selectedLog.weight_kg} unit={weightUnitFromSettings(data.settings)} onSave={(weight_kg) => patchLog({ weight_kg })} className="w-16 bg-transparent text-right font-mono text-base font-bold text-ink outline-none" /><span className="ml-1 text-xs font-semibold text-ink-soft">{weightUnitFromSettings(data.settings)}</span></span></label>
             </div>
           </GlassCard>
           </div>
@@ -1361,6 +1362,7 @@ export function Nutrition() {
             </div>
             <Toggle
               accent={amber}
+              label="Meal + stack reminders"
               on={data.settings.notifications_on}
               onChange={(v) => {
                 if (v) void enableNotifications()

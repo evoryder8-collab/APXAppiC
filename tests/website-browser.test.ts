@@ -1,0 +1,629 @@
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import type { Locator, Page } from '@playwright/test'
+import { COMMON_FOODS } from '../src/data/foodSeeds.ts'
+import { Backend, newAccount, NOW, PASSWORD, startWebsite, TODAY, type Website } from './fixtures/website.ts'
+
+const FIRST = '00000000-0000-4000-8000-000000000001'
+const SECOND = '00000000-0000-4000-8000-000000000002'
+const first = 'first@example.test'
+const second = 'second@example.test'
+
+async function waitFor(done: () => boolean) {
+  for (let tries = 0; tries < 150 && !done(); tries++) await new Promise(resolve => setTimeout(resolve, 100))
+  assert.ok(done())
+}
+
+const go = (page: Page, hash: string) => page.evaluate(next => { location.hash = next }, hash)
+const egg = COMMON_FOODS.find(food => food.name === 'Whole egg, raw')!
+
+function accountWithPreset(food: { id: string } = egg) {
+  const account = newAccount(FIRST)
+  const preset = '00000000-0000-4000-8000-0000000000a1'
+  account.rows.meal_presets = [{
+    id: preset, user_id: FIRST, name: 'My eggs', meal_slot: 'breakfast', source_planned_meal_id: null,
+    archived: false, version: 1, created_at: NOW, updated_at: NOW,
+  }]
+  account.rows.meal_preset_items = [{
+    id: '00000000-0000-4000-8000-0000000000a2', preset_id: preset, user_id: FIRST, food_id: food.id, quantity: 120, unit: 'g',
+    sort_order: 0, adjustable: true, locked: false, minimum_amount: null, maximum_amount: null, step_amount: null,
+  }]
+  return account
+}
+
+/** Types over the current value the way a person does, key by key. */
+async function typeOver(field: Locator, text: string) {
+  await field.click()
+  await field.press('ControlOrMeta+A')
+  await field.pressSequentially(text)
+}
+
+const openBreakfast = async (page: Page) => {
+  await page.getByRole('button', { name: /^Breakfast/ }).first().click()
+  return page.getByRole('dialog').first()
+}
+
+describe('the website for a stranger', () => {
+  let site: Website
+  before(async () => { site = await startWebsite() })
+  after(() => site.close())
+  const open = async (backend: Backend, options: Parameters<Website['open']>[1]) => {
+    const page = await site.open(backend, options)
+    page.setDefaultTimeout(30_000)
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    return Object.assign(page, { errors })
+  }
+
+  it('a tracked session keeps typed sets until it is saved', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST), [second]: newAccount(SECOND) })
+    const day = backend.rows('program_days').find(row => row.user_id === FIRST && row.weekday === 1)!
+    const form = `/log/transition/${TODAY}`
+    const page = await open(backend, { email: first, hash: form })
+    const reps = page.getByLabel('Reps', { exact: true })
+    const typed = () => reps.evaluateAll(fields => fields.slice(0, 4).map(field => (field as HTMLInputElement).value))
+    await reps.first().waitFor()
+    for (const [index, count] of ['11', '12', '13'].entries()) await reps.nth(index).fill(count)
+    await page.waitForTimeout(1_000)
+
+    await page.getByRole('link', { name: 'Portal' }).click()
+    await reps.first().waitFor({ state: 'detached' })
+    await page.goBack()
+    await reps.first().waitFor()
+    assert.deepEqual(await typed(), ['11', '12', '13', ''])
+
+    await page.reload()
+    await reps.first().waitFor()
+    assert.deepEqual(await typed(), ['11', '12', '13', ''])
+
+    for (const other of [`${form}?lite=1`, `/log/transition/2026-12-21`]) {
+      await go(page, other)
+      await page.waitForFunction(hash => location.hash === `#${hash}` && [...document.querySelectorAll<HTMLInputElement>('[aria-label="Reps"]')]
+        .slice(0, 3).every(field => field.value === ''), other)
+    }
+
+    // Another person on the same device starts empty.
+    const storage = await page.evaluate(() => ({ ...localStorage }))
+    const { startedAt } = JSON.parse(Object.entries(storage).find(([key]) => key.startsWith('apex.tracked.'))![1])
+    const stranger = await open(backend, { email: second, hash: form, storage })
+    await stranger.getByLabel('Reps', { exact: true }).first().waitFor()
+    assert.equal(await stranger.getByLabel('Reps', { exact: true }).first().inputValue(), '')
+    await stranger.context().close()
+
+    // A day whose exercises changed does not receive the old sets.
+    const changed = new Backend({ [first]: newAccount(FIRST) })
+    const [exercise] = changed.rows('exercises').filter(row => row.program_day_id === day.id && !row.is_lite)
+    exercise.id = '00000000-0000-4000-8000-0000000000ff'
+    delete storage[`apex.cache.v2.${FIRST}`]
+    const edited = await open(changed, { email: first, hash: form, storage })
+    await edited.getByLabel('Reps', { exact: true }).first().waitFor()
+    assert.equal(await edited.getByLabel('Reps', { exact: true }).first().inputValue(), '')
+    assert.deepEqual(edited.errors, [])
+    await edited.context().close()
+
+    await go(page, form)
+    await page.waitForFunction(() => document.querySelector<HTMLInputElement>('[aria-label="Reps"]')?.value === '11')
+    for (let index = 0; index < await reps.count(); index++) await reps.nth(index).fill('10')
+    for (const label of ['Load kg (+/−)', 'Kg / dumbbell', 'Time sec']) {
+      const fields = page.getByLabel(label, { exact: true }).and(page.locator('input'))
+      for (let index = 0; index < await fields.count(); index++) await fields.nth(index).fill('20')
+    }
+    const finish = page.getByRole('button', { name: 'Finish session' })
+    await finish.evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
+    await finish.waitFor({ state: 'detached' })
+    await page.waitForFunction(() => !Object.keys(localStorage).some(key => key.startsWith('apex.tracked.')))
+    await waitFor(() => backend.rows('workout_logs').length > 0)
+    const sessions = backend.rows('workout_sessions')
+    assert.equal(sessions.length, 1)
+    assert.equal(sessions[0].started_at, startedAt)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('a weight typed over a zero is the weight that was typed', async () => {
+    const page = await open(new Backend({ [first]: newAccount(FIRST) }), { email: first, hash: `/log/transition/${TODAY}` })
+    const weight = page.getByLabel('Load kg (+/−)', { exact: true }).first()
+    await weight.waitFor()
+    for (const [typed, shown] of [['10', '10'], ['22.5', '22.5'], ['22,5', '22.5']]) {
+      for (const at of [0.05, 0.3, 0.5]) { // the ± button takes the right end
+        await weight.fill('0')
+        await weight.blur()
+        const box = (await weight.boundingBox())!
+        const tap = () => weight.click({ position: { x: box.width * at, y: box.height / 2 } })
+        await tap()
+        assert.equal(await weight.inputValue(), '')
+        await weight.blur()
+        assert.equal(await weight.inputValue(), '0')
+        await tap()
+        await page.keyboard.type(typed)
+        await weight.blur()
+        assert.equal(await weight.inputValue(), shown)
+      }
+    }
+    await weight.focus()
+    assert.equal(await weight.inputValue(), '22.5')
+    await page.getByRole('button', { name: 'Load kg (+/−) (+/−)' }).first().click()
+    await weight.blur()
+    assert.equal(await weight.inputValue(), '-22.5')
+    await page.context().close()
+  })
+
+  it('the four food amounts keep what is typed', async () => {
+    const backend = new Backend({ [first]: accountWithPreset() })
+    const page = await open(backend, { email: first, hash: '/nutrition' })
+    const meal = await openBreakfast(page)
+    const kcal = (quantity: number) => `${Math.round(egg.kcal_100! * quantity / 100)} kcal`
+    const types = async (field: Locator, line: Locator) => {
+      for (const [text, quantity] of [['1.5', 1.5], ['1,5', 1.5], ['0.5', 0.5], ['2.25', 2.25], ['0', 0], ['250,5', 250.5]] as const) {
+        await typeOver(field, text)
+        assert.equal(await field.inputValue(), text)
+        if (quantity) assert.match(await line.innerText(), new RegExp(kcal(quantity)), text)
+      }
+      await field.press('ControlOrMeta+A')
+      await field.press('Backspace')
+      assert.equal(await field.inputValue(), '')
+      await field.evaluate((input: HTMLInputElement) => input.blur())
+      assert.equal(await field.inputValue(), '0')
+      await typeOver(field, '250,5')
+    }
+
+    await meal.getByRole('button', { name: /My eggs/ }).click()
+    const review = page.getByRole('dialog', { name: 'Review preset items' })
+    await types(review.getByRole('textbox'), review)
+    await review.getByRole('button', { name: /^Add preset items/ }).click()
+    await review.waitFor({ state: 'detached' })
+
+    const amount = meal.getByLabel('Amount for Whole egg, raw')
+    const card = meal.locator('div').filter({ has: page.locator('h3', { hasText: 'Whole egg, raw' }) }).last().locator('..')
+    await types(amount, card)
+    await meal.getByRole('button', { name: 'Expanded' }).click()
+    await types(amount, meal)
+
+    await meal.getByPlaceholder(/Search foods/).fill('egg')
+    await meal.getByRole('button', { name: /^Configure amount · Whole egg, raw/ }).first().click()
+    const quantity = page.getByLabel('Food quantity')
+    await types(quantity, page.getByRole('button', { name: /^Add food/ }))
+    await typeOver(quantity, '1,5')
+    await page.getByRole('button', { name: /^Add food/ }).click()
+    await quantity.waitFor({ state: 'detached' })
+    await meal.getByRole('button', { name: /^Save meal/ }).click()
+    await waitFor(() => backend.writes.some(write => write.table === 'log_structured_meal'))
+    const saved = backend.writes.find(write => write.table === 'log_structured_meal')!.body as { p_entries: { quantity: number }[] }
+    assert.deepEqual(saved.p_entries.map(entry => entry.quantity), [250.5, 1.5])
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('own foods and foods of a preset are there behind a thousand shared foods', async () => {
+    const id = (kind: string, number: number) => `00000000-0000-4000-${kind}-${String(number).padStart(12, '0')}`
+    const shared = Array.from({ length: 1_600 }, (_, index) => ({ ...egg, id: id('9000', index), name: `Shared food ${index}`, names_i18n: {}, updated_at: NOW }))
+    const own = { ...egg, id: id('a000', 1), owner_user_id: FIRST, name: 'Grandma stew', names_i18n: {}, kcal_100: 200, updated_at: NOW }
+    const account = accountWithPreset(own)
+    account.rows.foods = [...shared, own]
+    account.rows.meal_preset_items.push({ ...account.rows.meal_preset_items[0], id: id('8000', 2), food_id: shared[1_500].id, quantity: 100, sort_order: 1 })
+    const backend = new Backend({ [first]: account })
+    const page = await open(backend, { email: first, hash: '/nutrition' })
+    for (const visit of ['first', 'second']) {
+      const meal = await openBreakfast(page)
+      await meal.getByPlaceholder('Search foods').fill('Grandma')
+      await meal.getByText('Grandma stew').first().waitFor()
+      await meal.getByRole('button', { name: /My eggs/ }).click()
+      await page.getByRole('button', { name: `Add preset items · ${240 + egg.kcal_100!} kcal` }).waitFor()
+      if (visit === 'first') await page.reload()
+    }
+
+    // A preset must not come back without one of its foods.
+    backend.tables.foods = backend.rows('foods').filter(food => food.id !== own.id)
+    const other = await open(backend, { email: first, hash: '/nutrition' })
+    const meal = await openBreakfast(other)
+    await meal.getByRole('button', { name: /My eggs/ }).click()
+    await other.getByText('A food in this preset did not load. Reload the page and try again.').waitFor()
+    assert.equal(await other.getByRole('button', { name: /^Add preset items/ }).count(), 0)
+    await page.context().close()
+    await other.context().close()
+  })
+
+  it('180 pounds stay 180 pounds', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST, { addons: { weight_unit: 'lb' } }) })
+    const saved = () => backend.rows('daily_logs').find(row => row.user_id === FIRST && row.date === TODAY)?.weight_kg as number | undefined
+    const page = await open(backend, { email: first })
+    const weight = page.getByLabel('Morning weight in pounds')
+    await weight.waitFor()
+    for (const pounds of ['180', '165.4', '199.9', '150']) {
+      await typeOver(weight, pounds)
+      await weight.press('Enter')
+      await waitFor(() => Math.abs((saved() ?? 0) - Number(pounds) / 2.2046226218) < 1e-9)
+      assert.equal(await weight.inputValue(), pounds)
+    }
+    await page.reload()
+    await page.waitForFunction(() => document.querySelector<HTMLInputElement>('[aria-label="Morning weight in pounds"]')?.value === '150')
+
+    // Looking at a weight that came from a scale in kilograms does not change it.
+    backend.rows('daily_logs').find(row => row.date === TODAY)!.weight_kg = 80
+    await page.reload()
+    await page.waitForFunction(() => document.querySelector<HTMLInputElement>('[aria-label="Morning weight in pounds"]')?.value === '176.4')
+    const writes = backend.writes.length
+    await weight.click()
+    await weight.press('Enter')
+    await page.waitForTimeout(1_500)
+    assert.equal(saved(), 80)
+    assert.equal(backend.writes.slice(writes).filter(write => write.table.includes('daily_log')).length, 0)
+    await page.context().close()
+  })
+
+  it('the weight on the Nutrition page takes a comma and refuses nonsense', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST) })
+    const saved = () => backend.rows('daily_logs').find(row => row.user_id === FIRST && row.date === TODAY)?.weight_kg
+    const page = await open(backend, { email: first, hash: '/nutrition' })
+    const weight = page.getByLabel('Morning weight in kilograms')
+    await weight.waitFor()
+    for (const [typed, stored] of [['72,4', 72.4], ['81.3', 81.3], ['72.4', 72.4]] as const) {
+      await typeOver(weight, typed)
+      await weight.press('Enter')
+      await waitFor(() => saved() === stored)
+      assert.equal(await weight.inputValue(), String(stored))
+    }
+    for (const typed of ['724', '0', '-70', 'abc']) {
+      await typeOver(weight, typed)
+      await weight.press('Enter')
+      await page.getByText('Enter a weight between 25 and 300 kg.').first().waitFor()
+      assert.equal(await weight.inputValue(), '72.4')
+    }
+    await page.waitForTimeout(1_500)
+    assert.equal(saved(), 72.4)
+    assert.ok(backend.writes.every(({ table, body }) => table !== 'daily_logs' || [72.4, 81.3, null, undefined].includes((body as Record<string, never>).weight_kg)))
+    await typeOver(weight, '')
+    await weight.press('Backspace')
+    await weight.press('Enter')
+    await waitFor(() => saved() === null)
+    await page.context().close()
+  })
+
+  it('two people have two names, and a long one stays inside the page', async () => {
+    const advanced = { addons: { uiMode: 'advanced' } }
+    const backend = new Backend({ [first]: newAccount(FIRST, advanced), [second]: newAccount(SECOND, advanced) })
+    const stored = (id: string) => backend.rows('profile').find(row => row.user_id === id)!.display_name
+    const long = 'Maximiliana-Alexandrina-Konstantinopolsk'
+    assert.equal(long.length, 40)
+
+    const other = await open(backend, { email: second, hash: '/settings' })
+    await typeOver(other.getByLabel('Name', { exact: true }), '  May Rose ')
+    await other.getByLabel('Name', { exact: true }).press('Enter')
+    await waitFor(() => stored(SECOND) === 'May Rose')
+    await other.context().close()
+
+    const page = await open(backend, { email: first, hash: '/settings' })
+    const name = page.getByLabel('Name', { exact: true })
+    await typeOver(name, 'Somchai')
+    await page.getByRole('heading', { name: 'Body profile' }).click()
+    await waitFor(() => stored(FIRST) === 'Somchai')
+    for (const refused of ['   ', `${long}y`]) {
+      await name.fill(refused)
+      await name.press('Enter')
+      await page.getByText('Use 1 to 40 characters for your name.').first().waitFor()
+      assert.equal(await name.inputValue(), 'Somchai')
+    }
+    await name.fill(long)
+    await name.press('Enter')
+    await waitFor(() => stored(FIRST) === long)
+    assert.equal(stored(SECOND), 'May Rose')
+
+    for (const [route, title] of [['/', 'NUTRITION'], ['/avatar', 'Export Avatar report'], ['/settings', 'Body profile']]) {
+      await go(page, route)
+      await page.getByText(title).first().waitFor()
+      for (const width of [320, 375, 402, 430]) {
+        await page.setViewportSize({ width, height: 844 })
+        const outside = await page.evaluate(text => {
+          const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, node => node.nodeValue?.includes(text) ? 1 : 2)
+          const found: number[] = []
+          while (walk.nextNode()) {
+            const range = document.createRange()
+            range.selectNodeContents(walk.currentNode)
+            let clipped = walk.currentNode.parentElement
+            while (clipped && getComputedStyle(clipped).textOverflow !== 'ellipsis') clipped = clipped.parentElement
+            found.push(...[...(clipped ?? range).getClientRects()].filter(rect => rect.left < 0 || rect.right > innerWidth).map(rect => rect.right))
+          }
+          return found
+        }, long)
+        assert.deepEqual(outside, [], `${route} at ${width}`)
+      }
+    }
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+
+    // May is a person here, not a month.
+    const romanian = await open(backend, { email: second, language: 'ro' })
+    await romanian.getByRole('heading', { name: 'May Rose' }).waitFor()
+    await go(romanian, '/avatar')
+    await romanian.getByRole('heading', { name: 'May Rose' }).waitFor()
+    await romanian.context().close()
+  })
+
+  it('the original programme is offered only to a person who has one', async () => {
+    const returning = newAccount(SECOND)
+    const own = { ...returning.rows.program_days[0], id: '00000000-0000-4000-8000-0000000000b1', title: 'My own day', is_active: true }
+    returning.rows.program_days.push(own)
+    const backend = new Backend({ [first]: newAccount(FIRST, { addons: { newbie_mode: false } }), [second]: returning })
+    const plan = (id: string) => (backend.rows('settings').find(row => row.user_id === id)!.addons as Record<string, unknown>)
+    const answers: string[] = []
+    let accept = true
+    const visit = async (email: string) => {
+      const page = await open(backend, { email, hash: '/settings' })
+      page.on('dialog', dialog => { answers.push(dialog.message()); void (accept ? dialog.accept() : dialog.dismiss()) })
+      await page.getByRole('heading', { name: 'Body profile' }).waitFor()
+      await page.waitForTimeout(1_000)
+      return page
+    }
+    const restore = { name: 'Restore my original programme' }
+
+    const page = await visit(first)
+    const starter = page.getByRole('button', { name: /newbie/ })
+    assert.equal(await page.getByRole('button', restore).count(), 0)
+    // Trying the starter switch must not take the only plan away.
+    assert.equal(await starter.getAttribute('aria-pressed'), 'false')
+    await starter.click()
+    await waitFor(() => plan(FIRST).newbie_mode === true)
+    assert.equal(await starter.getAttribute('aria-pressed'), 'true')
+    await starter.click()
+    await waitFor(() => plan(FIRST).newbie_mode === false)
+    assert.equal(answers.length, 1)
+    assert.ok(plan(FIRST).training_induction)
+    await page.context().close()
+
+    const other = await visit(second)
+    answers.length = 0
+    accept = false
+    await other.getByRole('button', restore).click()
+    await other.waitForTimeout(1_000)
+    assert.ok(plan(SECOND).training_induction)
+    accept = true
+    await other.getByRole('button', restore).click()
+    await waitFor(() => plan(SECOND).training_induction === null)
+    assert.equal(answers.length, 2)
+    await other.context().close()
+  })
+
+  it('a double tap saves once', async () => {
+    const doubleTap = async (page: Page, button: Locator) => {
+      await button.dblclick()
+      await page.waitForTimeout(2_000)
+    }
+    const saved = (backend: Backend, table: string) => new Set(backend.writes
+      .filter(write => write.table === table).map(write => (write.body as { id: string }).id)).size
+    const backend = new Backend({ [first]: accountWithPreset() })
+    const page = await open(backend, { email: first })
+
+    for (const drink of ['250 ml', 'Custom']) {
+      const before = saved(backend, 'hydration_events')
+      await page.getByRole('button', { name: /water/i }).first().click()
+      if (drink === 'Custom') {
+        await page.getByRole('button', { name: drink, exact: true }).click()
+        await page.getByPlaceholder(/750 ml/).fill('500 ml')
+      }
+      await doubleTap(page, page.getByRole('button', { name: drink === 'Custom' ? 'Add' : drink, exact: true }))
+      assert.equal(saved(backend, 'hydration_events') - before, 1, drink)
+    }
+
+    const meal = await openBreakfast(page)
+    await meal.getByRole('button', { name: '+ Private food' }).click()
+    await meal.getByPlaceholder('Food name').fill('My bread')
+    for (const [field, amount] of [['kcal', '250'], ['protein', '9'], ['carbs', '48'], ['fat', '2']]) {
+      await meal.getByPlaceholder(`${field} / 100 g`).fill(amount)
+    }
+    // The save is quick here and slow on an old phone, so the second tap follows at once.
+    await meal.getByRole('button', { name: 'Save privately and add' }).evaluate(async (button: HTMLButtonElement) => {
+      button.click()
+      await new Promise(resolve => setTimeout(resolve))
+      button.click()
+    })
+    await page.waitForTimeout(2_000)
+    assert.equal(saved(backend, 'foods'), 1)
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+    await meal.getByText('My eggs').first().click()
+    await doubleTap(page, page.getByRole('button', { name: /^Add preset items/ }))
+    await meal.getByRole('button', { name: /^Save meal/ }).filter({ hasText: '172 kcal' }).waitFor()
+    await page.context().close()
+
+    const plan = new Backend({ [first]: newAccount(FIRST, { addons: { uiMode: 'advanced' } }) })
+    const calendar = await open(plan, { email: first, hash: '/transition' })
+    await calendar.getByRole('button', { name: '+ Add', exact: true }).click()
+    await calendar.getByPlaceholder('CISMM Monterrey').fill('Race')
+    await doubleTap(calendar, calendar.getByRole('button', { name: 'Save event' }))
+    assert.equal(saved(plan, 'events'), 1)
+    assert.deepEqual([...page.errors, ...calendar.errors], [])
+    await calendar.context().close()
+  })
+
+  it('the numbers of a custom workout are the numbers that were typed', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST, { addons: { uiMode: 'advanced' } }) })
+    const page = await open(backend, { email: first, hash: '/custom-workouts' })
+    await page.getByRole('button', { name: /Build a workout/ }).click()
+    await page.getByPlaceholder('e.g. Full-body power').fill('Arms')
+    await page.getByLabel('Search by movement, muscle or equipment').fill('Goblet squat')
+    await page.getByRole('button', { name: /Goblet squat/i }).first().click()
+    const field = (name: string) => page.getByLabel(name, { exact: true })
+    for (const [name, text, stays] of [['Sets', '4', '4'], ['Repetitions', '25', '25'], ['Rest seconds', '45', '45'], ['Sets', '40', '12'], ['Sets', '', '1'], ['Sets', '3', '3']]) {
+      await field(name).click()
+      await field(name).press('ControlOrMeta+A')
+      await field(name).press('Backspace')
+      assert.equal(await field(name).inputValue(), '', name)
+      await field(name).pressSequentially(text)
+      assert.equal(await field(name).inputValue(), text, name)
+      await field(name).blur()
+      assert.equal(await field(name).inputValue(), stays, name)
+    }
+    await page.getByRole('button', { name: /^Save/ }).last().click()
+    await waitFor(() => backend.rows('exercises').some(row => row.sets === 3 && row.rep_min === 25 && row.rest_sec === 45))
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('every field in Settings has a name for a screen reader', async () => {
+    for (const uiMode of ['simple', 'advanced']) {
+      const page = await open(new Backend({ [first]: newAccount(FIRST, { addons: { uiMode } }) }), { email: first, hash: '/settings' })
+      await page.getByRole('heading', { name: 'Body profile' }).waitFor()
+      const fields = page.locator('main').locator('input, select, textarea, button').filter({ visible: true })
+      assert.ok(await fields.count() > 10)
+      const nameless = await fields.evaluateAll(all => all.filter(field => {
+        const { labels } = field as HTMLInputElement
+        return !field.getAttribute('aria-label')?.trim() && ![...labels ?? []].some(label => label.textContent?.trim())
+          && !(field.tagName === 'BUTTON' && field.textContent?.trim())
+      }).map(field => field.outerHTML))
+      assert.deepEqual(nameless, [], uiMode)
+      for (const name of ['Birthdate', 'Default training time']) assert.equal(await page.getByLabel(name).count(), 1, name)
+      await page.context().close()
+    }
+    const romanian = await open(new Backend({ [first]: newAccount(FIRST) }), { email: first, hash: '/settings', language: 'ro' })
+    await romanian.getByRole('button', { name: 'Anunțuri vocale' }).waitFor()
+    await romanian.context().close()
+  })
+
+  it('one password opens the app, and only a founder account sees a founder', async () => {
+    const founder = 'founder@example.test'
+    const accounts = {
+      [first]: newAccount(FIRST), [second]: newAccount(SECOND),
+      [founder]: newAccount('00000000-0000-4000-8000-000000000003', { metadata: { persona: 'june' } }),
+    }
+    accounts[first].rows.logged_meals = [{
+      id: '00000000-0000-4000-8000-0000000000b1', user_id: FIRST, local_date: TODAY, meal_slot: 'breakfast',
+      display_name: 'Breakfast of the first person', source_preset_id: null, source_planned_meal_id: null, logged_at: NOW,
+      client_idempotency_key: 'seed', logged_as: 'custom', total_kcal: 321, total_protein_g: 20, total_carbs_g: 30, total_fat_g: 9,
+      created_at: NOW, updated_at: NOW,
+    }]
+    const signIn = async (page: Page, email: string) => {
+      await page.getByText('Enter APEX').click()
+      await page.locator('input[type=email]').fill(email)
+      await page.locator('input[type=password]').fill(PASSWORD)
+      await page.keyboard.press('Enter')
+      const reveal = await page.waitForFunction(() => {
+        const greeting = document.querySelector<HTMLElement>('[data-testid="authenticated-persona-reveal"]')
+        return greeting && { text: greeting.innerText, pictures: greeting.querySelectorAll('img').length }
+      })
+      const seen = (await reveal.jsonValue())!
+      await page.getByRole('link', { name: 'Settings' }).waitFor()
+      return seen
+    }
+    for (const latency of [50, 300, 1_000, 2_500]) {
+      const backend = new Backend(accounts)
+      backend.latency = latency
+      const page = await open(backend, {})
+      const seen = await signIn(page, first)
+      assert.equal(seen.pictures, 0)
+      assert.doesNotMatch(seen.text, /Constantine|Welcome/)
+      assert.equal(backend.signIns, 1, `${latency} ms`)
+      await page.context().close()
+    }
+
+    const backend = new Backend(accounts)
+    const page = await open(backend, {})
+    await signIn(page, first)
+    await go(page, '/nutrition')
+    await page.getByText('321').first().waitFor()
+    for (const [email, name] of [[first, null], [second, null], [founder, 'June']] as const) {
+      await page.getByTestId('profile-switcher').click()
+      await page.getByRole('button', { name: 'Yes' }).click()
+      const seen = await signIn(page, email)
+      assert.equal(seen.pictures, name ? 1 : 0)
+      assert.equal(seen.text.includes('Welcome'), name != null)
+      if (name) assert.match(seen.text, new RegExp(name))
+      await go(page, '/nutrition')
+      await page.getByRole('button', { name: /^Breakfast/ }).first().waitFor()
+      if (email === first) await page.getByText('321').first().waitFor()
+      else assert.equal(await page.getByText('321').count(), 0)
+    }
+    assert.equal(backend.signIns, 4)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('a page that cannot load says so and opens again', async () => {
+    const backend = new Backend({ [first]: accountWithPreset() })
+    const page = await open(backend, { email: first })
+    let loads = 0
+    page.on('load', () => { loads += 1 })
+    const home = page.getByRole('button', { name: 'Add water' })
+    const breakfast = page.getByRole('button', { name: /^Breakfast/ }).first()
+    const problem = page.getByRole('heading', { name: 'This page could not open' })
+    const reload = page.getByRole('button', { name: 'Reload FITR MAX' })
+    await home.waitFor()
+
+    // The file never comes back: one reload, then a readable page.
+    const restore = site.remove('Nutrition')
+    await go(page, '/nutrition')
+    await waitFor(() => loads === 1)
+    await problem.waitFor()
+    await page.waitForTimeout(2_000)
+    assert.equal(loads, 1)
+    await page.getByRole('link', { name: 'FITR MAX home' }).click()
+    await home.waitFor()
+    await page.goBack()
+    await problem.waitFor()
+    restore()
+    await reload.click()
+    await breakfast.waitFor()
+    assert.equal(loads, 2)
+
+    // Without a connection the message stays until there is one again.
+    await page.getByRole('link', { name: 'FITR MAX home' }).click()
+    await home.waitFor()
+    await page.context().setOffline(true)
+    await go(page, '/settings')
+    await problem.waitFor()
+    await reload.click()
+    await page.getByText('Still no connection. Try again when you are online.').waitFor()
+    assert.equal(loads, 2)
+    await page.context().setOffline(false)
+    await reload.click()
+    await page.getByRole('heading', { name: 'Settings' }).waitFor()
+    await page.context().close()
+
+    // After a deploy the old files are gone, but the new page has them.
+    const tab = await open(backend, { email: first })
+    await tab.getByRole('button', { name: 'Add water' }).waitFor()
+    const deployed = site.remove('Nutrition')
+    tab.on('request', request => { if (request.isNavigationRequest()) deployed() })
+    await go(tab, '/nutrition')
+    await tab.getByRole('button', { name: /^Breakfast/ }).first().waitFor()
+
+    // A missing scanner must not take the typed meal with it.
+    const scanner = site.remove('BarcodeScanner')
+    const meal = await openBreakfast(tab)
+    await meal.getByRole('button', { name: /My eggs/ }).click()
+    await tab.getByRole('button', { name: /^Add preset items/ }).click()
+    await meal.getByRole('button', { name: 'Scan a food barcode' }).click()
+    await tab.getByText('The barcode scanner could not open. Search for the food by name.').waitFor()
+    assert.equal(await meal.getByLabel('Amount for Whole egg, raw').inputValue(), '120')
+    scanner()
+    await tab.context().close()
+  })
+
+  it('an account without a finished setup is told where to finish it', async () => {
+    const skipped = newAccount(SECOND)
+    const finished = '00000000-0000-4000-8000-000000000004'
+    const backend = new Backend({
+      [first]: { id: FIRST, rows: {} },
+      [second]: { id: SECOND, rows: { settings: [{ ...skipped.rows.settings[0], addons: { training_induction_skipped: true } }] } },
+      'finished@example.test': newAccount(finished),
+    })
+    const notice = { name: 'Finish your setup on the iPhone' }
+    for (const [email, routes] of [[first, ['/', '/nutrition', '/settings']], [second, ['/nutrition', '/settings']]] as const) {
+      const page = await open(backend, { email, hash: routes[0] })
+      for (const route of routes) {
+        await go(page, route)
+        await page.getByRole('heading', notice).waitFor()
+      }
+      await page.getByRole('button', { name: 'Sign out' }).click()
+      await page.getByText('Enter APEX').waitFor()
+      assert.deepEqual(page.errors, [])
+      await page.context().close()
+    }
+
+    backend.latency = 800
+    const page = await open(backend, { email: 'finished@example.test' })
+    const seen = page.getByRole('heading', notice).waitFor({ timeout: 6_000 }).then(() => true, () => false)
+    await page.getByRole('button', { name: 'Add water' }).waitFor()
+    assert.equal(await seen, false)
+    await page.context().close()
+  })
+})

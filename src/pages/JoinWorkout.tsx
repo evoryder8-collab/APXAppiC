@@ -121,7 +121,7 @@ export function JoinWorkout() {
           </div>
         ) : (
           <>
-            <h1 className="mt-3 font-display text-3xl font-black tracking-tight break-words text-ink">{heading}</h1>
+            <h1 data-no-translate className="mt-3 font-display text-3xl font-black tracking-tight break-words text-ink">{heading}</h1>
             <p className="mt-1 text-lg font-bold break-words text-ink-soft">{preview.exercises.length === 0 ? t('Group workout') : preview.title}</p>
             <p className="mt-4 text-base font-black text-violet-700">
               {ended ? t('This workout has ended.') : preview.status === 'live' ? t('On now') : startValid && (

@@ -31,10 +31,10 @@ import { dailyGuidedSessions, guidedPlayerDraftKey, guidedPlayerDraftMatches, gu
 import { dailyLogId } from '../lib/ids'
 import type { ActivityLevel, DailyLog, Supplement } from '../lib/types'
 import { aggregateConsumedMeals, displayFoodName, reconcileConsumedMeals, type ComposerFoodItem, type FoodRecord, type LoggedMeal, type MealSlot } from '../lib/food'
-import { GlassCard, GradientButton } from '../components/ui'
+import { DialogPanel, GlassCard, GradientButton } from '../components/ui'
 import { AvatarIcon, DropletIcon, DumbbellIcon, OrbitIcon } from '../components/Icons'
 import { PortalLanguageMenu } from '../components/PortalLanguageMenu'
-import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, isDaySwipeInteractiveTarget, parseWaterAmountToLitres, rankSimpleMacroContributors, selectNextSimpleAction, simpleActivityProgress, simpleDailyProgress, simpleDaySwipeOffset, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, weightFromKg, weightToKg, weightUnitFromSettings, type SimpleMacroKey } from '../lib/simpleMode'
+import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, isDaySwipeInteractiveTarget, parseWaterAmountToLitres, rankSimpleMacroContributors, selectNextSimpleAction, simpleActivityProgress, simpleDailyProgress, simpleDaySwipeOffset, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, weightUnitFromSettings, type SimpleMacroKey } from '../lib/simpleMode'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { useOrbitStore } from '../orbit/store/OrbitStore'
 import { missionLabel } from '../orbit/domain/analysis'
@@ -42,6 +42,7 @@ import { NutritionGlance } from '../components/food/NutritionGlance'
 import { ManualWorkoutLogger, TodayManualWorkoutCard } from '../components/workout/ManualWorkoutLogger'
 import { QuickWorkoutLauncher } from '../components/workout/QuickWorkoutLauncher'
 import { DailyTrainingSessionPreview } from '../components/workout/DailyTrainingSessionPreview'
+import { MorningWeightInput } from '../components/MorningWeightInput'
 import { WeightTrend } from '../components/WeightTrend'
 import { FloatingActiveDate } from '../components/FloatingActiveDate'
 import { WorkoutStatsSheet } from '../components/workout/WorkoutStatsSheet'
@@ -131,12 +132,12 @@ export function SimpleHome() {
   const [editingManualSessionId, setEditingManualSessionId] = useState<string | null>(null)
   const [editingManualExerciseId, setEditingManualExerciseId] = useState<string | null>(null)
   const [busyMeal, setBusyMeal] = useState<string | null>(null)
-  const [weightDraft, setWeightDraft] = useState('')
   const [quickPanel, setQuickPanel] = useState<'meals' | 'supplements' | 'water' | 'training' | 'targets' | 'macro' | 'weight' | null>(null)
   const [selectedMacro, setSelectedMacro] = useState<SimpleMacroKey>('protein_g')
   const [quickMealBlockId, setQuickMealBlockId] = useState<MealBlockKind | null>(null)
   const [quickMealEditor, setQuickMealEditor] = useState<{ slot: MealSlot; blockId: MealBlockKind | null; mealIdentity: MealBlockIdentity | null; title: string; targetTime: string | null; items: ComposerFoodItem[]; plannedMealId: string | null; replaceMealId: string | null } | null>(null)
   const [customWaterOpen, setCustomWaterOpen] = useState(false)
+  const [addingWater, setAddingWater] = useState(false)
   const [customWaterDraft, setCustomWaterDraft] = useState('')
   const [workoutStatsSessionId, setWorkoutStatsSessionId] = useState<string | null>(null)
   const [editingCompletedWorkoutId, setEditingCompletedWorkoutId] = useState<string | null>(null)
@@ -390,11 +391,6 @@ export function SimpleHome() {
   const hydrationTarget = waterGoal(selectedDate, today, Math.floor(clockToMinute(zonedClock(new Date(), mealTimeZone).time) / 60))
   const waterTargetL = hydrationTarget.targetML / 1_000
   const waterDone = simpleWaterTargetComplete(hydration.totalL, waterTargetL)
-
-  useEffect(() => {
-    const kg = dailyLog?.weight_kg
-    setWeightDraft(kg == null ? '' : String(Number(weightFromKg(kg, weightUnit).toFixed(1))))
-  }, [dailyLog?.weight_kg, selectedDate, weightUnit])
 
   useEffect(() => {
     rememberActiveDate(profile?.user_id, selectedDate)
@@ -740,25 +736,6 @@ export function SimpleHome() {
 
   const patchDailyLog = (patch: Partial<DailyLog>): void => patchDailyLogForDate(selectedDate, patch)
 
-  const commitMorningWeight = (): void => {
-    const normalized = weightDraft.trim().replace(',', '.')
-    if (!normalized) {
-      patchDailyLog({ weight_kg: null })
-      return
-    }
-    const displayValue = Number(normalized)
-    const valueKg = weightToKg(displayValue, weightUnit)
-    if (!Number.isFinite(displayValue) || !Number.isFinite(valueKg) || valueKg < 25 || valueKg > 300) {
-      setWeightDraft(dailyLog?.weight_kg == null ? '' : String(Number(weightFromKg(dailyLog.weight_kg, weightUnit).toFixed(1))))
-      toast(t('Enter a valid weight.'), 'error')
-      return
-    }
-    const roundedKg = Number(valueKg.toFixed(1))
-    setWeightDraft(String(Number(weightFromKg(roundedKg, weightUnit).toFixed(1))))
-    patchDailyLog({ weight_kg: roundedKg })
-    toast(t('Morning weight saved'), 'ok')
-  }
-
   const addWater = (): void => { void addQuickWater(0.25) }
   const openNewManualWorkout = (): void => {
     setEditingManualSessionId(null)
@@ -794,13 +771,20 @@ export function SimpleHome() {
     toast(t('Water added'), 'ok')
   }
 
+  const addPanelWater = async (litres: number): Promise<void> => {
+    if (addingWater) return
+    setAddingWater(true)
+    await addQuickWater(litres)
+    setAddingWater(false)
+  }
+
   const submitCustomWater = (): void => {
     const litres = parseWaterAmountToLitres(customWaterDraft)
     if (litres == null) {
       toast(t('Enter ml or litres.'), 'error')
       return
     }
-    addQuickWater(litres)
+    void addPanelWater(litres)
   }
 
   const beginCopyDay = (sourceDate: string): void => {
@@ -1137,19 +1121,12 @@ export function SimpleHome() {
                   cornerControl={selectedDate <= today ? (
                     <div data-simple-local-gesture className="flex items-center gap-1">
                       <label className="flex items-center rounded-lg border border-amber-200/65 bg-white/82 px-2 py-1 shadow-sm" title={t('Morning weight')}>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={weightDraft}
-                          placeholder={String(Number(weightFromKg(profile.weight_kg, weightUnit).toFixed(1)))}
-                          onChange={(event) => {
-                            if (/^\d*(?:[.,]\d{0,1})?$/.test(event.target.value)) setWeightDraft(event.target.value)
-                          }}
-                          onClick={(event) => event.stopPropagation()}
-                          onBlur={commitMorningWeight}
-                          onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+                        <MorningWeightInput
+                          key={selectedDate}
+                          kg={dailyLog?.weight_kg}
+                          unit={weightUnit}
+                          onSave={(weight_kg) => patchDailyLog({ weight_kg })}
                           className="w-11 bg-transparent text-right font-mono text-base font-black text-ink outline-none"
-                          aria-label={t(weightUnit === 'lb' ? 'Morning weight in pounds' : 'Morning weight in kilograms')}
                         />
                         <span className="ml-1 font-mono text-[8px] font-black text-ink-faint uppercase">{weightUnit}</span>
                       </label>
@@ -1407,7 +1384,7 @@ export function SimpleHome() {
             data-simple-local-gesture
           >
             <button type="button" onClick={() => setQuickPanel(null)} aria-label={t('Close')} className="absolute inset-0 bg-ink/20 backdrop-blur-md" />
-            <motion.div
+            <DialogPanel
               initial={{ opacity: 0, scale: 0.93, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -1551,7 +1528,7 @@ export function SimpleHome() {
                   </div>
                   {!customWaterOpen ? (
                     <div className="grid grid-cols-2 gap-2">
-                      {[250, 300, 500].map((ml) => <button key={ml} type="button" onClick={() => addQuickWater(ml / 1000)} className="rounded-2xl bg-cyan-50 px-3 py-3 font-mono text-xs font-black text-cyan-800 active:scale-95">{ml} ml</button>)}
+                      {[250, 300, 500].map((ml) => <button key={ml} type="button" disabled={addingWater} onClick={() => void addPanelWater(ml / 1000)} className="rounded-2xl bg-cyan-50 px-3 py-3 font-mono text-xs font-black text-cyan-800 active:scale-95">{ml} ml</button>)}
                       <button type="button" onClick={() => setCustomWaterOpen(true)} className="rounded-2xl bg-cyan-600 px-3 py-3 text-xs font-black text-white active:scale-95">{t('Custom')}</button>
                     </div>
                   ) : (
@@ -1559,13 +1536,13 @@ export function SimpleHome() {
                       <label className="block text-[10px] font-black tracking-wide text-ink-faint uppercase">{t('Enter ml or litres')}</label>
                       <div className="mt-2 flex gap-2">
                         <input autoFocus type="text" inputMode="decimal" value={customWaterDraft} onChange={(event) => setCustomWaterDraft(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && submitCustomWater()} placeholder={t('e.g. 750 ml or 0.75 L')} className="min-w-0 flex-1 rounded-xl border border-cyan-100 bg-cyan-50/50 px-3 py-2 font-mono text-base font-bold text-ink outline-none focus:border-cyan-400" />
-                        <button type="button" onClick={submitCustomWater} className="rounded-xl bg-cyan-600 px-3 py-2 text-xs font-black text-white">{t('Add')}</button>
+                        <button type="button" disabled={addingWater} onClick={submitCustomWater} className="rounded-xl bg-cyan-600 px-3 py-2 text-xs font-black text-white">{t('Add')}</button>
                       </div>
                     </div>
                   )}
                 </div>
               )}
-            </motion.div>
+            </DialogPanel>
           </motion.div>
         )}
       </AnimatePresence>

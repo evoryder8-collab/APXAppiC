@@ -7,6 +7,7 @@ import { AvatarStartingPoints } from './components/avatar/AvatarStartingPoints'
 import { TopBar } from './components/TopBar'
 import { ProfileSwitcher } from './components/ProfileSwitcher'
 import { AccessRecovery } from './components/AccessRecovery'
+import { ErrorBoundary, SetupNotice } from './components/Recovery'
 import { AppStoreProvider, useStore } from './store/AppStore'
 import { FoodStoreProvider } from './store/FoodStore'
 import { ProgressPhotoStoreProvider } from './store/ProgressPhotoStore'
@@ -76,6 +77,12 @@ function LoadingSurface({ page = false }: { page?: boolean }) {
   )
 }
 
+function FinishedSetup({ children }: { children: ReactNode }) {
+  const { accountLoaded, data } = useStore()
+  if (data.profile && data.settings) return children
+  return accountLoaded ? <SetupNotice /> : <LoadingSurface page />
+}
+
 function Page({ children, immersive = false }: { children: ReactNode; immersive?: boolean }) {
   return (
     <motion.main
@@ -98,8 +105,8 @@ function AnimatedRoutes() {
   return (
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
-        <Route path="/" element={<Page><AvatarStartingPoints key={data.profile?.user_id} />{settingsOnly ? <AccountFeature capability="can_rebuild_fitness_plan"><WorkoutSection slug="transition" accent={ACCENTS.teal} title="Transition Phase" /></AccountFeature> : simple ? <SimpleHome /> : <Portal />}</Page>} />
-        <Route path="/nutrition" element={<AccountFeature capability="can_use_nutrition"><Page><Nutrition /></Page></AccountFeature>} />
+        <Route path="/" element={<Page><AvatarStartingPoints key={data.profile?.user_id} />{settingsOnly ? <AccountFeature capability="can_rebuild_fitness_plan"><WorkoutSection slug="transition" accent={ACCENTS.teal} title="Transition Phase" /></AccountFeature> : <FinishedSetup>{simple ? <SimpleHome /> : <Portal />}</FinishedSetup>}</Page>} />
+        <Route path="/nutrition" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><Nutrition /></FinishedSetup></Page></AccountFeature>} />
         <Route
           path="/transition"
           element={
@@ -134,7 +141,7 @@ function AnimatedRoutes() {
         <Route path="/orbit/induction" element={<AccountFeature capability="can_use_orbit"><Page><MarathonInductionPage /></Page></AccountFeature>} />
         <Route path="/orbit/campaign" element={<AccountFeature capability="can_use_orbit"><Page><MarathonCampaignPage /></Page></AccountFeature>} />
         <Route path="/orbit/science" element={<AccountFeature capability="can_use_orbit"><Page><OrbitScience /></Page></AccountFeature>} />
-        <Route path="/settings" element={<Page><Settings /></Page>} />
+        <Route path="/settings" element={<Page><FinishedSetup><Settings /></FinishedSetup></Page>} />
         <Route path="/coach" element={<Page><CoachWorkspace /></Page>} />
         <Route path="/coach/invite/:token" element={<Page><CoachInvitation /></Page>} />
         <Route path="/coach-plan" element={<Page><CoachPlan /></Page>} />
@@ -165,11 +172,14 @@ function Reminders() {
 /* The Train together share link is public: it must open before sign-in. */
 function PublicJoinOrShell() {
   const { pathname } = useLocation()
-  if (!pathname.startsWith('/join/')) return <Shell />
   return (
-    <Suspense fallback={<LoadingSurface />}>
-      <Routes><Route path="/join/:code" element={<JoinWorkout />} /><Route path="*" element={<JoinWorkout />} /></Routes>
-    </Suspense>
+    <ErrorBoundary route={pathname}>
+      {pathname.startsWith('/join/') ? (
+        <Suspense fallback={<LoadingSurface />}>
+          <Routes><Route path="/join/:code" element={<JoinWorkout />} /><Route path="*" element={<JoinWorkout />} /></Routes>
+        </Suspense>
+      ) : <Shell />}
+    </ErrorBoundary>
   )
 }
 
@@ -274,11 +284,13 @@ function Shell() {
     </main>
   }
   return (
-    <>
+    <PrivateStoreScope>
       <TopBar />
-      <Suspense fallback={<LoadingSurface page />}>
-        <AnimatedRoutes />
-      </Suspense>
+      <ErrorBoundary route={location.pathname + location.search}>
+        <Suspense fallback={<LoadingSurface page />}>
+          <AnimatedRoutes />
+        </Suspense>
+      </ErrorBoundary>
       {!workoutPlayerOpen && (
         <ProfileSwitcher
           activePersona={selectedPersona}
@@ -288,7 +300,7 @@ function Shell() {
       )}
       <Reminders />
       <Toasts items={toasts} />
-    </>
+    </PrivateStoreScope>
   )
 }
 
@@ -312,12 +324,10 @@ export default function App() {
   return (
     <LanguageProvider>
       <AppStoreProvider>
-        <PrivateStoreScope>
-          <HashRouter>
-            <AmbientBackground />
-            <PublicJoinOrShell />
-          </HashRouter>
-        </PrivateStoreScope>
+        <HashRouter>
+          <AmbientBackground />
+          <PublicJoinOrShell />
+        </HashRouter>
       </AppStoreProvider>
     </LanguageProvider>
   )

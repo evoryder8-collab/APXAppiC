@@ -12,9 +12,10 @@ import { clearEntryGrant, clearSelectedPersona } from '../lib/persona'
 import { bespokeProtocolFor } from '../lib/profilePolicy'
 import { showsPersonaLabel } from '../lib/profileIdentity'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
-import { canRestoreOriginalTrainingProgramme, isTrainingInductionEligible, restoreTrainingPlanAddons } from '../lib/trainingInduction'
+import { isTrainingInductionEligible, protectedOriginalDayIds, restoreTrainingPlanAddons } from '../lib/trainingInduction'
 import { mealBlockLabel, normalizeMealBlockSettings, type CustomMealBlock, type CustomMealBlockId, type MealBlock, type MealBlockKind } from '../lib/mealBlocks'
 import { MEAL_DAYLINE_DENSITY_OPTIONS, MEAL_TIMELINE_SNAP_OPTIONS, detectedTimeZone, normalizeMealDaylineDensity, normalizeMealTimelineSnap, searchTimeZoneOptions, timeZoneFromSettings, validTimeZone, zonedClock } from '../lib/mealTiming'
+import { PersonName } from '../components/PersonName'
 import { NutritionTargetStatus } from '../components/nutrition/NutritionTargetStatus'
 import { clientPolicyForAccount } from '../lib/coachAccess'
 
@@ -75,7 +76,8 @@ export function Settings() {
   const profile = data.profile
   const settings = data.settings
   const coachPolicy = clientPolicyForAccount(appAccess, coachContext)
-  const restorableStarterAddons = restoreTrainingPlanAddons(data)
+  // Without an original programme there is nothing to bring back, only a plan to lose.
+  const restorableStarterAddons = profile && protectedOriginalDayIds(data, profile.user_id).size > 0 ? restoreTrainingPlanAddons(data) : null
   const [birth, setBirth] = useState(profile?.birthdate ?? '1992-07-25')
   const [customBmrDraft, setCustomBmrDraft] = useState(profile?.custom_bmr == null ? '' : String(profile.custom_bmr))
   const [customBmrSourceDraft, setCustomBmrSourceDraft] = useState(
@@ -295,6 +297,19 @@ export function Settings() {
     setSettings({ addons: { ...settings.addons, meal_blocks: { ...mealBlockSettings, blocks: nextBlocks } } })
   }
 
+  const commitName = (field: HTMLInputElement): void => {
+    const name = field.value.trim()
+    if (name === profile.display_name) return
+    // Letters as a person counts them, so a Thai name gets the same 40 as on the iPhone.
+    const letters = [...new Intl.Segmenter().segment(name)].length
+    if (letters < 1 || letters > 40) {
+      field.value = profile.display_name
+      toast(t('Use 1 to 40 characters for your name.'), 'error')
+      return
+    }
+    setProfile({ display_name: name })
+  }
+
   const updateCustomMealBlock = (id: CustomMealBlockId, patch: Partial<CustomMealBlock>): void => {
     const customBlocks = mealBlockSettings.custom_blocks.map((block) => block.id === id ? { ...block, ...patch } : block)
     setSettings({ addons: { ...settings.addons, meal_blocks: { ...mealBlockSettings, custom_blocks: customBlocks } } })
@@ -317,7 +332,7 @@ export function Settings() {
           <div className="flex items-start gap-3">
             <div className="min-w-0 w-full">
               <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-ink-faint uppercase">Active identity</p>
-              <h2 className="mt-1 overflow-hidden text-ellipsis whitespace-nowrap [hyphens:none] font-display text-2xl font-bold tracking-tight text-ink">{profile.display_name}</h2>
+              <h2 className="mt-1 overflow-hidden text-ellipsis whitespace-nowrap [hyphens:none] font-display text-2xl font-bold tracking-tight text-ink"><PersonName name={profile.display_name} /></h2>
               {bespokeProtocolFor(profile) && showsPersonaLabel(profile.display_name, profile.persona) && (
                 <div className="mt-2">
                   <AccentChip accent={violet}>{profile.persona.toUpperCase()}</AccentChip>
@@ -325,6 +340,17 @@ export function Settings() {
               )}
             </div>
           </div>
+          <label className="mt-3 block" data-no-translate>
+            <span className={label}>{t('Name')}</span>
+            <input
+              key={profile.display_name}
+              defaultValue={profile.display_name}
+              autoComplete="name"
+              onBlur={(event) => commitName(event.currentTarget)}
+              onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+              className="glass mt-1 w-full rounded-xl px-3 py-2.5 text-base font-bold text-ink"
+            />
+          </label>
           <p className="mt-3 text-[13px] leading-relaxed font-medium text-ink-soft">{profile.profile_note}</p>
           {profile.target_kcal != null && (
             <div className="mt-4 grid grid-cols-4 gap-2 rounded-2xl bg-white/45 p-3 text-center">
@@ -660,7 +686,7 @@ export function Settings() {
                   }}
                 />
               </div>
-              {canRestoreOriginalTrainingProgramme(data) && restorableStarterAddons && (
+              {restorableStarterAddons && (
                 <button
                   type="button"
                   onClick={() => {
@@ -812,7 +838,7 @@ export function Settings() {
               <span className={label}>Height</span>
               <Stepper accent={violet} value={profile.height_cm} step={1} unit="cm" onChange={(v) => setProfile({ height_cm: v })} />
             </div>
-            <div className={row}>
+            <label className={row}>
               <span className={label}>Birthdate</span>
               <input
                 type="date"
@@ -823,8 +849,8 @@ export function Settings() {
                 }}
                 className="glass rounded-xl px-3 py-2 font-mono text-sm font-bold text-ink"
               />
-            </div>
-            <div className={row}>
+            </label>
+            <label className={row}>
               <span className={label}>Default training time</span>
               <input
                 type="time"
@@ -832,7 +858,7 @@ export function Settings() {
                 onChange={(e) => setProfile({ training_time: e.target.value })}
                 className="glass rounded-xl px-3 py-2 font-mono text-sm font-bold text-ink"
               />
-            </div>
+            </label>
           </div>
         </GlassCard>
 
@@ -860,14 +886,14 @@ export function Settings() {
                 <p className={label}>Voice announcements</p>
                 <p className={sub}>Counts, set cues, breaks and the 30-second warning follow the interface language.</p>
               </div>
-              <Toggle accent={violet} on={settings.voice_on} onChange={(v) => setSettings({ voice_on: v })} />
+              <Toggle accent={violet} label="Voice announcements" on={settings.voice_on} onChange={(v) => setSettings({ voice_on: v })} />
             </div>
             <div className={row}>
               <div>
                 <p className={label}>Cadence ticks</p>
                 <p className={sub}>Subtle audio ticks pacing each rep</p>
               </div>
-              <Toggle accent={violet} on={settings.ticks_on} onChange={(v) => setSettings({ ticks_on: v })} />
+              <Toggle accent={violet} label="Cadence ticks" on={settings.ticks_on} onChange={(v) => setSettings({ ticks_on: v })} />
             </div>
             <div className={row}>
               <div>
@@ -883,6 +909,7 @@ export function Settings() {
               </div>
               <Toggle
                 accent={violet}
+                label="Meal + stack reminders"
                 on={settings.notifications_on}
                 onChange={(v) => {
                   if (v)
@@ -948,21 +975,21 @@ export function Settings() {
                 <p className={label}>Endurance Phase 1</p>
                 <p className={sub}>Biweekly Thursday: 1x max BW pushups + 1x max BW pull-ups</p>
               </div>
-              <Toggle accent={emerald} on={settings.addons.endurance1} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance1: v } })} />
+              <Toggle accent={emerald} label="Endurance Phase 1" on={settings.addons.endurance1} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance1: v } })} />
             </div>
             <div className={row}>
               <div>
                 <p className={label}>Endurance Phase 2</p>
                 <p className={sub}>Unlocks at 40+ BW pushups. Tuesdays: 1 set BW pushups to failure</p>
               </div>
-              <Toggle accent={emerald} on={settings.addons.endurance2} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance2: v } })} />
+              <Toggle accent={emerald} label="Endurance Phase 2" on={settings.addons.endurance2} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance2: v } })} />
             </div>
             <div className={row}>
               <div>
                 <p className={label}>Endurance Phase 3</p>
                 <p className={sub}>Unlocks at 15+ BW pull-ups. Sundays: ladder 1-2-3-4-5-4-3-2-1</p>
               </div>
-              <Toggle accent={emerald} on={settings.addons.endurance3} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance3: v } })} />
+              <Toggle accent={emerald} label="Endurance Phase 3" on={settings.addons.endurance3} onChange={(v) => setSettings({ addons: { ...settings.addons, endurance3: v } })} />
             </div>
           </div>
         </GlassCard>}

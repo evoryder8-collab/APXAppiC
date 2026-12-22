@@ -1,6 +1,6 @@
 /* Shared glass UI primitives. */
-import type { CSSProperties, ReactNode } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import type { ComponentProps, CSSProperties, ReactNode } from 'react'
+import { AnimatePresence, motion, useIsPresent } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import type { Accent } from '../lib/theme'
 import { accentVars } from '../lib/theme'
@@ -229,7 +229,7 @@ export function Toggle({
   on: boolean
   onChange: (v: boolean) => void
   accent: Accent
-  label?: string
+  label: string
 }) {
   return (
     <button
@@ -292,6 +292,11 @@ export function Sparkline({
   )
 }
 
+/** The panel of a dialog. While it fades out it no longer reacts, so a second quick tap on "Save" does not save again. */
+export function DialogPanel(props: ComponentProps<typeof motion.div>) {
+  return <motion.div {...props} inert={!useIsPresent()} />
+}
+
 /* Bottom sheet on mobile, centered modal on larger screens */
 export function Sheet({
   open,
@@ -314,7 +319,7 @@ export function Sheet({
           exit={{ opacity: 0 }}
         >
           <div className="absolute inset-0 bg-ink/35 backdrop-blur-xl" onClick={onClose} aria-hidden />
-          <motion.div
+          <DialogPanel
             initial={{ y: 60, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 60, opacity: 0 }}
@@ -323,7 +328,7 @@ export function Sheet({
             style={{ background: 'linear-gradient(150deg, rgba(255,255,255,0.995), rgba(247,250,252,0.985))' }}
           >
             {children}
-          </motion.div>
+          </DialogPanel>
         </motion.div>
       )}
     </AnimatePresence>

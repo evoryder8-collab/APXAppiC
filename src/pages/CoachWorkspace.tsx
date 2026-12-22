@@ -1,7 +1,9 @@
+import { addDays, format } from 'date-fns'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { EXERCISE_CATALOG, searchExerciseCatalog, type ExerciseCatalogItem } from '../data/exerciseCatalog'
 import { CoachScopePicker } from '../components/coach/CoachScopePicker'
+import { PersonName } from '../components/PersonName'
 import { coachAPI } from '../lib/coachApi'
 import { coachText } from '../lib/coachCopy'
 import {
@@ -25,9 +27,7 @@ function id(prefix: string): string {
 }
 
 function dateInFourWeeks(): string {
-  const date = new Date()
-  date.setDate(date.getDate() + 28)
-  return date.toISOString().slice(0, 10)
+  return format(addDays(new Date(), 28), 'yyyy-MM-dd')
 }
 
 function emptyPlan(): CoachPlanDraft {
@@ -265,7 +265,7 @@ export function CoachWorkspace() {
               {!loadingRoster && roster.length === 0 && <p className="py-5 text-center text-sm font-semibold text-ink-soft">{t('No clients yet')}</p>}
               {roster.map((client) => (
                 <button key={client.id} type="button" onClick={() => void openClient(client.id)} className={`w-full rounded-2xl border p-3 text-left transition ${selectedID === client.id ? 'border-violet-400 bg-violet-50 shadow-md' : 'border-white bg-white/70 hover:border-violet-200'}`}>
-                  <div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-black text-ink">{client.display_name}</span><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${client.attention.length ? 'bg-amber-400' : 'bg-emerald-400'}`} /></div>
+                  <div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-black text-ink"><PersonName name={client.display_name} /></span><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${client.attention.length ? 'bg-amber-400' : 'bg-emerald-400'}`} /></div>
                   <p className="mt-1 truncate text-[10px] font-bold text-ink-soft">{client.plan_title ?? t('Nothing has been published yet.')}</p>
                   <p className="mt-1 font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{client.attention.length ? t('Needs attention') : t('Up to date')}</p>
                 </button>
@@ -283,7 +283,7 @@ export function CoachWorkspace() {
             <>
               <Surface>
                 <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div><p className="font-mono text-[9px] font-black tracking-[0.16em] text-emerald-700 uppercase">{t('Shared overview')}</p><h2 className="mt-1 font-display text-3xl font-black text-ink">{overview.display_name}</h2><p className="mt-1 text-xs font-semibold text-ink-soft">{t('Only categories this client consented to are visible.')}</p></div>
+                  <div><p className="font-mono text-[9px] font-black tracking-[0.16em] text-emerald-700 uppercase">{t('Shared overview')}</p><h2 className="mt-1 font-display text-3xl font-black text-ink"><PersonName name={overview.display_name} /></h2><p className="mt-1 text-xs font-semibold text-ink-soft">{t('Only categories this client consented to are visible.')}</p></div>
                   <span className="rounded-full bg-emerald-100 px-3 py-1.5 font-mono text-[9px] font-black tracking-wide text-emerald-800 uppercase">{overview.consented_scopes.length} scopes</span>
                 </div>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -295,7 +295,7 @@ export function CoachWorkspace() {
               </Surface>
 
               <Surface>
-                <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-mono text-[9px] font-black tracking-[0.16em] text-violet-700 uppercase">{t('Plan studio')} · v{expectedVersion + 1}</p><h2 className="mt-1 font-display text-3xl font-black text-ink">{selectedRoster?.display_name}</h2></div><button type="button" onClick={() => setPlan(emptyPlan())} className="rounded-full border border-violet-200 px-3 py-2 text-[10px] font-black text-violet-700">New version</button></div>
+                <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-mono text-[9px] font-black tracking-[0.16em] text-violet-700 uppercase">{t('Plan studio')} · v{expectedVersion + 1}</p><h2 className="mt-1 font-display text-3xl font-black text-ink"><PersonName name={selectedRoster?.display_name ?? ''} /></h2></div><button type="button" onClick={() => setPlan(emptyPlan())} className="rounded-full border border-violet-200 px-3 py-2 text-[10px] font-black text-violet-700">New version</button></div>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   <label><FieldLabel>{t('Plan title')}</FieldLabel><input value={plan.title} maxLength={80} onChange={(event) => setPlan({ ...plan, title: event.target.value })} className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold outline-none focus:ring-2 focus:ring-violet-400" /></label>
                   <label><FieldLabel>{t('Review date')}</FieldLabel><input type="date" value={plan.review_date ?? ''} onChange={(event) => setPlan({ ...plan, review_date: event.target.value || null })} className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold outline-none focus:ring-2 focus:ring-violet-400" /></label>

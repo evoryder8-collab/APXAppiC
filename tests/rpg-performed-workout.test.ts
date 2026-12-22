@@ -691,8 +691,9 @@ test('a rest day inside a full week earns the same gain', () => {
 
 test('a workout the Watch also recorded counts once', () => {
   // Monday's plan day, done on Tuesday with the Watch started ten minutes early and linked to the receipt.
+  const tuesday = (time: string) => new Date(`${week[1]}T${time}`).toISOString()
   const monday = session({ id: 'monday', date: week[0], program_day_id: 'pull-day',
-    started_at: `${week[1]}T12:00:00.000Z`, completed_at: `${week[1]}T12:45:00.000Z` })
+    started_at: tuesday('12:00'), completed_at: tuesday('12:45') })
   const recording = walk(week[1], 55, { kind: 'strength', apex_workout_session_id: 'monday' })
   const once = health(habit([monday]))
   assert.ok(once.at(-1)! > health(habit([])).at(-1)!, 'the workout moves Health')
@@ -700,7 +701,7 @@ test('a workout the Watch also recorded counts once', () => {
   // Not joined when stored: the iPhone's pairing rule makes it the same workout, so Health is the same on both.
   const unlinked = walk(week[1], 55, { kind: 'strength', activity: 'Traditional Strength Training',
     workout_name_key: 'health.workout.traditional_strength_training', healthkit_workout_id: 'hk-monday',
-    source_bundle_id: 'com.apple.health', started_at: `${week[1]}T11:50:00.000Z`, ended_at: `${week[1]}T12:45:00.000Z` })
+    source_bundle_id: 'com.apple.health', started_at: tuesday('11:50'), ended_at: tuesday('12:45') })
   assert.deepEqual(health(habit([monday], [unlinked])), once)
 })
 

@@ -27,7 +27,9 @@ import {
   type MealSlot,
 } from '../../lib/food'
 import { useFoodStore } from '../../store/FoodStore'
-import { GlassCard } from '../ui'
+import { DecimalInput } from '../DecimalInput'
+import { ErrorBoundary } from '../Recovery'
+import { DialogPanel, GlassCard } from '../ui'
 import { BarcodeIcon } from '../Icons'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { mealBlockIdempotencyKey, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
@@ -333,6 +335,7 @@ export function MealComposer({
   const [selectedPresetDraft, setSelectedPresetDraft] = useState<{ title: string; subtitle: string } | null>(null)
   const [savingPreset, setSavingPreset] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [savingFood, setSavingFood] = useState(false)
   const [confirmEmptyMealDeletion, setConfirmEmptyMealDeletion] = useState(false)
   const [selection, setSelection] = useState<FoodSelectionDraft | null>(null)
   const [nutrientDetailFood, setNutrientDetailFood] = useState<FoodRecord | null>(null)
@@ -718,6 +721,12 @@ export function MealComposer({
       openFoodSelection(food)
       return
     }
+    await addAtOnce(draft)
+  }
+
+  const addAtOnce = async (draft: Pick<FoodSelectionDraft, 'food' | 'quantity' | 'unit'>) => {
+    const { food } = draft
+    if (quickAddingFoodId === food.id || quickAddedFoodId === food.id) return
     setQuickAddingFoodId(food.id)
     setMessage(null)
     try {
@@ -751,13 +760,7 @@ export function MealComposer({
     }
     const supportedUnits = availableFoodUnits(match)
     const unit = supportedUnits.includes(parsed.unit) ? parsed.unit : match.nutrition_basis === 'per_100ml' ? 'ml' : 'g'
-    const trackableFood = await materializeFood(match)
-    setItems((current) => commitFoodSelection(current, {
-      food: trackableFood,
-      quantity: parsed.quantity,
-      unit,
-    }))
-    setQuickAddedLabel(`${t('Added')} · ${displayFoodName(match, language)}`)
+    await addAtOnce({ food: match, quantity: parsed.quantity, unit })
   }
 
   const saveProtocolGuide = () => {
@@ -784,32 +787,44 @@ export function MealComposer({
       setMessage('Name and all four per-100 g nutrition values are required.')
       return
     }
-    const food = await store.savePrivateFood({
-      name: manual.name.trim(), names_i18n: { en: manual.name.trim() }, brand: null, barcode: null,
-      provider_product_id: null, external_image_url: null, package_quantity: null,
-      nutrition_basis: 'per_100g', preparation_state: manual.preparation,
-      kcal_100: values[0], protein_100: values[1], carbs_100: values[2], fat_100: values[3],
-      fibre_100: null, sugar_100: null, saturated_fat_100: null, salt_100: null,
-      water_ml_100: estimateWaterContent({
-        name: manual.name.trim(), nutrition_basis: 'per_100g',
-        kcal_100: values[0], protein_100: values[1],
-        carbs_100: values[2], fat_100: values[3],
-      })?.water_ml_100 ?? null,
-      serving_amount: null, serving_unit: null, serving_grams_or_ml: null, piece_grams_or_ml: null,
-      provider_updated_at: null, confidence: 'user_entered',
-    })
-    openFoodSelection(food)
-    setManualOpen(false)
+    setSavingFood(true)
+    try {
+      const food = await store.savePrivateFood({
+        name: manual.name.trim(), names_i18n: { en: manual.name.trim() }, brand: null, barcode: null,
+        provider_product_id: null, external_image_url: null, package_quantity: null,
+        nutrition_basis: 'per_100g', preparation_state: manual.preparation,
+        kcal_100: values[0], protein_100: values[1], carbs_100: values[2], fat_100: values[3],
+        fibre_100: null, sugar_100: null, saturated_fat_100: null, salt_100: null,
+        water_ml_100: estimateWaterContent({
+          name: manual.name.trim(), nutrition_basis: 'per_100g',
+          kcal_100: values[0], protein_100: values[1],
+          carbs_100: values[2], fat_100: values[3],
+        })?.water_ml_100 ?? null,
+        serving_amount: null, serving_unit: null, serving_grams_or_ml: null, piece_grams_or_ml: null,
+        provider_updated_at: null, confidence: 'user_entered',
+      })
+      openFoodSelection(food)
+      setManualOpen(false)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t('This food could not be added. Please try again.'))
+    } finally {
+      setSavingFood(false)
+    }
   }
 
   const loadPreset = (id: string) => {
     const preset = store.presets.find((value) => value.id === id)
     if (!preset) return
+    const items = store.itemsForPreset(id)
+    if (items.length < store.presetItems.filter((item) => item.preset_id === id).length) {
+      setMessage(t('A food in this preset did not load. Reload the page and try again.'))
+      return
+    }
     setPresetReview({
       id,
       name: preset.name,
       subtitle: data.settings?.addons.meal_preset_subtitles?.[id] ?? '',
-      items: store.itemsForPreset(id).map((item, index) => ({ ...item, id: crypto.randomUUID(), sort_order: index })),
+      items: items.map((item, index) => ({ ...item, id: crypto.randomUUID(), sort_order: index })),
     })
   }
 
@@ -1176,7 +1191,7 @@ export function MealComposer({
                     <select value={manual.preparation} onChange={(event) => setManual((value) => ({ ...value, preparation: event.target.value as FoodRecord['preparation_state'] }))} className="mt-2 w-full rounded-xl bg-white/80 px-3 py-2 text-sm">
                       <option value="as_sold">{t('As sold')}</option><option value="dry">{t('Dry')}</option><option value="cooked">{t('Cooked')}</option><option value="prepared">{t('Prepared')}</option><option value="drained">{t('Drained')}</option>
                     </select>
-                    <button type="button" onClick={() => void createManual()} className="mt-3 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white">{t('Save privately and add')}</button>
+                    <button type="button" disabled={savingFood} onClick={() => void createManual()} className="mt-3 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-45">{t('Save privately and add')}</button>
                   </div>
                 </motion.div>
               )}
@@ -1396,11 +1411,10 @@ export function MealComposer({
                         </p>
                       </div>
                       {!itemSelectionMode && favouriteButton}
-                      <input
+                      <DecimalInput
                         aria-label={`Amount for ${item.food.name}`}
-                        inputMode="decimal"
                         value={item.quantity}
-                        onChange={(event) => patchItem(item.id, { quantity: Math.max(0, parseDecimalInput(event.target.value) ?? 0) })}
+                        onValue={(quantity) => patchItem(item.id, { quantity })}
                         className="h-8 w-[3.65rem] rounded-lg border border-white/90 bg-white/82 px-1.5 text-right font-mono text-[12px] font-black text-ink outline-none"
                       />
                       <select
@@ -1445,7 +1459,7 @@ export function MealComposer({
                     </div>
                   </div>
                   <div className="mt-3 flex items-center gap-2">
-                    <input aria-label={`Amount for ${item.food.name}`} inputMode="decimal" value={item.quantity} onChange={(event) => patchItem(item.id, { quantity: Math.max(0, parseDecimalInput(event.target.value) ?? 0) })} className="w-28 rounded-xl border border-white/90 bg-white/80 px-3 py-2.5 font-mono text-base font-bold outline-none" />
+                    <DecimalInput aria-label={`Amount for ${item.food.name}`} value={item.quantity} onValue={(quantity) => patchItem(item.id, { quantity })} className="w-28 rounded-xl border border-white/90 bg-white/80 px-3 py-2.5 font-mono text-base font-bold outline-none" />
                     <select value={item.unit} onChange={(event) => patchItem(item.id, { unit: event.target.value as FoodUnit })} className="rounded-xl border border-white/90 bg-white/80 px-3 py-2.5 text-base font-bold">
                       {units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                     </select>
@@ -1597,7 +1611,7 @@ export function MealComposer({
             className="fixed inset-0 z-[102] grid place-items-center bg-slate-950/42 px-4 py-[calc(1rem+env(safe-area-inset-top))] backdrop-blur-md"
             onPointerDown={(event) => { if (event.target === event.currentTarget) setPresetReview(null) }}
           >
-            <motion.div
+            <DialogPanel
               initial={{ opacity: 0, y: 16, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.98 }}
@@ -1626,13 +1640,12 @@ export function MealComposer({
                           <p className="truncate text-[12px] font-black text-ink">{displayFoodName(item.food, language)}</p>
                           <p className="mt-0.5 truncate font-mono text-[8px] font-bold text-ink-faint">{portion?.kcal ?? 0} kcal · P {portion?.protein_g ?? 0} · C {portion?.carbs_g ?? 0} · F {portion?.fat_g ?? 0}</p>
                         </div>
-                        <input
-                          inputMode="decimal"
+                        <DecimalInput
                           value={item.quantity}
                           aria-label={`${t('Quantity')} · ${displayFoodName(item.food, language)}`}
-                          onChange={(event) => setPresetReview((current) => current ? {
+                          onValue={(quantity) => setPresetReview((current) => current ? {
                             ...current,
-                            items: current.items.map((candidate) => candidate.id === item.id ? { ...candidate, quantity: Math.max(0, parseDecimalInput(event.target.value) ?? 0) } : candidate),
+                            items: current.items.map((candidate) => candidate.id === item.id ? { ...candidate, quantity } : candidate),
                           } : current)}
                           className="h-9 w-[4.25rem] rounded-xl bg-amber-50/75 px-2 text-right font-mono text-sm font-black text-ink outline-none"
                         />
@@ -1660,7 +1673,7 @@ export function MealComposer({
               >
                 {t('Add preset items')} · {mealTotals(presetReview.items).kcal} {t('kcal')}
               </button>
-            </motion.div>
+            </DialogPanel>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1812,11 +1825,10 @@ export function MealComposer({
               <div className="mt-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
                 <label className="min-w-0">
                   <span className="mb-1.5 block text-[10px] font-bold tracking-wide text-ink-faint uppercase">{t('Quantity')}</span>
-                  <input
+                  <DecimalInput
                     autoFocus
-                    inputMode="decimal"
                     value={selection.quantity}
-                    onChange={(event) => setSelection((current) => current ? { ...current, quantity: Math.max(0, parseDecimalInput(event.target.value) ?? 0) } : current)}
+                    onValue={(quantity) => setSelection((current) => current ? { ...current, quantity } : current)}
                     className="w-full rounded-xl border border-white/90 bg-white/85 px-3 py-3 font-mono text-lg font-black text-ink outline-none ring-amber-400/40 focus:ring-2"
                     aria-label={t('Food quantity')}
                   />
@@ -1874,7 +1886,11 @@ export function MealComposer({
           />
         )}
       </AnimatePresence>
-      {scanner && <Suspense fallback={null}><BarcodeScanner allowFrontCamera={data.settings?.addons.food_scanner_front_camera ?? false} onDetected={(code) => void lookupCode(code)} onClose={() => setScanner(false)} /></Suspense>}
+      {scanner && (
+        <ErrorBoundary fallback={null} onError={() => { setScanner(false); setMessage(t('The barcode scanner could not open. Search for the food by name.')) }}>
+          <Suspense fallback={null}><BarcodeScanner allowFrontCamera={data.settings?.addons.food_scanner_front_camera ?? false} onDetected={(code) => void lookupCode(code)} onClose={() => setScanner(false)} /></Suspense>
+        </ErrorBoundary>
+      )}
     </div>
   )
 }
