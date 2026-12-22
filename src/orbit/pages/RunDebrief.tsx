@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { nameText } from '../../components/PersonName.tsx'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
 import { readableError } from '../../lib/i18n.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
@@ -152,7 +153,7 @@ export function RunDebrief() {
   }
 
   const savePoster = async (kind: 'svg' | 'png'): Promise<void> => {
-    const profileName = app.data.profile?.display_name ?? t('FITR MAX athlete')
+    const profileName = nameText(app.data.profile?.display_name, t)
     const metadata = posterMetadata(run, posterStyle, profileName, privacyTrim, includeHr)
     if (metadata.visible_points.length < 2) return app.toast(t('Privacy trim leaves too little route to create a poster.'))
     const svg = posterSvg(metadata, posterNote, t)

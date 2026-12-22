@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { format } from 'date-fns'
 import { PortalCard } from '../components/PortalCard'
-import { isDefaultName, PersonName } from '../components/PersonName'
+import { isDefaultName, nameText, PersonName } from '../components/PersonName'
 import { FitnessPlanDisclosure } from '../components/FitnessPlanDisclosure'
 import { ACCENTS } from '../lib/theme'
 import { DumbbellIcon, LeafIcon, OrbitIcon } from '../components/Icons'
@@ -38,7 +38,7 @@ export function Portal() {
   const portrait = useAccountPortrait(profile)
   const bespoke = profile && bespokeProtocolFor(profile)
   const name = profile?.display_name
-  const firstName = name && !isDefaultName(name) ? name.split(' ')[0] : bespoke ? persona.firstName : 'Athlete'
+  const firstName = name && !isDefaultName(name) ? name.split(' ')[0] : bespoke ? persona.firstName : portalText('Athlete')
   const coachPolicy = clientPolicyForAccount(appAccess, coachContext)
   const showCoachPlan = coachContext.capabilities.sponsored_client && hasActiveCoaching(coachContext.sponsorship)
 
@@ -68,7 +68,7 @@ export function Portal() {
             subtitle="Stats, level and what your body needs"
             portrait={profile?.avatar_path ? undefined : portrait}
             icon={portrait ? <img src={portrait} alt="" className="size-full rounded-2xl object-cover" /> : firstName.charAt(0)}
-            portraitAlt={`${profile?.display_name || firstName} portrait`}
+            portraitAlt={`${nameText(profile?.display_name, t)} portrait`}
             index={0}
           />
         </div>}

@@ -319,7 +319,7 @@ export function ManualWorkoutLogger({
               <button key={preset.signature} type="button" onClick={() => { setTitle(preset.automaticTitle ? '' : preset.title); setExercises(clonePreset(preset.exercises)) }} className="min-w-[190px] rounded-2xl border border-cyan-100 bg-white/72 p-3 text-left shadow-[0_12px_34px_-28px_rgba(14,116,144,.8)] active:scale-[.985]">
                 <span className="font-mono text-[8px] font-black tracking-wide text-cyan-700 uppercase">{index === 0 ? t('Best match today') : preset.reason === 'sequence' ? t('Follows your last workout') : t('Recently used')}</span>
                 <span className="mt-1 block truncate text-sm font-black text-ink">{preset.automaticTitle ? automaticWorkoutTitle(preset.exercises, language) : preset.title}</span>
-                <span className="mt-1 block text-[10px] font-semibold text-ink-soft">{preset.exercises.length} {t('exercises')} · {t('last')} {dayLabel(preset.lastUsedDate, language)}</span>
+                <span className="mt-1 block text-[10px] font-semibold text-ink-soft">{t(`${preset.exercises.length} ${preset.exercises.length === 1 ? 'exercise' : 'exercises'}`)} · {t('last')} {dayLabel(preset.lastUsedDate, language)}</span>
               </button>
             ))}
           </div>
@@ -537,7 +537,7 @@ function ManualWorkoutTimelineItem({
             ) : (
               <div className="mt-1 space-y-0.5">
                 {item.exercise.sets.map((set, index) => (
-                  <p key={set.id} className="font-mono text-[11px] font-semibold text-ink-soft">{index + 1}. {set.reps ?? '-'} {t('reps')}{(set.weightKg ?? 0) !== 0 ? ` × ${set.weightKg} kg` : ''}</p>
+                  <p key={set.id} className="font-mono text-[11px] font-semibold text-ink-soft">{index + 1}. {set.reps == null ? `- ${t('reps')}` : t(`${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}`)}{(set.weightKg ?? 0) !== 0 ? ` × ${set.weightKg} kg` : ''}</p>
                 ))}
               </div>
             )}

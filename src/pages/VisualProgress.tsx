@@ -15,6 +15,7 @@ import { weightRefusal } from '../lib/simpleMode'
 import { localDay } from '../lib/wearableWorkoutLinking'
 import { useProgressPhotoStore } from '../store/ProgressPhotoStore'
 import { useStore } from '../store/AppStore'
+import { nameText } from '../components/PersonName'
 import { AccentChip, GlassCard, GradientButton, SectionHeader, Toggle } from '../components/ui'
 import { CameraIcon } from '../components/Icons'
 import { JourneyStrip, PhotoComparison } from '../components/progress/PhotoComparison'
@@ -241,7 +242,7 @@ export function VisualProgress() {
           right={right}
           between={between}
           includeTotals={showTotals}
-          athleteName={data.profile?.display_name ?? 'FITR MAX athlete'}
+          athleteName={nameText(data.profile?.display_name, t)}
           exportMode={resolveProgressExportMode(data.settings?.addons.comparison_export_mode)}
           photoUrls={{ ...store.thumbnailUrls, ...store.fullUrls }}
           fullPhotoUrls={store.fullUrls}

@@ -1771,6 +1771,7 @@ const rows: Array<[string, string, string]> = [
 export const COUNTED_UNITS: Array<[string, string, string, string, string]> = [
   ['rep', 'reps', '# repetare', '# repetări', '# ครั้ง'],
   ['set', 'sets', '# set', '# seturi', '# เซต'],
+  ['working set', 'working sets', '# set de lucru', '# seturi de lucru', '# เซตทำงาน'],
   ['exercise', 'exercises', '# exercițiu', '# exerciții', '# ท่า'],
   ['round', 'rounds', '# rundă', '# runde', '# รอบ'],
   ['contact', 'contacts', '# contact', '# contacte', '# ครั้งที่เท้าแตะพื้น'],
