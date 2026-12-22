@@ -17,6 +17,8 @@ import {
 } from '../lib/activity'
 import { ACCENTS } from '../lib/theme'
 import { bespokePersonaFor } from '../lib/profilePolicy'
+import { weightText, weightUnitFromSettings } from '../lib/simpleMode'
+import { useStore } from '../store/AppStore'
 import { GlassCard, GradientButton, Sheet, Stepper } from './ui'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import type { IntroLanguage } from '../lib/introLanguage'
@@ -185,6 +187,7 @@ function ActivityEditor({
   onChange: (block: ActivityBlock) => void
   onAdd: () => void
 }) {
+  const { data } = useStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const kcal = Math.round(netKcalForBlock(block, profile.weight_kg, catalog))
@@ -301,7 +304,7 @@ function ActivityEditor({
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3">
-          <p className="text-[10px] leading-relaxed font-medium text-ink-faint">{t('Scaled live for')} {profile.weight_kg} kg</p>
+          <p className="text-[10px] leading-relaxed font-medium text-ink-faint">{t('Scaled live for')} {weightText(profile.weight_kg, weightUnitFromSettings(data.settings))}</p>
           <GradientButton accent={amber} onClick={onAdd} className="!rounded-xl !px-4 !py-2.5 !text-xs">
             {t('Add to today')}
           </GradientButton>

@@ -14,6 +14,7 @@ import { bespokeProtocolFor } from '../lib/profilePolicy'
 import { useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
+import { weightText, weightUnitFromSettings } from '../lib/simpleMode'
 import { useStore } from '../store/AppStore'
 import { ACCENTS } from '../lib/theme'
 import { nameText } from '../components/PersonName'
@@ -469,7 +470,7 @@ export function AvatarPage() {
                   ? <><strong>{t('Self-selected starting points')}</strong><dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
                     {avatarStatKeys.map(key => <div key={key}><dt className="inline">{t(avatarStatLabels[key])}</dt>{' '}<dd className="inline font-bold">{baseline[key]}</dd></div>)}
                   </dl></> : profile
-                  ? t(`Calibrated for ${nameText(profile.display_name, t)}: age ${ageFrom(profile.birthdate)}, ${profile.weight_kg} kg${bodyFatBaselineClause(profile)} and ${profile.height_cm} cm. ${profile.profile_note}`)
+                  ? t(`Calibrated for ${nameText(profile.display_name, t)}: age ${ageFrom(profile.birthdate)}, ${weightText(profile.weight_kg, weightUnitFromSettings(data.settings))}${bodyFatBaselineClause(profile)} and ${profile.height_cm} cm. ${profile.profile_note}`)
                   : 'Calibrated from the current body profile and available performance history.'}
               </li>
               {notes.map((note) => (

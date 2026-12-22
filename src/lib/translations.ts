@@ -3440,6 +3440,8 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['This plan changed on another device. Open it again before saving.', 'Planul s-a schimbat pe alt dispozitiv. Deschide-l din nou înainte să salvezi.', 'แผนนี้มีการเปลี่ยนแปลงบนอุปกรณ์อื่น เปิดใหม่อีกครั้งก่อนบันทึก'],
   ['Orbit data could not be deleted. Try again.', 'Datele Orbit nu au putut fi șterse. Încearcă din nou.', 'ลบข้อมูล Orbit ไม่สำเร็จ ลองอีกครั้ง'],
   ['The connection is unavailable. Check your internet and try again.', 'Conexiunea nu este disponibilă. Verifică internetul și încearcă din nou.', 'ไม่สามารถเชื่อมต่อได้ โปรดตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง'],
+  ['For your body weight. Loads in workouts stay in kilograms.', 'Pentru greutatea corpului. Greutățile din antrenamente rămân în kilograme.', 'ใช้กับน้ำหนักตัว ส่วนน้ำหนักที่ใช้ฝึกยังเป็นกิโลกรัม'],
+  ['Weight lb (optional)', 'Greutate lb (opțional)', 'น้ำหนัก ปอนด์ (ไม่บังคับ)'],
 ]
 
 const romanian = interfaceLocales.indexOf('ro')

@@ -85,6 +85,11 @@ export function weightToKg(weight: number, unit: WeightUnit): number {
   return unit === 'lb' ? weight / 2.2046226218 : weight
 }
 
+/** A weight with its unit, as every page prints it. */
+export function weightText(weightKg: number, unit: WeightUnit): string {
+  return `${Number(weightFromKg(weightKg, unit).toFixed(1))} ${unit}`
+}
+
 /* Custom hydration accepts the way people naturally type it: `750`,
    `750 ml`, `.75 l`, or a decimal comma. A unit-less amount above 10 is
    treated as millilitres; smaller values are litres. */

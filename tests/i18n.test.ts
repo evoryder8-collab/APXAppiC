@@ -50,11 +50,12 @@ test('a saved set reads in the person’s language, one or many', () => {
 
 test('a sentence with a number, a unit or a name in it leaves no English behind', () => {
   for (const [english, romanian, thai] of [
-    [' kg', ' kg', ' กก.'], [' spm', ' pași/min', ' ก้าว/นาที'], ['+200 mL', '+200 mL', '+200 มล.'], ['8-12 kg', '8-12 kg', '8-12 กก.'],
+    [' kg', ' kg', ' กก.'], [' spm', ' pași/min', ' ก้าว/นาที'], ['+200 mL', '+200 mL', '+200 มล.'], ['8-12 kg', '8-12 kg', '8-12 กก.'], ['82 kg', '82 kg', '82 กก.'],
     ['1,234 kg*', '1,234 kg*', '1,234 กก.*'], ['1 h 43 min', '1 h 43 min', '1 ชม. 43 นาที'], ['1 YEAR', '1 an', '1 ปี'],
     ['chest, shoulders', 'Piept, umeri', 'หน้าอก, ไหล่'], ['Nutrition· Settings', 'Nutriție· Setări', 'โภชนาการ· ตั้งค่า'],
     ['1 supplement checked', 'Suplimente bifate: 1', 'ติ๊กอาหารเสริมแล้ว 1 รายการ'], ['4 supplements reopened', 'Suplimente redeschise: 4', 'เปิดอาหารเสริมใหม่ 4 รายการ'],
     ['Breakfast time', 'Este ora pentru: Mic dejun', 'ได้เวลาอาหารเช้า'], ['Vitamin D3 reopened', 'Vitamina D3: redeschis', 'เปิด วิตามินดี 3 ใหม่แล้ว'],
+    ['Calibrated for Sam: age 30, 176 lb, 20% body fat and 180 cm. ', 'Calibrat pentru Sam: 30 ani, 176 lb, 20% grăsime corporală și 180 cm.  ', 'ปรับเทียบสำหรับ Sam: อายุ 30 ปี น้ำหนัก 176 ปอนด์ ไขมัน 20% และส่วนสูง 180 ซม.  '],
     ['Calibrated for Sam: age 30, 80 kg and 180 cm. ', 'Calibrat pentru Sam: 30 ani, 80 kg și 180 cm.  ', 'ปรับเทียบสำหรับ Sam: อายุ 30 ปี น้ำหนัก 80 กก. และส่วนสูง 180 ซม.  '],
   ]) {
     assert.equal(translate(english, 'ro'), romanian, english)

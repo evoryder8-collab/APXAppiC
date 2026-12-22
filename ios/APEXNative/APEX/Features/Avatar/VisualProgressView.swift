@@ -328,7 +328,7 @@ struct VisualProgressView: View {
         /* A card, not a screen: the briefing is four rules and two choices. */
         .apexPopover(isPresented: $showBriefing) {
             ProgressCaptureBriefing(
-                initial: ProgressCaptureIntent(pose: pose),
+                initial: ProgressCaptureIntent(pose: pose, weightUnit: .current(session.data.settings)),
                 onCancel: {
                     showBriefing = false
                     captureOperation = nil

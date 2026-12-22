@@ -301,7 +301,7 @@ struct SettingsView: View {
                         setAddon("interface_mode", .string($0))
                     }
                 }
-                settingGroup(title: "Weight unit", subtitle: nil, tint: APEXColor.cyan) {
+                settingGroup(title: "Weight unit", subtitle: "For your body weight. Loads in workouts stay in kilograms.", tint: APEXColor.cyan) {
                     choiceRow(options: [("Kilograms (kg)", "kg"), ("Pounds (lb)", "lb")], selected: addonString("weight_unit", default: "kg")) {
                         setAddon("weight_unit", .string($0))
                     }
@@ -546,8 +546,9 @@ struct SettingsView: View {
                 sectionTitle("Body profile", subtitle: language.format("Age %d, computed from your birthdate. Never hardcoded.", profile?.age ?? 0))
                 // The one bodyweight every target reads. Changing it here is today's weigh-in too.
                 let bodyweight = session.data.weighedProfile()?.weightKG ?? 0
-                profileStepper("Weight", value: bodyweight, unit: "kg", step: 0.5) { delta in
-                    stepBodyweight(by: delta)
+                let unit = WeightUnit.current(session.data.settings)
+                profileStepper("Weight", value: unit.shownValue(fromKilograms: bodyweight), unit: unit.suffix, step: unit == .pounds ? 1 : 0.5) { delta in
+                    stepBodyweight(by: unit.kilograms(fromValue: delta))
                 }
                 Divider()
                 VStack(alignment: .leading, spacing: 9) {
@@ -884,6 +885,7 @@ struct SettingsView: View {
                 .accessibilityLabel(language.stepLabel(title, up: false))
             Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")
                 .font(APEXFont.mono(16)).frame(minWidth: 82)
+                .accessibilityIdentifier("settings-value-\(title)")
             Button { adjust(step) } label: { Image(systemName: "plus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
                 .accessibilityLabel(language.stepLabel(title, up: true))
         }

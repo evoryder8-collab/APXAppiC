@@ -11,10 +11,10 @@ final class ProgressDepthTests: XCTestCase {
     func testCaptureWeightAndExportStatsRespectExplicitChoices() {
         var intent = ProgressCaptureIntent()
         XCTAssertNil(intent.resolvedWeightKG)
-        intent.weightKG = " 72,5 "
+        intent.typedWeight = " 72,5 "
         XCTAssertEqual(intent.resolvedWeightKG, 72.5)
         for invalid in ["NaN", "-5", "0", "not a weight"] {
-            intent.weightKG = invalid
+            intent.typedWeight = invalid
             XCTAssertNil(intent.resolvedWeightKG)
         }
         XCTAssertFalse(ProgressComparison.posterContent(.detailed, includeStats: false).stats)
@@ -27,7 +27,7 @@ final class ProgressDepthTests: XCTestCase {
     /// from the library and dated another day must not be saved with it.
     func testTodaysWeightIsNotSavedWithAPhotoFromAnotherDay() throws {
         var intent = ProgressCaptureIntent()
-        intent.weightKG = "72.5"
+        intent.typedWeight = "72.5"
         let now = try XCTUnwrap(APEXDateMath.date(from: "2026-11-10"))
         XCTAssertEqual(intent.weightKG(forPhotoTakenAt: nil, now: now), 72.5, "a photo taken now")
         XCTAssertEqual(

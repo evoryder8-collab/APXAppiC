@@ -632,6 +632,27 @@ final class APEXSmokeUITests: XCTestCase {
         ).firstMatch.waitForExistence(timeout: 5), "Nutrition shows \(grouped) kcal too")
     }
 
+    func testSettingsShowsAndStepsTheWeightInTheChosenUnit() {
+        let app = configuredApp()
+        app.launch()
+        app.buttons["portal.settings"].tap()
+        let pounds = app.buttons["Pounds (lb)"]
+        XCTAssertTrue(scrollUntilVisible(pounds, in: app))
+        tapClearOfDock(pounds)
+        let weight = app.staticTexts["settings-value-Weight"]
+        XCTAssertTrue(scrollUntilVisible(weight, in: app))
+        XCTAssertTrue(weight.label.hasSuffix(" lb"), weight.label)
+        func value() -> Int { Int(weight.label.prefix { $0.isNumber }) ?? 0 }
+        let before = value()
+        XCTAssertGreaterThan(before, 66, weight.label)
+        app.buttons["Weight, increase"].tap()
+        let stepped = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "\(before + 1) lb"), object: weight
+        )
+        XCTAssertEqual(XCTWaiter().wait(for: [stepped], timeout: 5), .completed, weight.label)
+        capture("settings-pounds")
+    }
+
     func testDeveloperPreviewReturnsToBespokeAccountFromSetupAndCoachSheet() {
         let app = configuredApp()
         app.launchArguments.append("-apex-ui-test-developer-mode")

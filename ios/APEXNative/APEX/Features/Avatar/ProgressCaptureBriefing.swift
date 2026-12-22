@@ -5,11 +5,14 @@ struct ProgressCaptureIntent: Hashable, Sendable, Identifiable {
     let id = UUID()
     var pose: String = "front"
     var framing: ProgressPhotoEngine.FramingMode = .full
-    var weightKG: String = ""
+    /// What was typed, in the unit the account has chosen. A photo is saved in kilograms.
+    var typedWeight: String = ""
+    var weightUnit: WeightUnit = .kilograms
     var note: String = ""
 
     var resolvedWeightKG: Double? {
-        Double(typed: weightKG).flatMap { MorningCheckLogic.weightLimitsKG.contains($0) ? $0 : nil }
+        Double(typed: typedWeight).map(weightUnit.kilograms(fromValue:))
+            .flatMap { MorningCheckLogic.weightLimitsKG.contains($0) ? $0 : nil }
     }
 
     /// The weight to save with a photo taken at this moment, or now when it
@@ -97,14 +100,14 @@ struct ProgressCaptureBriefing: View {
                 if let mode = ProgressPhotoEngine.FramingMode(rawValue: raw) { intent.framing = mode }
             }
 
-            TextField(language.text("Weight (kg)"), text: $intent.weightKG)
+            TextField(language.text(intent.weightUnit == .pounds ? "Weight (lb)" : "Weight (kg)"), text: $intent.typedWeight)
                 .keyboardType(.decimalPad)
                 .font(APEXFont.mono(14))
                 .padding(11)
                 .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 14))
 
-            if !intent.weightKG.isEmpty, intent.resolvedWeightKG == nil {
-                Text(language.text(MorningCheckLogic.weightRefusal(.kilograms)))
+            if !intent.typedWeight.isEmpty, intent.resolvedWeightKG == nil {
+                Text(language.text(MorningCheckLogic.weightRefusal(intent.weightUnit)))
                     .font(APEXFont.body(12, weight: .semibold))
                     .foregroundStyle(APEXColor.danger)
                     .fixedSize(horizontal: false, vertical: true)

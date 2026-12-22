@@ -574,8 +574,10 @@ final class SimpleHomeLogicTests: XCTestCase {
         for typed in ["66", "662"] { XCTAssertNil(weight(typed, .pounds), typed) }
 
         var briefing = ProgressCaptureIntent()
-        briefing.weightKG = "340"
+        briefing.typedWeight = "340"
         XCTAssertNil(briefing.resolvedWeightKG)
+        briefing.weightUnit = .pounds
+        XCTAssertEqual(try XCTUnwrap(briefing.resolvedWeightKG), 154.22, accuracy: 0.01, "340 lb is a weight the targets accept")
 
         let session = AppSession(developerSandboxRole: .coach)
         defer { session.invalidateDeveloperSandbox() }

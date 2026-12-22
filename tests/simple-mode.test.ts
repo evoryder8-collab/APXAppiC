@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, floatingActiveDateVisible, isPrimaryDailySupplement, parseWaterAmountToLitres, planBriefingExit, rankSimpleMacroContributors, selectNextSimpleAction, settingsForUiMode, simpleActivityProgress, simpleCompletion, simpleDailyProgress, simpleDaySwipeOffset, simpleGuidedProgramSlug, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, toggleSimpleWaterTarget, uiModeFromSettings, weightFromKg, weightRefusal, weightToKg, weightUnitFromSettings } from '../src/lib/simpleMode.ts'
+import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, floatingActiveDateVisible, isPrimaryDailySupplement, parseWaterAmountToLitres, planBriefingExit, rankSimpleMacroContributors, selectNextSimpleAction, settingsForUiMode, simpleActivityProgress, simpleCompletion, simpleDailyProgress, simpleDaySwipeOffset, simpleGuidedProgramSlug, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, toggleSimpleWaterTarget, uiModeFromSettings, weightFromKg, weightRefusal, weightText, weightToKg, weightUnitFromSettings } from '../src/lib/simpleMode.ts'
 import type { Settings } from '../src/lib/types.ts'
 import { seedSettings } from '../src/data/seed.ts'
 
@@ -190,6 +190,12 @@ test('macro details combine duplicate foods and rank their daily contribution', 
     { name: 'Oats', amount: 10 },
   ])
   assert.deepEqual(rankSimpleMacroContributors(rows, 'carbs_g', 1), [{ name: 'Oats', amount: 60 }])
+})
+
+test('a stored weight is printed in the unit the account has chosen', () => {
+  assert.equal(weightText(82, 'kg'), '82 kg')
+  assert.equal(weightText(weightToKg(181, 'lb'), 'lb'), '181 lb')
+  assert.equal(weightText(weightToKg(181, 'lb'), 'kg'), '82.1 kg')
 })
 
 test('every weight field takes the weights the daily targets accept', () => {

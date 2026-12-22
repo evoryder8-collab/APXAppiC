@@ -365,10 +365,10 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   if (planBadge) return planBadge
   const levelProgress = value.match(/^(\d+)% to level (\d+)$/)
   if (levelProgress) return language === 'ro' ? `${levelProgress[1]}% până la nivelul ${levelProgress[2]}` : `อีก ${levelProgress[1]}% ถึงระดับ ${levelProgress[2]}`
-  const calibrated = value.match(/^Calibrated for (.+): age (\d+), ([\d.]+) kg(?:, ([\d.]+)% body fat)? and ([\d.]+) cm\.(?: (.+))?$/)
+  const calibrated = value.match(/^Calibrated for (.+): age (\d+), ([\d.]+) (kg|lb)(?:, ([\d.]+)% body fat)? and ([\d.]+) cm\.(?: (.+))?$/)
   if (calibrated) return language === 'ro'
-    ? `Calibrat pentru ${calibrated[1]}: ${calibrated[2]} ani, ${calibrated[3]} kg${calibrated[4] ? `, ${calibrated[4]}% grăsime corporală` : ''} și ${calibrated[5]} cm. ${translateInterfaceText(calibrated[6] ?? '', language)}`
-    : `ปรับเทียบสำหรับ ${calibrated[1]}: อายุ ${calibrated[2]} ปี น้ำหนัก ${calibrated[3]} กก.${calibrated[4] ? ` ไขมัน ${calibrated[4]}%` : ''} และส่วนสูง ${calibrated[5]} ซม. ${translateInterfaceText(calibrated[6] ?? '', language)}`
+    ? `Calibrat pentru ${calibrated[1]}: ${calibrated[2]} ani, ${calibrated[3]} ${calibrated[4]}${calibrated[5] ? `, ${calibrated[5]}% grăsime corporală` : ''} și ${calibrated[6]} cm. ${translateInterfaceText(calibrated[7] ?? '', language)}`
+    : `ปรับเทียบสำหรับ ${calibrated[1]}: อายุ ${calibrated[2]} ปี น้ำหนัก ${calibrated[3]} ${calibrated[4] === 'lb' ? 'ปอนด์' : 'กก.'}${calibrated[5] ? ` ไขมัน ${calibrated[5]}%` : ''} และส่วนสูง ${calibrated[6]} ซม. ${translateInterfaceText(calibrated[7] ?? '', language)}`
   const baselineLabel = value.match(/^(Strength-Upper|Strength-Lower|Endurance|Flexibility|Joint Health|Health) ([\d.]+)$/)
   if (baselineLabel) return `${translateInterfaceText(baselineLabel[1], language)} ${baselineLabel[2]}`
   const overallWeights = value.match(/^Overall computes from the weights \(Strength 25%, Endurance 20%, Joint 20%, Health 20%,\s*Flexibility 15%\), starting at ([\d.]+)\.$/)
