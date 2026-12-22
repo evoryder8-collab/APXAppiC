@@ -1318,7 +1318,7 @@ private struct WaterQuickAddSheet: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(language.text("Water quick add")).font(APEXFont.display(24))
-                    Text(String(format: "Drinks %.2f L · Food %.2f L", drinkLiters, foodLiters))
+                    Text(language.format("Drinks %.2f L · Food %.2f L", drinkLiters, foodLiters))
                         .font(APEXFont.body(10, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
@@ -1352,12 +1352,12 @@ private struct WaterQuickAddSheet: View {
 
             VStack(spacing: 11) {
                 HStack(alignment: .lastTextBaseline, spacing: 7) {
-                    Text(String(format: "%.2f", totalLiters))
+                    Text(language.format("%.2f", totalLiters))
                         .font(APEXFont.mono(30, weight: .bold))
                         .foregroundStyle(APEXColor.ink)
                         .contentTransition(.numericText())
                         .scaleEffect(pulse ? 1.06 : 1)
-                    Text(String(format: "/ %.2f L", targetLiters))
+                    Text(language.format("/ %.2f L", targetLiters))
                         .font(APEXFont.mono(18, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
@@ -1373,7 +1373,7 @@ private struct WaterQuickAddSheet: View {
                 .frame(height: 8)
 
                 Text(targetLiters > 0
-                     ? String(format: "%.0f%% of today's target", min(1, totalLiters / targetLiters) * 100)
+                     ? language.format("%.0f%% of today's target", min(1, totalLiters / targetLiters) * 100)
                      : "")
                     .font(APEXFont.body(11, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -1711,11 +1711,11 @@ private struct HydrationManagementSheet: View {
                         Text(draft.formattedAmount(liters: Double(automaticTarget.targetML) / 1_000))
                             .font(APEXFont.display(20))
                         Text(
-                            "Body baseline \(automaticTarget.baselineML) mL"
+                            language.format("Body baseline %d mL", automaticTarget.baselineML)
                                 + (automaticTarget.exerciseAdjustmentML > 0
-                                    ? " · exercise +\(automaticTarget.exerciseAdjustmentML) mL" : "")
+                                    ? language.format(" · exercise +%d mL", automaticTarget.exerciseAdjustmentML) : "")
                                 + (automaticTarget.wearableAdjustmentML > 0
-                                    ? " · wearable +\(automaticTarget.wearableAdjustmentML) mL" : "")
+                                    ? language.format(" · wearable +%d mL", automaticTarget.wearableAdjustmentML) : "")
                         )
                         .font(APEXFont.body(11))
                         .foregroundStyle(APEXColor.secondaryInk)
@@ -1730,7 +1730,7 @@ private struct HydrationManagementSheet: View {
                         )
                         .keyboardType(.decimalPad)
                         Stepper(value: $draft.targetLiters, in: 1...6, step: 0.1) {
-                            Text("\(draft.targetLiters.formatted(.number.precision(.fractionLength(2)))) L")
+                            Text(language.format("%.2f L", draft.targetLiters))
                         }
                     }
                     Picker("Units", selection: $draft.unit) {
@@ -2042,6 +2042,7 @@ private struct HydrationPresetEditor: View {
  * exactly on the body: 0 L at the feet, the target at the crown.
  */
 private struct HydrationFigureGauge: View {
+    @State private var language = LanguageState.shared
     let totalLiters: Double
     let targetLiters: Double
     let sex: String
@@ -2108,8 +2109,8 @@ private struct HydrationFigureGauge: View {
                             Spacer(minLength: 0)
                             if labelled {
                                 Text(isTarget || value == 0
-                                     ? String(format: "%.2fL", value)
-                                     : String(format: "%.1f", value))
+                                     ? language.format("%.2fL", value)
+                                     : language.format("%.1f", value))
                                     .font(APEXFont.mono(isTarget ? 11 : 10, weight: isTarget ? .bold : .medium))
                                     .foregroundStyle(isTarget ? APEXColor.cyan : APEXColor.secondaryInk)
                                     .fixedSize()
@@ -2125,7 +2126,7 @@ private struct HydrationFigureGauge: View {
                     /* Where the level actually stands right now */
                     if progress > 0 {
                         let y = feetY - CGFloat(progress) * span
-                        Text(String(format: "%.2f", totalLiters))
+                        Text(language.format("%.2f", totalLiters))
                             .font(APEXFont.mono(10, weight: .bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
@@ -2149,7 +2150,7 @@ private struct HydrationFigureGauge: View {
             .frame(width: available.width, height: available.height, alignment: .center)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(format: "Hydration %.2f of %.2f litres", totalLiters, targetLiters))
+        .accessibilityLabel(language.format("Hydration %.2f of %.2f litres", totalLiters, targetLiters))
     }
 }
 
@@ -2664,7 +2665,9 @@ private struct WearableActivityCard: View {
                 if expanded {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(record.map { "\($0.steps.formatted()) steps · \(level.title)" } ?? "No wearable data for this day")
+                        Text(record.map {
+                            language.format("%@ steps · %@", $0.steps.formatted(.number.locale(language.language.locale)), language.text(level.title))
+                        } ?? language.text("No wearable data for this day"))
                             .font(APEXFont.body(10, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
                     }
                     Spacer()
@@ -2676,7 +2679,7 @@ private struct WearableActivityCard: View {
                         wearableMetric("Active kcal", record.activeCalories)
                         wearableMetric("Exercise min", record.exerciseMinutes)
                     }
-                    Button("Use \(level.title)") {
+                    Button(language.format("Use %@", language.text(level.title))) {
                         guard let operation = session.accountOperationLease() else { return }
                         Task {
                             do {
@@ -2692,10 +2695,10 @@ private struct WearableActivityCard: View {
                 } else if session.isDeveloperSandbox {
                     DeveloperSandboxNotice()
                 } else if date.apexDateKey == session.data.accountDay() {
-                    Button(
+                    Button(language.text(
                         session.healthImportIsEnabledForCurrentAccount
                             ? "Refresh Apple Health" : "Connect Apple Health"
-                    ) {
+                    )) {
                         guard let operation = session.accountOperationLease() else { return }
                         Task { _ = await session.connectHealth(operation: operation) }
                     }.buttonStyle(.borderedProminent).tint(APEXColor.cyan)
@@ -2707,7 +2710,7 @@ private struct WearableActivityCard: View {
     }
 
     private func wearableMetric(_ label: String, _ value: Int) -> some View {
-        VStack(spacing: 3) { Text(value.formatted()).font(APEXFont.mono(12)); Text(label).font(APEXFont.body(8)).foregroundStyle(APEXColor.secondaryInk) }
+        VStack(spacing: 3) { Text(value.formatted(.number.locale(language.language.locale))).font(APEXFont.mono(12)); Text(language.text(label)).font(APEXFont.body(8)).foregroundStyle(APEXColor.secondaryInk) }
             .frame(maxWidth: .infinity).padding(.vertical, 10).background(.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 13))
     }
 }
@@ -2738,7 +2741,7 @@ private struct WearableActivityEditor: View {
         }.padding(22).onAppear { steps = existing.map { String($0.steps) } ?? ""; calories = existing.map { String($0.activeCalories) } ?? ""; minutes = existing.map { String($0.exerciseMinutes) } ?? "" }
     }
     private func field(_ label: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading) { Text(label).font(APEXFont.body(9, weight: .bold)); TextField("0", text: text).keyboardType(.numberPad).font(APEXFont.mono(14)).padding(11).background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 13)) }
+        VStack(alignment: .leading) { Text(language.text(label)).font(APEXFont.body(9, weight: .bold)); TextField("0", text: text).accessibilityLabel(language.text(label)).keyboardType(.numberPad).font(APEXFont.mono(14)).padding(11).background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 13)) }
     }
 }
 

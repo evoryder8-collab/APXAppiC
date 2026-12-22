@@ -880,7 +880,6 @@
 "English, ไทย, Română" = "English, ไทย, Română";
 "Enter a valid EAN-8, UPC-A, or EAN-13 barcode." = "Introdu un cod de bare EAN-8, UPC-A sau EAN-13 valid.";
 "Enter a valid weight." = "Introdu o greutate validă.";
-"Enter a weight between 25 and 300 kg." = "Introdu o greutate între 25 și 300 kg.";
 "Enter barcode manually" = "Introdu codul manual";
 "Enter ml or litres" = "Introdu ml sau litri";
 "Enter ml or litres." = "Introdu ml sau litri.";
@@ -1626,7 +1625,6 @@
 "Activity change" = "Modificare la o activitate";
 "Profile change" = "Modificare de profil";
 "App change" = "Modificare în aplicație";
-"Technical reason" = "Detalii tehnice";
 "Your sign-in expired before this change could upload. FITR MAX will retry it after authentication recovers." = "Sesiunea ta a expirat înainte să putem trimite modificarea. FITR MAX va încerca din nou imediat ce autentificarea este restabilită.";
 "The server already has this change." = "Această modificare există deja pe server.";
 "A required part of this change had not synced yet." = "O parte necesară pentru această modificare nu fusese încă sincronizată.";
@@ -4232,7 +4230,6 @@
 "  recent runs were completed at controlled perceived effort." = "  alergări recente au fost finalizate la un efort perceput controlat.";
 "  sec recovery" = "  sec recuperare";
 "  sec work" = "  sec efort";
-"  steps ·  " = "  pași ·  ";
 
 /* Translation coverage closure 36-70 · 2026-08-27 */
 "  was   kg below the  -day reference. Deload context, reps and RIR matter before the next increase." = "  a fost cu   kg sub referința de  zile. Contextul de descărcare, repetările și RIR contează înainte de următoarea creștere.";
@@ -4256,8 +4253,6 @@
 " Mobility & Core" = " Mobilitate și zona centrală";
 " Recovery Session" = " Sesiune de recuperare";
 " T00:00:00.000Z" = " T00:00:00.000Z";
-" · exercise +  mL" = "· exercițiu +  mL";
-" · wearable +  mL" = " · ceas +  mL";
 " – s" = " – s";
 "# FITR MAX training report:  " = "# Raport de antrenament FITR MAX:  ";
 "## Calendar overview" = "## Prezentare generală a calendarului";
@@ -4354,7 +4349,6 @@
 "FITR MAX PLAN INTELLIGENCE" = "INTELIGENȚA PLANULUI FITR MAX";
 "FITR MAX aims to preserve and sync your records but cannot promise uninterrupted beta availability. Swiss law applies, without limiting mandatory consumer rights where you live." = "FITR MAX își propune să păstreze și să sincronizeze înregistrările tale, dar nu poate garanta că versiunea beta va fi disponibilă fără întrerupere. Se aplică legislația elvețiană, fără a limita drepturile obligatorii ale consumatorilor din țara în care locuiești.";
 "FITR MAX cannot personalise without permission" = "FITR MAX nu se poate personaliza fără permisiune";
-"FITR MAX could not preserve that change offline.  " = "FITR MAX nu a putut păstra această schimbare offline.  ";
 "FITR MAX could not sync that change. Please try again after refreshing your account." = "FITR MAX nu a putut sincroniza această schimbare. Încearcă din nou după ce reîmprospătezi contul.";
 "FITR MAX could not verify this account's beta access yet. Try again." = "FITR MAX nu a putut verifica încă accesul beta al acestui cont. Încearcă din nou.";
 "FITR MAX derives age from your birthdate so it stays accurate. These facts initialise nutrition; they never become public profile text." = "FITR MAX calculează vârsta din data nașterii, ca să rămână corectă. Aceste date inițializează nutriția și nu devin niciodată text public de profil.";
@@ -4401,7 +4395,6 @@
 "Below last time" = "Sub ultima dată";
 "Berries or apple" = "Fructe de pădure sau măr";
 "Best default; use measured trends instead of cutting harder too soon." = "Cea mai bună opțiune implicită; urmează tendințele măsurate în loc să tai mai agresiv prea devreme.";
-"Body baseline   mL" = "Bază corporală   mL";
 "Bodyweight and only the equipment you select" = "Greutatea corporală și numai echipamentul pe care îl selectați";
 "Bottle" = "Sticlă";
 "Brace the ribs down, drive through the feet and finish with the glutes. Stop when the hips are fully extended without arching the lower back." = "Ține coastele coborâte, împinge prin tălpi și finalizează din fesieri. Oprește când șoldurile sunt complet extinse, fără să arcuiești zona lombară.";
@@ -4885,7 +4878,6 @@
 "Units" = "Unități";
 "Upper and lower loading alternate so the same muscle group is not trained hard on consecutive days." = "Partea superioară și cea inferioară alternează, astfel încât aceeași grupă musculară să nu fie lucrată greu în zile consecutive.";
 "Upper body" = "Partea superioară";
-"Use  " = "Folosește  ";
 "Use %d training days" = "Folosește %d zile de antrenament";
 "Use a controlled, pain-free range with stable alignment. Follow the prescribed tempo, stop on sharp pain and leave the planned repetitions in reserve." = "Folosește o amplitudine controlată, fără durere și cu aliniere stabilă. Respectă tempoul, oprește-te la durere ascuțită și păstrează repetările prescrise în rezervă.";
 "Use a small surplus to support muscle gain and harder sessions." = "Folosește un surplus mic pentru a susține creșterea musculară și sesiunile mai grele.";
@@ -4938,7 +4930,6 @@
 "YOUR ENERGY CHOICES" = "OPȚIUNILE TALE DE ENERGIE";
 "YOUR EQUIPMENT" = "ECHIPAMENTUL TĂU";
 "YOUR PLAN LOGIC" = "LOGICA PLANULUI TĂU";
-"YYYY" = "AAAA";
 "Yoga" = "Yoga";
 "You can correct entries, revoke Apple Health access, export records and request account deletion. Withdrawing consent stops future optional processing but cannot undo processing already required to deliver your request." = "Poți corecta înregistrările, revoca accesul Apple Health, exporta datele și solicita ștergerea contului. Retragerea consimțământului oprește prelucrarea opțională viitoare, dar nu poate anula prelucrarea deja necesară pentru a-ți îndeplini cererea.";
 "You can leave setup without sharing these details. A personalised plan, calories and macros require the measurements and goal you choose to provide." = "Poți ieși din configurare fără să oferi aceste detalii. Un plan personalizat, caloriile și macronutrienții necesită măsurătorile și obiectivul pe care alegi să le oferi.";
@@ -6267,3 +6258,21 @@
 "This link is no longer valid. Request a new one." = "Acest link nu mai este valabil. Cere unul nou.";
 "This account is blocked and cannot sign in." = "Acest cont este blocat și nu se poate autentifica.";
 "That did not work. Please try again in a moment." = "Nu a funcționat. Încearcă din nou în câteva momente.";
+"FITR MAX is made for ages 19 to 100." = "FITR MAX este făcut pentru persoane între 19 și 100 de ani.";
+"Use 1 to 40 characters for your name." = "Folosește între 1 și 40 de caractere pentru numele tău.";
+"Body baseline %d mL" = "Bază corporală %d mL";
+" · exercise +%d mL" = " · exercițiu +%d mL";
+" · wearable +%d mL" = " · ceas +%d mL";
+"Enter a weight between 30 and 300 kg." = "Introdu o greutate între 30 și 300 kg.";
+"Enter a weight between 67 and 661 lb." = "Introdu o greutate între 67 și 661 lb.";
+"Drinks %.2f L · Food %.2f L" = "Băuturi %.2f L · Alimente %.2f L";
+"%.0f%% of today's target" = "%.0f%% din ținta de azi";
+"Hydration %.2f of %.2f litres" = "Hidratare: %.2f din %.2f litri";
+"Enter a score from 0 to 100." = "Introdu un scor de la 0 la 100.";
+"A food in this preset did not load. Close this meal, pull down to refresh and try again." = "Un aliment din această presetare nu s-a încărcat. Închide masa, trage în jos pentru actualizare și încearcă din nou.";
+"Min." = "Min.";
+"Max." = "Max.";
+"%@ steps · %@" = "%@ pași · %@";
+"Use %@" = "Folosește %@";
+"%.2f L" = "%.2f L";
+"/ %.2f L" = "/ %.2f L";
