@@ -58,7 +58,7 @@ export function AvatarPortraitHero({ profile }: { profile: Profile }) {
         </span>
       </motion.div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-9 z-10 flex justify-center">
+      <div data-no-translate className="pointer-events-none absolute inset-x-0 top-9 z-10 flex justify-center">
         {portrait ? <motion.img
           src={portrait}
           alt={nameText(profile.display_name, t)}

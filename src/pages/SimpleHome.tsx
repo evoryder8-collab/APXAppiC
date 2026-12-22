@@ -1169,7 +1169,7 @@ export function SimpleHome() {
                   <SimpleMetric icon={<DropletIcon className="h-4 w-4" />} value={`${hydration.totalL.toFixed(1)}L`} label={t('Water')} done={waterDone} onClick={() => { setCustomWaterOpen(false); setQuickPanel('water') }} ariaLabel={t('Add water')} />
                   <SimpleMetric icon="✦" value={`${supplementDoneIds.size}/${data.supplements.length}`} label={t('Supps')} done={data.supplements.length > 0 && supplementDoneIds.size === data.supplements.length} onClick={() => setQuickPanel('supplements')} ariaLabel={t('Open supplements')} />
                   <SimpleMetric
-                    icon={portrait ? <img src={portrait} alt="" className={profile.avatar_path ? "size-full object-cover" : "h-full w-full scale-[2.35] object-contain [transform-origin:50%_32%]"} /> : profile.display_name.charAt(0)}
+                    icon={portrait ? <img src={portrait} alt="" className={profile.avatar_path ? "size-full object-cover" : "h-full w-full scale-[2.35] object-contain [transform-origin:50%_32%]"} /> : <span data-no-translate>{profile.display_name.charAt(0)}</span>}
                     value=""
                     label={t('Stats')}
                     done={false}
