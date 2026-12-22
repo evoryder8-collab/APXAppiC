@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   PERSONAL_CALORIE_PROTOCOLS,
   assessRecovery,
+  typedScore,
   normalizeRecoveryHistory,
   normalizeWatchActivityHistory,
   personalTargetFor,
@@ -242,4 +243,9 @@ test('an authored protocol keeps its own figures at any weight', () => {
   assert.deepEqual([targets.kcal, targets.protein_g, targets.fat_g, targets.carbs_g], [2200, 85, 90, 262])
   assert.deepEqual(targets.reviewReasons, [])
   assert.equal(presetForPerson(goalPresetForPlan('recomp'), thin).factor, 0.9)
+})
+
+test('a typing slip in the morning score is refused, never turned into a perfect score', () => {
+  assert.deepEqual(['85', '0', '100', '72.6'].map(typedScore), [85, 0, 100, 73])
+  assert.deepEqual(['855', '-5', '100.4', '', ' ', 'e'].map(typedScore), [null, null, null, null, null, null])
 })

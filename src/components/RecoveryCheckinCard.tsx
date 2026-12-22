@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { GlassCard } from './ui'
 import { ACCENTS } from '../lib/theme'
 import type { RecoveryCheckin, RecoveryDataSource, Settings } from '../lib/types'
-import { assessRecovery, normalizeRecoveryHistory } from '../lib/personalProtocol'
+import { assessRecovery, normalizeRecoveryHistory, typedScore } from '../lib/personalProtocol'
 import { useLanguage } from '../lib/i18n'
 
 interface Props {
@@ -21,6 +21,7 @@ const copy = {
     sleepScore: 'Watch Sleep Score',
     sleep: 'Sleep',
     recovery: 'Recovery',
+    range: 'Enter a score from 0 to 100.',
     states: { strong: 'Ready', normal: 'Normal', low: 'Protect load', very_low: 'Recovery first' },
     guidance: {
       strong: 'Follow the planned session normally.',
@@ -37,6 +38,7 @@ const copy = {
     sleepScore: 'Scor de somn de pe ceas',
     sleep: 'Somn',
     recovery: 'Recuperare',
+    range: 'Introdu un scor de la 0 la 100.',
     states: { strong: 'Pregătit', normal: 'Normal', low: 'Protejează efortul', very_low: 'Recuperare întâi' },
     guidance: {
       strong: 'Urmează normal sesiunea planificată.',
@@ -53,6 +55,7 @@ const copy = {
     sleepScore: 'คะแนนการนอนจากนาฬิกา',
     sleep: 'การนอน',
     recovery: 'การฟื้นตัว',
+    range: 'กรอกคะแนนตั้งแต่ 0 ถึง 100',
     states: { strong: 'พร้อม', normal: 'ปกติ', low: 'ลดภาระ', very_low: 'ฟื้นตัวก่อน' },
     guidance: {
       strong: 'ทำเซสชันที่วางแผนไว้ตามปกติ',
@@ -65,13 +68,6 @@ const copy = {
 
 function percentDraft(value: number | null | undefined): string {
   return value == null ? '' : String(value)
-}
-
-function boundedPercent(value: string): number | null {
-  if (value.trim() === '') return null
-  const parsed = Number(value)
-  if (!Number.isFinite(parsed)) return null
-  return Math.max(0, Math.min(100, Math.round(parsed)))
 }
 
 function previousIsoDate(value: string): string {
@@ -118,17 +114,17 @@ export function RecoveryCheckinCard({ date, settings, onSettingsChange, detailed
   const persist = (): void => {
     const now = new Date().toISOString()
     const next: RecoveryCheckin | null = source === 'apple'
-      ? boundedPercent(sleepScore) == null
+      ? typedScore(sleepScore) == null
         ? null
         : {
-            date, source, sleep_score: boundedPercent(sleepScore), sleep_pct: null,
+            date, source, sleep_score: typedScore(sleepScore), sleep_pct: null,
             recovery_pct: null, updated_at: now,
           }
-      : boundedPercent(sleep) == null || boundedPercent(recovery) == null
+      : typedScore(sleep) == null || typedScore(recovery) == null
         ? null
         : {
-            date, source, sleep_score: null, sleep_pct: boundedPercent(sleep),
-            recovery_pct: boundedPercent(recovery), updated_at: now,
+            date, source, sleep_score: null, sleep_pct: typedScore(sleep),
+            recovery_pct: typedScore(recovery), updated_at: now,
           }
     if (!next) return
     const nextHistory = [next, ...history.filter((entry) => !(entry.date === date && entry.source === source))]
@@ -137,6 +133,8 @@ export function RecoveryCheckinCard({ date, settings, onSettingsChange, detailed
     onSettingsChange({ addons: { ...settings.addons, recovery_history: nextHistory } })
   }
 
+  const outOfRange = (source === 'apple' ? [sleepScore] : [sleep, recovery])
+    .some((typed) => typed.trim() !== '' && typedScore(typed) == null)
   const assessment = existing ? assessRecovery(existing, {
     consecutiveLowMornings: consecutiveLowMornings(history, date, source),
   }) : null
@@ -185,6 +183,7 @@ export function RecoveryCheckinCard({ date, settings, onSettingsChange, detailed
           </>
         )}
       </div>
+      {outOfRange && <p role="alert" className="mt-2 text-center text-[11px] font-bold text-rose-700">{words.range}</p>}
       {detailed && assessment && (
         <p className="mt-2.5 rounded-2xl bg-white/55 px-3 py-2 text-[10px] font-bold leading-relaxed text-ink-soft">{words.guidance[assessment.state]}</p>
       )}
