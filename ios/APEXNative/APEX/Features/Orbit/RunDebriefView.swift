@@ -27,7 +27,7 @@ struct RunDebriefView: View {
         _nutritionApplied = State(initialValue: run.nutritionAdjustmentAppliedAt != nil)
     }
 
-    private var legs: [[CLLocationCoordinate2D]] { OrbitAnalysisEngine.legs(run) }
+    private var trackLegs: [[CLLocationCoordinate2D]] { OrbitAnalysisEngine.legs(run) }
 
     var body: some View {
         Group {
@@ -35,8 +35,8 @@ struct RunDebriefView: View {
                 VStack(spacing: 18) {
                     ZStack(alignment: .bottomLeading) {
                         Map(position: $mapPosition, interactionModes: [.pan, .zoom]) {
-                            OrbitTrackLine(legs: legs, style: Color.white.opacity(0.9), width: 11)
-                            OrbitTrackLine(legs: legs, style: APEXColor.cyan.gradient, width: 6)
+                            OrbitTrackLine(legs: trackLegs, style: Color.white.opacity(0.9), width: 11)
+                            OrbitTrackLine(legs: trackLegs, style: APEXColor.cyan.gradient, width: 6)
                         }
                         .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
 
@@ -496,7 +496,7 @@ struct RunDebriefView: View {
     }
 
     private func fitRoute() {
-        let coordinates = legs.flatMap { $0 }
+        let coordinates = trackLegs.flatMap { $0 }
         guard let first = coordinates.first else { return }
         let latitudes = coordinates.map(\.latitude)
         let longitudes = coordinates.map(\.longitude)
