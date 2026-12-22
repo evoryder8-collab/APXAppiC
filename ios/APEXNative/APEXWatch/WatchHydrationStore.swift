@@ -92,8 +92,7 @@ final class WatchHydrationStore: ObservableObject {
     private static let pendingPreferenceRevisionKey =
         "ch.apexperformance.APEX.watch.hydration.pending-preference-revision.v1"
     private static let reminderIdentifierPrefix = "ch.apexperformance.APEX.hydration.reminder."
-    private static let reminderCountDayKey = "ch.apexperformance.APEX.watch.hydration.reminder.day"
-    private static let reminderCountKey = "ch.apexperformance.APEX.watch.hydration.reminder.count"
+    private static let reminderLedgerKey = "ch.apexperformance.APEX.watch.hydration.reminder.ledger.v1"
 
     init(defaults: UserDefaults = .standard) {
         #if DEBUG
@@ -1200,7 +1199,7 @@ final class WatchHydrationStore: ObservableObject {
         let existing = pending.filter { $0.identifier.hasPrefix(Self.reminderIdentifierPrefix) }
 
         guard preferences.remindersEnabled,
-              let reminderDate = WatchHydrationReminderPolicy.nextReminderDate(
+              let reminderDate = reminderLedger.nextReminderDate(
                 now: now,
                 liters: liters,
                 lastDrinkAt: entries.first?.date,
@@ -1209,21 +1208,20 @@ final class WatchHydrationStore: ObservableObject {
               )
         else {
             center.removePendingNotificationRequests(withIdentifiers: existing.map(\.identifier))
+            planReminder(nil)
             return
         }
 
         let signature = reminderSignature(date: reminderDate)
         if existing.contains(where: { $0.content.userInfo["signature"] as? String == signature }) {
+            planReminder(reminderDate)
             return
         }
         center.removePendingNotificationRequests(withIdentifiers: existing.map(\.identifier))
+        planReminder(nil)
 
         let status = await center.notificationSettings().authorizationStatus
         guard [.authorized, .provisional].contains(status) else { return }
-
-        let day = reminderDayKey(reminderDate)
-        let count = scheduledReminderCount(for: day)
-        guard count < 3 else { return }
 
         let content = UNMutableNotificationContent()
         content.title = "A gentle hydration check"
@@ -1236,14 +1234,14 @@ final class WatchHydrationStore: ObservableObject {
             from: reminderDate
         )
         let request = UNNotificationRequest(
-            identifier: Self.reminderIdentifierPrefix + day + ".\(count + 1)",
+            identifier: Self.reminderIdentifierPrefix + reminderDayKey(reminderDate)
+                + ".\(reminderLedger.shownCount(on: reminderDate) + 1)",
             content: content,
             trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         )
         do {
             try await center.add(request)
-            defaults.set(day, forKey: Self.reminderCountDayKey)
-            defaults.set(count + 1, forKey: Self.reminderCountKey)
+            planReminder(reminderDate)
         } catch {
             message = "Hydration reminder could not be scheduled."
         }
@@ -1257,6 +1255,7 @@ final class WatchHydrationStore: ObservableObject {
                 .filter { $0.identifier.hasPrefix(Self.reminderIdentifierPrefix) }
                 .map(\.identifier)
         )
+        planReminder(nil)
     }
 
     private func reminderSignature(date: Date) -> String {
@@ -1270,9 +1269,16 @@ final class WatchHydrationStore: ObservableObject {
         return "\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
     }
 
-    private func scheduledReminderCount(for day: String) -> Int {
-        guard defaults.string(forKey: Self.reminderCountDayKey) == day else { return 0 }
-        return defaults.integer(forKey: Self.reminderCountKey)
+    private var reminderLedger: WatchHydrationReminderLedger {
+        defaults.data(forKey: Self.reminderLedgerKey)
+            .flatMap { try? JSONDecoder().decode(WatchHydrationReminderLedger.self, from: $0) }
+            ?? WatchHydrationReminderLedger()
+    }
+
+    private func planReminder(_ date: Date?) {
+        var ledger = reminderLedger
+        ledger.plan(date, now: Date())
+        defaults.set(try? JSONEncoder().encode(ledger), forKey: Self.reminderLedgerKey)
     }
 
     private var permissionMessage: String {

@@ -61,3 +61,45 @@ enum WatchHydrationReminderPolicy {
         return candidate < activeEnd && datesAgree(candidate) ? candidate : nil
     }
 }
+
+/// The reminders the wearer was really given. One that a drink moved to later reached nobody, so it uses up nothing.
+struct WatchHydrationReminderLedger: Codable, Equatable, Sendable {
+    static let dailyLimit = 3
+
+    private(set) var shown: [Date] = []
+    private(set) var planned: Date?
+
+    mutating func plan(_ date: Date?, now: Date) {
+        if let due = planned, due <= now {
+            shown = Array((shown + [due]).suffix(Self.dailyLimit))
+        }
+        planned = date
+    }
+
+    func shownCount(on date: Date, calendar: Calendar = .current) -> Int {
+        shown.filter { calendar.isDate($0, inSameDayAs: date) }.count
+    }
+
+    /// The gap between reminders is kept from the last reminder as well as from the last drink.
+    func nextReminderDate(
+        now: Date,
+        liters: Double,
+        lastDrinkAt: Date?,
+        preferences: WatchHydrationPreferences,
+        calendar: Calendar = .current,
+        accountZone: TimeZone? = nil
+    ) -> Date? {
+        var settled = self
+        settled.plan(nil, now: now)
+        guard let date = WatchHydrationReminderPolicy.nextReminderDate(
+            now: now,
+            liters: liters,
+            lastDrinkAt: [lastDrinkAt, settled.shown.last { $0 <= now }].compactMap { $0 }.max(),
+            preferences: preferences,
+            calendar: calendar,
+            accountZone: accountZone
+        ), settled.shownCount(on: date, calendar: calendar) < Self.dailyLimit else { return nil }
+        // The notification is due by the minute, so the ledger has to know that same instant.
+        return calendar.dateInterval(of: .minute, for: date)?.start ?? date
+    }
+}
