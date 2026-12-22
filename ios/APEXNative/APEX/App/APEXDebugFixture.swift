@@ -291,6 +291,47 @@ enum APEXDebugFixture {
         return dashboard
     }
 
+    /// A small older woman on a twelve-week cut, whose calorie target is low at any healthy weight.
+    static func lowTarget(weightKG: Double, in data: inout DashboardData) {
+        let birthYear = Calendar(identifier: .gregorian).component(.year, from: .now) - 75
+        data.profile?.sex = "female"
+        data.profile?.birthdate = "\(birthYear)-01-01"
+        data.profile?.heightCM = 150
+        data.profile?.weightKG = weightKG
+        data.profile?.bodyFatPercent = nil
+        data.profile?.activityLevel = .sedentary
+        data.profile?.goal = .maintain
+        data.settings?.addons["training_induction"] = .object(["goal": .string("fat_loss"), "plan_weeks": .number(12)])
+        data.dailyLogs = []
+        data.healthMetrics = []
+    }
+
+    /// A food with no known calories, one last eaten as a quarter of a serving, and one today that was only ever found online.
+    static func foodGaps(in data: inout DashboardData) {
+        guard let owner = data.profile?.userID, let today = data.loggedMeals.first,
+              let berries = data.foods.firstIndex(where: { $0.name.hasPrefix("Strawberries") }),
+              let berriesID = UUID(uuidString: data.foods[berries].id) else { return }
+        data.foods[berries].servingGramsOrML = 150
+        var unknown = food(id: UUID(), name: "Unlabelled soup", brand: nil, kcal: 0, protein: 1, carbs: 5, fat: 1)
+        unknown.kcal100 = nil
+        data.foods.append(unknown)
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: .now)!
+        let meal = LoggedMeal(
+            id: UUID(), userID: owner, localDate: yesterday.apexDateKey, mealSlot: "breakfast", displayName: "Breakfast",
+            sourcePresetID: nil, sourcePlannedMealID: nil, loggedAt: yesterday.ISO8601Format(),
+            clientIdempotencyKey: "ui-yesterday", loggedAs: "custom",
+            totalKcal: 12, totalProteinG: 0, totalCarbsG: 3, totalFatG: 0
+        )
+        data.loggedMeals.append(meal)
+        data.loggedFoodEntries += [
+            foodEntry(id: UUID(), mealID: meal.id, userID: owner, food: data.foods[berries], foodID: berriesID,
+                      order: 0, quantity: 0.25, unit: "serving", mass: 37.5),
+            foodEntry(id: UUID(), mealID: today.id, userID: owner,
+                      food: food(id: UUID(), name: "Online muesli bar", brand: nil, kcal: 420, protein: 8, carbs: 60, fat: 15),
+                      foodID: nil, order: 2, quantity: 40),
+        ]
+    }
+
     /// Finished skill and balance drill workouts for an invented person, to look at the Avatar's medals:
     /// "few" earns a handful, "all" earns every medal, anything else earns none.
     static func skillMedalHistory(userID: UUID, planDay: UUID, amount: String) -> (sessions: [WorkoutSession], logs: [WorkoutLog]) {
@@ -577,12 +618,13 @@ enum APEXDebugFixture {
         mealID: UUID,
         userID: UUID,
         food: Food,
-        foodID: UUID,
+        foodID: UUID?,
         order: Int,
         quantity: Double,
-        unit: String = "g"
+        unit: String = "g",
+        mass: Double? = nil
     ) -> LoggedFoodEntry {
-        let scale = quantity / 100
+        let scale = (mass ?? quantity) / 100
         return LoggedFoodEntry(
             id: id, mealID: mealID, userID: userID, foodID: foodID, sortOrder: order,
             snapshotName: food.name, snapshotBrand: food.brand,
@@ -592,7 +634,7 @@ enum APEXDebugFixture {
             snapshotProtein100: food.protein100 ?? 0,
             snapshotCarbs100: food.carbs100 ?? 0,
             snapshotFat100: food.fat100 ?? 0,
-            quantity: quantity, unit: unit, equivalentAmount: quantity,
+            quantity: quantity, unit: unit, equivalentAmount: mass ?? quantity,
             kcal: (food.kcal100 ?? 0) * scale,
             proteinG: (food.protein100 ?? 0) * scale,
             carbsG: (food.carbs100 ?? 0) * scale,

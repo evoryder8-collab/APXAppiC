@@ -548,8 +548,8 @@ private struct DailyTargetsCard: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Label(language.text("This target needs review before use."), systemImage: "exclamationmark.triangle.fill")
                             .font(APEXFont.body(13, weight: .bold))
-                        ForEach(reviewMessages, id: \.self) { message in
-                            Text("• \(language.text(message))")
+                        ForEach(targets.reviewReasons.sorted { $0.rawValue < $1.rawValue }, id: \.self) { reason in
+                            Text("• \(language.text(reason.message))")
                                 .font(APEXFont.body(12, weight: .medium))
                         }
                     }
@@ -596,7 +596,7 @@ private struct DailyTargetsCard: View {
                 NutritionGoalPresetPicker(
                     presets: NutritionGoalPolicy.presets(
                         context: NutritionGoalPolicy.context(from: session.data.settings)
-                    ),
+                    ).map { $0.applied(to: session.data.weighedProfile()) },
                     selected: session.profile?.goal,
                     onSelect: { goal in
                         guard let operation = session.accountOperationLease() else { return }
@@ -632,21 +632,6 @@ private struct DailyTargetsCard: View {
         switch targets.targetProvenance {
         case .authoredProtocol: "Bespoke target authored for this account"
         case .calculatedEstimate: "Calculated from your profile and plan"
-        }
-    }
-
-    private var reviewMessages: [String] {
-        targets.reviewReasons.sorted { $0.rawValue < $1.rawValue }.map { reason in
-            switch reason {
-            case .macroEnergyConflict: "The macro floors do not fit this calorie target."
-            case .underNineteen: "This account is outside autonomous adult calorie guidance."
-            case .invalidBirthdate: "The birthdate must be corrected before calorie guidance."
-            case .implausibleDemographics: "Profile details are incomplete or outside the supported adult range."
-            case .implausibleBMR: "The saved resting-energy value is outside the supported range."
-            case .lowCalorieTarget: "This calorie target is unusually low and should be reviewed."
-            case .dexaEstimatedBMRStored: "A DEXA-estimated BMR is saved as context; FITR MAX used the calculated resting-energy formula instead."
-            case .legacyBMRNeedsReview: "Confirm that this earlier resting-energy value came from indirect calorimetry, or clear it to use the calculated formula."
-            }
         }
     }
 
@@ -1345,7 +1330,10 @@ private struct BodyAssessmentCard: View {
         if DailyNudges.proteinIsShort(
             consumedG: Double(protein),
             targetG: Double(targets.proteinG),
-            losingWeight: NutritionGoalPolicy.energyGoal(for: profile.goal, settings: session.data.settings) == .recomp
+            losingWeight: NutritionGoalPolicy.energyGoal(
+                for: session.data.weighedProfile() ?? profile,
+                settings: session.data.settings
+            ) == .recomp
         ) {
             statements.append(language.format(
                 "Protein is currently the clearest nutrition gap. Aim toward %d g to protect recovery and lean mass.",

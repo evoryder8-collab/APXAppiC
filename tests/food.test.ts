@@ -78,6 +78,19 @@ test('immutable history reconstructs a repeatable food when its optional catalog
   assert.equal(detached.provider_product_id?.startsWith('apex-protocol:history:'), true)
 })
 
+test('a food logged as part of a serving or piece comes back with its whole serving', () => {
+  const food = { ...COMMON_FOODS[0], serving_grams_or_ml: 60, piece_grams_or_ml: 60 }
+  for (const unit of ['serving', 'piece'] as const) {
+    for (const quantity of [0.25, 0.5, 1, 2]) {
+      const logged = snapshotEntry({ ...item(0, quantity), food, unit }, 'user-1', 'meal-1', '2026-08-01T07:00:00.000Z')!
+      assert.equal(logged.equivalent_amount, quantity * 60)
+      const rebuilt = foodFromLoggedEntry({ ...logged, food_id: null })
+      assert.equal(unit === 'serving' ? rebuilt.serving_grams_or_ml : rebuilt.piece_grams_or_ml, 60)
+      assert.equal(calculatePortion(rebuilt, quantity, unit)?.kcal, logged.kcal)
+    }
+  }
+})
+
 test('new foods default to weight while remembered explicit portions remain available', () => {
   const weighedAldiFood = {
     ...COMMON_FOODS[1],

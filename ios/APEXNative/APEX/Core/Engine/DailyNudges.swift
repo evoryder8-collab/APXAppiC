@@ -116,7 +116,7 @@ enum DailyNudges {
                consumedG: protein.average,
                targetG: target,
                losingWeight: NutritionGoalPolicy.energyGoal(
-                   for: profile.goal,
+                   for: profile,
                    settings: data.settings?.userID == ownerID ? data.settings : nil
                ) == .recomp,
                bodyweightKG: profile.weightKG,

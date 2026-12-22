@@ -981,6 +981,13 @@ enum FoodQuantity {
         return value == value.rounded() ? String(format: "%.0f", value) : String(format: "%.1f", value)
     }
 
+    /// An amount as it is logged. A quarter of a serving reads 0.25, never 0.2.
+    static func formatQuantity(_ value: Double) -> String {
+        guard isRepresentableTotal(value) else { return "—" }
+        return value.formatted(
+            .number.precision(.fractionLength(0...2)).grouping(.never).locale(Locale(identifier: "en_US_POSIX"))
+        )
+    }
 }
 
 struct FoodNutrients: Codable, Hashable, Sendable {
@@ -1348,6 +1355,9 @@ struct MealComposerItem: Identifiable, Hashable, Sendable {
     var stepAmount: Double?
     var adjustmentRole: String = "none"
     var personalLabel: String = ""
+
+    /// A preset stores foods by their saved id, so a food that only came from an online search cannot be in one.
+    var fitsPreset: Bool { foodID != nil && equivalentAmount > 0 }
 
     var isLoggablePortion: Bool {
         let scale = equivalentAmount / 100

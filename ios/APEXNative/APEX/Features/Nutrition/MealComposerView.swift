@@ -299,7 +299,7 @@ struct MealComposerView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 1) {
-                        Text("ACTUAL INTAKE · \(draft.mealSlot.uppercased())")
+                        Text(MealBlocks.intakeHeading(draft.mealSlot, language: language))
                             .font(APEXFont.mono(9))
                             .tracking(1.4)
                             .foregroundStyle(APEXColor.secondaryInk)
@@ -785,7 +785,7 @@ struct MealComposerView: View {
                 }
             }
 
-            Picker("Food display", selection: $density) {
+            Picker(language.text("Food display"), selection: $density) {
                 Text(language.text("Compact")).tag(MealComposerDensity.compact)
                 Text(language.text("Expanded")).tag(MealComposerDensity.expanded)
             }
@@ -1196,7 +1196,7 @@ private struct MealComposerItemCard: View {
                         TextField(language.text("Amount"), value: Binding(
                             get: { item.quantity },
                             set: { item.setQuantity($0, food: food) }
-                        ), format: .number.precision(.fractionLength(0...1)))
+                        ), format: .number.precision(.fractionLength(0...2)))
                             .keyboardType(.decimalPad)
                             .font(APEXFont.mono(16))
                             .multilineTextAlignment(.center)
@@ -1287,7 +1287,7 @@ private struct MealComposerItemCard: View {
                     TextField(language.text("Amount"), value: Binding(
                         get: { item.quantity },
                         set: { item.setQuantity($0, food: food) }
-                    ), format: .number.precision(.fractionLength(0...1)))
+                    ), format: .number.precision(.fractionLength(0...2)))
                         .keyboardType(.decimalPad)
                         .font(APEXFont.mono(density == .compact ? 18 : 22))
                         .multilineTextAlignment(.center)
@@ -1325,7 +1325,7 @@ private struct MealComposerItemCard: View {
                     .toggleStyle(.switch)
                     .font(APEXFont.body(11, weight: .semibold))
 
-                    Picker("Adjustment role", selection: $item.adjustmentRole) {
+                    Picker(language.text("Adjustment role"), selection: $item.adjustmentRole) {
                         Text(language.text("Fixed")).tag("none")
                         Text(language.text("Carbohydrate first")).tag("carb")
                         Text(language.text("Protein last")).tag("protein")
@@ -1404,7 +1404,7 @@ private struct MealFoodPicker: View {
     private var history: MealMemory.Recommendations {
         MealMemory.rank(
             context: MealMemory.Context(
-                date: APEXDateMath.key(from: date),
+                day: date,
                 slot: slot,
                 mode: memoryMode,
                 blockID: blockID,
@@ -1487,7 +1487,7 @@ private struct MealFoodPicker: View {
                         .buttonStyle(.plain)
                     }
 
-                    if isSearching { ProgressView("Searching FITR MAX Food Memory").padding(.vertical, 18) }
+                    if isSearching { ProgressView(language.text("Searching FITR MAX Food Memory")).padding(.vertical, 18) }
                     if let message {
                         Text(language.text(message))
                             .font(APEXFont.body(12, weight: .medium))
@@ -1573,7 +1573,7 @@ private struct MealFoodPicker: View {
                     showScanner = false
                 }
             }
-            .apexPopover(item: $configuring) { food in
+            .apexPopover(item: $configuring, maxHeightFraction: 0.9) { food in
                 FoodAmountSheet(
                     food: food,
                     preference: preference(for: food),
@@ -1621,7 +1621,12 @@ private struct MealFoodPicker: View {
        from the same beginFoodSelection rules the web uses, so the quantity
        shown in the configurator and the quantity + adds are the same. */
     private func quickAdd(_ food: Food, remembered: MealMemory.Selection?) {
-        let start = FoodPortionMath.defaultSelection(food, preference: preference(for: food), remembered: remembered)
+        guard let start = FoodPortionMath.quickAddSelection(
+            food, preference: preference(for: food), remembered: remembered
+        ) else {
+            configureAmount(for: food)
+            return
+        }
         onAdd(food, start.quantity, start.unit.rawValue)
         burstCounts[food.id, default: 0] += 1
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -1646,8 +1651,7 @@ private struct MealFoodPicker: View {
     }
 
     private func describeAmount(_ food: Food, _ quantity: Double, _ unit: FoodUnitKind) -> String {
-        let rounded = (quantity * 10).rounded() / 10
-        let number = FoodQuantity.formatAmount(rounded)
+        let number = FoodQuantity.formatQuantity(quantity)
         switch unit {
         case .serving, .piece:
             let equivalent = FoodPortionMath.equivalentAmount(food, quantity: quantity, unit: unit)
@@ -1742,6 +1746,10 @@ private struct PresetCreationSheet: View {
     @State private var subtitle = ""
     @State private var isSaving = false
     @State private var errorMessage: String?
+    @State private var confirmsOmission = false
+
+    private var kept: [MealComposerItem] { items.filter(\.fitsPreset) }
+    private var omittedNames: String { items.filter { !$0.fitsPreset }.map(\.name).joined(separator: ", ") }
 
     var body: some View {
         NavigationStack {
@@ -1754,8 +1762,7 @@ private struct PresetCreationSheet: View {
                 TextField(language.text("Subtitle (optional)"), text: $subtitle)
                     .textFieldStyle(.roundedBorder)
                 Button {
-                    guard let operation = session.accountOperationLease() else { return }
-                    Task { await save(operation: operation) }
+                    if kept.count < items.count { confirmsOmission = true } else { save() }
                 } label: {
                     if isSaving { ProgressView().tint(.white) }
                     else { Text(language.text("Save preset")) }
@@ -1776,7 +1783,22 @@ private struct PresetCreationSheet: View {
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
             )) { Button(language.text("OK"), role: .cancel) {} } message: { Text(language.text(errorMessage ?? "Please try again.")) }
+            .alert(language.text("Create preset"), isPresented: $confirmsOmission) {
+                if kept.isEmpty {
+                    Button(language.text("OK"), role: .cancel) {}
+                } else {
+                    Button(language.text("Continue")) { save() }
+                    Button(language.text("Cancel"), role: .cancel) {}
+                }
+            } message: {
+                Text(language.format("These foods cannot be kept in a preset: %@", omittedNames))
+            }
         }
+    }
+
+    private func save() {
+        guard let operation = session.accountOperationLease() else { return }
+        Task { await save(operation: operation) }
     }
 
     @MainActor
@@ -1791,7 +1813,7 @@ private struct PresetCreationSheet: View {
             _ = try await session.saveMealPreset(
                 name: title,
                 mealSlot: mealSlot,
-                items: items,
+                items: kept,
                 subtitle: subtitle,
                 operation: operation
             )

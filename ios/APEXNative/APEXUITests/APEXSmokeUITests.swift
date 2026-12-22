@@ -1651,6 +1651,108 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Food Memory"].exists)
     }
 
+    /// Nobody has to open a card to read why a calorie target is low, or why it holds the weight.
+    func testALowOrHeldCalorieTargetSaysWhyUnderItsNumber() {
+        let low = "calorie-target-note-low_calorie_target", held = "calorie-target-note-low_body_weight"
+        for (size, weight, language, notes) in [
+            ("L", "50", "en", [low]), ("XXXL", "50", "en", [low]), ("AccessibilityXXXL", "50", "en", [low]),
+            ("L", "40", "de", [held, low]), ("AccessibilityXXXL", "40", "de", [held, low]),
+        ] {
+            let app = configuredApp()
+            app.launchArguments += [
+                "-fitr-ui-test-low-target", weight, "-apex.ui-test-language", language,
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size,
+            ]
+            app.launch()
+            let card = app.otherElements["nutrition-glance-card"]
+            XCTAssertTrue(card.waitForExistence(timeout: 8), size)
+            for id in notes {
+                let note = app.staticTexts[id]
+                XCTAssertTrue(scrollUntilVisible(note, in: app, attempts: 12), "\(id) at \(size)")
+                XCTAssertGreaterThanOrEqual(note.frame.minX, card.frame.minX, "\(id) at \(size)")
+                XCTAssertLessThanOrEqual(note.frame.maxX, min(card.frame.maxX, app.frame.maxX), "\(id) at \(size)")
+                if id != notes.first { XCTAssertGreaterThan(note.frame.minY, app.staticTexts[held].frame.maxY - 1, size) }
+            }
+            capture("low-target-\(weight)-\(size)")
+            app.terminate()
+        }
+    }
+
+    func testAFoodWithoutCaloriesAsksAndAPresetNamesWhatItCannotKeep() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-food-gaps")
+        app.launch()
+        let breakfast = app.staticTexts["meal-dayline-title-breakfast"]
+        XCTAssertTrue(breakfast.waitForExistence(timeout: 8))
+        XCTAssertTrue(scrollUntilVisible(breakfast, in: app))
+        tapClearOfDock(breakfast)
+        XCTAssertTrue(app.staticTexts["ACTUAL INTAKE · BREAKFAST"].waitForExistence(timeout: 4))
+
+        // A preset cannot keep a food that only came from an online search, and says so before it is saved.
+        let select = app.buttons["Select"].firstMatch
+        XCTAssertTrue(scrollUntilVisible(select, in: app, attempts: 10))
+        select.tap()
+        for name in ["Swiss rolled oats", "Online muesli bar"] {
+            let item = app.buttons["meal-item-select-\(name)"].firstMatch
+            // The save bar floats over the end of the list, so a row counts once it stands clear of it.
+            for _ in 0..<10 where item.exists == false || item.frame.maxY > app.frame.height * 0.7 {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+            }
+            item.tap()
+        }
+        XCTAssertEqual(app.staticTexts["meal-selection-count"].label, "2 selected")
+        let create = app.buttons["Create preset"].firstMatch
+        XCTAssertTrue(scrollUpUntilVisible(create, in: app, attempts: 6))
+        create.tap()
+        let title = app.textFields["Preset title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        title.tap()
+        title.typeText("Breakfast at home")
+        app.buttons["Save preset"].tap()
+        let question = app.alerts["Create preset"]
+        XCTAssertTrue(question.waitForExistence(timeout: 3))
+        XCTAssertTrue(question.staticTexts["These foods cannot be kept in a preset: Online muesli bar"].exists)
+        capture("preset-names-what-it-cannot-keep")
+        question.buttons["Cancel"].tap()
+        XCTAssertTrue(title.exists, "Cancel saves nothing")
+        app.buttons["Save preset"].tap()
+        question.buttons["Continue"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 3))
+
+        // The amount last logged reads and opens as it was: a quarter, not 0.2.
+        let picker = app.buttons["meal-food-picker-open"]
+        XCTAssertTrue(scrollUpUntilVisible(picker, in: app, attempts: 6))
+        picker.tap()
+        let search = app.textFields["food-memory-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        search.tap()
+        search.typeText("strawberries")
+        let berries = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "food-row-")).firstMatch
+        XCTAssertTrue(berries.waitForExistence(timeout: 3))
+        XCTAssertTrue(berries.label.contains("0.25 × serving · 38 g · 12 kcal"), berries.label)
+        berries.tap()
+        let quantity = app.textFields["food-amount-quantity"]
+        XCTAssertTrue(quantity.waitForExistence(timeout: 3))
+        XCTAssertEqual(quantity.value as? String, "0.25")
+        XCTAssertEqual(app.buttons["food-amount-confirm"].label, "Add food · 12 kcal")
+        capture("quarter-serving")
+        app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last(where: \.isHittable)?.tap()
+        XCTAssertTrue(quantity.waitForNonExistence(timeout: 3))
+
+        // + on a food without calories opens its amount and says why it cannot be logged.
+        app.buttons["Clear search"].tap()
+        search.tap()
+        search.typeText("unlabelled")
+        let add = app.buttons["Quick add Unlabelled soup"]
+        XCTAssertTrue(add.waitForExistence(timeout: 3))
+        add.tap()
+        XCTAssertTrue(app.staticTexts["CONFIGURE AMOUNT"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Nutrition is incomplete. Review it manually before logging."].exists)
+        XCTAssertFalse(app.buttons["food-amount-confirm"].isEnabled)
+        capture("food-without-calories")
+    }
+
     func testFoodAmountDecimalPadHasDoneAndCanAddFood() {
         let app = configuredApp()
         app.launch()

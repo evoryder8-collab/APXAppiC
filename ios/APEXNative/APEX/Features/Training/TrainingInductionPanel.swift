@@ -1042,7 +1042,8 @@ struct PlanBriefingDeck: View {
                         .tracking(1.4)
                         .foregroundStyle(APEXColor.violet)
                     HStack(spacing: 7) {
-                        ForEach(slide.energyPresets, id: \.goal) { preset in
+                        let person = session.data.weighedProfile()
+                        ForEach(slide.energyPresets.map { $0.applied(to: person) }, id: \.goal) { preset in
                             let recommended = preset.goal == slide.recommendedGoal
                             let selected = session.data.profile?.goal == preset.goal
                             let percent = Int(((preset.factor - 1) * 100).rounded())

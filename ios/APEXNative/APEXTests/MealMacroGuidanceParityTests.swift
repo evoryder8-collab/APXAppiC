@@ -7,6 +7,7 @@ import XCTest
 
 private struct MacroFixture: Decodable {
     let cases: [MacroCase]
+    let energyTargets: [String]
 }
 
 private struct MacroCase: Decodable {
@@ -34,6 +35,53 @@ final class MealMacroGuidanceParityTests: XCTestCase {
         }
         return try! JSONDecoder().decode(MacroFixture.self, from: data)
     }()
+
+    /// Website twin: 'every goal, level and plan length gives the targets the iPhone gives'. Both read this table.
+    func testEveryTargetMatchesTheTableTheWebsiteReads() throws {
+        let today = Date().apexDateKey
+        let year = try XCTUnwrap(Int(today.prefix(4)))
+        XCTAssertGreaterThan(Self.fixture.energyTargets.count, 400)
+        for row in Self.fixture.energyTargets {
+            let cell = row.split(separator: " ").map(String.init)
+            let (sex, fat, bmr, plan) = (cell[0], Double(cell[4]), Double(cell[5]), cell[8] == "-" ? nil : cell[8])
+            let id = UUID(), birthdate = "\(year - (try XCTUnwrap(Int(cell[1]))))-01-01"
+            let weight = try XCTUnwrap(Double(cell[2])), height = try XCTUnwrap(Double(cell[3]))
+            let settings = UserSettings(
+                userID: id, voiceOn: false, ticksOn: false, notificationsOn: false, guardianFactor: 1,
+                addons: bmr.map { ["custom_bmr": .number($0), "custom_bmr_source": .string("indirect_calorimetry")] } ?? [:]
+            )
+            let shown = EnergyEngine.targets(
+                profile: Profile(
+                    id: id, userID: id, persona: .iulian, profileKind: .standard, bespokeProtocolID: nil, displayName: "",
+                    sex: sex, weightKG: weight, bodyFatPercent: fat, bodyFatSource: fat == nil ? nil : .dexa,
+                    bodyFatMeasuredAt: nil, customBMR: nil, heightCM: height, birthdate: birthdate,
+                    activityLevel: try XCTUnwrap(ActivityLevel(rawValue: cell[6])), goal: try XCTUnwrap(Goal(rawValue: cell[7])),
+                    targetKcal: nil, targetProteinG: nil, targetFatG: nil, targetCarbsG: nil, trainingTime: "07:00",
+                    baselineDate: "2026-01-01", profileNote: "", seedVersion: 1, calibrationK: 1, calibrationHistory: [],
+                    updatedAt: "2026-01-01T00:00:00Z"
+                ),
+                logs: [], catalog: [],
+                planContext: plan.map { NutritionPlanContext(trainingGoal: $0, planWeeks: Int(cell[9]) ?? 0) },
+                settings: settings
+            )
+            let notes = (shown.reviewReasons.contains(.lowBodyWeight) ? "B" : "")
+                + (shown.reviewReasons.contains(.lowCalorieTarget) ? "L" : "")
+            XCTAssertEqual(
+                [shown.tdee, shown.targetCalories, shown.proteinG, shown.fatG, shown.carbsG].map(String.init) + [notes.isEmpty ? "-" : notes],
+                Array(cell[10...15]), row
+            )
+
+            let scored = FBProfile(
+                userID: id.uuidString, persona: .iulian, sex: sex, weightKG: weight, bodyFatPct: fat, customBMR: bmr,
+                heightCM: height, birthdate: birthdate, activityLevel: try XCTUnwrap(FBActivityLevel(rawValue: cell[6])),
+                goal: try XCTUnwrap(FBGoal(rawValue: cell[7])), baselineDate: "", bodyFatSource: fat == nil ? nil : "dexa"
+            )
+            let avatar = FitnessBrainTargets.computeTargets(scored, asOf: today, trainingGoal: plan, planWeeks: Int(cell[9]))
+            XCTAssertEqual(
+                [avatar.kcal, avatar.proteinG, avatar.fatG, avatar.carbsG].map { String(Int($0)) }, Array(cell[16...]), "Avatar: " + row
+            )
+        }
+    }
 
     func testEveryCaseMatchesTheWeb() {
         for scenario in Self.fixture.cases {

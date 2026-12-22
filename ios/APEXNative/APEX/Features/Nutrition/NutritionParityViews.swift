@@ -56,6 +56,23 @@ enum NutritionRecordedActivity {
     }
 }
 
+/// Said directly under the calorie number, where nobody has to open a card to read it.
+private struct CalorieTargetNotes: View {
+    let targets: NutritionTargets
+    @State private var language = LanguageState.shared
+
+    var body: some View {
+        ForEach(targets.calorieNotes, id: \.self) { reason in
+            Text(language.text(reason.message))
+                .font(APEXFont.body(13, weight: .semibold))
+                .foregroundStyle(APEXColor.amberDeep)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("calorie-target-note-\(reason.rawValue)")
+        }
+    }
+}
+
 /// The native equivalent of the web "Nutrition at a glance" card. All values
 /// come from the selected user's structured Supabase meal rows, with the daily
 /// log used only as the backward-compatible fallback for older/manual days.
@@ -200,6 +217,8 @@ struct NutritionGlanceCard: View {
                             calorieRing
                         }
 
+                        if dynamicTypeSize.isAccessibilitySize { CalorieTargetNotes(targets: targets) }
+
                         VStack(spacing: 3) {
                             Text("\(resolvedBurnedCalories)")
                                 .font(APEXFont.display(29))
@@ -216,6 +235,8 @@ struct NutritionGlanceCard: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
+
+                    if !dynamicTypeSize.isAccessibilitySize { CalorieTargetNotes(targets: targets) }
 
                     let macros = dynamicTypeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(spacing: 9))
@@ -489,6 +510,7 @@ struct NutritionTargetSheet: View {
 
     private var goalPresets: [NutritionGoalPreset] {
         NutritionGoalPolicy.presets(context: NutritionGoalPolicy.context(from: session.data.settings))
+            .map { $0.applied(to: session.data.weighedProfile()) }
     }
 
     private var activeGoalLabel: String {
@@ -520,6 +542,7 @@ struct NutritionTargetSheet: View {
                             .font(APEXFont.mono(10))
                             .foregroundStyle(APEXColor.secondaryInk)
                         }
+                        CalorieTargetNotes(targets: targets)
                     } else if targets != nil {
                         Label(
                             language.text("This target needs review before use."),

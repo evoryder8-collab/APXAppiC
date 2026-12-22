@@ -21,7 +21,8 @@ import {
 } from '../src/lib/nutrition.ts'
 import * as nutritionPolicy from '../src/lib/nutrition.ts'
 import { personalTargetFor } from '../src/lib/personalProtocol.ts'
-import type { ActivityLevel, Goal, Profile, TrainingGoal } from '../src/lib/types.ts'
+import { todaysNutrition } from '../src/lib/todaysNutrition.ts'
+import { EMPTY_DATA, type ActivityLevel, type AppData, type Goal, type Profile, type TrainingGoal } from '../src/lib/types.ts'
 
 const asOf = new Date('2026-09-02T12:00:00Z')
 const nativeSettingsSource = readFileSync(
@@ -524,4 +525,61 @@ test('explicit conservative compensation applies 25% of excess and caps at 250 k
   assert.equal(extreme.prescriptionAdjustmentKcal, 250)
   assert.equal(extreme.targetKcal, 2859)
   assert.equal(extreme.targetPolicy, 'conservative_compensation')
+})
+
+/** The row a person gets on screen and on the Avatar, for one line of the table the iPhone reads too. */
+function targetRow(line: string): string {
+  const [sex, age, kg, cm, fat, bmr, level, goal, plan, weeks] = line.split(' ')
+  const today = new Date().toISOString().slice(0, 10)
+  const subject = profile({
+    sex: sex as Profile['sex'], weight_kg: Number(kg), height_cm: Number(cm),
+    birthdate: `${Number(today.slice(0, 4)) - Number(age)}-01-01`,
+    ...(fat === '-' ? {} : { body_fat_pct: Number(fat), body_fat_source: 'dexa' as const }),
+    ...(bmr === '-' ? {} : { custom_bmr: Number(bmr), custom_bmr_source: 'indirect_calorimetry' }),
+    activity_level: level as ActivityLevel, goal: goal as Goal,
+  })
+  const training_induction = plan === '-' ? undefined : { goal: plan, plan_weeks: Number(weeks) }
+  const screen = todaysNutrition({ ...EMPTY_DATA, profile: subject,
+    settings: { user_id: subject.user_id, addons: { training_induction } } as unknown as AppData['settings'] }, today)!.targets
+  const avatar = computeTargets(subject, nutritionPlanContext(training_induction), { asOf: new Date(`${today}T12:00:00Z`) })
+  const reasons = screen.reviewReasons as string[]
+  const notes = `${reasons.includes('low_body_weight') ? 'B' : ''}${reasons.includes('low_calorie_target') ? 'L' : ''}`
+  return [screen.tdee, screen.kcal, screen.protein_g, screen.fat_g, screen.carbs_g, notes || '-',
+    avatar.kcal, avatar.protein_g, avatar.fat_g, avatar.carbs_g].join(' ')
+}
+
+// iPhone testEveryTargetMatchesTheTableTheWebsiteReads
+test('every goal, level and plan length gives the targets the iPhone gives', () => {
+  const { energyTargets } = JSON.parse(readFileSync(
+    new URL('../ios/APEXNative/APEXTests/Fixtures/macro-guidance-parity.json', import.meta.url), 'utf8')) as { energyTargets: string[] }
+  assert.equal(energyTargets.length, 459)
+  const wrong = energyTargets.filter((line) => targetRow(line) !== line.split(' ').slice(10).join(' '))
+  assert.deepEqual(wrong.map((line) => `${line} but got ${targetRow(line)}`), [])
+})
+
+// iPhone testNobodyUnderweightIsAskedToEatBelowWhatTheyBurn
+test('nobody underweight is asked to eat below what they burn, whichever figure is read', () => {
+  const at = (weight_kg: number, goal: Goal, extra: Partial<Profile> = {}) =>
+    profile({ sex: 'female', weight_kg, height_cm: 175, goal, ...extra })
+  for (const plan of [undefined, ...(['fat_loss', 'muscle', 'strength', 'endurance', 'rebuild'] as const)
+    .map((trainingGoal) => ({ trainingGoal, planWeeks: 4 as const }))]) {
+    for (const goal of ['recomp', 'maintain', 'bulk'] as const) {
+      const thin = at(45, goal)
+      const chosen = goalPresetForPlan(goal, plan)
+      const held = computeTargets(thin, plan, { asOf })
+      const label = `${plan?.trainingGoal ?? 'no plan'} ${goal}`
+      assert.equal(held.kcal, chosen.factor < 1 ? held.tdee : Math.round(held.tdee * chosen.factor), label)
+      assert.equal(held.reviewReasons.includes('low_body_weight'), chosen.factor < 1, label)
+      assert.equal(held.isPublishable, true, label)
+      assert.equal(thin.goal, goal, 'the chosen goal stays')
+      const measured = estimateActivityDay(thin, [], ACTIVITY_BY_ID, chosen.factor, 400)
+      assert.ok(measured.targetKcal >= Math.floor(held.tdee * Math.max(1, chosen.factor)) - 1, label)
+      assert.equal(measured.proteinG, held.protein_g, label)
+    }
+  }
+  // Exactly 18.5 is in range: the chosen target is back.
+  assert.equal(computeTargets(at(56.65, 'recomp'), undefined, { asOf }).reviewReasons.includes('low_body_weight'), true)
+  const inRange = computeTargets(at(56.65625, 'recomp'), undefined, { asOf })
+  assert.equal(inRange.reviewReasons.includes('low_body_weight'), false)
+  assert.equal(inRange.kcal, Math.round(inRange.tdee * 0.9))
 })

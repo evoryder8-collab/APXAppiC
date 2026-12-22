@@ -63,7 +63,7 @@ import { recommendActivityMode } from '../lib/personalProtocol'
 import { bespokePersonaFor } from '../lib/profilePolicy'
 import { NutritionGoalPresetPicker } from '../components/nutrition/NutritionGoalPresetPicker'
 import { NutritionTargetStatus } from '../components/nutrition/NutritionTargetStatus'
-import { publishableNutritionPrescription } from '../lib/nutritionTargetPresentation'
+import { calorieTargetNotes, publishableNutritionPrescription } from '../lib/nutritionTargetPresentation'
 import { SupplementStackEditor } from '../components/supplements/SupplementStackEditor'
 import { CompletedWorkoutHistoryCards } from '../components/workout/CompletedWorkoutHistoryCards'
 import { WorkoutInsightsCard } from '../components/workout/WorkoutInsightsCard'
@@ -200,11 +200,7 @@ export function SimpleHome() {
     exerciseMinutes: resolvedExerciseMinutes,
   }).level
   const nutrition = useMemo(() => todaysNutrition(data, today), [data, today])
-  const planNutritionContext = nutrition?.plan
-  const nutritionGoalPresets = useMemo(
-    () => goalPresetsForPlan(planNutritionContext),
-    [planNutritionContext],
-  )
+  const nutritionGoalPresets = nutrition?.presets ?? goalPresetsForPlan()
   const activeNutritionGoalPreset = nutritionGoalPresets.find((preset) => preset.goal === profile?.goal) ?? nutritionGoalPresets[1]
   // A past day keeps the targets it had: the goal history the iPhone keeps with the settings.
   const goalHistory = useMemo(() => scoreGoalHistory(data), [data])
@@ -426,7 +422,7 @@ export function SimpleHome() {
     if (calendarPressTimer.current) clearTimeout(calendarPressTimer.current)
   }, [])
 
-  if (!profile || !targets || !settings) return null
+  if (!profile || !nutrition || !targets || !settings) return null
 
   const rescheduleTimelineSlot = (slotId: string, time: string): void => {
     setSettings({
@@ -481,7 +477,7 @@ export function SimpleHome() {
   }
   const activityProgress = simpleActivityProgress(
     bespokePersonaFor(profile),
-    profile.goal,
+    nutrition.energyGoal,
     selectedWearableActivity?.steps ?? 0,
     burnedKcal,
     resolvedExerciseMinutes,
@@ -499,7 +495,7 @@ export function SimpleHome() {
     supplements: data.supplements
       .filter((supplement) => !supplement.archived)
       .map((supplement) => ({ name: supplement.name, taken: supplementDoneIds.has(supplement.id) })),
-    goal: profile.goal,
+    goal: nutrition.energyGoal,
   })
 
   const plannedFoodItem = async (meal: TargetMeal): Promise<ComposerFoodItem> => {
@@ -1129,6 +1125,7 @@ export function SimpleHome() {
                 <NutritionGlance
                   eyebrow={nutritionDayLabel(selectedDate, today, language)}
                   target={nutritionPrescription}
+                  targetNotes={calorieTargetNotes(targets)}
                   consumed={consumed}
                   burnedKcal={burnedKcal}
                   activityLevel={activityLevel}

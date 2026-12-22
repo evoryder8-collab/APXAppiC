@@ -65,6 +65,29 @@ final class SyncRepairTests: XCTestCase {
         }
     }
 
+    /// The sheet names what a preset cannot keep and asks. Saving never leaves a food out by itself.
+    @MainActor func testAPresetIsNeverSavedSmallerThanItsMealWithoutAsking() async throws {
+        let session = AppSession(developerSandboxRole: .coach)
+        let owner = try XCTUnwrap(session.profile?.userID)
+        session.data = APEXDebugFixture.dashboard(userID: owner)
+        session.data.mealPresets = []
+        let lease = try XCTUnwrap(session.accountOperationLease())
+        let stored = MealComposerItem(food: session.data.foods[0], quantity: 50, unit: "g")
+        var online = stored
+        (online.id, online.foodID) = (UUID(), nil)
+        XCTAssertTrue(stored.fitsPreset)
+        XCTAssertFalse(online.fitsPreset)
+
+        do {
+            _ = try await session.saveMealPreset(name: "Oats", mealSlot: "breakfast", items: [stored, online], operation: lease)
+            XCTFail("A preset lost a food without a word")
+        } catch APEXServiceError.incompleteFood {}
+        XCTAssertEqual(session.data.mealPresets, [])
+
+        let id = try await session.saveMealPreset(name: "Oats", mealSlot: "breakfast", items: [stored], operation: lease)
+        XCTAssertEqual(session.data.mealPresetItems.filter { $0.presetID == id }.map(\.foodID), [try XCTUnwrap(stored.foodID)])
+    }
+
     @MainActor func testRefusedOfflinePresetDeleteAlerts() async throws {
         try await checkRefusal("delete_meal_preset") { session, lease in
             try await session.deleteMealPreset(session.data.mealPresets[0], operation: lease)

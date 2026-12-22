@@ -2170,6 +2170,8 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['Breathe easily and stop if symptoms worsen.', 'Respiră ușor și oprește-te dacă simptomele se agravează.', 'หายใจสบาย ๆ และหยุดหากอาการแย่ลง'],
   ['Follow a mobility or recovery routine you trust. Log it only after you complete it.', 'Urmează o rutină de mobilitate sau recuperare în care ai încredere. Înregistreaz-o doar după ce o finalizezi.', 'ทำกิจวัตรเคลื่อนไหวหรือฟื้นตัวที่คุณไว้ใจ และบันทึกหลังทำเสร็จเท่านั้น'],
   ['Controlled, comfortable movement', 'Mișcare controlată și confortabilă', 'การเคลื่อนไหวที่ควบคุมได้และสบาย'],
+  ['Your weight is low for your height. This target keeps your weight instead of lowering it.', 'Greutatea ta este mică pentru înălțimea ta. Această țintă îți menține greutatea, nu o scade.', 'น้ำหนักของคุณน้อยเมื่อเทียบกับส่วนสูง เป้าหมายนี้ช่วยคงน้ำหนักไว้ ไม่ใช่ลดน้ำหนัก'],
+  ['This calorie target is unusually low and should be reviewed.', 'Această țintă calorică este neobișnuit de mică și trebuie verificată.', 'เป้าหมายแคลอรีนี้ต่ำผิดปกติและควรได้รับการตรวจสอบ'],
 ]
 
 const romanian = interfaceLocales.indexOf('ro')

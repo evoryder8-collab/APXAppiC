@@ -294,6 +294,46 @@ final class MealMemoryParityTests: XCTestCase {
         )
     }
 
+    /// Website twin: 'a food logged as part of a serving or piece comes back with its whole serving'.
+    func testAFoodLoggedAsPartOfAServingOrPieceComesBackWithItsWholeServing() throws {
+        var food = try XCTUnwrap(Self.fixture.foods.first { FoodPortionMath.isComplete($0) })
+        (food.servingGramsOrML, food.pieceGramsOrML) = (60, 60)
+        for unit in ["serving", "piece"] {
+            for quantity in [0.25, 0.5, 1, 2] {
+                let logged = MealComposerItem(food: food, quantity: quantity, unit: unit)
+                let entry = LoggedFoodEntry(
+                    id: UUID(), mealID: UUID(), userID: UUID(), foodID: nil, sortOrder: 0,
+                    snapshotName: logged.name, snapshotBrand: logged.brand,
+                    snapshotPreparationState: logged.preparationState, snapshotNutritionBasis: logged.nutritionBasis,
+                    snapshotKcal100: logged.kcal100, snapshotProtein100: logged.protein100,
+                    snapshotCarbs100: logged.carbs100, snapshotFat100: logged.fat100,
+                    quantity: quantity, unit: unit, equivalentAmount: logged.equivalentAmount,
+                    kcal: logged.nutrients.kcal, proteinG: 0, carbsG: 0, fatG: 0
+                )
+                XCTAssertEqual(entry.equivalentAmount, quantity * 60)
+                let rebuilt = MealMemory.food(from: entry)
+                XCTAssertEqual(unit == "serving" ? rebuilt.servingGramsOrML : rebuilt.pieceGramsOrML, 60, "\(quantity) \(unit)")
+                // Added again from Food Memory, and changed to a whole one in the meal editor.
+                XCTAssertEqual(MealComposerItem(food: rebuilt, quantity: quantity, unit: unit).nutrients.kcal, entry.kcal, accuracy: 0.001)
+                var reopened = MealComposerItem(entry: entry)
+                reopened.setQuantity(1, food: reopened.resolvedFood(in: []))
+                XCTAssertEqual(reopened.equivalentAmount, 60, "\(quantity) \(unit)")
+            }
+        }
+    }
+
+    /// East of Greenwich the first hours of a day still belong to yesterday in UTC.
+    func testFoodMemoryRanksForTheDayOnThePhone() throws {
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "Asia/Bangkok"))
+        let earlyTuesday = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-21T19:00:00Z"))
+        XCTAssertEqual(
+            MealMemory.Context(day: earlyTuesday, slot: "breakfast", mode: .weekly, blockID: nil, targetTime: nil, excludeMealID: nil).date,
+            earlyTuesday.apexDateKey
+        )
+    }
+
     func testFoodMemorySearchMatchesLocalizedNamesAndPrivateAliasesOffline() throws {
         let food = try XCTUnwrap(Self.fixture.foods.first { UUID(uuidString: $0.id) != nil })
         var localizedFood = food

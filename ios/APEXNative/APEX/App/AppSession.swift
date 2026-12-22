@@ -933,6 +933,15 @@ final class AppSession {
             } else {
                 data = APEXDebugFixture.dashboard()
             }
+            let lowTargetWeight = defaults.double(forKey: "fitr-ui-test-low-target")
+            if lowTargetWeight > 0 {
+                APEXDebugFixture.lowTarget(weightKG: lowTargetWeight, in: &data)
+                navigationPath = [.nutrition]
+            }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-food-gaps") {
+                APEXDebugFixture.foodGaps(in: &data)
+                navigationPath = [.nutrition]
+            }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-player") {
                 navigationPath = [.transition]
                 data.settings?.voiceOn = false
@@ -5921,8 +5930,8 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
         guard let profile, profile.userID == operation.ownerID else { throw CancellationError() }
         if let existing, existing.userID != operation.ownerID { throw CancellationError() }
-        let eligible = items.filter { $0.foodID != nil && $0.equivalentAmount > 0 }
-        guard eligible.isEmpty == false else { throw APEXServiceError.incompleteFood }
+        // Leaving a food out is the person's choice, made before this call, never a silent one here.
+        guard items.isEmpty == false, items.allSatisfy(\.fitsPreset) else { throw APEXServiceError.incompleteFood }
         let presetID = existing?.id ?? UUID()
         let preset = MealPresetRequest(
             id: presetID,
@@ -5931,7 +5940,7 @@ final class AppSession {
             sourcePlannedMealID: existing?.sourcePlannedMealID,
             archived: false
         )
-        let itemRequests = eligible.enumerated().compactMap { index, item -> MealPresetItemRequest? in
+        let itemRequests = items.enumerated().compactMap { index, item -> MealPresetItemRequest? in
             guard let foodID = item.foodID else { return nil }
             return MealPresetItemRequest(
                 id: UUID(), foodID: foodID, sortOrder: index,

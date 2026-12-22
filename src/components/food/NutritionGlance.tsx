@@ -11,6 +11,7 @@ const amber = ACCENTS.amber
 
 export function NutritionGlance({
   target,
+  targetNotes = [],
   consumed,
   burnedKcal,
   activityLevel,
@@ -23,6 +24,7 @@ export function NutritionGlance({
   onMacroClick,
 }: {
   target: MealTotals | null
+  targetNotes?: string[]
   consumed: MealTotals
   burnedKcal: number
   activityLevel: ActivityLevel
@@ -127,6 +129,10 @@ export function NutritionGlance({
         </motion.button>
         <div className="min-w-0"><p className="whitespace-nowrap font-mono text-[clamp(1rem,4.8vw,1.125rem)] leading-none font-bold text-ink tabular-nums">{Math.round(burnedKcal)}</p><p className="mt-1 text-[9px] font-bold tracking-wide text-ink-faint uppercase sm:text-[10px]">{t('Burned')}</p><p className="mt-1 truncate font-mono text-[8px] font-bold tracking-tight text-amber-700 uppercase">{shortActivityLevel[language][activityLevel]}</p></div>
       </div>
+
+      {targetNotes.map((note) => (
+        <p key={note} role="note" className="relative mt-4 text-center text-xs leading-relaxed font-semibold text-amber-900">{t(note)}</p>
+      ))}
 
       <div className="relative mt-5 grid grid-cols-3 gap-2">
         {metrics.map(([label, macro, value, goal, color]) => {

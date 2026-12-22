@@ -146,6 +146,7 @@ public enum FitnessBrainTargets {
         }
         let goal = Goal(rawValue: p.goal.rawValue) ?? .maintain
         let preset = NutritionGoalPolicy.preset(for: goal, context: planContext)
+            .applied(weightKG: p.weightKG, heightCM: p.heightCM)
         // The macro rules follow what the preset does to energy, as the target on screen does.
         let macroGoal = FBGoal(rawValue: preset.energyGoal.rawValue) ?? p.goal
         let kcal = jsRound(tdee * preset.factor)

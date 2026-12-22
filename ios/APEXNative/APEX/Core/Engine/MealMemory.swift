@@ -31,6 +31,21 @@ enum MealMemory {
         var sequenceIndex: Int?
         var excludeMealID: UUID?
 
+        /// For the day the meal is being built on.
+        init(
+            day: Date,
+            slot: String,
+            mode: Mode,
+            blockID: String?,
+            targetTime: String?,
+            excludeMealID: UUID?
+        ) {
+            self.init(
+                date: day.apexDateKey, slot: slot, mode: mode, blockID: blockID,
+                targetTime: targetTime, excludeMealID: excludeMealID
+            )
+        }
+
         init(
             date: String,
             slot: String,
@@ -136,7 +151,7 @@ enum MealMemory {
             String(entry.snapshotCarbs100),
             String(entry.snapshotFat100),
         ].joined(separator: "|")
-        let divisor = max(1, entry.quantity)
+        let divisor = entry.quantity > 0 ? entry.quantity : 1
         return Food(
             id: entry.foodID?.uuidString.lowercased() ?? "history:\(signature)",
             ownerUserID: nil,

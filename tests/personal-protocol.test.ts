@@ -11,7 +11,8 @@ import {
   recommendActivityMode,
   recommendTargetCalibration,
 } from '../src/lib/personalProtocol.ts'
-import type { ActivityLevel, Goal } from '../src/lib/types.ts'
+import { computeTargets, goalPresetForPlan, presetForPerson } from '../src/lib/nutrition.ts'
+import type { ActivityLevel, Goal, Profile } from '../src/lib/types.ts'
 
 const levels: ActivityLevel[] = ['sedentary', 'light', 'moderate', 'very', 'extra']
 const goals: Goal[] = ['recomp', 'maintain', 'bulk']
@@ -231,4 +232,14 @@ test('weekday post-workout targets and saved-label powder conversion are determi
   assert.equal(postWorkoutMealTargetFor('june', 4)?.normalBalancedMeal, true)
   assert.equal(powderGramsForProtein(90, 27), 30)
   assert.equal(powderGramsForProtein(0, 27), null)
+})
+
+// iPhone testAnAuthoredProtocolKeepsItsOwnFiguresAtAnyWeight
+test('an authored protocol keeps its own figures at any weight', () => {
+  const thin = { persona: 'june', ...protectedPolicy.june, goal: 'recomp', activity_level: 'moderate', sex: 'female',
+    weight_kg: 45, height_cm: 175, birthdate: '1990-01-01', body_fat_pct: null } as Profile
+  const targets = computeTargets(thin, { trainingGoal: 'fat_loss', planWeeks: 12 }, { asOf: new Date('2026-09-02T12:00:00Z') })
+  assert.deepEqual([targets.kcal, targets.protein_g, targets.fat_g, targets.carbs_g], [2200, 85, 90, 262])
+  assert.deepEqual(targets.reviewReasons, [])
+  assert.equal(presetForPerson(goalPresetForPlan('recomp'), thin).factor, 0.9)
 })

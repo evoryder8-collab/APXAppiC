@@ -358,7 +358,7 @@ export function MealComposer({
     : null
   const historyStarts = useMemo(() => rankMealHistoryRecommendations({
     context: {
-      date: date ?? new Date().toISOString().slice(0, 10),
+      date: mealDate,
       slot,
       memoryMode: data.settings?.addons.meal_memory_mode ?? 'daily',
       blockId: mealIdentity ?? mealBlockId,
@@ -370,7 +370,7 @@ export function MealComposer({
     entries: store.entries,
     foods: store.foods,
     presets: store.presets,
-  }), [data.settings?.addons.meal_memory_mode, date, effectiveTargetTime, mealBlockId, mealIdentity, replaceMealId, sequenceIndex, slot, store.entries, store.foods, store.meals, store.presets])
+  }), [data.settings?.addons.meal_memory_mode, mealDate, effectiveTargetTime, mealBlockId, mealIdentity, replaceMealId, sequenceIndex, slot, store.entries, store.foods, store.meals, store.presets])
   const rememberedSelectionByFoodId = useMemo(
     () => new Map(historyStarts.selections.map((selection) => [selection.foodId, selection])),
     [historyStarts.selections],

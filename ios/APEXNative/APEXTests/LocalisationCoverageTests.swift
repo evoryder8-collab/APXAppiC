@@ -847,6 +847,24 @@ final class LocalisationCoverageTests: XCTestCase {
     }
 
     @MainActor
+    func testTheMealHeadingSpeaksThePersonsLanguage() {
+        let state = LanguageState.shared
+        let original = state.language
+        defer { state.language = original }
+        state.language = .english
+        XCTAssertEqual(MealBlocks.intakeHeading("breakfast", language: state), "ACTUAL INTAKE · BREAKFAST")
+        for language in AppLanguage.allCases where language != .english {
+            state.language = language
+            for block in MealBlocks.defaults {
+                let heading = MealBlocks.intakeHeading(block.kind, language: state)
+                XCTAssertFalse(heading.contains("INTAKE") || heading.contains("_"), "\(language.rawValue): \(heading)")
+            }
+        }
+        state.language = .german
+        XCTAssertEqual(MealBlocks.intakeHeading("breakfast", language: state), "TATSÄCHLICHE ZUFUHR · FRÜHSTÜCK")
+    }
+
+    @MainActor
     func testCompactLookupUsesTheSelectedLanguageAndFallsBackSafely() {
         let state = LanguageState.shared
         let original = state.language

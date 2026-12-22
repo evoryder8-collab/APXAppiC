@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import type { Goal, ProgramSlug, TrainingGoal, TrainingInactivity, TrainingPainArea, TrainingPlanWeeks, TrainingVenue } from '../../lib/types'
+import type { Goal, Profile, ProgramSlug, TrainingGoal, TrainingInactivity, TrainingPainArea, TrainingPlanWeeks, TrainingVenue } from '../../lib/types'
 import { useLanguage } from '../../lib/i18n'
 import { accountDay } from '../../lib/mealTiming'
+import { weighedProfile } from '../../lib/strengthProgress'
 import {
   EQUIPMENT_CATALOG,
   activeTrainingProgramDays,
@@ -27,7 +28,7 @@ import {
 } from '../../lib/trainingInduction'
 import { ACCENTS } from '../../lib/theme'
 import { buildPlanBriefing, type PlanBriefing, type PlanBriefingBulletIcon } from '../../lib/planBriefing'
-import { recommendedGoalForTrainingGoal } from '../../lib/nutrition'
+import { presetForPerson, recommendedGoalForTrainingGoal } from '../../lib/nutrition'
 import { planBriefingExit } from '../../lib/simpleMode'
 import { useStore } from '../../store/AppStore'
 import { AccentChip, GhostButton, GlassCard, GradientButton, Sheet } from '../ui'
@@ -226,7 +227,7 @@ function BriefingBulletIcon({ icon }: { icon: PlanBriefingBulletIcon }) {
   )
 }
 
-function PlanBriefingDeck({ briefing, language, selectedEnergyGoal, onSelectEnergy, onDismiss, onOpenPlan }: { briefing: PlanBriefing; language: Language; selectedEnergyGoal: Goal | null; onSelectEnergy: (goal: Goal) => void; onDismiss: () => void; onOpenPlan: () => void }) {
+function PlanBriefingDeck({ briefing, person, language, selectedEnergyGoal, onSelectEnergy, onDismiss, onOpenPlan }: { briefing: PlanBriefing; person: Profile | null; language: Language; selectedEnergyGoal: Goal | null; onSelectEnergy: (goal: Goal) => void; onDismiss: () => void; onOpenPlan: () => void }) {
   const [activeSlide, setActiveSlide] = useState(0)
   const trackRef = useRef<HTMLDivElement>(null)
   const reduceMotion = useReducedMotion()
@@ -297,7 +298,8 @@ function PlanBriefingDeck({ briefing, language, selectedEnergyGoal, onSelectEner
               <div className="mt-5 rounded-2xl border border-violet-200/70 bg-white/80 p-3">
                 <p className="font-mono text-[9px] font-black tracking-[.14em] text-violet-700 uppercase">Your energy choices</p>
                 <div className="mt-2 grid grid-cols-3 gap-2">
-                  {slide.energyPresets.map((preset) => {
+                  {slide.energyPresets.map((choice) => {
+                    const preset = person ? presetForPerson(choice, person) : choice
                     const recommended = preset.goal === slide.recommendedGoal
                     const selected = preset.goal === selectedEnergyGoal
                     const delta = Math.round((preset.factor - 1) * 100)
@@ -712,6 +714,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
         {briefing && (
           <PlanBriefingDeck
             briefing={briefing}
+            person={weighedProfile(data, accountDay(data))}
             language={lang}
             selectedEnergyGoal={data.profile?.goal ?? null}
             onSelectEnergy={(goal) => setProfile({ goal })}

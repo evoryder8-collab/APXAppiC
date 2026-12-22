@@ -678,7 +678,7 @@ private struct WatchMealActionRow: View {
 enum WatchMealFormat {
     /// "150 g", "2 pc." with a no-break space, so a figure never wraps away from its unit.
     static func amount(_ portion: WatchMealPortion) -> String {
-        let number = portion.quantity.formatted(.number.precision(.fractionLength(0...1)))
+        let number = portion.quantity.formatted(.number.precision(.fractionLength(0...2)))
         switch portion.unit {
         case "piece": return String(localized: "\(number) pc.", table: "WatchMeals")
         case "serving": return String(localized: "\(number) serv.", table: "WatchMeals")
