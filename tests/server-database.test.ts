@@ -18,16 +18,16 @@ describe('server database', { skip: !postgresAvailable }, () => {
   const coach = randomUUID()
   const mail = 'person@example.invalid'
 
-  const snapshot = '20261222045626'
+  const snapshot = '20261222175428'
   let rebuilt: string
 
   before(() => {
     const files = rebuildOrder()
-    const next = files.findIndex((file) => (/\/(\d{14})_/.exec(file)?.[1] ?? '') > snapshot)
-    db = startServerDatabase(files.slice(0, next))
+    const newer = files.filter((file) => (/\/(\d{14})_/.exec(file)?.[1] ?? '') > snapshot)
+    db = startServerDatabase(files.filter((file) => !newer.includes(file)))
     rebuilt = db.sql(`select fingerprint || E'\\t' || kind || E'\\t' || object from (${
       readFileSync(new URL('../supabase/baseline/introspect.sql', import.meta.url), 'utf8').replace(/;\s*$/, '')}) described`)
-    db.apply(files.slice(next))
+    db.apply(newer)
     db.sql(`insert into auth.users(id, email) values ('${person}', '${mail}'), ('${coach}', 'coach@example.invalid')`)
   })
   after(() => db?.stop())

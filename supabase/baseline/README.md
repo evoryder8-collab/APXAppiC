@@ -9,7 +9,7 @@ Nothing here changes the live project. Its migration history stays as it is.
 | --- | --- |
 | `dashboard-objects.sql` | The objects that exist live and in no migration |
 | `introspect.sql` | A read-only query that describes every object and gives it a fingerprint. It reads no rows of people |
-| `live-20261222045626.txt` | The fingerprints of the live project at that migration version |
+| `live-20261222175428.txt` | The fingerprints of the live project at that migration version |
 | `../../tools/rebuild-database.mjs` | Applies everything in the right order |
 
 ## Rebuild
