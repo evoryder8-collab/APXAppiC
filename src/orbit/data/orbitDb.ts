@@ -9,6 +9,7 @@ import type {
   RoutePoster,
   RunningShoe,
 } from '../domain/types.ts'
+import { activeRunId } from '../domain/ids.ts'
 import { orbitAcknowledgementDisposition } from '../domain/sync.ts'
 
 const DB_NAME = 'apex-orbit-v1'
@@ -191,7 +192,9 @@ export async function saveActiveRun(active: ActiveRun | null, userId: string): P
 }
 
 export async function loadActiveRun(userId: string): Promise<ActiveRun | null> {
-  return orbitGet<ActiveRun>('active_runs', userId)
+  const run = await orbitGet<ActiveRun>('active_runs', userId)
+  // It is stored under the account's id. Its own id comes from its start, or every reloaded run would be saved as the same run.
+  return run && { ...run, id: activeRunId(userId, run.started_at) }
 }
 
 export async function queueOrbitOp(op: OrbitOutboxOp): Promise<void> {
@@ -320,11 +323,11 @@ export async function replacePlanAtomically(
   await complete(transaction)
 }
 
-export async function saveRunAtomically(run: OrbitRun, outbox: OrbitOutboxOp): Promise<void> {
+export async function saveRunAtomically(run: OrbitRun, outbox: OrbitOutboxOp, finishesOpenRun: boolean): Promise<void> {
   const database = await openOrbitDb()
   const transaction = database.transaction(['runs', 'active_runs', 'outbox'], 'readwrite')
   transaction.objectStore('runs').put(run)
-  transaction.objectStore('active_runs').delete(run.user_id)
+  if (finishesOpenRun) transaction.objectStore('active_runs').delete(run.user_id)
   scheduleLatestOutbox(transaction, outbox)
   await complete(transaction)
 }

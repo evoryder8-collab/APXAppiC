@@ -5,6 +5,7 @@ import { COMMON_FOODS } from '../src/data/foodSeeds.ts'
 import { todaysNutrition } from '../src/lib/todaysNutrition.ts'
 import { EMPTY_DATA, type AppData } from '../src/lib/types.ts'
 import { createCampaign, EMPTY_INDUCTION_ANSWERS, generateCampaignSessions } from '../src/orbit/domain/campaign.ts'
+import { calculateRunMetrics } from '../src/orbit/domain/geo.ts'
 import type { MarathonInduction } from '../src/orbit/domain/types.ts'
 import { Backend, newAccount, NOW, PASSWORD, startWebsite, TODAY, type Website } from './fixtures/website.ts'
 
@@ -298,7 +299,7 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
-  it('a run stays when its marathon plan is cancelled, and counts with the last weight on the scale', async () => {
+  it('an open run survives a reload, a note on an older run and its cancelled plan, and counts with the last weight on the scale', async () => {
     const induction = {
       id: '00000000-0000-4000-8000-0000000000c1', user_id: FIRST, current_step: 24, completed: true, outcome: 'ready', outcome_reason: '',
       created_at: NOW, updated_at: NOW, sync_state: 'synced', answers: {
@@ -310,17 +311,23 @@ describe('the website for a stranger', () => {
       },
     } as MarathonInduction
     const campaign = createCampaign(induction, TODAY)
-    const session = { ...generateCampaignSessions(campaign, induction.answers, [], TODAY)[0], date: TODAY, prescribed_date: TODAY }
-    assert.equal(session.campaign_id, campaign.id)
+    const [todays, past] = generateCampaignSessions(campaign, induction.answers, [], TODAY)
+    const session = { ...todays, date: TODAY, prescribed_date: TODAY }
+    const older = {
+      id: '00000000-0000-4000-8000-0000000000d1', user_id: FIRST, client_idempotency_key: 'older', local_date: '2026-12-12',
+      started_at: '2026-12-12T09:00:00Z', ended_at: '2026-12-12T09:30:00Z', mission: 'easy', route_id: null, campaign_session_id: past.id,
+      shoe_id: null, samples: [], pauses: [], manual_laps_m: [], metrics: { ...calculateRunMetrics([], []), distance_m: 5_000, moving_s: 1_800 },
+      check_in: { perceived_effort: null, legs: null, discomfort: null, note: '' }, status: 'completed', created_at: NOW, updated_at: NOW,
+    }
     const account = newAccount(FIRST)
     account.rows.orbit_campaigns = [{ ...campaign }]
-    account.rows.orbit_campaign_sessions = [session]
+    account.rows.orbit_campaign_sessions = [session, { ...past, date: '2026-12-12', status: 'completed', completion_run_id: older.id }]
+    account.rows.orbit_runs = [older]
     account.rows.daily_logs = [{ id: '00000000-0000-4000-8000-0000000000b1', user_id: FIRST, date: '2026-12-13', weight_kg: 60 }]
     const backend = new Backend({ [first]: account })
     const page = await open(backend, { email: first, hash: '/orbit/campaign' })
-    await page.getByRole('button', { name: 'Cancel marathon campaign' }).waitFor()
     // A straight track, 30 m every 10 s.
-    await page.evaluate(() => Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
+    await page.context().addInitScript(() => Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
       getCurrentPosition: () => {}, clearWatch: () => {},
       watchPosition: (send: PositionCallback) => {
         for (let step = 0; step < 40; step++) send({
@@ -330,19 +337,30 @@ describe('the website for a stranger', () => {
         return 1
       },
     } }))
+    await page.reload()
+    await page.getByRole('button', { name: 'Cancel marathon campaign' }).waitFor()
     await go(page, '/orbit')
     await page.getByRole('button', { name: 'START RUN' }).click()
     await page.getByRole('button', { name: 'START RUN' }).click()
+    await page.getByRole('button', { name: 'Finish', exact: true }).waitFor()
+    await page.waitForTimeout(1_000)
+    await page.reload()
     await page.getByRole('button', { name: 'Finish', exact: true }).waitFor()
 
     await go(page, '/orbit/campaign')
     await page.getByRole('button', { name: 'Cancel marathon campaign' }).click()
     await page.getByRole('button', { name: 'Cancel campaign and remove planned runs' }).click()
     await waitFor(() => backend.rows('orbit_campaigns').length === 0 && backend.rows('orbit_campaign_sessions').length === 0)
+    await go(page, `/orbit/debrief/${older.id}`)
+    await page.getByRole('button', { name: 'Save check-in' }).click()
+    await waitFor(() => backend.writes.some(write => write.table === 'orbit_runs' && write.method === 'POST'))
+    assert.equal((backend.writes.find(write => write.table === 'orbit_runs' && write.method === 'POST')!.body as { campaign_session_id: unknown }).campaign_session_id, null)
+    await go(page, '/orbit')
     await page.getByRole('button', { name: 'CONTINUE RUN' }).click()
     await page.getByRole('button', { name: 'Finish', exact: true }).click()
-    await waitFor(() => backend.rows('orbit_runs').length === 1 && backend.rows('activity_logs').length === 1)
-    const [run] = backend.rows('orbit_runs') as { campaign_session_id: string | null; metrics: { distance_m: number; calories_kcal: number } }[]
+    await waitFor(() => backend.rows('orbit_runs').length === 2 && backend.rows('activity_logs').length === 1)
+    const run = backend.rows('orbit_runs').find(row => row.id !== older.id) as { id: string; campaign_session_id: string | null; metrics: { distance_m: number; calories_kcal: number } }
+    assert.notEqual(run.id, FIRST)
     assert.equal(run.campaign_session_id, null)
     assert.ok(run.metrics.distance_m >= 1_100)
     assert.equal(run.metrics.calories_kcal, Math.round(60 * run.metrics.distance_m / 1_000))

@@ -9,7 +9,7 @@ import { weighedProfile } from '../../lib/strengthProgress.ts'
 import { dailyActivityUpdate } from '../../lib/sync.ts'
 import { authoritativeActivityLogs, importedActivityForRun } from '../domain/integrations.ts'
 import { calculateRunMetrics, pauseDurationS, routeDeviationM, routeNavigationCue, trackDistanceM, trackDurationS } from '../domain/geo.ts'
-import { orbitUuid } from '../domain/ids.ts'
+import { activeRunId, orbitUuid } from '../domain/ids.ts'
 import type { ActiveRun, GeoPoint, OrbitRun, PauseInterval, RunMission, TrackSample } from '../domain/types.ts'
 import { missionLabel } from '../domain/analysis.ts'
 import { OrbitFrame, OrbitPill } from '../components/OrbitFrame.tsx'
@@ -182,7 +182,7 @@ export function LiveRun() {
       if (value > 0) return setCountdown(value)
       window.clearInterval(countdownRef.current)
       const started = Date.now()
-      const id = orbitUuid(profile.user_id, `active:${started}`)
+      const id = activeRunId(profile.user_id, started)
       const next: ActiveRun = {
         id, user_id: profile.user_id, mission, route_id: route?.id ?? null,
         campaign_session_id: requested.campaignSessionId ?? null, shoe_id: selectedShoeId || null,

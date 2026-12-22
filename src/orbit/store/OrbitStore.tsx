@@ -353,19 +353,21 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
     if (!userId || run.user_id !== userId) throw new Error('Orbit refused a cross-account run.')
     mutationRevision.current += 1
     const stamped = { ...run, sync_state: supabase ? 'queued' as const : 'local' as const }
+    // A note on an older run must not end the one that is still open.
+    const finishesOpenRun = stateRef.current.active_run?.id === run.id
     const outbox: OrbitOutboxOp = {
       id: crypto.randomUUID(), user_id: userId, store: 'runs', table: TABLES.runs, operation: 'upsert', entity_id: stamped.id,
       payload: withoutSyncState(stamped), attempts: 0, created_at: new Date().toISOString(),
     }
-    if (supabase) await saveRunAtomically(stamped, outbox)
+    if (supabase) await saveRunAtomically(stamped, outbox, finishesOpenRun)
     else {
       await orbitPut('runs', stamped)
-      await saveActiveRun(null, userId)
+      if (finishesOpenRun) await saveActiveRun(null, userId)
     }
     const rows = stateRef.current.runs.some((item) => item.id === run.id)
       ? stateRef.current.runs.map((item) => item.id === run.id ? stamped : item)
       : [...stateRef.current.runs, stamped]
-    const nextState = { ...stateRef.current, runs: rows, active_run: null }
+    const nextState = { ...stateRef.current, runs: rows, active_run: finishesOpenRun ? null : stateRef.current.active_run }
     stateRef.current = nextState
     setState(nextState)
     await refreshQueueLength(userId)
@@ -460,6 +462,13 @@ export function OrbitStoreProvider({ children }: { children: ReactNode }) {
     if (activeRun?.campaign_session_id && sessionIds.has(activeRun.campaign_session_id)) await setActiveRun({ ...activeRun, campaign_session_id: null })
     for (const session of campaignSessions) await removeEntity('sessions', session.id)
     await removeEntity('campaigns', campaignId)
+    // The server unlinks finished runs itself. Here too, or it would refuse the next note on one of them.
+    const linked = stateRef.current.runs.filter((run) => run.campaign_session_id && sessionIds.has(run.campaign_session_id)).map((run) => ({ ...run, campaign_session_id: null }))
+    for (const run of linked) await orbitPut('runs', run)
+    const unlinked = new Map(linked.map((run) => [run.id, run]))
+    const next = { ...stateRef.current, runs: stateRef.current.runs.map((run) => unlinked.get(run.id) ?? run) }
+    stateRef.current = next
+    setState(next)
   }, [removeEntity, setActiveRun])
 
   const exportPrivateData = useCallback(() => {
