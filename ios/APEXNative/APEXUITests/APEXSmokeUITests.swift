@@ -2667,16 +2667,25 @@ final class APEXSmokeUITests: XCTestCase {
     }
 
     private func openTrackedDay(_ app: XCUIApplication) {
-        // Not `expandFitnessPlan`, which reads the toggle's English value.
-        let toggle = app.buttons["portal.fitness-plan"], plan = app.buttons["portal.transition"]
+        openFirstTrainingDay(app)
+        openTrackedForm(app)
+    }
+
+    private func openFirstTrainingDay(_ app: XCUIApplication) {
+        openPlan("portal.transition", in: app)
+        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")).firstMatch
+        XCTAssertTrue(scrollUntilVisible(day, in: app))
+        tapClearOfDock(day)
+    }
+
+    /// Not `expandFitnessPlan`, which reads the toggle's English value.
+    private func openPlan(_ identifier: String, in app: XCUIApplication) {
+        let toggle = app.buttons["portal.fitness-plan"], plan = app.buttons[identifier]
         XCTAssertTrue(scrollUntilVisible(toggle, in: app))
         if !plan.exists { tapClearOfDock(toggle) }
         XCTAssertTrue(plan.waitForExistence(timeout: 4))
-        plan.tap()
-        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")).firstMatch
-        XCTAssertTrue(scrollUntilVisible(day, in: app))
-        day.tap()
-        openTrackedForm(app)
+        XCTAssertTrue(scrollUntilVisible(plan, in: app))
+        tapClearOfDock(plan)
     }
 
     /// Scrolls in the part of the form the keyboard leaves free.
@@ -3489,17 +3498,11 @@ final class APEXSmokeUITests: XCTestCase {
         capture("avatar-medals-few")
     }
 
-    private func openFinishedLSitReceipt() -> XCUIApplication {
+    private func openFinishedLSitReceipt(_ flags: [String] = []) -> XCUIApplication {
         let app = configuredApp()
-        app.launchArguments.append("-fitr-ui-test-medal-receipt")
+        app.launchArguments += ["-fitr-ui-test-medal-receipt"] + flags
         app.launch()
-        XCTAssertTrue(expandFitnessPlan(in: app))
-        app.buttons["portal.transition"].tap()
-        let trainingDay = app.buttons.matching(
-            NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")
-        ).firstMatch
-        XCTAssertTrue(scrollUntilVisible(trainingDay, in: app))
-        trainingDay.tap()
+        openFirstTrainingDay(app)
         let start = app.buttons["workout-start-session"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         XCTAssertTrue(scrollUntilVisible(start, in: app))
@@ -4094,5 +4097,148 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["Close"].tap()
         app.buttons["Discard run"].firstMatch.tap()
         XCUIApplication().resetAuthorizationStatus(for: .location)
+    }
+
+    // MARK: - Pictures of the main screens
+
+    func testPicturesOfTheMainScreensInGerman() { photographMainScreens("de") }
+    func testPicturesOfTheMainScreensInThai() { photographMainScreens("th") }
+    func testPicturesOfTheMainScreensInRomanian() { photographMainScreens("ro") }
+    func testPicturesOfTheMainScreensInGermanAtTheLargestText() { photographMainScreens("de", size: "AccessibilityXXXL", limit: 14) }
+    func testPicturesOfTheMainScreensInRomanianAtTheLargestText() { photographMainScreens("ro", size: "AccessibilityXXXL", limit: 14) }
+
+    /// Keeps a picture and the texts of every main screen in one language and text size, for somebody to look at:
+    /// no test sees a cut word or a control under another.
+    private func photographMainScreens(_ language: String, size: String = "L", limit: Int = 7) {
+        continueAfterFailure = true
+        let words = [
+            "de": (done: "Fertig", plan: "Plan", run: "Freier Lauf", start: "Lauf starten", close: "Schließen", discard: "Lauf verwerfen"),
+            "th": (done: "เสร็จ", plan: "วางแผน", run: "วิ่งอิสระ", start: "เริ่มวิ่ง", close: "ปิด", discard: "ทิ้งการวิ่ง"),
+            "ro": (done: "Gata", plan: "Plan", run: "Alergare liberă", start: "Începe alergarea", close: "Închide", discard: "Șterge alergarea"),
+        ][language]!
+        // Phones that count and write otherwise than the app's language: numbers, dates and years must follow the app.
+        let phone = ["-AppleLocale", language == "th" ? "th_TH@calendar=buddhist" : "en_US"]
+        let flags = phone + ["-apex.ui-test-language", language, "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size]
+        let buddhistYear = String(Calendar(identifier: .gregorian).component(.year, from: .now) + 543)
+
+        func open(_ more: [String] = []) -> XCUIApplication {
+            let app = configuredApp()
+            app.launchArguments += more + flags
+            app.launch()
+            return app
+        }
+        func texts(_ app: XCUIApplication) -> String { app.debugDescription.replacing(#/0x[0-9a-f]+/#, with: "") }
+        func keep(_ name: String, _ app: XCUIApplication) {
+            let name = "\(language)-\(size)-\(name)"
+            capture(name)
+            let read = texts(app)
+            XCTAssertFalse(read.contains(buddhistYear), "\(name) shows the year \(buddhistYear)")
+            let list = XCTAttachment(string: read)
+            list.name = name + "-texts"
+            list.lifetime = .keepAlways
+            add(list)
+        }
+        func pages(_ name: String, _ app: XCUIApplication, _ count: Int) {
+            var last = ""
+            for page in 1...count {
+                let now = texts(app)
+                if now == last { return }
+                last = now
+                keep("\(name)-\(page)", app)
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.8)).press(
+                    forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.2)),
+                    withVelocity: 1_000, thenHoldForDuration: 0.15
+                )
+            }
+        }
+        func portal(_ identifier: String, _ app: XCUIApplication) {
+            let tile = app.buttons[identifier].firstMatch
+            XCTAssertTrue(tile.waitForExistence(timeout: 8), identifier)
+            XCTAssertTrue(scrollUntilVisible(tile, in: app), identifier)
+            tapClearOfDock(tile)
+        }
+        func orbit() -> XCUIApplication {
+            let app = open(["-fitr-ui-test-orbit-track"])
+            portal("portal.orbit", app)
+            let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+            if alert.waitForExistence(timeout: 3) { alert.buttons["Allow While Using App"].tap() }
+            return app
+        }
+
+        var app = open(["-apex-ui-test-open-water"])
+        XCTAssertTrue(app.buttons["hydration-settings-bottom"].waitForExistence(timeout: 8))
+        pages("water", app, 3)
+        app.buttons[words.done].firstMatch.tap()
+        pages("today", app, limit)
+
+        app = open()
+        portal("portal.nutrition", app)
+        keep("nutrition", app)
+        let breakfast = app.staticTexts["meal-dayline-title-breakfast"]
+        XCTAssertTrue(scrollUntilVisible(breakfast, in: app))
+        tapClearOfDock(breakfast)
+        pages("nutrition-meal-and-stack", app, limit)
+
+        app = open()
+        openFirstTrainingDay(app)
+        XCTAssertTrue(app.buttons["workout-start-session"].firstMatch.waitForExistence(timeout: 5))
+        pages("day", app, 4)
+        app = open()
+        openTrackedDay(app)
+        pages("tracked", app, 3)
+
+        for (name, flag) in [("hold", "-fitr-ui-test-hold"), ("exercise", "-fitr-ui-test-posture")] {
+            app = openPlayer([flag] + phone, language: language, size: size)
+            keep("player-\(name)", app)
+            if size == "L" {
+                // One line each, side by side: two lines of the button's text are 41 points high.
+                let counter = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".+ 1 .+ 2")).firstMatch
+                XCTAssertLessThan(counter.frame.height, 24, "\(language) \(counter.label)")
+                XCTAssertLessThan(app.buttons["workout-skip-active-set"].frame.height, 30, language)
+            }
+        }
+        app.buttons["workout-end-set"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
+        pages("player-rest", app, 2)
+
+        app = openFinishedLSitReceipt(flags)
+        pages("receipt", app, limit)
+
+        app = open()
+        openPlan("portal.main", in: app)
+        XCTAssertTrue(scrollUntilVisible(app.buttons["calendar-previous-month"], in: app))
+        pages("calendar", app, 2)
+
+        app = open(["-fitr-ui-test-avatar-history"])
+        portal("portal.avatar", app)
+        pages("avatar", app, limit * 2)
+
+        XCUIApplication().resetAuthorizationStatus(for: .location)
+        app = orbit()
+        pages("orbit", app, limit)
+        app = orbit()
+        let planner = app.buttons[words.plan].firstMatch
+        scrollPastMap(to: planner, in: app)
+        tapClearOfDock(planner)
+        XCTAssertTrue(app.descendants(matching: .any)["orbit.route.map"].firstMatch.waitForExistence(timeout: 8))
+        pages("planner", app, 3)
+        app = orbit()
+        let run = app.buttons[words.run].firstMatch
+        scrollPastMap(to: run, in: app)
+        tapClearOfDock(run)
+        let start = app.buttons[words.start].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 8))
+        keep("run-ready", app)
+        start.tap()
+        sleep(4)
+        keep("run-live", app)
+        // An unfinished run would wait on Orbit for the next test.
+        app.buttons[words.close].firstMatch.tap()
+        app.buttons[words.discard].firstMatch.tap()
+        XCUIApplication().resetAuthorizationStatus(for: .location)
+
+        app = open()
+        portal("portal.settings", app)
+        pages("settings", app, limit)
     }
 }
