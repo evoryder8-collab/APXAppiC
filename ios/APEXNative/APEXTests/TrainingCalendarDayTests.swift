@@ -385,4 +385,25 @@ final class TrainingCalendarDayTests: XCTestCase {
         XCTAssertFalse(selectedPastDay.isToday)
         XCTAssertTrue(selectedPastDay.isSelected)
     }
+
+    @MainActor
+    func testTheCalendarFollowsTheDayKeyInEveryTimeZone() async throws {
+        let home = NSTimeZone.default
+        defer { NSTimeZone.default = home }
+        for zone in ["Pacific/Auckland", "Pacific/Kiritimati", "Pacific/Pago_Pago"] {
+            NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: zone))
+            let english = AppLanguage.english.locale
+            let lastDay = try XCTUnwrap(APEXDateMath.date(from: "2026-10-31"))
+            XCTAssertEqual(TrainingCalendarDay.monthTitle(lastDay, locale: english), "October 2026", zone)
+            XCTAssertEqual(TrainingCalendarDay.spokenDate("2026-12-22", locale: english), "22 December 2026", zone)
+
+            let app = AppSession(developerSandboxRole: .coach)
+            let operation = try XCTUnwrap(app.accountOperationLease())
+            app.data.deloadMarks = []
+            try await app.toggleDeload(on: "2026-12-22", operation: operation)
+            XCTAssertEqual(app.data.deloadMarks?.map(\.date), ["2026-12-22"], zone)
+            try await app.toggleDeload(on: "2026-12-22", operation: operation)
+            XCTAssertEqual(app.data.deloadMarks, [], zone)
+        }
+    }
 }

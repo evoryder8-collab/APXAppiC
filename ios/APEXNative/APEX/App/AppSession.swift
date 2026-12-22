@@ -7135,12 +7135,11 @@ final class AppSession {
     }
 
     func toggleDeload(
-        on date: Date = .now,
+        on day: String,
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
         let ownerID = operation.ownerID
-        let day = date.apexDateKey
         if let existing = (data.deloadMarks ?? []).first(where: {
             $0.userID == ownerID && $0.date == day
         }) {

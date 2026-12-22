@@ -47,7 +47,7 @@ struct TrainingCalendarView: View {
     let accent: Color
     var onSelectDay: (String) -> Void
 
-    @State private var month: Date = Date()
+    @State private var month = APEXDateMath.date(from: Date().apexDateKey) ?? Date()
 
     private static let weekdayCodes = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 
@@ -91,13 +91,6 @@ struct TrainingCalendarView: View {
         }
     }
 
-    private var monthTitle: String {
-        let formatter = DateFormatter()
-        formatter.locale = language.language.locale
-        formatter.dateFormat = "LLLL yyyy"
-        return formatter.string(from: month)
-    }
-
     private func typeLegend(for days: [TrainingCalendarDay]) -> [DayTypeMeta] {
         var seen: [String: DayTypeMeta] = [:]
         for type in days.compactMap(\.dayType) {
@@ -123,7 +116,7 @@ struct TrainingCalendarView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("calendar-previous-month")
                 Spacer()
-                Text(monthTitle.uppercased(with: language.language.locale))
+                Text(TrainingCalendarDay.monthTitle(month, locale: language.language.locale).uppercased(with: language.language.locale))
                     .font(APEXFont.mono(11, weight: .bold))
                     .tracking(1.6)
                 Spacer()
@@ -245,10 +238,9 @@ struct TrainingCalendarView: View {
             if inMonth {
                 Button(isDeloadMarked(key) ? language.text("Clear deload") : language.text("Mark deload")) {
                     guard let operation = session.accountOperationLease() else { return }
-                    let date = APEXDateMath.date(from: key) ?? .now
                     Task {
                         do {
-                            try await session.toggleDeload(on: date, operation: operation)
+                            try await session.toggleDeload(on: key, operation: operation)
                         } catch is CancellationError {
                             return
                         } catch {
@@ -404,17 +396,9 @@ struct TrainingCalendarView: View {
         String(Int(key.split(separator: "-").last.map(String.init) ?? "0") ?? 0)
     }
 
-    private func accessibleDate(_ key: String) -> String {
-        guard let date = APEXDateMath.date(from: key) else { return key }
-        let formatter = DateFormatter()
-        formatter.locale = language.language.locale
-        formatter.dateStyle = .long
-        return formatter.string(from: date)
-    }
-
     private func accessibleLabel(for day: TrainingCalendarDay) -> String {
         var parts = [
-            accessibleDate(day.date),
+            TrainingCalendarDay.spokenDate(day.date, locale: language.language.locale),
             language.text(day.title),
             language.text(day.accessibilityStatus),
         ]

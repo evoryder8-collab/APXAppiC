@@ -526,10 +526,9 @@ struct WorkoutDaySheet: View {
 
     private func toggleDeload() {
         guard let operation = session.accountOperationLease() else { return }
-        let day = ISO8601DateFormatter.apexDateOnly.date(from: date) ?? .now
         Task {
             do {
-                try await session.toggleDeload(on: day, operation: operation)
+                try await session.toggleDeload(on: date, operation: operation)
             } catch is CancellationError {
                 return
             } catch {

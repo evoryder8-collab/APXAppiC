@@ -75,6 +75,17 @@ struct TrainingCalendarDay: Equatable, Identifiable, Sendable {
         isDeload && state != .deload ? "\(state.label), deload" : state.label
     }
 
+    /// Month and day names follow the day key, so the phone's clock zone cannot move them to the next day.
+    static func monthTitle(_ month: Date, locale: Locale) -> String {
+        month.formatted(Date.FormatStyle(locale: locale, calendar: APEXDateMath.calendar, timeZone: .gmt).month(.wide).year())
+    }
+
+    static func spokenDate(_ key: String, locale: Locale) -> String {
+        APEXDateMath.date(from: key)?.formatted(Date.FormatStyle(
+            date: .long, time: .omitted, locale: locale, calendar: APEXDateMath.calendar, timeZone: .gmt
+        )) ?? key
+    }
+
     static func resolve(
         _ data: DashboardData,
         slug: String,
