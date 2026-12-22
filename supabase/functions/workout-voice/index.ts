@@ -79,14 +79,13 @@ Deno.serve(async (request) => {
   const cached = await admin.storage.from('workout-voice').download(path)
   if (cached.data) return audio(cached.data)
 
-  const since = new Date(Date.now() - 86_400_000).toISOString()
-  const { count } = await admin.from('workout_voice_generations').select('id', { count: 'exact', head: true })
-    .eq('user_id', userData.user.id).gte('created_at', since)
-  const { count: shared } = await admin.from('workout_voice_generations').select('id', { count: 'exact', head: true })
-    .gte('created_at', since)
-  if ((count ?? 0) >= dailyLimit || (shared ?? 0) >= sharedDailyLimit) {
-    return reply({ state: 'limited', message: 'Daily voice limit reached' }, 429)
-  }
+  // Taken before the paid call, so parallel requests cannot pass the limit together. Without an answer nothing is voiced.
+  const { data: reservation, error: limitError } = await admin.rpc('reserve_function_use', {
+    p_user_id: userData.user.id, p_feature: 'workout-voice',
+    p_per_minute: null, p_per_day: dailyLimit, p_everyone_per_day: sharedDailyLimit,
+  })
+  if (limitError) return reply({ state: 'unavailable', message: 'Voice is not available right now' }, 503)
+  if (!reservation) return reply({ state: 'limited', message: 'Daily voice limit reached' }, 429)
 
   const generated = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_64`, {
     method: 'POST',
@@ -95,9 +94,10 @@ Deno.serve(async (request) => {
       text: nameLine(spoken), previous_text: lead[language], model_id: model, language_code: elevenLanguage[language],
       voice_settings: voiceSettings, seed,
     }),
-  })
-  if (!generated.ok) {
-    console.error('elevenlabs', generated.status, (await generated.text()).slice(0, 200))
+  }).catch(() => null)
+  if (!generated?.ok) {
+    await admin.from('function_uses').delete().eq('id', reservation)
+    console.error('elevenlabs', generated?.status ?? 'no answer', (await generated?.text())?.slice(0, 200))
     return reply({ state: 'provider_error', message: 'The voice could not be made right now' }, 502)
   }
   const bytes = new Uint8Array(await generated.arrayBuffer())

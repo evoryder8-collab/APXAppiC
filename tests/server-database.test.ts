@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { after, before, describe, test } from 'node:test'
@@ -17,6 +18,11 @@ describe('server database', { skip: !postgresAvailable }, () => {
     db.sql(`insert into auth.users(id, email) values ('${person}', '${mail}'), ('${coach}', 'coach@example.invalid')`)
   })
   after(() => db?.stop())
+  const addPerson = () => {
+    const id = randomUUID()
+    db.sql(`insert into auth.users(id, email) values ('${id}', '${id}@example.invalid')`)
+    return id
+  }
 
   const catalogue = JSON.parse(readFileSync(new URL('../ios/APEXNative/APEX/Resources/exercise-catalog.json', import.meta.url), 'utf8'))
   const catalogueIds = [...new Set<string>([
@@ -78,5 +84,71 @@ describe('server database', { skip: !postgresAvailable }, () => {
         select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1] and (i.indpred is null or pg_get_expr(i.indpred, i.indrelid) = '(' || a.attname || ' IS NOT NULL)'))
       order by 1`)
     assert.equal(missing, '')
+  })
+
+  describe('limits on edge functions', () => {
+    const reserve = (person: string, feature: string, perMinute: number | null, perDay: number, everyone: number | null) =>
+      `select coalesce(public.reserve_function_use('${person}', '${feature}', ${perMinute}, ${perDay}, ${everyone})::text, 'refused');`
+    const asServer = (statement: string) => db.sql(`set role service_role; ${statement}`)
+
+    test('a thousand requests at once stay inside the limit of each person and of everyone', async () => {
+      // The first person sends half of the requests, so both limits are reached.
+      const people = Array.from({ length: 5 }, () => addPerson())
+      const answers = await Promise.all(Array.from({ length: 40 }, (_, connection) => new Promise<string>((resolve, reject) => {
+        const psql = spawn('psql', [...db.connection('postgres'), '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1'])
+        let output = ''
+        psql.stdout.on('data', (chunk) => { output += chunk })
+        psql.on('error', reject)
+        psql.on('close', (code) => code === 0 ? resolve(output) : reject(new Error(`psql ended with ${code}`)))
+        psql.stdin.end('set role service_role;' + Array.from({ length: 25 }, (_, index) =>
+          reserve(people[index % 2 ? 0 : 1 + (connection + index / 2) % 4], 'workout-voice', null, 100, 400)).join('\n'))
+      })))
+      const lines = answers.join('').trim().split('\n')
+      assert.equal(lines.length, 1_000)
+      assert.equal(lines.filter((line) => line !== 'refused').length, 400)
+      assert.equal(db.sql('select max(uses) from (select count(*) uses from public.function_uses group by user_id) person'), '100')
+    })
+
+    test('a request waits for the one before it to be counted', async () => {
+      const person = addPerson()
+      const earlier = spawn('psql', [...db.connection('postgres'), '-X', '-q', '-At'])
+      try {
+        await new Promise((resolve, reject) => {
+          earlier.stdout.once('data', resolve)
+          earlier.once('error', reject)
+          earlier.stdin.write(`begin; ${reserve(person, 'orbit-geo', null, 1, null)}\n`)
+        })
+        assert.throws(() => db.sql(`set lock_timeout = '300ms'; ${reserve(person, 'orbit-geo', null, 1, null)}`), /lock timeout/)
+      } finally {
+        earlier.stdin.end('commit;')
+        await new Promise((resolve) => earlier.once('close', resolve))
+      }
+      assert.equal(asServer(reserve(person, 'orbit-geo', null, 1, null)), 'refused')
+    })
+
+    test('a use that was given back can be taken again, and old uses stop counting', () => {
+      const person = addPerson()
+      const ask = () => asServer(reserve(person, 'orbit-geo', 2, 3, null))
+      const first = ask()
+      ask()
+      assert.equal(ask(), 'refused', 'two in a minute')
+      asServer(`delete from public.function_uses where id = ${first}`)
+      assert.notEqual(ask(), 'refused')
+      db.sql(`update public.function_uses set used_at = now() - interval '2 minutes' where user_id = '${person}'`)
+      assert.notEqual(ask(), 'refused')
+      assert.equal(ask(), 'refused', 'three in a day')
+      db.sql(`update public.function_uses set used_at = now() - interval '25 hours' where user_id = '${person}'`)
+      assert.notEqual(ask(), 'refused')
+      assert.notEqual(asServer(reserve(addPerson(), 'orbit-geo', 2, 3, null)), 'refused', 'another person is not affected')
+    })
+
+    test('a signed-in person can neither use up nor read or clear the limits', () => {
+      const person = addPerson()
+      for (const statement of [
+        reserve(person, 'workout-voice', null, 100, 400),
+        'select * from public.function_uses',
+        'delete from public.function_uses',
+      ]) assert.throws(() => db.as(person, statement), /permission denied/)
+    })
   })
 })
