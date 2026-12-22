@@ -351,6 +351,11 @@ final class AppSession {
     var isBusy = false
     var isRefreshing = false
     var alertMessage: String?
+
+    /// Says in the app's own words what went wrong. Cancelled work says nothing and leaves an open message alone.
+    func showAlert(for error: any Error) {
+        if let key = AuthFailureCopy.key(for: error) { alertMessage = key }
+    }
     var lastSyncAt: Date?
     var pendingSyncCount = 0
     var failedSyncCount = 0
@@ -1401,7 +1406,7 @@ final class AppSession {
                 accountToken = completeAccountBoundary()
                 boundaryCompleted = true
             }
-            alertMessage = AuthFailureCopy.key(for: error)
+            showAlert(for: error)
         }
     }
 
@@ -1451,7 +1456,7 @@ final class AppSession {
                 accountToken = completeAccountBoundary()
                 boundaryCompleted = true
             }
-            alertMessage = AuthFailureCopy.key(for: error)
+            showAlert(for: error)
         }
     }
 
@@ -1490,7 +1495,7 @@ final class AppSession {
                 accountToken = completeAccountBoundary()
                 boundaryCompleted = true
             }
-            alertMessage = AuthFailureCopy.key(for: error)
+            showAlert(for: error)
         }
     }
 
@@ -1654,7 +1659,7 @@ final class AppSession {
             return
         } catch {
             guard accountOperationIsCurrent(operation) else { return }
-            alertMessage = AuthFailureCopy.key(for: error)
+            showAlert(for: error)
         }
     }
 
@@ -3028,7 +3033,7 @@ final class AppSession {
                 route = .welcome
             }
             guard accountGeneration.accepts(accountToken) else { return }
-            alertMessage = AuthFailureCopy.key(for: error)
+            showAlert(for: error)
         }
     }
 
@@ -6189,7 +6194,7 @@ final class AppSession {
                 pendingSyncCount = pendingCount ?? pendingSyncCount + 1
             } catch {
                 try requireCurrentAccountOperation(operation)
-                alertMessage = AuthFailureCopy.key(for: error)
+                showAlert(for: error)
             }
         }
     }
@@ -7511,7 +7516,7 @@ final class AppSession {
             throw CancellationError()
         } catch {
             try requireCurrentAccountOperation(operation)
-            alertMessage = "The Orbit food adjustment was not applied. \(error.localizedDescription)"
+            alertMessage = "The Orbit food adjustment was not applied. Please try again."
             return run
         }
 
@@ -8651,7 +8656,7 @@ final class AppSession {
             return
         } catch {
             guard accountOperationIsCurrent(operation) else { return }
-            alertMessage = AuthFailureCopy.key(for: error)
+            showAlert(for: error)
         }
     }
 
@@ -8717,7 +8722,7 @@ final class AppSession {
             return false
         } catch {
             guard accountOperationIsCurrent(operation) else { return false }
-            alertMessage = AuthFailureCopy.key(for: error)
+            showAlert(for: error)
             return false
         }
     }
@@ -8752,7 +8757,7 @@ final class AppSession {
             return
         } catch {
             guard accountOperationIsCurrent(operation) else { return }
-            alertMessage = AuthFailureCopy.key(for: error)
+            showAlert(for: error)
         }
     }
 
@@ -9138,7 +9143,7 @@ final class AppSession {
                           verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 }
                 if surfacePermanentFailure {
-                    alertMessage = AuthFailureCopy.key(for: error)
+                    showAlert(for: error)
                 }
                 return
             }
@@ -9190,7 +9195,7 @@ final class AppSession {
                           verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 }
                 if surfacePermanentFailure {
-                    alertMessage = AuthFailureCopy.key(for: error)
+                    showAlert(for: error)
                 }
                 return
             }

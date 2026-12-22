@@ -29,7 +29,7 @@ struct WorkoutInsightsCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
     @State private var mode: WorkoutInsightRangeMode = .week
-    @State private var customFrom = Calendar.current.date(byAdding: .year, value: -1, to: .now) ?? .now
+    @State private var customFrom = Calendar.apexGregorian.date(byAdding: .year, value: -1, to: .now) ?? .now
     @State private var customTo = Date.now
     @State private var rendered: (url: URL, summary: WorkoutInsights.Summary)?
     @State private var rendering = false
@@ -284,7 +284,7 @@ struct WorkoutInsightsCard: View {
 
     private func movingAnchorByYears(_ years: Int) -> String {
         guard let date = ISO8601DateFormatter.apexDateOnly.date(from: anchorDate),
-              let moved = Calendar.current.date(byAdding: .year, value: years, to: date) else { return anchorDate }
+              let moved = Calendar.apexGregorian.date(byAdding: .year, value: years, to: date) else { return anchorDate }
         return moved.apexDateKey
     }
 
@@ -357,6 +357,9 @@ private struct WorkoutInsightsPosterLabels {
     let volume: String
     let distance: String
     let anniversary: String
+    let oneYear: String
+    let years: String
+    let locale: Locale
     let verified: String
     let hourUnit: String
     let minuteUnit: String
@@ -373,6 +376,9 @@ private struct WorkoutInsightsPosterLabels {
         volume = language.text("Recorded volume")
         distance = language.text("Distance")
         anniversary = language.text("Anniversary")
+        oneYear = language.text("1 year")
+        years = language.text("%d years")
+        locale = language.language.locale
         verified = language.text(noteKey)
         hourUnit = language.shortText("h")
         minuteUnit = language.shortText("min")
@@ -395,7 +401,7 @@ private struct WorkoutInsightsArtwork: View {
             (labels.reps, "\(summary.reps)"),
             (labels.sets, "\(summary.sets)"),
             (labels.volume, summary.volumeKG.map { "\(Int($0.rounded())) kg" + summary.volumeMarker } ?? "—"),
-            (labels.distance, summary.distanceKM.map { String(format: "%.2f km", $0) } ?? "—"),
+            (labels.distance, summary.distanceKM.map { String(format: "%.2f km", locale: labels.locale, $0) } ?? "—"),
         ]
     }
 
@@ -443,7 +449,7 @@ private struct WorkoutInsightsArtwork: View {
                     Spacer()
                     if let years = summary.anniversaryYears {
                         VStack(spacing: 2) {
-                            Text("\(years) \(years == 1 ? "YEAR" : "YEARS")").font(.system(size: 14, weight: .black, design: .rounded))
+                            Text((years == 1 ? labels.oneYear : String(format: labels.years, years)).uppercased(with: labels.locale)).font(.system(size: 14, weight: .black, design: .rounded))
                             Text(labels.anniversary.uppercased()).font(.system(size: 6, weight: .black, design: .monospaced)).tracking(0.8)
                         }
                         .foregroundStyle(Color(red: 0.15, green: 0.07, blue: 0.24))

@@ -669,7 +669,7 @@ final class CustomWorkoutBuilderTests: XCTestCase {
         XCTAssertTrue(compact.contains("case.denied:break"))
         XCTAssertTrue(compact.contains("catchisCancellationError{return}"))
         XCTAssertTrue(compact.contains(
-            "catch{guardsession.accountOperationIsCurrent(operation)else{return}session.alertMessage=error.localizedDescription}"
+            "catch{guardsession.accountOperationIsCurrent(operation)else{return}session.showAlert(for:error)}"
         ))
     }
 

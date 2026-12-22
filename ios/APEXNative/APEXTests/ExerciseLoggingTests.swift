@@ -562,6 +562,27 @@ final class ExerciseLoggingTests: XCTestCase {
         XCTAssertEqual(input.movementID, "farmers_carry")
     }
 
+    /// 22,5 typed in German came back as 22.5 the next time the set was opened.
+    @MainActor
+    func testANumberComesBackWithTheDecimalSignOfTheLanguage() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        state.language = .german
+        let shown = state.decimal(NumericFactDraft.display(22.5))
+        XCTAssertEqual(shown, "22,5")
+        XCTAssertEqual(NumericFactDraft.resolve(shown, integer: false, allowsNegative: false), .value(22.5))
+        XCTAssertEqual(ExerciseLogging.localized("22.5 kg", language: state), "22,5 kg")
+        state.language = .thai
+        XCTAssertEqual(state.decimal(NumericFactDraft.display(22.5)), "22.5")
+    }
+
+    func testAnUnknownTimedMovementIsAHoldInTheCounterAndOnTheSkipButton() {
+        XCTAssertEqual(MovementTiming.setNoun(of: "Couch balance I made up", repUnit: "seconds"), "hold")
+        XCTAssertEqual(MovementTiming.setNoun(of: "Something with reps", repUnit: "reps"), "set")
+        XCTAssertEqual(MovementTiming.setNoun(of: "Plank", repUnit: "reps"), "hold")
+    }
+
     func testNumericFactDraftSeparatesCommittedValuesFromIncompleteTyping() {
         XCTAssertEqual(NumericFactDraft.resolve("12", integer: true, allowsNegative: false), .value(12))
         XCTAssertEqual(NumericFactDraft.resolve("12,5", integer: false, allowsNegative: false), .value(12.5))

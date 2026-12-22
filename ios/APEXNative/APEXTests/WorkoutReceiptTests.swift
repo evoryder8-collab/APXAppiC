@@ -1129,6 +1129,7 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertTrue(summary.hasLoad)
     }
 
+    @MainActor
     func testFlyingLungeCountsBothLegsAndOneOptionalDumbbell() throws {
         let item = try XCTUnwrap(ExerciseCatalog.search("Single-Dumbbell Flying Lunge", category: "all", language: .english).first)
         XCTAssertEqual(item.movementID, "flying_lunge")
@@ -1745,7 +1746,12 @@ final class WorkoutReceiptTests: XCTestCase {
         )
     }
 
-    func testInsightTextReportsDirection() {
+    @MainActor
+    func testInsightTextReportsDirectionInThePersonsLanguage() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        state.language = .english
         let point = StrengthProgress.Point(
             sessionID: UUID(), date: "2026-08-19", topWeight: 70,
             estimated1RM: 84, volume: 700, setWeights: [1: 70]
@@ -1755,30 +1761,54 @@ final class WorkoutReceiptTests: XCTestCase {
             estimated1RM: 78, volume: 650, setWeights: [1: 65]
         )
         let up = StrengthProgress.SessionInsight(
-            key: "id:bench", name: "Bench press", current: point,
+            key: "id:bench", name: "Bench Press", current: point,
             previous: reference, reference: reference, daysCompared: 31,
-            loadDelta: 5, estimated1RMDelta: 6
+            loadDelta: 2.5, estimated1RMDelta: 6
         )
-        XCTAssertTrue(WorkoutReceipt.insightText(up, language: .english).contains("increased"))
-        XCTAssertTrue(WorkoutReceipt.insightText(up, language: .english).contains("5 kg"))
+        XCTAssertEqual(WorkoutReceipt.insightText(up, language: state),
+                       "You increased Bench Press by 2.5 kg across 31 days. Estimated strength rose 6.0 kg.")
 
         let flat = StrengthProgress.SessionInsight(
-            key: "id:bench", name: "Bench press", current: point,
+            key: "id:bench", name: "Bench Press", current: point,
             previous: reference, reference: reference, daysCompared: 31,
             loadDelta: 0, estimated1RMDelta: 0
         )
-        XCTAssertTrue(WorkoutReceipt.insightText(flat, language: .english).contains("held steady"))
+        XCTAssertTrue(WorkoutReceipt.insightText(flat, language: state).contains("held steady"))
+        let down = StrengthProgress.SessionInsight(
+            key: "id:bench", name: "Bench Press", current: point,
+            previous: reference, reference: reference, daysCompared: 1,
+            loadDelta: -5, estimated1RMDelta: -6
+        )
+        XCTAssertTrue(WorkoutReceipt.insightText(down, language: state).contains("5 kg below your reference from 1 day ago"))
 
         /* Nothing to compare against yet: say so rather than claim a change. */
         let baseline = StrengthProgress.SessionInsight(
-            key: "id:bench", name: "Bench press", current: point,
+            key: "id:bench", name: "Bench Press", current: point,
             previous: nil, reference: nil, daysCompared: nil,
             loadDelta: nil, estimated1RMDelta: nil
         )
-        XCTAssertTrue(WorkoutReceipt.insightText(baseline, language: .english).contains("baseline"))
+        XCTAssertTrue(WorkoutReceipt.insightText(baseline, language: state).contains("baseline"))
+
+        state.language = .german
+        XCTAssertEqual(WorkoutReceipt.insightText(up, language: state),
+                       "Du hast Bankdrücken über 31 Tage um 2,5 kg gesteigert. Die geschätzte Kraft stieg um 6,0 kg.")
+        for language in AppLanguage.allCases where language != .english {
+            state.language = language
+            for insight in [up, flat, down, baseline] {
+                let sentence = WorkoutReceipt.insightText(insight, language: state)
+                for english in ["increased", "steady", "below", "baseline", "days", "Bench Press"] {
+                    XCTAssertFalse(sentence.contains(english), "\(language.rawValue): \(sentence)")
+                }
+            }
+        }
     }
 
+    @MainActor
     func testStrengthSignalDeduplicatesIdenticalBaselineCopy() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        state.language = .english
         let point = StrengthProgress.Point(
             sessionID: UUID(), date: "2026-08-25", topWeight: 25,
             estimated1RM: 35, volume: 600, setWeights: [1: 25, 2: 25]
@@ -1791,7 +1821,7 @@ final class WorkoutReceiptTests: XCTestCase {
             )
         }
 
-        let lines = WorkoutReceipt.distinctInsightTexts(insights, language: .english)
+        let lines = WorkoutReceipt.distinctInsightTexts(insights, language: state)
 
         XCTAssertEqual(lines.count, 1)
         XCTAssertTrue(lines[0].contains("baseline"))

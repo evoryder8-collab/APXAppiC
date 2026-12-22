@@ -505,10 +505,11 @@ private struct PortalTile: View {
 private struct ProfilePortalTile: View {
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var language = LanguageState.shared
     @State private var shine = false
 
     private var name: Text {
-        Text((session.profile?.displayName ?? "PROFILE").uppercased()).font(APEXFont.display(20))
+        Text((session.profile?.displayName ?? language.text("Profile")).uppercased()).font(APEXFont.display(20))
     }
 
     var body: some View {

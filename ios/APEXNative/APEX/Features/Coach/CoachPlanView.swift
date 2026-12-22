@@ -95,7 +95,7 @@ struct CoachPlanView: View {
                         }
                         Spacer(minLength: 8)
                         if let date = plan.reviewDate {
-                            Text(date)
+                            Text(language.dateKey(date))
                                 .font(APEXFont.mono(9, weight: .bold))
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 7)
@@ -270,7 +270,7 @@ struct CoachPlanView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 }
@@ -358,7 +358,7 @@ struct CoachInvitationAcceptanceCard: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 
@@ -381,7 +381,7 @@ struct CoachInvitationAcceptanceCard: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 }
@@ -406,7 +406,7 @@ private struct CoachPublishedSessionCard: View {
                         .font(APEXFont.mono(8, weight: .bold))
                         .tracking(1.3)
                         .foregroundStyle(APEXColor.violet)
-                    Text(session.name)
+                    Text(language.text(session.name))
                         .font(APEXFont.body(17, weight: .bold))
                         .foregroundStyle(APEXColor.ink)
                 }
@@ -418,15 +418,15 @@ private struct CoachPublishedSessionCard: View {
                     .background(.white.opacity(0.85), in: Capsule())
             }
             if !session.warmupNote.isEmpty {
-                Text(session.warmupNote).font(APEXFont.body(11, weight: .semibold)).foregroundStyle(APEXColor.secondaryInk)
+                Text(language.text(session.warmupNote)).font(APEXFont.body(11, weight: .semibold)).foregroundStyle(APEXColor.secondaryInk)
             }
             ForEach(session.exercises) { exercise in
                 HStack(alignment: .top, spacing: 8) {
-                    Text(exercise.name)
+                    Text(language.text(exercise.name))
                         .font(APEXFont.body(12, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Text("\(exercise.sets) × \(exercise.targetMin == exercise.targetMax ? "\(exercise.targetMin)" : "\(exercise.targetMin)–\(exercise.targetMax)") \(exercise.unit)")
+                    Text("\(exercise.sets) × \(exercise.targetMin == exercise.targetMax ? "\(exercise.targetMin)" : "\(exercise.targetMin)–\(exercise.targetMax)") \(language.text(MovementTiming.unit(exercise.unit, for: exercise.targetMax)))")
                         .font(APEXFont.mono(9, weight: .bold))
                         .foregroundStyle(APEXColor.violet)
                 }

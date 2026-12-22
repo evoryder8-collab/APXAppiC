@@ -1155,18 +1155,51 @@ enum APEXServiceError: LocalizedError {
 }
 
 /// What the server and the system answer are English sentences for developers. This is the sentence a person reads,
-/// as a key of the language tables.
+/// as a key of the language tables, or nil for cancelled work: the account changed or the screen closed.
 enum AuthFailureCopy {
-    static func key(for error: any Error) -> String {
+    static func key(for error: any Error) -> String? {
         switch error {
+        case is CancellationError: return nil
+        case let error as URLError:
+            return error.code == .cancelled ? nil : "Could not reach FITR MAX. Try again when you are online."
+        case APEXServiceError.configurationMissing, APEXServiceError.invalidOfflineOperation: break
         case is APEXServiceError, is StructuredMealDeletionError, is HealthWaterWriteError,
-             is WatchHydrationPreferences.ValidationError:
+             is WatchHydrationPreferences.ValidationError, is CustomWorkoutLifecycle.Error, is OrbitRouteError,
+             is OrbitPosterError, is OrbitGPXError, is VisualProgressError:
             // The app's own errors are written for the person already.
             return error.localizedDescription
+        case let error as AuthError: return signInKey(for: error)
+        case let error as PostgrestError:
+            if let refusal = refusal(error.message) { return refusal }
+        case let error as FailedOfflineOperation:
+            return refusal(error.reason)
+                ?? "FITR MAX could not sync that change. Please try again after refreshing your account."
         default: break
         }
-        if error is URLError { return "Could not reach FITR MAX. Try again when you are online." }
-        guard let error = error as? AuthError else { return "That did not work. Please try again in a moment." }
+        return "That did not work. Please try again in a moment."
+    }
+
+    /// Refusals of the database that tell a person what to do. All others are for developers.
+    private static func refusal(_ message: String) -> String? {
+        switch message {
+        case SyncFailurePolicy.presetConflictHelp, "This meal changed. Reopen it before saving.",
+             "This meal changed. Reopen it before removing it.",
+             "Reopen this meal to load every ingredient before saving.": message
+        case SyncFailurePolicy.presetConflict: SyncFailurePolicy.presetConflictHelp
+        case "authentication required", "Authentication required", "Authentication is required": "Sign in again to continue."
+        case "sign in with the invited email address": "Sign in with the email address your coach invited."
+        case "invitation is invalid", "invitation is unavailable", "invitation has expired":
+            "This invitation is no longer valid. Ask your coach for a new one."
+        case "client already has a live coach relationship":
+            "You already have a coach. End that connection before you accept a new invitation."
+        case "coach has no sponsored seat available", "no sponsored seat available": "No sponsored seat is free right now."
+        case "valid invitee email required": "This email address cannot be used. Check it or try another one."
+        case "plan changed on another device": "This plan changed on another device. Reopen it before saving."
+        default: nil
+        }
+    }
+
+    private static func signInKey(for error: AuthError) -> String {
         if case .pkceGrantCodeExchange = error { return "This link is no longer valid. Request a new one." }
         if case .implicitGrantRedirect = error { return "This link is no longer valid. Request a new one." }
         return switch error.errorCode {

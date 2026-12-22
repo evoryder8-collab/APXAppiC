@@ -1785,6 +1785,9 @@ final class WatchHydrationPreferencesTests: XCTestCase {
     func testSelectedUnitsDeriveDisplayWithoutChangingStoredLiters() {
         var preferences = WatchHydrationPreferences.default
         XCTAssertEqual(preferences.formattedAmount(liters: 1), "1.00 L".inThisRegion)
+        for (region, amount) in [("de_DE", "1,00 l"), ("de_CH", "1.00 l"), ("it_IT", "1,00 L")] {
+            XCTAssertEqual(preferences.formattedAmount(liters: 1, locale: Locale(identifier: region)), amount)
+        }
 
         preferences.unit = .gallons
         XCTAssertEqual(preferences.formattedAmount(liters: 1), "0.26 gal".inThisRegion)

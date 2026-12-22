@@ -177,7 +177,7 @@ struct WorkoutReceiptSheet: View {
         .background(APEXBackground())
         .confirmationDialog(
             pendingSetRemoval.map {
-                "\(language.text("Remove set")) · \($0.exerciseName) · \(language.format("SET %d", $0.setNumber))"
+                "\(language.text("Remove set")) · \(language.text($0.exerciseName)) · \(language.format("SET %d", $0.setNumber))"
             } ?? "",
             isPresented: Binding(get: { pendingSetRemoval != nil }, set: { if !$0 { pendingSetRemoval = nil } }),
             titleVisibility: .visible,
@@ -192,7 +192,7 @@ struct WorkoutReceiptSheet: View {
                         return
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
+                        session.showAlert(for: error)
                     }
                 }
             }
@@ -319,7 +319,7 @@ struct WorkoutReceiptSheet: View {
                     .foregroundStyle(.white.opacity(0.66))
             }
             ForEach(
-                WorkoutReceipt.distinctInsightTexts(insights, language: language.language),
+                WorkoutReceipt.distinctInsightTexts(insights, language: language),
                 id: \.self
             ) { text in
                 Text(text)
@@ -337,7 +337,7 @@ struct WorkoutReceiptSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(WorkoutReceipt.grouped(logs), id: \.name) { group in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(group.name)
+                    Text(language.text(group.name))
                         .font(APEXFont.body(13, weight: .bold))
                         .foregroundStyle(APEXColor.ink)
                     ForEach(group.logs) { log in
@@ -387,7 +387,7 @@ struct WorkoutReceiptSheet: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = error.localizedDescription
+                                        session.showAlert(for: error)
                                     }
                                 }
                             } label: {
@@ -398,7 +398,7 @@ struct WorkoutReceiptSheet: View {
                                     .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(language.text("Add set")): \(group.name)")
+                            .accessibilityLabel("\(language.text("Add set")): \(language.text(group.name))")
                             .accessibilityIdentifier("workout-add-set")
                             if let last = WorkoutReceipt.removableSet(ofTheExerciseOf: template, in: logs) {
                                 Button { pendingSetRemoval = last } label: {
@@ -409,7 +409,7 @@ struct WorkoutReceiptSheet: View {
                                         .background(APEXColor.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("\(language.text("Remove set")): \(group.name), \(language.format("SET %d", last.setNumber))")
+                                .accessibilityLabel("\(language.text("Remove set")): \(language.text(group.name)), \(language.format("SET %d", last.setNumber))")
                                 .accessibilityIdentifier("workout-remove-set")
                             }
                         }
@@ -448,7 +448,7 @@ struct WorkoutReceiptSheet: View {
                         return
                     } catch {
                         guard session.accountOperationIsCurrent(operation) else { return }
-                        session.alertMessage = error.localizedDescription
+                        session.showAlert(for: error)
                     }
                 }
             }
@@ -470,7 +470,7 @@ struct WorkoutReceiptSheet: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 
@@ -582,7 +582,7 @@ struct WorkoutReceiptSheet: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -1054,7 +1054,7 @@ struct CompletedWorkoutHistoryCards: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 }
@@ -1086,7 +1086,7 @@ struct CompletedWorkoutHistoryCards: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 }

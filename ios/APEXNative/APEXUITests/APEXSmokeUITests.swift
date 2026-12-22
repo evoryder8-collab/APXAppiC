@@ -770,6 +770,14 @@ final class APEXSmokeUITests: XCTestCase {
         let picker = app.buttons["avatar.load-picker"]
         XCTAssertTrue(scrollUntilVisible(picker, in: app, attempts: 24))
         XCTAssertTrue([picker.label, picker.value as? String ?? ""].joined().localizedCaseInsensitiveContains("Squat · Goblet"))
+        // VoiceOver reads the points of the chart below: "8 Nov 2026", not "2026-11-08".
+        XCTAssertTrue(scrollUntilVisible(app.staticTexts["Best working load"].firstMatch, in: app))
+        func points(_ pattern: String) -> Int {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", pattern)).count
+        }
+        XCTAssertEqual(points("[0-9]{4}-[0-9]{2}-[0-9]{2}"), 0)
+        XCTAssertGreaterThan(points("[0-9]{1,2} [A-Z][a-z]{2} [0-9]{4}"), 0)
+        XCTAssertTrue(scrollUpUntilVisible(picker, in: app))
         picker.tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", "Squat · Goblet")).firstMatch.waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Chest-supported")).firstMatch.exists)
@@ -1103,7 +1111,7 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertTrue(app.frame.contains(notice.frame), "\(size) \(notice.frame)")
             XCTAssertTrue(app.frame.contains(settings.frame), "\(size) \(settings.frame)")
             XCTAssertFalse(settings.frame.intersects(app.buttons["portal-logout"].frame), "\(size) \(settings.frame)")
-            XCTAssertFalse(app.buttons["Play"].exists, size)
+            XCTAssertFalse(app.buttons["Start run"].exists, size)
             capture("orbit-location-refused-\(size)")
             app.terminate()
         }
@@ -1130,7 +1138,7 @@ final class APEXSmokeUITests: XCTestCase {
         choose("Location")
         choose("While Using")
         app.activate()
-        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 8), "with a precise location the run can start")
+        XCTAssertTrue(app.buttons["Start run"].waitForExistence(timeout: 8), "with a precise location the run can start")
         settings.activate()
         let precise = settings.switches["Precise Location"].firstMatch
         XCTAssertTrue(precise.waitForExistence(timeout: 6), settings.debugDescription)
@@ -1138,7 +1146,7 @@ final class APEXSmokeUITests: XCTestCase {
         precise.switches.firstMatch.exists ? precise.switches.firstMatch.tap() : precise.tap()
         app.activate()
         XCTAssertTrue(app.staticTexts["Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace."].waitForExistence(timeout: 8))
-        XCTAssertFalse(app.buttons["Play"].exists)
+        XCTAssertFalse(app.buttons["Start run"].exists)
         capture("orbit-location-approximate")
         XCUIApplication().resetAuthorizationStatus(for: .location)
     }
@@ -1573,6 +1581,10 @@ final class APEXSmokeUITests: XCTestCase {
         guard let emptyCell else { return }
         XCTAssertTrue(emptyCell.label.contains("No prescription"), emptyCell.label)
         capture("training-calendar-states")
+        for name in ["calendar-previous-month", "calendar-next-month"] {
+            let arrow = app.buttons[name]
+            XCTAssertGreaterThanOrEqual(min(arrow.frame.width, arrow.frame.height), 44, name)
+        }
         emptyCell.tap()
 
         XCTAssertTrue(app.staticTexts["No workout prescribed"].firstMatch.waitForExistence(timeout: 3))
@@ -4036,5 +4048,47 @@ final class APEXSmokeUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// The app in German on a phone set to English and the Islamic calendar: the supplement row said "13 Rajab",
+    /// and the month grid held the days of that calendar under a German month name.
+    func testNutritionDatesFollowTheAppOnAPhoneWithAnotherCalendar() throws {
+        let app = configuredApp()
+        app.launchArguments += ["-AppleLocale", "en_US@calendar=islamic-umalqura", "-apex.ui-test-language", "de"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["portal.nutrition"].waitForExistence(timeout: 5))
+        app.buttons["portal.nutrition"].tap()
+        let day = Date().formatted(Date.FormatStyle(locale: Locale(identifier: "de_DE"), calendar: Calendar(identifier: .gregorian)).day().month(.abbreviated))
+        let summary = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " · " + day)).firstMatch
+        XCTAssertTrue(scrollUntilVisible(summary, in: app))
+
+        let openCalendar = app.buttons["Kalender öffnen"]
+        for _ in 0..<12 where !isReachable(openCalendar) { app.swipeDown() }
+        openCalendar.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["nutrition-calendar-today"].firstMatch.waitForExistence(timeout: 4))
+        let month = String(calendarKey(offset: 0).prefix(7))
+        let keys = Set(app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "nutrition-calendar-day-")
+        ).allElementsBoundByIndex.map(\.identifier))
+        XCTAssertFalse(keys.isEmpty)
+        XCTAssertEqual(keys.filter { !$0.hasPrefix("nutrition-calendar-day-" + month) }, [])
+    }
+
+    /// VoiceOver read the symbols: "Play", "Pause", "Flag", "Stop".
+    func testTheRunningScreenNamesItsButtons() {
+        XCUIApplication().resetAuthorizationStatus(for: .location)
+        let app = openFreeRun(size: "L") { $0.buttons["Allow While Using App"].tap() }
+        XCTAssertTrue(app.buttons["Start run"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Show my location"].exists)
+        app.buttons["Start run"].tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Mark lap"].exists)
+        XCTAssertTrue(app.buttons["Finish"].exists)
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 4))
+        app.buttons["Close"].tap()
+        app.buttons["Discard run"].firstMatch.tap()
+        XCUIApplication().resetAuthorizationStatus(for: .location)
     }
 }

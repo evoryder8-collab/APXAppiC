@@ -275,18 +275,10 @@ struct RoutePlannerView: View {
                 .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.cyan))
                 .disabled(isGenerating || location.currentLocation == nil)
 
-                HStack(spacing: 10) {
-                    NavigationLink {
-                        ManualRouteEditorView()
-                    } label: {
-                        Label(language.text("Draw"), systemImage: "pencil.and.outline")
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button { importingGPX = true } label: {
-                        Label(language.text("Import GPX"), systemImage: "square.and.arrow.down")
-                    }
-                    .buttonStyle(.bordered)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { ownRouteButtons }
+                    VStack(alignment: .leading, spacing: 10) { ownRouteButtons }
+                    VStack(alignment: .leading, spacing: 10) { ownRouteButtons }.labelStyle(.titleOnly)
                 }
 
                 if location.currentLocation == nil {
@@ -302,6 +294,21 @@ struct RoutePlannerView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var ownRouteButtons: some View {
+        NavigationLink {
+            ManualRouteEditorView()
+        } label: {
+            Label(language.text("Draw"), systemImage: "pencil.and.outline")
+        }
+        .buttonStyle(.bordered)
+
+        Button { importingGPX = true } label: {
+            Label(language.text("Import GPX"), systemImage: "square.and.arrow.down")
+        }
+        .buttonStyle(.bordered)
     }
 
     @MainActor
@@ -336,7 +343,7 @@ struct RoutePlannerView: View {
             guard session.accountOperationIsCurrent(operation) else { return }
             candidates = []
             selected = nil
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
         }
     }
 
@@ -359,7 +366,7 @@ struct RoutePlannerView: View {
             return nil
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return nil }
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
             return nil
         }
     }
@@ -407,7 +414,7 @@ struct RoutePlannerView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            message = language.text(error.localizedDescription)
+            message = AuthFailureCopy.key(for: error)
         }
     }
 }

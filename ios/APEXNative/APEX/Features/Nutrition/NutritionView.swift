@@ -48,9 +48,8 @@ struct NutritionView: View {
         let done = session.data.supplementLogs.filter {
             $0.userID == session.profile?.userID && $0.date == dayKey && activeIDs.contains($0.supplementID)
         }.count
-        let formatter = DateFormatter()
-        formatter.dateFormat = "d MMM"
-        return "\(min(done, total))/\(total) · \(formatter.string(from: selectedDate))"
+        let day = selectedDate.formatted(.dateTime.day().month(.abbreviated).gregorian(language.language.locale))
+        return "\(min(done, total))/\(total) · \(day)"
     }
 
     var body: some View {
@@ -221,7 +220,7 @@ struct NutritionView: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -344,7 +343,7 @@ private struct TodaysActivitiesPanel: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 } label: {
@@ -381,7 +380,7 @@ private struct TodaysActivitiesPanel: View {
                                         return
                                     } catch {
                                         guard session.accountOperationIsCurrent(operation) else { return }
-                                        session.alertMessage = error.localizedDescription
+                                        session.showAlert(for: error)
                                     }
                                 }
                             } label: {
@@ -417,7 +416,7 @@ private struct TodaysActivitiesPanel: View {
                                     return
                                 } catch {
                                     guard session.accountOperationIsCurrent(operation) else { return }
-                                    session.alertMessage = error.localizedDescription
+                                    session.showAlert(for: error)
                                 }
                             }
                         } label: {
@@ -438,7 +437,7 @@ private struct TodaysActivitiesPanel: View {
                                     return
                                 } catch {
                                     guard session.accountOperationIsCurrent(operation) else { return }
-                                    session.alertMessage = error.localizedDescription
+                                    session.showAlert(for: error)
                                 }
                             }
                         } label: {
@@ -579,7 +578,7 @@ private struct DailyTargetsCard: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 }
@@ -607,7 +606,7 @@ private struct DailyTargetsCard: View {
                                 return
                             } catch {
                                 guard session.accountOperationIsCurrent(operation) else { return }
-                                session.alertMessage = error.localizedDescription
+                                session.showAlert(for: error)
                             }
                         }
                     }
@@ -687,7 +686,7 @@ private struct MealTimeline: View {
                             return
                         } catch {
                             guard session.accountOperationIsCurrent(operation) else { return }
-                            session.alertMessage = error.localizedDescription
+                            session.showAlert(for: error)
                         }
                     }
                 } label: {
@@ -915,8 +914,8 @@ private struct NutrientPatternsCard: View {
 
     private func formatted(_ value: Double) -> String {
         if value >= 100 { return String(format: "%.0f", value) }
-        if value >= 10 { return String(format: "%.1f", value) }
-        return String(format: "%.2f", value)
+        if value >= 10 { return language.decimal(String(format: "%.1f", value)) }
+        return language.decimal(String(format: "%.2f", value))
     }
 }
 
@@ -971,7 +970,7 @@ private struct FoodLoggingCard: View {
                                     .frame(width: 34, height: 34)
                                     .background(APEXColor.amber.opacity(0.12), in: Circle())
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(meal.displayName)
+                                    Text(language.text(meal.displayName))
                                         .font(APEXFont.body(14, weight: .bold))
                                     Text(language.format(
                                         "%d kcal · P %d · C %d · F %d",
@@ -996,7 +995,7 @@ private struct FoodLoggingCard: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 } label: {
@@ -1087,7 +1086,7 @@ private struct DailyLogCard: View {
                                             return
                                         } catch {
                                             guard session.accountOperationIsCurrent(operation) else { return }
-                                            session.alertMessage = error.localizedDescription
+                                            session.showAlert(for: error)
                                         }
                                     }
                                 }
@@ -1108,7 +1107,7 @@ private struct DailyLogCard: View {
                     Text(language.text("Editable here or from the workout calendar."))
                         .font(APEXFont.body(11, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
-                    logStepper(title: "Water", value: current?.waterL ?? 0, unit: "L", step: 0.25)
+                    logStepper(title: "Water", value: current?.waterL ?? 0, unit: language.language.locale.litre, step: 0.25)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
@@ -1197,7 +1196,7 @@ private struct DailyLogCard: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }
@@ -1218,7 +1217,7 @@ private struct DailyLogCard: View {
                 return
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
-                session.alertMessage = error.localizedDescription
+                session.showAlert(for: error)
             }
         }
     }

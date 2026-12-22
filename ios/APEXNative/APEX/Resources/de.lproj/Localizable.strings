@@ -89,7 +89,6 @@
 "Wearable activity" = "Aktivität vom Gerät";
 "No wearable data for this day" = "Keine Gerätedaten für diesen Tag";
 "Refresh Apple Health" = "Apple Health aktualisieren";
-"Today’s checklist" = "Heutige Checkliste";
 "Good morning" = "Guten Morgen";
 "Good afternoon" = "Guten Tag";
 "Good evening" = "Guten Abend";
@@ -250,7 +249,6 @@
 "Actual intake" = "Tatsächliche Zufuhr";
 "Actual reps" = "Tatsächliche Wiederholungen";
 "Adapted" = "Angepasst";
-"Add another" = "Weiteres hinzufügen";
 "Add set" = "Satz hinzufügen";
 "Add to day" = "Zum Tag hinzufügen";
 "Add to today" = "Zu heute hinzufügen";
@@ -369,8 +367,8 @@
 /* No words to translate: numbers, units and separators. Verified by
    Romanian and Thai resolving these to the identical string. */
 "%.1f km" = "%.1f km";
-"%.1f L" = "%.1f L";
-"%.2f / %.2f L" = "%.2f / %.2f L";
+"%.1f L" = "%.1f l";
+"%.2f / %.2f L" = "%.2f / %.2f l";
 "%.2f km" = "%.2f km";
 "%.2f km · %@" = "%.2f km · %@";
 "%@ · %@" = "%@ · %@";
@@ -475,7 +473,6 @@
 "Completed" = "Abgeschlossen";
 "Configure" = "Einrichten";
 "Configure amount" = "Menge festlegen";
-"Connect Apple Health" = "Apple Health verbinden";
 "Consistency" = "Beständigkeit";
 "Body signals" = "Körpersignale";
 "Best working load" = "Bestes Arbeitsgewicht";
@@ -537,7 +534,7 @@
 "Edit shoes" = "Schuhe bearbeiten";
 "Edit the score" = "Wert bearbeiten";
 "Done editing" = "Bearbeitung beenden";
-"Elevation" = "Höhenmeter";
+"Elevation" = "Höhe";
 "End" = "Ende";
 "Equipment" = "Ausrüstung";
 "Exercise" = "Übung";
@@ -786,7 +783,6 @@
 "Completed one" = "Einen abgeschlossen";
 "Completed several" = "Mehrere abgeschlossen";
 "Completed training" = "Abgeschlossenes Training";
-"Constellation" = "Konstellation";
 "Marathon-pace durability" = "Belastbarkeit im Marathontempo";
 "Marathon-specific campaigns" = "Marathonspezifische Kampagnen";
 "Marathon Personal Best" = "Marathon-Bestzeit";
@@ -1114,7 +1110,7 @@
 "Science ledger" = "Wissenschaftsregister";
 "Running shoes" = "Laufschuhe";
 "Camera & comparison" = "Kamera und Vergleich";
-"Cadence ticks" = "Schrittfrequenz-Ticks";
+"Cadence ticks" = "Metronom";
 "Calm, rehearsed, decisive." = "Ruhig, eingeübt, entschlossen.";
 "Same room and similar light" = "Gleicher Raum, ähnliches Licht";
 "Runs long enough to require rehearsal" = "Läufe, die lang genug für eine Probe sind";
@@ -1443,7 +1439,6 @@
 
 /* Chrome: format strings, where placeholders may need to move */
 "%d steps" = "%d Schritte";
-"%d sessions" = "%d Einheiten";
 "%d sessions a week" = "%d Einheiten pro Woche";
 "%d foods" = "%d Lebensmittel";
 "%d supplements" = "%d Supplements";
@@ -1455,8 +1450,6 @@
 "%d BPM" = "%d BPM";
 "%d m gain" = "%d m Anstieg";
 "%d m from both ends" = "%d m an beiden Enden";
-"%d min · %d exercises" = "%d Min · %d Übungen";
-"%d exercises · %d min" = "%d Übungen · %d Min";
 "%d minutes · %@" = "%d Minuten · %@";
 "%d minutes · campaign session" = "%d Minuten · Kampagneneinheit";
 "%d-minute minimum" = "Mindestens %d Minuten";
@@ -1764,7 +1757,6 @@
 "  day: oats   g instead of   g." = "  Tag: Haferflocken   g statt   g.";
 "  day: protein stays pinned; nut mix adjusts to   g." = "  Tag: Protein bleibt fix; Nussmischung wird auf   g angepasst.";
 "  day: sweet potato   g instead of   g." = "  Tag: Süßkartoffel   g statt   g.";
-"  held steady across   days. The next increase is earned through clean reps and controlled RIR." = "  über   Tage stabil gehalten. Die nächste Steigerung verdienst du dir mit sauberen Wiederholungen und kontrolliertem RIR.";
 "  kg × " = "  kg × ";
 "  long-run notes mention fueling practice." = "  Notizen zu langen Läufen erwähnen geübte Verpflegung.";
 "  mL ·  " = "  ml ·  ";
@@ -1779,7 +1771,6 @@
 "  sec work" = "  s Belastung";
 
 /* Translation coverage closure 36-70 · 2026-08-27 */
-"  was   kg below the  -day reference. Deload context, reps and RIR matter before the next increase." = "  lag   kg unter dem  -Tage-Referenzwert. Vor der nächsten Steigerung zählen Deload-Kontext, Wiederholungen und RIR.";
 "  ·   km ·  ° ·   min" = "  ·   km ·  ° ·   min";
 "  ·   mL" = "  ·   ml";
 "  ·  , round  " = "  ·  , Runde  ";
@@ -1923,7 +1914,6 @@
 
 /* Translation coverage closure 176-210 · 2026-08-27 */
 "FITR MAX will protect the strongest signal while directing the smallest useful dose toward the limiter." = "FITR MAX schützt dein stärkstes Signal und richtet die kleinste sinnvolle Dosis auf den limitierenden Faktor.";
-"About  " = "Über  ";
 "Accelerated cut" = "Schnelle Diät";
 "Access-Control-Allow-Origin" = "Access-Control-Allow-Origin";
 "Account identifiers plus the body, nutrition, hydration, activity and training facts you choose to enter. Apple Health is accessed only after its separate system permission." = "Konto-Kennungen sowie die Körper-, Ernährungs-, Trink-, Aktivitäts- und Trainingsangaben, die du eingibst. Auf Apple Health wird erst nach der separaten Systemberechtigung zugegriffen.";
@@ -2532,7 +2522,6 @@
 "Sedentary" = "Überwiegend sitzend";
 "Select every relevant constraint. FITR MAX calendar events are also considered automatically." = "Wähle jede relevante Einschränkung. Termine im FITR MAX-Kalender werden ebenfalls automatisch berücksichtigt.";
 "Serving type %@" = "Portionsart %@";
-"Session style" = "Trainingsstil";
 "Set a stable foot position, brace before descending and keep the knees tracking with the toes. Use the deepest pain-free range you can control." = "Finde einen stabilen Stand und spann den Rumpf an, bevor du dich absenkst. Führ die Knie in Richtung Zehen und geh so tief, wie du es schmerzfrei kontrollieren kannst.";
 "Set the rear foot comfortably, keep the front foot fully planted and lower under control. Drive through the whole front foot without letting the knee collapse inward." = "Stell den hinteren Fuß bequem auf, lass den vorderen Fuß vollständig am Boden und senk dich kontrolliert ab. Drück dich über den ganzen vorderen Fuß hoch, ohne dass das Knie nach innen fällt.";
 "Sets completed in this unfinished session have not been saved." = "Sätze aus dieser nicht beendeten Einheit wurden nicht gespeichert.";
@@ -2603,7 +2592,6 @@
 "%d of %d taken" = "%d von %d eingenommen";
 "Add %d millilitres of %@" = "%d Milliliter %@ hinzufügen";
 "Terms of Use" = "Nutzungsbedingungen";
-"The Orbit food adjustment was not applied.  " = "Die Orbit-Ernährungsanpassung wurde nicht übernommen.  ";
 "The Pyramid" = "Die Pyramide";
 "The barcode is valid, but nutrition lookup is unavailable right now. Try again when connected." = "Der Barcode ist gültig, aber die Nährwertsuche ist gerade nicht verfügbar. Versuch es erneut, wenn du online bist.";
 "The broad two-hour window has passed. Recovery still depends most on the full day." = "Das grobe Zwei-Stunden-Fenster ist vorbei. Für die Erholung zählt ohnehin vor allem der ganze Tag.";
@@ -2689,7 +2677,7 @@
 "Use your personal hydration target. More water is not always better." = "Nutze dein persönliches Trinkziel. Mehr Wasser ist nicht immer besser.";
 "User kept the original prescription." = "Ursprüngliche Vorgabe beibehalten.";
 "V . " = "V . ";
-"VO2max measured at  . Endurance anchored toward  " = "VO2max gemessen am  . Ausdauer verankert Richtung  ";
+"VO2max measured at  . Endurance anchored toward  " = "VO2max gemessen:  . Ausdauer ausgerichtet auf  ";
 "Values retain their original Health source. Missing days do not count as decline." = "Werte behalten ihre ursprüngliche Health-Quelle. Fehlende Tage zählen nicht als Rückgang.";
 "Vegetables" = "Gemüse";
 "Very active" = "Sehr aktiv";
@@ -2748,7 +2736,6 @@
 "You can correct entries, revoke Apple Health access, export records and request account deletion. Withdrawing consent stops future optional processing but cannot undo processing already required to deliver your request." = "Du kannst Einträge korrigieren, den Zugriff auf Apple Health widerrufen, Daten exportieren und die Löschung deines Kontos beantragen. Ein Widerruf der Einwilligung stoppt künftige optionale Verarbeitung, macht aber Verarbeitung, die für deine Anfrage bereits nötig war, nicht rückgängig.";
 "You can leave setup without sharing these details. A personalised plan, calories and macros require the measurements and goal you choose to provide." = "Du kannst die Einrichtung verlassen, ohne diese Angaben zu teilen. Für einen persönlichen Plan, Kalorien und Makros brauchen wir die Messwerte und das Ziel, die du angibst.";
 "You can say no to either and everything still works. You can change both later in Settings." = "Du kannst beides ablehnen und alles funktioniert trotzdem. Du kannst beides später in den Einstellungen ändern.";
-"You increased   by   kg across   days. Estimated strength rose   kg." = "Du hast   um   kg über   Tage gesteigert. Die geschätzte Kraft stieg um   kg.";
 "You selected %d days. Your recovery answers currently set the starting plan to %d." = "Du hast %d Tage gewählt. Deine Antworten zur Erholung setzen den Startplan derzeit auf %d.";
 "Your account" = "Dein Konto";
 "Your account setup is not complete yet. Please try again." = "Deine Kontoeinrichtung ist noch nicht abgeschlossen. Bitte versuch es erneut.";
@@ -3079,7 +3066,6 @@
 "Cadence" = "Schrittfrequenz";
 "Cadence unavailable" = "Schrittfrequenz nicht verfügbar";
 "Caffeine" = "Koffein";
-"Calcium" = "Calcium";
 "Calendar context" = "Kalenderkontext";
 "Calendar day actions" = "Aktionen am Kalendertag";
 "Calendar, strength and nutrition signals" = "Kalender-, Kraft- und Ernährungssignale";
@@ -3195,7 +3181,6 @@
 "Conversational effort only; this session protects Monday instead of competing with it" = "Nur Gesprächstempo; diese Einheit schützt den Montag, statt mit ihm zu konkurrieren";
 "Cooked" = "Gegart";
 "Cooldown" = "Cool-down";
-"Copper" = "Kupfer";
 "Copy day" = "Tag kopieren";
 "Cordyceps" = "Cordyceps";
 "Corrective work, never to failure" = "Korrekturübungen, nie bis zum Muskelversagen";
@@ -3430,7 +3415,6 @@
 "Focus T25 · Speed 1.0" = "Focus T25 · Speed 1.0";
 "Focus T25 · Speed 2.0" = "Focus T25 · Speed 2.0";
 "Focus T25 · Speed 3.0" = "Focus T25 · Speed 3.0";
-"Focus T25 · Stretch" = "Focus T25 · Stretch";
 "Focus T25 · The Pyramid" = "Focus T25 · The Pyramid";
 "Focus T25 · Tuesday core" = "Focus T25 · Core am Dienstag";
 "Focus T25 · Wednesday lower and speed" = "Focus T25 · Unterkörper und Speed am Mittwoch";
@@ -3577,7 +3561,7 @@
 "Hyaluronic Acid" = "Hyaluronsäure";
 "Hybrid" = "Hybrid";
 "Hybrid Athlete campaigns preserve useful strength while separating demanding lower-body work and quality running when possible." = "Hybrid-Athlete-Kampagnen erhalten nützliche Kraft und trennen, wenn möglich, anspruchsvolles Beintraining von Qualitätsläufen.";
-"Hydration at 2.5-3 L and calories within 10% of goal with protein hit are what feed this stat." = "2,5–3 L Flüssigkeit und Kalorien maximal 10% vom Ziel entfernt, bei erreichtem Protein – das speist diesen Wert.";
+"Hydration at 2.5-3 L and calories within 10% of goal with protein hit are what feed this stat." = "2,5–3 l Flüssigkeit und Kalorien maximal 10% vom Ziel entfernt, bei erreichtem Protein – das speist diesen Wert.";
 "INDUCTION OUTCOME" = "ERGEBNIS DER EINFÜHRUNG";
 "Important events and travel go here. The five days before an event ramp amber to crimson so FITR MAX can protect your taper and recovery." = "Hier kommen wichtige Events und Reisen hin. Die fünf Tage vor einem Event färben sich von Bernstein zu Purpurrot, damit FITR MAX dein Tapering und deine Erholung schützen kann.";
 "Impressive in rodents and largely disappointing in humans: body-composition effects in trials are small enough to be within measurement error." = "Beeindruckend bei Nagetieren, beim Menschen größtenteils enttäuschend: Die Effekte auf die Körperzusammensetzung liegen in Studien im Bereich der Messungenauigkeit.";
@@ -3603,7 +3587,6 @@
 "Intervention methods and athlete populations vary. Orbit coordinates load rather than promising a specific performance gain." = "Methoden und Athletengruppen der Studien unterscheiden sich. Orbit koordiniert die Belastung, statt einen bestimmten Leistungsgewinn zu versprechen.";
 "Inulin (prebiotic fibre)" = "Inulin (präbiotische Ballaststoffe)";
 "Inverted Row" = "Umgekehrtes Rudern";
-"Iodine" = "Jod";
 "Alpha-linolenic acid (ALA)" = "Alpha-Linolensäure (ALA)";
 "Docosahexaenoic acid (DHA)" = "Docosahexaensäure (DHA)";
 "Docosapentaenoic acid (DPA)" = "Docosapentaensäure (DPA)";
@@ -3746,7 +3729,6 @@
 "Saturated fat" = "Gesättigte Fettsäuren";
 "Iodised salt" = "Jodsalz";
 "Iodised sodium" = "Natrium (jodiert)";
-"Iron" = "Eisen";
 "Is the expected climate familiar to you?" = "Bist du das erwartete Klima gewohnt?";
 "Item" = "Eintrag";
 "Its extracts are used adjunctively in oncology in some countries. That is not the same as a benefit for healthy people." = "Seine Extrakte werden in einigen Ländern zusätzlich in der Onkologie verwendet. Das ist nicht dasselbe wie ein Nutzen für gesunde Menschen.";
@@ -3887,7 +3869,6 @@
 "MSM" = "MSM";
 "Maca" = "Maca";
 "Machine Hip Thrust" = "Machine Hip Thrust";
-"Magnesium" = "Magnesium";
 "Magnesium Glycinate" = "Magnesiumglycinat";
 "Magnesium L-Threonate" = "Magnesium L-Threonat";
 "Magnesium bisglycinate" = "Magnesiumbisglycinat";
@@ -3931,7 +3912,6 @@
 "Migros Oh! protein-rich milk" = "Migros Oh! eiweißreiche Milch";
 "Mileage is factual. Orbit does not declare footwear unsafe from a generic threshold." = "Die Kilometerangabe ist sachlich. Orbit erklärt Schuhe nicht anhand eines pauschalen Grenzwerts für unsicher.";
 "Milk Thistle" = "Mariendistel";
-"Minerals" = "Mineralstoffe";
 "Minimal exports show only FITR MAX, Before/After, and each photo’s date and time." = "Minimale Exporte zeigen nur FITR MAX, Vorher/Nachher sowie Datum und Uhrzeit jedes Fotos.";
 "Minutes × reported effort." = "Minuten × angegebene Anstrengung.";
 "Missed / not logged" = "Verpasst / nicht erfasst";
@@ -4172,7 +4152,6 @@
 "Portal" = "Portal";
 "Portions recalculate with your activity and goal selection." = "Portionen werden mit deiner Aktivität und Zielauswahl neu berechnet.";
 "Post Marathon" = "Nach dem Marathon";
-"Potassium" = "Kalium";
 "Power becoming visible" = "Kraft wird sichtbar";
 "Power breakfast" = "Power-Frühstück";
 "Practise familiar fueling before race day" = "Übe vertraute Verpflegung vor dem Wettkampftag";
@@ -4237,7 +4216,6 @@
 "Push A + Focus T25 Core" = "Push A + Focus T25 Core";
 "Push A · Calisthenics" = "Push A · Calisthenics";
 "Push B" = "Push B";
-"Push B · Strength" = "Push B · Kraft";
 "Push-Up" = "Liegestütz";
 "Push-Ups" = "Liegestütze";
 "Push-ups, squats, rows/pull-ups and carries" = "Liegestütze, Kniebeugen, Rudern/Klimmzüge und Tragen";
@@ -4450,7 +4428,6 @@
 "Selected foods" = "Ausgewählte Lebensmittel";
 "Selected meals pasted" = "Ausgewählte Mahlzeiten eingefügt";
 "Selected-food preset saved." = "Vorlage aus ausgewählten Lebensmitteln gespeichert.";
-"Selenium" = "Selen";
 "Serotonin syndrome risk with antidepressants." = "Risiko eines Serotonin-Syndroms mit Antidepressiva.";
 "Serving type" = "Portionsart";
 "Session checkpoints" = "Checkpoints der Einheit";
@@ -4763,18 +4740,13 @@
 "Vertical bars" = "Vertikale Balken";
 "Very little GPS data was recorded. Finish this run anyway?" = "Es wurden nur sehr wenige GPS-Daten aufgezeichnet. Lauf trotzdem beenden?";
 "View workout stats" = "Trainingsstatistik anzeigen";
-"Vitamin A" = "Vitamin A";
 "Vitamin B Complex" = "Vitamin B-Komplex";
 "Vitamin B1" = "Vitamin B1";
-"Vitamin B12" = "Vitamin B12";
-"Vitamin B6" = "Vitamin B6";
-"Vitamin C" = "Vitamin C";
 "Vitamin C, low dose" = "Vitamin C, niedrige Dosis";
 "Vitamin D3" = "Vitamin D3";
 "Vitamin D3 + K2" = "Vitamin D3 + K2";
 "Vitamin D3 + K2 (MK-7)" = "Vitamin D3 + K2 (MK-7)";
 "Vitamin D3 + MK-7" = "Vitamin D3 + MK-7";
-"Vitamin E" = "Vitamin E";
 "Vitamin K2" = "Vitamin K2";
 "Vitamins" = "Vitamine";
 "Voice coach" = "Sprachcoach";
@@ -4876,7 +4848,6 @@
 "Your saved morning weigh-ins across weeks and months." = "Deine gespeicherten Morgengewichte über Wochen und Monate.";
 "Your synced information is safe. You will return to the animated profile selector and must sign in again." = "Deine synchronisierten Daten sind sicher. Du kehrst zur animierten Profilauswahl zurück und musst dich erneut anmelden.";
 "You’re about to log out. Are you sure?" = "Du bist dabei, dich abzumelden. Bist du sicher?";
-"Zinc" = "Zink";
 "Zinc bisglycinate" = "Zinkbisglycinat";
 "Zoom in" = "Vergrößern";
 "Zoom out" = "Auszoomen";
@@ -4908,7 +4879,7 @@
 "drained" = "abgetropft";
 "dry" = "trocken";
 "dry bulgur" = "trockener Bulgur";
-"e.g. 750 ml or 0.75 L" = "z.B. 750 ml oder 0,75 L";
+"e.g. 750 ml or 0.75 L" = "z.B. 750 ml oder 0,75 l";
 "e.g. Full-body power" = "z. B. Ganzkörper-Power";
 "endurance minutes" = "Ausdauerminuten";
 "energy flex" = "Energieflexibilität";
@@ -6368,3 +6339,133 @@
 "Use %@" = "Nutze %@";
 "%.2f L" = "%.2f l";
 "/ %.2f L" = "/ %.2f l";
+"The Orbit food adjustment was not applied. Please try again." = "Die Orbit-Ernährungsanpassung wurde nicht übernommen. Bitte versuche es noch einmal.";
+"Sign in with the email address your coach invited." = "Melde dich mit der E-Mail-Adresse an, die dein Coach eingeladen hat.";
+"This invitation is no longer valid. Ask your coach for a new one." = "Diese Einladung ist nicht mehr gültig. Bitte deinen Coach um eine neue.";
+"You already have a coach. End that connection before you accept a new invitation." = "Du hast bereits einen Coach. Beende diese Verbindung, bevor du eine neue Einladung annimmst.";
+"No sponsored seat is free right now." = "Zurzeit ist kein gesponserter Platz frei.";
+"This plan changed on another device. Reopen it before saving." = "Dieser Plan wurde auf einem anderen Gerät geändert. Öffne ihn vor dem Speichern erneut.";
+"Mat" = "Matte";
+"Plates" = "Hantelscheiben";
+"Floor Space" = "Freie Fläche";
+"Cable Stack" = "Kabelzug";
+"Pull Up Bar" = "Klimmzugstange";
+"Rings" = "Ringe";
+"Bands" = "Widerstandsbänder";
+"Landmine" = "Landmine";
+"Rack" = "Rack";
+"Smith Machine" = "Multipresse";
+"Adjustable Bench" = "Verstellbare Bank";
+"Steel Mace" = "Stahlkeule";
+"Plyo Box" = "Plyobox";
+"Step" = "Stufe";
+"Reformer" = "Reformer";
+"Sandbag" = "Sandsack";
+"Parallettes" = "Parallettes";
+"Outdoor Space" = "Platz im Freien";
+"Chair" = "Stuhl";
+"Chest Press Machine" = "Brustpresse";
+"Pec Deck Machine" = "Butterfly-Maschine";
+"Sled" = "Gewichtsschlitten";
+"Rope" = "Seil";
+"Medicine Ball" = "Medizinball";
+"Leg Press Machine" = "Beinpresse";
+"Row Machine" = "Ruderzugmaschine";
+"Rower" = "Ruderergometer";
+"Anchor Point" = "Befestigungspunkt";
+"Track" = "Laufbahn";
+"Turf" = "Kunstrasen";
+"Lifting Platform" = "Gewichtheberplattform";
+"Trap Bar" = "Trap-Bar";
+"Hack Squat Machine" = "Hackenschmidt-Maschine";
+"Dip Bars" = "Dip-Barren";
+"Shoulder Press Machine" = "Schulterpresse";
+"Leg Curl Machine" = "Beinbeugermaschine";
+"Anchor For Feet" = "Fußfixierung";
+"Calf Raise Machine" = "Wadenmaschine";
+"Foam Roller" = "Faszienrolle";
+"Pendulum Squat Machine" = "Pendel-Squat-Maschine";
+"Skipping Rope" = "Springseil";
+"Hip Thrust Machine" = "Hip-Thrust-Maschine";
+"Back Extension Bench" = "Rückenstreckerbank";
+"Slant Board" = "Schrägbrett";
+"T Bar Row Machine" = "T-Bar-Rudermaschine";
+"Lat Pulldown Machine" = "Latzugmaschine";
+"Sliders" = "Gleitpads";
+"Leg Extension Machine" = "Beinstreckermaschine";
+"Abduction Machine" = "Abduktorenmaschine";
+"Adduction Machine" = "Adduktorenmaschine";
+"Battle Ropes" = "Battle Ropes";
+"Pullover Machine" = "Pullover-Maschine";
+"Assisted Pull Up Machine" = "Klimmzugmaschine mit Unterstützung";
+"Preacher Curl Machine" = "Scottcurl-Maschine";
+"Dip Machine" = "Dip-Maschine";
+"Lateral Raise Machine" = "Seithebemaschine";
+"Belt Squat Machine" = "Belt-Squat-Maschine";
+"Ab Machine" = "Bauchmaschine";
+"Back Extension Machine" = "Rückenstreckermaschine";
+"Tire" = "Reifen";
+"Yoke" = "Yoke";
+"Cones" = "Hütchen";
+"Hurdles" = "Hürden";
+"Ab Wheel" = "Bauchroller";
+"Door Anchor" = "Türanker";
+"Atlas Stone" = "Atlas-Stein";
+"Reverse Hyper Machine" = "Reverse-Hyper-Maschine";
+"Stationary Bike" = "Heimtrainer";
+"Bicycle" = "Fahrrad";
+"Ski Erg" = "SkiErg";
+"Air Bike" = "Air Bike";
+"Stair Climber" = "Treppensteiger";
+"Pool" = "Schwimmbad";
+"Adductors" = "Adduktoren";
+"Front delts" = "Vordere Schulter";
+"Rear delts" = "Hintere Schulter";
+"Side delts" = "Seitliche Schulter";
+"Neck traps" = "Nacken";
+"Any time" = "Jederzeit";
+"With food" = "Zum Essen";
+"With protein" = "Mit Protein";
+"With caffeine" = "Mit Koffein";
+"Intra-workout" = "Während des Trainings";
+"IU" = "IE";
+"mcg" = "µg";
+"billion CFU" = "Mrd. KBE";
+"Off" = "Aus";
+"Subtle" = "Dezent";
+"External" = "Extern";
+"Legacy" = "Älterer Eintrag";
+"Earlier version" = "Frühere Version";
+"Website" = "Website";
+"P %@" = "P %@";
+"C %@" = "K %@";
+"F %@" = "F %@";
+"%.1f kg" = "%.1f kg";
+"%d years" = "%d Jahre";
+"%d-DAY CHANGE" = "VERÄNDERUNG IN %d TAGEN";
+"1-DAY CHANGE" = "VERÄNDERUNG AN 1 TAG";
+"About %@" = "Info zu %@";
+"Apple Sleep Score   supported the planned training day" = "Apple-Schlafwert   hat den geplanten Trainingstag unterstützt";
+"Recovery score   supported the planned training day" = "Erholungswert   hat den geplanten Trainingstag unterstützt";
+"You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg." = "Du hast %1$@ über %3$@ um %2$@ kg gesteigert. Die geschätzte Kraft stieg um %4$.1f kg.";
+"%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase." = "%1$@ lag %2$@ kg unter deinem Vergleichswert (%3$@ zuvor). Vor der nächsten Steigerung zählen Deload, Wiederholungen und RIR.";
+"%@ held steady across %@. The next increase is earned through clean reps and controlled RIR." = "%1$@ blieb über %2$@ stabil. Die nächste Steigerung verdienst du dir mit sauberen Wiederholungen und kontrolliertem RIR.";
+"%@ · 1 item" = "%@ · 1 Position";
+"1 day remaining · %@" = "Noch 1 Tag · %@";
+"Training completed with 1 recorded set." = "Training mit 1 erfassten Satz abgeschlossen.";
+"1 structured meal recorded · %.0f kcal." = "1 strukturierte Mahlzeit erfasst · %.0f kcal.";
+"1 planned session completed in the last 14 days." = "1 geplante Einheit in den letzten 14 Tagen abgeschlossen.";
+"1 day apart" = "1 Tag Abstand";
+"1 completed workout between" = "1 abgeschlossenes Workout dazwischen";
+"1 completion" = "1 Abschluss";
+"Logged on 1 day" = "An 1 Tag erfasst";
+"Taken on %d of %d days · longest streak 1 day" = "An %d von %d Tagen genommen · längste Serie 1 Tag";
+"One more active minute this week would lift Health the most." = "1 weitere aktive Minute diese Woche würde diesen Wert am meisten steigern.";
+"1 campaign session is recorded as completed." = "1 Kampagneneinheit ist als abgeschlossen erfasst.";
+"1 recent long run is available for comparison." = "1 aktueller langer Lauf steht zum Vergleich bereit.";
+"1 recent run was completed at controlled perceived effort." = "1 aktueller Lauf wurde mit kontrolliertem Belastungsempfinden abgeschlossen.";
+"1 long-run note mentions fueling practice." = "1 Notiz zu einem langen Lauf erwähnt das Üben der Verpflegung.";
+"Stars" = "Sterne";
+"Mark lap" = "Runde markieren";
+"Show my location" = "Meinen Standort zeigen";
+"mg" = "mg";

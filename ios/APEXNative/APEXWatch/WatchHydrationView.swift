@@ -813,7 +813,7 @@ struct WatchHydrationSettingsView: View {
                         format: .number.precision(.fractionLength(0...2))
                     )
                     Stepper(value: $draft.targetLiters, in: 1...6, step: 0.1) {
-                        Text("\(draft.targetLiters.formatted(.number.precision(.fractionLength(2)))) L")
+                        Text(verbatim: "\(draft.targetLiters.formatted(.number.precision(.fractionLength(2)))) \(Locale.current.litre)")
                             .font(.headline)
                             .bold()
                     }

@@ -562,7 +562,7 @@ struct VisualProgressView: View {
         } catch {
             guard saveOperationID == requestID,
                   session.accountOperationIsCurrent(operation) else { return }
-            saveError = error.localizedDescription
+            saveError = AuthFailureCopy.key(for: error)
         }
     }
 }
@@ -970,7 +970,7 @@ private struct RemoteProgressImageCard: View {
     }
 }
 
-private enum VisualProgressError: LocalizedError {
+enum VisualProgressError: LocalizedError {
     case encodingFailed
 
     var errorDescription: String? {

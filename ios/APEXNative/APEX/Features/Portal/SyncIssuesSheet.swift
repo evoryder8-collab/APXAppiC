@@ -126,7 +126,7 @@ struct SyncIssuesSheet: View {
             }
             .alert(language.text("Sync issues"), isPresented: Binding(
                 get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
-            )) { Button(language.text("OK"), role: .cancel) {} } message: { Text(errorMessage ?? "") }
+            )) { Button(language.text("OK"), role: .cancel) {} } message: { Text(language.text(errorMessage ?? "")) }
         }
     }
 
@@ -143,10 +143,10 @@ struct SyncIssuesSheet: View {
                 else if retry, session.failedSyncOperations.contains(where: { $0.id == failure.id }) {
                     let retryFailed = "FITR MAX could not sync that change. Please try again after refreshing your account."
                     if session.alertMessage == retryFailed { session.alertMessage = nil }
-                    errorMessage = language.text(retryFailed)
+                    errorMessage = retryFailed
                 }
             } catch {
-                if session.accountOperationIsCurrent(lease) { errorMessage = language.text(AuthFailureCopy.key(for: error)) }
+                if session.accountOperationIsCurrent(lease) { errorMessage = AuthFailureCopy.key(for: error) }
             }
         }
     }

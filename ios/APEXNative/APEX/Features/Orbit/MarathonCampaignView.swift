@@ -160,11 +160,9 @@ struct MarathonCampaignView: View {
                     .foregroundStyle(campaign.outcome == "foundation" ? APEXColor.violet : APEXColor.cyan)
                 Text(campaign.raceName)
                     .font(APEXFont.display(34))
-                Text(language.format(
-                    "%d days remaining · %@",
-                    max(0, daysUntil(campaign.raceDate)),
-                    language.text(OrbitCampaignEngine.campaignFamilyLabel(campaign.family))
-                ))
+                let days = max(0, daysUntil(campaign.raceDate))
+                let family = language.text(OrbitCampaignEngine.campaignFamilyLabel(campaign.family))
+                Text(days == 1 ? language.format("1 day remaining · %@", family) : language.format("%d days remaining · %@", days, family))
                     .font(APEXFont.body(12, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
             }
@@ -401,7 +399,7 @@ struct MarathonCampaignView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 
@@ -422,7 +420,7 @@ struct MarathonCampaignView: View {
             return
         } catch {
             guard session.accountOperationIsCurrent(operation) else { return }
-            session.alertMessage = error.localizedDescription
+            session.showAlert(for: error)
         }
     }
 

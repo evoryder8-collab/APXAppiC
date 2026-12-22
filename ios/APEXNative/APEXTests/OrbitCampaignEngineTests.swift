@@ -81,6 +81,35 @@ final class OrbitCampaignEngineTests: XCTestCase {
         XCTAssertFalse(demandingWeekdays.contains(5))
     }
 
+    @MainActor
+    func testReadinessSpeaksOfOneRunInTheSingularInEveryLanguage() throws {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        let plan = OrbitCampaignEngine.createCampaign(
+            induction: induction(raceDate: "2027-02-01"), programDays: [], events: [], today: date("2026-08-16")
+        )
+        var done = try XCTUnwrap(plan.sessions.first)
+        done.status = "completed"
+        let run = OrbitRunRecord(
+            id: UUID(), userID: UUID(), clientIdempotencyKey: "", localDate: Date().apexDateKey, startedAt: "", endedAt: "",
+            mission: "long_run", routeID: nil, campaignSessionID: nil, shoeID: nil, samples: [], pauses: [], manualLapsM: [],
+            metrics: [:], checkIn: ["perceived_effort": .number(4), "note": .string("fuel every 30 minutes")],
+            nutritionAdjustmentAppliedAt: nil, status: "completed", createdAt: "", updatedAt: ""
+        )
+        let reasons = OrbitCampaignEngine.readiness(runs: [run], sessions: [done], campaign: plan.campaign).map(\.reason)
+        XCTAssertEqual(Array(reasons.prefix(4)), [
+            "1 campaign session is recorded as completed.",
+            "1 recent long run is available for comparison.",
+            "1 recent run was completed at controlled perceived effort.",
+            "1 long-run note mentions fueling practice.",
+        ])
+        for language in AppLanguage.allCases where language != .english {
+            state.language = language
+            for reason in reasons { XCTAssertNotEqual(state.text(reason), reason, language.rawValue) }
+        }
+    }
+
     /// The week starts on Sunday in the US, on Saturday in Egypt and on Monday in Switzerland.
     func testARaceOnAnyWeekdayIsInThePlanOnceAndIsItsLastDemandingDay() throws {
         for offset in 0..<7 {
