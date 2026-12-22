@@ -285,7 +285,7 @@ struct Profile: Codable, Identifiable, Hashable, Sendable {
     var age: Int { FitnessBrainTargets.ageFrom(birthdate: birthdate, asOf: Date().apexDateKey) }
 
     /// What the app calls an account until its owner gives a name.
-    var hasDefaultName: Bool { displayName.hasPrefix("APEX ") }
+    var hasDefaultName: Bool { displayName == "APEX Athlete" }
 
     /// A typed name as it is stored, or nil when it has no letter or more than 40.
     static func acceptedName(_ typed: String) -> String? {

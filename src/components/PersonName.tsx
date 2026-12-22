@@ -1,5 +1,5 @@
-/** What the app calls an account until its owner types a name. */
-export const isDefaultName = (name: string): boolean => name.startsWith('APEX ')
+/** What the app, and the server in a coach's list, call an account until its owner types a name. */
+export const isDefaultName = (name: string): boolean => ['APEX Athlete', 'APEX client', 'APEX coach'].includes(name)
 
 /** The name for a label or a picture, where PersonName cannot stand. */
 export const nameText = (name: string | undefined, t: (value: string) => string): string => (
