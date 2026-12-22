@@ -35,6 +35,7 @@ import { DialogPanel, GlassCard, GradientButton } from '../components/ui'
 import { AvatarIcon, DropletIcon, DumbbellIcon, OrbitIcon } from '../components/Icons'
 import { PortalLanguageMenu } from '../components/PortalLanguageMenu'
 import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, isDaySwipeInteractiveTarget, parseWaterAmountToLitres, rankSimpleMacroContributors, selectNextSimpleAction, simpleActivityProgress, simpleDailyProgress, simpleDaySwipeOffset, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, weightUnitFromSettings, type SimpleMacroKey } from '../lib/simpleMode'
+import { dayLabel } from '../lib/dayLabel'
 import { readableError, translateInterfaceText, useLanguage } from '../lib/i18n'
 import { useOrbitStore } from '../orbit/store/OrbitStore'
 import { missionLabel } from '../orbit/domain/analysis'
@@ -446,8 +447,8 @@ export function SimpleHome() {
     return catalogExercise ? displayExerciseName(catalogExercise, language) : t(name)
   }
   const trainingPanelTitle = dailyTrainingSessions.length > 0 ? t('Training preview') : workoutDone ? t('Completed training') : t('Training')
-  const trainingPanelSubtitle = dailyTrainingSessions.length > 0 ? selectedDate : workoutDone
-    ? `${completedWorkoutSessions.length} ${t(completedWorkoutSessions.length === 1 ? 'completed workout' : 'completed workouts')}`
+  const trainingPanelSubtitle = dailyTrainingSessions.length > 0 ? dayLabel(selectedDate, language) : workoutDone
+    ? t(`${completedWorkoutSessions.length} ${completedWorkoutSessions.length === 1 ? 'completed workout' : 'completed workouts'}`)
     : t('No guided workout is planned for this day.')
 
   const beginCompletedWorkoutTimeEdit = (sessionId: string): void => {

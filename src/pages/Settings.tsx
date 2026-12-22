@@ -17,7 +17,7 @@ import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { canRestoreOriginalTrainingProgramme, isTrainingInductionEligible, restoreTrainingPlanAddons } from '../lib/trainingInduction'
 import { mealBlockLabel, normalizeMealBlockSettings, type CustomMealBlock, type CustomMealBlockId, type MealBlock, type MealBlockKind } from '../lib/mealBlocks'
 import { MEAL_DAYLINE_DENSITY_OPTIONS, MEAL_TIMELINE_SNAP_OPTIONS, detectedTimeZone, normalizeMealDaylineDensity, normalizeMealTimelineSnap, searchTimeZoneOptions, timeZoneFromSettings, validTimeZone, zonedClock } from '../lib/mealTiming'
-import { PersonName } from '../components/PersonName'
+import { isDefaultName, PersonName } from '../components/PersonName'
 import { NutritionTargetStatus } from '../components/nutrition/NutritionTargetStatus'
 import { clientPolicyForAccount } from '../lib/coachAccess'
 
@@ -299,13 +299,15 @@ export function Settings() {
     setSettings({ addons: { ...settings.addons, meal_blocks: { ...mealBlockSettings, blocks: nextBlocks } } })
   }
 
+  // A person who never gave a name reads an invitation, not the name the server filled in.
+  const ownName = isDefaultName(profile.display_name) ? '' : profile.display_name
   const commitName = (field: HTMLInputElement): void => {
     const name = field.value.trim()
-    if (name === profile.display_name) return
+    if (name === ownName) return
     // Letters as a person counts them, so a Thai name gets the same 40 as on the iPhone.
     const letters = [...new Intl.Segmenter().segment(name)].length
     if (letters < 1 || letters > 40) {
-      field.value = profile.display_name
+      field.value = ownName
       toast(t('Use 1 to 40 characters for your name.'), 'error')
       return
     }
@@ -346,7 +348,8 @@ export function Settings() {
             <span className={label}>{t('Name')}</span>
             <input
               key={profile.display_name}
-              defaultValue={profile.display_name}
+              defaultValue={ownName}
+              placeholder={t('FITR MAX athlete')}
               autoComplete="name"
               onBlur={(event) => commitName(event.currentTarget)}
               onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
