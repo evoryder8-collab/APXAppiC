@@ -1126,6 +1126,16 @@ enum GuidedWorkout {
         return !descriptor.fields.contains(.completion) && ExerciseLogging.isValid(input)
     }
 
+    /// Going back to a set by its circle clears its result first. One that still holds a result was reopened
+    /// on the way forward: only a new result, ended with Done, replaces what was recorded.
+    static func recording(
+        _ input: WorkoutSetInput, pressedDone: Bool, in recorded: [WorkoutSetInput]
+    ) -> [WorkoutSetInput] {
+        let isThisSet = { (set: WorkoutSetInput) in set.exerciseID == input.exerciseID && set.setNumber == input.setNumber }
+        let earlier = recorded.last { isThisSet($0) && !$0.skipped && ExerciseLogging.isValid($0) }
+        return recorded.filter { !isThisSet($0) } + [pressedDone && !input.skipped && ExerciseLogging.isValid(input) ? input : earlier ?? input]
+    }
+
     static func setInput(
         for exercise: Exercise,
         setNumber: Int,
@@ -3563,7 +3573,7 @@ struct WorkoutPlayerView: View {
             // Counted as it goes, so a hold ended early keeps the seconds it lasted.
             actualReps = Int(min(hold, repElapsed))
             if repElapsed >= hold {
-                endCurrentSet(skipped: false)
+                endCurrentSet(skipped: false, ranOut: true)
             }
             return
         }
@@ -3584,7 +3594,7 @@ struct WorkoutPlayerView: View {
             }
         }
         if let seconds = PlayerTimeline.countedSetSeconds(current, alternating: alternating), repElapsed >= seconds {
-            endCurrentSet(skipped: false)
+            endCurrentSet(skipped: false, ranOut: true)
         }
     }
 
@@ -3694,7 +3704,7 @@ struct WorkoutPlayerView: View {
         return parts
     }
 
-    private func endCurrentSet(skipped: Bool) {
+    private func endCurrentSet(skipped: Bool, ranOut: Bool = false) {
         guard phase == .active, let current else { return }
         cancelAnnouncement()
         let measuredWork: Int
@@ -3722,8 +3732,7 @@ struct WorkoutPlayerView: View {
             signedLoadKG: currentWeight,
             skipped: recordSkipped
         )
-        setInputs.removeAll { $0.exerciseID == current.id && $0.setNumber == currentSet }
-        setInputs.append(input)
+        setInputs = GuidedWorkout.recording(input, pressedDone: !ranOut, in: setInputs)
 
         let finalSet = nextWorkPosition == nil
         subSecond = 0
@@ -4028,10 +4037,10 @@ struct WorkoutPlayerView: View {
     /// Skipping is this person's own; the room carries on.
     private func skipMyRoomSet() {
         guard let current else { return }
-        setInputs.removeAll { $0.exerciseID == current.id && $0.setNumber == currentSet }
-        setInputs.append(GuidedWorkout.setInput(
+        let skipped = GuidedWorkout.setInput(
             for: current, setNumber: currentSet, measuredWork: 0, signedLoadKG: currentWeight, skipped: true
-        ))
+        )
+        setInputs = GuidedWorkout.recording(skipped, pressedDone: false, in: setInputs)
     }
 
     private func finishEndedRoom(_ room: TrainTogetherRoom) {

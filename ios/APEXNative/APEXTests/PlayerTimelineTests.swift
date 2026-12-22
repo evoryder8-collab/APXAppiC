@@ -339,6 +339,35 @@ final class PlayerTimelineTests: XCTestCase {
         XCTAssertNil(input.reps, "Elapsed seconds cannot establish how many push-ups were completed.")
     }
 
+    /// Redoing set 1 leads on to set 2, which was already done: only Done, or its own circle, may replace that result.
+    func testASetReopenedOnTheWayForwardKeepsItsResultUnlessItIsDoneAgain() {
+        let bench = exercise("Bench Press"), other = exercise("Barbell Row")
+        func set(_ number: Int, _ reps: Int, skipped: Bool = false, of row: Exercise? = nil) -> WorkoutSetInput {
+            GuidedWorkout.setInput(for: row ?? bench, setNumber: number, measuredWork: reps, signedLoadKG: 40, skipped: skipped)
+        }
+        var typed = set(2, 11)
+        typed.rir = 1
+        let recorded = [typed, set(2, 9, of: other), set(1, 13)]
+        func result(_ ended: WorkoutSetInput, pressedDone: Bool, in recorded: [WorkoutSetInput]) -> WorkoutSetInput? {
+            GuidedWorkout.recording(ended, pressedDone: pressedDone, in: recorded).last
+        }
+        XCTAssertEqual(result(set(2, 0, skipped: true), pressedDone: true, in: recorded), typed, "Skip keeps what was typed")
+        XCTAssertEqual(result(set(2, 12), pressedDone: false, in: recorded), typed, "so does a count that ran out by itself")
+        XCTAssertEqual(result(set(2, 12), pressedDone: true, in: recorded)?.reps, 12, "Done records the new set")
+        XCTAssertEqual(result(set(2, 0), pressedDone: true, in: recorded), typed, "Done with nothing counted is no new result")
+        XCTAssertEqual(GuidedWorkout.recording(set(2, 0, skipped: true), pressedDone: true, in: recorded).count, 3)
+
+        // Its circle removed the result, a skip or an empty row is none: the set is skipped as asked.
+        for none in [[set(1, 13)], [set(2, 0, skipped: true)], [set(2, 0)]] {
+            XCTAssertEqual(result(set(2, 0, skipped: true), pressedDone: true, in: none)?.skipped, true)
+        }
+        XCTAssertEqual(result(set(2, 12), pressedDone: false, in: [set(2, 0, skipped: true)])?.reps, 12)
+
+        // One side at a time: ending either side without finishing it keeps the earlier result too.
+        var execution = GuidedSetExecution(perSide: true)
+        XCTAssertEqual(execution.finish(work: 0, skipped: true), .record(work: 0, skipped: true))
+    }
+
     func testUnpacedRepsRespectTheirSheetLayoutWithoutInventingTravelTempo() throws {
         for (id, expected) in [("kettlebell_swing", [0, 4, 7, 3]), ("box_jump", [0, 2, 4, 6])] {
             var movement = exercise(id)
