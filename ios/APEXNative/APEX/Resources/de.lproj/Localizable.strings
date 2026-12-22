@@ -6271,3 +6271,4 @@
 "This meal preset changed on another device. Refresh before editing it again." = "Diese Mahlzeitenvorlage wurde auf einem anderen Gerät geändert. Aktualisiere die Daten vor der nächsten Bearbeitung.";
 "Discard together" = "Zusammen verwerfen";
 "A newer edit has synced. Discard this older change." = "Eine neuere Änderung wurde synchronisiert. Verwirf diese ältere Änderung.";
+"Your weight is low for your height. This target keeps your weight instead of lowering it." = "Dein Gewicht ist für deine Größe niedrig. Dieses Ziel hält dein Gewicht, statt es zu senken.";

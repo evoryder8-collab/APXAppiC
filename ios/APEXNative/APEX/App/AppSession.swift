@@ -933,6 +933,11 @@ final class AppSession {
             } else {
                 data = APEXDebugFixture.dashboard()
             }
+            let lowTargetWeight = defaults.double(forKey: "fitr-ui-test-low-target")
+            if lowTargetWeight > 0 {
+                APEXDebugFixture.lowTarget(weightKG: lowTargetWeight, in: &data)
+                navigationPath = [.nutrition]
+            }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-player") {
                 navigationPath = [.transition]
                 data.settings?.voiceOn = false

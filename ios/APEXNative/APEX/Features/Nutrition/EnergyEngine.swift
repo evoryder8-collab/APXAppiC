@@ -18,9 +18,24 @@ enum NutritionReviewReason: String, Hashable, Sendable {
     case implausibleDemographics = "implausible_demographics"
     case implausibleBMR = "implausible_bmr"
     case macroEnergyConflict = "macro_energy_conflict"
+    case lowBodyWeight = "low_body_weight"
     case lowCalorieTarget = "low_calorie_target"
     case dexaEstimatedBMRStored = "dexa_estimated_bmr_ignored"
     case legacyBMRNeedsReview = "legacy_bmr_needs_review"
+
+    var message: String {
+        switch self {
+        case .macroEnergyConflict: "The macro floors do not fit this calorie target."
+        case .underNineteen: "This account is outside autonomous adult calorie guidance."
+        case .invalidBirthdate: "The birthdate must be corrected before calorie guidance."
+        case .implausibleDemographics: "Profile details are incomplete or outside the supported adult range."
+        case .implausibleBMR: "The saved resting-energy value is outside the supported range."
+        case .lowBodyWeight: "Your weight is low for your height. This target keeps your weight instead of lowering it."
+        case .lowCalorieTarget: "This calorie target is unusually low and should be reviewed."
+        case .dexaEstimatedBMRStored: "A DEXA-estimated BMR is saved as context; FITR MAX used the calculated resting-energy formula instead."
+        case .legacyBMRNeedsReview: "Confirm that this earlier resting-energy value came from indirect calorimetry, or clear it to use the calculated formula."
+        }
+    }
 }
 
 struct NutritionTargets: Equatable, Sendable {
@@ -51,6 +66,11 @@ struct NutritionTargets: Equatable, Sendable {
             .macroEnergyConflict,
         ]
         return reviewReasons.isDisjoint(with: blockingReasons)
+    }
+
+    /// What belongs directly under the calorie number, on whichever card shows it.
+    var calorieNotes: [NutritionReviewReason] {
+        isPublishable ? [.lowBodyWeight, .lowCalorieTarget].filter(reviewReasons.contains) : []
     }
 
     init(
@@ -117,6 +137,26 @@ struct NutritionGoalPreset: Equatable, Sendable {
     /// A fat-loss plan fills all three slots with deficits, so the slot a
     /// preset sits in says nothing about how it should be fed.
     var energyGoal: Goal { factor < 1 ? .recomp : factor > 1 ? .bulk : .maintain }
+
+    /// The preset as a person of this size may follow it. Nobody below a body mass index of 18.5 is asked to eat
+    /// below what their body burns: the preset then keeps their weight until it is back in range.
+    func applied(weightKG: Double, heightCM: Double) -> NutritionGoalPreset {
+        let metres = heightCM / 100
+        guard factor < 1, weightKG / (metres * metres) < 18.5 else { return self }
+        return NutritionGoalPreset(
+            goal: goal,
+            label: label,
+            factor: 1,
+            explanation: NutritionReviewReason.lowBodyWeight.message,
+            caution: "Wearable estimates are a starting point, not a metabolic measurement."
+        )
+    }
+
+    /// The preset as this account may follow it. An authored protocol keeps its own figures.
+    func applied(to profile: Profile?) -> NutritionGoalPreset {
+        guard let profile, EnergyEngine.usesPersonalProtocol(profile) == false else { return self }
+        return applied(weightKG: profile.weightKG, heightCM: profile.heightCM)
+    }
 }
 
 enum NutritionGoalPolicy {
@@ -224,8 +264,8 @@ enum NutritionGoalPolicy {
     }
 
     /// The eating rules the account's chosen preset really follows.
-    static func energyGoal(for goal: Goal, settings: UserSettings?) -> Goal {
-        preset(for: goal, context: context(from: settings)).energyGoal
+    static func energyGoal(for profile: Profile, settings: UserSettings?) -> Goal {
+        preset(for: profile.goal, context: context(from: settings)).applied(to: profile).energyGoal
     }
 
     static func recommendedGoal(for trainingGoal: String) -> Goal {
@@ -533,10 +573,12 @@ enum EnergyEngine {
            measured only describes the day's estimate, which carries its own level. */
         let estimatedLevel = precise ? Self.level(forPAL: pal) : resolvedProfile.activityLevel
         let level = resolvedProfile.activityLevel
-        let preset = NutritionGoalPolicy.preset(
+        let chosen = NutritionGoalPolicy.preset(
             for: resolvedProfile.goal,
             context: planContext
         )
+        let preset = chosen.applied(weightKG: resolvedProfile.weightKG, heightCM: resolvedProfile.heightCM)
+        if preset != chosen { reviewReasons.insert(.lowBodyWeight) }
         let rawTarget = baselineTDEE * preset.factor
         guard rawTarget.isFinite,
               rawTarget > 0,
@@ -1027,6 +1069,7 @@ extension DashboardData {
 
     /// The targets a day is shown and judged against on the Nutrition and Simple screens and in its meal guides:
     /// today's, with the calories and macros the day had in their place when they have changed since, as in the report.
+    /// What today's calorie number says about itself is then left out: it does not describe the number that day had.
     func nutritionTargets(on day: String) -> NutritionTargets? {
         guard let profile = weighedProfile() else { return nil }
         let today = EnergyEngine.targets(
@@ -1042,7 +1085,8 @@ extension DashboardData {
             bmr: today.bmr, tdee: today.tdee, targetCalories: Int(had.kcal.rounded()), proteinG: Int(had.proteinG.rounded()),
             fatG: Int(had.fatG.rounded()), carbsG: Int(had.carbsG.rounded()), pal: today.pal, level: today.level,
             estimatedLevel: today.estimatedLevel, restingEnergyProvenance: today.restingEnergyProvenance,
-            targetProvenance: today.targetProvenance, reviewReasons: today.reviewReasons
+            targetProvenance: today.targetProvenance,
+            reviewReasons: today.reviewReasons.subtracting([.lowBodyWeight, .lowCalorieTarget])
         )
     }
 }

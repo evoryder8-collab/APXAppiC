@@ -4,8 +4,10 @@ import {
   ACTIVITY_MULTIPLIERS,
   GOALS,
   computeMacroTargets,
+  energyGoalOf,
   isSupportedActivityLevel,
   isSupportedNutritionGoal,
+  isUnderweight,
   type Targets,
 } from './nutrition.ts'
 import { bodyFatIsEnergyEligible } from './profilePolicy.ts'
@@ -318,8 +320,11 @@ function ageOnDate(birthdate: string, at = new Date()): number | null {
   return age
 }
 
-export function activityBmr(profile: Pick<Profile, 'weight_kg' | 'height_cm' | 'birthdate' | 'sex' | 'body_fat_pct' | 'body_fat_source' | 'custom_bmr' | 'custom_bmr_source'>): number {
-  const age = ageOnDate(profile.birthdate)
+export function activityBmr(
+  profile: Pick<Profile, 'weight_kg' | 'height_cm' | 'birthdate' | 'sex' | 'body_fat_pct' | 'body_fat_source' | 'custom_bmr' | 'custom_bmr_source'>,
+  at?: Date,
+): number {
+  const age = ageOnDate(profile.birthdate, at)
   if (
     age == null || age < 19 || age > 100
     || !Number.isFinite(profile.weight_kg) || profile.weight_kg < 30 || profile.weight_kg > 300
@@ -338,7 +343,7 @@ export function activityBmr(profile: Pick<Profile, 'weight_kg' | 'height_cm' | '
     && profile.custom_bmr >= 800
     && profile.custom_bmr <= 4000
   ) {
-    return profile.custom_bmr
+    return Math.round(profile.custom_bmr)
   }
   if (bodyFatIsEnergyEligible(profile)) {
     const leanMassKg = profile.weight_kg * (1 - profile.body_fat_pct! / 100)
@@ -455,7 +460,8 @@ export function estimateActivityDay(
   const tdee = floorKcal + adjustedBlockKcal
   const pal = tdee / bmr
   const habitualTdee = bmr * ACTIVITY_MULTIPLIERS[habitualLevel].factor
-  const proposedTarget = habitualTdee * goalFactor
+  const energyFactor = goalFactor < 1 && isUnderweight(profile) ? 1 : goalFactor
+  const proposedTarget = habitualTdee * energyFactor
   const baseTargetKcal = Math.round(proposedTarget)
   const habitualActiveEnergy = Math.max(0, habitualTdee - floorKcal)
   const positiveActiveEnergyExcess = Math.max(0, adjustedBlockKcal - habitualActiveEnergy)
@@ -467,7 +473,7 @@ export function estimateActivityDay(
     : 0
   const roundedTargetKcal = baseTargetKcal + prescriptionAdjustmentKcal
   const level = activityLevelForPal(pal)
-  const macros = computeMacroTargets(profile.weight_kg, habitualLevel, profile.goal, roundedTargetKcal)
+  const macros = computeMacroTargets(profile.weight_kg, habitualLevel, energyGoalOf(energyFactor), roundedTargetKcal)
   if (
     ![floorKcal, rawBlockKcal, adjustedBlockKcal, tdee, pal, habitualTdee, roundedTargetKcal,
       macros.protein_g, macros.fat_g, macros.carbs_g].every(Number.isFinite)

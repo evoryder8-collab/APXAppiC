@@ -293,6 +293,21 @@ enum APEXDebugFixture {
 
     /// Finished skill and balance drill workouts for an invented person, to look at the Avatar's medals:
     /// "few" earns a handful, "all" earns every medal, anything else earns none.
+    /// A small older woman on a twelve-week cut, whose calorie target is low at any healthy weight.
+    static func lowTarget(weightKG: Double, in data: inout DashboardData) {
+        let birthYear = Calendar(identifier: .gregorian).component(.year, from: .now) - 75
+        data.profile?.sex = "female"
+        data.profile?.birthdate = "\(birthYear)-01-01"
+        data.profile?.heightCM = 150
+        data.profile?.weightKG = weightKG
+        data.profile?.bodyFatPercent = nil
+        data.profile?.activityLevel = .sedentary
+        data.profile?.goal = .maintain
+        data.settings?.addons["training_induction"] = .object(["goal": .string("fat_loss"), "plan_weeks": .number(12)])
+        data.dailyLogs = []
+        data.healthMetrics = []
+    }
+
     static func skillMedalHistory(userID: UUID, planDay: UUID, amount: String) -> (sessions: [WorkoutSession], logs: [WorkoutLog]) {
         let few: [(String, Int?, Int)] = [("l_sit", 22, 1), ("crow_pose", 10, 1), ("single_leg_stand", 35, 1), ("turkish_get_up", nil, 3)]
         let plan: [(String, Int?, Int)] = switch amount {

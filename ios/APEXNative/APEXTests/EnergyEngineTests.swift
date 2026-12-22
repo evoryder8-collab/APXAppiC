@@ -1263,6 +1263,72 @@ final class EnergyEngineTests: XCTestCase {
         }
     }
 
+    /// Website twin: 'nobody underweight is asked to eat below what they burn, whichever figure is read'.
+    func testNobodyUnderweightIsAskedToEatBelowWhatTheyBurn() throws {
+        func scored(_ person: Profile, _ plan: NutritionPlanContext?) throws -> FBTargets {
+            FitnessBrainTargets.computeTargets(
+                FBProfile(userID: person.userID.uuidString, persona: .iulian, sex: person.sex, weightKG: person.weightKG,
+                          bodyFatPct: nil, customBMR: nil, heightCM: person.heightCM, birthdate: person.birthdate,
+                          activityLevel: .moderate, goal: try XCTUnwrap(FBGoal(rawValue: person.goal.rawValue)), baselineDate: ""),
+                asOf: Date().apexDateKey, trainingGoal: plan?.trainingGoal, planWeeks: plan?.planWeeks
+            )
+        }
+        func person(_ weight: Double, _ goal: Goal) -> Profile {
+            profile(weight: weight, level: .moderate, goal: goal, sex: "female", bodyFatPercent: nil, bodyFatSource: nil)
+        }
+        let plans = [nil, NutritionPlanContext(trainingGoal: "rebuild", planWeeks: 12), NutritionPlanContext(trainingGoal: "muscle", planWeeks: 12)]
+            + [4, 8, 12, 26].map { NutritionPlanContext(trainingGoal: "fat_loss", planWeeks: $0) }
+        for plan in plans {
+            let maintenance = EnergyEngine.targets(profile: person(45, .maintain), logs: [], catalog: [])
+            for goal in [Goal.recomp, .maintain, .bulk] {
+                let thin = person(45, goal)
+                let chosen = NutritionGoalPolicy.preset(for: goal, context: plan)
+                let targets = EnergyEngine.targets(profile: thin, logs: [], catalog: [], planContext: plan)
+                let label = "\(plan?.trainingGoal ?? "no plan") \(plan?.planWeeks ?? 0) \(goal)"
+                if chosen.factor < 1 {
+                    XCTAssertEqual(
+                        [targets.targetCalories, targets.proteinG, targets.fatG, targets.carbsG],
+                        [maintenance.tdee, maintenance.proteinG, maintenance.fatG, maintenance.carbsG], label
+                    )
+                    XCTAssertEqual(targets.calorieNotes, [.lowBodyWeight], label)
+                } else {
+                    XCTAssertEqual(Double(targets.targetCalories), Double(targets.tdee) * chosen.factor, accuracy: 1, label)
+                    XCTAssertEqual(targets.calorieNotes, [], label)
+                }
+                XCTAssertEqual(Double(targets.targetCalories), try scored(thin, plan).kcal, accuracy: 2, "The Avatar agrees: " + label)
+                // The choice in a goal picker and in the plan briefing promises what the target does.
+                XCTAssertEqual(chosen.applied(to: thin).factor, max(1, chosen.factor), label)
+            }
+        }
+        // 18.4 against 18.5: the usual target returns by itself.
+        let heightSquared = 1.75 * 1.75
+        for (index, note) in [(18.4, [NutritionReviewReason.lowBodyWeight]), (18.5, []), (22, [])] {
+            let targets = EnergyEngine.targets(profile: person(index * heightSquared, .recomp), logs: [], catalog: [])
+            XCTAssertEqual(targets.calorieNotes, note, "\(index)")
+            XCTAssertEqual(targets.targetCalories < targets.tdee, note.isEmpty, "\(index)")
+        }
+        // Logged activity describes the day and leaves the held target where it is.
+        let active = EnergyEngine.targets(profile: person(45, .recomp), logs: [log(typeID: "walk", kcal: 400)], catalog: [])
+        XCTAssertEqual(active.targetCalories, EnergyEngine.targets(profile: person(45, .maintain), logs: [], catalog: []).tdee)
+    }
+
+    /// Website twin: 'an authored protocol keeps its own figures at any weight'.
+    func testAnAuthoredProtocolKeepsItsOwnFiguresAtAnyWeight() throws {
+        let id = try XCTUnwrap(UUID(uuidString: "9a0fffbc-bb02-40ac-834a-d4e339b32574"))
+        func constantine(_ weight: Double) -> Profile {
+            profile(userID: id, weight: weight, level: .moderate, goal: .recomp, persona: .constantine,
+                    profileKind: .bespoke, protocolID: .constantineV85)
+        }
+        XCTAssertTrue(EnergyEngine.usesPersonalProtocol(constantine(45)))
+        let light = EnergyEngine.targets(profile: constantine(45), logs: [], catalog: [])
+        let usual = EnergyEngine.targets(profile: constantine(70), logs: [], catalog: [])
+        XCTAssertEqual([light.targetCalories, light.proteinG, light.fatG, light.carbsG],
+                       [usual.targetCalories, usual.proteinG, usual.fatG, usual.carbsG])
+        XCTAssertFalse(light.calorieNotes.contains(.lowBodyWeight))
+        let preset = NutritionGoalPolicy.preset(for: .recomp, context: nil)
+        XCTAssertEqual(preset.applied(to: constantine(45)), preset)
+    }
+
     func testMacroPolicyMatchesCrossClientLiteralFixtures() {
         XCTAssertEqual(
             EnergyEngine.macroTargets(

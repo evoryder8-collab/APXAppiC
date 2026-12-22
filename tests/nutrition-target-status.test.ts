@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
+import { calorieTargetNotes } from '../src/lib/nutritionTargetPresentation.ts'
 import { UI_TRANSLATIONS } from '../src/lib/translations.ts'
 import { computeTargets, earlierTargets, nutritionPlanContext, pastTargets, scoreGoalHistory, targetsOnDay, type Targets } from '../src/lib/nutrition.ts'
 import { nutritionDayLabel, resolveNutritionCalorieBalance } from '../src/lib/nutritionBalance.ts'
@@ -33,6 +38,8 @@ const authoredStatusCopy = [
   'A DEXA-estimated BMR is saved as context; FITR MAX used the calculated resting-energy formula instead.',
   'Confirm that this earlier resting-energy value came from indirect calorimetry, or clear it to use the calculated formula.',
   'This calorie target cannot fit the protected protein and fat minimums. Review the inputs before using it.',
+  'Your weight is low for your height. This target keeps your weight instead of lowering it.',
+  'This calorie target is unusually low and should be reviewed.',
 ] as const
 
 test('target provenance and every review reason have an explicit presentation', async () => {
@@ -54,6 +61,8 @@ test('target provenance and every review reason have an explicit presentation', 
     'dexa_estimated_bmr_ignored',
     'legacy_bmr_needs_review',
     'macro_infeasible',
+    'low_body_weight',
+    'low_calorie_target',
   ])
   assert.deepEqual(new Set(Object.keys(presentation.TARGET_REVIEW_REASON_LABELS)), expectedReasons)
 })
@@ -252,6 +261,51 @@ test('the Avatar grades a past day against the water goal the screens show for i
   assert.equal(computeEngine({ ...between, daily_logs: [logged(past, null, null, shown / 1_000)] }, today).hydrationDays[past], true)
 })
 
+const lowWeight = 'Your weight is low for your height. This target keeps your weight instead of lowering it.'
+const lowCalories = 'This calorie target is unusually low and should be reviewed.'
+
+test('a low calorie target and an underweight hold are said directly under the calorie number', async () => {
+  const cut = { training_induction: { goal: 'fat_loss', plan_weeks: 12 } }
+  const born = (age: number) => `${Number(today.slice(0, 4)) - age}-01-01`
+  const small = account('maintain', cut)
+  small.profile = { ...small.profile!, sex: 'female', weight_kg: 50, height_cm: 150, birthdate: born(75), activity_level: 'sedentary' }
+  const smallTargets = todaysNutrition(small, today)!
+  assert.equal(smallTargets.targets.kcal, 952)
+  assert.deepEqual(calorieTargetNotes(smallTargets.targets), [lowCalories])
+  assert.equal(smallTargets.energyGoal, 'recomp')
+
+  const thin = account('maintain', cut)
+  thin.profile = { ...thin.profile!, sex: 'female', weight_kg: 45, height_cm: 175, birthdate: born(30) }
+  const held = todaysNutrition(thin, today)!
+  assert.equal(held.targets.kcal, held.targets.tdee)
+  assert.deepEqual(calorieTargetNotes(held.targets), [lowWeight])
+  assert.equal(held.energyGoal, 'maintain')
+  assert.equal(held.profile.goal, 'maintain', 'the chosen slot is not rewritten')
+  assert.deepEqual(held.presets.map(({ factor, explanation }) => [factor, explanation]), Array(3).fill([1, lowWeight]))
+  assert.deepEqual(calorieTargetNotes({ ...held.targets, isPublishable: false }), [])
+  assert.deepEqual(calorieTargetNotes(todaysNutrition(account('recomp'), today)!.targets), [])
+
+  // A past day that had another target is not described by what today's target says about itself.
+  const yesterday = targetsOnDay(held.targets, scoreGoalHistory(account('maintain', {
+    score_goal_history: { past: [{ until: today, goals: stored(computeTargets(person('recomp'), undefined, { asOf })) }] },
+  })), past, today)
+  assert.deepEqual([calorieTargetNotes(yesterday), yesterday.reviewState], [[], 'ready'])
+
+  const vite = await createServer({ configFile: false, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true }, root: fileURLToPath(new URL('..', import.meta.url)) })
+  try {
+    const { NutritionGlance } = await vite.ssrLoadModule('/src/components/food/NutritionGlance.tsx')
+    const { LanguageProvider } = await vite.ssrLoadModule('/src/lib/i18n.tsx')
+    const { kcal, protein_g, carbs_g, fat_g } = smallTargets.targets
+    const page = renderToStaticMarkup(createElement(LanguageProvider, null, createElement(NutritionGlance, { target: { kcal, protein_g, carbs_g, fat_g },
+      targetNotes: calorieTargetNotes(smallTargets.targets), consumed: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
+      burnedKcal: 0, activityLevel: 'sedentary', status: 'PRIVATE' })))
+    assert.ok(page.indexOf('952 kcal') < page.indexOf(lowCalories) && page.indexOf(lowCalories) < page.indexOf('Protein'), page)
+  } finally {
+    await vite.close()
+  }
+})
+
 test('daily targets follow the latest usable weigh-in while stored goals and profile stay intact', () => {
   const old = computeTargets(person('maintain'), undefined, { asOf })
   const data = account('bulk', { score_goal_history: { past: [{ until: today, goals: stored(old) }] } })
@@ -262,7 +316,7 @@ test('daily targets follow the latest usable weigh-in while stored goals and pro
   ]
   const result = todaysNutrition(data, today)!
   assert.equal(result.profile.weight_kg, 74)
-  assert.deepEqual(result.targets, computeTargets({ ...person('bulk'), weight_kg: 74 }, undefined, { asOf }))
+  assert.deepEqual(result.targets, computeTargets({ ...person('bulk'), weight_kg: 74 }, undefined, { asOf, restingEnergy: 1690 }))
   assert.equal(targetsOnDay(result.targets, scoreGoalHistory(data), past, today).kcal, old.kcal)
   assert.equal(data.profile!.weight_kg, 80)
   assert.equal(todaysNutrition(EMPTY_DATA, today), null)

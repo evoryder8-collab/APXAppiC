@@ -20,6 +20,16 @@ export const TARGET_REVIEW_REASON_LABELS: Record<TargetReviewReason, string> = {
   dexa_estimated_bmr_ignored: 'A DEXA-estimated BMR is saved as context; FITR MAX used the calculated resting-energy formula instead.',
   legacy_bmr_needs_review: 'Confirm that this earlier resting-energy value came from indirect calorimetry, or clear it to use the calculated formula.',
   macro_infeasible: 'This calorie target cannot fit the protected protein and fat minimums. Review the inputs before using it.',
+  low_body_weight: 'Your weight is low for your height. This target keeps your weight instead of lowering it.',
+  low_calorie_target: 'This calorie target is unusually low and should be reviewed.',
+}
+
+/** What belongs directly under the calorie number, on whichever card shows it. */
+export function calorieTargetNotes(targets: Pick<Targets, 'isPublishable' | 'reviewReasons'> | null): string[] {
+  if (!targets?.isPublishable) return []
+  return (['low_body_weight', 'low_calorie_target'] as const)
+    .filter((reason) => targets.reviewReasons.includes(reason))
+    .map((reason) => TARGET_REVIEW_REASON_LABELS[reason])
 }
 
 export function targetProvenanceLabel(provenance: TargetProvenance): string {

@@ -276,6 +276,33 @@ export function goalPresetForPlan(goal: Goal, context?: NutritionPlanContext): N
     ?? goalPresetsForPlan()[1]
 }
 
+/** What a factor does to energy, as the goal whose eating rules fit it. A fat-loss plan fills all three
+    slots with deficits, so the slot a preset sits in says nothing about how it should be fed. */
+export function energyGoalOf(factor: number): Goal {
+  return factor < 1 ? 'recomp' : factor > 1 ? 'bulk' : 'maintain'
+}
+
+/** Below a body mass index of 18.5. */
+export function isUnderweight(p: Pick<Profile, 'weight_kg' | 'height_cm'>): boolean {
+  const metres = p.height_cm / 100
+  return p.weight_kg / (metres * metres) < 18.5
+}
+
+/** The preset as this person may follow it. Nobody underweight is asked to eat below what their body burns:
+    the preset then keeps their weight until it is back in range. Authored protocols keep their own figures. */
+export function presetForPerson(
+  preset: NutritionGoalPreset,
+  p: Parameters<typeof isUnderweight>[0] & Parameters<typeof personalTargetFor>[0],
+): NutritionGoalPreset {
+  if (preset.factor >= 1 || !isUnderweight(p) || personalTargetFor(p)) return preset
+  return {
+    ...preset,
+    factor: 1,
+    explanation: 'Your weight is low for your height. This target keeps your weight instead of lowering it.',
+    caution: 'Wearable estimates are a starting point, not a metabolic measurement.',
+  }
+}
+
 export function recommendedGoalForTrainingGoal(trainingGoal: TrainingGoal | unknown): Goal {
   return canonicalTrainingGoal(trainingGoal) === 'muscle' ? 'bulk' : 'maintain'
 }
@@ -295,6 +322,8 @@ export type TargetReviewReason =
   | 'dexa_estimated_bmr_ignored'
   | 'legacy_bmr_needs_review'
   | 'macro_infeasible'
+  | 'low_body_weight'
+  | 'low_calorie_target'
 
 export interface Targets {
   bmrMifflin: number
@@ -384,6 +413,9 @@ export function computeMacroTargets(
 /* TDEE builds on Katch-McArdle when a credible body-fat value is available. */
 export interface TargetComputationOptions {
   asOf?: Date
+  /** Resting energy before rounding. The screens pass it, as the iPhone's EnergyEngine works from it; without it
+      the target follows the rounded steps of the Avatar on both platforms. */
+  restingEnergy?: number
 }
 
 function finiteOrZero(value: number): number {
@@ -536,7 +568,8 @@ export function computeTargets(
     : hasBodyFat && katch != null
       ? katch
       : mifflin
-  if (!Number.isFinite(activeBmr) || activeBmr < 800 || activeBmr > 4000) {
+  const restingEnergy = options.restingEnergy ?? activeBmr
+  if (!Number.isFinite(restingEnergy) || restingEnergy < 800 || restingEnergy > 4000) {
     return blockedTargets(mifflin, katch, ['implausible_bmr'])
   }
 
@@ -552,11 +585,14 @@ export function computeTargets(
       ? ['legacy_bmr_needs_review']
       : []
 
-  const tdee = Math.round(activeBmr * ACTIVITY_MULTIPLIERS[p.activity_level].factor)
-  const selectedFactor = goalPresetForPlan(p.goal, planContext).factor
-  const formulaTarget = tdee * selectedFactor
-  const kcal = Math.round(formulaTarget)
-  const macros = computeMacroTargets(p.weight_kg, p.activity_level, p.goal, kcal)
+  const activityFactor = ACTIVITY_MULTIPLIERS[p.activity_level].factor
+  const tdee = Math.round(restingEnergy * activityFactor)
+  const chosen = goalPresetForPlan(p.goal, planContext)
+  const preset = presetForPerson(chosen, p)
+  if (preset !== chosen) reviewReasons.push('low_body_weight')
+  const selectedFactor = preset.factor
+  const kcal = Math.round((options.restingEnergy == null ? tdee : restingEnergy * activityFactor) * selectedFactor)
+  const macros = computeMacroTargets(p.weight_kg, p.activity_level, energyGoalOf(selectedFactor), kcal)
   const macroKcal = macros.protein_g * 4 + macros.fat_g * 9 + macros.carbs_g * 4
   const isPublishable = finitePositive(tdee)
     && finitePositive(selectedFactor)
@@ -579,6 +615,7 @@ export function computeTargets(
       targetProvenance,
     )
   }
+  if (kcal < (p.sex === 'female' ? 1_200 : 1_500)) reviewReasons.push('low_calorie_target')
   return {
     bmrMifflin: mifflin,
     bmrKatch: katch,
@@ -780,11 +817,15 @@ export function pastTargets(history: ScoreGoalHistory, day: string, today: strin
   return day < today ? earlierTargets(history, day) : null
 }
 
-/** Today's targets with the calories and macros a past day had in their place when they have changed since. */
-export function targetsOnDay<T extends Pick<Targets, 'kcal' | 'protein_g' | 'fat_g' | 'carbs_g'>>(
-  current: T, history: ScoreGoalHistory, day: string, today: string,
-): T {
+/** Today's targets with the calories and macros a past day had in their place when they have changed since. What
+    today's calorie number says about itself is left out: it does not describe the number that day had. */
+export function targetsOnDay(
+  current: Targets, history: ScoreGoalHistory, day: string, today: string,
+): Targets {
   const had = pastTargets(history, day, today)
-  return had ? { ...current, kcal: Math.round(had.kcal), protein_g: Math.round(had.protein_g),
-    fat_g: Math.round(had.fat_g), carbs_g: Math.round(had.carbs_g) } : current
+  if (!had) return current
+  const reviewReasons = current.reviewReasons.filter((reason) => reason !== 'low_body_weight' && reason !== 'low_calorie_target')
+  return { ...current, kcal: Math.round(had.kcal), protein_g: Math.round(had.protein_g),
+    fat_g: Math.round(had.fat_g), carbs_g: Math.round(had.carbs_g), reviewReasons,
+    reviewState: reviewReasons.length === 0 && current.reviewState === 'review_recommended' ? 'ready' : current.reviewState }
 }

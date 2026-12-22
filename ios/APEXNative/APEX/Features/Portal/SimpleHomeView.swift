@@ -230,7 +230,10 @@ struct SimpleHomeView: View {
         guard let profile, let targets else { return 0 }
         let consumed = consumedNutrition
         // A cut in any slot of a fat-loss plan is held to the deficit's activity goal.
-        let energyGoal = NutritionGoalPolicy.energyGoal(for: profile.goal, settings: session.data.settings)
+        let energyGoal = NutritionGoalPolicy.energyGoal(
+            for: session.data.weighedProfile() ?? profile,
+            settings: session.data.settings
+        )
         let activityProgress = SimpleHomeLogic.activityProgress(
             persona: profile.bespokePersona,
             goal: energyGoal,

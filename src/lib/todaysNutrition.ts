@@ -1,4 +1,5 @@
-import { computeTargets, nutritionPlanContext } from './nutrition.ts'
+import { activityBmr } from './activity.ts'
+import { computeTargets, energyGoalOf, goalPresetForPlan, goalPresetsForPlan, nutritionPlanContext, presetForPerson } from './nutrition.ts'
 import { weighedProfile } from './strengthProgress.ts'
 import type { AppData } from './types.ts'
 
@@ -8,6 +9,9 @@ export function todaysNutrition(data: AppData, today: string) {
   if (!profile) return null
   const addons = data.settings?.user_id === profile.user_id ? data.settings.addons : undefined
   const plan = nutritionPlanContext(addons?.training_induction ?? addons?.training_induction_baseline)
-  const targets = computeTargets(profile, plan, { asOf: new Date(today + 'T12:00:00Z') })
-  return { profile, plan, targets }
+  const asOf = new Date(today + 'T12:00:00Z')
+  const targets = computeTargets(profile, plan, { asOf, restingEnergy: activityBmr(profile, asOf) })
+  const presets = goalPresetsForPlan(plan).map((preset) => presetForPerson(preset, profile))
+  const energyGoal = energyGoalOf(presetForPerson(goalPresetForPlan(profile.goal, plan), profile).factor)
+  return { profile, plan, targets, presets, energyGoal }
 }

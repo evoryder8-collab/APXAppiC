@@ -754,6 +754,21 @@ final class NutritionDayTests: XCTestCase {
         XCTAssertLessThan(simpleRing(ate: had, against: today), 100)
     }
 
+    func testAPastDaysOwnTargetsAreNotExplainedByTodaysWeight() throws {
+        var fixture = data()
+        let past = day(-14)
+        let had = try XCTUnwrap(fixture.nutritionTargets(on: past))
+        try recalculate(&fixture, on: day(-20))
+        fixture.profile?.weightKG = 55
+        fixture.profile?.goal = .recomp
+        try recalculate(&fixture, on: day(0))
+
+        XCTAssertEqual(fixture.nutritionTargets(on: day(0))?.calorieNotes, [.lowBodyWeight])
+        let shown = try XCTUnwrap(fixture.nutritionTargets(on: past))
+        XCTAssertEqual(shown.targetCalories, had.targetCalories)
+        XCTAssertEqual(shown.calorieNotes, [])
+    }
+
     // Website twin: 'today reads its own targets even when a clock set ahead noted a later change'.
     func testTodayReadsItsOwnTargetsEvenWhenAClockSetAheadNotedALaterChange() throws {
         var fixture = data()

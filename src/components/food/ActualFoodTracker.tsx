@@ -48,6 +48,7 @@ export function ActualFoodTracker({
   planning,
   dateLabel,
   target,
+  targetNotes,
   consumed,
   burnedKcal,
   activityLevel,
@@ -60,6 +61,7 @@ export function ActualFoodTracker({
   planning: boolean
   dateLabel: string | null
   target: MealTotals | null
+  targetNotes?: string[]
   consumed: MealTotals
   burnedKcal: number
   activityLevel: ActivityLevel
@@ -206,7 +208,7 @@ export function ActualFoodTracker({
   return (
     <>
       <GlassCard accent={amber} className="overflow-hidden p-0">
-        <NutritionGlance key={date} eyebrow={dateLabel} target={target} consumed={consumed} burnedKcal={burnedKcal} activityLevel={activityLevel} status={store.syncing ? 'SYNCING' : store.queued ? 'QUEUED OFFLINE' : store.ready ? 'PRIVATE' : 'LOADING'} />
+        <NutritionGlance key={date} eyebrow={dateLabel} target={target} targetNotes={targetNotes} consumed={consumed} burnedKcal={burnedKcal} activityLevel={activityLevel} status={store.syncing ? 'SYNCING' : store.queued ? 'QUEUED OFFLINE' : store.ready ? 'PRIVATE' : 'LOADING'} />
 
         <div className="border-t border-ink/6 bg-white/24 p-2.5 sm:p-4">
           <MealDayline

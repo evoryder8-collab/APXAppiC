@@ -349,24 +349,29 @@ final class SimpleHomeLogicTests: XCTestCase {
         )
     }
 
-    func testACutInAnySlotGetsTheDeficitsActivityGoal() {
+    func testACutInAnySlotGetsTheDeficitsActivityGoal() throws {
         let ownerID = UUID()
+        var person = try XCTUnwrap(APEXDebugFixture.dashboard(userID: ownerID).profile)
         let fatLoss = UserSettings(
             userID: ownerID, voiceOn: false, ticksOn: false, notificationsOn: false, guardianFactor: 1,
             addons: ["training_induction": .object(["goal": .string("fat_loss"), "plan_weeks": .number(12)])]
         )
         for slot in Goal.allCases {
-            XCTAssertEqual(NutritionGoalPolicy.energyGoal(for: slot, settings: fatLoss), .recomp)
+            (person.goal, person.weightKG) = (slot, 70)
+            XCTAssertEqual(NutritionGoalPolicy.energyGoal(for: person, settings: fatLoss), .recomp)
             XCTAssertEqual(
                 SimpleHomeLogic.activityProgress(
-                    persona: .iulian, goal: NutritionGoalPolicy.energyGoal(for: slot, settings: fatLoss),
+                    persona: .iulian, goal: NutritionGoalPolicy.energyGoal(for: person, settings: fatLoss),
                     steps: 0, activeCalories: 250, exerciseMinutes: 0
                 ),
                 0.5, accuracy: 0.001,
                 "\(slot) on a fat-loss plan: 250 kcal is half of the 500 kcal a deficit asks for"
             )
+            person.weightKG = 55
+            XCTAssertEqual(NutritionGoalPolicy.energyGoal(for: person, settings: fatLoss), .maintain, "\(slot), underweight")
         }
-        XCTAssertEqual(NutritionGoalPolicy.energyGoal(for: .maintain, settings: nil), .maintain)
+        (person.goal, person.weightKG) = (.maintain, 70)
+        XCTAssertEqual(NutritionGoalPolicy.energyGoal(for: person, settings: nil), .maintain)
     }
 
     func testResolvedDailyActivityUsesWearableBurnAndExerciseForItsLevel() {

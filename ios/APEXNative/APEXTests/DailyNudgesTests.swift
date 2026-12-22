@@ -261,7 +261,13 @@ extension DailyNudgesTests {
         XCTAssertEqual(nudge?.losingWeight, true, "The reminder gives the reason that fits a cut")
 
         // The same day on a plain Maintain is 135 g of 152 g: covered.
-        data.settings?.addons = [:]
+        var plain = data
+        plain.settings?.addons = [:]
+        XCTAssertEqual(nudges(plain), [])
+
+        // At 55 kg this person is underweight and the plan holds their weight: 81 g of 105 g is covered too.
+        data.profile?.weightKG = 55
+        data.loggedMeals = [meal(kcal: 600, protein: 27), meal(kcal: 600, protein: 27), meal(kcal: 600, protein: 27)]
         XCTAssertEqual(nudges(data), [])
     }
 

@@ -1651,6 +1651,33 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Food Memory"].exists)
     }
 
+    /// Nobody has to open a card to read why a calorie target is low, or why it holds the weight.
+    func testALowOrHeldCalorieTargetSaysWhyUnderItsNumber() {
+        let low = "calorie-target-note-low_calorie_target", held = "calorie-target-note-low_body_weight"
+        for (size, weight, language, notes) in [
+            ("L", "50", "en", [low]), ("XXXL", "50", "en", [low]), ("AccessibilityXXXL", "50", "en", [low]),
+            ("L", "40", "de", [held, low]), ("AccessibilityXXXL", "40", "de", [held, low]),
+        ] {
+            let app = configuredApp()
+            app.launchArguments += [
+                "-fitr-ui-test-low-target", weight, "-apex.ui-test-language", language,
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size,
+            ]
+            app.launch()
+            let card = app.otherElements["nutrition-glance-card"]
+            XCTAssertTrue(card.waitForExistence(timeout: 8), size)
+            for id in notes {
+                let note = app.staticTexts[id]
+                XCTAssertTrue(scrollUntilVisible(note, in: app, attempts: 12), "\(id) at \(size)")
+                XCTAssertGreaterThanOrEqual(note.frame.minX, card.frame.minX, "\(id) at \(size)")
+                XCTAssertLessThanOrEqual(note.frame.maxX, min(card.frame.maxX, app.frame.maxX), "\(id) at \(size)")
+                if id != notes.first { XCTAssertGreaterThan(note.frame.minY, app.staticTexts[held].frame.maxY - 1, size) }
+            }
+            capture("low-target-\(weight)-\(size)")
+            app.terminate()
+        }
+    }
+
     func testFoodAmountDecimalPadHasDoneAndCanAddFood() {
         let app = configuredApp()
         app.launch()

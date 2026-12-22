@@ -6253,3 +6253,4 @@
 "This meal preset changed on another device. Refresh before editing it again." = "มีการแก้ไขมื้ออาหารที่บันทึกไว้นี้บนอุปกรณ์อื่น โปรดรีเฟรชข้อมูลก่อนแก้ไขอีกครั้ง";
 "Discard together" = "ทิ้งพร้อมกัน";
 "A newer edit has synced. Discard this older change." = "ซิงค์การแก้ไขที่ใหม่กว่าแล้ว โปรดทิ้งการเปลี่ยนแปลงเก่านี้";
+"Your weight is low for your height. This target keeps your weight instead of lowering it." = "น้ำหนักของคุณน้อยเมื่อเทียบกับส่วนสูง เป้าหมายนี้ช่วยคงน้ำหนักไว้ ไม่ใช่ลดน้ำหนัก";

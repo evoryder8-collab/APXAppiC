@@ -62,7 +62,7 @@ import { clockToMinute, timeZoneFromSettings, zonedClock, zonedDateTimeToIso } f
 import { loadActiveDate, rememberActiveDate } from '../lib/activeDate'
 import { NutritionGoalPresetPicker } from '../components/nutrition/NutritionGoalPresetPicker'
 import { NutritionTargetStatus } from '../components/nutrition/NutritionTargetStatus'
-import { publishableNutritionPrescription } from '../lib/nutritionTargetPresentation'
+import { calorieTargetNotes, publishableNutritionPrescription } from '../lib/nutritionTargetPresentation'
 import { SupplementStackEditor } from '../components/supplements/SupplementStackEditor'
 import {
   summarizeNutrientIntake,
@@ -264,10 +264,7 @@ export function Nutrition() {
   )
   const nutrition = useMemo(() => todaysNutrition(data, today), [data, today])
   const planNutritionContext = nutrition?.plan
-  const nutritionGoalPresets = useMemo(
-    () => goalPresetsForPlan(planNutritionContext),
-    [planNutritionContext],
-  )
+  const nutritionGoalPresets = nutrition?.presets ?? goalPresetsForPlan()
   const activeNutritionGoalPreset = nutritionGoalPresets.find((preset) => preset.goal === profile?.goal) ?? nutritionGoalPresets[1]
   const quickTargets = nutrition?.targets ?? null
   const measured = nutrition?.profile
@@ -998,6 +995,7 @@ export function Nutrition() {
           planning={selectedIsFuture}
           dateLabel={nutritionDayLabel(selectedLogDate, today, language)}
           target={nutritionPrescription}
+          targetNotes={calorieTargetNotes(targets)}
           consumed={consumed}
           burnedKcal={burnedKcal}
           activityLevel={activityLevel}
