@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
 import { useId, useMemo, useState } from 'react'
+import { dayLabel } from '../lib/dayLabel'
 import { useLanguage } from '../lib/i18n'
 import type { IntroLanguage } from '../lib/introLanguage'
 import { weightFromKg, type WeightUnit } from '../lib/simpleMode'
@@ -93,9 +94,9 @@ export function WeightTrend({ logs, anchorDate, unit }: { logs: DailyLog[]; anch
             {[0.3, 0.55, 0.8].map((ratio) => <line key={ratio} x1="24" x2={graph.width - 24} y1={graph.height * ratio} y2={graph.height * ratio} stroke="rgba(15,23,42,.08)" strokeDasharray="4 9" />)}
             {graph.area && <motion.path initial={{ opacity: 0 }} animate={{ opacity: 1 }} d={graph.area} fill={`url(#weight-area-${id})`} />}
             {graph.line && <motion.path key={graph.line} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }} d={graph.line} fill="none" stroke={`url(#weight-line-${id})`} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" filter={`url(#weight-glow-${id})`} />}
-            {graph.coords.map(({ x, y, point }, index) => <circle key={`${point.date}:${index}`} cx={x} cy={y} r="7" fill="white" stroke={index === graph.coords.length - 1 ? '#10b981' : '#8b5cf6'} strokeWidth="4"><title>{point.date}: {point.value} {unit}</title></circle>)}
-            <text x="26" y={graph.height - 6} className="fill-ink-faint font-mono text-[12px]">{displayPoints[0]?.date.slice(5)}</text>
-            <text x={graph.width - 26} y={graph.height - 6} textAnchor="end" className="fill-ink-faint font-mono text-[12px]">{displayPoints.at(-1)?.date.slice(5)}</text>
+            {graph.coords.map(({ x, y, point }, index) => <circle key={`${point.date}:${index}`} cx={x} cy={y} r="7" fill="white" stroke={index === graph.coords.length - 1 ? '#10b981' : '#8b5cf6'} strokeWidth="4"><title>{dayLabel(point.date, language)}: {point.value} {unit}</title></circle>)}
+            <text x="26" y={graph.height - 6} className="fill-ink-faint font-mono text-[12px]">{displayPoints[0] && dayLabel(displayPoints[0].date, language, { day: 'numeric', month: 'short' })}</text>
+            <text x={graph.width - 26} y={graph.height - 6} textAnchor="end" className="fill-ink-faint font-mono text-[12px]">{dayLabel(displayPoints.at(-1)!.date, language, { day: 'numeric', month: 'short' })}</text>
           </svg>
         ) : <div className="grid min-h-32 place-items-center px-5 text-center text-[11px] font-semibold leading-relaxed text-ink-faint">{copy.empty}</div>}
       </div>

@@ -27,6 +27,7 @@ import { missionLabel } from '../orbit/domain/analysis'
 import { useOrbitText } from '../orbit/ui/i18n'
 import { hasTrainingPhaseDays, isTrainingInductionEligible } from '../lib/trainingInduction'
 import { TrainingInductionPanel } from '../components/workout/TrainingInductionPanel'
+import { dayLabel } from '../lib/dayLabel'
 import { useLanguage } from '../lib/i18n'
 import { UI_TRANSLATIONS } from '../lib/translations'
 import { ManualWorkoutLogger, TodayManualWorkoutCard } from '../components/workout/ManualWorkoutLogger'
@@ -267,7 +268,7 @@ export function WorkoutSection({ slug, accent, title }: { slug: ProgramSlug; acc
               <GlassCard accent={accent} breathe className="p-5">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-mono text-[11px] font-bold tracking-widest text-ink-faint uppercase">{preview ? t('Plan preview') + ' · ' + receiptDate : receiptDate === today ? t(index === 0 ? 'Today' : 'Later today') : receiptDate}</p>
+                    <p className="font-mono text-[11px] font-bold tracking-widest text-ink-faint uppercase">{preview ? t('Plan preview') + ' · ' + dayLabel(receiptDate, language) : receiptDate === today ? t(index === 0 ? 'Today' : 'Later today') : dayLabel(receiptDate, language)}</p>
                     <h2 data-plan-day-id={dailyPlan.programDay?.id ?? ''} className="break-words font-display text-xl font-bold text-ink">
                       {planText(dailyPlan.isRecoveryMicro ? 'Recovery micro-session' : (dailyPlan.programDay?.name ?? 'Rest day'))}
                     </h2>
@@ -447,7 +448,7 @@ export function WorkoutSection({ slug, accent, title }: { slug: ProgramSlug; acc
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-ink">{ev.name}</p>
                       <p className="font-mono text-[11px] font-semibold text-ink-soft">
-                        {ev.start_date} → {ev.end_date} · {EVENT_TYPES.find((t) => t.value === ev.type)?.label}
+                        {dayLabel(ev.start_date, language)} → {dayLabel(ev.end_date, language)} · {EVENT_TYPES.find((t) => t.value === ev.type)?.label}
                       </p>
                     </div>
                     <button

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import type { Goal, Profile, ProgramSlug, TrainingGoal, TrainingInactivity, TrainingPainArea, TrainingPlanWeeks, TrainingVenue } from '../../lib/types'
+import { dayLabel } from '../../lib/dayLabel'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { accountDay } from '../../lib/mealTiming'
 import { weighedProfile } from '../../lib/strengthProgress'
@@ -522,7 +523,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
                 <AccentChip accent={current.caution === 'standard' ? ACCENTS.emerald : ACCENTS.amber}>{current.caution === 'clearance' ? copy.clearance : current.caution === 'cautious' ? copy.cautious : copy.standard}</AccentChip>
               </div>
             )}
-            {current && <p className="mt-3 font-mono text-[10px] font-bold text-ink-faint">{copy.starts}: {current.start_date} · {(current.plan_weeks ?? 12) > 12 ? copy.mainStarts : copy.ends}: {(current.plan_weeks ?? 12) > 12 ? current.main_start_date : (current.end_date ?? current.main_start_date)}</p>}
+            {current && <p className="mt-3 font-mono text-[10px] font-bold text-ink-faint">{copy.starts}: {dayLabel(current.start_date, language)} · {(current.plan_weeks ?? 12) > 12 ? copy.mainStarts : copy.ends}: {dayLabel((current.plan_weeks ?? 12) > 12 ? current.main_start_date : (current.end_date ?? current.main_start_date), language)}</p>}
           </div>
           <div className="grid w-full gap-2 sm:w-auto">
             <GradientButton accent={ACCENTS.violet} onClick={openBuilder} className="w-full sm:w-auto">

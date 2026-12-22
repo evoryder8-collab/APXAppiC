@@ -1,4 +1,5 @@
 import { registerInterfaceTranslations, translateInterfaceText, useLanguage } from '../../lib/i18n.tsx'
+import { dayLabel } from '../../lib/dayLabel.ts'
 import type { IntroLanguage } from '../../lib/introLanguage.ts'
 
 type OrbitCopy = Record<string, { ro: string; th: string }>
@@ -860,7 +861,8 @@ function movedSession(value: string, language: IntroLanguage): string | null {
 
 export function useOrbitText(): (value: string) => string {
   const { language } = useLanguage()
-  return (value: string) => movedSession(value, language) ?? translateInterfaceText(value, language)
+  return (value: string) => (movedSession(value, language) ?? translateInterfaceText(value, language))
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, (day) => dayLabel(day, language))
 }
 
 export const ORBIT_TRANSLATIONS = copy

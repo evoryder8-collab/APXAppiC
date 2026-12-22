@@ -3422,6 +3422,9 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['m', 'm', 'ม.'],
   ['kg', 'kg', 'กก.'],
   ['mL', 'mL', 'มล.'],
+  ['Elevation not recorded', 'Altitudine neînregistrată', 'ไม่ได้บันทึกความสูง'],
+  ['Start and finish trimmed', 'Startul și finalul sunt ascunse', 'ตัดจุดเริ่มและจุดจบออก'],
+  ['Private by default', 'Privat din start', 'เป็นส่วนตัวตั้งแต่แรก'],
 ]
 
 const romanian = interfaceLocales.indexOf('ro')
@@ -3456,7 +3459,6 @@ const PLAN_BADGES: Array<[RegExp, string, string]> = [
   [/^(\d+)xmax$/, '$1x maxim', '$1xสูงสุด'],
   [/^Computes to PAL ([\d.]+)$/, 'PAL calculat: $1', 'คำนวณได้ PAL $1'],
   [/^Take photo in (\d+) seconds$/, 'Fotografiez în $1 secunde', 'ถ่ายภาพใน $1 วินาที'],
-  [/^(.+) progress from (.+)$/, 'Progres $1 din $2', 'ภาพความคืบหน้า $1 วันที่ $2'],
   [/^(.+) portrait$/, 'Portret $1', 'ภาพของ $1'],
   [/^([\d.]+) kg is a big jump$/, '$1 kg este un salt mare', '$1 กก. เพิ่มขึ้นมากเกินไป'],
   [/^Streaming your export, (\d+)%\. Big files are fine\.$/, 'Se citește exportul, $1%. Fișierele mari nu sunt o problemă.', 'กำลังอ่านไฟล์ส่งออก $1% ไฟล์ใหญ่ก็ใช้ได้'],

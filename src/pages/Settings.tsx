@@ -12,6 +12,7 @@ import { buildImportRows, parseHealthFile, type ImportResult } from '../lib/heal
 import { clearEntryGrant, clearSelectedPersona } from '../lib/persona'
 import { bespokeProtocolFor } from '../lib/profilePolicy'
 import { showsPersonaLabel } from '../lib/profileIdentity'
+import { dayLabel } from '../lib/dayLabel'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { canRestoreOriginalTrainingProgramme, isTrainingInductionEligible, restoreTrainingPlanAddons } from '../lib/trainingInduction'
 import { mealBlockLabel, normalizeMealBlockSettings, type CustomMealBlock, type CustomMealBlockId, type MealBlock, type MealBlockKind } from '../lib/mealBlocks'
@@ -489,7 +490,7 @@ export function Settings() {
                   {timeZoneCopy.set}
                 </button>
               </div>
-              <p className="mt-2 truncate font-mono text-[8px] font-bold text-emerald-800/65">{timeZoneCopy.selected}: {resolvedTimeZone.replace(/_/g, ' ')} · {zonedClock(new Date(), resolvedTimeZone).date}</p>
+              <p className="mt-2 truncate font-mono text-[8px] font-bold text-emerald-800/65">{timeZoneCopy.selected}: {resolvedTimeZone.replace(/_/g, ' ')} · {dayLabel(zonedClock(new Date(), resolvedTimeZone).date, language)}</p>
             </div>
 
             <div className="mt-3 rounded-2xl border border-cyan-100/90 bg-[linear-gradient(135deg,rgba(236,254,255,.78),rgba(255,255,255,.68))] p-3">

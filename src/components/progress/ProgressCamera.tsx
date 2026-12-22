@@ -6,6 +6,7 @@ import {
   processProgressPhoto,
   progressCaptureAspectRatio,
   progressPhotoSaveError,
+  progressPoseLabel,
   type ProcessedProgressPhoto,
   type ProgressFramingMode,
   type ProgressPose,
@@ -64,11 +65,6 @@ export function ProgressCamera({
   const [importing, setImporting] = useState(false)
   previewRef.current = preview
   importingRef.current = importing
-  const poseLabel = (value: ProgressPose): string => ({
-    en: { front: 'Front', side: 'Side', back: 'Back' },
-    ro: { front: 'Față', side: 'Profil', back: 'Spate' },
-    th: { front: 'ด้านหน้า', side: 'ด้านข้าง', back: 'ด้านหลัง' },
-  })[language][value]
   const framingLabel = (value: ProgressFramingMode): string => ({
     en: { full: 'Full body', torso: 'Torso', free: 'Free' },
     ro: { full: 'Corp întreg', torso: 'Trunchi', free: 'Liber' },
@@ -364,7 +360,7 @@ export function ProgressCamera({
       <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-12">
         <button type="button" onClick={closeCamera} className="rounded-full bg-black/40 px-4 py-2 text-sm font-bold backdrop-blur">Close</button>
         <div className="flex rounded-full bg-black/40 p-1 backdrop-blur">
-          {(['front', 'side', 'back'] as const).map((value) => <button key={value} type="button" onClick={() => setPose(value)} className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase ${pose === value ? 'bg-white text-black' : 'text-white/70'}`}>{poseLabel(value)}</button>)}
+          {(['front', 'side', 'back'] as const).map((value) => <button key={value} type="button" onClick={() => setPose(value)} className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase ${pose === value ? 'bg-white text-black' : 'text-white/70'}`}>{progressPoseLabel(value, language)}</button>)}
         </div>
       </div>
       {!preview && (

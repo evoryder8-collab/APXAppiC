@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { ACCENTS } from '../lib/theme'
 import {
   formatProgressPhotoMoment,
+  progressPoseLabel,
   progressFramingMode,
   type ProcessedProgressPhoto,
   type ProgressFramingMode,
@@ -27,10 +28,11 @@ const violet = ACCENTS.violet
 
 function PhotoImage({ photo, thumbnail = false, className = '' }: { photo: ProgressPhoto; thumbnail?: boolean; className?: string }) {
   const store = useProgressPhotoStore()
+  const { language } = useLanguage()
   const url = thumbnail ? store.thumbnailUrls[photo.id] : store.fullUrls[photo.id]
   useEffect(() => { if (!url) void store.ensurePhotoUrl(photo, thumbnail) }, [photo, store, thumbnail, url])
   if (!url) return <div className={`${className} skeleton bg-white/60`} aria-label="Loading private photo" />
-  return <img src={url} alt={`${photo.pose} progress from ${photo.local_date}`} className={className} style={{ objectPosition: `${photo.crop_x * 100}% ${photo.crop_y * 100}%`, transform: `scale(${photo.crop_scale})` }} />
+  return <img src={url} alt={`${progressPoseLabel(photo.pose, language)} · ${formatProgressPhotoMoment(photo, language)}`} className={className} style={{ objectPosition: `${photo.crop_x * 100}% ${photo.crop_y * 100}%`, transform: `scale(${photo.crop_scale})` }} />
 }
 
 export function VisualProgress() {
@@ -55,11 +57,6 @@ export function VisualProgress() {
   const [deleteSelectionConfirm, setDeleteSelectionConfirm] = useState(false)
   // Not stored, as on the iPhone: the page opens with the totals on.
   const [showTotals, setShowTotals] = useState(true)
-  const poseLabel = (value: ProgressPose): string => ({
-    en: { front: 'Front', side: 'Side', back: 'Back' },
-    ro: { front: 'Față', side: 'Profil', back: 'Spate' },
-    th: { front: 'ด้านหน้า', side: 'ด้านข้าง', back: 'ด้านหลัง' },
-  })[language][value]
 
   const reference = useMemo(() => store.photos.find((photo) => photo.pose === pose && progressFramingMode(photo) === framingMode)
     ?? store.photos.find((photo) => photo.pose === pose)
@@ -188,7 +185,7 @@ export function VisualProgress() {
                   const chosen = compareIndex >= 0
                   return (
                   <button key={photo.id} type="button" aria-pressed={selecting ? chosen : undefined} onClick={() => selecting ? toggleComparePhoto(photo.id) : setSelected(photo)} className={`glass overflow-hidden rounded-3xl text-left transition ${chosen ? 'ring-2 ring-violet-500 ring-offset-2 ring-offset-transparent' : ''}`}>
-                    <div className="relative aspect-[2/3] overflow-hidden bg-white/50"><PhotoImage photo={photo} thumbnail className="h-full w-full object-cover" />{selecting && <span className={`absolute top-2 left-2 grid h-7 w-7 place-items-center rounded-full border text-[10px] font-bold backdrop-blur ${chosen ? 'border-violet-300 bg-violet-500 text-white' : 'border-white/70 bg-black/25 text-white'}`}>{chosen ? compareIndex + 1 : ''}</span>}<span className="absolute right-2 bottom-2 rounded-full bg-black/45 px-2 py-1 text-[9px] font-bold text-white uppercase backdrop-blur">{poseLabel(photo.pose)}</span></div>
+                    <div className="relative aspect-[2/3] overflow-hidden bg-white/50"><PhotoImage photo={photo} thumbnail className="h-full w-full object-cover" />{selecting && <span className={`absolute top-2 left-2 grid h-7 w-7 place-items-center rounded-full border text-[10px] font-bold backdrop-blur ${chosen ? 'border-violet-300 bg-violet-500 text-white' : 'border-white/70 bg-black/25 text-white'}`}>{chosen ? compareIndex + 1 : ''}</span>}<span className="absolute right-2 bottom-2 rounded-full bg-black/45 px-2 py-1 text-[9px] font-bold text-white uppercase backdrop-blur">{progressPoseLabel(photo.pose, language)}</span></div>
                     <div className="p-3"><p className="font-mono text-[10px] font-bold text-ink">{formatProgressPhotoMoment(photo, language)}</p><p className="mt-1 truncate text-[10px] text-ink-faint">{photo.weight_kg ? `${photo.weight_kg} kg · ` : ''}{photo.sync_status}</p></div>
                   </button>
                 )})}
@@ -224,7 +221,7 @@ export function VisualProgress() {
                 </li>
               ))}
             </ol>
-            <div className="mt-6 flex gap-2">{(['front', 'side', 'back'] as const).map((value) => <button key={value} type="button" onClick={() => setPose(value)} className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-bold uppercase ${pose === value ? 'bg-violet-500 text-white' : 'bg-white/70 text-ink-soft'}`}>{poseLabel(value)}</button>)}</div>
+            <div className="mt-6 flex gap-2">{(['front', 'side', 'back'] as const).map((value) => <button key={value} type="button" onClick={() => setPose(value)} className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-bold uppercase ${pose === value ? 'bg-violet-500 text-white' : 'bg-white/70 text-ink-soft'}`}>{progressPoseLabel(value, language)}</button>)}</div>
             <div className="mt-3 grid grid-cols-3 gap-2" aria-label={t('Photo framing')}>
               {(['full', 'torso', 'free'] as const).map((value) => <button key={value} type="button" onClick={() => setFramingMode(value)} aria-pressed={framingMode === value} className={`rounded-xl px-2 py-2.5 text-[10px] font-bold uppercase ${framingMode === value ? 'bg-ink text-white' : 'bg-white/70 text-ink-soft'}`}>{t(value === 'full' ? 'Full body' : value === 'torso' ? 'Torso only' : 'Free')}</button>)}
             </div>
@@ -255,7 +252,7 @@ export function VisualProgress() {
 
       {selected && (
         <div className="fixed inset-0 z-[85] flex flex-col bg-[#090a0f] text-white" role="dialog" aria-modal="true">
-          <div className="flex items-center justify-between px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-3"><div><p className="font-mono text-xs font-bold">{formatProgressPhotoMoment(selected, language)} · {poseLabel(selected.pose)}</p><p className="text-[10px] text-white/55">{selected.weight_kg ? `${selected.weight_kg} kg · ` : ''}{selected.sync_status}</p></div><button type="button" onClick={() => setSelected(null)} className="rounded-full bg-white/12 px-4 py-2 text-sm font-bold">Close</button></div>
+          <div className="flex items-center justify-between px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-3"><div><p className="font-mono text-xs font-bold">{formatProgressPhotoMoment(selected, language)} · {progressPoseLabel(selected.pose, language)}</p><p className="text-[10px] text-white/55">{selected.weight_kg ? `${selected.weight_kg} kg · ` : ''}{selected.sync_status}</p></div><button type="button" onClick={() => setSelected(null)} className="rounded-full bg-white/12 px-4 py-2 text-sm font-bold">Close</button></div>
           <div className="min-h-0 flex-1 overflow-hidden"><PhotoImage photo={selected} className="h-full w-full object-contain" /></div>
           <div className="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">{openedFigures.length > 0 && <div className="mb-3"><JourneyStrip figures={openedFigures} /></div>}<p className="text-xs text-white/70">{selected.note || 'No note'}</p>{deleteConfirm === selected.id ? <div className="mt-3 flex gap-2"><button type="button" onClick={() => { void store.deletePhoto(selected.id); setSelected(null); setDeleteConfirm(null) }} className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold">Delete forever</button><button type="button" onClick={() => setDeleteConfirm(null)} className="rounded-xl bg-white/12 px-4 py-2 text-xs font-bold">Cancel</button></div> : <button type="button" onClick={() => setDeleteConfirm(selected.id)} className="mt-3 text-xs font-bold text-red-300">Delete private photo</button>}</div>
         </div>

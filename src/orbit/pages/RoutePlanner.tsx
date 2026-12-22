@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/Icons.tsx'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
+import { todayIso } from '../../lib/plan.ts'
 import { ACCENTS } from '../../lib/theme.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { missionLabel } from '../domain/analysis.ts'
@@ -226,7 +227,7 @@ export function RoutePlanner() {
 
   const commitManual = (): void => {
     if (!userId || manualPoints.length < 2) return setMessage('Tap at least two map points to draw a route.')
-    const route = routeFromPoints(userId, `${t('Drawn route')} · ${new Date().toLocaleDateString()}`, manualPoints, mission)
+    const route = routeFromPoints(userId, `${t('Drawn route')} · ${t(todayIso())}`, manualPoints, mission)
     setSelected(route)
     setCandidates([])
     setManual(false)

@@ -66,6 +66,14 @@ export interface CoverCrop {
   height: number
 }
 
+export function progressPoseLabel(pose: ProgressPose, language: IntroLanguage): string {
+  return ({
+    en: { front: 'Front', side: 'Side', back: 'Back' },
+    ro: { front: 'Față', side: 'Profil', back: 'Spate' },
+    th: { front: 'ด้านหน้า', side: 'ด้านข้าง', back: 'ด้านหลัง' },
+  })[language][pose]
+}
+
 export function formatProgressPhotoMoment(
   photo: Pick<ProgressPhoto, 'captured_at' | 'local_date'>,
   language: IntroLanguage,
