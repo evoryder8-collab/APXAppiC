@@ -192,17 +192,18 @@ struct APEXTopBar: View {
 }
 
 struct APEXPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
     var color: Color = APEXColor.amber
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(APEXFont.body(17, weight: .bold))
             .foregroundStyle(color == APEXColor.amber || color == APEXColor.teal || color == APEXColor.green || color == APEXColor.cyan ? APEXColor.ink : .white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 58)
+            .frame(maxWidth: .infinity, minHeight: 58)
             .background(color.gradient, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
             .shadow(color: color.opacity(0.3), radius: configuration.isPressed ? 5 : 16, y: 8)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .opacity(isEnabled ? 1 : 0.5)
             .animation(.snappy(duration: 0.18), value: configuration.isPressed)
     }
 }

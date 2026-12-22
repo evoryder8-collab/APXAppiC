@@ -112,7 +112,6 @@ struct EmailAuthView: View {
                         }
                         .buttonStyle(APEXPrimaryButtonStyle())
                         .disabled(!canSubmit)
-                        .opacity(canSubmit ? 1 : 0.5)
                     }
                 }
 

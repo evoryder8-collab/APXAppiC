@@ -6,6 +6,7 @@ import SwiftUI
 /// give up. Only what changes the plan is asked: nothing here is collected
 /// because it would be nice to have.
 struct InductionView: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
@@ -16,9 +17,7 @@ struct InductionView: View {
     @State private var baselineSex = ""
     @State private var weightText = ""
     @State private var heightText = ""
-    @State private var birthDayText = ""
-    @State private var birthMonthText = ""
-    @State private var birthYearText = ""
+    @State private var birthdate = ""
     @State private var legalDocument: OnboardingLegalDocument?
     @State private var showDeclineExplanation = false
     @FocusState private var baselineField: BaselineField?
@@ -49,9 +48,10 @@ struct InductionView: View {
 
     @State private var draftOwner: UUID?
     private var draft: Draft {
-        Draft(step: step, pulse: pulsePage, input: input, sex: baselineSex, weight: weightText,
-              height: heightText, day: birthDayText, month: birthMonthText, year: birthYearText,
-              safety: safetyAcknowledged)
+        let born = birthdate.split(separator: "-").map(String.init)
+        return Draft(step: step, pulse: pulsePage, input: input, sex: baselineSex, weight: weightText,
+                     height: heightText, day: born.count == 3 ? born[2] : "", month: born.count == 3 ? born[1] : "",
+                     year: born.count == 3 ? born[0] : "", safety: safetyAcknowledged)
     }
 
     private static func draftURL(_ owner: UUID) -> URL {
@@ -77,10 +77,15 @@ struct InductionView: View {
         baselineSex = saved.sex
         weightText = saved.weight
         heightText = saved.height
-        birthDayText = saved.day
-        birthMonthText = saved.month
-        birthYearText = saved.year
+        birthdate = Self.birthdate(day: saved.day, month: saved.month, year: saved.year)
         safetyAcknowledged = saved.safety
+    }
+
+    /// A setup begun on an earlier build kept the day, month and year as they were typed.
+    static func birthdate(day: String, month: String, year: String) -> String {
+        guard let day = Int(day), let month = Int(month), let year = Int(year) else { return "" }
+        let value = String(format: "%04d-%02d-%02d", year, month, day)
+        return FBDate.validDate(value) == nil ? "" : value
     }
 
     private func persistDraft(_ value: Draft) {
@@ -224,7 +229,7 @@ struct InductionView: View {
                         .disabled(baselineField == .weight)
                         .accessibilityIdentifier("induction-baseline-keyboard-previous")
                     Spacer()
-                    Button(language.text(baselineField == .birthYear ? "Done" : "Next")) {
+                    Button(language.text(baselineField == .height ? "Done" : "Next")) {
                         moveBaselineFocus(by: 1)
                     }
                     .accessibilityIdentifier("induction-baseline-keyboard-next")
@@ -232,51 +237,10 @@ struct InductionView: View {
                 .font(.body.weight(.semibold))
                 .frame(minHeight: 44)
             }
-            HStack(spacing: 12) {
-                if step > 0 {
-                    Button(language.text(.back)) {
-                        withAnimation(.snappy) { step -= 1 }
-                    }
-                    .font(APEXFont.body(15, weight: .semibold))
-                    .buttonStyle(.plain)
-                    .disabled(session.isBusy)
-                }
-                Spacer()
-                Button {
-                    guard canContinue else {
-                        revealRequiredAnswer()
-                        return
-                    }
-                    if step == 0 {
-                        input.dataConsent = TrainingInduction.DataConsent(
-                            termsVersion: TrainingInduction.currentTermsVersion,
-                            privacyVersion: TrainingInduction.currentPrivacyVersion,
-                            acceptedAt: Date().ISO8601Format()
-                        )
-                        withAnimation(.snappy) { step += 1 }
-                    } else if step == 1, let bodyBaseline {
-                        input.bodyBaseline = bodyBaseline
-                        baselineField = nil
-                        withAnimation(.snappy) { step += 1 }
-                    } else if step == 2 && session.inductionRequiresStartingPoints && input.avatarStartingPoints == nil {
-                        advanceAfterSavingPoints = true
-                        choosingStartingPoints = true
-                    } else if step == stepCount - 1 {
-                        guard let operation = session.accountOperationLease() else { return }
-                        Task { await session.completeInduction(input, operation: operation) }
-                    } else {
-                        withAnimation(.snappy) { step += 1 }
-                    }
-                } label: {
-                    HStack {
-                        Text(language.text(step == stepCount - 1 ? "Build my plan" : "Continue"))
-                        Image(systemName: "arrow.right")
-                    }
-                }
-                .buttonStyle(APEXPrimaryButtonStyle())
-                .frame(maxWidth: 220)
-                .disabled(session.isBusy || (step < 3 && !canContinue))
-                .accessibilityIdentifier("induction-next")
+            if textSize.isAccessibilitySize {
+                VStack(spacing: 8) { nextButton; backButton }
+            } else {
+                HStack(spacing: 12) { backButton; Spacer(); nextButton.frame(maxWidth: 220) }
             }
 
             if TrainingInduction.canSkipRemaining(step: step, input: input) {
@@ -289,6 +253,55 @@ struct InductionView: View {
             }
         }
         .padding(22)
+    }
+
+    @ViewBuilder
+    private var backButton: some View {
+        if step > 0 {
+            Button(language.text(.back)) {
+                withAnimation(.snappy) { step -= 1 }
+            }
+            .font(APEXFont.body(15, weight: .semibold))
+            .buttonStyle(.plain)
+            .disabled(session.isBusy)
+        }
+    }
+
+    private var nextButton: some View {
+        Button {
+            guard canContinue else {
+                revealRequiredAnswer()
+                return
+            }
+            if step == 0 {
+                input.dataConsent = TrainingInduction.DataConsent(
+                    termsVersion: TrainingInduction.currentTermsVersion,
+                    privacyVersion: TrainingInduction.currentPrivacyVersion,
+                    acceptedAt: Date().ISO8601Format()
+                )
+                withAnimation(.snappy) { step += 1 }
+            } else if step == 1, let bodyBaseline {
+                input.bodyBaseline = bodyBaseline
+                baselineField = nil
+                withAnimation(.snappy) { step += 1 }
+            } else if step == 2 && session.inductionRequiresStartingPoints && input.avatarStartingPoints == nil {
+                advanceAfterSavingPoints = true
+                choosingStartingPoints = true
+            } else if step == stepCount - 1 {
+                guard let operation = session.accountOperationLease() else { return }
+                Task { await session.completeInduction(input, operation: operation) }
+            } else {
+                withAnimation(.snappy) { step += 1 }
+            }
+        } label: {
+            HStack {
+                Text(language.text(step == stepCount - 1 ? "Build my plan" : "Continue"))
+                Image(systemName: "arrow.right")
+            }
+        }
+        .buttonStyle(APEXPrimaryButtonStyle())
+        .disabled(session.isBusy || (step < 3 && !canContinue))
+        .accessibilityIdentifier("induction-next")
     }
 
     private func skip() {
@@ -524,24 +537,20 @@ struct InductionView: View {
                 keyboard: .decimalPad
             )
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text(language.text("Date of birth"))
-                    .font(APEXFont.body(13, weight: .bold))
-                    .foregroundStyle(APEXColor.secondaryInk)
-                HStack(spacing: 9) {
-                    datePartField(language.text("DD"), text: $birthDayText, field: .birthDay, width: 70)
-                    datePartField(language.text("MM"), text: $birthMonthText, field: .birthMonth, width: 70)
-                    datePartField(language.text("YYYY"), text: $birthYearText, field: .birthYear, width: 104)
-                    Spacer(minLength: 0)
-                }
+            StoredDateRow(title: "Date of birth", kind: .birthdate, stored: birthdate, identifier: "induction-baseline-birthdate") { next in
+                birthdate = next
             }
+            .font(APEXFont.body(14, weight: .bold))
             .padding(15)
             .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 18))
 
-            if hasStartedBodyEntry && bodyBaseline == nil {
+            if !birthdate.isEmpty, !StoredDateKind.isSupported(birthdate: birthdate) {
+                AgeLimitNotice()
+            } else if hasStartedBodyEntry && bodyBaseline == nil {
                 Label(language.text("Enter a valid weight, height and date of birth."), systemImage: "info.circle")
                     .font(APEXFont.body(12, weight: .semibold))
                     .foregroundStyle(APEXColor.amberDeep)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Text(language.text("FITR MAX derives age from your birthdate so it stays accurate. These facts initialise nutrition; they never become public profile text."))
@@ -596,26 +605,8 @@ struct InductionView: View {
         .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 18))
     }
 
-    private func datePartField(
-        _ placeholder: String,
-        text: Binding<String>,
-        field: BaselineField,
-        width: CGFloat
-    ) -> some View {
-        TextField(placeholder, text: text)
-            .keyboardType(.numberPad)
-            .multilineTextAlignment(.center)
-            .font(APEXFont.mono(16, weight: .bold))
-            .padding(.vertical, 11)
-            .frame(width: width)
-            .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 13))
-            .focused($baselineField, equals: field)
-            .accessibilityIdentifier("induction-baseline-\(field.rawValue)")
-    }
-
     private var hasStartedBodyEntry: Bool {
-        !baselineSex.isEmpty || !weightText.isEmpty || !heightText.isEmpty ||
-            !birthDayText.isEmpty || !birthMonthText.isEmpty || !birthYearText.isEmpty
+        !baselineSex.isEmpty || !weightText.isEmpty || !heightText.isEmpty || !birthdate.isEmpty
     }
 
     private func moveBaselineFocus(by offset: Int) {
@@ -634,27 +625,9 @@ struct InductionView: View {
     }
 
     private var bodyBaseline: TrainingInduction.BodyBaseline? {
-        guard let weight = Double(weightText.replacingOccurrences(of: ",", with: ".")),
-              let height = Double(heightText.replacingOccurrences(of: ",", with: ".")),
-              let day = Int(birthDayText),
-              let month = Int(birthMonthText),
-              let year = Int(birthYearText)
-        else { return nil }
-
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        let components = DateComponents(calendar: calendar, year: year, month: month, day: day)
-        guard let date = calendar.date(from: components),
-              calendar.component(.year, from: date) == year,
-              calendar.component(.month, from: date) == month,
-              calendar.component(.day, from: date) == day
-        else { return nil }
-
+        guard let weight = Double(typed: weightText), let height = Double(typed: heightText) else { return nil }
         let baseline = TrainingInduction.BodyBaseline(
-            sex: baselineSex,
-            weightKG: weight,
-            heightCM: height,
-            birthdate: String(format: "%04d-%02d-%02d", year, month, day)
+            sex: baselineSex, weightKG: weight, heightCM: height, birthdate: birthdate
         )
         return baseline.isValid ? baseline : nil
     }
@@ -1174,7 +1147,7 @@ struct InductionView: View {
 }
 
 private enum BaselineField: String, Hashable, CaseIterable {
-    case weight, height, birthDay, birthMonth, birthYear
+    case weight, height
 }
 
 private enum OnboardingLegalDocument: String, Identifiable {
