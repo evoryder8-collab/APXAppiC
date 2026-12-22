@@ -26,6 +26,18 @@ test('completed Orbit run is authoritative and removes overlapping manual distan
   assert.ok(!result.removeIds.includes('massage'))
 })
 
+test('two runs on one day keep two rows, one run saved twice keeps one', () => {
+  const morning = run()
+  const evening = run({ id: '00000000-0000-4000-8000-000000000402', client_idempotency_key: 'evening' })
+  const typed: ActivityLog = { ...authoritativeActivityLogs([], morning, profile).orbitLog, id: 'typed', source: 'manual' }
+  let logs = [typed]
+  for (const item of [morning, evening, evening]) {
+    const { removeIds, orbitLog } = authoritativeActivityLogs(logs, item, profile)
+    logs = [...logs.filter((log) => !removeIds.includes(log.id)), orbitLog]
+  }
+  assert.deepEqual(logs.map((log) => log.id), [morning, evening].map((item) => authoritativeActivityLogs([], item, profile).orbitLog.id))
+})
+
 test('Orbit imported activity uses a database-safe deterministic UUID', () => {
   const first = importedActivityForRun(run())
   const second = importedActivityForRun(run())
