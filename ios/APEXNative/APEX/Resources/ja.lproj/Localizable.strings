@@ -382,7 +382,6 @@
 "%d %@ %@" = "%d %@ %@";
 "%d g" = "%d g";
 "%d kcal" = "%d kcal";
-"%d kcal / 100" = "%d kcal / 100";
 "%d m" = "%d m";
 "%d min" = "%d min";
 "%d min · %@" = "%d min · %@";
@@ -476,7 +475,6 @@
 "Completed" = "完了";
 "Configure" = "設定";
 "Configure amount" = "量を設定";
-"Confirm food" = "食品を確認";
 "Connect Apple Health" = "Apple Healthに接続";
 "Consistency" = "継続性";
 "Body signals" = "身体のシグナル";
@@ -507,7 +505,6 @@
 "Create preset" = "プリセットを作成";
 "Create a custom meal" = "カスタムの食事を作成";
 "Create your own workout" = "自分のワークアウトを作成";
-"Could not log food" = "食品を記録できませんでした";
 "Could not save meal" = "食事を保存できませんでした";
 "Could not save preset" = "プリセットを保存できませんでした";
 "Could not save checkpoint" = "チェックポイントを保存できませんでした";
@@ -693,7 +690,6 @@
 "Light meal" = "軽い食事";
 "Large meal" = "大きめの食事";
 "Lock" = "ロック";
-"Log food" = "食事を記録";
 "Log out" = "ログアウト";
 "Log as planned" = "予定どおり記録";
 "Log what you actually ate" = "実際に食べたものを記録";
@@ -826,7 +822,6 @@
 "More from Orbit" = "Orbitのその他";
 "More information needed" = "もう少し情報が必要です";
 "Needs clearance" = "医師の許可が必要";
-"No food found" = "食品が見つかりません";
 "No stats yet" = "まだデータがありません";
 "No subject" = "被写体なし";
 "No saved routes yet" = "保存したルートはまだありません";
@@ -1278,7 +1273,6 @@
 "The run stayed appropriately controlled for recovery." = "ランは回復に適した強度に収まっていました。";
 "The run does not require a strength-programme change." = "このランに合わせて筋力プログラムを変える必要はありません。";
 "Training and Avatar remain coordinated" = "トレーニングとアバターは連動したままです";
-"Try the exact product name or scan its barcode." = "正確な商品名で検索するか、バーコードを読み取ってください。";
 "Three 60-minute sessions + normal errands" = "60分のマッサージ施術3件＋普段の用事";
 "Under 5k steps · under 2h on feet" = "5,000歩未満・立つ／歩く時間2時間未満";
 "Best realistic performance" = "現実的なベストの成績";

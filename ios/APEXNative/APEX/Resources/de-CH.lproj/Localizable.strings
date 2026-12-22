@@ -382,7 +382,6 @@
 "%d %@ %@" = "%d %@ %@";
 "%d g" = "%d g";
 "%d kcal" = "%d kcal";
-"%d kcal / 100" = "%d kcal / 100";
 "%d m" = "%d m";
 "%d min" = "%d min";
 "%d min · %@" = "%d min · %@";
@@ -476,7 +475,6 @@
 "Completed" = "Abgschlosse";
 "Configure" = "Iirichte";
 "Configure amount" = "Mengi iirichte";
-"Confirm food" = "Läbesmittel bestätige";
 "Connect Apple Health" = "Apple Health verbinde";
 "Consistency" = "Beständigkeit";
 "Body signals" = "Körpersignal";
@@ -507,7 +505,6 @@
 "Create preset" = "Vorlag erstelle";
 "Create a custom meal" = "Eigeni Mahlzit erstelle";
 "Create your own workout" = "Eigets Workout erstelle";
-"Could not log food" = "Läbesmittel nöd erfasst";
 "Could not save meal" = "Mahlzit nöd gsicheret";
 "Could not save preset" = "Vorlag nöd gsicheret";
 "Could not save checkpoint" = "Ufnahm nöd gsicheret";
@@ -693,7 +690,6 @@
 "Light meal" = "Lichti Mahlzit";
 "Large meal" = "Grossi Mahlzit";
 "Lock" = "Sperre";
-"Log food" = "Ässe erfasse";
 "Log out" = "Abmelde";
 "Log as planned" = "Wie plant erfasse";
 "Log what you actually ate" = "Erfass, was du würklich ggässe häsch";
@@ -826,7 +822,6 @@
 "More from Orbit" = "Meh vo Orbit";
 "More information needed" = "Meh Aagabe nötig";
 "Needs clearance" = "Freigab nötig";
-"No food found" = "Kei Läbesmittel gfunde";
 "No stats yet" = "No kei Wärt";
 "No subject" = "Kes Motiv";
 "No saved routes yet" = "No kei gspeicherti Route";
@@ -1278,7 +1273,6 @@
 "The run stayed appropriately controlled for recovery." = "De Lauf isch passend kontrolliert bliebe für d Erholig.";
 "The run does not require a strength-programme change." = "De Lauf brucht kei Änderig am Chraftprogramm.";
 "Training and Avatar remain coordinated" = "Training und Avatar bliibed ufenand abgstimmt";
-"Try the exact product name or scan its barcode." = "De gnau Produktname versueche oder Barcode scanne.";
 "Three 60-minute sessions + normal errands" = "Drei Massagen à 60 Minuten + normale Besorgungen";
 "Under 5k steps · under 2h on feet" = "Weniger als 5'000 Schritte · unter 2 Std. auf den Beinen";
 "Best realistic performance" = "Bescht realistischi Leistig";

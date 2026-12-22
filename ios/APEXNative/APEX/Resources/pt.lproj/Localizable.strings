@@ -382,7 +382,6 @@
 "%d %@ %@" = "%d %@ %@";
 "%d g" = "%d g";
 "%d kcal" = "%d kcal";
-"%d kcal / 100" = "%d kcal / 100";
 "%d m" = "%d m";
 "%d min" = "%d min";
 "%d min · %@" = "%d min · %@";
@@ -476,7 +475,6 @@
 "Completed" = "Concluído";
 "Configure" = "Configurar";
 "Configure amount" = "Configurar a quantidade";
-"Confirm food" = "Confirmar o alimento";
 "Connect Apple Health" = "Ligar ao Apple Health";
 "Consistency" = "Consistência";
 "Body signals" = "Sinais do corpo";
@@ -507,7 +505,6 @@
 "Create preset" = "Criar predefinição";
 "Create a custom meal" = "Criar uma refeição personalizada";
 "Create your own workout" = "Cria o teu treino";
-"Could not log food" = "Não foi possível registar o alimento";
 "Could not save meal" = "Não foi possível guardar a refeição";
 "Could not save preset" = "Não foi possível guardar a predefinição";
 "Could not save checkpoint" = "Não foi possível guardar o registo";
@@ -693,7 +690,6 @@
 "Light meal" = "Refeição leve";
 "Large meal" = "Refeição grande";
 "Lock" = "Bloquear";
-"Log food" = "Registar comida";
 "Log out" = "Terminar sessão";
 "Log as planned" = "Registar como planeado";
 "Log what you actually ate" = "Regista o que realmente comeste";
@@ -826,7 +822,6 @@
 "More from Orbit" = "Mais do Orbit";
 "More information needed" = "São precisas mais informações";
 "Needs clearance" = "Precisa de autorização médica";
-"No food found" = "Nenhum alimento encontrado";
 "No stats yet" = "Ainda sem dados";
 "No subject" = "Ninguém na imagem";
 "No saved routes yet" = "Ainda não há percursos guardados";
@@ -1278,7 +1273,6 @@
 "The run stayed appropriately controlled for recovery." = "A corrida manteve-se controlada para a recuperação.";
 "The run does not require a strength-programme change." = "A corrida não exige alterar o programa de força.";
 "Training and Avatar remain coordinated" = "Treino e Avatar mantêm-se coordenados";
-"Try the exact product name or scan its barcode." = "Tenta o nome exato do produto ou lê o código de barras.";
 "Three 60-minute sessions + normal errands" = "3 sessões de 60 minutos + tarefas do dia a dia";
 "Under 5k steps · under 2h on feet" = "Menos de 5 mil passos · menos de 2 h de pé";
 "Best realistic performance" = "Melhor desempenho realista";

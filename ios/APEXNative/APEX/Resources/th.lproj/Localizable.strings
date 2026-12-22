@@ -26,7 +26,6 @@
 "%d kcal   P %d   F %d   C %d" = "%d กิโลแคลอรี   โปรตีน %d   ไขมัน %d   คาร์บ %d";
 "%d kcal · P %d · C %d · F %d" = "%d กิโลแคลอรี · โปรตีน %d · คาร์บ %d · ไขมัน %d";
 "%d kcal · P %d · C %d · F %d per 100" = "%d กิโลแคลอรี · โปรตีน %d · คาร์บ %d · ไขมัน %d ต่อ 100";
-"%d kcal / 100" = "%d กิโลแคลอรี / 100";
 "%d kcal target · %d g protein" = "เป้าหมาย %d กิโลแคลอรี · โปรตีน %d กรัม";
 "%d kcal TDEE · PAL %.2f · %@" = "TDEE %d กิโลแคลอรี · PAL %.2f · %@";
 "%d km · paused and protected" = "%d กม. · หยุดไว้และเก็บข้อมูลแล้ว";
@@ -617,7 +616,6 @@
 "Configure" = "ตั้งค่า";
 "Configure amount" = "ตั้งค่าปริมาณ";
 "Configure food amount" = "ตั้งค่าปริมาณอาหาร";
-"Confirm food" = "ยืนยันอาหาร";
 "confirm label dose" = "ตรวจขนาดจากฉลาก";
 "Connect Apple Health" = "เชื่อมต่อ Apple Health";
 "Consistency" = "ความสม่ำเสมอ";
@@ -652,7 +650,6 @@
 "Corrective work, never to failure" = "งานปรับแก้ท่าทาง ห้ามเล่นจนหมดแรง";
 "Couch Stretch" = "คาวช์สเตรตช์";
 "Could not clear this day." = "ไม่สามารถล้างข้อมูลของวันนี้ได้";
-"Could not log food" = "บันทึกอาหารไม่สำเร็จ";
 "Could not paste this day." = "ไม่สามารถวางข้อมูลของวันนี้ได้";
 "Could not save checkpoint" = "บันทึกจุดความก้าวหน้าไม่สำเร็จ";
 "Count in 30-minute blocks." = "นับเป็นช่วงละ 30 นาที";
@@ -1416,7 +1413,6 @@
 "Log as planned" = "บันทึกตามแผน";
 "Log at least five of the next seven days; more intake and hydration evidence will make this assessment materially sharper." = "บันทึกอย่างน้อย 5 ใน 7 วันข้างหน้า ข้อมูลอาหารและน้ำที่มากขึ้นจะทำให้ประเมินได้แม่นขึ้น";
 "Log exercises, sets, reps and weight after training." = "บันทึกท่า เซต จำนวนครั้ง และน้ำหนักหลังฝึก";
-"Log food" = "บันทึกอาหาร";
 "Log history" = "ประวัติบันทึก";
 "Log meal" = "บันทึกมื้อนี้";
 "Log out" = "ออกจากระบบ";
@@ -1661,7 +1657,6 @@
 "No exact saved food matched this guide item. Search results are ready for you to choose the correct label." = "ไม่พบอาหารที่บันทึกไว้ตรงกับรายการนี้ ผลการค้นหาพร้อมให้เลือกฉลากที่ถูกต้อง";
 "No exercises found" = "ไม่พบท่าออกกำลังกาย";
 "No exercises selected yet" = "ยังไม่ได้เลือกท่า";
-"No food found" = "ไม่พบอาหาร";
 "No guided workout is planned for this day." = "วันนี้ไม่มีแผนฝึกแบบมีผู้แนะนำ";
 "No HR" = "ไม่มีข้อมูลหัวใจ";
 "No intake logged yet" = "ยังไม่ได้บันทึกอาหาร";
@@ -2776,7 +2771,6 @@
 "Triceps" = "ไตรเซปส์";
 "Tripod shoot" = "ถ่ายด้วยขาตั้ง";
 "Try a brand, another spelling, or create a private food from the package label." = "ลองค้นหาด้วยยี่ห้อ การสะกดแบบอื่น หรือสร้างอาหารส่วนตัวจากฉลากบรรจุภัณฑ์";
-"Try the exact product name or scan its barcode." = "ลองค้นหาชื่อสินค้าที่ตรงหรือสแกนบาร์โค้ด";
 "Tu" = "อ.";
 "TUE SHORT" = "อ";
 "Tune this block" = "ปรับกิจกรรมนี้";

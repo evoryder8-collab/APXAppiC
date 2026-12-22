@@ -382,7 +382,6 @@
 "%d %@ %@" = "%d %@ %@";
 "%d g" = "%d g";
 "%d kcal" = "%d kcal";
-"%d kcal / 100" = "%d kcal / 100";
 "%d m" = "%d m";
 "%d min" = "%d min";
 "%d min · %@" = "%d min · %@";
@@ -476,7 +475,6 @@
 "Completed" = "Abgeschlossen";
 "Configure" = "Einrichten";
 "Configure amount" = "Menge festlegen";
-"Confirm food" = "Lebensmittel bestätigen";
 "Connect Apple Health" = "Apple Health verbinden";
 "Consistency" = "Beständigkeit";
 "Body signals" = "Körpersignale";
@@ -507,7 +505,6 @@
 "Create preset" = "Vorlage erstellen";
 "Create a custom meal" = "Eigene Mahlzeit erstellen";
 "Create your own workout" = "Eigenes Workout erstellen";
-"Could not log food" = "Lebensmittel nicht erfasst";
 "Could not save meal" = "Mahlzeit nicht gesichert";
 "Could not save preset" = "Vorlage nicht gesichert";
 "Could not save checkpoint" = "Aufnahme nicht gesichert";
@@ -693,7 +690,6 @@
 "Light meal" = "Leichte Mahlzeit";
 "Large meal" = "Große Mahlzeit";
 "Lock" = "Sperren";
-"Log food" = "Essen erfassen";
 "Log out" = "Abmelden";
 "Log as planned" = "Wie geplant erfassen";
 "Log what you actually ate" = "Erfasse, was du wirklich gegessen hast";
@@ -826,7 +822,6 @@
 "More from Orbit" = "Mehr von Orbit";
 "More information needed" = "Mehr Angaben nötig";
 "Needs clearance" = "Freigabe nötig";
-"No food found" = "Kein Lebensmittel gefunden";
 "No stats yet" = "Noch keine Werte";
 "No subject" = "Kein Motiv";
 "No saved routes yet" = "Noch keine gespeicherten Routen";
@@ -1278,7 +1273,6 @@
 "The run stayed appropriately controlled for recovery." = "Der Lauf blieb kontrolliert genug für die Erholung.";
 "The run does not require a strength-programme change." = "Der Lauf erfordert keine Änderung am Kraftprogramm.";
 "Training and Avatar remain coordinated" = "Training und Avatar bleiben aufeinander abgestimmt";
-"Try the exact product name or scan its barcode." = "Den genauen Produktnamen versuchen oder Barcode scannen.";
 "Three 60-minute sessions + normal errands" = "Drei Massagen à 60 Minuten + normale Erledigungen";
 "Under 5k steps · under 2h on feet" = "Weniger als 5.000 Schritte · unter 2 Std. auf den Beinen";
 "Best realistic performance" = "Beste realistische Leistung";

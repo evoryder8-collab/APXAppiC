@@ -26,7 +26,6 @@
 "%d kcal   P %d   F %d   C %d" = "%d kcal   P %d   G %d   C %d";
 "%d kcal · P %d · C %d · F %d" = "%d kcal · P %d · C %d · G %d";
 "%d kcal · P %d · C %d · F %d per 100" = "%d kcal · P %d · C %d · G %d per 100";
-"%d kcal / 100" = "%d kcal / 100";
 "%d kcal target · %d g protein" = "Țintă %d kcal · %d g proteine";
 "%d kcal TDEE · PAL %.2f · %@" = "TDEE %d kcal · PAL %.2f · %@";
 "%d km · paused and protected" = "%d km · pus pe pauză și păstrat";
@@ -617,7 +616,6 @@
 "Configure" = "Configurează";
 "Configure amount" = "Configurează cantitatea";
 "Configure food amount" = "Configurează cantitatea alimentului";
-"Confirm food" = "Confirmă alimentul";
 "confirm label dose" = "confirmă doza de pe etichetă";
 "Connect Apple Health" = "Conectează Apple Health";
 "Consistency" = "Consecvență";
@@ -652,7 +650,6 @@
 "Corrective work, never to failure" = "Exerciții corective, niciodată până la epuizare";
 "Couch Stretch" = "Întindere couch stretch";
 "Could not clear this day." = "Ziua nu a putut fi ștearsă.";
-"Could not log food" = "Alimentul nu a putut fi înregistrat";
 "Could not paste this day." = "Ziua nu a putut fi lipită.";
 "Could not save checkpoint" = "Reperul nu a putut fi salvat";
 "Count in 30-minute blocks." = "Numără în blocuri de 30 de minute.";
@@ -1416,7 +1413,6 @@
 "Log as planned" = "Înregistrează conform planului";
 "Log at least five of the next seven days; more intake and hydration evidence will make this assessment materially sharper." = "Înregistrează cel puțin cinci din următoarele șapte zile. Mai multe date despre hrană și apă vor face evaluarea mai precisă.";
 "Log exercises, sets, reps and weight after training." = "Înregistrează exercițiile, seturile, repetările și greutatea după antrenament.";
-"Log food" = "Înregistrează alimentul";
 "Log history" = "Istoric jurnal";
 "Log meal" = "Înregistrează masa";
 "Log out" = "Deconectare";
@@ -1661,7 +1657,6 @@
 "No exact saved food matched this guide item. Search results are ready for you to choose the correct label." = "Niciun aliment salvat nu corespunde exact acestui element. Rezultatele căutării sunt pregătite pentru a alege eticheta corectă.";
 "No exercises found" = "Nu s-au găsit exerciții";
 "No exercises selected yet" = "Nu ai selectat încă exerciții";
-"No food found" = "Nu s-a găsit niciun aliment";
 "No guided workout is planned for this day." = "Nu este planificat niciun antrenament ghidat pentru această zi.";
 "No HR" = "Fără puls";
 "No intake logged yet" = "Nu este înregistrat încă aportul";
@@ -2776,7 +2771,6 @@
 "Triceps" = "Tricepși";
 "Tripod shoot" = "Filmare cu trepied";
 "Try a brand, another spelling, or create a private food from the package label." = "Încearcă o marcă, o altă scriere sau creează un aliment privat după eticheta ambalajului.";
-"Try the exact product name or scan its barcode." = "Încearcă numele exact al produsului sau scanează codul de bare.";
 "Tu" = "Ma";
 "TUE SHORT" = "Ma";
 "Tune this block" = "Ajustează activitatea";

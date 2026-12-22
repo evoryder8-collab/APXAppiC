@@ -382,7 +382,6 @@
 "%d %@ %@" = "%d %@ %@";
 "%d g" = "%d g";
 "%d kcal" = "%d kcal";
-"%d kcal / 100" = "%d kcal / 100";
 "%d m" = "%d m";
 "%d min" = "%d min";
 "%d min · %@" = "%d min · %@";
@@ -476,7 +475,6 @@
 "Completed" = "Completato";
 "Configure" = "Configura";
 "Configure amount" = "Configura la quantità";
-"Confirm food" = "Conferma l'alimento";
 "Connect Apple Health" = "Collega Apple Health";
 "Consistency" = "Costanza";
 "Body signals" = "Segnali del corpo";
@@ -507,7 +505,6 @@
 "Create preset" = "Crea preset";
 "Create a custom meal" = "Crea un pasto personalizzato";
 "Create your own workout" = "Crea il tuo allenamento";
-"Could not log food" = "Impossibile registrare l'alimento";
 "Could not save meal" = "Impossibile salvare il pasto";
 "Could not save preset" = "Impossibile salvare il preset";
 "Could not save checkpoint" = "Impossibile salvare il checkpoint";
@@ -693,7 +690,6 @@
 "Light meal" = "Pasto leggero";
 "Large meal" = "Pasto abbondante";
 "Lock" = "Blocca";
-"Log food" = "Registra il cibo";
 "Log out" = "Esci";
 "Log as planned" = "Registra come previsto";
 "Log what you actually ate" = "Registra ciò che hai davvero mangiato";
@@ -826,7 +822,6 @@
 "More from Orbit" = "Altro da Orbit";
 "More information needed" = "Servono altre informazioni";
 "Needs clearance" = "Serve il via libera medico";
-"No food found" = "Nessun alimento trovato";
 "No stats yet" = "Ancora nessun dato";
 "No subject" = "Nessun soggetto";
 "No saved routes yet" = "Ancora nessun percorso salvato";
@@ -1278,7 +1273,6 @@
 "The run stayed appropriately controlled for recovery." = "La corsa è rimasta controllata per il recupero.";
 "The run does not require a strength-programme change." = "La corsa non richiede modifiche al programma di forza.";
 "Training and Avatar remain coordinated" = "Allenamento e Avatar restano coordinati";
-"Try the exact product name or scan its barcode." = "Prova il nome esatto del prodotto o scansiona il codice.";
 "Three 60-minute sessions + normal errands" = "3 sessioni da 60 minuti + commissioni quotidiane";
 "Under 5k steps · under 2h on feet" = "Meno di 5.000 passi · meno di 2 h in piedi";
 "Best realistic performance" = "Migliore prestazione realistica";
