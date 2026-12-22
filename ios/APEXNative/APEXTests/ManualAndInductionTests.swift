@@ -2486,6 +2486,67 @@ final class TrainingInductionTests: XCTestCase {
         XCTAssertEqual(recommendation.weight, 40 + rebuiltExercise.incrementKG)
     }
 
+    /// The usable height of a 375 x 667 phone is 647 points, of a 375 x 812 phone 728.
+    @MainActor
+    func testTheWelcomeScreenScrollsOnAShortPhone() async throws {
+        let session = AppSession(developerSandboxRole: .coach)
+        defer { session.invalidateDeveloperSandbox() }
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        func contentHeight(_ height: CGFloat) async throws -> CGFloat {
+            let host = UIHostingController(rootView: WelcomeView().environment(session))
+            host.safeAreaRegions = []
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 375, height: height)
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            host.view.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(300))
+            var views = [host.view!]
+            while !views.isEmpty {
+                let view = views.removeFirst()
+                if let scroll = view as? UIScrollView, scroll.bounds.width == 375 { return scroll.contentSize.height }
+                views += view.subviews
+            }
+            return try XCTUnwrap(nil, "the welcome screen does not scroll")
+        }
+        // Below the first screen there is only the row for a workout code.
+        let row = try await contentHeight(728) - 728
+        XCTAssertLessThan(row, 70)
+        let short = try await contentHeight(647)
+        XCTAssertGreaterThan(short, 647 + row, "the figure, the words and the three ways in need more than 647 points")
+    }
+
+    func testOnlyAProgrammeFromBeforeTheGeneratedPlanCanBeRestored() throws {
+        let authored = APEXDebugFixture.dashboard()
+        let owner = try XCTUnwrap(authored.profile?.userID)
+        let input = input()
+        func installing(_ data: DashboardData) throws -> DashboardData {
+            let plan = TrainingInduction.generate(userID: owner, input: input, existingPrograms: data.programs)
+            var settings = TrainingInduction.protectingOriginalProgramme(try XCTUnwrap(data.settings), in: data)
+            settings.addons["training_induction"] = .object(plan.induction)
+            settings.addons["newbie_mode"] = .bool(true)
+            return TrainingInduction.applyingGeneratedPlan(plan, settings: settings, to: data)
+        }
+
+        // A new person: the plan from the setup questions is the only plan there is.
+        var fresh = authored
+        fresh.programs = []
+        fresh.programDays = []
+        fresh.exercises = []
+        fresh = try installing(fresh)
+        XCTAssertFalse(TrainingInduction.activeProgramDays(in: fresh).isEmpty)
+        let cleared = try XCTUnwrap(TrainingInduction.restoration(in: fresh, userID: owner))
+        XCTAssertTrue(TrainingInduction.activeProgramDays(in: cleared.dashboard).isEmpty, "restoring would leave no plan")
+        XCTAssertFalse(TrainingInduction.canRestoreOriginalProgramme(in: fresh))
+
+        // Someone who had a programme before can get it back.
+        let rebuilt = try installing(authored)
+        XCTAssertTrue(TrainingInduction.canRestoreOriginalProgramme(in: rebuilt))
+        let restored = try XCTUnwrap(TrainingInduction.restoration(in: rebuilt, userID: owner))
+        XCTAssertFalse(TrainingInduction.activeProgramDays(in: restored.dashboard).isEmpty)
+    }
+
     func testRestoreCanClearLegacyEmptyMarkerOrNewbieFlagWithoutGeneratedRows() throws {
         var data = APEXDebugFixture.dashboard()
         let owner = try XCTUnwrap(data.profile?.userID)

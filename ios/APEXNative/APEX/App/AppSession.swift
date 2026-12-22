@@ -923,11 +923,15 @@ final class AppSession {
         if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-apex-preview"),
            index + 1 < ProcessInfo.processInfo.arguments.count {
             if ProcessInfo.processInfo.arguments.contains("-apex-ui-test-first-run") {
-                LanguageState.shared.language = .english
+                LanguageState.shared.language = AppLanguage(
+                    rawValue: UserDefaults.standard.string(forKey: "apex.ui-test-language") ?? "en"
+                ) ?? .english
                 authenticatedOwnerID = Self.firstRunFixtureOwnerID
             }
             switch ProcessInfo.processInfo.arguments[index + 1] {
-            case "welcome": route = .welcome
+            case "welcome":
+                authenticatedOwnerID = nil
+                route = .welcome
             case "induction": route = .induction
             case "load-failed": route = .loadFailed
             case "consent": route = .consent
@@ -2814,7 +2818,7 @@ final class AppSession {
         // UI automation uses a deterministic, local dashboard and must not
         // replace it with an unauthenticated network refresh when XCTest
         // brings the app to the foreground.
-        if ProcessInfo.processInfo.arguments.contains("-apex-ui-test") { return }
+        if APEXRuntimeEnvironment.usesLocalUITestFixture() { return }
         #endif
         // iOS can start the app before the first unlock after a phone restart. The sign-in cannot be read then, so
         // that start ended at Welcome although nobody signed out.
