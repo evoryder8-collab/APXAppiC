@@ -3,6 +3,7 @@
  * push server, so reminders fire while FITR MAX is open in a tab (foreground or
  * background). Checked every 30 seconds, deduped per day in localStorage.
  */
+import { todayIso } from './plan.ts'
 import type { Meal, Supplement } from './types'
 
 const FIRED_KEY = 'apex.notified'
@@ -15,7 +16,7 @@ export async function ensurePermission(): Promise<boolean> {
 }
 
 function firedToday(id: string): boolean {
-  const date = new Date().toISOString().slice(0, 10)
+  const date = todayIso()
   try {
     const map = JSON.parse(localStorage.getItem(FIRED_KEY) ?? '{}') as Record<string, string>
     return map[id] === date
@@ -25,7 +26,7 @@ function firedToday(id: string): boolean {
 }
 
 function markFired(id: string): void {
-  const date = new Date().toISOString().slice(0, 10)
+  const date = todayIso()
   try {
     const map = JSON.parse(localStorage.getItem(FIRED_KEY) ?? '{}') as Record<string, string>
     /* keep the map small: only today's entries survive */

@@ -1,3 +1,4 @@
+import { addDays, format } from 'date-fns'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { EXERCISE_CATALOG, searchExerciseCatalog, type ExerciseCatalogItem } from '../data/exerciseCatalog'
@@ -26,9 +27,7 @@ function id(prefix: string): string {
 }
 
 function dateInFourWeeks(): string {
-  const date = new Date()
-  date.setDate(date.getDate() + 28)
-  return date.toISOString().slice(0, 10)
+  return format(addDays(new Date(), 28), 'yyyy-MM-dd')
 }
 
 function emptyPlan(): CoachPlanDraft {

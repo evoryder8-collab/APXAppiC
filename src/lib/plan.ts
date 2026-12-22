@@ -3,7 +3,7 @@
  * app actually prescribes, after deloads, event tapers, the championship leg
  * rule, return-from-layoff deloads and the Full/Lite toggle.
  */
-import { differenceInCalendarDays, getISODay } from 'date-fns'
+import { differenceInCalendarDays, format, getISODay } from 'date-fns'
 import type {
   AppData,
   CalendarEvent,
@@ -41,10 +41,6 @@ export interface PlannedDay {
   taperFactor: number // 1 = untouched
   legsBlocked: boolean
   layoffDeload: boolean
-}
-
-function iso(d: Date): string {
-  return d.toISOString().slice(0, 10)
 }
 
 function parse(date: string): Date {
@@ -524,5 +520,5 @@ export function workoutPlanRoute(data: AppData, plan: PlannedDay, primary: Progr
 }
 
 export function todayIso(): string {
-  return iso(new Date())
+  return format(new Date(), 'yyyy-MM-dd')
 }
