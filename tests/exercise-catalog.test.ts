@@ -176,5 +176,6 @@ test('every library exercise has its own name, also where it took over the row o
     assert.equal(shownExerciseName(name, 'ro'), romanian)
     assert.equal(shownExerciseName(name, 'th'), thai)
   }
+  assert.equal(shownExerciseName('Push-up', 'en'), 'Push-Up', 'another spelling of the same name')
   assert.ok(searchExerciseCatalog('flexii gantere', 'all', 'ro').some((exercise) => exercise.id === 'dumbbell_curl'))
 })

@@ -663,7 +663,7 @@ export function catalogExerciseByName(name: string): ExerciseCatalogItem | null 
  *  An alias only links the history. A Weighted Vest Squat counts as a Bodyweight Squat, but it is not called one. */
 export function shownExerciseName(name: string, language: IntroLanguage): string | null {
   const item = catalogExerciseByName(name)
-  return item && Object.values(item.names).includes(name) ? displayExerciseName(item, language) : null
+  return item && Object.values(item.names).some((own) => searchable(own) === searchable(name)) ? displayExerciseName(item, language) : null
 }
 
 export function searchExerciseCatalog(

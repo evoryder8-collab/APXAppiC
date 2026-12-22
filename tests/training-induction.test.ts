@@ -323,7 +323,7 @@ test('a plan shows and says the exercise it planned, not the one its history cou
   const library = new Map(EXERCISE_CHOICES.map(item => [item.name, item.names]))
   const founders = (['constantine', 'june', 'matthew', 'iulian'] as const).flatMap(persona => buildSeedData(userId, persona).exercises)
   for (const name of new Set([...byName.keys(), ...founders.map(row => row.name)])) {
-    assert.equal(shownExerciseName(name, 'en') ?? name, name)
+    assert.equal((shownExerciseName(name, 'en') ?? name).toLowerCase(), name.toLowerCase())
     const words = UI_TRANSLATIONS[name] ?? library.get(name) ?? folded.get(name.toLowerCase())
     assert.ok(words, `${name} has no translation`)
     for (const language of ['ro', 'th'] as const) assert.equal(shownExerciseName(name, language) ?? words[language], words[language], name)
