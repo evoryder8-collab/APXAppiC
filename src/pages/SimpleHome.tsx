@@ -31,7 +31,7 @@ import { dailyGuidedSessions, guidedPlayerDraftKey, guidedPlayerDraftMatches, gu
 import { dailyLogId } from '../lib/ids'
 import type { ActivityLevel, DailyLog, Supplement } from '../lib/types'
 import { aggregateConsumedMeals, displayFoodName, reconcileConsumedMeals, type ComposerFoodItem, type FoodRecord, type LoggedMeal, type MealSlot } from '../lib/food'
-import { GlassCard, GradientButton } from '../components/ui'
+import { DialogPanel, GlassCard, GradientButton } from '../components/ui'
 import { AvatarIcon, DropletIcon, DumbbellIcon, OrbitIcon } from '../components/Icons'
 import { PortalLanguageMenu } from '../components/PortalLanguageMenu'
 import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, isDaySwipeInteractiveTarget, parseWaterAmountToLitres, rankSimpleMacroContributors, selectNextSimpleAction, simpleActivityProgress, simpleDailyProgress, simpleDaySwipeOffset, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, weightUnitFromSettings, type SimpleMacroKey } from '../lib/simpleMode'
@@ -137,6 +137,7 @@ export function SimpleHome() {
   const [quickMealBlockId, setQuickMealBlockId] = useState<MealBlockKind | null>(null)
   const [quickMealEditor, setQuickMealEditor] = useState<{ slot: MealSlot; blockId: MealBlockKind | null; mealIdentity: MealBlockIdentity | null; title: string; targetTime: string | null; items: ComposerFoodItem[]; plannedMealId: string | null; replaceMealId: string | null } | null>(null)
   const [customWaterOpen, setCustomWaterOpen] = useState(false)
+  const [addingWater, setAddingWater] = useState(false)
   const [customWaterDraft, setCustomWaterDraft] = useState('')
   const [workoutStatsSessionId, setWorkoutStatsSessionId] = useState<string | null>(null)
   const [editingCompletedWorkoutId, setEditingCompletedWorkoutId] = useState<string | null>(null)
@@ -774,13 +775,20 @@ export function SimpleHome() {
     toast(t('Water added'), 'ok')
   }
 
+  const addPanelWater = async (litres: number): Promise<void> => {
+    if (addingWater) return
+    setAddingWater(true)
+    await addQuickWater(litres)
+    setAddingWater(false)
+  }
+
   const submitCustomWater = (): void => {
     const litres = parseWaterAmountToLitres(customWaterDraft)
     if (litres == null) {
       toast(t('Enter ml or litres.'), 'error')
       return
     }
-    addQuickWater(litres)
+    void addPanelWater(litres)
   }
 
   const beginCopyDay = (sourceDate: string): void => {
@@ -1379,7 +1387,7 @@ export function SimpleHome() {
             data-simple-local-gesture
           >
             <button type="button" onClick={() => setQuickPanel(null)} aria-label={t('Close')} className="absolute inset-0 bg-ink/20 backdrop-blur-md" />
-            <motion.div
+            <DialogPanel
               initial={{ opacity: 0, scale: 0.93, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -1523,7 +1531,7 @@ export function SimpleHome() {
                   </div>
                   {!customWaterOpen ? (
                     <div className="grid grid-cols-2 gap-2">
-                      {[250, 300, 500].map((ml) => <button key={ml} type="button" onClick={() => addQuickWater(ml / 1000)} className="rounded-2xl bg-cyan-50 px-3 py-3 font-mono text-xs font-black text-cyan-800 active:scale-95">{ml} ml</button>)}
+                      {[250, 300, 500].map((ml) => <button key={ml} type="button" disabled={addingWater} onClick={() => void addPanelWater(ml / 1000)} className="rounded-2xl bg-cyan-50 px-3 py-3 font-mono text-xs font-black text-cyan-800 active:scale-95">{ml} ml</button>)}
                       <button type="button" onClick={() => setCustomWaterOpen(true)} className="rounded-2xl bg-cyan-600 px-3 py-3 text-xs font-black text-white active:scale-95">{t('Custom')}</button>
                     </div>
                   ) : (
@@ -1531,13 +1539,13 @@ export function SimpleHome() {
                       <label className="block text-[10px] font-black tracking-wide text-ink-faint uppercase">{t('Enter ml or litres')}</label>
                       <div className="mt-2 flex gap-2">
                         <input autoFocus type="text" inputMode="decimal" value={customWaterDraft} onChange={(event) => setCustomWaterDraft(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && submitCustomWater()} placeholder={t('e.g. 750 ml or 0.75 L')} className="min-w-0 flex-1 rounded-xl border border-cyan-100 bg-cyan-50/50 px-3 py-2 font-mono text-base font-bold text-ink outline-none focus:border-cyan-400" />
-                        <button type="button" onClick={submitCustomWater} className="rounded-xl bg-cyan-600 px-3 py-2 text-xs font-black text-white">{t('Add')}</button>
+                        <button type="button" disabled={addingWater} onClick={submitCustomWater} className="rounded-xl bg-cyan-600 px-3 py-2 text-xs font-black text-white">{t('Add')}</button>
                       </div>
                     </div>
                   )}
                 </div>
               )}
-            </motion.div>
+            </DialogPanel>
           </motion.div>
         )}
       </AnimatePresence>

@@ -29,7 +29,7 @@ import {
 import { useFoodStore } from '../../store/FoodStore'
 import { DecimalInput } from '../DecimalInput'
 import { ErrorBoundary } from '../Recovery'
-import { GlassCard } from '../ui'
+import { DialogPanel, GlassCard } from '../ui'
 import { BarcodeIcon } from '../Icons'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { mealBlockIdempotencyKey, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
@@ -335,6 +335,7 @@ export function MealComposer({
   const [selectedPresetDraft, setSelectedPresetDraft] = useState<{ title: string; subtitle: string } | null>(null)
   const [savingPreset, setSavingPreset] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [savingFood, setSavingFood] = useState(false)
   const [confirmEmptyMealDeletion, setConfirmEmptyMealDeletion] = useState(false)
   const [selection, setSelection] = useState<FoodSelectionDraft | null>(null)
   const [nutrientDetailFood, setNutrientDetailFood] = useState<FoodRecord | null>(null)
@@ -720,6 +721,12 @@ export function MealComposer({
       openFoodSelection(food)
       return
     }
+    await addAtOnce(draft)
+  }
+
+  const addAtOnce = async (draft: Pick<FoodSelectionDraft, 'food' | 'quantity' | 'unit'>) => {
+    const { food } = draft
+    if (quickAddingFoodId === food.id || quickAddedFoodId === food.id) return
     setQuickAddingFoodId(food.id)
     setMessage(null)
     try {
@@ -753,13 +760,7 @@ export function MealComposer({
     }
     const supportedUnits = availableFoodUnits(match)
     const unit = supportedUnits.includes(parsed.unit) ? parsed.unit : match.nutrition_basis === 'per_100ml' ? 'ml' : 'g'
-    const trackableFood = await materializeFood(match)
-    setItems((current) => commitFoodSelection(current, {
-      food: trackableFood,
-      quantity: parsed.quantity,
-      unit,
-    }))
-    setQuickAddedLabel(`${t('Added')} · ${displayFoodName(match, language)}`)
+    await addAtOnce({ food: match, quantity: parsed.quantity, unit })
   }
 
   const saveProtocolGuide = () => {
@@ -786,22 +787,29 @@ export function MealComposer({
       setMessage('Name and all four per-100 g nutrition values are required.')
       return
     }
-    const food = await store.savePrivateFood({
-      name: manual.name.trim(), names_i18n: { en: manual.name.trim() }, brand: null, barcode: null,
-      provider_product_id: null, external_image_url: null, package_quantity: null,
-      nutrition_basis: 'per_100g', preparation_state: manual.preparation,
-      kcal_100: values[0], protein_100: values[1], carbs_100: values[2], fat_100: values[3],
-      fibre_100: null, sugar_100: null, saturated_fat_100: null, salt_100: null,
-      water_ml_100: estimateWaterContent({
-        name: manual.name.trim(), nutrition_basis: 'per_100g',
-        kcal_100: values[0], protein_100: values[1],
-        carbs_100: values[2], fat_100: values[3],
-      })?.water_ml_100 ?? null,
-      serving_amount: null, serving_unit: null, serving_grams_or_ml: null, piece_grams_or_ml: null,
-      provider_updated_at: null, confidence: 'user_entered',
-    })
-    openFoodSelection(food)
-    setManualOpen(false)
+    setSavingFood(true)
+    try {
+      const food = await store.savePrivateFood({
+        name: manual.name.trim(), names_i18n: { en: manual.name.trim() }, brand: null, barcode: null,
+        provider_product_id: null, external_image_url: null, package_quantity: null,
+        nutrition_basis: 'per_100g', preparation_state: manual.preparation,
+        kcal_100: values[0], protein_100: values[1], carbs_100: values[2], fat_100: values[3],
+        fibre_100: null, sugar_100: null, saturated_fat_100: null, salt_100: null,
+        water_ml_100: estimateWaterContent({
+          name: manual.name.trim(), nutrition_basis: 'per_100g',
+          kcal_100: values[0], protein_100: values[1],
+          carbs_100: values[2], fat_100: values[3],
+        })?.water_ml_100 ?? null,
+        serving_amount: null, serving_unit: null, serving_grams_or_ml: null, piece_grams_or_ml: null,
+        provider_updated_at: null, confidence: 'user_entered',
+      })
+      openFoodSelection(food)
+      setManualOpen(false)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t('This food could not be added. Please try again.'))
+    } finally {
+      setSavingFood(false)
+    }
   }
 
   const loadPreset = (id: string) => {
@@ -1183,7 +1191,7 @@ export function MealComposer({
                     <select value={manual.preparation} onChange={(event) => setManual((value) => ({ ...value, preparation: event.target.value as FoodRecord['preparation_state'] }))} className="mt-2 w-full rounded-xl bg-white/80 px-3 py-2 text-sm">
                       <option value="as_sold">{t('As sold')}</option><option value="dry">{t('Dry')}</option><option value="cooked">{t('Cooked')}</option><option value="prepared">{t('Prepared')}</option><option value="drained">{t('Drained')}</option>
                     </select>
-                    <button type="button" onClick={() => void createManual()} className="mt-3 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white">{t('Save privately and add')}</button>
+                    <button type="button" disabled={savingFood} onClick={() => void createManual()} className="mt-3 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-45">{t('Save privately and add')}</button>
                   </div>
                 </motion.div>
               )}
@@ -1603,7 +1611,7 @@ export function MealComposer({
             className="fixed inset-0 z-[102] grid place-items-center bg-slate-950/42 px-4 py-[calc(1rem+env(safe-area-inset-top))] backdrop-blur-md"
             onPointerDown={(event) => { if (event.target === event.currentTarget) setPresetReview(null) }}
           >
-            <motion.div
+            <DialogPanel
               initial={{ opacity: 0, y: 16, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.98 }}
@@ -1665,7 +1673,7 @@ export function MealComposer({
               >
                 {t('Add preset items')} · {mealTotals(presetReview.items).kcal} {t('kcal')}
               </button>
-            </motion.div>
+            </DialogPanel>
           </motion.div>
         )}
       </AnimatePresence>

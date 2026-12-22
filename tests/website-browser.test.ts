@@ -380,6 +380,58 @@ describe('the website for a stranger', () => {
     await other.context().close()
   })
 
+  it('a double tap saves once', async () => {
+    const doubleTap = async (page: Page, button: Locator) => {
+      await button.dblclick()
+      await page.waitForTimeout(2_000)
+    }
+    const saved = (backend: Backend, table: string) => new Set(backend.writes
+      .filter(write => write.table === table).map(write => (write.body as { id: string }).id)).size
+    const backend = new Backend({ [first]: accountWithPreset() })
+    const page = await open(backend, { email: first })
+
+    for (const drink of ['250 ml', 'Custom']) {
+      const before = saved(backend, 'hydration_events')
+      await page.getByRole('button', { name: /water/i }).first().click()
+      if (drink === 'Custom') {
+        await page.getByRole('button', { name: drink, exact: true }).click()
+        await page.getByPlaceholder(/750 ml/).fill('500 ml')
+      }
+      await doubleTap(page, page.getByRole('button', { name: drink === 'Custom' ? 'Add' : drink, exact: true }))
+      assert.equal(saved(backend, 'hydration_events') - before, 1, drink)
+    }
+
+    const meal = await openBreakfast(page)
+    await meal.getByRole('button', { name: '+ Private food' }).click()
+    await meal.getByPlaceholder('Food name').fill('My bread')
+    for (const [field, amount] of [['kcal', '250'], ['protein', '9'], ['carbs', '48'], ['fat', '2']]) {
+      await meal.getByPlaceholder(`${field} / 100 g`).fill(amount)
+    }
+    // The save is quick here and slow on an old phone, so the second tap follows at once.
+    await meal.getByRole('button', { name: 'Save privately and add' }).evaluate(async (button: HTMLButtonElement) => {
+      button.click()
+      await new Promise(resolve => setTimeout(resolve))
+      button.click()
+    })
+    await page.waitForTimeout(2_000)
+    assert.equal(saved(backend, 'foods'), 1)
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+    await meal.getByText('My eggs').first().click()
+    await doubleTap(page, page.getByRole('button', { name: /^Add preset items/ }))
+    await meal.getByRole('button', { name: /^Save meal/ }).filter({ hasText: '172 kcal' }).waitFor()
+    await page.context().close()
+
+    const plan = new Backend({ [first]: newAccount(FIRST, { addons: { uiMode: 'advanced' } }) })
+    const calendar = await open(plan, { email: first, hash: '/transition' })
+    await calendar.getByRole('button', { name: '+ Add', exact: true }).click()
+    await calendar.getByPlaceholder('CISMM Monterrey').fill('Race')
+    await doubleTap(calendar, calendar.getByRole('button', { name: 'Save event' }))
+    assert.equal(saved(plan, 'events'), 1)
+    assert.deepEqual([...page.errors, ...calendar.errors], [])
+    await calendar.context().close()
+  })
+
   it('one password opens the app, and only a founder account sees a founder', async () => {
     const founder = 'founder@example.test'
     const accounts = {
