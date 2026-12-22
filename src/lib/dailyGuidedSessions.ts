@@ -50,7 +50,7 @@ export function dailyGuidedSessions(
   })
 }
 
-export interface GuidedPlayerDraftIdentity {
+export interface WorkoutDraftIdentity {
   ownerId: string
   slug: string
   date: string
@@ -59,18 +59,31 @@ export interface GuidedPlayerDraftIdentity {
   exerciseIds: string[]
 }
 
-export function guidedPlayerDraftKey(identity: Omit<GuidedPlayerDraftIdentity, 'exerciseIds'>): string {
-  return `apex.player.v2.${identity.ownerId}.${identity.slug}.${identity.date}.${identity.programDayId ?? 'default'}.${identity.lite ? 'lite' : 'full'}`
+function draftScope(identity: Omit<WorkoutDraftIdentity, 'exerciseIds'>): string {
+  return `${identity.ownerId}.${identity.slug}.${identity.date}.${identity.programDayId ?? 'default'}.${identity.lite ? 'lite' : 'full'}`
 }
 
-export function guidedPlayerDraftMatches(value: unknown, identity: GuidedPlayerDraftIdentity): boolean {
+export function guidedPlayerDraftKey(identity: Omit<WorkoutDraftIdentity, 'exerciseIds'>): string {
+  return `apex.player.v2.${draftScope(identity)}`
+}
+
+export function trackedSessionDraftKey(identity: Omit<WorkoutDraftIdentity, 'exerciseIds'>): string {
+  return `apex.tracked.v1.${draftScope(identity)}`
+}
+
+export function workoutDraftMatches(value: unknown, identity: WorkoutDraftIdentity): boolean {
   if (!value || typeof value !== 'object') return false
   const draft = value as Record<string, unknown>
   return draft.ownerId === identity.ownerId && draft.slug === identity.slug && draft.date === identity.date
     && draft.lite === identity.lite && draft.programDayId === identity.programDayId
     && Array.isArray(draft.exerciseIds) && draft.exerciseIds.length === identity.exerciseIds.length
     && draft.exerciseIds.every((id, index) => id === identity.exerciseIds[index])
-    && typeof draft.idx === 'number' && Number.isInteger(draft.idx) && draft.idx >= 0
+}
+
+export function guidedPlayerDraftMatches(value: unknown, identity: WorkoutDraftIdentity): boolean {
+  if (!workoutDraftMatches(value, identity)) return false
+  const draft = value as Record<string, unknown>
+  return typeof draft.idx === 'number' && Number.isInteger(draft.idx) && draft.idx >= 0
     && typeof draft.elapsed === 'number' && Number.isFinite(draft.elapsed) && draft.elapsed >= 0
     && typeof draft.paused === 'boolean'
 }

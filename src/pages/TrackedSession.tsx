@@ -1,20 +1,35 @@
 import { performedWorkoutDay } from '../lib/workoutTimingMetadata'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { GlassCard, GradientButton, GhostButton, BackLink } from '../components/ui'
 import { ACCENTS } from '../lib/theme'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { useStore } from '../store/AppStore'
 import { timeZoneFromSettings, zonedClock } from '../lib/mealTiming'
-import { planForDate } from '../lib/plan'
+import { planForDate, type PlannedDay } from '../lib/plan'
+import { guidedPlayerDraftSaved, trackedSessionDraftKey, workoutDraftMatches, type WorkoutDraftIdentity } from '../lib/dailyGuidedSessions'
 import { recommendLoad } from '../lib/progression'
-import { buildSessionRecords, sessionQuality, type ExerciseEntry, type SetEntry } from '../lib/workoutSession'
-import { hasLoggedFact } from '../lib/workoutSession'
+import { buildSessionRecords, guidedSessionId, hasLoggedFact, sessionQuality, type ExerciseEntry, type SetEntry } from '../lib/workoutSession'
 import { defaultsRirToZero, descriptorForExercise, isValidExerciseFacts } from '../lib/exerciseLogging'
 import { ExerciseFactFields } from '../components/workout/ExerciseFactFields'
 import { movementForExercise } from '../lib/sessionShape'
 import { buildWorkSequence } from '../lib/playerTimeline'
-import type { ProgramSlug } from '../lib/types'
+import type { ProgramSlug, WorkoutSession } from '../lib/types'
+
+interface TrackedDraft extends WorkoutDraftIdentity {
+  entries: Record<number, ExerciseEntry>
+  startedAt: string
+}
+
+function readDraft(identity: WorkoutDraftIdentity, sessions: readonly WorkoutSession[]): TrackedDraft | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(trackedSessionDraftKey(identity)) ?? 'null') as TrackedDraft | null
+    return saved && workoutDraftMatches(saved, identity) && Number.isFinite(Date.parse(saved.startedAt))
+      && !guidedPlayerDraftSaved(saved, sessions) ? saved : null
+  } catch {
+    return null
+  }
+}
 
 /**
  * The tracked session: a list, not a follow-along.
@@ -32,16 +47,27 @@ export function TrackedSession() {
   const [params] = useSearchParams()
   const lite = params.get('lite') === '1'
   const programDayId = params.get('day') ?? undefined
-  const navigate = useNavigate()
-  const { language } = useLanguage()
-  const t = (value: string): string => translateInterfaceText(value, language)
-  const { data, upsert, bulkUpsert } = useStore()
+  const { data } = useStore()
   const ownerId = data.profile?.user_id ?? data.settings?.user_id
-
   const plan = useMemo(
     () => planForDate(data, slug as ProgramSlug, date ?? '', lite, programDayId),
     [data, slug, date, lite, programDayId],
   )
+  const identity: WorkoutDraftIdentity = {
+    ownerId: ownerId ?? '', slug: slug ?? '', date: date ?? '', lite,
+    programDayId: plan.programDay?.id ?? programDayId, exerciseIds: plan.exercises.map((exercise) => exercise.id),
+  }
+  // Another person, day, version or list of exercises is another form.
+  return <TrackedForm key={JSON.stringify(identity)} identity={identity} plan={plan} />
+}
+
+function TrackedForm({ identity, plan }: { identity: WorkoutDraftIdentity; plan: PlannedDay }) {
+  const { ownerId, date, lite } = identity
+  const navigate = useNavigate()
+  const { language } = useLanguage()
+  const t = (value: string): string => translateInterfaceText(value, language)
+  const { data, upsert, bulkUpsert } = useStore()
+  const [draft] = useState(() => readDraft(identity, data.workout_sessions))
 
   /* Last session's numbers are the only sensible starting point: nobody wants
    * to retype 80 kg every week to discover whether it moved. */
@@ -51,6 +77,7 @@ export function TrackedSession() {
       const known = data.exercises.some((x) => x.id === e.id)
       const descriptor = descriptorForExercise({ name: e.name, movement_id: e.movement_id })
       const suggested = known ? recommendLoad(data, e).weight : null
+      const saved = draft?.entries?.[index]
       seed[index] = {
         exerciseId: known ? e.id : null,
         movementId: e.movement_id ?? movementForExercise(e)?.id ?? null,
@@ -59,9 +86,9 @@ export function TrackedSession() {
         repUnit: e.rep_unit,
         workGroupId: e.work_group_id,
         workGroupPosition: e.work_group_position,
-        skipped: false,
+        skipped: saved?.skipped === true,
         override: false,
-        sets: Array.from({ length: e.planned_sets }, () => ({
+        sets: Array.from({ length: e.planned_sets }, (_, setIdx) => ({
           weight: suggested ?? (descriptor.kind === 'bodyweight' && descriptor.fields.includes('signedLoad') ? 0 : null),
           reps: null,
           rir: null,
@@ -71,13 +98,23 @@ export function TrackedSession() {
           rounds: null,
           workSeconds: null,
           recoverySeconds: null,
+          ...saved?.sets?.[setIdx],
         })),
       }
     })
     return seed
   })
+  const [untouched] = useState(entries)
+  const [startedAt] = useState(() => draft?.startedAt ?? new Date().toISOString())
+  const savedRef = useRef(false)
 
-  const startedAt = useMemo(() => new Date().toISOString(), [])
+  useEffect(() => {
+    if (!ownerId || savedRef.current || entries === untouched) return
+    try {
+      localStorage.setItem(trackedSessionDraftKey(identity), JSON.stringify({ ...identity, entries, startedAt }))
+    } catch { /* full or blocked storage: the form itself still works */ }
+  }, [entries, untouched, ownerId, identity, startedAt])
+
   const groupLabels = useMemo(() => {
     const labels = new Map<number, string>()
     buildWorkSequence(plan.exercises).forEach((position) => {
@@ -142,11 +179,11 @@ export function TrackedSession() {
   })
 
   const finish = (): void => {
-    if (!plan.programDay || !ownerId || !canFinish) return
+    if (!plan.programDay || !ownerId || !canFinish || savedRef.current) return
     const { session, logs } = buildSessionRecords({
-      sessionId: crypto.randomUUID(),
+      sessionId: guidedSessionId(ownerId, plan.programDay.id, startedAt),
       userId: ownerId,
-      date: performedWorkoutDay(date ?? '', zonedClock(startedAt, timeZoneFromSettings(data.settings)).date),
+      date: performedWorkoutDay(date, zonedClock(startedAt, timeZoneFromSettings(data.settings)).date),
       programDayId: plan.programDay.id,
       isLite: lite,
       isDeload: plan.isDeload,
@@ -157,8 +194,10 @@ export function TrackedSession() {
       defaultRirZero: defaultsRirToZero(data.settings, ownerId),
       exercises: list,
     })
+    savedRef.current = true
     upsert('workout_sessions', session)
     bulkUpsert('workout_logs', logs)
+    localStorage.removeItem(trackedSessionDraftKey(identity))
     navigate('/')
   }
 
