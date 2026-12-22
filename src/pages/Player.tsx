@@ -1702,7 +1702,7 @@ function LogCard(props: {
               OVERLOAD GUARDIAN
             </AccentChip>
             <h3 className="mt-3 font-display text-xl font-bold text-ink">
-              {props.guardian.entered} kg is a big jump
+              {`${props.guardian.entered} kg is a big jump`}
             </h3>
             <p className="mt-2 text-sm leading-relaxed font-medium text-ink-soft">
               Muscle strength adapts faster than tendons and connective tissue, whose collagen

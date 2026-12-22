@@ -285,7 +285,7 @@ export function CoachWorkspace() {
               <Surface>
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div><p className="font-mono text-[9px] font-black tracking-[0.16em] text-emerald-700 uppercase">{t('Shared overview')}</p><h2 className="mt-1 font-display text-3xl font-black text-ink"><PersonName name={overview.display_name} /></h2><p className="mt-1 text-xs font-semibold text-ink-soft">{t('Only categories this client consented to are visible.')}</p></div>
-                  <span className="rounded-full bg-emerald-100 px-3 py-1.5 font-mono text-[9px] font-black tracking-wide text-emerald-800 uppercase">{overview.consented_scopes.length} scopes</span>
+                  <span className="rounded-full bg-emerald-100 px-3 py-1.5 font-mono text-[9px] font-black tracking-wide text-emerald-800 uppercase">{`${overview.consented_scopes.length} ${overview.consented_scopes.length === 1 ? 'scope' : 'scopes'}`}</span>
                 </div>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                   {overview.workouts && <OverviewStat label={t('Workouts in 30 days')} value={String(overview.workouts.completed_30d)} />}
@@ -318,7 +318,7 @@ export function CoachWorkspace() {
                       <label key={key} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-ink"><input type="checkbox" checked={Boolean(checked)} onChange={(event) => setPlan((current) => ({ ...current, checklist: { ...current.checklist, [key]: event.target.checked } }))} className="h-4 w-4 accent-emerald-600" />{key.replace('_', ' ')}</label>
                     ))}
                   </div>
-                  {!publication.publishable && <p className="mt-3 text-[11px] font-bold text-amber-700">{publication.issues.length} checks remain. The draft is safe to save; publication stays locked.</p>}
+                  {!publication.publishable && <p className="mt-3 text-[11px] font-bold text-amber-700">{publication.issues.length === 1 ? '1 check remains.' : `${publication.issues.length} checks remain.`} {t('The draft is safe to save; publication stays locked.')}</p>}
                 </div>
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -366,8 +366,8 @@ function SessionEditor({ language, session, index, onChange, onRemove, onExercis
             <div className="flex items-start justify-between gap-3"><p className="min-w-0 break-words text-sm font-black text-ink">{exercise.name}</p><button type="button" onClick={() => onChange({ exercises: session.exercises.filter((item) => item.id !== exercise.id) })} className="shrink-0 text-[10px] font-black text-rose-600">{t('Remove')}</button></div>
             <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
               <MiniNumber label={t('sets')} value={exercise.sets} min={1} max={20} onChange={(sets) => onExerciseChange(exercise.id, { sets })} />
-              <MiniNumber label="min" value={exercise.target_min} min={1} max={9999} onChange={(target_min) => onExerciseChange(exercise.id, { target_min })} />
-              <MiniNumber label="max" value={exercise.target_max} min={1} max={9999} onChange={(target_max) => onExerciseChange(exercise.id, { target_max })} />
+              <MiniNumber label="Minimum" value={exercise.target_min} min={1} max={9999} onChange={(target_min) => onExerciseChange(exercise.id, { target_min })} />
+              <MiniNumber label="Maximum" value={exercise.target_max} min={1} max={9999} onChange={(target_max) => onExerciseChange(exercise.id, { target_max })} />
               <MiniNumber label={`${t('rest')} s`} value={exercise.rest_seconds} min={0} max={900} onChange={(rest_seconds) => onExerciseChange(exercise.id, { rest_seconds })} />
               <label className="flex items-end gap-1 pb-2 text-[9px] font-bold text-ink-soft"><input type="checkbox" checked={exercise.per_side} onChange={(event) => onExerciseChange(exercise.id, { per_side: event.target.checked })} className="h-4 w-4 accent-violet-600" />{t('per side')}</label>
               <label className="flex items-end gap-1 pb-2 text-[9px] font-bold text-ink-soft"><input type="checkbox" checked={exercise.optional} onChange={(event) => onExerciseChange(exercise.id, { optional: event.target.checked })} className="h-4 w-4 accent-violet-600" />{t('Optional')}</label>

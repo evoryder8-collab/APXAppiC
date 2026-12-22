@@ -713,7 +713,7 @@ export function SimpleHome() {
         const existing = dateSupplementLogs.find((log) => log.supplement_id === item.id)
         if (existing) remove('supplement_logs', existing.id)
       }
-      toast(`${group.items.length} supplements reopened`, 'ok')
+      toast(`${group.items.length} supplement${group.items.length === 1 ? '' : 's'} reopened`, 'ok')
       return
     }
     for (const item of group.items) {
@@ -723,7 +723,7 @@ export function SimpleHome() {
         checked_at: new Date().toISOString(),
       })
     }
-    toast(`${group.items.length} supplements checked`, 'ok')
+    toast(`${group.items.length} supplement${group.items.length === 1 ? '' : 's'} checked`, 'ok')
   }
 
   const patchDailyLogForDate = (date: string, patch: Partial<DailyLog>): void => {
@@ -1523,7 +1523,7 @@ export function SimpleHome() {
                   <div className="mb-3 rounded-2xl bg-cyan-50 px-3 py-2.5 text-[9px] font-bold leading-relaxed text-cyan-900">
                     <p className="font-black">{hydrationTarget.mode === 'automatic' ? t('Automatic total-water target') : t('Custom total-water target')} · {waterTargetL.toFixed(2)} L</p>
                     {hydrationTarget.mode === 'automatic' && (
-                      <p className="mt-0.5 text-cyan-800/80">{hydrationTarget.baselineML} mL {t('body baseline')}{hydrationTarget.exerciseAdjustmentML > 0 ? ` · +${hydrationTarget.exerciseAdjustmentML} mL ${t('exercise')}` : ''}{hydrationTarget.wearableAdjustmentML > 0 ? ` · +${hydrationTarget.wearableAdjustmentML} mL ${t('wearable activity')}` : ''}</p>
+                      <p className="mt-0.5 text-cyan-800/80">{hydrationTarget.baselineML} mL {t('body baseline')}{hydrationTarget.exerciseAdjustmentML > 0 ? ` · ${t(`+${hydrationTarget.exerciseAdjustmentML} mL`)} ${t('from training')}` : ''}{hydrationTarget.wearableAdjustmentML > 0 ? ` · ${t(`+${hydrationTarget.wearableAdjustmentML} mL`)} ${t('wearable activity')}` : ''}</p>
                     )}
                   </div>
                   {!customWaterOpen ? (

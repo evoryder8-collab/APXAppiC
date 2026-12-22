@@ -115,6 +115,7 @@ export function WorkoutInsightsCard({
         accent,
         athleteName: data.profile?.display_name ?? t('FITR MAX athlete'),
         locale: language,
+        translate: t,
         rangeLabel,
         labels: {
           title: t('Workout insights'),

@@ -18,6 +18,7 @@ import { ExercisePreviewPhoto } from './workout/ExercisePreviewPhoto'
 import { WorkoutStatsSheet } from './workout/WorkoutStatsSheet'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { workoutLogsInPerformedOrder } from '../lib/workoutLogOrder'
+import { workoutLogFactSummary } from '../lib/exerciseLogging'
 
 const HologramStage = lazy(() =>
   import('./hologram/HologramStage').then((m) => ({ default: m.HologramStage })),
@@ -236,7 +237,7 @@ export function DaySheet({ open, onClose, dateIso, slug, accent, initialLite = f
                   </p>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-semibold text-ink-soft">
-                  {e.rest_sec > 0 && <span>rest {e.rest_sec}s</span>}
+                  {e.rest_sec > 0 && <span>{t('rest')} {t(`${e.rest_sec} sec`)}</span>}
                   {e.tempo_note && <span>{e.tempo_note}</span>}
                   {e.notes && <span className="text-ink-faint">{e.notes}</span>}
                 </div>
@@ -265,9 +266,7 @@ export function DaySheet({ open, onClose, dateIso, slug, accent, initialLite = f
             {logsForDone.slice(0, 14).map((l) => (
               <p key={l.id}>
                 {l.exercise_name} · set {l.set_no}:{' '}
-                {l.skipped
-                  ? 'skipped'
-                  : `${l.weight_kg != null ? `${l.weight_kg} kg × ` : ''}${l.reps ?? '?'} reps${l.rir != null ? `, RIR ${l.rir}` : ''}`}
+                {l.skipped ? 'skipped' : workoutLogFactSummary(l).join(' · ')}
               </p>
             ))}
             {logsForDone.length > 14 && <p>… {logsForDone.length - 14} more sets</p>}

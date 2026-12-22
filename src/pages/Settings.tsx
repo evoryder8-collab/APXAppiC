@@ -1031,16 +1031,16 @@ export function Settings() {
                 />
               </div>
               <p className="mt-2 font-mono text-xs font-semibold text-ink-soft">
-                Streaming your export, {(importState.progress * 100).toFixed(0)}%. Big files are fine.
+                {`Streaming your export, ${(importState.progress * 100).toFixed(0)}%. Big files are fine.`}
               </p>
             </div>
           )}
 
           {importState.phase === 'done' && (
             <div className="mt-4 flex flex-wrap gap-1.5">
-              <AccentChip accent={amber}>{importState.result.dailyLogsTouched} NUTRITION/WATER DAYS</AccentChip>
-              <AccentChip accent={amber}>{importState.result.workoutsAdded} WORKOUTS</AccentChip>
-              <AccentChip accent={amber}>{importState.result.metricsTouched} BODY METRIC DAYS</AccentChip>
+              <AccentChip accent={amber}>NUTRITION/WATER DAYS {importState.result.dailyLogsTouched}</AccentChip>
+              <AccentChip accent={amber}>WORKOUTS {importState.result.workoutsAdded}</AccentChip>
+              <AccentChip accent={amber}>BODY METRIC DAYS {importState.result.metricsTouched}</AccentChip>
               {importState.result.latestWeight != null && (
                 <AccentChip accent={amber}>LATEST WEIGHT {importState.result.latestWeight.toFixed(1)} KG</AccentChip>
               )}

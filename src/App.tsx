@@ -15,7 +15,7 @@ import { OrbitStoreProvider } from './orbit/store/OrbitStore'
 import { Toasts } from './components/ui'
 import { ACCENTS } from './lib/theme'
 import { startReminderLoop } from './lib/notify'
-import { LanguageProvider } from './lib/i18n'
+import { LanguageProvider, translateInterfaceText, useLanguage } from './lib/i18n'
 import { uiModeFromSettings } from './lib/simpleMode'
 import {
   accountAccessAllowsRoute,
@@ -157,15 +157,16 @@ function AnimatedRoutes() {
 /* Meal + supplement reminders run whenever the app is open and signed in */
 function Reminders() {
   const { data } = useStore()
+  const { language } = useLanguage()
   useEffect(() => {
     return startReminderLoop(() => ({
       meals: data.meals,
       supplements: data.supplements,
       trainingTime: data.profile?.training_time ?? '19:00',
       enabled: data.settings?.notifications_on ?? false,
-    }))
+    }), (text) => translateInterfaceText(text, language))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.meals, data.supplements, data.profile?.training_time, data.settings?.notifications_on])
+  }, [data.meals, data.supplements, data.profile?.training_time, data.settings?.notifications_on, language])
   return null
 }
 
