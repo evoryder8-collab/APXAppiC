@@ -457,11 +457,15 @@ struct FoodAmountSheet: View {
         .accessibilityIdentifier("food-amount-preview")
     }
 
+    private func metricText(_ value: Double?, unit: String) -> String {
+        value.map { formatted($0) + unit } ?? language.text("N/A")
+    }
+
     private var portionMetrics: [FoodPortionMetric] {
         var metrics = [
             FoodPortionMetric(
                 id: "kcal",
-                text: "\(portion.map { formatted($0.kcal) } ?? language.text("N/A")) kcal",
+                text: metricText(portion?.kcal, unit: " kcal"),
                 color: APEXColor.ink
             )
         ]
@@ -477,17 +481,17 @@ struct FoodAmountSheet: View {
         metrics.append(contentsOf: [
             FoodPortionMetric(
                 id: "protein",
-                text: "P \(portion.map { formatted($0.proteinG) } ?? language.text("N/A"))g",
+                text: "P \(metricText(portion?.proteinG, unit: "g"))",
                 color: APEXColor.ink
             ),
             FoodPortionMetric(
                 id: "carbs",
-                text: "C \(portion.map { formatted($0.carbsG) } ?? language.text("N/A"))g",
+                text: "C \(metricText(portion?.carbsG, unit: "g"))",
                 color: APEXColor.ink
             ),
             FoodPortionMetric(
                 id: "fat",
-                text: "F \(portion.map { formatted($0.fatG) } ?? language.text("N/A"))g",
+                text: "F \(metricText(portion?.fatG, unit: "g"))",
                 color: APEXColor.ink
             )
         ])
