@@ -6254,3 +6254,4 @@
 "Discard together" = "Renunță la ambele";
 "A newer edit has synced. Discard this older change." = "O modificare mai recentă a fost sincronizată. Renunță la această modificare mai veche.";
 "Your weight is low for your height. This target keeps your weight instead of lowering it." = "Greutatea ta este mică pentru înălțimea ta. Această țintă îți menține greutatea, nu o scade.";
+"These foods cannot be kept in a preset: %@" = "Aceste alimente nu pot fi păstrate într-o presetare: %@";

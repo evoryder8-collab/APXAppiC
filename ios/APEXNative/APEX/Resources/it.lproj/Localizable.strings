@@ -6273,3 +6273,4 @@
 "Discard together" = "Scarta insieme";
 "A newer edit has synced. Discard this older change." = "È stata sincronizzata una modifica più recente. Scarta questa modifica precedente.";
 "Your weight is low for your height. This target keeps your weight instead of lowering it." = "Il tuo peso è basso per la tua altezza. Questo obiettivo mantiene il peso invece di ridurlo.";
+"These foods cannot be kept in a preset: %@" = "Questi alimenti non possono essere salvati in un preset: %@";

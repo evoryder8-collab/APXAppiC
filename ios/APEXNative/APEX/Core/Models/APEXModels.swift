@@ -1349,6 +1349,9 @@ struct MealComposerItem: Identifiable, Hashable, Sendable {
     var adjustmentRole: String = "none"
     var personalLabel: String = ""
 
+    /// A preset stores foods by their saved id, so a food that only came from an online search cannot be in one.
+    var fitsPreset: Bool { foodID != nil && equivalentAmount > 0 }
+
     var isLoggablePortion: Bool {
         let scale = equivalentAmount / 100
         return FoodQuantity.isUsableAmount(quantity) && FoodQuantity.isUsableAmount(equivalentAmount)

@@ -6272,3 +6272,4 @@
 "Discard together" = "Zusammen verwerfen";
 "A newer edit has synced. Discard this older change." = "Eine neuere Änderung wurde synchronisiert. Verwirf diese ältere Änderung.";
 "Your weight is low for your height. This target keeps your weight instead of lowering it." = "Dein Gewicht ist für deine Größe niedrig. Dieses Ziel hält dein Gewicht, statt es zu senken.";
+"These foods cannot be kept in a preset: %@" = "Diese Lebensmittel können nicht in einer Vorlage gespeichert werden: %@";

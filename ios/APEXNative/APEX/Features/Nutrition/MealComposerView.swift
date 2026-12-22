@@ -1747,6 +1747,10 @@ private struct PresetCreationSheet: View {
     @State private var subtitle = ""
     @State private var isSaving = false
     @State private var errorMessage: String?
+    @State private var confirmsOmission = false
+
+    private var kept: [MealComposerItem] { items.filter(\.fitsPreset) }
+    private var omittedNames: String { items.filter { !$0.fitsPreset }.map(\.name).joined(separator: ", ") }
 
     var body: some View {
         NavigationStack {
@@ -1759,8 +1763,7 @@ private struct PresetCreationSheet: View {
                 TextField(language.text("Subtitle (optional)"), text: $subtitle)
                     .textFieldStyle(.roundedBorder)
                 Button {
-                    guard let operation = session.accountOperationLease() else { return }
-                    Task { await save(operation: operation) }
+                    if kept.count < items.count { confirmsOmission = true } else { save() }
                 } label: {
                     if isSaving { ProgressView().tint(.white) }
                     else { Text(language.text("Save preset")) }
@@ -1781,7 +1784,22 @@ private struct PresetCreationSheet: View {
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
             )) { Button(language.text("OK"), role: .cancel) {} } message: { Text(language.text(errorMessage ?? "Please try again.")) }
+            .alert(language.text("Create preset"), isPresented: $confirmsOmission) {
+                if kept.isEmpty {
+                    Button(language.text("OK"), role: .cancel) {}
+                } else {
+                    Button(language.text("Continue")) { save() }
+                    Button(language.text("Cancel"), role: .cancel) {}
+                }
+            } message: {
+                Text(language.format("These foods cannot be kept in a preset: %@", omittedNames))
+            }
         }
+    }
+
+    private func save() {
+        guard let operation = session.accountOperationLease() else { return }
+        Task { await save(operation: operation) }
     }
 
     @MainActor
@@ -1796,7 +1814,7 @@ private struct PresetCreationSheet: View {
             _ = try await session.saveMealPreset(
                 name: title,
                 mealSlot: mealSlot,
-                items: items,
+                items: kept,
                 subtitle: subtitle,
                 operation: operation
             )

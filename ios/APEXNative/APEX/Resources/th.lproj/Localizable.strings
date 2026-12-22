@@ -6254,3 +6254,4 @@
 "Discard together" = "ทิ้งพร้อมกัน";
 "A newer edit has synced. Discard this older change." = "ซิงค์การแก้ไขที่ใหม่กว่าแล้ว โปรดทิ้งการเปลี่ยนแปลงเก่านี้";
 "Your weight is low for your height. This target keeps your weight instead of lowering it." = "น้ำหนักของคุณน้อยเมื่อเทียบกับส่วนสูง เป้าหมายนี้ช่วยคงน้ำหนักไว้ ไม่ใช่ลดน้ำหนัก";
+"These foods cannot be kept in a preset: %@" = "อาหารเหล่านี้เก็บไว้ในพรีเซ็ตไม่ได้: %@";

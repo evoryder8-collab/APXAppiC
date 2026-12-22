@@ -6272,3 +6272,4 @@
 "Discard together" = "まとめて破棄";
 "A newer edit has synced. Discard this older change." = "新しい変更が同期されました。この古い変更を破棄してください。";
 "Your weight is low for your height. This target keeps your weight instead of lowering it." = "身長に対して体重が少なめです。この目標は体重を減らさず、維持するためのものです。";
+"These foods cannot be kept in a preset: %@" = "次の食品はプリセットに保存できません：%@";
