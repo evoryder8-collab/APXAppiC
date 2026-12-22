@@ -741,7 +741,7 @@ function generatedDayIdCandidates(userId: string, throughRevision: number): Set<
   return candidates
 }
 
-export function protectedOriginalDayIds(data: AppData, userId: string): Set<string> {
+function protectedOriginalDayIds(data: AppData, userId: string): Set<string> {
   const presentOwnedIds = new Set(data.program_days
     .filter((day) => day.user_id === userId && isPhaseDay(data, day))
     .map((day) => day.id))

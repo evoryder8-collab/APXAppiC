@@ -12,7 +12,7 @@ import { clearEntryGrant, clearSelectedPersona } from '../lib/persona'
 import { bespokeProtocolFor } from '../lib/profilePolicy'
 import { showsPersonaLabel } from '../lib/profileIdentity'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
-import { isTrainingInductionEligible, protectedOriginalDayIds, restoreTrainingPlanAddons } from '../lib/trainingInduction'
+import { canRestoreOriginalTrainingProgramme, isTrainingInductionEligible, restoreTrainingPlanAddons } from '../lib/trainingInduction'
 import { mealBlockLabel, normalizeMealBlockSettings, type CustomMealBlock, type CustomMealBlockId, type MealBlock, type MealBlockKind } from '../lib/mealBlocks'
 import { MEAL_DAYLINE_DENSITY_OPTIONS, MEAL_TIMELINE_SNAP_OPTIONS, detectedTimeZone, normalizeMealDaylineDensity, normalizeMealTimelineSnap, searchTimeZoneOptions, timeZoneFromSettings, validTimeZone, zonedClock } from '../lib/mealTiming'
 import { PersonName } from '../components/PersonName'
@@ -77,7 +77,7 @@ export function Settings() {
   const settings = data.settings
   const coachPolicy = clientPolicyForAccount(appAccess, coachContext)
   // Without an original programme there is nothing to bring back, only a plan to lose.
-  const restorableStarterAddons = profile && protectedOriginalDayIds(data, profile.user_id).size > 0 ? restoreTrainingPlanAddons(data) : null
+  const restorableStarterAddons = canRestoreOriginalTrainingProgramme(data) ? restoreTrainingPlanAddons(data) : null
   const [birth, setBirth] = useState(profile?.birthdate ?? '1992-07-25')
   const [customBmrDraft, setCustomBmrDraft] = useState(profile?.custom_bmr == null ? '' : String(profile.custom_bmr))
   const [customBmrSourceDraft, setCustomBmrSourceDraft] = useState(
