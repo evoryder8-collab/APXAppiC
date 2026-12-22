@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
+import { todayIso } from '../../lib/plan.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { buildRouteDna, missionLabel, segmentSummary } from '../domain/analysis.ts'
 import { exportGpx, importGpx } from '../domain/gpx.ts'
@@ -123,7 +124,7 @@ export function OrbitLibrary() {
   const view = (['runs', 'routes', 'segments', 'shoes'].includes(params.get('view') ?? '') ? params.get('view') : 'runs') as View
   const [shoeName, setShoeName] = useState('')
   const [shoeBrand, setShoeBrand] = useState('')
-  const [shoeFirstUse, setShoeFirstUse] = useState(() => new Date().toISOString().slice(0, 10))
+  const [shoeFirstUse, setShoeFirstUse] = useState(todayIso)
   const [shoeSurfaces, setShoeSurfaces] = useState<RouteSurface[]>([])
   const [shoeNotes, setShoeNotes] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)

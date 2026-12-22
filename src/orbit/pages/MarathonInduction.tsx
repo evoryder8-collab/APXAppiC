@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
+import { todayIso } from '../../lib/plan.ts'
 import { activeTrainingProgramDays } from '../../lib/trainingInduction.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { assessInduction, coordinateCampaignWithEvents, createCampaign, EMPTY_INDUCTION_ANSWERS, generateCampaignSessions } from '../domain/campaign.ts'
@@ -69,20 +70,24 @@ export function MarathonInductionPage() {
   const app = useStore()
   const orbit = useOrbitStore()
   const userId = app.data.profile?.user_id ?? ''
-  const existing = [...orbit.state.inductions].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).find((item) => !item.completed)
+  const existing = [...orbit.state.inductions].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).at(0)
   const mainProgram = app.data.programs.find((program) => program.slug === 'main')
   const activeProgramDays = activeTrainingProgramDays(app.data)
   const strengthDays = new Set(activeProgramDays.filter((day) => day.program_id === mainProgram?.id).map((day) => day.weekday)).size
-  const [inductionId] = useState(() => existing?.id ?? orbitUuid(userId || 'pending', `induction:${Date.now()}`))
+  const [newInductionId] = useState(() => orbitUuid(userId || 'pending', `induction:${Date.now()}`))
+  const inductionId = existing?.id ?? newInductionId
   const [answers, setAnswers] = useState<MarathonInductionAnswers>(() => existing?.answers ?? { ...EMPTY_INDUCTION_ANSWERS, strength_days_per_week: strengthDays })
-  const [step, setStep] = useState(existing?.current_step ?? 0)
+  // Answers that are complete are opened again from the first question, to be changed.
+  const firstStep = existing && !existing.completed ? existing.current_step : 0
+  const [step, setStep] = useState(firstStep)
+  const [saving, setSaving] = useState(false)
   const hydrated = useRef(Boolean(existing))
 
   useEffect(() => {
     if (hydrated.current || !existing) return
     hydrated.current = true
     setAnswers(existing.answers)
-    setStep(existing.current_step)
+    setStep(firstStep)
   }, [existing])
 
   const visible = useMemo(() => QUESTIONS.filter((question) => !question.visible || question.visible(answers)), [answers])
@@ -137,19 +142,28 @@ export function MarathonInductionPage() {
   }
 
   const next = async (): Promise<void> => {
-    if (!hasAnswer()) return
+    if (!hasAnswer() || saving) return
     if (step < visible.length - 1) {
       const nextStep = step + 1
       setStep(nextStep)
       await persist(nextStep)
       return
     }
+    setSaving(true)
+    try {
+      await completeInduction()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const completeInduction = async (): Promise<void> => {
     const completed = await persist(step, true)
     const campaign = createCampaign(completed)
     const lowerWeekdays = activeProgramDays.filter((day) => day.program_id === mainProgram?.id && ['legs_a', 'legs_b'].includes(day.day_type)).map((day) => day.weekday === 7 ? 0 : day.weekday)
     const sessions = generateCampaignSessions(campaign, completed.answers, lowerWeekdays)
     const coordinated = coordinateCampaignWithEvents(campaign, sessions, app.data.events, lowerWeekdays)
-    await orbit.saveCampaign(coordinated.campaign, coordinated.sessions)
+    await orbit.replaceCampaign(coordinated.campaign, coordinated.sessions)
     navigate('/orbit/campaign', { replace: true, state: { justCompleted: true } })
   }
 
@@ -164,13 +178,13 @@ export function MarathonInductionPage() {
           <h2 className="mt-3 font-display text-2xl font-bold leading-tight text-ink">{t(question.title)}</h2>
           {question.helper && <p className="mt-2 text-sm leading-relaxed text-ink-soft">{t(question.helper)}</p>}
           {question.type === 'text' && <input autoFocus value={currentValue} onChange={(event) => setValue(question, event.target.value)} placeholder={t(question.key === 'target_time' ? 'Example: 4:15:00' : 'Type your answer')} className="mt-6 min-h-14 w-full rounded-2xl border border-white/80 bg-white/75 px-4 text-base font-semibold text-ink outline-none focus:ring-2 focus:ring-sky-300" />}
-          {question.type === 'date' && <input autoFocus type="date" min={new Date().toISOString().slice(0, 10)} value={currentValue} onChange={(event) => setValue(question, event.target.value)} className="mt-6 min-h-14 w-full rounded-2xl border border-white/80 bg-white/75 px-4 text-base font-semibold text-ink outline-none" />}
+          {question.type === 'date' && <input autoFocus type="date" min={todayIso()} value={currentValue} onChange={(event) => setValue(question, event.target.value)} className="mt-6 min-h-14 w-full rounded-2xl border border-white/80 bg-white/75 px-4 text-base font-semibold text-ink outline-none" />}
           {question.type === 'choice' && <div className="mt-6 grid gap-2">{question.choices?.map((choice) => <button key={choice.value} type="button" onClick={() => setValue(question, choice.value)} className={`min-h-13 rounded-2xl border px-4 py-3 text-left text-sm font-bold transition ${currentValue === choice.value ? 'border-sky-400 bg-[#071b2d] text-white shadow-lg' : 'border-white/80 bg-white/65 text-ink'}`}>{t(choice.label)}</button>)}</div>}
           {question.type === 'multi' && <div className="mt-6 grid gap-2">{question.choices?.map((choice) => { const selected = selectedValues(question).includes(choice.value); return <button key={choice.value} type="button" onClick={() => toggleMulti(question, choice.value)} className={`flex min-h-13 items-center gap-3 rounded-2xl border px-4 py-3 text-left text-sm font-bold ${selected ? 'border-sky-400 bg-sky-950 text-white' : 'border-white/80 bg-white/65 text-ink'}`}><span className={`grid h-5 w-5 place-items-center rounded-md border ${selected ? 'border-sky-300 bg-sky-500' : 'border-slate-300'}`}>{selected ? '✓' : ''}</span>{t(choice.label)}</button> })}</div>}
         </GlassCard>
 
         <GlassCard className="p-4"><p className="text-xs font-bold text-ink">{t(knownProfile)}</p><p className="mt-1 text-[11px] leading-relaxed text-ink-soft">{t('Age informs recovery spacing, but recent consistency and actual performance matter more than stereotypes.')}</p></GlassCard>
-        <div className="flex justify-between gap-3"><GhostButton onClick={() => { if (step > 0) setStep((value) => value - 1); else navigate('/orbit/campaign') }}>{t('Back')}</GhostButton><GradientButton accent={ACCENTS.ice} onClick={() => void next()} disabled={!hasAnswer()} className="min-w-36">{step === visible.length - 1 ? t('Complete induction') : t('Next')}</GradientButton></div>
+        <div className="flex justify-between gap-3"><GhostButton onClick={() => { if (step > 0) setStep((value) => value - 1); else navigate('/orbit/campaign') }}>{t('Back')}</GhostButton><GradientButton accent={ACCENTS.ice} onClick={() => void next()} disabled={!hasAnswer() || saving} className="min-w-36">{step === visible.length - 1 ? t('Complete induction') : t('Next')}</GradientButton></div>
         <p className="px-2 text-center text-[10px] leading-relaxed text-ink-faint">{t('FITR MAX Orbit Marathon Campaign provides personalized fitness training, educational guidance and performance tracking for adults preparing for endurance events. It does not diagnose, treat, monitor, predict or prevent disease or injury and does not determine medical fitness for exercise.')}</p>
       </div>
     </OrbitFrame>

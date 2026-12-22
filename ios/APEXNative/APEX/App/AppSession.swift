@@ -7252,6 +7252,10 @@ final class AppSession {
         guard let profile,
               ownerID == operation.ownerID,
               profile.userID == operation.ownerID else { throw CancellationError() }
+        // A new plan can have replaced the session while the run was recorded. The run is kept without it.
+        let campaignSessionID = campaignSessionID.flatMap { id in
+            data.orbitCampaignSessions.contains { $0.id == id && $0.userID == operation.ownerID } ? id : nil
+        }
         let metrics = OrbitRunMetricsEngine.calculate(
             samples: samples,
             elapsedSeconds: endedAt.timeIntervalSince(startedAt) - pauses.seconds(from: startedAt, through: endedAt),
@@ -7468,27 +7472,48 @@ final class AppSession {
         guard generated.campaign.userID == operation.ownerID,
               generated.sessions.allSatisfy({ $0.userID == operation.ownerID })
         else { throw CancellationError() }
-        data.orbitCampaigns.removeAll {
-            $0.id == generated.campaign.id && $0.userID == operation.ownerID
-        }
-        data.orbitCampaigns.insert(generated.campaign, at: 0)
-        let generatedIDs = Set(generated.sessions.map(\.id))
-        data.orbitCampaignSessions.removeAll {
-            generatedIDs.contains($0.id) && $0.userID == operation.ownerID
-        }
-        data.orbitCampaignSessions.append(contentsOf: generated.sessions)
-        await persistUpsert(
-            generated.campaign,
-            table: "orbit_campaigns",
-            onConflict: "user_id,client_idempotency_key",
-            ownerID: operation.ownerID,
-            expectedAccountToken: operation.generation
+        let plan = OrbitCampaignEngine.replacePlan(
+            data.orbitCampaignSessions.filter { $0.userID == operation.ownerID },
+            with: generated.sessions
         )
-        try requireCurrentAccountOperation(operation)
-        for item in generated.sessions {
+        let replaced = data.orbitCampaigns.compactMap { campaign -> OrbitCampaign? in
+            guard campaign.userID == operation.ownerID, campaign.id != generated.campaign.id,
+                  campaign.status == "active" else { return nil }
+            var closed = campaign
+            closed.status = "completed"
+            closed.updatedAt = generated.campaign.updatedAt
+            return closed
+        }
+        let campaigns = [generated.campaign] + replaced
+        let campaignIDs = Set(campaigns.map(\.id))
+        data.orbitCampaigns.removeAll { campaignIDs.contains($0.id) && $0.userID == operation.ownerID }
+        data.orbitCampaigns.insert(contentsOf: campaigns, at: 0)
+        data.orbitCampaignSessions.removeAll { $0.userID == operation.ownerID }
+        data.orbitCampaignSessions.append(contentsOf: plan.history + plan.planned)
+        for campaign in campaigns {
+            await persistUpsert(
+                campaign,
+                table: "orbit_campaigns",
+                onConflict: "user_id,client_idempotency_key",
+                ownerID: operation.ownerID,
+                expectedAccountToken: operation.generation
+            )
+            try requireCurrentAccountOperation(operation)
+        }
+        for item in plan.planned {
             await persistUpsert(
                 item,
                 table: "orbit_campaign_sessions",
+                ownerID: operation.ownerID,
+                expectedAccountToken: operation.generation
+            )
+            try requireCurrentAccountOperation(operation)
+        }
+        for item in plan.removed {
+            await persistDelete(
+                table: "orbit_campaign_sessions",
+                id: item.id,
+                links: ["campaign_id": item.campaignID],
                 ownerID: operation.ownerID,
                 expectedAccountToken: operation.generation
             )

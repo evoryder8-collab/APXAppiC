@@ -292,6 +292,34 @@ export async function deleteEntityAtomically(
   await complete(transaction)
 }
 
+/** One transaction: a tab closed at any moment holds the old plan or the new one, never a mix. */
+export async function replacePlanAtomically(
+  userId: string,
+  campaigns: MarathonCampaign[],
+  sessions: CampaignSession[],
+  removedSessionIds: string[],
+  outbox: OrbitOutboxOp[],
+): Promise<void> {
+  const database = await openOrbitDb()
+  const transaction = database.transaction(['campaigns', 'sessions', 'outbox'], 'readwrite')
+  for (const campaign of campaigns) transaction.objectStore('campaigns').put(campaign)
+  for (const session of sessions) transaction.objectStore('sessions').put(session)
+  for (const id of removedSessionIds) transaction.objectStore('sessions').delete(id)
+  const store = transaction.objectStore('outbox')
+  const superseded = new Set(outbox.map((op) => op.entity_id))
+  const cursorRequest = store.index('user_id').openCursor(IDBKeyRange.only(userId))
+  cursorRequest.onsuccess = () => {
+    const cursor = cursorRequest.result
+    if (!cursor) {
+      for (const op of outbox) store.put(op)
+      return
+    }
+    if (superseded.has((cursor.value as OrbitOutboxOp).entity_id)) cursor.delete()
+    cursor.continue()
+  }
+  await complete(transaction)
+}
+
 export async function saveRunAtomically(run: OrbitRun, outbox: OrbitOutboxOp): Promise<void> {
   const database = await openOrbitDb()
   const transaction = database.transaction(['runs', 'active_runs', 'outbox'], 'readwrite')
