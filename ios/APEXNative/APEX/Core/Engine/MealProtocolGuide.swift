@@ -199,20 +199,30 @@ enum MealProtocolGuide {
         ).flatMap(\.foods)
     }
 
+    /// Which list a meal after training shows: dinner's from 19:00 on, unless that is switched off in Settings,
+    /// and a snack's before that. The website has the same rule.
+    static func guideSlot(for slot: String, finishedAt clock: String, addons: [String: JSONValue]?) -> String {
+        guard slot == "post_workout" else { return slot }
+        let adapts = addons?["adaptive_post_workout_dinner"]?.boolValue ?? true
+        return adapts && clock >= "19:00" ? "dinner" : "snack"
+    }
+
     /// Grouped inspiration for a standard account, while bespoke or edited
     /// protocols stay a single user-owned list. These are examples only; the
     /// live target and selected package label still decide quantities.
     /// `persona` only names where a saved list is stored, and every account
     /// stores one; a founder's own list needs `protocolOwner`.
+    /// `savedSlot` is the meal a person's own list is stored under, when that is not the slot whose list shows.
     static func sections(
         persona: String,
         protocolOwner: Persona?,
         slot: String,
+        savedSlot: String? = nil,
         goal: String,
         language: String,
         overrides: [String: JSONValue]?
     ) -> [Section] {
-        let key = overrideKey(persona: persona, slot: slot, goal: goal, language: language)
+        let key = overrideKey(persona: persona, slot: savedSlot ?? slot, goal: goal, language: language)
         if let saved = overrides?[key]?.arrayValue?.compactMap(\.stringValue), !saved.isEmpty {
             return [Section(title: nil, foods: saved)]
         }

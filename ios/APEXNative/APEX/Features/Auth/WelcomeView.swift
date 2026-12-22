@@ -25,24 +25,35 @@ struct WelcomeView: View {
                 .ignoresSafeArea()
 
             /* Figure at the top, words under it, the way in at the bottom
-               where a thumb already rests. */
-            VStack(spacing: 0) {
-                Spacer(minLength: 6)
-                figure
-                brand
-                Spacer(minLength: 16)
-                actions
-                signUpLink
-                    .padding(.bottom, 6)
+               where a thumb already rests. It fills the screen and scrolls
+               when a small phone or large text needs more. */
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 6)
+                        figure
+                        brand
+                        Spacer(minLength: 16)
+                        actions
+                        signUpLink
+                            .padding(.bottom, 6)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                    .padding(.horizontal, 26)
+                    .overlay(alignment: .topTrailing) {
+                        PortalLanguagePicker()
+                            .padding(.trailing, 22)
+                            .padding(.top, 8)
+                            .opacity(appeared ? 1 : 0)
+                    }
+                    workoutCode
+                        .padding(.horizontal, 26)
+                        .padding(.top, 4)
+                        .padding(.bottom, 12)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.horizontal, 26)
-            .frame(maxWidth: .infinity)
-        }
-        .overlay(alignment: .topTrailing) {
-            PortalLanguagePicker()
-                .padding(.trailing, 22)
-                .padding(.top, 8)
-                .opacity(appeared ? 1 : 0)
         }
         .overlay {
             /* Held over everything until the figure is welded, so the icon the
@@ -189,8 +200,9 @@ struct WelcomeView: View {
                 Text(language.text("Continue with eMail"))
                     .font(APEXFont.body(16, weight: .semibold))
                     .foregroundStyle(APEXColor.ink)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 56)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .frame(maxWidth: .infinity, minHeight: 56)
                     .background(.ultraThinMaterial.opacity(0.97), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -207,19 +219,25 @@ struct WelcomeView: View {
         Button {
             session.route = .emailAuth(signUp: true)
         } label: {
-            HStack(spacing: 5) {
-                Text(language.text("New here?"))
-                    .foregroundStyle(APEXColor.secondaryInk)
-                Text(language.text("Sign Up"))
-                    .fontWeight(.bold)
-                    .foregroundStyle(APEXColor.violet)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 5) { signUpWords }
+                VStack(spacing: 5) { signUpWords }
             }
             .font(APEXFont.body(14))
+            .contentShape(Rectangle().inset(by: -14))
         }
         .buttonStyle(PressShrink())
         .padding(.top, 24)
         .rise(appeared, delay: 0.40)
-        .overlay(alignment: .bottom) { workoutCode.offset(y: 52) }
+    }
+
+    @ViewBuilder
+    private var signUpWords: some View {
+        Text(language.text("New here?"))
+            .foregroundStyle(APEXColor.secondaryInk)
+        Text(language.text("Sign Up"))
+            .fontWeight(.bold)
+            .foregroundStyle(APEXColor.violet)
     }
 
     /// Someone invited to train together keeps their code through sign-up and
@@ -230,21 +248,27 @@ struct WelcomeView: View {
             Text(language.format("Workout %@ is waiting for you after you sign in", code))
                 .font(APEXFont.body(12, weight: .semibold))
                 .foregroundStyle(APEXColor.violet)
-                .fixedSize()
+                .multilineTextAlignment(.center)
         } else {
-            HStack(spacing: 8) {
-                Text(language.text("Joining a workout?"))
-                    .font(APEXFont.body(12, weight: .semibold))
-                    .foregroundStyle(APEXColor.secondaryInk)
-                PasteButton(payloadType: String.self) { strings in
-                    session.pendingTrainTogetherCode = strings.lazy.compactMap(TrainTogether.code(in:)).first
-                }
-                .labelStyle(.titleAndIcon)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { joinWorkout }
+                VStack(spacing: 8) { joinWorkout }
             }
-            .fixedSize()
         }
+    }
+
+    @ViewBuilder
+    private var joinWorkout: some View {
+        Text(language.text("Joining a workout?"))
+            .font(APEXFont.body(12, weight: .semibold))
+            .foregroundStyle(APEXColor.secondaryInk)
+            .multilineTextAlignment(.center)
+        PasteButton(payloadType: String.self) { strings in
+            session.pendingTrainTogetherCode = strings.lazy.compactMap(TrainTogether.code(in:)).first
+        }
+        .labelStyle(.titleAndIcon)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
     }
 
     // MARK: - Apple
@@ -265,7 +289,8 @@ struct WelcomeView: View {
                 session.alertMessage = language.text("Apple did not return a usable sign-in. Please try again.")
                 return
             }
-            Task { await session.signInWithApple(idToken: token, nonce: nonce) }
+            let name = credential.fullName.map { PersonNameComponentsFormatter.localizedString(from: $0, style: .default) }
+            Task { await session.signInWithApple(idToken: token, nonce: nonce, name: name) }
         }
     }
 

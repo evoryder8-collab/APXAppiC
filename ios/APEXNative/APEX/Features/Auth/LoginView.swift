@@ -70,7 +70,6 @@ struct LoginView: View {
                         }
                         .buttonStyle(APEXPrimaryButtonStyle(color: accent))
                         .disabled(email.isEmpty || password.isEmpty || session.isBusy)
-                        .opacity(email.isEmpty || password.isEmpty ? 0.52 : 1)
                     }
                 }
             }

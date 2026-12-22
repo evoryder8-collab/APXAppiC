@@ -192,18 +192,211 @@ struct APEXTopBar: View {
 }
 
 struct APEXPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
     var color: Color = APEXColor.amber
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(APEXFont.body(17, weight: .bold))
             .foregroundStyle(color == APEXColor.amber || color == APEXColor.teal || color == APEXColor.green || color == APEXColor.cyan ? APEXColor.ink : .white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 58)
+            .frame(maxWidth: .infinity, minHeight: 58)
             .background(color.gradient, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
             .shadow(color: color.opacity(0.3), radius: configuration.isPressed ? 5 : 16, y: 8)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .opacity(isEnabled ? 1 : 0.5)
             .animation(.snappy(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
+/// A birthdate ("1990-03-14") or a training time ("07:30") as a picker sees it. Both are worked on at GMT, so no
+/// phone calendar, time zone or change of the clocks can move what is stored.
+enum StoredDateKind {
+    case birthdate, clockTime
+
+    static let supportedAges = 19...100
+
+    static func isSupported(birthdate: String, today: String = Date().apexDateKey) -> Bool {
+        FitnessBrainTargets.validAgeFrom(birthdate: birthdate, asOf: today).map(supportedAges.contains) == true
+    }
+
+    /// The phone's own calendar, so a birthdate is picked in the years the person knows it by.
+    static var pickerCalendar: Calendar {
+        var calendar = Calendar.current
+        calendar.timeZone = .gmt
+        return calendar
+    }
+
+    /// Where the wheels stand when nothing is stored yet.
+    var startingPoint: Date {
+        switch self {
+        case .birthdate: APEXDateMath.calendar.date(byAdding: .year, value: -30, to: .now) ?? .now
+        case .clockTime: date(from: "19:00") ?? .now
+        }
+    }
+
+    func date(from stored: String) -> Date? {
+        switch self {
+        case .birthdate:
+            FBDate.validDate(stored).flatMap { _ in APEXDateMath.date(from: stored) }
+        case .clockTime:
+            Self.time.date(from: stored)
+        }
+    }
+
+    func stored(_ date: Date) -> String {
+        switch self {
+        case .birthdate: APEXDateMath.key(from: date)
+        case .clockTime: Self.time.string(from: date)
+        }
+    }
+
+    /// Everyone up to 100 can find their own day. Someone under 19 is told why it cannot be saved.
+    static func birthdates(today: String = Date().apexDateKey) -> ClosedRange<Date> {
+        let now = APEXDateMath.date(from: today) ?? .now
+        let turning101 = APEXDateMath.calendar.date(byAdding: .year, value: -supportedAges.upperBound - 1, to: now) ?? now
+        return (APEXDateMath.calendar.date(byAdding: .day, value: 1, to: turning101) ?? turning101)...now
+    }
+
+    private static let time: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = APEXDateMath.calendar
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .gmt
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+}
+
+/// A stored day or time that opens a wheel picker.
+struct StoredDateRow: View {
+    @Environment(\.locale) private var locale
+    @State private var language = LanguageState.shared
+    @State private var choosing = false
+
+    let title: String
+    let kind: StoredDateKind
+    let stored: String
+    let identifier: String
+    let onSave: (String) -> Void
+
+    var body: some View {
+        Button { choosing = true } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { name; Spacer(minLength: 0); value }
+                VStack(alignment: .leading, spacing: 8) { name; value }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+        .sheet(isPresented: $choosing) {
+            StoredDatePicker(title: title, kind: kind, picked: kind.date(from: stored) ?? kind.startingPoint, onSave: onSave)
+                .modifier(DeveloperSandboxSheetClearance())
+        }
+    }
+
+    private var name: some View {
+        Text(language.text(title)).multilineTextAlignment(.leading)
+    }
+
+    private var value: some View {
+        Text(shownValue)
+            .font(APEXFont.mono(13))
+            .foregroundStyle(APEXColor.violet)
+            .padding(12)
+            .frame(minHeight: 44)
+            .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var shownValue: String {
+        guard let date = kind.date(from: stored) else { return language.text("Choose") }
+        guard kind == .birthdate else { return stored }
+        return date.formatted(Date.FormatStyle(
+            date: .abbreviated, time: .omitted, locale: locale, calendar: StoredDateKind.pickerCalendar, timeZone: .gmt
+        ))
+    }
+}
+
+/// Nothing is saved until the person confirms, so one choice is one save.
+private struct StoredDatePicker: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var language = LanguageState.shared
+
+    let title: String
+    let kind: StoredDateKind
+    @State var picked: Date
+    let onSave: (String) -> Void
+
+    private var canSave: Bool {
+        kind != .birthdate || StoredDateKind.isSupported(birthdate: kind.stored(picked))
+    }
+
+    private var range: ClosedRange<Date> {
+        kind == .birthdate ? StoredDateKind.birthdates() : .distantPast ... .distantFuture
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 12) {
+                    Text(language.text(title))
+                        .font(APEXFont.display(21))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    DatePicker(
+                        language.text(title), selection: $picked, in: range,
+                        displayedComponents: kind == .birthdate ? .date : .hourAndMinute
+                    )
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .environment(\.calendar, StoredDateKind.pickerCalendar)
+                    .environment(\.timeZone, .gmt)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 18)
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 12) {
+                    if !canSave { AgeLimitNotice() }
+                    Button(language.text("Save")) {
+                        onSave(kind.stored(picked))
+                        dismiss()
+                    }
+                    .buttonStyle(APEXPrimaryButtonStyle())
+                    .disabled(!canSave)
+                    .accessibilityIdentifier("stored-date-save")
+                }
+                .padding(.horizontal, 22)
+                .padding(.bottom, 12)
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(language.text("Cancel")) { dismiss() }
+                }
+            }
+        }
+        .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.fraction(0.65), .large])
+    }
+}
+
+extension LanguageState {
+    /// The spoken name of a plus or minus button: what it changes, then which way.
+    func stepLabel(_ title: String, up: Bool) -> String {
+        "\(text(title)), \(text(up ? "increase" : "decrease"))"
+    }
+}
+
+/// Why a birthdate outside the supported ages cannot be used.
+struct AgeLimitNotice: View {
+    var body: some View {
+        Label(LanguageState.shared.text("FITR MAX is made for ages 19 to 100."), systemImage: "info.circle")
+            .font(APEXFont.body(13, weight: .semibold))
+            .foregroundStyle(APEXColor.amberDeep)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("birthdate-age-limit")
     }
 }
 

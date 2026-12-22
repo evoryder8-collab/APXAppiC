@@ -65,7 +65,8 @@ export function MarathonCampaignPage() {
   const orbit = useOrbitStore()
   const [cancelConfirm, setCancelConfirm] = useState(false)
   const [cancelBusy, setCancelBusy] = useState(false)
-  const campaign = [...orbit.state.campaigns].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
+  // A plan that a newer one replaced is closed, and does not come back when the newer one is cancelled.
+  const campaign = orbit.state.campaigns.filter((item) => item.status !== 'completed').sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
   const sessions = useMemo(() => campaign ? orbit.state.sessions.filter((session) => session.campaign_id === campaign.id).sort((a, b) => a.date.localeCompare(b.date)) : [], [campaign, orbit.state.sessions])
   const today = todayIso()
   const todaySession = sessions.find((session) => session.date === today && session.status === 'planned')
