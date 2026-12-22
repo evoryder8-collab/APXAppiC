@@ -60,5 +60,7 @@ test('the native catalogue resolves every policy display name without English fa
     for (const locale of locales) {
       assert.ok(exercise.names[locale]?.trim(), `${exercise.id} lacks ${locale}`)
     }
+    // The first Japanese names were translated word for word: a row became "列", a lunge "Lunge", Chaturanga "ログイン".
+    assert.doesNotMatch(exercise.names.ja, /[a-z]{3,}|列|機械|ログイン/, exercise.id)
   }
 })
