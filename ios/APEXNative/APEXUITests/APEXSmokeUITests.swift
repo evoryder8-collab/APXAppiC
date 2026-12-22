@@ -164,12 +164,7 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["induction-baseline-keyboard-next"].tap()
         app.textFields["induction-baseline-height"].typeText("169")
         app.buttons["induction-baseline-keyboard-next"].tap()
-        app.textFields["induction-baseline-birthDay"].typeText("18")
-        app.buttons["induction-baseline-keyboard-next"].tap()
-        app.textFields["induction-baseline-birthMonth"].typeText("3")
-        app.buttons["induction-baseline-keyboard-next"].tap()
-        app.textFields["induction-baseline-birthYear"].typeText("1994")
-        app.buttons["induction-baseline-keyboard-next"].tap()
+        chooseDate("induction-baseline-birthdate", ["18", "March", "1994"], in: app)
         app.buttons["induction-next"].tap()
 
         app.buttons["induction-choice-rebuild"].tap()
@@ -266,12 +261,7 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["induction-baseline-keyboard-next"].tap()
         app.textFields["induction-baseline-height"].typeText("169")
         app.buttons["induction-baseline-keyboard-next"].tap()
-        app.textFields["induction-baseline-birthDay"].typeText("18")
-        app.buttons["induction-baseline-keyboard-next"].tap()
-        app.textFields["induction-baseline-birthMonth"].typeText("3")
-        app.buttons["induction-baseline-keyboard-next"].tap()
-        app.textFields["induction-baseline-birthYear"].typeText("1994")
-        app.buttons["induction-baseline-keyboard-next"].tap()
+        chooseDate("induction-baseline-birthdate", ["18", "March", "1994"], in: app)
         app.buttons["induction-next"].tap()
 
         XCTAssertFalse(skip.exists, "goal selection cannot be skipped")
@@ -525,6 +515,110 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertLessThan(name.frame.height, 44, "the Active Identity name must remain one readable line")
         XCTAssertFalse(app.staticTexts["settings-active-identity-persona"].exists)
         capture("settings-active-identity")
+    }
+
+    /// The birthdate is stored in Gregorian years and picked in the phone's own calendar.
+    func testSettingsPicksBirthdateAndTrainingTimeOnAnyPhone() throws {
+        continueAfterFailure = true
+        for (region, zone, wheels, shown) in [
+            ("en_GB", "Pacific/Auckland", ["14", "March", "1990"], "14 Mar 1990"),
+            ("ar_SA@calendar=islamic-umalqura", "Pacific/Honolulu", nil, nil),
+            ("th_TH@calendar=buddhist", "Asia/Bangkok", ["14", "March", "2533"], nil),
+        ] as [(String, String, [String]?, String?)] {
+            let app = configuredApp()
+            app.launchArguments += ["-AppleLocale", region]
+            app.launchEnvironment["TZ"] = zone
+            app.launch()
+            let settings = app.buttons["portal.settings"]
+            XCTAssertTrue(settings.waitForExistence(timeout: 8), region)
+            settings.tap()
+
+            // The fixture was born on 1 January 1988, on every phone.
+            var gregorian = Calendar(identifier: .gregorian)
+            gregorian.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
+            func age(born year: Int) -> String {
+                "Age \(gregorian.component(.year, from: .now) - year), computed from your birthdate. Never hardcoded."
+            }
+            let birthdate = app.buttons["settings-birthdate"]
+            XCTAssertTrue(scrollUntilVisible(birthdate, in: app), region)
+            XCTAssertTrue(app.staticTexts[age(born: 1988)].exists, region)
+            if let wheels {
+                chooseDate("settings-birthdate", wheels, in: app)
+                XCTAssertTrue(app.staticTexts[age(born: 1990)].waitForExistence(timeout: 4), region)
+            }
+            if let shown { XCTAssertTrue(birthdate.label.contains(shown), birthdate.label) }
+
+            chooseDate("settings-training-time", ["07", "30"], in: app)
+            let time = app.buttons["settings-training-time"]
+            XCTAssertTrue(time.label.contains("07:30"), "\(region) \(time.label)")
+            capture("settings-dates-\(region.prefix(5))")
+            app.terminate()
+        }
+    }
+
+    func testTheLogOutButtonAndEveryControlOfSettingsAreClearOfEachOther() {
+        let app = configuredApp()
+        app.launch()
+        let settings = app.buttons["portal.settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        settings.tap()
+        let logOut = app.buttons["portal-logout"]
+        XCTAssertTrue(app.staticTexts["settings-active-identity-name"].waitForExistence(timeout: 4))
+        var last: [CGRect] = []
+        for _ in 0..<40 {
+            let controls = (app.buttons.allElementsBoundByIndex + app.switches.allElementsBoundByIndex)
+                .filter { $0.exists && $0.identifier != "portal-logout" && !$0.frame.isEmpty }
+            let frames = controls.map(\.frame)
+            if frames == last { break }
+            last = frames
+            if logOut.exists, logOut.isHittable {
+                for (control, frame) in zip(controls, frames) where frame.intersects(logOut.frame) {
+                    XCTFail("log out lies over \(control.identifier) \(control.label)")
+                }
+            }
+            app.swipeUp()
+        }
+        XCTAssertTrue(logOut.isHittable, "log out stays at the end of the page")
+        capture("settings-end")
+    }
+
+    func testSettingsShowsTheTargetsOfNutritionAndKeepsAName() {
+        let app = configuredApp()
+        app.launch()
+        app.buttons["portal.settings"].tap()
+        let energy = app.staticTexts["settings-target-kcal"]
+        XCTAssertTrue(energy.waitForExistence(timeout: 5))
+        let shown = energy.label.filter(\.isNumber)
+        XCTAssertGreaterThan(Int(shown) ?? 0, 1_000, energy.label)
+
+        let name = app.textFields["settings-name"]
+        XCTAssertTrue(scrollUntilVisible(name, in: app))
+        func type(_ text: String) {
+            name.tap()
+            name.press(forDuration: 1.2)
+            if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+            name.typeText(text + "\n")
+        }
+        let long = "Maximiliane Alexandra von Hohenstein-Bly"
+        XCTAssertEqual(long.count, 40)
+        type(long)
+        XCTAssertEqual(app.staticTexts["settings-active-identity-name"].label, long)
+        capture("settings-long-name")
+        type(long + " and more")
+        XCTAssertTrue(app.staticTexts["Use 1 to 40 characters for your name."].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.staticTexts["settings-active-identity-name"].label, long)
+        capture("settings-refused-name")
+        tapBack(in: app)
+
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", long)).firstMatch.waitForExistence(timeout: 5))
+        capture("portal-long-name")
+        let nutrition = app.buttons["portal.nutrition"]
+        XCTAssertTrue(scrollUntilVisible(nutrition, in: app))
+        tapClearOfDock(nutrition)
+        let grouped = (Int(shown) ?? 0).formatted(.number.locale(Locale(identifier: "en_US")))
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", grouped)
+        ).firstMatch.waitForExistence(timeout: 5), "Nutrition shows \(grouped) kcal too")
     }
 
     func testDeveloperPreviewReturnsToBespokeAccountFromSetupAndCoachSheet() {
@@ -1200,6 +1294,89 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(morningCheck.waitForExistence(timeout: 2))
         XCTAssertFalse(app.staticTexts["Morning check, 0"].exists)
         capture("morning-check-weight-only")
+    }
+
+    func testEveryWayInCanBeReachedOnTheWelcomeScreenAtTheLargestText() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-apex-preview", "welcome", "-apex-ui-test-first-run", "-AppleLanguages", "(en)",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launchEnvironment["APEX_UI_TESTING"] = "1"
+        app.launch()
+        for name in ["Sign in with Apple", "Continue with eMail", "Sign Up", "Paste"] {
+            let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 8), name)
+            for _ in 0..<12 where !app.frame.contains(button.frame) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(button.isHittable, name)
+            XCTAssertTrue(app.frame.contains(button.frame), "\(name) is cut off: \(button.frame)")
+        }
+    }
+
+    func testTheMorningCheckSavesWhatIsValidAndKeepsTheRestOpen() {
+        let app = configuredApp()
+        app.launch()
+        openSimpleHome(app)
+        let summary = app.buttons["morning-check-summary"]
+        XCTAssertTrue(scrollUntilVisible(summary, in: app, attempts: 6))
+        summary.tap()
+        let score = app.textFields["morning-sleep-score"], weight = app.textFields["morning-weight"]
+        XCTAssertTrue(score.waitForExistence(timeout: 3))
+        score.tap()
+        score.typeText("170")
+        weight.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        weight.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "87,4")
+        app.buttons["morning-keyboard-dismiss"].tap()
+        let save = app.buttons["morning-save"]
+        XCTAssertTrue(scrollUntilVisible(save, in: app, attempts: 4))
+        save.tap()
+        XCTAssertTrue(app.staticTexts["Enter a score from 0 to 100."].waitForExistence(timeout: 3))
+        XCTAssertTrue(score.exists, "the card stays open while an answer is missing")
+        capture("morning-check-refused-score")
+
+        score.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        score.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "70")
+        app.buttons["morning-keyboard-dismiss"].tap()
+        XCTAssertTrue(scrollUntilVisible(save, in: app, attempts: 4))
+        save.tap()
+        XCTAssertTrue(score.waitForNonExistence(timeout: 5), "the card closes after the save")
+        XCTAssertEqual(summary.label, "Morning check, 70")
+        // The card reads the stored day again when it comes back.
+        XCTAssertTrue(scrollUpUntilVisible(app.buttons["ADVANCED"], in: app))
+        app.buttons["ADVANCED"].tap()
+        openSimpleHome(app)
+        XCTAssertTrue(scrollUntilVisible(summary, in: app, attempts: 6))
+        summary.tap()
+        XCTAssertTrue(weight.waitForExistence(timeout: 3))
+        XCTAssertEqual(weight.value as? String, "87.4")
+    }
+
+    func testASupplementDoseWithACommaIsTheDoseThatIsAdded() {
+        let app = configuredApp()
+        app.launch()
+        let nutrition = app.buttons["portal.nutrition"]
+        XCTAssertTrue(nutrition.waitForExistence(timeout: 8))
+        XCTAssertTrue(scrollUntilVisible(nutrition, in: app))
+        tapClearOfDock(nutrition)
+        XCTAssertTrue(scrollUntilVisible(app.buttons["supplement-edit-defaults"], in: app))
+        let add = app.buttons["Add"].firstMatch
+        XCTAssertTrue(scrollUntilVisible(add, in: app))
+        tapClearOfDock(add)
+        let own = app.buttons["Yours"].firstMatch
+        XCTAssertTrue(own.waitForExistence(timeout: 4))
+        own.tap()
+        let row = app.cells.containing(NSPredicate(format: "placeholderValue BEGINSWITH %@", "Amount in")).firstMatch
+        XCTAssertTrue(row.textFields.firstMatch.waitForExistence(timeout: 4))
+        let addDose = row.buttons["Add"]
+        XCTAssertFalse(addDose.isEnabled, "no dose typed yet")
+        app.typeText("4,5")
+        XCTAssertTrue(addDose.isEnabled)
+        capture("supplement-comma-dose")
+        addDose.tap()
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "4.5 ")
+        ).firstMatch.waitForExistence(timeout: 5))
+        capture("supplement-comma-added")
     }
 
     func testWaterQuickAddDismissesAnEmptyNumericKeyboardAndKeepsSettingsAtTheBottom() {
@@ -3218,12 +3395,9 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(prompt.waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Meal change"].exists)
 
-        let technicalReason = app.buttons[
-            "sync-technical-reason-b72e51d1-5d0b-4585-b361-9af511f98964"
-        ]
-        XCTAssertTrue(technicalReason.exists)
-        technicalReason.tap()
-        XCTAssertTrue(app.staticTexts["UI fixture: server rejected this write"].exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "UI fixture", "Technical reason")
+        ).firstMatch.exists, "the server's own words are not for a person")
 
         app.buttons["Done"].tap()
         let advancedMode = app.buttons["ADVANCED"]
@@ -3237,6 +3411,29 @@ final class APEXSmokeUITests: XCTestCase {
             "Advanced mode must expose the same quarantined-write details"
         )
         XCTAssertFalse(app.staticTexts["Synced"].exists)
+    }
+
+    private func openSimpleHome(_ app: XCUIApplication) {
+        let simpleMode = app.buttons["SIMPLE"]
+        XCTAssertTrue(simpleMode.waitForExistence(timeout: 8))
+        tapClearOfDock(simpleMode)
+        let syncAlert = app.alerts["FITR MAX"]
+        if syncAlert.waitForExistence(timeout: 2) { syncAlert.buttons["OK"].tap() }
+    }
+
+    /// Opens a day or time and turns its wheels, in the order they stand.
+    private func chooseDate(_ identifier: String, _ values: [String], in app: XCUIApplication) {
+        let row = app.buttons[identifier]
+        XCTAssertTrue(scrollUntilVisible(row, in: app), identifier)
+        tapClearOfDock(row)
+        let save = app.buttons["stored-date-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 4), identifier)
+        XCTAssertTrue(save.isEnabled, "\(identifier): the wheels open on a value that can be saved")
+        for (index, value) in values.enumerated() {
+            app.pickerWheels.element(boundBy: index).adjust(toPickerWheelValue: value)
+        }
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 4), identifier)
     }
 
     private func configuredApp() -> XCUIApplication {
