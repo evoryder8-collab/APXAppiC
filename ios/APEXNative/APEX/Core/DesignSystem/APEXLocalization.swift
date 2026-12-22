@@ -201,7 +201,10 @@ final class LanguageState {
 
     /// "1 rep" or "12 reps". One has a sentence of its own, because in most languages more changes than the noun.
     func count(_ value: Int, one: String, many: String) -> String {
-        value == 1 ? text(one) : format(many, value)
+        guard value != 1 else { return text(one) }
+        // Romanian says "19 zile", but "20 de zile" and "120 de zile".
+        guard language == .romanian, value >= 20, !(1...19).contains(value % 100) else { return format(many, value) }
+        return String(format: text(many).replacingOccurrences(of: "%d ", with: "%d de "), locale: language.locale, value)
     }
 
     /// "22.5" as the app keeps it, with the decimal sign of the person's language.

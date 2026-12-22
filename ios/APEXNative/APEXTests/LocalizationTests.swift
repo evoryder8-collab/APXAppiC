@@ -162,6 +162,11 @@ final class LocalizationTests: XCTestCase {
                 XCTAssertNotEqual(shown, state.format(many, 1), "\(language.rawValue): \(shown)")
             }
         }
+
+        state.language = .romanian
+        XCTAssertEqual([2, 19, 20, 45, 100, 101, 119, 120].map { state.count($0, one: "1 session", many: "%d sessions") },
+                       ["2 sesiuni", "19 sesiuni", "20 de sesiuni", "45 de sesiuni", "100 de sesiuni", "101 sesiuni", "119 sesiuni", "120 de sesiuni"])
+        XCTAssertEqual(state.count(25, one: "1 day apart", many: "%d days apart"), "la 25 de zile distanță")
     }
 
     func testHydrationPresetNamesAreNaturalInEveryOfferedLanguage() {
