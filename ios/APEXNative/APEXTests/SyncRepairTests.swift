@@ -1956,8 +1956,13 @@ private final class StubServerProtocol: URLProtocol, @unchecked Sendable {
 
 private final class StubKeychain: AuthLocalStorage, Sendable {
     private let values = OSAllocatedUnfairLock(initialState: [String: Data]())
+    /// Nothing can be read before the first unlock after a phone restart.
+    let unlocked = OSAllocatedUnfairLock(initialState: true)
     func store(key: String, value: Data) throws { values.withLock { $0[key] = value } }
-    func retrieve(key: String) throws -> Data? { values.withLock { $0[key] } }
+    func retrieve(key: String) throws -> Data? {
+        guard unlocked.withLock({ $0 }) else { throw CocoaError(.fileReadNoPermission) }
+        return values.withLock { $0[key] }
+    }
     func remove(key: String) throws { values.withLock { $0[key] = nil } }
 }
 
@@ -2136,6 +2141,23 @@ final class SignedInStartTests: XCTestCase {
             }
             await app.signOut()
         }
+    }
+
+    func testAStartBeforeTheFirstUnlockOfThePhoneIsRepeatedOnReturn() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        phone.keychain.unlocked.withLock { $0 = false }
+        let app = phone.app()
+        await app.bootstrap()
+        XCTAssertEqual(app.route, .welcome)
+
+        phone.keychain.unlocked.withLock { $0 = true }
+        await app.onAppBecameActive()
+        XCTAssertEqual(app.route, .portal)
+        XCTAssertNotNil(app.data.profile)
+
+        await app.signOut()
+        await app.onAppBecameActive()
+        XCTAssertEqual(app.route, .welcome, "Who signed out stays out.")
     }
 
     func testAPersonWhoSignedOutStaysOutWithoutNetwork() async throws {

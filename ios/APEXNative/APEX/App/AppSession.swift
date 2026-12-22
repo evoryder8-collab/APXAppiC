@@ -793,6 +793,10 @@ final class AppSession {
     /// Opens the account again after nothing of it could be read.
     func retryFirstLoad() async {
         guard route == .loadFailed else { return }
+        await startAgain()
+    }
+
+    private func startAgain() async {
         beginAccountBoundary()
         completeAccountBoundary()
         route = .launching
@@ -2807,6 +2811,12 @@ final class AppSession {
         // brings the app to the foreground.
         if ProcessInfo.processInfo.arguments.contains("-apex-ui-test") { return }
         #endif
+        // iOS can start the app before the first unlock after a phone restart. The sign-in cannot be read then, so
+        // that start ended at Welcome although nobody signed out.
+        if route == .welcome, authenticatedOwnerID == nil, !isBusy, service.storedUserID != nil {
+            await startAgain()
+            return
+        }
         await resolveEntitlements()
         if await leftEndedSignIn() { return }
         guard let ownerID = authenticatedOwnerID else { return }
