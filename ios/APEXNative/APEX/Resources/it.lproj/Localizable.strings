@@ -6272,3 +6272,11 @@
 "This meal preset changed on another device. Refresh before editing it again." = "Questo modello di pasto è stato modificato su un altro dispositivo. Aggiorna i dati prima di modificarlo di nuovo.";
 "Discard together" = "Scarta insieme";
 "A newer edit has synced. Discard this older change." = "È stata sincronizzata una modifica più recente. Scarta questa modifica precedente.";
+"1 session" = "1 sessione";
+"1 working set" = "1 serie di lavoro";
+"1 movement" = "1 movimento";
+"1 exercise" = "1 esercizio";
+"… 1 more set" = "… 1 altra serie";
+"~%d min · 1 exercise" = "~%d min · 1 esercizio";
+"%d recorded · 1 total rep" = "%d registrati · 1 ripetizione totale";
+"1 push-up rep, estimated from body weight. Not counted in loaded volume." = "1 ripetizione di piegamenti, stima dal peso corporeo. Non rientra nel volume di carico.";

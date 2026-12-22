@@ -6253,3 +6253,11 @@
 "This meal preset changed on another device. Refresh before editing it again." = "มีการแก้ไขมื้ออาหารที่บันทึกไว้นี้บนอุปกรณ์อื่น โปรดรีเฟรชข้อมูลก่อนแก้ไขอีกครั้ง";
 "Discard together" = "ทิ้งพร้อมกัน";
 "A newer edit has synced. Discard this older change." = "ซิงค์การแก้ไขที่ใหม่กว่าแล้ว โปรดทิ้งการเปลี่ยนแปลงเก่านี้";
+"1 session" = "1 เซสชัน";
+"1 working set" = "1 เซตหลัก";
+"1 movement" = "1 ท่า";
+"1 exercise" = "1 ท่า";
+"… 1 more set" = "… อีก 1 เซต";
+"~%d min · 1 exercise" = "~%d นาที · 1 ท่า";
+"%d recorded · 1 total rep" = "บันทึกแล้ว %d · รวม 1 ครั้ง";
+"1 push-up rep, estimated from body weight. Not counted in loaded volume." = "วิดพื้น 1 ครั้ง ประมาณจากน้ำหนักตัว ไม่นับรวมในปริมาณการฝึกด้วยน้ำหนัก";

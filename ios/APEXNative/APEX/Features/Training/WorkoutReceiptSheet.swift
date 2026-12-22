@@ -262,7 +262,9 @@ struct WorkoutReceiptSheet: View {
                             .font(APEXFont.display(19))
                             .foregroundStyle(APEXColor.ink)
                     }
-                    Text(language.format("%d push-up reps, estimated from body weight. Not counted in loaded volume.", summary.bodyweightReps))
+                    Text(summary.bodyweightReps == 1
+                         ? language.text("1 push-up rep, estimated from body weight. Not counted in loaded volume.")
+                         : language.format("%d push-up reps, estimated from body weight. Not counted in loaded volume.", summary.bodyweightReps))
                         .font(APEXFont.body(10))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1009,7 +1011,7 @@ struct CompletedWorkoutHistoryCards: View {
                         .tracking(1.4)
                         .foregroundStyle(APEXColor.green)
                     Spacer()
-                    Text(language.format("%d sessions", history.count))
+                    Text(history.count == 1 ? language.text("1 session") : language.format("%d sessions", history.count))
                         .font(APEXFont.mono(8, weight: .bold))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
@@ -1184,8 +1186,10 @@ struct CompletedWorkoutHistoryCards: View {
                         Text([
                             item.session.date,
                             time,
-                            language.format("%d working sets", summary.workingSets),
-                            language.format("%d movements", summary.movements),
+                            summary.workingSets == 1
+                                ? language.text("1 working set") : language.format("%d working sets", summary.workingSets),
+                            summary.movements == 1
+                                ? language.text("1 movement") : language.format("%d movements", summary.movements),
                             item.linkedWearable == nil ? nil : language.shortText("Wearable linked"),
                         ].compactMap { $0 }.joined(separator: " · "))
                             .font(APEXFont.mono(8, weight: .semibold))

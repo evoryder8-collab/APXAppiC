@@ -197,7 +197,7 @@ struct TrainingProgramView: View {
                 }
                 if schedule.hasPrescription {
                     if let day = plan.programDay, !plan.exercises.isEmpty {
-                        Text(language.format("~%d min · %d exercises", day.estimatedMinutes, plan.exercises.count))
+                        Text(Self.dayLength(minutes: day.estimatedMinutes, exercises: plan.exercises.count, language: language))
                             .font(APEXFont.body(12, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
@@ -252,7 +252,7 @@ struct TrainingProgramView: View {
                         .font(APEXFont.display(21))
                         .fixedSize(horizontal: false, vertical: true)
                     if let day = plan.programDay {
-                        Text(language.format("~%d min · %d exercises", day.estimatedMinutes, plan.exercises.count))
+                        Text(Self.dayLength(minutes: day.estimatedMinutes, exercises: plan.exercises.count, language: language))
                             .font(APEXFont.body(12, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
@@ -836,6 +836,14 @@ private struct DayCard: View {
         let symbols = formatter.shortWeekdaySymbols ?? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
         let sundayFirstIndex = weekday == 7 ? 0 : weekday
         return symbols[sundayFirstIndex].uppercased(with: language.language.locale)
+    }
+}
+
+extension TrainingProgramView {
+    static func dayLength(minutes: Int, exercises: Int, language: LanguageState) -> String {
+        exercises == 1
+            ? language.format("~%d min · 1 exercise", minutes)
+            : language.format("~%d min · %d exercises", minutes, exercises)
     }
 }
 
@@ -1765,7 +1773,7 @@ struct WorkoutDayView: View {
             (sets == 1
                 ? movement?.setNoun
                 : movement?.setNounPlural)
-            ?? MovementTiming.fallbackNoun(repUnit: exercise.repUnit)
+            ?? MovementTiming.fallbackNoun(repUnit: exercise.repUnit) + (sets == 1 ? "" : "s")
         ).uppercased(with: language.language.locale)
         // Something performed once does not need a count in front of it.
         let lead = sets == 1 && movement?.showsSetCount == false
@@ -2031,7 +2039,9 @@ struct WorkoutPlayerView: View {
             return total + StrengthProgress.moved(loggedName: set.exerciseName, movement: movement, perSide: perSide).reps(set.reps ?? 0)
         }
         if reps > 0 {
-            return language.format("%d recorded · %d total reps", recorded.count, reps)
+            return reps == 1
+                ? language.format("%d recorded · 1 total rep", recorded.count)
+                : language.format("%d recorded · %d total reps", recorded.count, reps)
         }
         return language.format("%d recorded", recorded.count)
     }

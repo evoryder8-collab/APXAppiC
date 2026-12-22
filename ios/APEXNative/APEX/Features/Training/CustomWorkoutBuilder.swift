@@ -687,7 +687,8 @@ struct CustomWorkoutBuilder: View {
                             }
                         }
 
-                        Text(language.format("%d movements", results.count))
+                        Text(results.count == 1
+                             ? language.text("1 movement") : language.format("%d movements", results.count))
                             .font(APEXFont.mono(9, weight: .bold))
                             .foregroundStyle(APEXColor.secondaryInk)
                             .accessibilityIdentifier("custom-workout-result-count")

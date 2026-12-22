@@ -286,10 +286,10 @@ struct WorkoutDaySheet: View {
                                 .font(APEXFont.body(14, weight: .black))
                                 .foregroundStyle(APEXColor.ink)
                                 .multilineTextAlignment(.leading)
-                            Text(language.format(
-                                "~%d min · %d exercises",
-                                candidate.programDay?.estimatedMinutes ?? 0,
-                                candidate.exercises.count
+                            Text(TrainingProgramView.dayLength(
+                                minutes: candidate.programDay?.estimatedMinutes ?? 0,
+                                exercises: candidate.exercises.count,
+                                language: language
                             ))
                             .font(APEXFont.body(10, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
@@ -433,7 +433,8 @@ struct WorkoutDaySheet: View {
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
                 if logs.count > 14 {
-                    Text(language.format("… %d more sets", logs.count - 14))
+                    Text(logs.count == 15
+                         ? language.text("… 1 more set") : language.format("… %d more sets", logs.count - 14))
                         .font(APEXFont.mono(10, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }

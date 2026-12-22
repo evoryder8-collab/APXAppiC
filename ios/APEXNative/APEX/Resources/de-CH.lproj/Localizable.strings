@@ -6271,3 +6271,11 @@
 "This meal preset changed on another device. Refresh before editing it again." = "Die Mahlziitevorlag isch uf eme andere Grät gänderet worde. Aktualisier d Date, bevor du sie wieder bearbeitisch.";
 "Discard together" = "Zusammen verwerfen";
 "A newer edit has synced. Discard this older change." = "Eine neuere Änderung wurde synchronisiert. Verwirf diese ältere Änderung.";
+"1 session" = "1 Einheit";
+"1 working set" = "1 Arbeitssatz";
+"1 movement" = "1 Bewegig";
+"1 exercise" = "1 Übig";
+"… 1 more set" = "… 1 wiitere Satz";
+"~%d min · 1 exercise" = "~%d Min · 1 Übig";
+"%d recorded · 1 total rep" = "%d erfasst · 1 Wiederholig gsamt";
+"1 push-up rep, estimated from body weight. Not counted in loaded volume." = "1 Liegestütz-Wiederholig, us em Körpergwicht gschätzt. Zellt nöd zum belastete Volume.";

@@ -6271,3 +6271,11 @@
 "This meal preset changed on another device. Refresh before editing it again." = "別のデバイスでこの食事テンプレートが変更されました。再編集の前にデータを更新してください。";
 "Discard together" = "まとめて破棄";
 "A newer edit has synced. Discard this older change." = "新しい変更が同期されました。この古い変更を破棄してください。";
+"1 session" = "1回のセッション";
+"1 working set" = "1 ワーキングセット";
+"1 movement" = "1 種目";
+"1 exercise" = "1種目";
+"… 1 more set" = "…あと 1 セット";
+"~%d min · 1 exercise" = "約 %d 分・1 種目";
+"%d recorded · 1 total rep" = "%d 件記録・合計 1 レップ";
+"1 push-up rep, estimated from body weight. Not counted in loaded volume." = "プッシュアップ 1 回。体重からの推定です。負荷量には含まれません。";

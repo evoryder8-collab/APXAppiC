@@ -6253,3 +6253,11 @@
 "This meal preset changed on another device. Refresh before editing it again." = "Acest șablon de masă a fost modificat pe alt dispozitiv. Actualizează datele înainte de a-l edita din nou.";
 "Discard together" = "Renunță la ambele";
 "A newer edit has synced. Discard this older change." = "O modificare mai recentă a fost sincronizată. Renunță la această modificare mai veche.";
+"1 session" = "1 sesiune";
+"1 working set" = "1 set de lucru";
+"1 movement" = "1 exercițiu";
+"1 exercise" = "1 exercițiu";
+"… 1 more set" = "… încă 1 set";
+"~%d min · 1 exercise" = "~%d min · 1 exercițiu";
+"%d recorded · 1 total rep" = "%d înregistrate · 1 repetare în total";
+"1 push-up rep, estimated from body weight. Not counted in loaded volume." = "1 repetare de flotări, estimată din greutatea corpului. Nu intră în volumul cu greutate.";
