@@ -343,7 +343,7 @@ struct FoodAmountSheet: View {
                     .font(APEXFont.mono(10))
                     .tracking(1.1)
                     .foregroundStyle(APEXColor.secondaryInk)
-                TextField("", text: $quantityText)
+                TextField(language.text("QUANTITY"), text: $quantityText, prompt: Text(verbatim: ""))
                     .keyboardType(.decimalPad)
                     .focused($quantityFocused)
                     .font(APEXFont.mono(18, weight: .bold))

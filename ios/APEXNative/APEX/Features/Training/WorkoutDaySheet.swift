@@ -521,6 +521,7 @@ struct WorkoutDaySheet: View {
                 .background(APEXColor.cyan.opacity(0.12), in: Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(language.stepLabel("Water", up: symbol == "plus"))
     }
 
     private func adjust(_ delta: Double) {

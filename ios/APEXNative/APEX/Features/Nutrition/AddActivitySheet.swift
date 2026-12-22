@@ -293,13 +293,17 @@ private struct ActivityEntryForm: View {
                 Text(language.text(title)).font(APEXFont.mono(10)).tracking(1.2)
             }
             Spacer()
+            // The length of the activity has its title above the row.
+            let name = title.isEmpty ? "Duration" : title
             Button(action: decrement) { Image(systemName: "minus") }
                 .buttonStyle(MiniStepperStyle())
+                .accessibilityLabel(language.stepLabel(name, up: false))
             Text(language.format("%d %@", value, language.text(suffix)))
                 .font(APEXFont.display(20))
                 .frame(minWidth: 80)
             Button(action: increment) { Image(systemName: "plus") }
                 .buttonStyle(MiniStepperStyle())
+                .accessibilityLabel(language.stepLabel(name, up: true))
         }
     }
 }

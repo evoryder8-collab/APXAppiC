@@ -713,7 +713,7 @@ struct TrainingInductionPanel: View {
                     .foregroundStyle(APEXColor.secondaryInk)
             }
             Spacer()
-            Toggle("", isOn: isOn)
+            Toggle(language.text(title), isOn: isOn)
                 .labelsHidden()
                 .tint(APEXColor.violet)
         }

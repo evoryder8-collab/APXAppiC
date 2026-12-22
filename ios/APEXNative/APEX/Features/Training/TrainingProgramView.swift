@@ -535,6 +535,7 @@ struct TrainingProgramView: View {
                                     .background(.white.opacity(0.72), in: Circle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(language.text("Remove today's deload"))
                         }
                     }
                 }
@@ -3421,12 +3422,14 @@ struct WorkoutPlayerView: View {
             Spacer()
             Button { adjust(-step) } label: { Image(systemName: "minus") }
                 .buttonStyle(.bordered)
+                .accessibilityLabel(language.stepLabel(title, up: false))
             Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")
                 .font(APEXFont.mono(15))
                 .frame(minWidth: 76)
             Button { adjust(step) } label: { Image(systemName: "plus") }
                 .buttonStyle(.borderedProminent)
                 .tint(accent)
+                .accessibilityLabel(language.stepLabel(title, up: true))
         }
     }
 

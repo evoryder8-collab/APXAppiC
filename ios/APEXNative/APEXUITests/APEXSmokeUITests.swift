@@ -653,6 +653,42 @@ final class APEXSmokeUITests: XCTestCase {
         capture("settings-pounds")
     }
 
+    /// A symbol without a name of its own is spoken in the phone's language, here English, or not at all.
+    func testEveryControlOfTheFirstScreensHasANameInTheChosenLanguage() throws {
+        let unnamed: Set = [
+            "", "Add", "Remove", "Close", "Delete", "Edit", "Back", "Forward", "Up", "Down", "Go Up", "Go Down",
+            "More Info", "Selected", "Switch",
+        ]
+        func controls(_ element: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] {
+            [.button, .switch, .slider, .stepper].contains(element.elementType)
+                ? [element] : element.children.flatMap(controls)
+        }
+        for screen in ["portal.settings", "portal.nutrition", "portal.transition", "simple"] {
+            let app = configuredApp()
+            app.launchArguments += ["-apex.ui-test-language", "de"]
+            app.launch()
+            let opens = screen == "simple" ? app.buttons["EINFACH"] : app.buttons[screen]
+            XCTAssertTrue(opens.waitForExistence(timeout: 8), screen)
+            XCTAssertTrue(scrollUntilVisible(opens, in: app), screen)
+            tapClearOfDock(opens)
+            let alert = app.alerts["FITR MAX"]
+            if alert.waitForExistence(timeout: 2) { alert.buttons.firstMatch.tap() }
+            var last: [CGRect] = [], count = 0
+            for _ in 0..<40 {
+                let page = controls(try app.snapshot())
+                for control in page where unnamed.contains(control.label.trimmingCharacters(in: .whitespaces)) || control.label.contains(".fill") {
+                    XCTFail("\(screen): \(control.identifier) at \(control.frame) is called \"\(control.label)\"")
+                }
+                count = max(count, page.count)
+                if page.map(\.frame) == last { break }
+                last = page.map(\.frame)
+                app.swipeUp()
+            }
+            XCTAssertGreaterThan(count, 5, screen)
+            app.terminate()
+        }
+    }
+
     func testDeveloperPreviewReturnsToBespokeAccountFromSetupAndCoachSheet() {
         let app = configuredApp()
         app.launchArguments.append("-apex-ui-test-developer-mode")

@@ -111,6 +111,7 @@ struct BarcodeScannerView: View {
                             .frame(width: 46, height: 46)
                             .background(.black.opacity(0.48), in: Circle())
                     }
+                    .accessibilityLabel(language.text("Close"))
                     Spacer()
                     Text(language.text("SCAN FOOD BARCODE"))
                         .font(APEXFont.mono(11))

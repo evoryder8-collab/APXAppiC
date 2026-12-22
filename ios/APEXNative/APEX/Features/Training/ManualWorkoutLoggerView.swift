@@ -292,6 +292,7 @@ struct ManualWorkoutLoggerView: View {
                             .background(APEXColor.danger.opacity(0.1), in: Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(language.format("Remove %@", language.text(draft.wrappedValue.name)))
                 }
 
                 setFields(draft)

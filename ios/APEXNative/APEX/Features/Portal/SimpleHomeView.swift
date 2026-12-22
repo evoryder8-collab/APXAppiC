@@ -1801,6 +1801,8 @@ private struct HydrationManagementSheet: View {
                         .keyboardType(.decimalPad)
                         Stepper(value: $draft.targetLiters, in: 1...6, step: 0.1) {
                             Text(language.format("%.2f L", draft.targetLiters))
+                                .accessibilityLabel(language.text("Daily target"))
+                                .accessibilityValue(language.format("%.2f L", draft.targetLiters))
                         }
                     }
                     Picker("Units", selection: $draft.unit) {
@@ -2005,9 +2007,9 @@ private struct HydrationPresetEditor: View {
 
     private let kinds = HydrationPresetKind.allCases
     private let palettes = ["aqua", "blue", "espresso", "tea", "citrus", "cocoa", "violet"]
-    private let icons = [
-        "drop.fill", "waterbottle.fill", "cup.and.saucer.fill", "mug.fill",
-        "takeoutbag.and.cup.and.straw.fill", "bolt.heart.fill", "leaf.fill",
+    private let icons: [(symbol: String, name: String)] = [
+        ("drop.fill", "Water"), ("waterbottle.fill", "Bottle"), ("cup.and.saucer.fill", "Coffee"), ("mug.fill", "Other"),
+        ("takeoutbag.and.cup.and.straw.fill", "Juice"), ("bolt.heart.fill", "Electrolytes"), ("leaf.fill", "Tea"),
     ]
 
     init(preset: HydrationPreset?) {
@@ -2023,7 +2025,12 @@ private struct HydrationPresetEditor: View {
         NavigationStack {
             Form {
                 TextField("Preset name", text: $name)
-                Stepper("\(amountML) \(language.language.locale.millilitre)", value: $amountML, in: 10...5_000, step: 10)
+                let amount = "\(amountML) \(language.language.locale.millilitre)"
+                Stepper(value: $amountML, in: 10...5_000, step: 10) {
+                    Text(amount)
+                        .accessibilityLabel(language.text("Amount"))
+                        .accessibilityValue(amount)
+                }
                 Picker("Drink type", selection: $kind) {
                     ForEach(kinds, id: \.self) { value in
                         Text(language.text(value.rawValue.capitalized)).tag(value)
@@ -2031,7 +2038,7 @@ private struct HydrationPresetEditor: View {
                 }
                 Section("Colour") {
                     HStack {
-                        ForEach(palettes, id: \.self) { token in
+                        ForEach(Array(palettes.enumerated()), id: \.element) { index, token in
                             Button {
                                 paletteToken = token
                             } label: {
@@ -2047,12 +2054,14 @@ private struct HydrationPresetEditor: View {
                                     }
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("\(language.text("Colour")) \(index + 1)")
+                            .accessibilityAddTraits(token == paletteToken ? .isSelected : [])
                         }
                     }
                 }
                 Picker("Icon", selection: $iconToken) {
-                    ForEach(icons, id: \.self) { icon in
-                        Label(icon.replacingOccurrences(of: ".fill", with: ""), systemImage: icon).tag(icon)
+                    ForEach(icons, id: \.symbol) { icon in
+                        Label(language.text(icon.name), systemImage: icon.symbol).tag(icon.symbol)
                     }
                 }
             }
@@ -2758,6 +2767,7 @@ private struct WearableActivityCard: View {
                     }
                     Spacer()
                     Button { showEditor = true } label: { Image(systemName: record == nil ? "plus" : "pencil") }.buttonStyle(.bordered)
+                        .accessibilityLabel("\(language.text("Wearable activity")), \(language.text(record == nil ? "Add" : "Edit"))")
                 }
                 if let record {
                     TileRow(spacing: 8) {

@@ -2108,6 +2108,7 @@ struct NutritionCalendarSheet: View {
                     HStack {
                         Button { changeMonth(-1) } label: { Image(systemName: "chevron.left") }
                             .buttonStyle(CalendarArrowStyle())
+                            .accessibilityLabel(language.text("Previous month"))
                         Spacer()
                         VStack(spacing: 4) {
                             Text(month.formatted(.dateTime.month(.wide).year().gregorian(language.language.locale)))
@@ -2131,6 +2132,7 @@ struct NutritionCalendarSheet: View {
                         Spacer()
                         Button { changeMonth(1) } label: { Image(systemName: "chevron.right") }
                             .buttonStyle(CalendarArrowStyle())
+                            .accessibilityLabel(language.text("Next month"))
                     }
 
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 10) {
@@ -2439,6 +2441,7 @@ struct NutritionCalendarSheet: View {
                 .background(APEXColor.ink.opacity(0.06), in: Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(language.text("Close"))
     }
 
     private func pasteDay(source: Date, destination: Date, mealIDs: Set<UUID>?) {
@@ -2577,6 +2580,7 @@ struct LoggedMealsCard: View {
                             .background(APEXColor.amber.opacity(0.12), in: Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(language.text("Add meal"))
                 }
 
                 if meals.isEmpty {

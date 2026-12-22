@@ -401,7 +401,7 @@ struct MealComposerView: View {
                         Text(language.text("MEAL FINISHED AT"))
                             .font(APEXFont.mono(8))
                             .foregroundStyle(APEXColor.amberDeep)
-                        DatePicker("", selection: $draft.finishedAt, displayedComponents: .hourAndMinute)
+                        DatePicker(language.text("MEAL FINISHED AT"), selection: $draft.finishedAt, displayedComponents: .hourAndMinute)
                             .labelsHidden()
                             .font(APEXFont.mono(18))
                     }
@@ -543,6 +543,7 @@ struct MealComposerView: View {
                                         .background(APEXColor.danger.opacity(0.1), in: Circle())
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel(language.format("Remove %@", index < guideDraft.count ? guideDraft[index] : ""))
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 9)
@@ -606,6 +607,7 @@ struct MealComposerView: View {
                                             .background(Circle().stroke(APEXColor.amber.opacity(0.55), lineWidth: 1.5))
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityLabel("\(language.text("Add")): \(line)")
                                 }
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 11)
@@ -1214,6 +1216,8 @@ private struct MealComposerItemCard: View {
                                 .foregroundStyle(selected ? APEXColor.amber : APEXColor.secondaryInk.opacity(0.35))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(language.text(item.name))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("meal-item-select-\(item.name)")
                     }
                     VStack(alignment: .leading, spacing: 3) {
@@ -1261,7 +1265,9 @@ private struct MealComposerItemCard: View {
 
                     VStack(spacing: 2) {
                         Button(action: onMoveUp) { Image(systemName: "arrow.up") }.disabled(!canMoveUp)
+                            .accessibilityLabel(language.text("Move up"))
                         Button(action: onMoveDown) { Image(systemName: "arrow.down") }.disabled(!canMoveDown)
+                            .accessibilityLabel(language.text("Move down"))
                     }
                     .font(.system(size: 12, weight: .bold))
                     .buttonStyle(.plain)
@@ -1313,6 +1319,8 @@ private struct MealComposerItemCard: View {
                     .foregroundStyle(selected ? APEXColor.amber : APEXColor.secondaryInk.opacity(0.35))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(language.text(item.name))
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("meal-item-select-\(item.name)")
         }
     }
@@ -1355,7 +1363,9 @@ private struct MealComposerItemCard: View {
 
         VStack(spacing: 1) {
             Button(action: onMoveUp) { Image(systemName: "arrow.up") }.disabled(!canMoveUp)
+                .accessibilityLabel(language.text("Move up"))
             Button(action: onMoveDown) { Image(systemName: "arrow.down") }.disabled(!canMoveDown)
+                .accessibilityLabel(language.text("Move down"))
         }
         .font(.system(size: 10, weight: .bold))
         .buttonStyle(.plain)

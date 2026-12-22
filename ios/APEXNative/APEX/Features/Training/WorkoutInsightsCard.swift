@@ -274,7 +274,7 @@ struct WorkoutInsightsCard: View {
             Text(language.text(title))
                 .font(APEXFont.mono(8, weight: .bold))
                 .foregroundStyle(APEXColor.secondaryInk)
-            DatePicker("", selection: selection, in: range, displayedComponents: .date)
+            DatePicker(language.text(title), selection: selection, in: range, displayedComponents: .date)
                 .labelsHidden()
                 .datePickerStyle(.compact)
                 .environment(\.locale, language.language.locale)

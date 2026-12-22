@@ -288,6 +288,7 @@ private struct TodaysActivitiesPanel: View {
                             .font(.system(size: 22, weight: .semibold))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(language.text("Activity guide"))
                 }
 
                 if let targets, targets.isPublishable {
@@ -351,6 +352,7 @@ private struct TodaysActivitiesPanel: View {
                                         .foregroundStyle(APEXColor.secondaryInk.opacity(0.6))
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel(language.format("Remove %@", language.text(catalog[log.typeID]?.name ?? "Activity")))
                             }
                             .padding(12)
                             .background(.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -1002,6 +1004,7 @@ private struct FoodLoggingCard: View {
                                     Image(systemName: "trash")
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel(language.format("Remove %@", language.text(meal.displayName)))
                                 .foregroundStyle(APEXColor.danger)
                             }
                             .padding(12)
@@ -1180,8 +1183,10 @@ private struct DailyLogCard: View {
             Spacer()
             Button { update(title: title, delta: -step) } label: { Image(systemName: "minus") }
                 .buttonStyle(LogStepperButtonStyle())
+                .accessibilityLabel(language.stepLabel(title, up: false))
             Button { update(title: title, delta: step) } label: { Image(systemName: "plus") }
                 .buttonStyle(LogStepperButtonStyle())
+                .accessibilityLabel(language.stepLabel(title, up: true))
         }
     }
 

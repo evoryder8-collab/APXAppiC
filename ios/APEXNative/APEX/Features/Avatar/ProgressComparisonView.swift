@@ -310,12 +310,14 @@ struct ProgressComparisonView: View {
     private var zoomButtons: some View {
         HStack(spacing: 12) {
             Button { zoom(-0.25) } label: { zoomGlyph("minus") }
+                .accessibilityLabel(language.text("Zoom out"))
             Text("\(Int((active == .left ? views.left : views.right).scale * 100))%")
                 .font(APEXFont.mono(13, weight: .bold))
                 .foregroundStyle(.white)
                 .fixedSize()
                 .frame(minWidth: 62)
             Button { zoom(0.25) } label: { zoomGlyph("plus") }
+                .accessibilityLabel(language.text("Zoom in"))
         }
     }
 

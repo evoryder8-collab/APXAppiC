@@ -831,6 +831,7 @@ struct CustomWorkoutBuilder: View {
                             .background(APEXColor.danger.opacity(0.1), in: Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(language.format("Remove %@", language.text(pick.wrappedValue.item.name)))
                 }
                 HStack(spacing: 8) {
                     counter(language.text("SETS"), value: pick.sets, range: 1...12)
@@ -881,6 +882,7 @@ struct CustomWorkoutBuilder: View {
                     Image(systemName: "minus").font(.system(size: 10, weight: .bold))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(language.stepLabel(label, up: false))
                 Text("\(value.wrappedValue)")
                     .font(APEXFont.mono(13, weight: .bold))
                     .frame(minWidth: 32)
@@ -890,6 +892,7 @@ struct CustomWorkoutBuilder: View {
                     Image(systemName: "plus").font(.system(size: 10, weight: .bold))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(language.stepLabel(label, up: true))
             }
         }
         .frame(maxWidth: .infinity)
