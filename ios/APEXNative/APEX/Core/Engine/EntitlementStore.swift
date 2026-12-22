@@ -62,6 +62,7 @@ final class EntitlementStore {
     @ObservationIgnored private var evidence: AccessEvidence?
     @ObservationIgnored private var deadlineTask: Task<Void, Never>?
     @ObservationIgnored private var accessDeniedHandler: ((UUID) -> Void)?
+    @ObservationIgnored private var accessEndingHandler: ((UUID) async -> Void)?
 
     var isUnlocked: Bool { Entitlement.isUnlocked(access) }
 
@@ -71,6 +72,11 @@ final class EntitlementStore {
 
     func setAccessDeniedHandler(_ handler: @escaping (UUID) -> Void) {
         accessDeniedHandler = handler
+    }
+
+    /// Runs when the known access reaches its end, before anything locks. It asks the server for a newer answer.
+    func setAccessEndingHandler(_ handler: @escaping (UUID) async -> Void) {
+        accessEndingHandler = handler
     }
 
     // MARK: - Resolution
@@ -342,6 +348,9 @@ final class EntitlementStore {
                   self.evidence?.id == evidenceID else { return }
             self.deadlineTask = nil
             self.scheduledAccessDeadlineUptime = nil
+            if let resolvedUserID = self.resolvedUserID { await self.accessEndingHandler?(resolvedUserID) }
+            // A renewed access has replaced this evidence. Without an answer it ends here.
+            guard self.evidence?.id == evidenceID else { return }
             // Sleeping can resume a fraction early. The scheduled monotonic
             // target is the authoritative lower bound for this evaluation.
             _ = self.reevaluateAccess(

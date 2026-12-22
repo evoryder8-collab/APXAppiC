@@ -2301,6 +2301,35 @@ final class SignedInStartTests: XCTestCase {
         }
     }
 
+    func testAccessThatEndsWhileTheAppIsOpenAsksTheServerBeforeItLocks() async throws {
+        // The server's answer when the known access ends, and whether the app stays open.
+        let cases: [(String, AccountAccessEnvelope.State?, Bool)] = [
+            ("renewed", .granted, true), ("revoked", .revoked, false), ("no signal", nil, false)]
+        for (name, state, staysOpen) in cases {
+            let phone = try await StubPhone(signInAge: 60)
+            if let state {
+                try phone.serverAnswers(access: phone.access(state: state, expiresAt: "2099-12-31T23:59:59Z"))
+            }
+            let (app, _) = try openApp(phone, showing: APEXDebugFixture.dashboard(userID: phone.owner))
+            app.route = .portal
+            // Server times have whole seconds, so this access ends within 1 to 2 seconds.
+            XCTAssertTrue(EntitlementStore.shared.resolve(
+                envelope: phone.access(expiresAt: Date().addingTimeInterval(2).ISO8601Format()), expectedUserID: phone.owner))
+            XCTAssertTrue(EntitlementStore.shared.isUnlocked, name)
+
+            let deadline = try XCTUnwrap(EntitlementStore.shared.scheduledAccessDeadlineUptime)
+            let settled = await eventually {
+                ProcessInfo.processInfo.systemUptime > deadline + 0.5
+                    && phone.server.seen.contains { $0.contains("get_my_app_access") }
+                    && (staysOpen || !EntitlementStore.shared.isUnlocked)
+            }
+            XCTAssertTrue(settled, "\(name): the server is asked, then the answer counts")
+            XCTAssertEqual(EntitlementStore.shared.isUnlocked, staysOpen, name)
+            XCTAssertEqual(app.route, .portal, name)
+            await app.signOut()
+        }
+    }
+
     // MARK: A refresh
 
     /// The app open on this account, with these rows on screen.

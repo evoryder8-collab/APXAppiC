@@ -517,6 +517,13 @@ final class AppSession {
         EntitlementStore.shared.setAccessDeniedHandler { [weak self] ownerID in
             self?.routeToAccessRecoveryBoundary(for: ownerID)
         }
+        EntitlementStore.shared.setAccessEndingHandler { [weak self] ownerID in
+            // A run being recorded is finished first, as in leaveEndedSignIn.
+            while ![.idle, .finished].contains(OrbitLocationManager.shared.state) {
+                guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
+            }
+            try? await self?.refreshAccountAccess(expectedUserID: ownerID)
+        }
         hydrationConnectivity?.mutationHandler = { [weak self] mutation in
             await self?.handleHydrationMutation(mutation)
         }
@@ -790,6 +797,7 @@ final class AppSession {
             accessServiceSuspensionTask = Task { [service] in
                 await service.stopRealtime()
             }
+            liveSyncWaiting = true
         }
         if data.profile == nil && data.settings == nil {
             route = .loadFailed
