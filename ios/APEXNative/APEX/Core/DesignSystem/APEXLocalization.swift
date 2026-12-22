@@ -222,8 +222,9 @@ final class LanguageState {
     }
 
     func dateKey(_ value: String) -> String {
-        guard let date = ISO8601DateFormatter.apexDateOnly.date(from: value) else { return value }
-        return date.formatted(.dateTime.day().month(.abbreviated).year().gregorian(language.locale))
+        guard let date = APEXDateMath.date(from: value) else { return value }
+        return date.formatted(Date.FormatStyle(locale: language.locale, calendar: APEXDateMath.calendar, timeZone: .gmt)
+            .day().month(.abbreviated).year())
     }
 
     /// Campaigns and debriefs intentionally persist canonical English copy so

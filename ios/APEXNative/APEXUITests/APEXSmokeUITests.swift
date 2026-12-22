@@ -701,6 +701,14 @@ final class APEXSmokeUITests: XCTestCase {
         let picker = app.buttons["avatar.load-picker"]
         XCTAssertTrue(scrollUntilVisible(picker, in: app, attempts: 24))
         XCTAssertTrue([picker.label, picker.value as? String ?? ""].joined().localizedCaseInsensitiveContains("Squat · Goblet"))
+        // VoiceOver reads the points of the chart below: "8 Nov 2026", not "2026-11-08".
+        XCTAssertTrue(scrollUntilVisible(app.staticTexts["Best working load"].firstMatch, in: app))
+        func points(_ pattern: String) -> Int {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", pattern)).count
+        }
+        XCTAssertEqual(points("[0-9]{4}-[0-9]{2}-[0-9]{2}"), 0)
+        XCTAssertGreaterThan(points("[0-9]{1,2} [A-Z][a-z]{2} [0-9]{4}"), 0)
+        XCTAssertTrue(scrollUpUntilVisible(picker, in: app))
         picker.tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", "Squat · Goblet")).firstMatch.waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Chest-supported")).firstMatch.exists)
@@ -1438,6 +1446,10 @@ final class APEXSmokeUITests: XCTestCase {
         guard let emptyCell else { return }
         XCTAssertTrue(emptyCell.label.contains("No prescription"), emptyCell.label)
         capture("training-calendar-states")
+        for name in ["calendar-previous-month", "calendar-next-month"] {
+            let arrow = app.buttons[name]
+            XCTAssertGreaterThanOrEqual(min(arrow.frame.width, arrow.frame.height), 44, name)
+        }
         emptyCell.tap()
 
         XCTAssertTrue(app.staticTexts["No workout prescribed"].firstMatch.waitForExistence(timeout: 3))

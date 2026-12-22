@@ -1234,7 +1234,7 @@ private struct StrengthHistoryCard: View {
                               y: .value(loadAxisTitle, unit.value(fromKilograms: point.kg)))
                         .symbolSize(point.sessionID == last.sessionID ? 42 : 16)
                         .foregroundStyle(APEXColor.violet)
-                        .accessibilityLabel(point.date)
+                        .accessibilityLabel(language.dateKey(point.date))
                         .accessibilityValue(formattedLoad(point.kg))
                 }
             }
