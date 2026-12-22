@@ -64,4 +64,19 @@ describe('server database', { skip: !postgresAvailable }, () => {
     assert.equal(db.sql(`select count(*) from public.coach_plan_versions, jsonb_array_elements(plan -> 'sessions') day,
       jsonb_array_elements(day -> 'exercises')`), String(catalogueIds.length))
   })
+
+  test('every lookup by owner or parent row that account deletion needs has an index', () => {
+    const missing = db.sql(`
+      with recursive personal(relid) as (
+        select 'auth.users'::regclass::oid
+        union
+        select c.conrelid from pg_constraint c join personal p on p.relid = c.confrelid where c.contype = 'f' and c.confdeltype in ('c', 'r')
+      )
+      select distinct c.conrelid::regclass || '.' || a.attname from pg_constraint c join personal p on p.relid = c.confrelid
+      join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+      where c.contype = 'f' and not exists (
+        select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1] and i.indpred is null)
+      order by 1`)
+    assert.equal(missing, '')
+  })
 })
