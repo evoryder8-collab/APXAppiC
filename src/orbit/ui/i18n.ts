@@ -823,6 +823,9 @@ const copy: OrbitCopy = {
   'Removing…': { ro: 'Se elimină…', th: 'กำลังลบ…' },
   'Campaign cancelled. Planned runs were removed.': { ro: 'Campania a fost anulată. Alergările planificate au fost eliminate.', th: 'ยกเลิกแผนแล้ว และลบการวิ่งที่วางไว้แล้ว' },
   'The campaign could not be removed. Try again.': { ro: 'Campania nu a putut fi eliminată. Încearcă din nou.', th: 'ไม่สามารถลบแผนได้ กรุณาลองอีกครั้ง' },
+  'Too many map requests. Wait a little and try again.': { ro: 'Prea multe căutări pe hartă. Așteaptă puțin și încearcă din nou.', th: 'ค้นหาแผนที่บ่อยเกินไป กรุณารอสักครู่แล้วลองอีกครั้ง' },
+  'Maps are not available right now. Try again later.': { ro: 'Hărțile nu sunt disponibile acum. Încearcă din nou mai târziu.', th: 'ตอนนี้ใช้แผนที่ไม่ได้ กรุณาลองอีกครั้งภายหลัง' },
+  'Automatic routing is unavailable. Draw a route manually, import GPX or begin a free run.': { ro: 'Rutarea automată nu este disponibilă. Desenează un traseu, importă un fișier GPX sau începe o alergare liberă.', th: 'ไม่สามารถสร้างเส้นทางอัตโนมัติได้ คุณวาดเส้นทางเอง นำเข้า GPX หรือเริ่มวิ่งอิสระได้' },
 }
 
 registerInterfaceTranslations(copy)
