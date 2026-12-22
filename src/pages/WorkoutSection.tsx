@@ -25,7 +25,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from '../components/Icons'
 import { useOrbitStore } from '../orbit/store/OrbitStore'
 import { missionLabel } from '../orbit/domain/analysis'
 import { useOrbitText } from '../orbit/ui/i18n'
-import { isTrainingInductionEligible } from '../lib/trainingInduction'
+import { hasTrainingPhaseDays, isTrainingInductionEligible } from '../lib/trainingInduction'
 import { TrainingInductionPanel } from '../components/workout/TrainingInductionPanel'
 import { useLanguage } from '../lib/i18n'
 import { UI_TRANSLATIONS } from '../lib/translations'
@@ -115,7 +115,8 @@ export function WorkoutSection({ slug, accent, title }: { slug: ProgramSlug; acc
   const showTrainingInduction = Boolean(
     data.settings &&
     (!data.profile || isTrainingInductionEligible(data.profile.persona)) &&
-    (!data.profile || data.settings.addons.newbie_mode || data.settings.addons.training_induction_skipped) &&
+    (!data.profile || data.settings.addons.newbie_mode || data.settings.addons.training_induction_skipped ||
+      (coachPolicy.can_rebuild_fitness_plan && (hasInstalledPlan || !hasTrainingPhaseDays(data)))) &&
     (slug === 'transition' || slug === 'main'),
   )
   const planText = (value: string): string => {

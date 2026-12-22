@@ -877,9 +877,16 @@ enum TrainingInduction {
             || !legacyGeneratedDayIDs(in: data, userID: userID).isEmpty
     }
 
+    /// Only for an account whose phases hold days no generator wrote. For anyone else the
+    /// way back would lead to an empty week.
     static func canRestoreOriginalProgramme(in data: DashboardData) -> Bool {
-        hasRestorableOverlay(in: data)
-            || data.settings.map { !protectedOriginalDayIDs($0).isEmpty } == true
+        guard let settings = data.settings,
+              let userID = data.profile?.userID ?? data.settings?.userID,
+              settings.userID == userID,
+              !inferredOriginalDayIDs(in: data, userID: userID, settings: settings).isEmpty
+        else { return false }
+        return hasRestorableOverlay(in: data)
+            || !protectedOriginalDayIDs(settings).isEmpty
             || repairingProtectedOriginalProgramme(in: data) != nil
     }
 

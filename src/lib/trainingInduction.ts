@@ -743,7 +743,7 @@ function generatedDayIdCandidates(userId: string, throughRevision: number): Set<
 
 function protectedOriginalDayIds(data: AppData, userId: string): Set<string> {
   const presentOwnedIds = new Set(data.program_days
-    .filter((day) => day.user_id === userId)
+    .filter((day) => day.user_id === userId && isPhaseDay(data, day))
     .map((day) => day.id))
   const protectedIds = new Set([...storedProtectedOriginalDayIds(data.settings?.addons)]
     .filter((id) => presentOwnedIds.has(id)))
@@ -807,13 +807,14 @@ export function repairProtectedOriginalTrainingProgrammeAddons(data: AppData): T
   return repaired
 }
 
+/** Only for an account whose phases hold days no generator wrote. For anyone else
+ * the way back would lead to an empty week. */
 export function canRestoreOriginalTrainingProgramme(data: AppData): boolean {
   const settings = data.settings
   const userId = data.profile?.user_id ?? settings?.user_id
   if (!settings || !userId) return false
-  return protectedOriginalDayIds(data, userId).size > 0
-    || claimedDayIds(settings.addons.training_induction).length > 0
-    || pendingTrainingDayIds(settings.addons).size > 0
+  const addons = protectOriginalTrainingProgrammeAddons(data) ?? settings.addons
+  return protectedOriginalDayIds({ ...data, settings: { ...settings, addons } }, userId).size > 0
 }
 
 export function trainingGenerationRevision(addons: TrainingAddons | null | undefined): number {
@@ -936,6 +937,16 @@ export function activeTrainingProgramDays(data: AppData): ProgramDay[] {
       && day.is_active !== false
       && (!archived.has(day.id) || protectedIds.has(day.id))
       && !pending.has(day.id))
+}
+
+/** Coach and custom workouts live in programmes of their own. */
+function isPhaseDay(data: AppData, day: ProgramDay): boolean {
+  return data.programs.some((program) => program.id === day.program_id
+    && (program.slug === 'transition' || program.slug === 'main'))
+}
+
+export function hasTrainingPhaseDays(data: AppData): boolean {
+  return activeTrainingProgramDays(data).some((day) => isPhaseDay(data, day))
 }
 
 /** Trim newly generated prescriptions, never stored plans. Keep rest/tempo and

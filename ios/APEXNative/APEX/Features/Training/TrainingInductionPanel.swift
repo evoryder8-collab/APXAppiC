@@ -25,6 +25,7 @@ struct TrainingInductionPanel: View {
     @State private var showBuilder = false
     @State private var showBriefing = false
     @State private var confirmReplace = false
+    @State private var confirmRestore = false
     @State private var builderStep = 0
     @State private var pendingHighFrequencyDays: Int?
     @State private var draft = TrainingInduction.Input(startDate: Date().apexDateKey)
@@ -43,7 +44,13 @@ struct TrainingInductionPanel: View {
     /// Installing over an established programme hides it, so that case is
     /// confirmed rather than performed silently.
     private var replacingExistingPlan: Bool {
-        !TrainingInduction.activeProgramDays(in: session.data).isEmpty && current == nil
+        current == nil && ["transition", "main"].contains {
+            !TrainingInduction.visibleProgramDays(in: session.data, slug: $0).isEmpty
+        }
+    }
+
+    private var canRestoreOriginalProgramme: Bool {
+        TrainingInduction.canRestoreOriginalProgramme(in: session.data)
     }
 
     var body: some View {
@@ -55,7 +62,10 @@ struct TrainingInductionPanel: View {
                     .foregroundStyle(APEXColor.violet)
                 Text(language.text(slug == "main" ? "Your personal main phase" : "Your personal training plan"))
                     .font(APEXFont.display(21))
-                Text(language.text(hasActiveGeneratedPlan ? "Your generated plan is active. Rebuild it any time, or restore your original programme from Settings."
+                Text(language.text(hasActiveGeneratedPlan
+                    ? (canRestoreOriginalProgramme
+                        ? "Your generated plan is active. Rebuild it any time, or restore your original programme from Settings."
+                        : "Your generated plan is active. Rebuild it any time.")
                     : "Answer a few questions and FITR MAX writes a starting programme around your equipment, your recovery and the days you can train."))
                     .font(APEXFont.body(12, weight: .medium))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -103,17 +113,18 @@ struct TrainingInductionPanel: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("induction-briefing-open")
 
-                    Button {
-                        guard let operation = session.accountOperationLease() else { return }
-                        Task { await session.restoreOriginalProgramme(operation: operation) }
-                    } label: {
-                        Text(language.text("Restore my original programme"))
-                            .font(APEXFont.body(12, weight: .bold))
-                            .foregroundStyle(APEXColor.secondaryInk)
+                    if canRestoreOriginalProgramme {
+                        Button {
+                            confirmRestore = true
+                        } label: {
+                            Text(language.text("Restore my original programme"))
+                                .font(APEXFont.body(12, weight: .bold))
+                                .foregroundStyle(APEXColor.secondaryInk)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("induction-restore")
+                        .disabled(session.isBusy)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("induction-restore")
-                    .disabled(session.isBusy)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -145,6 +156,16 @@ struct TrainingInductionPanel: View {
             Button(language.text("Install the plan"), role: .destructive) { install() }
                 .disabled(session.isBusy)
             Button(language.text("Cancel"), role: .cancel) {}
+        }
+        .alert(language.text("Restore your original programme?"), isPresented: $confirmRestore) {
+            Button(language.text("Cancel"), role: .cancel) {}
+            Button(language.text("Restore")) {
+                guard let operation = session.accountOperationLease() else { return }
+                Task { await session.restoreOriginalProgramme(operation: operation) }
+            }
+            .disabled(session.isBusy)
+        } message: {
+            Text(language.text("This clears the generated starter plan and brings your own programme back into every calendar."))
         }
     }
 

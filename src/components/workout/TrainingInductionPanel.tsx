@@ -6,10 +6,10 @@ import { useLanguage } from '../../lib/i18n'
 import { accountDay } from '../../lib/mealTiming'
 import {
   EQUIPMENT_CATALOG,
-  activeTrainingProgramDays,
   assessTrainingInput,
   commitTrainingPlanAddons,
   generateTrainingPlan,
+  hasTrainingPhaseDays,
   invalidateTrainingPlanAddons,
   isTrainingInductionNothingToFlag,
   isTrainingInductionStepComplete,
@@ -451,7 +451,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
      * which is indistinguishable from data loss for the person looking at it.
      * Confirm before that happens, and say plainly that it is reversible.
      */
-    const replacingExistingPlan = activeTrainingProgramDays(data).length > 0 && !settings.addons.training_induction
+    const replacingExistingPlan = hasTrainingPhaseDays(data) && !settings.addons.training_induction
     if (replacingExistingPlan && !window.confirm(
       'This installs a generated beginner plan and shows it instead of your current programme. Your existing programme is kept and returns from Settings, Restore my original programme. Continue?',
     )) return

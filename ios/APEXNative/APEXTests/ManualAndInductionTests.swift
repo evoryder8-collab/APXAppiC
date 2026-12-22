@@ -1391,9 +1391,7 @@ final class TrainingInductionTests: XCTestCase {
             "TrainingInduction.hasCompleteGeneratedPlan(in: session.data, slug: slug)"
         ))
         XCTAssertTrue(panel.contains("if hasActiveGeneratedPlan, let current"))
-        XCTAssertTrue(panel.contains(
-            "hasActiveGeneratedPlan ? \"Your generated plan is active. Rebuild it any time, or restore your original programme from Settings.\""
-        ))
+        XCTAssertTrue(panel.contains("Text(language.text(hasActiveGeneratedPlan\n"))
         XCTAssertTrue(panel.contains(
             "hasActiveGeneratedPlan ? \"Build a new plan\" : \"Build my plan\""
         ))
@@ -2549,6 +2547,49 @@ final class TrainingInductionTests: XCTestCase {
         )
         XCTAssertNil(restoration.dashboard.settings?.addons["training_induction"])
         XCTAssertEqual(restoration.dashboard.settings?.addons["newbie_mode"], .bool(false))
+    }
+
+    func testOnlyAnAccountWithAnOriginalProgrammeIsOfferedItBack() throws {
+        let original = APEXDebugFixture.dashboard()
+        let owner = try XCTUnwrap(original.profile?.userID)
+        func installed(over data: DashboardData) throws -> DashboardData {
+            let plan = TrainingInduction.generate(userID: owner, input: input(), existingPrograms: data.programs)
+            let settings = TrainingInduction.protectingOriginalProgramme(try XCTUnwrap(data.settings), in: data)
+            return TrainingInduction.applyingGeneratedPlan(
+                plan,
+                settings: TrainingInduction.Submission.answered(input()).applyingAccountMetadata(to: settings, plan: plan),
+                to: data
+            )
+        }
+        let custom = Program(id: UUID(), userID: owner, slug: "custom", name: "Custom workouts", description: "")
+        var customDay = try XCTUnwrap(original.programDays.first)
+        customDay = ProgramDay(
+            id: UUID(), userID: owner, programID: custom.id, weekday: customDay.weekday, name: "My own workout",
+            dayType: "custom", estimatedMinutes: 30, warmupNote: "", sortOrder: 0
+        )
+        var newAccount = original
+        newAccount.programs = [custom]
+        newAccount.programDays = [customDay]
+        newAccount.exercises = []
+        // The website lists custom days in this marker too.
+        newAccount.settings?.addons[TrainingInduction.protectedOriginalDayIDsKey] = .array([
+            .string(customDay.id.uuidString.lowercased()),
+        ])
+
+        let starter = try installed(over: newAccount)
+        XCTAssertTrue(TrainingInduction.hasUsablePrescription(in: starter, slug: "transition"))
+        XCTAssertFalse(TrainingInduction.canRestoreOriginalProgramme(in: starter))
+        XCTAssertTrue(TrainingInduction.canRestoreOriginalProgramme(in: try installed(over: original)))
+
+        let emptied = try XCTUnwrap(TrainingInduction.restoration(in: starter, userID: owner)).dashboard
+        XCTAssertFalse(TrainingInduction.canRestoreOriginalProgramme(in: emptied))
+        XCTAssertTrue(TrainingInduction.shouldOfferPlanBuilder(in: emptied, slug: "transition"))
+        let again = TrainingInduction.generate(
+            userID: owner, input: input(), existingPrograms: emptied.programs,
+            generationRevision: TrainingInduction.generationRevision(try XCTUnwrap(emptied.settings))
+        )
+        XCTAssertTrue(Set(again.programDays.map(\.id)).isDisjoint(with: starter.programDays.map(\.id)),
+                      "a second plan must not reuse the archived days")
     }
 
     func testRestorePreservesCompletedGeneratedWorkoutHistoryAndItsReferences() throws {

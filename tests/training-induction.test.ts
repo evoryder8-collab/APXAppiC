@@ -21,6 +21,7 @@ import {
   isTrainingInductionNothingToFlag,
   commitTrainingPlanAddons,
   generateTrainingPlan,
+  hasTrainingPhaseDays,
   invalidateTrainingPlanAddons,
   isInsideInductionWindow,
   isTrainingInductionEligible,
@@ -28,6 +29,7 @@ import {
   missingProfileTrainingGoal,
   offeredEquipment,
   pendingTrainingDayIds,
+  protectOriginalTrainingProgrammeAddons,
   restoreTrainingPlanAddons,
   searchEquipment,
   trainingInductionAnswerRequiredText,
@@ -586,6 +588,35 @@ test('Constantine V8.3 Friday remains active despite its historical generated-ID
   assert.equal(activeTrainingProgramDays(data).some((day) => day.id === fridayId), true)
   assert.equal(planForDate(data, 'main', '2026-08-28', false).programDay?.id, fridayId)
   assert.equal(canRestoreOriginalTrainingProgramme(data), true)
+})
+
+test('only an account with an original programme is offered it back, and an emptied week leads to the builder', () => {
+  const seeded = buildSeedData(userId, 'constantine')
+  const plan = generateTrainingPlan(userId, baseInput)
+  const install = (data: typeof seeded) => {
+    const addons = commitTrainingPlanAddons(protectOriginalTrainingProgrammeAddons(data)!, plan)
+    return {
+      ...data,
+      settings: { ...data.settings!, addons },
+      programs: [...data.programs.filter((row) => !plan.programs.some((made) => made.id === row.id)), ...plan.programs],
+      program_days: [...data.program_days, ...plan.program_days],
+    }
+  }
+  const custom = { ...seeded.programs[0], id: '71717171-aaaa-4bbb-8ccc-191919191919', slug: 'custom' as const }
+  const newAccount = {
+    ...seeded,
+    programs: [custom],
+    program_days: [{ ...seeded.program_days[0], id: '72727272-aaaa-4bbb-8ccc-191919191919', program_id: custom.id }],
+  }
+  const starter = install(newAccount)
+  assert.equal(canRestoreOriginalTrainingProgramme(starter), false, 'a custom workout is not an original programme')
+  assert.equal(hasTrainingPhaseDays(starter), true)
+  assert.equal(canRestoreOriginalTrainingProgramme(install(seeded)), true)
+
+  const emptied = { ...starter, settings: { ...starter.settings, addons: restoreTrainingPlanAddons(starter)! } }
+  assert.equal(emptied.settings.addons.newbie_mode, false)
+  assert.equal(hasTrainingPhaseDays(emptied), false, 'the training page then offers the builder again')
+  assert.equal(canRestoreOriginalTrainingProgramme(emptied), false)
 })
 
 test('native-shaped induction metadata is canonical before the web form or generator uses it', () => {

@@ -8634,6 +8634,7 @@ final class AppSession {
         }
         guard let userID = profile?.userID ?? data.settings?.userID,
               userID == operation.ownerID,
+              TrainingInduction.canRestoreOriginalProgramme(in: data),
               let restoration = TrainingInduction.restoration(in: data, userID: userID),
               let restoredSettings = restoration.dashboard.settings else { return }
         do {
