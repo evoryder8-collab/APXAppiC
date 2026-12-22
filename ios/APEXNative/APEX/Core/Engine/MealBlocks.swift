@@ -56,6 +56,14 @@ enum MealBlocks {
         Block(id: "post_workout", kind: "post_workout", time: "21:00", enabled: true),
     ]
 
+    /// The meal's name over the foods in it, in the person's language.
+    @MainActor
+    static func intakeHeading(_ kind: String, language: LanguageState) -> String {
+        let label = defaults.first { $0.kind == kind }?.label ?? kind.capitalized
+        return "\(language.text("Actual intake")) · \(language.text(label))"
+            .uppercased(with: language.language.locale)
+    }
+
     private static func validClock(_ value: String?, fallback: String) -> String {
         guard let value, value.count == 5, value.dropFirst(2).first == ":" else { return fallback }
         let parts = value.split(separator: ":")

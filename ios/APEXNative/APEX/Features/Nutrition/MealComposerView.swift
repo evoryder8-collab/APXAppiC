@@ -299,7 +299,7 @@ struct MealComposerView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 1) {
-                        Text("ACTUAL INTAKE · \(draft.mealSlot.uppercased())")
+                        Text(MealBlocks.intakeHeading(draft.mealSlot, language: language))
                             .font(APEXFont.mono(9))
                             .tracking(1.4)
                             .foregroundStyle(APEXColor.secondaryInk)
@@ -785,7 +785,7 @@ struct MealComposerView: View {
                 }
             }
 
-            Picker("Food display", selection: $density) {
+            Picker(language.text("Food display"), selection: $density) {
                 Text(language.text("Compact")).tag(MealComposerDensity.compact)
                 Text(language.text("Expanded")).tag(MealComposerDensity.expanded)
             }
@@ -1325,7 +1325,7 @@ private struct MealComposerItemCard: View {
                     .toggleStyle(.switch)
                     .font(APEXFont.body(11, weight: .semibold))
 
-                    Picker("Adjustment role", selection: $item.adjustmentRole) {
+                    Picker(language.text("Adjustment role"), selection: $item.adjustmentRole) {
                         Text(language.text("Fixed")).tag("none")
                         Text(language.text("Carbohydrate first")).tag("carb")
                         Text(language.text("Protein last")).tag("protein")
@@ -1487,7 +1487,7 @@ private struct MealFoodPicker: View {
                         .buttonStyle(.plain)
                     }
 
-                    if isSearching { ProgressView("Searching FITR MAX Food Memory").padding(.vertical, 18) }
+                    if isSearching { ProgressView(language.text("Searching FITR MAX Food Memory")).padding(.vertical, 18) }
                     if let message {
                         Text(language.text(message))
                             .font(APEXFont.body(12, weight: .medium))
