@@ -8,6 +8,7 @@ import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
 import { scopedUuid } from '../src/lib/ids.ts'
 import { generateTrainingPlan } from '../src/lib/trainingInduction.ts'
 import { guidedSessionId } from '../src/lib/workoutSession.ts'
+import { rebuildOrder } from '../tools/rebuild-database.mjs'
 import { postgresAvailable, startServerDatabase } from './fixtures/server-database.ts'
 
 /* Everything in this file runs on a throwaway Postgres that is built from supabase/ and thrown away again. */
@@ -17,8 +18,16 @@ describe('server database', { skip: !postgresAvailable }, () => {
   const coach = randomUUID()
   const mail = 'person@example.invalid'
 
+  const snapshot = '20261222045626'
+  let rebuilt: string
+
   before(() => {
-    db = startServerDatabase()
+    const files = rebuildOrder()
+    const next = files.findIndex((file) => (/\/(\d{14})_/.exec(file)?.[1] ?? '') > snapshot)
+    db = startServerDatabase(files.slice(0, next))
+    rebuilt = db.sql(`select fingerprint || E'\\t' || kind || E'\\t' || object from (${
+      readFileSync(new URL('../supabase/baseline/introspect.sql', import.meta.url), 'utf8').replace(/;\s*$/, '')}) described`)
+    db.apply(files.slice(next))
     db.sql(`insert into auth.users(id, email) values ('${person}', '${mail}'), ('${coach}', 'coach@example.invalid')`)
   })
   after(() => db?.stop())
@@ -27,6 +36,24 @@ describe('server database', { skip: !postgresAvailable }, () => {
     db.sql(`insert into auth.users(id, email) values ('${id}', '${id}@example.invalid')`)
     return id
   }
+
+  test('the repository builds the database that is live', () => {
+    const objects = (list: string) => new Map(list.trim().split('\n').map((line) => [line.slice(33), line.slice(0, 32)]))
+    const live = objects(readFileSync(new URL(`../supabase/baseline/live-${snapshot}.txt`, import.meta.url), 'utf8'))
+    const here = objects(rebuilt)
+    const different = [...new Set([...live.keys(), ...here.keys()])].filter((name) => live.get(name) !== here.get(name))
+    const explained = [
+      // Belongs to the Supabase platform, not to this project.
+      'default privileges\tsupabase_admin in public on S', 'default privileges\tsupabase_admin in public on f',
+      'default privileges\tsupabase_admin in public on r', 'extension\tpg_stat_statements', 'extension\tsupabase_vault',
+      'table\trealtime.messages',
+      // Needs a superuser here. Live also lets everybody call its function, which Postgres refuses for event triggers.
+      'event trigger\tensure_rls', 'function\tpublic.rls_auto_enable()',
+    ]
+    // Postgres before 16 prints the same view with longer column names.
+    if (Number(db.sql('show server_version_num')) < 160000) explained.push('table\tpublic.fitness_brain_shadow_review')
+    assert.deepEqual(different.sort(), explained.sort())
+  })
 
   const catalogue = JSON.parse(readFileSync(new URL('../ios/APEXNative/APEX/Resources/exercise-catalog.json', import.meta.url), 'utf8'))
   const catalogueIds = [...new Set<string>([

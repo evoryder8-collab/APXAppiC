@@ -15,10 +15,11 @@ grant usage on schema extensions to public;
 create extension pgcrypto with schema extensions;
 create extension "uuid-ossp" with schema extensions;
 alter database fitr set search_path = "$user", public, extensions;
+alter database fitr set timezone = 'UTC';
 grant create on database fitr to postgres;
-alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges for role postgres in schema public grant all on functions to anon, authenticated, service_role;
-alter default privileges for role postgres in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges for role postgres in schema public grant all on tables to postgres, anon, authenticated, service_role;
+alter default privileges for role postgres in schema public grant all on functions to postgres, anon, authenticated, service_role;
+alter default privileges for role postgres in schema public grant all on sequences to postgres, anon, authenticated, service_role;
 
 create schema auth authorization supabase_auth_admin;
 grant usage on schema auth to anon, authenticated, service_role, postgres;

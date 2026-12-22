@@ -8,10 +8,12 @@ import { fileURLToPath } from 'node:url'
 
 const supabase = fileURLToPath(new URL('../supabase/', import.meta.url))
 const seed = '015_movement_library_seed.sql'
+/** Never applied to the live project. It would refuse meals that installed builds send, see supabase/baseline/README.md. */
+const neverApplied = '049_nutrient_evidence_unit_hardening.sql'
 
 /** The seed was generated again after 016 to 019 had been applied, so it needs their columns first. */
 export function rebuildOrder() {
-  const files = readdirSync(join(supabase, 'migrations')).filter((name) => name.endsWith('.sql') && name !== seed).sort()
+  const files = readdirSync(join(supabase, 'migrations')).filter((name) => name.endsWith('.sql') && name !== seed && name !== neverApplied).sort()
   files.splice(files.indexOf('019_session_mode.sql') + 1, 0, '../baseline/dashboard-objects.sql', seed)
   return files.map((name) => join(supabase, 'migrations', name))
 }
