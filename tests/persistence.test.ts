@@ -142,7 +142,7 @@ test('food hydration reads through a client bound to its captured matching sessi
   assert.match(hydrateBlock, /const \{ data: \{ session: hydrationSession \}/)
   assert.match(hydrateBlock, /foodSessionBelongsToExpectedUser\(hydrationSession\.user\.id, expectedUserId\)/)
   assert.match(hydrateBlock, /createSessionBoundSupabase\(hydrationSession\.access_token\)/)
-  assert.match(hydrateBlock, /hydrationClient\.from\('foods'\)/)
+  assert.match(hydrateBlock, /fetchFoods\(hydrationClient, expectedUserId/)
   assert.match(hydrateBlock, /fetchAllOwnedFoodRows\(hydrationClient, 'logged_meals', expectedUserId\)/)
   assert.doesNotMatch(hydrateBlock, /supabase\.from\('foods'\)/)
 })

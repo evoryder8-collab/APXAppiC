@@ -194,6 +194,35 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
+  it('own foods and foods of a preset are there behind a thousand shared foods', async () => {
+    const id = (kind: string, number: number) => `00000000-0000-4000-${kind}-${String(number).padStart(12, '0')}`
+    const shared = Array.from({ length: 1_600 }, (_, index) => ({ ...egg, id: id('9000', index), name: `Shared food ${index}`, names_i18n: {}, updated_at: NOW }))
+    const own = { ...egg, id: id('a000', 1), owner_user_id: FIRST, name: 'Grandma stew', names_i18n: {}, kcal_100: 200, updated_at: NOW }
+    const account = accountWithPreset(own)
+    account.rows.foods = [...shared, own]
+    account.rows.meal_preset_items.push({ ...account.rows.meal_preset_items[0], id: id('8000', 2), food_id: shared[1_500].id, quantity: 100, sort_order: 1 })
+    const backend = new Backend({ [first]: account })
+    const page = await open(backend, { email: first, hash: '/nutrition' })
+    for (const visit of ['first', 'second']) {
+      const meal = await openBreakfast(page)
+      await meal.getByPlaceholder('Search foods').fill('Grandma')
+      await meal.getByText('Grandma stew').first().waitFor()
+      await meal.getByRole('button', { name: /My eggs/ }).click()
+      await page.getByRole('button', { name: `Add preset items · ${240 + egg.kcal_100!} kcal` }).waitFor()
+      if (visit === 'first') await page.reload()
+    }
+
+    // A preset must not come back without one of its foods.
+    backend.tables.foods = backend.rows('foods').filter(food => food.id !== own.id)
+    const other = await open(backend, { email: first, hash: '/nutrition' })
+    const meal = await openBreakfast(other)
+    await meal.getByRole('button', { name: /My eggs/ }).click()
+    await other.getByText('A food in this preset did not load. Reload the page and try again.').waitFor()
+    assert.equal(await other.getByRole('button', { name: /^Add preset items/ }).count(), 0)
+    await page.context().close()
+    await other.context().close()
+  })
+
   it('one password opens the app, and only a founder account sees a founder', async () => {
     const founder = 'founder@example.test'
     const accounts = {

@@ -2176,6 +2176,7 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['Finish your setup on the iPhone', 'Finalizează configurarea pe iPhone', 'ตั้งค่าให้เสร็จบน iPhone'],
   ['This account is not set up yet. Open FITR MAX on your iPhone, sign in with the same account and complete the setup. Then reload this page.', 'Acest cont nu este configurat încă. Deschide FITR MAX pe iPhone, conectează-te cu același cont și finalizează configurarea. Apoi reîncarcă această pagină.', 'บัญชีนี้ยังตั้งค่าไม่เสร็จ เปิด FITR MAX บน iPhone ลงชื่อเข้าใช้ด้วยบัญชีเดียวกันแล้วตั้งค่าให้เสร็จ จากนั้นโหลดหน้านี้ใหม่'],
   ['The barcode scanner could not open. Search for the food by name.', 'Scanerul de coduri de bare nu s-a putut deschide. Caută alimentul după nume.', 'เปิดเครื่องสแกนบาร์โค้ดไม่ได้ ค้นหาอาหารด้วยชื่อแทน'],
+  ['A food in this preset did not load. Reload the page and try again.', 'Un aliment din această presetare nu s-a încărcat. Reîncarcă pagina și încearcă din nou.', 'อาหารบางรายการในพรีเซ็ตนี้โหลดไม่สำเร็จ โหลดหน้าใหม่แล้วลองอีกครั้ง'],
 ]
 
 const romanian = interfaceLocales.indexOf('ro')

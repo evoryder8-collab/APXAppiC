@@ -807,11 +807,16 @@ export function MealComposer({
   const loadPreset = (id: string) => {
     const preset = store.presets.find((value) => value.id === id)
     if (!preset) return
+    const items = store.itemsForPreset(id)
+    if (items.length < store.presetItems.filter((item) => item.preset_id === id).length) {
+      setMessage(t('A food in this preset did not load. Reload the page and try again.'))
+      return
+    }
     setPresetReview({
       id,
       name: preset.name,
       subtitle: data.settings?.addons.meal_preset_subtitles?.[id] ?? '',
-      items: store.itemsForPreset(id).map((item, index) => ({ ...item, id: crypto.randomUUID(), sort_order: index })),
+      items: items.map((item, index) => ({ ...item, id: crypto.randomUUID(), sort_order: index })),
     })
   }
 
