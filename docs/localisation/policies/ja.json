@@ -181,21 +181,21 @@
     {
       "id": "dumbbell_romanian_deadlift",
       "english": "Dumbbell Romanian Deadlift",
-      "display": "Dumbbell ルーマニア語 デッドリフト",
-      "classification": "hybrid",
+      "display": "ダンベル・ルーマニアンデッドリフト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "single_leg_romanian_deadlift",
       "english": "Single-Leg Romanian Deadlift",
-      "display": "シングルレグルーマニアデッドリフト",
-      "classification": "transliterated",
+      "display": "シングルレッグ・ルーマニアンデッドリフト · ダンベル2個",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "conventional_deadlift",
       "english": "Conventional Deadlift",
-      "display": "コンベンショナル・デッドリフト",
+      "display": "コンベンショナルデッドリフト",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -244,7 +244,7 @@
     {
       "id": "frog_pump",
       "english": "Frog Pump",
-      "display": "カエルポンプ",
+      "display": "フロッグパンプ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -258,8 +258,8 @@
     {
       "id": "kettlebell_swing",
       "english": "Kettlebell Swing",
-      "display": "Kettlebellスイング",
-      "classification": "hybrid",
+      "display": "ケトルベルスイング",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -272,14 +272,14 @@
     {
       "id": "backpack_rdl",
       "english": "Backpack Romanian Deadlift",
-      "display": "バックパック ルーマニア語デッドリフト",
-      "classification": "native",
+      "display": "バックパック・ルーマニアンデッドリフト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "barbell_back_squat",
       "english": "Barbell Back Squat",
-      "display": "バーベル・バックスクワット",
+      "display": "バーベルバックスクワット",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -293,14 +293,14 @@
     {
       "id": "goblet_squat",
       "english": "Goblet Squat",
-      "display": "ゴブレットスクエア",
+      "display": "ゴブレットスクワット",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "heel_elevated_goblet_squat",
       "english": "Heel-Elevated Goblet Squat",
-      "display": "Heel-Elevatedゴブレットスクエア",
+      "display": "ヒール上げゴブレットスクワット",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
@@ -314,15 +314,15 @@
     {
       "id": "leg_press",
       "english": "Leg Press",
-      "display": "脚プレス",
-      "classification": "native",
+      "display": "レッグプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "bodyweight_squat",
       "english": "Bodyweight Squat",
-      "display": "体重スクワット",
-      "classification": "native",
+      "display": "自重スクワット",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
@@ -349,8 +349,8 @@
     {
       "id": "bulgarian_split_squat",
       "english": "Bulgarian Split Squat",
-      "display": "ブルガリアの分割スクワット",
-      "classification": "native",
+      "display": "ブルガリアンスクワット",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -363,28 +363,28 @@
     {
       "id": "reverse_lunge",
       "english": "Reverse Lunge",
-      "display": "逆Lunge",
-      "classification": "hybrid",
+      "display": "リバースランジ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "flying_lunge",
       "english": "Flying Lunge",
-      "display": "Flying Lunge",
-      "classification": "english",
+      "display": "フライングランジ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "walking_lunge",
       "english": "Walking Lunge",
-      "display": "ウォーキング・ランゲ",
+      "display": "ウォーキングランジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "forward_lunge",
       "english": "Forward Lunge",
-      "display": "フォワード・ルンネ",
+      "display": "フォワードランジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -405,7 +405,7 @@
     {
       "id": "barbell_bench_press",
       "english": "Barbell Bench Press",
-      "display": "バーベル・ベンチプレス",
+      "display": "バーベルベンチプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -419,29 +419,29 @@
     {
       "id": "incline_dumbbell_press",
       "english": "Incline Dumbbell Press",
-      "display": "インラインダンベルプレス",
+      "display": "インクライン・ダンベルプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_floor_press",
       "english": "Dumbbell Floor Press",
-      "display": "ダンベルフロアプレス",
+      "display": "ダンベル・フロアプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "machine_chest_press",
       "english": "Machine Chest Press",
-      "display": "機械箱プレス",
-      "classification": "native",
+      "display": "マシンチェストプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "incline_smith_press",
       "english": "Incline Smith Machine Press",
-      "display": "傾斜スミスマシンプレス",
-      "classification": "native",
+      "display": "インクライン・スミスマシンプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -454,29 +454,29 @@
     {
       "id": "incline_push_up",
       "english": "Incline Push-Up",
-      "display": "インラインプッシュアップ",
+      "display": "インクライン・プッシュアップ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "knee_push_up",
       "english": "Knee Push-Up",
-      "display": "Knee プッシュアップ",
+      "display": "膝つきプッシュアップ",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "feet_elevated_push_up",
       "english": "Feet-Elevated Push-Up",
-      "display": "フィート上昇したプッシュアップ",
-      "classification": "native",
+      "display": "足上げプッシュアップ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "weighted_push_up",
       "english": "Weighted Push-Up",
-      "display": "重み付きプッシュアップ",
-      "classification": "native",
+      "display": "加重プッシュアップ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
@@ -496,29 +496,29 @@
     {
       "id": "cable_fly",
       "english": "Cable Fly",
-      "display": "ケーブル フライ",
+      "display": "ケーブルフライ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "barbell_overhead_press",
       "english": "Barbell Overhead Press",
-      "display": "バーベル・オーバーヘッドプレス",
+      "display": "バーベルオーバーヘッドプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_overhead_press",
       "english": "Seated Dumbbell Press",
-      "display": "シートダンベルプレス",
+      "display": "シーテッド・ダンベルプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "machine_shoulder_press",
       "english": "Machine Shoulder Press",
-      "display": "機械ショルダープレス",
-      "classification": "native",
+      "display": "マシンショルダープレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -531,50 +531,50 @@
     {
       "id": "pike_push_up",
       "english": "Pike Push-Up",
-      "display": "Pikeプッシュアップ",
-      "classification": "hybrid",
+      "display": "パイクプッシュアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "elevated_pike_push_up",
       "english": "Feet-Elevated Pike Push-Up",
-      "display": "フィート上昇したパイク プッシュアップ",
-      "classification": "native",
+      "display": "足上げパイクプッシュアップ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "handstand_push_up",
       "english": "Handstand Push-Up",
-      "display": "ハンドスタンド プッシュアップ",
+      "display": "ハンドスタンドプッシュアップ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "barbell_row",
       "english": "Barbell Row",
-      "display": "バーベル・ロウ",
+      "display": "バーベルロウ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "one_arm_dumbbell_row",
       "english": "One-Arm Dumbbell Row",
-      "display": "ワンアームダンベル列",
-      "classification": "native",
+      "display": "ワンハンド・ダンベルロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "chest_supported_row",
       "english": "Chest-Supported Dumbbell Row",
-      "display": "チェストサポートDumbbellの列",
-      "classification": "hybrid",
+      "display": "チェストサポート・ダンベルロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "machine_row",
       "english": "Chest-Supported Machine Row",
-      "display": "チェストサポートマシン列",
-      "classification": "native",
+      "display": "チェストサポート・マシンロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -587,36 +587,36 @@
     {
       "id": "cable_row",
       "english": "Seated Cable Row",
-      "display": "座席ケーブル列",
-      "classification": "native",
+      "display": "シーテッドケーブルロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "single_arm_cable_row",
       "english": "Single-Arm Cable Row",
-      "display": "シングルアームケーブル列",
-      "classification": "native",
+      "display": "シングルアーム・ケーブルロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "inverted_row",
       "english": "Inverted Row",
-      "display": "変換された列",
-      "classification": "native",
+      "display": "インバーテッドロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "band_row",
       "english": "Band Row",
-      "display": "バンド・ロウ",
+      "display": "バンドロウ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "backpack_row",
       "english": "Backpack Row",
-      "display": "バックパックの列",
-      "classification": "native",
+      "display": "バックパックロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -650,8 +650,8 @@
     {
       "id": "band_lat_pulldown",
       "english": "Band Lat Pulldown",
-      "display": "バンド ラットのプルダウン",
-      "classification": "native",
+      "display": "バンド・ラットプルダウン",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -664,21 +664,21 @@
     {
       "id": "scapular_pull_up",
       "english": "Scapular Pull-Up",
-      "display": "Scapular プルアップ",
-      "classification": "hybrid",
+      "display": "スキャプラプルアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "muscle_up_practice",
       "english": "Muscle-Up Transition Practice",
-      "display": "筋肉上トランジションの練習",
-      "classification": "native",
+      "display": "マッスルアップの切り返し練習",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "suitcase_carry",
       "english": "Suitcase Carry",
-      "display": "スーツケース キャリー",
+      "display": "スーツケースキャリー",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -727,22 +727,22 @@
     {
       "id": "pallof_press",
       "english": "Pallof Press",
-      "display": "Pallofプレス",
-      "classification": "hybrid",
+      "display": "パロフプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "hanging_knee_raise",
       "english": "Hanging Knee Raise",
-      "display": "掛かる膝の昇給",
-      "classification": "native",
+      "display": "ハンギング・ニーレイズ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "hollow_body_hold",
       "english": "Hollow Body Hold",
-      "display": "空のボディ ホールド",
-      "classification": "native",
+      "display": "ホローボディホールド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -755,7 +755,7 @@
     {
       "id": "incline_dumbbell_curl",
       "english": "Incline Dumbbell Curl",
-      "display": "インラインダンベルカール",
+      "display": "インクライン・ダンベルカール",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -783,99 +783,99 @@
     {
       "id": "overhead_triceps_extension",
       "english": "Overhead Triceps Extension",
-      "display": "頭上式のTriceps延長",
-      "classification": "hybrid",
+      "display": "オーバーヘッド・トライセプスエクステンション",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "lateral_raise",
       "english": "Lateral Raise",
-      "display": "横の上昇",
-      "classification": "native",
+      "display": "サイドレイズ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cable_lateral_raise",
       "english": "Cable Lateral Raise",
-      "display": "ケーブル 横の昇給",
-      "classification": "native",
+      "display": "ケーブル・サイドレイズ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "band_lateral_raise",
       "english": "Band Lateral Raise",
-      "display": "バンド横上げ",
-      "classification": "native",
+      "display": "バンド・サイドレイズ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "face_pull",
       "english": "Cable Face Pull",
-      "display": "ケーブルの表面の引き",
-      "classification": "native",
+      "display": "ケーブル・フェイスプル",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "band_face_pull",
       "english": "Band Face Pull",
-      "display": "バンド フェイス プル",
+      "display": "バンドフェイスプル",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "band_pull_apart",
       "english": "Band Pull-Apart",
-      "display": "バンドプルパーツ",
+      "display": "バンドプルアパート",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "reverse_pec_deck",
       "english": "Reverse Pec Deck",
-      "display": "逆のPecのデッキ",
-      "classification": "hybrid",
+      "display": "リバースペックデック",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cable_external_rotation",
       "english": "Cable External Rotation",
-      "display": "ケーブル外的な回転",
-      "classification": "native",
+      "display": "ケーブル・エクスターナルローテーション",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "lying_leg_curl",
       "english": "Lying Leg Curl",
-      "display": "ライイング脚カール",
-      "classification": "native",
+      "display": "ライイング・レッグカール",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "seated_leg_curl",
       "english": "Seated Leg Curl",
-      "display": "シートレッグカール",
+      "display": "シーテッドレッグカール",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "sliding_leg_curl",
       "english": "Sliding Leg Curl",
-      "display": "足のカールを滑らせて下さい",
-      "classification": "native",
+      "display": "スライディング・レッグカール",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "nordic_curl",
       "english": "Nordic Hamstring Curl",
-      "display": "北欧ハムストリングカール",
-      "classification": "native",
+      "display": "ノルディックハムストリングカール",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "leg_extension",
       "english": "Leg Extension",
-      "display": "足延長",
-      "classification": "native",
+      "display": "レッグエクステンション",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -895,7 +895,7 @@
     {
       "id": "seated_calf_raise",
       "english": "Seated Calf Raise",
-      "display": "シートカーフレイズ",
+      "display": "シーテッド・カーフレイズ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -909,21 +909,21 @@
     {
       "id": "l_sit",
       "english": "L-Sit",
-      "display": "L-シット",
-      "classification": "hybrid",
+      "display": "Lシット",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "tuck_planche_hold",
       "english": "Tuck Planche Hold",
-      "display": "タックプランチェホールド",
+      "display": "タックプランシェホールド",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "wall_handstand_hold",
       "english": "Wall Handstand Hold",
-      "display": "壁のHandstandの把握",
+      "display": "壁倒立ホールド",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
@@ -944,7 +944,7 @@
     {
       "id": "burpee",
       "english": "Burpee",
-      "display": "ブルペ",
+      "display": "バーピー",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -965,21 +965,21 @@
     {
       "id": "high_knees",
       "english": "High Knees",
-      "display": "高い膝",
-      "classification": "native",
+      "display": "ハイニー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "marching_in_place",
       "english": "Marching in Place",
-      "display": "開催場所",
+      "display": "その場足踏み",
       "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "jumping_jack",
       "english": "Jumping Jack",
-      "display": "ジャンプジャック",
+      "display": "ジャンピングジャック",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -1014,85 +1014,85 @@
     {
       "id": "downward_dog",
       "english": "Downward-Facing Dog",
-      "display": "ダウンワードフィット犬",
-      "classification": "native",
+      "display": "ダウンワードドッグ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "childs_pose",
       "english": "Child's Pose",
-      "display": "子供のポーズ",
-      "classification": "native",
+      "display": "チャイルドポーズ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cat_cow",
       "english": "Cat-Cow",
-      "display": "猫ちゃん",
-      "classification": "native",
+      "display": "キャット＆カウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cobra_pose",
       "english": "Cobra",
-      "display": "コブラ",
-      "classification": "transliterated",
+      "display": "コブラのポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "warrior_two",
       "english": "Warrior II",
-      "display": "戦士II",
+      "display": "戦士のポーズII",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "triangle_pose",
       "english": "Triangle Pose",
-      "display": "トライアングルポーズ",
-      "classification": "transliterated",
+      "display": "三角のポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "pigeon_pose",
       "english": "Pigeon Pose",
-      "display": "ピジョンポーズ",
-      "classification": "transliterated",
+      "display": "鳩のポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "forward_fold",
       "english": "Standing Forward Fold",
-      "display": "スタンドフォワードフォールド",
-      "classification": "transliterated",
+      "display": "立位前屈",
+      "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "bridge_pose",
       "english": "Bridge Pose",
-      "display": "ブリッジポーズ",
-      "classification": "transliterated",
+      "display": "橋のポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "sun_salutation",
       "english": "Sun Salutation",
-      "display": "太陽の救助",
+      "display": "太陽礼拝",
       "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "ninety_ninety_hip",
       "english": "90/90 Hip Mobility",
-      "display": "90/90 ヒップ モビリティ",
+      "display": "90/90ヒップモビリティ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "figure_four_stretch",
       "english": "Figure-Four Stretch",
-      "display": "図4ストレッチ",
-      "classification": "native",
+      "display": "4の字ストレッチ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
@@ -1105,70 +1105,70 @@
     {
       "id": "hip_flexor_stretch",
       "english": "Hip Flexor Stretch",
-      "display": "ヒップフレックスストレッチ",
-      "classification": "transliterated",
+      "display": "股関節屈筋ストレッチ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "thoracic_extension",
       "english": "Thoracic Extension",
-      "display": "Thoracic延長",
-      "classification": "hybrid",
+      "display": "胸椎伸展",
+      "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "wall_slide",
       "english": "Wall Slide",
-      "display": "壁のスライド",
-      "classification": "native",
+      "display": "ウォールスライド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "mobility_flow",
       "english": "Sun Salutation A",
-      "display": "太陽の救助 A",
-      "classification": "hybrid",
+      "display": "太陽礼拝A",
+      "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "diaphragmatic_breathing",
       "english": "Diaphragmatic Breathing",
-      "display": "ダイヤフラム性呼吸",
+      "display": "腹式呼吸",
       "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "joint_circles",
       "english": "Controlled Articular Rotations",
-      "display": "制御された関節の回転",
+      "display": "CARs（関節の制御回旋）",
       "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "pec_deck",
       "english": "Pec Deck",
-      "display": "Pecのデッキ",
-      "classification": "hybrid",
+      "display": "ペックデック",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "incline_chest_press_machine",
       "english": "Incline Chest Press Machine",
-      "display": "インラインチェストプレス機",
-      "classification": "native",
+      "display": "インクライン・チェストプレスマシン",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "converging_row_machine",
       "english": "Converging Row Machine",
-      "display": "コンバージング・ロウ・マシン",
+      "display": "コンバージングロウマシン",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "straight_arm_pulldown",
       "english": "Straight-Arm Pulldown",
-      "display": "ストレートアームプルダウン",
+      "display": "ストレートアーム・プルダウン",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -1189,21 +1189,21 @@
     {
       "id": "preacher_curl_machine",
       "english": "Preacher Curl Machine",
-      "display": "Preacherのカール機械",
-      "classification": "hybrid",
+      "display": "プリーチャーカールマシン",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "triceps_pushdown",
       "english": "Triceps Pushdown",
-      "display": "Triceps プッシュダウン",
-      "classification": "hybrid",
+      "display": "トライセプスプッシュダウン",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dip_machine",
       "english": "Seated Dip Machine",
-      "display": "シートディップマシン",
+      "display": "シーテッドディップマシン",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -1217,28 +1217,28 @@
     {
       "id": "upright_row",
       "english": "Cable Upright Row",
-      "display": "ケーブル直立列",
-      "classification": "native",
+      "display": "ケーブル・アップライトロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "machine_lateral_raise",
       "english": "Machine Lateral Raise",
-      "display": "マシン横上げ",
-      "classification": "native",
+      "display": "マシンサイドレイズ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "hip_adduction",
       "english": "Hip Adduction Machine",
-      "display": "ヒップのadduction機械",
-      "classification": "hybrid",
+      "display": "ヒップアダクションマシン",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "copenhagen_plank",
       "english": "Copenhagen Plank",
-      "display": "コペンハーゲン プランク",
+      "display": "コペンハーゲンプランク",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -1252,8 +1252,8 @@
     {
       "id": "cable_pull_through",
       "english": "Cable Pull-Through",
-      "display": "ケーブル プル棚",
-      "classification": "native",
+      "display": "ケーブルプルスルー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1273,21 +1273,21 @@
     {
       "id": "calf_press_leg_press",
       "english": "Calf Press on Leg Press",
-      "display": "脚圧のカーフプレス",
-      "classification": "native",
+      "display": "レッグプレス・カーフプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "machine_crunch",
       "english": "Machine Crunch",
-      "display": "マシン クランチ",
+      "display": "マシンクランチ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cable_crunch",
       "english": "Cable Crunch",
-      "display": "ケーブル クランチ",
+      "display": "ケーブルクランチ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -1308,22 +1308,22 @@
     {
       "id": "landmine_row",
       "english": "Landmine Row",
-      "display": "ランドミン・ロウ",
+      "display": "ランドマインロウ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "landmine_squat",
       "english": "Landmine Squat",
-      "display": "ランドミンスクワット",
+      "display": "ランドマインスクワット",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "pilates_hundred",
       "english": "The Hundred",
-      "display": "数百人",
-      "classification": "native",
+      "display": "ハンドレッド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1343,8 +1343,8 @@
     {
       "id": "pilates_single_leg_stretch",
       "english": "Single Leg Stretch",
-      "display": "単一の足の伸張",
-      "classification": "native",
+      "display": "シングルレッグストレッチ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1357,7 +1357,7 @@
     {
       "id": "pilates_scissors",
       "english": "Pilates Scissors",
-      "display": "ピラティス",
+      "display": "シザーズ（ピラティス）",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -1378,15 +1378,15 @@
     {
       "id": "pilates_saw",
       "english": "Saw",
-      "display": "ツイート",
+      "display": "ソウ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "pilates_spine_stretch",
       "english": "Spine Stretch Forward",
-      "display": "Spineストレッチフォワード",
-      "classification": "hybrid",
+      "display": "スパインストレッチ・フォワード",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1399,57 +1399,57 @@
     {
       "id": "pilates_clam",
       "english": "Clam",
-      "display": "クラム",
+      "display": "クラムシェル",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "pilates_swimming",
       "english": "Pilates Swimming",
-      "display": "ピラティス水泳",
-      "classification": "native",
+      "display": "スイミング（ピラティス）",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "reformer_footwork",
       "english": "Reformer Footwork",
-      "display": "Reformer フットワーク",
-      "classification": "hybrid",
+      "display": "リフォーマー・フットワーク",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "reformer_long_stretch",
       "english": "Reformer Long Stretch",
-      "display": "Reformerの長い伸張",
-      "classification": "hybrid",
+      "display": "リフォーマー・ロングストレッチ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "reformer_elephant",
       "english": "Reformer Elephant",
-      "display": "レフォーマーエレファント",
+      "display": "リフォーマー・エレファント",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "reformer_knee_stretch",
       "english": "Reformer Knee Stretch",
-      "display": "Reformer Kneeストレッチ",
-      "classification": "hybrid",
+      "display": "リフォーマー・ニーストレッチ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "reformer_short_box",
       "english": "Reformer Short Box",
-      "display": "レフォーマーショートボックス",
+      "display": "リフォーマー・ショートボックス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "reformer_mermaid",
       "english": "Reformer Mermaid",
-      "display": "Reformer の人魚",
-      "classification": "hybrid",
+      "display": "リフォーマー・マーメイド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1462,196 +1462,196 @@
     {
       "id": "tree_pose",
       "english": "Tree Pose",
-      "display": "ツリーポーズ",
-      "classification": "transliterated",
+      "display": "木のポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "warrior_one",
       "english": "Warrior I",
-      "display": "戦士 I",
+      "display": "戦士のポーズI",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "warrior_three",
       "english": "Warrior III",
-      "display": "戦士III",
+      "display": "戦士のポーズIII",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "half_moon",
       "english": "Half Moon",
-      "display": "ハーフムーン",
-      "classification": "transliterated",
+      "display": "半月のポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "extended_side_angle",
       "english": "Extended Side Angle",
-      "display": "延長側面の角度",
-      "classification": "native",
+      "display": "体側を伸ばすポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "revolved_triangle",
       "english": "Revolved Triangle",
-      "display": "進化した三角形",
-      "classification": "native",
+      "display": "ねじった三角のポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "crow_pose",
       "english": "Crow Pose",
-      "display": "スローポーズ",
-      "classification": "transliterated",
+      "display": "カラスのポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "boat_pose",
       "english": "Boat Pose",
-      "display": "ボートポーズ",
-      "classification": "transliterated",
+      "display": "舟のポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "camel_pose",
       "english": "Camel Pose",
-      "display": "キャメルポーズ",
-      "classification": "transliterated",
+      "display": "ラクダのポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "bow_pose",
       "english": "Bow Pose",
-      "display": "ボウポーズ",
-      "classification": "transliterated",
+      "display": "弓のポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "locust_pose",
       "english": "Locust Pose",
-      "display": "Locust ポーズ",
+      "display": "バッタのポーズ",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "seated_forward_fold",
       "english": "Seated Forward Fold",
-      "display": "シートフォワードフォールド",
-      "classification": "transliterated",
+      "display": "座位前屈",
+      "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "butterfly_stretch",
       "english": "Butterfly",
-      "display": "バタフライ",
+      "display": "バタフライストレッチ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "happy_baby",
       "english": "Happy Baby",
-      "display": "ハッピーベイビー",
-      "classification": "transliterated",
+      "display": "ハッピーベイビーのポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "supine_twist",
       "english": "Supine Twist",
-      "display": "Supineのねじれ",
+      "display": "仰向けのツイスト",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "legs_up_wall",
       "english": "Legs Up the Wall",
-      "display": "足 アップ 壁",
-      "classification": "native",
+      "display": "壁に脚を上げるポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "corpse_pose",
       "english": "Corpse Pose",
-      "display": "コー スポーズ",
+      "display": "シャバーサナ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "chaturanga",
       "english": "Chaturanga",
-      "display": "ログイン",
+      "display": "チャトランガ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "upward_dog",
       "english": "Upward-Facing Dog",
-      "display": "上向き犬",
-      "classification": "native",
+      "display": "アップワードドッグ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "low_lunge",
       "english": "Low Lunge",
-      "display": "低い肺",
-      "classification": "native",
+      "display": "ローランジ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "lizard_pose",
       "english": "Lizard Pose",
-      "display": "リザードポーズ",
-      "classification": "transliterated",
+      "display": "トカゲのポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "garland_pose",
       "english": "Garland Pose",
-      "display": "ガーランドポーズ",
-      "classification": "transliterated",
+      "display": "花輪のポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "eagle_pose",
       "english": "Eagle Pose",
-      "display": "イーグルポーズ",
-      "classification": "transliterated",
+      "display": "ワシのポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "dancer_pose",
       "english": "Dancer Pose",
-      "display": "ダンサーポーズ",
-      "classification": "transliterated",
+      "display": "踊り子のポーズ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "sled_push",
       "english": "Sled Push",
-      "display": "Sledプッシュ",
-      "classification": "hybrid",
+      "display": "スレッドプッシュ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "sled_pull",
       "english": "Sled Pull",
-      "display": "導かれた引き",
-      "classification": "native",
+      "display": "スレッドプル",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "burpee_broad_jump",
       "english": "Burpee Broad Jump",
-      "display": "ブルペ・ブロードジャンプ",
+      "display": "バーピーブロードジャンプ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "sandbag_lunge",
       "english": "Sandbag Lunge",
-      "display": "サンドバッグ ルンネ",
+      "display": "サンドバッグランジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -1686,8 +1686,8 @@
     {
       "id": "clean_and_jerk",
       "english": "Clean and Jerk",
-      "display": "清潔で済む",
-      "classification": "native",
+      "display": "クリーン＆ジャーク",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1707,8 +1707,8 @@
     {
       "id": "front_rack_lunge",
       "english": "Front Rack Lunge",
-      "display": "フロントラックLunge",
-      "classification": "hybrid",
+      "display": "フロントラックランジ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1721,15 +1721,15 @@
     {
       "id": "single_under",
       "english": "Skipping",
-      "display": "スキャッピング",
+      "display": "ロープスキッピング",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "toes_to_bar",
       "english": "Toes to Bar",
-      "display": "棒へのつま先",
-      "classification": "native",
+      "display": "トゥズ・トゥ・バー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1742,15 +1742,15 @@
     {
       "id": "turkish_get_up",
       "english": "Turkish Get-Up",
-      "display": "トルコ語 Get-Up",
-      "classification": "hybrid",
+      "display": "ターキッシュゲットアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "devils_press",
       "english": "Devil's Press",
-      "display": "Devilのプレス",
-      "classification": "hybrid",
+      "display": "デビルズプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1763,7 +1763,7 @@
     {
       "id": "sandbag_clean",
       "english": "Sandbag Clean",
-      "display": "サンドバッグ クリーン",
+      "display": "サンドバッグクリーン",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -1784,7 +1784,7 @@
     {
       "id": "sled_drag",
       "english": "Sled Drag",
-      "display": "スライディングドラッグ",
+      "display": "スレッドドラッグ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -1805,7 +1805,7 @@
     {
       "id": "sandbag_carry",
       "english": "Sandbag Carry",
-      "display": "サンドバッグ キャリー",
+      "display": "サンドバッグキャリー",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -1819,8 +1819,8 @@
     {
       "id": "zercher_carry",
       "english": "Zercher Carry",
-      "display": "Zercher キャリー",
-      "classification": "hybrid",
+      "display": "ゼルチャーキャリー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1840,15 +1840,15 @@
     {
       "id": "mixed_carry",
       "english": "Mixed Carry",
-      "display": "混合キャリー",
-      "classification": "native",
+      "display": "ミックスキャリー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "depth_jump",
       "english": "Depth Jump",
-      "display": "深さのジャンプ",
-      "classification": "native",
+      "display": "デプスジャンプ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1861,15 +1861,15 @@
     {
       "id": "lateral_bound",
       "english": "Lateral Bound",
-      "display": "横のバウンド",
-      "classification": "native",
+      "display": "ラテラルバウンド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "lateral_hop",
       "english": "Lateral Hop",
-      "display": "横のホップ",
-      "classification": "native",
+      "display": "ラテラルホップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1896,50 +1896,50 @@
     {
       "id": "single_leg_hop",
       "english": "Single-Leg Hop",
-      "display": "シングルラグホップ",
+      "display": "シングルレッグホップ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "hurdle_hop",
       "english": "Hurdle Hop",
-      "display": "ハルドルホップ",
+      "display": "ハードルホップ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "medicine_ball_slam",
       "english": "Medicine Ball Slam",
-      "display": "薬ボールスラム",
-      "classification": "native",
+      "display": "メディシンボールスラム",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "medicine_ball_chest_pass",
       "english": "Medicine Ball Chest Pass",
-      "display": "薬の球の箱のパス",
-      "classification": "native",
+      "display": "メディシンボール・チェストパス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "medicine_ball_rotational_throw",
       "english": "Rotational Throw",
-      "display": "回転スロー",
-      "classification": "native",
+      "display": "ローテーショナルスロー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "broad_jump_repeat",
       "english": "Repeat Broad Jump",
-      "display": "繰り返しの広いジャンプ",
-      "classification": "native",
+      "display": "連続ブロードジャンプ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "landmine_rotation",
       "english": "Landmine Rotation",
-      "display": "地雷回転",
-      "classification": "native",
+      "display": "ランドマインローテーション",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1959,8 +1959,8 @@
     {
       "id": "renegade_row",
       "english": "Renegade Row",
-      "display": "Renegade 行",
-      "classification": "hybrid",
+      "display": "レネゲードロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -1973,7 +1973,7 @@
     {
       "id": "half_kneeling_press",
       "english": "Half-Kneeling Press",
-      "display": "ハーフキーリングプレス",
+      "display": "ハーフニーリングプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -1987,14 +1987,14 @@
     {
       "id": "bird_dog_row",
       "english": "Bird-Dog Row",
-      "display": "バードドッグ・ロウ",
+      "display": "バードドッグロウ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "single_arm_dumbbell_press",
       "english": "Single-Arm Dumbbell Press",
-      "display": "シングルアームダンベルプレス",
+      "display": "ワンハンド・ダンベルプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -2015,7 +2015,7 @@
     {
       "id": "single_arm_landmine_press",
       "english": "Single-Arm Landmine Press",
-      "display": "シングルアームランドミンプレス",
+      "display": "シングルアーム・ランドマインプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -2050,162 +2050,162 @@
     {
       "id": "decline_press",
       "english": "Decline Press",
-      "display": "Declineプレス",
-      "classification": "hybrid",
+      "display": "デクラインプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "ab_wheel_rollout",
       "english": "Ab-Wheel Rollout",
-      "display": "Ab-Wheelロールアウト",
-      "classification": "hybrid",
+      "display": "アブホイール・ロールアウト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "reverse_crunch",
       "english": "Reverse Crunch",
-      "display": "リバース・クランチ",
+      "display": "リバースクランチ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "decline_sit_up",
       "english": "Decline Sit-Up",
-      "display": "シフトアップ",
+      "display": "デクラインシットアップ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "front_lever_row",
       "english": "Front Lever Row",
-      "display": "フロントレバー列",
-      "classification": "native",
+      "display": "フロントレバーロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "human_flag_progression",
       "english": "Human Flag Progression",
-      "display": "人間の旗の進歩",
-      "classification": "native",
+      "display": "ヒューマンフラッグの段階練習",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "worlds_greatest_stretch",
       "english": "World's Greatest Stretch",
-      "display": "世界最大級のストレッチ",
-      "classification": "native",
+      "display": "ワールドグレイテストストレッチ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "band_shoulder_dislocate",
       "english": "Band Shoulder Dislocate",
-      "display": "バンド肩の転置",
-      "classification": "native",
+      "display": "バンド・ショルダーディスロケーション",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "lower_body_foam_roll",
       "english": "Lower-Body Foam Roll",
-      "display": "低ボディ フォーム ロール",
-      "classification": "native",
+      "display": "下半身フォームローラー",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "single_leg_stand",
       "english": "Single-Leg Stand",
-      "display": "シングルラグスタンド",
-      "classification": "transliterated",
+      "display": "片脚立ち",
+      "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "tandem_stance",
       "english": "Tandem Stance",
-      "display": "タンデム・スタンス",
+      "display": "タンデムスタンス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "heel_toe_walk",
       "english": "Heel-to-Toe Walk",
-      "display": "ヒール・ツー・トゥ・ウォーク",
-      "classification": "transliterated",
+      "display": "継ぎ足歩行",
+      "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "single_leg_reach",
       "english": "Single-Leg Reach",
-      "display": "シングルラグリーチ",
+      "display": "シングルレッグリーチ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "airplane_balance",
       "english": "Airplane Balance",
-      "display": "飛行機のバランス",
-      "classification": "native",
+      "display": "エアプレーンバランス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "eyes_closed_balance",
       "english": "Single-Leg Stand, Eyes Closed",
-      "display": "シングルラグスタンド、目が閉じる",
+      "display": "片脚立ち（閉眼）",
       "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "step_down_control",
       "english": "Controlled Step-Down",
-      "display": "制御ステップダウン",
-      "classification": "native",
+      "display": "コントロールステップダウン",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "bent_over_dumbbell_row",
       "english": "Bent-Over Dumbbell Row",
-      "display": "ベントオーバーダンベル列",
-      "classification": "native",
+      "display": "ベントオーバー・ダンベルロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_bent_over_row",
       "english": "Bent-Over Kettlebell Row",
-      "display": "ベントオーバー・ケトルベル・ロウ",
+      "display": "ベントオーバー・ケトルベルロウ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "band_bent_over_row",
       "english": "Bent-Over Band Row",
-      "display": "ベントオーバーバンド列",
-      "classification": "native",
+      "display": "ベントオーバー・バンドロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "prone_floor_row",
       "english": "Prone Floor Row",
-      "display": "傾向がある床の列",
-      "classification": "native",
+      "display": "うつ伏せロウ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "table_row",
       "english": "Table Row",
-      "display": "テーブルの列",
-      "classification": "native",
+      "display": "テーブルロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "towel_door_row",
       "english": "Towel Door Row",
-      "display": "タオルのドアの列",
-      "classification": "native",
+      "display": "タオルドアロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "band_lat_pullover",
       "english": "Band Lat Pullover",
-      "display": "バンド ラットのプルオーバー",
-      "classification": "native",
+      "display": "バンド・ラットプルオーバー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -2225,70 +2225,70 @@
     {
       "id": "towel_door_pulldown",
       "english": "Towel Door Pulldown",
-      "display": "タオルのドアのプルダウン",
-      "classification": "native",
+      "display": "タオルドアプルダウン",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "band_straight_arm_pulldown",
       "english": "Band Straight-Arm Pulldown",
-      "display": "バンドストレートアームプルダウン",
+      "display": "バンド・ストレートアームプルダウン",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "wall_sit",
       "english": "Wall Sit",
-      "display": "壁シット",
-      "classification": "native",
+      "display": "ウォールシット",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cossack_squat",
       "english": "Cossack Squat",
-      "display": "コザックスクエア",
+      "display": "コサックスクワット",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "lateral_lunge",
       "english": "Lateral Lunge",
-      "display": "リアラル・ルンネ",
+      "display": "サイドランジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "shrimp_squat",
       "english": "Shrimp Squat",
-      "display": "エビスクワット",
+      "display": "シュリンプスクワット",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "chair_step_up",
       "english": "Chair Step-Up",
-      "display": "椅子のステップアップ",
-      "classification": "native",
+      "display": "椅子ステップアップ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "single_leg_glute_bridge",
       "english": "Single-Leg Glute Bridge",
-      "display": "シングルラグナットブリッジ",
+      "display": "シングルレッグ・グルートブリッジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "nordic_eccentric",
       "english": "Nordic Curl, Eccentric",
-      "display": "ノルディックカール、エクセントリック",
-      "classification": "native",
+      "display": "ノルディックカール（エキセントリック）",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "hamstring_walkout",
       "english": "Hamstring Walkout",
-      "display": "ハムストリング ウォークアウト",
+      "display": "ハムストリングウォークアウト",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -2302,7 +2302,7 @@
     {
       "id": "band_overhead_press",
       "english": "Band Overhead Press",
-      "display": "バンドオーバーヘッドプレス",
+      "display": "バンド・オーバーヘッドプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -2316,21 +2316,21 @@
     {
       "id": "backpack_carry",
       "english": "Loaded Backpack Carry",
-      "display": "ロードされたバックパックの運送",
-      "classification": "native",
+      "display": "バックパック・キャリー（荷重あり）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "suitcase_hold",
       "english": "Suitcase Hold",
-      "display": "スーツケースのホールド",
-      "classification": "native",
+      "display": "スーツケースホールド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "tibialis_raise",
       "english": "Tibialis Raise",
-      "display": "ティビアリス・レイズ",
+      "display": "ティビアリスレイズ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -2358,21 +2358,21 @@
     {
       "id": "towel_hang",
       "english": "Towel Hang",
-      "display": "タオル掛け",
-      "classification": "native",
+      "display": "タオルハング",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "wrist_roller",
       "english": "Wrist Roller",
-      "display": "腕時計のローラー",
-      "classification": "native",
+      "display": "リストローラー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "neck_isometric",
       "english": "Neck Isometric",
-      "display": "ネックイソメトリック",
+      "display": "ネック・アイソメトリック",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -2386,148 +2386,148 @@
     {
       "id": "side_plank_knees",
       "english": "Side Plank from Knees",
-      "display": "Kneesのサイドプランク",
+      "display": "膝つきサイドプランク",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_side_bend",
       "english": "Dumbbell Side Bend",
-      "display": "Dumbbell サイド ベンド",
-      "classification": "hybrid",
+      "display": "ダンベルサイドベンド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_turkish_get_up",
       "english": "Kettlebell Turkish Get-Up",
-      "display": "Kettlebell トルコ語 Get-Up",
-      "classification": "hybrid",
+      "display": "ケトルベル・ターキッシュゲットアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "half_turkish_get_up",
       "english": "Half Turkish Get-Up",
-      "display": "ハーフトルコ Get-Up",
-      "classification": "hybrid",
+      "display": "ハーフターキッシュゲットアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_windmill",
       "english": "Kettlebell Windmill",
-      "display": "ケトルベル風車",
-      "classification": "native",
+      "display": "ケトルベルウィンドミル",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_around_the_world",
       "english": "Kettlebell Around-the-World",
-      "display": "Kettlebell 世界中で",
-      "classification": "hybrid",
+      "display": "ケトルベル・アラウンドザワールド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_halo",
       "english": "Kettlebell Halo",
-      "display": "ケトルベル・ハロー",
+      "display": "ケトルベルヘイロー",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_figure_8",
       "english": "Kettlebell Figure-8",
-      "display": "ケトルベル図8",
-      "classification": "native",
+      "display": "ケトルベル・フィギュアエイト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_figure_8_to_hold",
       "english": "Kettlebell Figure-8 to Hold",
-      "display": "ケトルベル図8を握る",
-      "classification": "native",
+      "display": "ケトルベル・フィギュアエイト＋ホールド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dual_kettlebell_clean",
       "english": "Dual-Kettlebell Clean",
-      "display": "デュアルケトルベルクリーン",
+      "display": "ダブルケトルベルクリーン",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_clean_and_jerk",
       "english": "Kettlebell Clean and Jerk",
-      "display": "ケトルベル クリーン と Jerk",
-      "classification": "hybrid",
+      "display": "ケトルベル・クリーン＆ジャーク",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_clean_and_push_press",
       "english": "Kettlebell Clean and Push Press",
-      "display": "ケトルベルクリーンプレス",
+      "display": "ケトルベル・クリーン＆プッシュプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_snatch",
       "english": "Kettlebell Snatch",
-      "display": "ケトルベル スナッチ",
+      "display": "ケトルベルスナッチ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_snatch_to_overhead_carry",
       "english": "Kettlebell Snatch to Overhead Carry",
-      "display": "Kettlebell スナッチ へ 頭上 運送",
-      "classification": "hybrid",
+      "display": "ケトルベル・スナッチ＋オーバーヘッドキャリー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_swing_to_squat",
       "english": "Kettlebell Swing to Squat",
-      "display": "Kettlebell スイング へ Squat",
-      "classification": "hybrid",
+      "display": "ケトルベル・スイング＋スクワット",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_squat_to_press",
       "english": "Kettlebell Squat to Press",
-      "display": "Kettlebell Squat へ プレス",
-      "classification": "hybrid",
+      "display": "ケトルベル・スクワット＋プレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_front_rack_squat",
       "english": "Kettlebell Front Rack Squat",
-      "display": "ケトルベルフロントラックスクワット",
+      "display": "ケトルベル・フロントラックスクワット",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_lateral_squat",
       "english": "Kettlebell Lateral Squat",
-      "display": "ケトルベル横のスクワット",
-      "classification": "native",
+      "display": "ケトルベル・サイドスクワット",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_curtsy_lunge",
       "english": "Kettlebell Curtsy Lunge",
-      "display": "ケトルベル・カーシー・ルンネ",
+      "display": "ケトルベル・カーテシーランジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_lunge_with_rotation",
       "english": "Kettlebell Lunge with Rotation",
-      "display": "Kettlebell Lunge with 回転",
-      "classification": "hybrid",
+      "display": "ケトルベル・ランジ＋ローテーション",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_reverse_lunge_to_press",
       "english": "Kettlebell Reverse Lunge to Press",
-      "display": "Kettlebell 逆 Lunge へ プレス",
-      "classification": "hybrid",
+      "display": "ケトルベル・リバースランジ＋プレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -2540,78 +2540,78 @@
     {
       "id": "kettlebell_walking_lunge",
       "english": "Kettlebell Walking Lunge",
-      "display": "ケトルベルウォーキングルンゲ",
+      "display": "ケトルベル・ウォーキングランジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_suitcase_deadlift",
       "english": "Kettlebell Suitcase Deadlift",
-      "display": "Kettlebellのスーツケースのデッドリフト",
-      "classification": "hybrid",
+      "display": "ケトルベル・スーツケースデッドリフト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_romanian_deadlift",
       "english": "Kettlebell Romanian Deadlift",
-      "display": "Kettlebell ルーマニア語デッドリフト",
-      "classification": "hybrid",
+      "display": "ケトルベル・ルーマニアンデッドリフト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "single_leg_kettlebell_deadlift",
       "english": "Single-leg Kettlebell Deadlift",
-      "display": "シングルラグケトルベルデッドリフト",
+      "display": "シングルレッグ・ケトルベルデッドリフト",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_sumo_deadlift",
       "english": "Kettlebell Sumo Deadlift",
-      "display": "Kettlebell Sumoデッドリフト",
-      "classification": "hybrid",
+      "display": "ケトルベル・スモウデッドリフト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_good_morning",
       "english": "Kettlebell Good Morning",
-      "display": "Kettlebell 良い朝",
-      "classification": "hybrid",
+      "display": "ケトルベル・グッドモーニング",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_row",
       "english": "Kettlebell Row",
-      "display": "ケトルベル・ロウ",
+      "display": "ケトルベルロウ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_renegade_row",
       "english": "Kettlebell Renegade Row",
-      "display": "ケトルベル・ルネガデ・ロウ",
+      "display": "ケトルベル・レネゲードロウ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_gorilla_row",
       "english": "Kettlebell Gorilla Row",
-      "display": "ケトルベル・ゴリラ・ロウ",
+      "display": "ケトルベル・ゴリラロウ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_suitcase_row",
       "english": "Kettlebell Suitcase Row",
-      "display": "Kettlebellのスーツケースの列",
-      "classification": "hybrid",
+      "display": "ケトルベル・スーツケースロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_chest_supported_row",
       "english": "Kettlebell Chest-Supported Row",
-      "display": "ケトルベルチェストサポート列",
-      "classification": "native",
+      "display": "ケトルベル・チェストサポートロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -2624,8 +2624,8 @@
     {
       "id": "kettlebell_alternating_floor_press",
       "english": "Kettlebell Alternating Floor Press",
-      "display": "Kettlebellの交流フロアプレス",
-      "classification": "hybrid",
+      "display": "ケトルベル・オルタネイトフロアプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -2638,85 +2638,85 @@
     {
       "id": "kettlebell_incline_bench_press",
       "english": "Kettlebell Incline Bench Press",
-      "display": "Kettlebell Incline ベンチプレス",
-      "classification": "hybrid",
+      "display": "ケトルベル・インクラインベンチプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_see_saw_press",
       "english": "Kettlebell See-Saw Press",
-      "display": "Kettlebell See-Saw Press(ケトルベル)",
-      "classification": "hybrid",
+      "display": "ケトルベル・シーソープレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_bottoms_up_press",
       "english": "Kettlebell Bottoms-Up Press",
-      "display": "ケトルベルボトムアッププレス",
+      "display": "ケトルベル・ボトムアッププレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_bottoms_up_clean",
       "english": "Kettlebell Bottoms-Up Clean",
-      "display": "ケトルベルボトムアップクリーン",
+      "display": "ケトルベル・ボトムアップクリーン",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_bottoms_up_carry",
       "english": "Kettlebell Bottoms-Up Carry",
-      "display": "ケトルベルボトムスアップキャリー",
+      "display": "ケトルベル・ボトムアップキャリー",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_overhead_carry",
       "english": "Kettlebell Overhead Carry",
-      "display": "ケトルベルオーバーヘッドキャリー",
+      "display": "ケトルベル・オーバーヘッドキャリー",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "double_overhead_kettlebell_carry",
       "english": "Double Overhead Kettlebell Carry",
-      "display": "ダブルオーバーヘッドケトルベルキャリー",
+      "display": "ダブルケトルベル・オーバーヘッドキャリー",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_rack_carry",
       "english": "Kettlebell Rack Carry",
-      "display": "ケトルベルラックキャリー",
+      "display": "ケトルベル・ラックキャリー",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_farmers_walk",
       "english": "Kettlebell Farmer's Walk",
-      "display": "ケトルベルファーマーズウォーク",
+      "display": "ケトルベル・ファーマーズウォーク",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_cross_body_carry",
       "english": "Kettlebell Cross-Body Carry",
-      "display": "Kettlebell クロスボディ キャリー",
-      "classification": "hybrid",
+      "display": "ケトルベル・クロスボディキャリー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_crush_grip_push_up",
       "english": "Kettlebell Crush-Grip Push-up",
-      "display": "ケトルベルクラッシュグリッププッシュアップ",
+      "display": "ケトルベル・クラッシュグリッププッシュアップ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_push_up_to_row",
       "english": "Kettlebell Push-up to Row",
-      "display": "Kettlebell 列へのプッシュアップ",
-      "classification": "hybrid",
+      "display": "ケトルベル・プッシュアップ＋ロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -2729,15 +2729,15 @@
     {
       "id": "kettlebell_russian_twist",
       "english": "Kettlebell Russian Twist",
-      "display": "Kettlebell ロシア ツイスト",
-      "classification": "hybrid",
+      "display": "ケトルベル・ロシアンツイスト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "kettlebell_side_bend",
       "english": "Kettlebell Side Bend",
-      "display": "Kettlebellサイドベンド",
-      "classification": "hybrid",
+      "display": "ケトルベルサイドベンド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -2750,8 +2750,8 @@
     {
       "id": "kettlebell_hollow_body_hold",
       "english": "Kettlebell Hollow Body Hold",
-      "display": "Kettlebellの空のボディ ホールド",
-      "classification": "hybrid",
+      "display": "ケトルベル・ホローボディホールド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -2764,8 +2764,8 @@
     {
       "id": "kettlebell_v_up",
       "english": "Kettlebell V-Up",
-      "display": "ケトルベルV-Up",
-      "classification": "hybrid",
+      "display": "ケトルベルVアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -2778,8 +2778,8 @@
     {
       "id": "kettlebell_slasher_to_halo",
       "english": "Kettlebell Slasher-to-Halo",
-      "display": "ケトルベル 斬撃 - ハロー",
-      "classification": "native",
+      "display": "ケトルベル・スラッシャー＋ヘイロー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -2792,7 +2792,7 @@
     {
       "id": "kettlebell_surrender",
       "english": "Kettlebell Surrender",
-      "display": "ケトルベル サーレンダー",
+      "display": "ケトルベルサレンダー",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -2820,28 +2820,28 @@
     {
       "id": "jumping_lunge",
       "english": "Jumping Lunge",
-      "display": "ジャンプルンネ",
+      "display": "ジャンピングランジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "box_step_up_bodyweight",
       "english": "Box Step-up (Bodyweight)",
-      "display": "ボックスステップアップ(体重)",
-      "classification": "native",
+      "display": "ボックスステップアップ（自重）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "curtsy_lunge_bodyweight",
       "english": "Curtsy Lunge (Bodyweight)",
-      "display": "Curtsy Lunge (ボディウェイト)",
+      "display": "カーテシーランジ（自重）",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "single_leg_box_squat",
       "english": "Single-leg Box Squat",
-      "display": "シングルラグボックススクワット",
+      "display": "シングルレッグ・ボックススクワット",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -2855,92 +2855,92 @@
     {
       "id": "jumping_pistol_squat",
       "english": "Jumping Pistol Squat",
-      "display": "ジャンプピストルスクワット",
+      "display": "ジャンピングピストルスクワット",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "sissy_squat_unloaded",
       "english": "Sissy Squat (Unloaded)",
-      "display": "シシースクワット(アンロード)",
-      "classification": "transliterated",
+      "display": "シシースクワット（負荷なし）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "glute_ham_walkout",
       "english": "Glute-Ham Walkout",
-      "display": "グルットハムウォークアウト",
+      "display": "グルートハム・ウォークアウト",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "hip_thrust_bodyweight",
       "english": "Hip Thrust (Bodyweight)",
-      "display": "ヒップスラスト(体重)",
-      "classification": "native",
+      "display": "ヒップスラスト（自重）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "single_leg_hip_thrust_bodyweight",
       "english": "Single-leg Hip Thrust (Bodyweight)",
-      "display": "シングルレッグヒップスラスト(体重)",
-      "classification": "native",
+      "display": "シングルレッグ・ヒップスラスト（自重）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "reverse_lunge_to_knee_drive",
       "english": "Reverse Lunge to Knee Drive",
-      "display": "Kneeドライブへの逆Lunge",
-      "classification": "hybrid",
+      "display": "リバースランジ＋ニードライブ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "step_back_lunge_with_twist",
       "english": "Step-back Lunge with Twist",
-      "display": "ツイスト付きステップバックランゲ",
-      "classification": "native",
+      "display": "ステップバックランジ＋ツイスト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "lateral_step_up",
       "english": "Lateral Step-up",
-      "display": "横ステップアップ",
-      "classification": "native",
+      "display": "ラテラルステップアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "calf_raise_on_step",
       "english": "Calf Raise on Step",
-      "display": "ステップでCalfレイズ",
+      "display": "段差カーフレイズ",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "donkey_calf_raise",
       "english": "Donkey Calf Raise",
-      "display": "ドンキー・カーフ・レイズ",
+      "display": "ドンキーカーフレイズ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "wall_calf_raise",
       "english": "Wall Calf Raise",
-      "display": "壁カルフレイズ",
-      "classification": "native",
+      "display": "ウォールカーフレイズ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "decline_push_up_high_feet",
       "english": "Decline Push-up (High Feet)",
-      "display": "Decline プッシュアップ (ハイフィート)",
+      "display": "デクラインプッシュアップ（足高め）",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "clap_push_up",
       "english": "Clap Push-up",
-      "display": "Clap プッシュアップ",
-      "classification": "hybrid",
+      "display": "クラッププッシュアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -2953,7 +2953,7 @@
     {
       "id": "close_grip_push_up",
       "english": "Close-Grip Push-up",
-      "display": "クローズドグリッププッシュアップ",
+      "display": "クローズグリッププッシュアップ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -2967,29 +2967,29 @@
     {
       "id": "planche_lean",
       "english": "Planche Lean",
-      "display": "プランチェ・リーン",
+      "display": "プランシェリーン",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "planche_push_up",
       "english": "Planche Push-up",
-      "display": "Planche プッシュアップ",
-      "classification": "hybrid",
+      "display": "プランシェプッシュアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "hindu_push_up",
       "english": "Hindu Push-up",
-      "display": "Hindu プッシュアップ",
-      "classification": "hybrid",
+      "display": "ヒンドゥープッシュアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "divebomber_push_up",
       "english": "Divebomber Push-up",
-      "display": "Divebomber プッシュアップ",
-      "classification": "hybrid",
+      "display": "ダイブボマープッシュアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -3023,22 +3023,22 @@
     {
       "id": "bench_dip_feet_on_floor",
       "english": "Bench Dip (Feet on Floor)",
-      "display": "ベンチディップ(床面)",
-      "classification": "native",
+      "display": "ベンチディップ（足は床）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "bench_dip_feet_elevated",
       "english": "Bench Dip (Feet Elevated)",
-      "display": "ベンチディップ(Feet Elevated)",
+      "display": "ベンチディップ（足上げ）",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "ring_dip_forward_lean",
       "english": "Ring Dip - Forward Lean",
-      "display": "リングディップ - フォワードリアン",
-      "classification": "transliterated",
+      "display": "リングディップ（前傾）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
@@ -3051,8 +3051,8 @@
     {
       "id": "isometric_dip_hold",
       "english": "Isometric Dip Hold",
-      "display": "Isometric Dip ホールド",
-      "classification": "hybrid",
+      "display": "ディップホールド（アイソメトリック）",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -3072,77 +3072,77 @@
     {
       "id": "typewriter_pull_up",
       "english": "Typewriter Pull-up",
-      "display": "タイプライター プルアップ",
+      "display": "タイプライタープルアップ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "commando_pull_up",
       "english": "Commando Pull-up",
-      "display": "Commando プルアップ",
-      "classification": "hybrid",
+      "display": "コマンドープルアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "behind_the_neck_pull_up",
       "english": "Behind-the-Neck Pull-up",
-      "display": "バックザネックプルアップ",
+      "display": "ビハインドネックプルアップ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "one_arm_pull_up_assisted",
       "english": "One-Arm Pull-up (Assisted)",
-      "display": "ワンアームプルアップ(アシスト)",
+      "display": "ワンアームプルアップ（アシスト）",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "false_grip_pull_up",
       "english": "False-Grip Pull-up",
-      "display": "偽グリッププルアップ",
-      "classification": "native",
+      "display": "フォルスグリッププルアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "chest_to_bar_pull_up_strict",
       "english": "Chest-to-Bar Pull-up (Strict)",
-      "display": "チェスト・ツー・バー・プルアップ(Strict)",
-      "classification": "hybrid",
+      "display": "チェスト・トゥ・バー・プルアップ（ストリクト）",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "inverted_row_underhand",
       "english": "Inverted Row - Underhand",
-      "display": "倒立列 - アンダーハンド",
-      "classification": "native",
+      "display": "インバーテッドロウ（アンダーハンド）",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "inverted_row_wide_grip",
       "english": "Inverted Row - Wide Grip",
-      "display": "反転列 - ワイドグリップ",
-      "classification": "native",
+      "display": "インバーテッドロウ（ワイドグリップ）",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "ring_row_supinated",
       "english": "Ring Row (Supinated)",
-      "display": "リング・ロウ(Supinated)",
+      "display": "リングロウ（逆手）",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "rope_climb_feet_clamp",
       "english": "Rope Climb (Feet Clamp)",
-      "display": "ロープクライム(フィートクランプ)",
-      "classification": "transliterated",
+      "display": "ロープクライム（足を使う）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "rope_climb_legless",
       "english": "Rope Climb (Legless)",
-      "display": "ロープクライム(Legless)",
+      "display": "ロープクライム（腕だけ）",
       "classification": "hybrid",
       "source": "nsca-japan"
     },
@@ -3156,42 +3156,42 @@
     {
       "id": "skin_the_cat",
       "english": "Skin-the-Cat",
-      "display": "皮膚猫",
-      "classification": "native",
+      "display": "スキン・ザ・キャット",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "german_hang",
       "english": "German Hang",
-      "display": "ドイツのハング",
-      "classification": "native",
+      "display": "ジャーマンハング",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "front_lever_tuck_hold",
       "english": "Front Lever Tuck Hold",
-      "display": "フロントレバータックホール",
+      "display": "フロントレバー・タックホールド",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "front_lever_advanced_tuck",
       "english": "Front Lever Advanced Tuck",
-      "display": "フロントレバーアドバンストタック",
+      "display": "フロントレバー・アドバンストタック",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "back_lever_tuck_hold",
       "english": "Back Lever Tuck Hold",
-      "display": "バックレバータックホール",
+      "display": "バックレバー・タックホールド",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "back_lever_full_hold",
       "english": "Back Lever Full Hold",
-      "display": "バックレバーフルホールド",
+      "display": "バックレバー・フルホールド",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -3205,105 +3205,105 @@
     {
       "id": "v_sit_hold",
       "english": "V-Sit Hold",
-      "display": "V-Sitホールド",
-      "classification": "hybrid",
+      "display": "Vシットホールド",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "straddle_l_sit",
       "english": "Straddle L-Sit",
-      "display": "ストラドル L-Sit",
-      "classification": "hybrid",
+      "display": "ストラドルLシット",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "open_tuck_l_sit",
       "english": "Open Tuck L-Sit",
-      "display": "オープンタックL-Sit",
-      "classification": "hybrid",
+      "display": "オープンタックLシット",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "manna_progression_hold",
       "english": "Manna Progression Hold",
-      "display": "マンナプログレッションホールド",
-      "classification": "transliterated",
+      "display": "マンナの段階練習ホールド",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "dragon_flag_eccentrics",
       "english": "Dragon Flag Eccentrics",
-      "display": "ドラゴンフラッグ偏心",
-      "classification": "native",
+      "display": "ドラゴンフラッグ（エキセントリック）",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dragon_flag_full",
       "english": "Dragon Flag Full",
-      "display": "ドラゴンフラッグフル",
+      "display": "ドラゴンフラッグ（フル）",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "hip_raise_on_bench",
       "english": "Hip Raise on Bench",
-      "display": "ベンチでヒップレイズ",
-      "classification": "native",
+      "display": "ベンチヒップレイズ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "jackknife_sit_up",
       "english": "Jackknife Sit-up",
-      "display": "Jackknife シットアップ",
-      "classification": "hybrid",
+      "display": "ジャックナイフシットアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "bicycle_crunch",
       "english": "Bicycle Crunch",
-      "display": "自転車 クランチ",
-      "classification": "native",
+      "display": "バイシクルクランチ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cross_body_mountain_climber",
       "english": "Cross-Body Mountain Climber",
-      "display": "クロスボディマウンテンクライマー",
+      "display": "クロスボディ・マウンテンクライマー",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "plank_with_shoulder_tap",
       "english": "Plank with Shoulder Tap",
-      "display": "ショルダータップ付きプランク",
-      "classification": "native",
+      "display": "プランク・ショルダータップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "single_arm_single_leg_plank",
       "english": "Single-Arm Single-Leg Plank",
-      "display": "シングルアームシングルラグプランク",
-      "classification": "transliterated",
+      "display": "片手片足プランク",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "side_plank_with_leg_lift",
       "english": "Side Plank with Leg Lift",
-      "display": "足の上昇が付いている側面の板",
-      "classification": "native",
+      "display": "サイドプランク・レッグリフト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "copenhagen_side_plank_long_lever",
       "english": "Copenhagen Side Plank - Long Lever",
-      "display": "コペンハーゲンサイドプランク - ロングレバー",
+      "display": "コペンハーゲン・サイドプランク（ロングレバー）",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "crab_walk",
       "english": "Crab Walk",
-      "display": "カニウォーク",
+      "display": "クラブウォーク",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -3317,7 +3317,7 @@
     {
       "id": "walkout_to_push_up",
       "english": "Walkout to Push-up",
-      "display": "プッシュアップウォークアウト",
+      "display": "ウォークアウト＋プッシュアップ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -3331,35 +3331,35 @@
     {
       "id": "barbell_rack_pull",
       "english": "Barbell Rack Pull",
-      "display": "バーベルラックプル",
+      "display": "バーベル・ラックプル",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "deficit_romanian_deadlift",
       "english": "Deficit Romanian Deadlift",
-      "display": "Deficit ルーマニア語デッドリフト",
-      "classification": "hybrid",
+      "display": "デフィシット・ルーマニアンデッドリフト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "snatch_grip_romanian_deadlift",
       "english": "Snatch-Grip Romanian Deadlift",
-      "display": "Snatch-Gripルーマニアデッドリフト",
-      "classification": "hybrid",
+      "display": "スナッチグリップ・ルーマニアンデッドリフト",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "barbell_hip_thrust_single_leg",
       "english": "Barbell Hip Thrust - Single-Leg",
-      "display": "バーベルヒップスラスト - シングルラグ",
+      "display": "バーベルヒップスラスト（シングルレッグ）",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "barbell_glute_bridge",
       "english": "Barbell Glute Bridge",
-      "display": "バーベル・グルット・ブリッジ",
+      "display": "バーベル・グルートブリッジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -3373,148 +3373,148 @@
     {
       "id": "barbell_walking_lunge_front_rack",
       "english": "Barbell Walking Lunge (Front Rack)",
-      "display": "バーベルウォーキングルンネ(フロントラック)",
+      "display": "バーベル・ウォーキングランジ（フロントラック）",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "barbell_split_jerk",
       "english": "Barbell Split Jerk",
-      "display": "バーベル・スプリット・ジェク",
+      "display": "バーベル・スプリットジャーク",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "barbell_push_jerk",
       "english": "Barbell Push Jerk",
-      "display": "Barbell 押し Jerk",
-      "classification": "hybrid",
+      "display": "バーベル・プッシュジャーク",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "barbell_power_jerk",
       "english": "Barbell Power Jerk",
-      "display": "バルベル パワー ジーク",
+      "display": "バーベル・パワージャーク",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "barbell_floor_row",
       "english": "Barbell Floor Row",
-      "display": "Barbellのフロア・ロウ",
-      "classification": "hybrid",
+      "display": "バーベル・フロアロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "landmine_reverse_lunge",
       "english": "Landmine Reverse Lunge",
-      "display": "ランドミニ リバース ルンネ",
+      "display": "ランドマイン・リバースランジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "landmine_lateral_lunge",
       "english": "Landmine Lateral Lunge",
-      "display": "ランドマイン・リアラル・ルンネ",
+      "display": "ランドマイン・サイドランジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "landmine_single_arm_row",
       "english": "Landmine Single-Arm Row",
-      "display": "Landmineシングルアーム列",
-      "classification": "hybrid",
+      "display": "ランドマイン・シングルアームロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "landmine_meadows_row",
       "english": "Landmine Meadows Row",
-      "display": "Landmine Meadows ロウ",
-      "classification": "hybrid",
+      "display": "ランドマイン・メドウズロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "landmine_single_arm_press_half_kneeling",
       "english": "Landmine Single-Arm Press (Half-Kneeling)",
-      "display": "Landmineシングルアームプレス(ハーフ・カネリング)",
-      "classification": "hybrid",
+      "display": "ランドマイン・シングルアームプレス（ハーフニーリング）",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_sumo_squat",
       "english": "Dumbbell Sumo Squat",
-      "display": "Dumbbell Sumo スクワット",
-      "classification": "hybrid",
+      "display": "ダンベル・スモウスクワット",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_step_up_with_knee_drive",
       "english": "Dumbbell Step-up with Knee Drive",
-      "display": "KneeドライブによるDumbbellのステップアップ",
-      "classification": "hybrid",
+      "display": "ダンベル・ステップアップ＋ニードライブ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_curtsy_lunge",
       "english": "Dumbbell Curtsy Lunge",
-      "display": "ダンベル・カルシー・ルンネ",
+      "display": "ダンベル・カーテシーランジ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_rdl_to_row",
       "english": "Dumbbell RDL to Row",
-      "display": "Dumbbell RDL へ 行",
-      "classification": "hybrid",
+      "display": "ダンベルRDL＋ロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_renegade_row_with_push_up",
       "english": "Dumbbell Renegade Row with Push-up",
-      "display": "Dumbbell Renegade Row with プッシュアップ",
-      "classification": "hybrid",
+      "display": "ダンベル・レネゲードロウ＋プッシュアップ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_pullover_to_press",
       "english": "Dumbbell Pullover to Press",
-      "display": "Dumbbell プルオーバー へ プレス",
-      "classification": "hybrid",
+      "display": "ダンベル・プルオーバー＋プレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "alternating_dumbbell_bench_press",
       "english": "Alternating Dumbbell Bench Press",
-      "display": "交流ダンベルベンチプレス",
-      "classification": "native",
+      "display": "オルタネイト・ダンベルベンチプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_cross_body_hammer_curl",
       "english": "Dumbbell Cross-Body Hammer Curl",
-      "display": "Dumbbell クロスボディ ハンマー カール",
-      "classification": "hybrid",
+      "display": "ダンベル・クロスボディハンマーカール",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_zottman_curl",
       "english": "Dumbbell Zottman Curl",
-      "display": "ダンベル・ゾットマン・カール",
+      "display": "ダンベル・ゾットマンカール",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_concentration_curl",
       "english": "Dumbbell Concentration Curl",
-      "display": "ダンベル集中カール",
-      "classification": "native",
+      "display": "ダンベル・コンセントレーションカール",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_reverse_fly_incline",
       "english": "Dumbbell Reverse Fly (Incline)",
-      "display": "Dumbbell リバースフライ (株)",
-      "classification": "hybrid",
+      "display": "ダンベル・リバースフライ（インクライン）",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -3527,15 +3527,15 @@
     {
       "id": "dumbbell_cuban_press",
       "english": "Dumbbell Cuban Press",
-      "display": "ダンベルキューバプレス",
+      "display": "ダンベル・キューバンプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "dumbbell_tate_press",
       "english": "Dumbbell Tate Press",
-      "display": "Dumbbell Tateプレス",
-      "classification": "hybrid",
+      "display": "ダンベル・テイトプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -3548,57 +3548,57 @@
     {
       "id": "dumbbell_squeeze_press",
       "english": "Dumbbell Squeeze Press",
-      "display": "ダンベル・スクイーズプレス",
+      "display": "ダンベルスクイーズプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "farmers_walk_with_trap_bar",
       "english": "Farmer's Walk with Trap Bar",
-      "display": "トラップバー付きファーマーズウォーク",
-      "classification": "native",
+      "display": "トラップバー・ファーマーズウォーク",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "suitcase_carry_single_dumbbell",
       "english": "Suitcase Carry (Single Dumbbell)",
-      "display": "スーツケースキャリー(シングルダンベル)",
-      "classification": "transliterated",
+      "display": "スーツケースキャリー（ダンベル1個）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "front_rack_carry_barbell",
       "english": "Front Rack Carry (Barbell)",
-      "display": "フロントラックキャリー(バーベル)",
+      "display": "フロントラックキャリー（バーベル）",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "sandbag_bear_hug_carry",
       "english": "Sandbag Bear-Hug Carry",
-      "display": "サンドバッグベア - 抱擁キャリー",
-      "classification": "native",
+      "display": "サンドバッグ・ベアハグキャリー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "sandbag_shouldering",
       "english": "Sandbag Shouldering",
-      "display": "サンドバッグ ショルダー",
+      "display": "サンドバッグ・ショルダリング",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "sandbag_over_the_shoulder_throw",
       "english": "Sandbag Over-the-Shoulder Throw",
-      "display": "サンドバッグオーバーザショルダースロー",
+      "display": "サンドバッグ・オーバーショルダースロー",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "atlas_stone_to_platform",
       "english": "Atlas Stone to Platform",
-      "display": "プラットフォームへのアトラスストーン",
-      "classification": "native",
+      "display": "アトラスストーンの台のせ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
@@ -3618,8 +3618,8 @@
     {
       "id": "smith_machine_incline_bench_press",
       "english": "Smith Machine Incline Bench Press",
-      "display": "スミスマシン傾斜ベンチプレス",
-      "classification": "native",
+      "display": "スミスマシン・インクラインベンチプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -3632,78 +3632,78 @@
     {
       "id": "hack_squat_reverse",
       "english": "Hack Squat - Reverse",
-      "display": "ハックスクワット - 逆",
-      "classification": "native",
+      "display": "リバースハックスクワット",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "pendulum_squat_machine",
       "english": "Pendulum Squat Machine",
-      "display": "Pendulumのスクワット機械",
-      "classification": "hybrid",
+      "display": "ペンデュラムスクワットマシン",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "vertical_leg_press_machine",
       "english": "Vertical Leg Press Machine",
-      "display": "縦の足の出版物機械",
-      "classification": "native",
+      "display": "バーティカルレッグプレスマシン",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "reverse_hyper_machine",
       "english": "Reverse Hyper Machine",
-      "display": "逆のハイパー機械",
-      "classification": "native",
+      "display": "リバースハイパーマシン",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cable_cross_over_high_to_low",
       "english": "Cable Cross-Over - High to Low",
-      "display": "ケーブル クロスオーバー - 高〜低",
-      "classification": "native",
+      "display": "ケーブルクロスオーバー（上から下）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "cable_cross_over_low_to_high",
       "english": "Cable Cross-Over - Low to High",
-      "display": "ケーブル クロスオーバー - 低〜高",
-      "classification": "native",
+      "display": "ケーブルクロスオーバー（下から上）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "single_arm_cable_chest_press",
       "english": "Single-Arm Cable Chest Press",
-      "display": "シングルアームケーブルチェストプレス",
+      "display": "シングルアーム・ケーブルチェストプレス",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "standing_cable_fly",
       "english": "Standing Cable Fly",
-      "display": "スタンドケーブルフライ",
+      "display": "スタンディング・ケーブルフライ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "single_arm_cable_lateral_raise",
       "english": "Single-Arm Cable Lateral Raise",
-      "display": "シングルアームケーブル横上げ",
-      "classification": "native",
+      "display": "シングルアーム・ケーブルサイドレイズ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cable_rear_delt_fly_standing",
       "english": "Cable Rear-Delt Fly (Standing)",
-      "display": "ケーブル リア フェルト フライ (スタンディング)",
+      "display": "ケーブル・リアデルトフライ（スタンディング）",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cable_rope_overhead_triceps_extension",
       "english": "Cable Rope Overhead Triceps Extension",
-      "display": "ケーブル ロープの頭上式のトリムの延長",
-      "classification": "native",
+      "display": "ケーブル・ロープオーバーヘッドトライセプスエクステンション",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -3716,22 +3716,22 @@
     {
       "id": "cable_rope_hammer_curl",
       "english": "Cable Rope Hammer Curl",
-      "display": "ケーブル ロープのハンマーのカール",
-      "classification": "native",
+      "display": "ケーブル・ロープハンマーカール",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cable_hip_flexion",
       "english": "Cable Hip Flexion",
-      "display": "ケーブル ヒップの屈曲",
-      "classification": "native",
+      "display": "ケーブル・ヒップフレクション",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cable_kickback_glutes",
       "english": "Cable Kickback (Glutes)",
-      "display": "ケーブル・キックバック(ゲルト)",
-      "classification": "transliterated",
+      "display": "ケーブルキックバック（臀筋）",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
@@ -3744,14 +3744,14 @@
     {
       "id": "cable_squat_row",
       "english": "Cable Squat Row",
-      "display": "ケーブルスクワット列",
-      "classification": "native",
+      "display": "ケーブル・スクワットロウ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "lat_pulldown_single_arm",
       "english": "Lat Pulldown - Single-Arm",
-      "display": "ラットプルダウン - シングルアーム",
+      "display": "シングルアーム・ラットプルダウン",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -3765,162 +3765,162 @@
     {
       "id": "machine_reverse_fly",
       "english": "Machine Reverse Fly",
-      "display": "機械逆のフライ",
-      "classification": "native",
+      "display": "マシンリバースフライ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "hammer_strength_row_machine",
       "english": "Hammer-Strength Row Machine",
-      "display": "ハンマー強さの列機械",
-      "classification": "native",
+      "display": "ハンマーストレングス・ロウマシン",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "hammer_strength_incline_press",
       "english": "Hammer-Strength Incline Press",
-      "display": "ハンマー強度傾斜プレス",
-      "classification": "native",
+      "display": "ハンマーストレングス・インクラインプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "seated_machine_shoulder_press_neutral",
       "english": "Seated Machine Shoulder Press (Neutral)",
-      "display": "シートマシンショルダープレス(中立)",
-      "classification": "native",
+      "display": "シーテッド・マシンショルダープレス（ニュートラル）",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "standing_hip_cars",
       "english": "Standing Hip CARs",
-      "display": "ヒップカースタンド",
+      "display": "スタンディング・ヒップCARs",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "shoulder_cars",
       "english": "Shoulder CARs",
-      "display": "ショルダーカー",
+      "display": "ショルダーCARs",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "ankle_cars",
       "english": "Ankle CARs",
-      "display": "アンクル車",
-      "classification": "native",
+      "display": "アンクルCARs",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "90_90_shin_box_switch",
       "english": "90/90 Shin Box Switch",
-      "display": "90/90 箱スイッチ",
-      "classification": "native",
+      "display": "90/90シンボックススイッチ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "frog_stretch",
       "english": "Frog Stretch",
-      "display": "カエルストレッチ",
+      "display": "フロッグストレッチ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "pigeon_stretch",
       "english": "Pigeon Stretch",
-      "display": "ピジョンストレッチ",
-      "classification": "transliterated",
+      "display": "鳩のポーズストレッチ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "thread_the_needle_stretch",
       "english": "Thread-the-Needle Stretch",
-      "display": "糸の針の伸張",
-      "classification": "native",
+      "display": "針の糸通しストレッチ",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
       "id": "brettzel_stretch",
       "english": "Brettzel Stretch",
-      "display": "Brettzelストレッチ",
-      "classification": "hybrid",
+      "display": "ブレッツェルストレッチ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "jefferson_curl",
       "english": "Jefferson Curl",
-      "display": "ジェファーソン・カール",
+      "display": "ジェファーソンカール",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "single_leg_balance_reach",
       "english": "Single-Leg Balance Reach",
-      "display": "シングルラグバランスリーチ",
+      "display": "シングルレッグ・バランスリーチ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "steel_mace_360",
       "english": "Steel Mace 360",
-      "display": "鋼鉄マケ360",
-      "classification": "native",
+      "display": "スチールメイス360",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "steel_mace_10_to_2",
       "english": "Steel Mace 10-to-2",
-      "display": "スチールマケ10〜2",
-      "classification": "native",
+      "display": "スチールメイス 10-to-2",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "steel_mace_uppercut",
       "english": "Steel Mace Uppercut",
-      "display": "スチールメークアッパーカット",
+      "display": "スチールメイス・アッパーカット",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "steel_mace_offset_press",
       "english": "Steel Mace Offset Press",
-      "display": "鋼鉄Maceのオフセット出版物",
-      "classification": "hybrid",
+      "display": "スチールメイス・オフセットプレス",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "steel_mace_offset_squat",
       "english": "Steel Mace Offset Squat",
-      "display": "鋼鉄Maceのオフセットのスクワット",
-      "classification": "hybrid",
+      "display": "スチールメイス・オフセットスクワット",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "steel_mace_rotational_lunge",
       "english": "Steel Mace Rotational Lunge",
-      "display": "鋼鉄マケの回転Lunge",
-      "classification": "hybrid",
+      "display": "スチールメイス・ローテーショナルランジ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "steel_mace_single_arm_swing",
       "english": "Steel Mace Single-Arm Swing",
-      "display": "スチールメークシングルアームスイング",
+      "display": "スチールメイス・シングルアームスイング",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "steel_mace_overhead_carry",
       "english": "Steel Mace Overhead Carry",
-      "display": "鋼鉄マケの頭上式の運送",
-      "classification": "native",
+      "display": "スチールメイス・オーバーヘッドキャリー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "cycle_stationary",
       "english": "Stationary Bike",
-      "display": "固定バイク",
-      "classification": "native",
+      "display": "フィットネスバイク",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -3940,8 +3940,8 @@
     {
       "id": "run_outdoor",
       "english": "Outdoor Running",
-      "display": "屋外のランニング",
-      "classification": "native",
+      "display": "屋外ランニング",
+      "classification": "hybrid",
       "source": "nsca-japan"
     },
     {
@@ -3954,21 +3954,21 @@
     {
       "id": "incline_walk",
       "english": "Incline Treadmill Walk",
-      "display": "インライントレッドミルウォーク",
+      "display": "インクライン・トレッドミルウォーク",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "row_erg",
       "english": "Rowing Machine",
-      "display": "ロウイングマシン",
+      "display": "ローイングマシン",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
       "id": "ski_erg",
       "english": "Ski Erg",
-      "display": "スキーアーグ",
+      "display": "スキーエルゴ",
       "classification": "transliterated",
       "source": "nsca-japan"
     },
@@ -3989,8 +3989,8 @@
     {
       "id": "stair_climber",
       "english": "Stair Climber",
-      "display": "階段クライマー",
-      "classification": "native",
+      "display": "ステアクライマー",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {
@@ -4003,15 +4003,15 @@
     {
       "id": "jump_rope",
       "english": "Jump Rope",
-      "display": "ジャンプロープ",
-      "classification": "transliterated",
+      "display": "縄跳び",
+      "classification": "native",
       "source": "nsca-japan"
     },
     {
       "id": "sled_push_drag",
       "english": "Sled Push or Drag",
-      "display": "Sledプッシュまたはドラッグ",
-      "classification": "hybrid",
+      "display": "スレッドプッシュ／ドラッグ",
+      "classification": "transliterated",
       "source": "nsca-japan"
     },
     {

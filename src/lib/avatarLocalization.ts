@@ -1,5 +1,5 @@
 import type { IntroLanguage } from './introLanguage.ts'
-import { UI_TRANSLATIONS } from './translations.ts'
+import { UI_TRANSLATIONS, romanianJoint } from './translations.ts'
 
 type LocalizedLanguage = Exclude<IntroLanguage, 'en'>
 
@@ -10,12 +10,12 @@ function exact(value: string, language: LocalizedLanguage): string {
 function translateAssessmentTrend(value: string, language: LocalizedLanguage): string {
   const rising = value.match(/^Your Overall score has risen ([\d.]+) points over the comparison window, so the current direction is productive\.$/)
   if (rising) return language === 'ro'
-    ? `Scorul general a crescut cu ${rising[1]} puncte în perioada comparată, deci direcția actuală este bună.`
+    ? `Scorul general a crescut cu ${rising[1]}${romanianJoint(rising[1])} puncte în perioada comparată, deci direcția actuală este bună.`
     : `คะแนนรวมเพิ่มขึ้น ${rising[1]} จุดในช่วงที่เปรียบเทียบ แสดงว่าทิศทางปัจจุบันกำลังได้ผล`
 
   const falling = value.match(/^Your Overall score has fallen ([\d.]+) points over the comparison window, which points to an underfed training or recovery input\.$/)
   if (falling) return language === 'ro'
-    ? `Scorul general a scăzut cu ${falling[1]} puncte în perioada comparată, ceea ce indică alimentație sau recuperare insuficientă.`
+    ? `Scorul general a scăzut cu ${falling[1]}${romanianJoint(falling[1])} puncte în perioada comparată, ceea ce indică alimentație sau recuperare insuficientă.`
     : `คะแนนรวมลดลง ${falling[1]} จุดในช่วงที่เปรียบเทียบ ซึ่งชี้ว่าอาหารหรือการฟื้นตัวยังไม่พอ`
 
   return exact(value, language)

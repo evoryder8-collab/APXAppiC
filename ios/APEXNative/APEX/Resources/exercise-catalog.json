@@ -159,7 +159,7 @@
     "it": "Dumbbell Romanian Deadlift",
     "es": "Dumbbell Romanian Deadlift",
     "pt": "Dumbbell Romanian Deadlift",
-    "ja": "Dumbbell ルーマニア語 デッドリフト",
+    "ja": "ダンベル・ルーマニアンデッドリフト",
     "ro": "Îndreptări românești cu gantere",
     "th": "โรมาเนียนเดดลิฟต์ดัมเบล"
    },
@@ -200,7 +200,7 @@
     "it": "Single-Leg Romanian Deadlift",
     "es": "Single-Leg Romanian Deadlift",
     "pt": "Single-Leg Romanian Deadlift",
-    "ja": "シングルレグルーマニアデッドリフト",
+    "ja": "シングルレッグ・ルーマニアンデッドリフト",
     "ro": "Îndreptări românești pe un picior",
     "th": "โรมาเนียนเดดลิฟต์ขาเดียว"
    },
@@ -244,7 +244,7 @@
     "it": "Stacco da terra classico",
     "es": "Peso muerto convencional",
     "pt": "Peso morto convencional",
-    "ja": "コンベンショナル・デッドリフト",
+    "ja": "コンベンショナルデッドリフト",
     "ro": "Îndreptări convenționale",
     "th": "เดดลิฟต์แบบปกติ"
    },
@@ -523,7 +523,7 @@
     "it": "Frog Pump",
     "es": "Frog Pump",
     "pt": "Frog Pump",
-    "ja": "カエルポンプ",
+    "ja": "フロッグパンプ",
     "ro": "Frog Pump",
     "th": "ฟร็อกปั๊ม"
    },
@@ -605,7 +605,7 @@
     "it": "Kettlebell Swing",
     "es": "Kettlebell Swing",
     "pt": "Kettlebell Swing",
-    "ja": "Kettlebellスイング",
+    "ja": "ケトルベルスイング",
     "ro": "Balans cu kettlebell",
     "th": "เคตเทิลเบลสวิง"
    },
@@ -685,7 +685,7 @@
     "it": "Backpack Romanian Deadlift",
     "es": "Backpack Romanian Deadlift",
     "pt": "Backpack Romanian Deadlift",
-    "ja": "バックパック ルーマニア語デッドリフト",
+    "ja": "バックパック・ルーマニアンデッドリフト",
     "ro": "Romanian deadlift cu rucsac",
     "th": "โรมาเนียนเดดลิฟต์ด้วยเป้"
    },
@@ -731,7 +731,7 @@
     "it": "Squat con bilanciere",
     "es": "Sentadilla trasera con barra",
     "pt": "Agachamento com barra às costas",
-    "ja": "バーベル・バックスクワット",
+    "ja": "バーベルバックスクワット",
     "ro": "Genuflexiuni cu bara la spate",
     "th": "แบ็กสควอตด้วยบาร์เบล"
    },
@@ -814,7 +814,7 @@
     "it": "Goblet Squat",
     "es": "Goblet Squat",
     "pt": "Goblet Squat",
-    "ja": "ゴブレットスクエア",
+    "ja": "ゴブレットスクワット",
     "ro": "Genuflexiune goblet",
     "th": "ก็อบเลทสควอต"
    },
@@ -860,7 +860,7 @@
     "it": "Heel-Elevated Goblet Squat",
     "es": "Heel-Elevated Goblet Squat",
     "pt": "Heel-Elevated Goblet Squat",
-    "ja": "Heel-Elevatedゴブレットスクエア",
+    "ja": "ヒール上げゴブレットスクワット",
     "ro": "Genuflexiuni goblet cu călcâiele ridicate",
     "th": "ก็อบเลทสควอทยกส้นเท้า"
    },
@@ -943,7 +943,7 @@
     "it": "Leg Press",
     "es": "Leg Press",
     "pt": "Leg Press",
-    "ja": "脚プレス",
+    "ja": "レッグプレス",
     "ro": "Presă pentru picioare",
     "th": "เลกเพรส"
    },
@@ -982,7 +982,7 @@
     "it": "Bodyweight Squat",
     "es": "Bodyweight Squat",
     "pt": "Bodyweight Squat",
-    "ja": "体重スクワット",
+    "ja": "自重スクワット",
     "ro": "Genuflexiune cu greutatea corpului",
     "th": "สควอตด้วยน้ำหนักตัว"
    },
@@ -1146,7 +1146,7 @@
     "it": "Bulgarian Split Squat",
     "es": "Bulgarian Split Squat",
     "pt": "Bulgarian Split Squat",
-    "ja": "ブルガリアの分割スクワット",
+    "ja": "ブルガリアンスクワット",
     "ro": "Genuflexiuni bulgărești",
     "th": "บัลแกเรียนสปลิตสควอต"
    },
@@ -1231,7 +1231,7 @@
     "it": "Reverse Lunge",
     "es": "Reverse Lunge",
     "pt": "Reverse Lunge",
-    "ja": "逆Lunge",
+    "ja": "リバースランジ",
     "ro": "Fandări inverse",
     "th": "ลันจ์ถอยหลัง"
    },
@@ -1279,7 +1279,7 @@
     "it": "Walking Lunge",
     "es": "Walking Lunge",
     "pt": "Walking Lunge",
-    "ja": "ウォーキング・ランゲ",
+    "ja": "ウォーキングランジ",
     "ro": "Fandări din mers cu gantere",
     "th": "เดินลันจ์ด้วยดัมเบล"
    },
@@ -1324,7 +1324,7 @@
     "it": "Forward Lunge",
     "es": "Forward Lunge",
     "pt": "Forward Lunge",
-    "ja": "フォワード・ルンネ",
+    "ja": "フォワードランジ",
     "ro": "Forward Lunge",
     "th": "Forward Lunge"
    },
@@ -1445,7 +1445,7 @@
     "it": "Panca piana con bilanciere",
     "es": "Press de banca con barra",
     "pt": "Press de peito com barra no banco",
-    "ja": "バーベル・ベンチプレス",
+    "ja": "バーベルベンチプレス",
     "ro": "Împins la piept cu bara",
     "th": "เบนช์เพรสด้วยบาร์เบล"
    },
@@ -1525,7 +1525,7 @@
     "it": "Incline Dumbbell Press",
     "es": "Incline Dumbbell Press",
     "pt": "Incline Dumbbell Press",
-    "ja": "インラインダンベルプレス",
+    "ja": "インクライン・ダンベルプレス",
     "ro": "Împins înclinat cu gantere",
     "th": "ดัมเบลเพรสเอียง"
    },
@@ -1567,7 +1567,7 @@
     "it": "Dumbbell Floor Press",
     "es": "Dumbbell Floor Press",
     "pt": "Dumbbell Floor Press",
-    "ja": "ダンベルフロアプレス",
+    "ja": "ダンベル・フロアプレス",
     "ro": "Împins cu gantere de la sol",
     "th": "ดัมเบลฟลอร์เพรส"
    },
@@ -1607,7 +1607,7 @@
     "it": "Machine Chest Press",
     "es": "Machine Chest Press",
     "pt": "Machine Chest Press",
-    "ja": "機械箱プレス",
+    "ja": "マシンチェストプレス",
     "ro": "Împins la aparat pentru piept",
     "th": "เครื่องดันอก"
    },
@@ -1649,7 +1649,7 @@
     "it": "Incline Smith Machine Press",
     "es": "Incline Smith Machine Press",
     "pt": "Incline Smith Machine Press",
-    "ja": "傾斜スミスマシンプレス",
+    "ja": "インクライン・スミスマシンプレス",
     "ro": "Incline Smith Machine Press",
     "th": "Incline Smith Machine Press"
    },
@@ -1738,7 +1738,7 @@
     "it": "Incline Push-Up",
     "es": "Incline Push-Up",
     "pt": "Incline Push-Up",
-    "ja": "インラインプッシュアップ",
+    "ja": "インクライン・プッシュアップ",
     "ro": "Flotare înclinată",
     "th": "วิดพื้นแบบเอียง"
    },
@@ -1776,7 +1776,7 @@
     "it": "Knee Push-Up",
     "es": "Knee Push-Up",
     "pt": "Knee Push-Up",
-    "ja": "Knee プッシュアップ",
+    "ja": "膝つきプッシュアップ",
     "ro": "Flotare de pe genunchi",
     "th": "วิดพื้นแบบวางเข่า"
    },
@@ -1818,7 +1818,7 @@
     "it": "Feet-Elevated Push-Up",
     "es": "Feet-Elevated Push-Up",
     "pt": "Feet-Elevated Push-Up",
-    "ja": "フィート上昇したプッシュアップ",
+    "ja": "足上げプッシュアップ",
     "ro": "Flotări cu picioarele ridicate",
     "th": "วิดพื้นยกเท้าสูง"
    },
@@ -1868,7 +1868,7 @@
     "it": "Weighted Push-Up",
     "es": "Weighted Push-Up",
     "pt": "Weighted Push-Up",
-    "ja": "重み付きプッシュアップ",
+    "ja": "加重プッシュアップ",
     "ro": "Flotări cu greutate",
     "th": "วิดพื้นถ่วงน้ำหนัก"
    },
@@ -2001,7 +2001,7 @@
     "it": "Cable Fly",
     "es": "Cable Fly",
     "pt": "Cable Fly",
-    "ja": "ケーブル フライ",
+    "ja": "ケーブルフライ",
     "ro": "Fluturări la cablu",
     "th": "เคเบิลฟลาย"
    },
@@ -2051,7 +2051,7 @@
     "it": "Military press con bilanciere",
     "es": "Press por encima de la cabeza con barra",
     "pt": "Press de ombros com barra",
-    "ja": "バーベル・オーバーヘッドプレス",
+    "ja": "バーベルオーバーヘッドプレス",
     "ro": "Împins deasupra capului cu bara",
     "th": "โอเวอร์เฮดเพรสด้วยบาร์เบล"
    },
@@ -2090,7 +2090,7 @@
     "it": "Seated Dumbbell Press",
     "es": "Seated Dumbbell Press",
     "pt": "Seated Dumbbell Press",
-    "ja": "シートダンベルプレス",
+    "ja": "シーテッド・ダンベルプレス",
     "ro": "Împins cu gantere din șezut",
     "th": "ดัมเบลเพรสนั่ง"
    },
@@ -2132,7 +2132,7 @@
     "it": "Machine Shoulder Press",
     "es": "Machine Shoulder Press",
     "pt": "Machine Shoulder Press",
-    "ja": "機械ショルダープレス",
+    "ja": "マシンショルダープレス",
     "ro": "Împins pentru umeri la aparat",
     "th": "เครื่องดันไหล่"
    },
@@ -2211,7 +2211,7 @@
     "it": "Pike Push-Up",
     "es": "Pike Push-Up",
     "pt": "Pike Push-Up",
-    "ja": "Pikeプッシュアップ",
+    "ja": "パイクプッシュアップ",
     "ro": "Flotare pike",
     "th": "ไพก์วิดพื้น"
    },
@@ -2255,7 +2255,7 @@
     "it": "Feet-Elevated Pike Push-Up",
     "es": "Feet-Elevated Pike Push-Up",
     "pt": "Feet-Elevated Pike Push-Up",
-    "ja": "フィート上昇したパイク プッシュアップ",
+    "ja": "足上げパイクプッシュアップ",
     "ro": "Feet-Elevated Pike Push-Up",
     "th": "Feet-Elevated Pike Push-Up"
    },
@@ -2300,7 +2300,7 @@
     "it": "Handstand Push-Up",
     "es": "Handstand Push-Up",
     "pt": "Handstand Push-Up",
-    "ja": "ハンドスタンド プッシュアップ",
+    "ja": "ハンドスタンドプッシュアップ",
     "ro": "Flotări în stând pe mâini",
     "th": "วิดพื้นแฮนด์สแตนด์"
    },
@@ -2342,7 +2342,7 @@
     "it": "Barbell Row",
     "es": "Barbell Row",
     "pt": "Barbell Row",
-    "ja": "バーベル・ロウ",
+    "ja": "バーベルロウ",
     "ro": "Ramat cu bara",
     "th": "บาร์เบลโรว์"
    },
@@ -2386,7 +2386,7 @@
     "it": "One-Arm Dumbbell Row",
     "es": "One-Arm Dumbbell Row",
     "pt": "One-Arm Dumbbell Row",
-    "ja": "ワンアームダンベル列",
+    "ja": "ワンハンド・ダンベルロウ",
     "ro": "Ramat cu o ganteră",
     "th": "ดัมเบลโรว์แขนเดียว"
    },
@@ -2433,7 +2433,7 @@
     "it": "Chest-Supported Dumbbell Row",
     "es": "Chest-Supported Dumbbell Row",
     "pt": "Chest-Supported Dumbbell Row",
-    "ja": "チェストサポートDumbbellの列",
+    "ja": "チェストサポート・ダンベルロウ",
     "ro": "Ramat cu gantere, piept sprijinit",
     "th": "ดึงดัมเบลโดยพิงอก"
    },
@@ -2474,7 +2474,7 @@
     "it": "Chest-Supported Machine Row",
     "es": "Chest-Supported Machine Row",
     "pt": "Chest-Supported Machine Row",
-    "ja": "チェストサポートマシン列",
+    "ja": "チェストサポート・マシンロウ",
     "ro": "Ramat la aparat cu pieptul sprijinit",
     "th": "เครื่องพายพิงอก"
    },
@@ -2562,7 +2562,7 @@
     "it": "Seated Cable Row",
     "es": "Seated Cable Row",
     "pt": "Seated Cable Row",
-    "ja": "座席ケーブル列",
+    "ja": "シーテッドケーブルロウ",
     "ro": "Ramat la cablu din șezut",
     "th": "เคเบิลโรว์นั่ง"
    },
@@ -2609,7 +2609,7 @@
     "it": "Single-Arm Cable Row",
     "es": "Single-Arm Cable Row",
     "pt": "Single-Arm Cable Row",
-    "ja": "シングルアームケーブル列",
+    "ja": "シングルアーム・ケーブルロウ",
     "ro": "Single-Arm Cable Row",
     "th": "Single-Arm Cable Row"
    },
@@ -2654,7 +2654,7 @@
     "it": "Inverted Row",
     "es": "Inverted Row",
     "pt": "Inverted Row",
-    "ja": "変換された列",
+    "ja": "インバーテッドロウ",
     "ro": "Ramat invers",
     "th": "อินเวอร์เต็ดโรว์"
    },
@@ -2701,7 +2701,7 @@
     "it": "Band Row",
     "es": "Band Row",
     "pt": "Band Row",
-    "ja": "バンド・ロウ",
+    "ja": "バンドロウ",
     "ro": "Ramat cu bandă",
     "th": "โรว์ด้วยยางยืด"
    },
@@ -2741,7 +2741,7 @@
     "it": "Backpack Row",
     "es": "Backpack Row",
     "pt": "Backpack Row",
-    "ja": "バックパックの列",
+    "ja": "バックパックロウ",
     "ro": "Ramat cu rucsacul",
     "th": "โรว์กระเป๋าเป้"
    },
@@ -2959,7 +2959,7 @@
     "it": "Band Lat Pulldown",
     "es": "Band Lat Pulldown",
     "pt": "Band Lat Pulldown",
-    "ja": "バンド ラットのプルダウン",
+    "ja": "バンド・ラットプルダウン",
     "ro": "Tracțiune verticală cu bandă",
     "th": "ดึงยางลงเน้นหลัง"
    },
@@ -3039,7 +3039,7 @@
     "it": "Scapular Pull-Up",
     "es": "Scapular Pull-Up",
     "pt": "Scapular Pull-Up",
-    "ja": "Scapular プルアップ",
+    "ja": "スキャプラプルアップ",
     "ro": "Scapular Pull-Up",
     "th": "Scapular Pull-Up"
    },
@@ -3086,7 +3086,7 @@
     "it": "Muscle-Up Transition Practice",
     "es": "Muscle-Up Transition Practice",
     "pt": "Muscle-Up Transition Practice",
-    "ja": "筋肉上トランジションの練習",
+    "ja": "マッスルアップの切り返し練習",
     "ro": "Exersarea tranziției pentru muscle-up",
     "th": "ฝึกจังหวะเปลี่ยนท่ามัสเซิลอัป"
    },
@@ -3133,7 +3133,7 @@
     "it": "Suitcase Carry",
     "es": "Suitcase Carry",
     "pt": "Suitcase Carry",
-    "ja": "スーツケース キャリー",
+    "ja": "スーツケースキャリー",
     "ro": "Mers cu greutate pe o parte",
     "th": "ถือเวทข้างเดียวเดิน"
    },
@@ -3423,7 +3423,7 @@
     "it": "Pallof Press",
     "es": "Pallof Press",
     "pt": "Pallof Press",
-    "ja": "Pallofプレス",
+    "ja": "パロフプレス",
     "ro": "Împins Pallof",
     "th": "พัลลอฟเพรส"
    },
@@ -3463,7 +3463,7 @@
     "it": "Hanging Knee Raise",
     "es": "Hanging Knee Raise",
     "pt": "Hanging Knee Raise",
-    "ja": "掛かる膝の昇給",
+    "ja": "ハンギング・ニーレイズ",
     "ro": "Ridicări de genunchi din atârnat",
     "th": "ยกเข่าขณะโหนบาร์"
    },
@@ -3507,7 +3507,7 @@
     "it": "Hollow Body Hold",
     "es": "Hollow Body Hold",
     "pt": "Hollow Body Hold",
-    "ja": "空のボディ ホールド",
+    "ja": "ホローボディホールド",
     "ro": "Menținere hollow body",
     "th": "ฮอลโลว์บอดี้โฮลด์"
    },
@@ -3590,7 +3590,7 @@
     "it": "Incline Dumbbell Curl",
     "es": "Incline Dumbbell Curl",
     "pt": "Incline Dumbbell Curl",
-    "ja": "インラインダンベルカール",
+    "ja": "インクライン・ダンベルカール",
     "ro": "Incline Dumbbell Curl",
     "th": "Incline Dumbbell Curl"
    },
@@ -3750,7 +3750,7 @@
     "it": "Overhead Triceps Extension",
     "es": "Overhead Triceps Extension",
     "pt": "Overhead Triceps Extension",
-    "ja": "頭上式のTriceps延長",
+    "ja": "オーバーヘッド・トライセプスエクステンション",
     "ro": "Extensii triceps deasupra capului",
     "th": "เหยียดไตรเซปส์เหนือศีรษะ"
    },
@@ -3792,7 +3792,7 @@
     "it": "Lateral Raise",
     "es": "Lateral Raise",
     "pt": "Lateral Raise",
-    "ja": "横の上昇",
+    "ja": "サイドレイズ",
     "ro": "Ridicare laterală",
     "th": "ยกแขนด้านข้าง"
    },
@@ -3836,7 +3836,7 @@
     "it": "Cable Lateral Raise",
     "es": "Cable Lateral Raise",
     "pt": "Cable Lateral Raise",
-    "ja": "ケーブル 横の昇給",
+    "ja": "ケーブル・サイドレイズ",
     "ro": "Ridicare laterală la cablu",
     "th": "ยกไหล่ข้างด้วยเคเบิล"
    },
@@ -3877,7 +3877,7 @@
     "it": "Band Lateral Raise",
     "es": "Band Lateral Raise",
     "pt": "Band Lateral Raise",
-    "ja": "バンド横上げ",
+    "ja": "バンド・サイドレイズ",
     "ro": "Band Lateral Raise",
     "th": "Band Lateral Raise"
    },
@@ -3917,7 +3917,7 @@
     "it": "Cable Face Pull",
     "es": "Cable Face Pull",
     "pt": "Cable Face Pull",
-    "ja": "ケーブルの表面の引き",
+    "ja": "ケーブル・フェイスプル",
     "ro": "Trageri la față la cablu",
     "th": "เฟซพูลด้วยเคเบิล"
    },
@@ -3957,7 +3957,7 @@
     "it": "Band Face Pull",
     "es": "Band Face Pull",
     "pt": "Band Face Pull",
-    "ja": "バンド フェイス プル",
+    "ja": "バンドフェイスプル",
     "ro": "Trageri la față cu bandă",
     "th": "เฟซพูลด้วยยางยืด"
    },
@@ -3996,7 +3996,7 @@
     "it": "Band Pull-Apart",
     "es": "Band Pull-Apart",
     "pt": "Band Pull-Apart",
-    "ja": "バンドプルパーツ",
+    "ja": "バンドプルアパート",
     "ro": "Desfaceri cu banda",
     "th": "ดึงยางยืดออกด้านข้าง"
    },
@@ -4039,7 +4039,7 @@
     "it": "Reverse Pec Deck",
     "es": "Reverse Pec Deck",
     "pt": "Reverse Pec Deck",
-    "ja": "逆のPecのデッキ",
+    "ja": "リバースペックデック",
     "ro": "Fluturări inverse la aparat",
     "th": "รีเวิร์สเพคเด็ค"
    },
@@ -4082,7 +4082,7 @@
     "it": "Cable External Rotation",
     "es": "Cable External Rotation",
     "pt": "Cable External Rotation",
-    "ja": "ケーブル外的な回転",
+    "ja": "ケーブル・エクスターナルローテーション",
     "ro": "Cable External Rotation",
     "th": "Cable External Rotation"
    },
@@ -4120,7 +4120,7 @@
     "it": "Lying Leg Curl",
     "es": "Lying Leg Curl",
     "pt": "Lying Leg Curl",
-    "ja": "ライイング脚カール",
+    "ja": "ライイング・レッグカール",
     "ro": "Flexii femurali din culcat",
     "th": "นอนงอขาด้วยเครื่อง"
    },
@@ -4158,7 +4158,7 @@
     "it": "Seated Leg Curl",
     "es": "Seated Leg Curl",
     "pt": "Seated Leg Curl",
-    "ja": "シートレッグカール",
+    "ja": "シーテッドレッグカール",
     "ro": "Flexii femurali din șezut",
     "th": "เครื่องงอขานั่ง"
    },
@@ -4199,7 +4199,7 @@
     "it": "Sliding Leg Curl",
     "es": "Sliding Leg Curl",
     "pt": "Sliding Leg Curl",
-    "ja": "足のカールを滑らせて下さい",
+    "ja": "スライディング・レッグカール",
     "ro": "Flexii femurali prin alunecare",
     "th": "สไลด์เลกเคิร์ล"
    },
@@ -4240,7 +4240,7 @@
     "it": "Nordic Hamstring Curl",
     "es": "Nordic Hamstring Curl",
     "pt": "Nordic Hamstring Curl",
-    "ja": "北欧ハムストリングカール",
+    "ja": "ノルディックハムストリングカール",
     "ro": "Flexii nordice pentru femurali",
     "th": "นอร์ดิกแฮมสตริงเคิร์ล"
    },
@@ -4278,7 +4278,7 @@
     "it": "Leg Extension",
     "es": "Leg Extension",
     "pt": "Leg Extension",
-    "ja": "足延長",
+    "ja": "レッグエクステンション",
     "ro": "Extensii pentru picioare",
     "th": "เหยียดขาด้วยเครื่อง"
    },
@@ -4416,7 +4416,7 @@
     "it": "Seated Calf Raise",
     "es": "Seated Calf Raise",
     "pt": "Seated Calf Raise",
-    "ja": "シートカーフレイズ",
+    "ja": "シーテッド・カーフレイズ",
     "ro": "Gambe din șezut la aparat",
     "th": "นั่งเขย่งน่องด้วยเครื่อง"
    },
@@ -4506,7 +4506,7 @@
     "it": "L-Sit",
     "es": "L-Sit",
     "pt": "L-Sit",
-    "ja": "L-シット",
+    "ja": "Lシット",
     "ro": "Menținere L-sit",
     "th": "แอลซิตโฮลด์"
    },
@@ -4546,7 +4546,7 @@
     "it": "Tuck Planche Hold",
     "es": "Tuck Planche Hold",
     "pt": "Tuck Planche Hold",
-    "ja": "タックプランチェホールド",
+    "ja": "タックプランシェホールド",
     "ro": "Tuck Planche Hold",
     "th": "Tuck Planche Hold"
    },
@@ -4586,7 +4586,7 @@
     "it": "Wall Handstand Hold",
     "es": "Wall Handstand Hold",
     "pt": "Wall Handstand Hold",
-    "ja": "壁のHandstandの把握",
+    "ja": "壁倒立ホールド",
     "ro": "Wall Handstand Hold",
     "th": "Wall Handstand Hold"
    },
@@ -4710,7 +4710,7 @@
     "it": "Burpee",
     "es": "Burpee",
     "pt": "Burpee",
-    "ja": "ブルペ",
+    "ja": "バーピー",
     "ro": "Burpee",
     "th": "เบอร์พี"
    },
@@ -4830,7 +4830,7 @@
     "it": "High Knees",
     "es": "High Knees",
     "pt": "High Knees",
-    "ja": "高い膝",
+    "ja": "ハイニー",
     "ro": "High Knees",
     "th": "High Knees"
    },
@@ -4865,7 +4865,7 @@
     "it": "Marching in Place",
     "es": "Marching in Place",
     "pt": "Marching in Place",
-    "ja": "開催場所",
+    "ja": "その場足踏み",
     "ro": "Marching in Place",
     "th": "Marching in Place"
    },
@@ -4906,7 +4906,7 @@
     "it": "Jumping Jack",
     "es": "Jumping Jack",
     "pt": "Jumping Jack",
-    "ja": "ジャンプジャック",
+    "ja": "ジャンピングジャック",
     "ro": "Jumping Jack",
     "th": "Jumping Jack"
    },
@@ -5109,7 +5109,7 @@
     "it": "Downward-Facing Dog",
     "es": "Downward-Facing Dog",
     "pt": "Downward-Facing Dog",
-    "ja": "ダウンワードフィット犬",
+    "ja": "ダウンワードドッグ",
     "ro": "Downward-Facing Dog",
     "th": "Downward-Facing Dog"
    },
@@ -5147,7 +5147,7 @@
     "it": "Child's Pose",
     "es": "Child's Pose",
     "pt": "Child's Pose",
-    "ja": "子供のポーズ",
+    "ja": "チャイルドポーズ",
     "ro": "Poziția copilului",
     "th": "ท่าเด็ก"
    },
@@ -5188,7 +5188,7 @@
     "it": "Cat-Cow",
     "es": "Cat-Cow",
     "pt": "Cat-Cow",
-    "ja": "猫ちゃん",
+    "ja": "キャット＆カウ",
     "ro": "Mobilizare pisică-vacă",
     "th": "ท่าแมวสลับวัว"
    },
@@ -5227,7 +5227,7 @@
     "it": "Cobra",
     "es": "Cobra",
     "pt": "Cobra",
-    "ja": "コブラ",
+    "ja": "コブラのポーズ",
     "ro": "Cobra",
     "th": "Cobra"
    },
@@ -5266,7 +5266,7 @@
     "it": "Warrior II",
     "es": "Warrior II",
     "pt": "Warrior II",
-    "ja": "戦士II",
+    "ja": "戦士のポーズII",
     "ro": "Warrior II",
     "th": "Warrior II"
    },
@@ -5304,7 +5304,7 @@
     "it": "Triangle Pose",
     "es": "Triangle Pose",
     "pt": "Triangle Pose",
-    "ja": "トライアングルポーズ",
+    "ja": "三角のポーズ",
     "ro": "Triangle Pose",
     "th": "Triangle Pose"
    },
@@ -5342,7 +5342,7 @@
     "it": "Pigeon Pose",
     "es": "Pigeon Pose",
     "pt": "Pigeon Pose",
-    "ja": "ピジョンポーズ",
+    "ja": "鳩のポーズ",
     "ro": "Pigeon Pose",
     "th": "Pigeon Pose"
    },
@@ -5380,7 +5380,7 @@
     "it": "Standing Forward Fold",
     "es": "Standing Forward Fold",
     "pt": "Standing Forward Fold",
-    "ja": "スタンドフォワードフォールド",
+    "ja": "立位前屈",
     "ro": "Standing Forward Fold",
     "th": "Standing Forward Fold"
    },
@@ -5419,7 +5419,7 @@
     "it": "Bridge Pose",
     "es": "Bridge Pose",
     "pt": "Bridge Pose",
-    "ja": "ブリッジポーズ",
+    "ja": "橋のポーズ",
     "ro": "Bridge Pose",
     "th": "Bridge Pose"
    },
@@ -5461,7 +5461,7 @@
     "it": "Sun Salutation",
     "es": "Sun Salutation",
     "pt": "Sun Salutation",
-    "ja": "太陽の救助",
+    "ja": "太陽礼拝",
     "ro": "Salutul soarelui",
     "th": "ท่าไหว้พระอาทิตย์"
    },
@@ -5500,7 +5500,7 @@
     "it": "90/90 Hip Mobility",
     "es": "90/90 Hip Mobility",
     "pt": "90/90 Hip Mobility",
-    "ja": "90/90 ヒップ モビリティ",
+    "ja": "90/90ヒップモビリティ",
     "ro": "Mobilitate a șoldului 90/90",
     "th": "ท่าเปิดสะโพก 90/90"
    },
@@ -5544,7 +5544,7 @@
     "it": "Figure-Four Stretch",
     "es": "Figure-Four Stretch",
     "pt": "Figure-Four Stretch",
-    "ja": "図4ストレッチ",
+    "ja": "4の字ストレッチ",
     "ro": "Figure-Four Stretch",
     "th": "Figure-Four Stretch"
    },
@@ -5618,7 +5618,7 @@
     "it": "Hip Flexor Stretch",
     "es": "Hip Flexor Stretch",
     "pt": "Hip Flexor Stretch",
-    "ja": "ヒップフレックスストレッチ",
+    "ja": "股関節屈筋ストレッチ",
     "ro": "Întinderea flexorilor șoldului",
     "th": "ยืดกล้ามเนื้องอสะโพก"
    },
@@ -5659,7 +5659,7 @@
     "it": "Thoracic Extension",
     "es": "Thoracic Extension",
     "pt": "Thoracic Extension",
-    "ja": "Thoracic延長",
+    "ja": "胸椎伸展",
     "ro": "Extensie toracică",
     "th": "เหยียดหลังส่วนบน"
    },
@@ -5701,7 +5701,7 @@
     "it": "Wall Slide",
     "es": "Wall Slide",
     "pt": "Wall Slide",
-    "ja": "壁のスライド",
+    "ja": "ウォールスライド",
     "ro": "Alunecări pe perete",
     "th": "วอลล์สไลด์"
    },
@@ -5745,7 +5745,7 @@
     "it": "Sun Salutation A",
     "es": "Sun Salutation A",
     "pt": "Sun Salutation A",
-    "ja": "太陽の救助 A",
+    "ja": "太陽礼拝A",
     "ro": "Salutul soarelui A",
     "th": "ท่าไหว้พระอาทิตย์ A"
    },
@@ -5787,7 +5787,7 @@
     "it": "Diaphragmatic Breathing",
     "es": "Diaphragmatic Breathing",
     "pt": "Diaphragmatic Breathing",
-    "ja": "ダイヤフラム性呼吸",
+    "ja": "腹式呼吸",
     "ro": "Respirație diafragmatică",
     "th": "หายใจด้วยกระบังลม"
    },
@@ -5829,7 +5829,7 @@
     "it": "Controlled Articular Rotations",
     "es": "Controlled Articular Rotations",
     "pt": "Controlled Articular Rotations",
-    "ja": "制御された関節の回転",
+    "ja": "CARs（関節の制御回旋）",
     "ro": "Rotații articulare controlate",
     "th": "หมุนข้อต่อแบบควบคุม"
    },
@@ -5876,7 +5876,7 @@
     "it": "Pec Deck",
     "es": "Pec Deck",
     "pt": "Pec Deck",
-    "ja": "Pecのデッキ",
+    "ja": "ペックデック",
     "ro": "Fluturări la pec deck",
     "th": "เครื่องบริหารอกเพ็กเด็ค"
    },
@@ -5916,7 +5916,7 @@
     "it": "Incline Chest Press Machine",
     "es": "Incline Chest Press Machine",
     "pt": "Incline Chest Press Machine",
-    "ja": "インラインチェストプレス機",
+    "ja": "インクライン・チェストプレスマシン",
     "ro": "Incline Chest Press Machine",
     "th": "Incline Chest Press Machine"
    },
@@ -5956,7 +5956,7 @@
     "it": "Converging Row Machine",
     "es": "Converging Row Machine",
     "pt": "Converging Row Machine",
-    "ja": "コンバージング・ロウ・マシン",
+    "ja": "コンバージングロウマシン",
     "ro": "Converging Row Machine",
     "th": "Converging Row Machine"
    },
@@ -5994,7 +5994,7 @@
     "it": "Straight-Arm Pulldown",
     "es": "Straight-Arm Pulldown",
     "pt": "Straight-Arm Pulldown",
-    "ja": "ストレートアームプルダウン",
+    "ja": "ストレートアーム・プルダウン",
     "ro": "Tracțiune la cablu cu brațele întinse",
     "th": "ดึงสายเคเบิลลงแขนตรง"
    },
@@ -6111,7 +6111,7 @@
     "it": "Preacher Curl Machine",
     "es": "Preacher Curl Machine",
     "pt": "Preacher Curl Machine",
-    "ja": "Preacherのカール機械",
+    "ja": "プリーチャーカールマシン",
     "ro": "Aparat Scott pentru biceps",
     "th": "เครื่องพรีชเชอร์เคิร์ล"
    },
@@ -6157,7 +6157,7 @@
     "it": "Triceps Pushdown",
     "es": "Triceps Pushdown",
     "pt": "Triceps Pushdown",
-    "ja": "Triceps プッシュダウン",
+    "ja": "トライセプスプッシュダウン",
     "ro": "Extensii triceps la scripete",
     "th": "กดไตรเซ็ปส์ด้วยเคเบิล"
    },
@@ -6199,7 +6199,7 @@
     "it": "Seated Dip Machine",
     "es": "Seated Dip Machine",
     "pt": "Seated Dip Machine",
-    "ja": "シートディップマシン",
+    "ja": "シーテッドディップマシン",
     "ro": "Seated Dip Machine",
     "th": "Seated Dip Machine"
    },
@@ -6285,7 +6285,7 @@
     "it": "Cable Upright Row",
     "es": "Cable Upright Row",
     "pt": "Cable Upright Row",
-    "ja": "ケーブル直立列",
+    "ja": "ケーブル・アップライトロウ",
     "ro": "Cable Upright Row",
     "th": "Cable Upright Row"
    },
@@ -6323,7 +6323,7 @@
     "it": "Machine Lateral Raise",
     "es": "Machine Lateral Raise",
     "pt": "Machine Lateral Raise",
-    "ja": "マシン横上げ",
+    "ja": "マシンサイドレイズ",
     "ro": "Machine Lateral Raise",
     "th": "Machine Lateral Raise"
    },
@@ -6361,7 +6361,7 @@
     "it": "Hip Adduction Machine",
     "es": "Hip Adduction Machine",
     "pt": "Hip Adduction Machine",
-    "ja": "ヒップのadduction機械",
+    "ja": "ヒップアダクションマシン",
     "ro": "Aductori la aparat",
     "th": "เครื่องหุบสะโพก"
    },
@@ -6413,7 +6413,7 @@
     "it": "Copenhagen Plank",
     "es": "Copenhagen Plank",
     "pt": "Copenhagen Plank",
-    "ja": "コペンハーゲン プランク",
+    "ja": "コペンハーゲンプランク",
     "ro": "Planșă Copenhagen pentru aductori",
     "th": "โคเปนเฮเกนแพลงก์"
    },
@@ -6502,7 +6502,7 @@
     "it": "Cable Pull-Through",
     "es": "Cable Pull-Through",
     "pt": "Cable Pull-Through",
-    "ja": "ケーブル プル棚",
+    "ja": "ケーブルプルスルー",
     "ro": "Cable Pull-Through",
     "th": "Cable Pull-Through"
    },
@@ -6618,7 +6618,7 @@
     "it": "Calf Press on Leg Press",
     "es": "Calf Press on Leg Press",
     "pt": "Calf Press on Leg Press",
-    "ja": "脚圧のカーフプレス",
+    "ja": "レッグプレス・カーフプレス",
     "ro": "Gambe la presă",
     "th": "เขย่งน่องบนเลกเพรส"
    },
@@ -6663,7 +6663,7 @@
     "it": "Machine Crunch",
     "es": "Machine Crunch",
     "pt": "Machine Crunch",
-    "ja": "マシン クランチ",
+    "ja": "マシンクランチ",
     "ro": "Abdomene la aparat",
     "th": "ครันช์หน้าท้องด้วยเครื่อง"
    },
@@ -6709,7 +6709,7 @@
     "it": "Cable Crunch",
     "es": "Cable Crunch",
     "pt": "Cable Crunch",
-    "ja": "ケーブル クランチ",
+    "ja": "ケーブルクランチ",
     "ro": "Abdomene la cablu",
     "th": "ครันช์หน้าท้องด้วยเคเบิล"
    },
@@ -6835,7 +6835,7 @@
     "it": "Landmine Row",
     "es": "Landmine Row",
     "pt": "Landmine Row",
-    "ja": "ランドミン・ロウ",
+    "ja": "ランドマインロウ",
     "ro": "Landmine Row",
     "th": "Landmine Row"
    },
@@ -6874,7 +6874,7 @@
     "it": "Landmine Squat",
     "es": "Landmine Squat",
     "pt": "Landmine Squat",
-    "ja": "ランドミンスクワット",
+    "ja": "ランドマインスクワット",
     "ro": "Landmine Squat",
     "th": "Landmine Squat"
    },
@@ -6912,7 +6912,7 @@
     "it": "The Hundred",
     "es": "The Hundred",
     "pt": "The Hundred",
-    "ja": "数百人",
+    "ja": "ハンドレッド",
     "ro": "The Hundred",
     "th": "The Hundred"
    },
@@ -7027,7 +7027,7 @@
     "it": "Single Leg Stretch",
     "es": "Single Leg Stretch",
     "pt": "Single Leg Stretch",
-    "ja": "単一の足の伸張",
+    "ja": "シングルレッグストレッチ",
     "ro": "Single Leg Stretch",
     "th": "Single Leg Stretch"
    },
@@ -7104,7 +7104,7 @@
     "it": "Pilates Scissors",
     "es": "Pilates Scissors",
     "pt": "Pilates Scissors",
-    "ja": "ピラティス",
+    "ja": "シザーズ（ピラティス）",
     "ro": "Pilates Scissors",
     "th": "Pilates Scissors"
    },
@@ -7220,7 +7220,7 @@
     "it": "Saw",
     "es": "Saw",
     "pt": "Saw",
-    "ja": "ツイート",
+    "ja": "ソウ",
     "ro": "Saw",
     "th": "Saw"
    },
@@ -7259,7 +7259,7 @@
     "it": "Spine Stretch Forward",
     "es": "Spine Stretch Forward",
     "pt": "Spine Stretch Forward",
-    "ja": "Spineストレッチフォワード",
+    "ja": "スパインストレッチ・フォワード",
     "ro": "Spine Stretch Forward",
     "th": "Spine Stretch Forward"
    },
@@ -7335,7 +7335,7 @@
     "it": "Clam",
     "es": "Clam",
     "pt": "Clam",
-    "ja": "クラム",
+    "ja": "クラムシェル",
     "ro": "Clam",
     "th": "Clam"
    },
@@ -7373,7 +7373,7 @@
     "it": "Pilates Swimming",
     "es": "Pilates Swimming",
     "pt": "Pilates Swimming",
-    "ja": "ピラティス水泳",
+    "ja": "スイミング（ピラティス）",
     "ro": "Pilates Swimming",
     "th": "Pilates Swimming"
    },
@@ -7413,7 +7413,7 @@
     "it": "Reformer Footwork",
     "es": "Reformer Footwork",
     "pt": "Reformer Footwork",
-    "ja": "Reformer フットワーク",
+    "ja": "リフォーマー・フットワーク",
     "ro": "Reformer Footwork",
     "th": "Reformer Footwork"
    },
@@ -7454,7 +7454,7 @@
     "it": "Reformer Long Stretch",
     "es": "Reformer Long Stretch",
     "pt": "Reformer Long Stretch",
-    "ja": "Reformerの長い伸張",
+    "ja": "リフォーマー・ロングストレッチ",
     "ro": "Reformer Long Stretch",
     "th": "Reformer Long Stretch"
    },
@@ -7496,7 +7496,7 @@
     "it": "Reformer Elephant",
     "es": "Reformer Elephant",
     "pt": "Reformer Elephant",
-    "ja": "レフォーマーエレファント",
+    "ja": "リフォーマー・エレファント",
     "ro": "Reformer Elephant",
     "th": "Reformer Elephant"
    },
@@ -7535,7 +7535,7 @@
     "it": "Reformer Knee Stretch",
     "es": "Reformer Knee Stretch",
     "pt": "Reformer Knee Stretch",
-    "ja": "Reformer Kneeストレッチ",
+    "ja": "リフォーマー・ニーストレッチ",
     "ro": "Reformer Knee Stretch",
     "th": "Reformer Knee Stretch"
    },
@@ -7575,7 +7575,7 @@
     "it": "Reformer Short Box",
     "es": "Reformer Short Box",
     "pt": "Reformer Short Box",
-    "ja": "レフォーマーショートボックス",
+    "ja": "リフォーマー・ショートボックス",
     "ro": "Reformer Short Box",
     "th": "Reformer Short Box"
    },
@@ -7615,7 +7615,7 @@
     "it": "Reformer Mermaid",
     "es": "Reformer Mermaid",
     "pt": "Reformer Mermaid",
-    "ja": "Reformer の人魚",
+    "ja": "リフォーマー・マーメイド",
     "ro": "Reformer Mermaid",
     "th": "Reformer Mermaid"
    },
@@ -7693,7 +7693,7 @@
     "it": "Tree Pose",
     "es": "Tree Pose",
     "pt": "Tree Pose",
-    "ja": "ツリーポーズ",
+    "ja": "木のポーズ",
     "ro": "Tree Pose",
     "th": "Tree Pose"
    },
@@ -7731,7 +7731,7 @@
     "it": "Warrior I",
     "es": "Warrior I",
     "pt": "Warrior I",
-    "ja": "戦士 I",
+    "ja": "戦士のポーズI",
     "ro": "Warrior I",
     "th": "Warrior I"
    },
@@ -7771,7 +7771,7 @@
     "it": "Warrior III",
     "es": "Warrior III",
     "pt": "Warrior III",
-    "ja": "戦士III",
+    "ja": "戦士のポーズIII",
     "ro": "Warrior III",
     "th": "Warrior III"
    },
@@ -7810,7 +7810,7 @@
     "it": "Half Moon",
     "es": "Half Moon",
     "pt": "Half Moon",
-    "ja": "ハーフムーン",
+    "ja": "半月のポーズ",
     "ro": "Half Moon",
     "th": "Half Moon"
    },
@@ -7849,7 +7849,7 @@
     "it": "Extended Side Angle",
     "es": "Extended Side Angle",
     "pt": "Extended Side Angle",
-    "ja": "延長側面の角度",
+    "ja": "体側を伸ばすポーズ",
     "ro": "Extended Side Angle",
     "th": "Extended Side Angle"
    },
@@ -7888,7 +7888,7 @@
     "it": "Revolved Triangle",
     "es": "Revolved Triangle",
     "pt": "Revolved Triangle",
-    "ja": "進化した三角形",
+    "ja": "ねじった三角のポーズ",
     "ro": "Revolved Triangle",
     "th": "Revolved Triangle"
    },
@@ -7929,7 +7929,7 @@
     "it": "Crow Pose",
     "es": "Crow Pose",
     "pt": "Crow Pose",
-    "ja": "スローポーズ",
+    "ja": "カラスのポーズ",
     "ro": "Crow Pose",
     "th": "Crow Pose"
    },
@@ -7967,7 +7967,7 @@
     "it": "Boat Pose",
     "es": "Boat Pose",
     "pt": "Boat Pose",
-    "ja": "ボートポーズ",
+    "ja": "舟のポーズ",
     "ro": "Boat Pose",
     "th": "Boat Pose"
    },
@@ -8006,7 +8006,7 @@
     "it": "Camel Pose",
     "es": "Camel Pose",
     "pt": "Camel Pose",
-    "ja": "キャメルポーズ",
+    "ja": "ラクダのポーズ",
     "ro": "Camel Pose",
     "th": "Camel Pose"
    },
@@ -8044,7 +8044,7 @@
     "it": "Bow Pose",
     "es": "Bow Pose",
     "pt": "Bow Pose",
-    "ja": "ボウポーズ",
+    "ja": "弓のポーズ",
     "ro": "Bow Pose",
     "th": "Bow Pose"
    },
@@ -8083,7 +8083,7 @@
     "it": "Locust Pose",
     "es": "Locust Pose",
     "pt": "Locust Pose",
-    "ja": "Locust ポーズ",
+    "ja": "バッタのポーズ",
     "ro": "Locust Pose",
     "th": "Locust Pose"
    },
@@ -8122,7 +8122,7 @@
     "it": "Seated Forward Fold",
     "es": "Seated Forward Fold",
     "pt": "Seated Forward Fold",
-    "ja": "シートフォワードフォールド",
+    "ja": "座位前屈",
     "ro": "Seated Forward Fold",
     "th": "Seated Forward Fold"
    },
@@ -8160,7 +8160,7 @@
     "it": "Butterfly",
     "es": "Butterfly",
     "pt": "Butterfly",
-    "ja": "バタフライ",
+    "ja": "バタフライストレッチ",
     "ro": "Butterfly",
     "th": "Butterfly"
    },
@@ -8198,7 +8198,7 @@
     "it": "Happy Baby",
     "es": "Happy Baby",
     "pt": "Happy Baby",
-    "ja": "ハッピーベイビー",
+    "ja": "ハッピーベイビーのポーズ",
     "ro": "Happy Baby",
     "th": "Happy Baby"
    },
@@ -8236,7 +8236,7 @@
     "it": "Supine Twist",
     "es": "Supine Twist",
     "pt": "Supine Twist",
-    "ja": "Supineのねじれ",
+    "ja": "仰向けのツイスト",
     "ro": "Supine Twist",
     "th": "Supine Twist"
    },
@@ -8274,7 +8274,7 @@
     "it": "Legs Up the Wall",
     "es": "Legs Up the Wall",
     "pt": "Legs Up the Wall",
-    "ja": "足 アップ 壁",
+    "ja": "壁に脚を上げるポーズ",
     "ro": "Legs Up the Wall",
     "th": "Legs Up the Wall"
    },
@@ -8315,7 +8315,7 @@
     "it": "Corpse Pose",
     "es": "Corpse Pose",
     "pt": "Corpse Pose",
-    "ja": "コー スポーズ",
+    "ja": "シャバーサナ",
     "ro": "Corpse Pose",
     "th": "Corpse Pose"
    },
@@ -8355,7 +8355,7 @@
     "it": "Chaturanga",
     "es": "Chaturanga",
     "pt": "Chaturanga",
-    "ja": "ログイン",
+    "ja": "チャトランガ",
     "ro": "Chaturanga",
     "th": "Chaturanga"
    },
@@ -8393,7 +8393,7 @@
     "it": "Upward-Facing Dog",
     "es": "Upward-Facing Dog",
     "pt": "Upward-Facing Dog",
-    "ja": "上向き犬",
+    "ja": "アップワードドッグ",
     "ro": "Upward-Facing Dog",
     "th": "Upward-Facing Dog"
    },
@@ -8431,7 +8431,7 @@
     "it": "Low Lunge",
     "es": "Low Lunge",
     "pt": "Low Lunge",
-    "ja": "低い肺",
+    "ja": "ローランジ",
     "ro": "Low Lunge",
     "th": "Low Lunge"
    },
@@ -8469,7 +8469,7 @@
     "it": "Lizard Pose",
     "es": "Lizard Pose",
     "pt": "Lizard Pose",
-    "ja": "リザードポーズ",
+    "ja": "トカゲのポーズ",
     "ro": "Lizard Pose",
     "th": "Lizard Pose"
    },
@@ -8508,7 +8508,7 @@
     "it": "Garland Pose",
     "es": "Garland Pose",
     "pt": "Garland Pose",
-    "ja": "ガーランドポーズ",
+    "ja": "花輪のポーズ",
     "ro": "Garland Pose",
     "th": "Garland Pose"
    },
@@ -8546,7 +8546,7 @@
     "it": "Eagle Pose",
     "es": "Eagle Pose",
     "pt": "Eagle Pose",
-    "ja": "イーグルポーズ",
+    "ja": "ワシのポーズ",
     "ro": "Eagle Pose",
     "th": "Eagle Pose"
    },
@@ -8584,7 +8584,7 @@
     "it": "Dancer Pose",
     "es": "Dancer Pose",
     "pt": "Dancer Pose",
-    "ja": "ダンサーポーズ",
+    "ja": "踊り子のポーズ",
     "ro": "Dancer Pose",
     "th": "Dancer Pose"
    },
@@ -8628,7 +8628,7 @@
     "it": "Sled Push",
     "es": "Sled Push",
     "pt": "Sled Push",
-    "ja": "Sledプッシュ",
+    "ja": "スレッドプッシュ",
     "ro": "Împins sania",
     "th": "ดันสเลด"
    },
@@ -8669,7 +8669,7 @@
     "it": "Sled Pull",
     "es": "Sled Pull",
     "pt": "Sled Pull",
-    "ja": "導かれた引き",
+    "ja": "スレッドプル",
     "ro": "Sled Pull",
     "th": "Sled Pull"
    },
@@ -8711,7 +8711,7 @@
     "it": "Burpee Broad Jump",
     "es": "Burpee Broad Jump",
     "pt": "Burpee Broad Jump",
-    "ja": "ブルペ・ブロードジャンプ",
+    "ja": "バーピーブロードジャンプ",
     "ro": "Burpee Broad Jump",
     "th": "Burpee Broad Jump"
    },
@@ -8755,7 +8755,7 @@
     "it": "Sandbag Lunge",
     "es": "Sandbag Lunge",
     "pt": "Sandbag Lunge",
-    "ja": "サンドバッグ ルンネ",
+    "ja": "サンドバッグランジ",
     "ro": "Sandbag Lunge",
     "th": "Sandbag Lunge"
    },
@@ -8974,7 +8974,7 @@
     "it": "Clean and Jerk",
     "es": "Clean and Jerk",
     "pt": "Clean and Jerk",
-    "ja": "清潔で済む",
+    "ja": "クリーン＆ジャーク",
     "ro": "Clean and Jerk",
     "th": "Clean and Jerk"
    },
@@ -9102,7 +9102,7 @@
     "it": "Front Rack Lunge",
     "es": "Front Rack Lunge",
     "pt": "Front Rack Lunge",
-    "ja": "フロントラックLunge",
+    "ja": "フロントラックランジ",
     "ro": "Front Rack Lunge",
     "th": "Front Rack Lunge"
    },
@@ -9181,7 +9181,7 @@
     "it": "Skipping",
     "es": "Skipping",
     "pt": "Skipping",
-    "ja": "スキャッピング",
+    "ja": "ロープスキッピング",
     "ro": "Sărit coarda",
     "th": "กระโดดเชือก"
    },
@@ -9222,7 +9222,7 @@
     "it": "Toes to Bar",
     "es": "Toes to Bar",
     "pt": "Toes to Bar",
-    "ja": "棒へのつま先",
+    "ja": "トゥズ・トゥ・バー",
     "ro": "Toes to Bar",
     "th": "Toes to Bar"
    },
@@ -9309,7 +9309,7 @@
     "it": "Turkish Get-Up",
     "es": "Turkish Get-Up",
     "pt": "Turkish Get-Up",
-    "ja": "トルコ語 Get-Up",
+    "ja": "ターキッシュゲットアップ",
     "ro": "Turkish Get-Up",
     "th": "Turkish Get-Up"
    },
@@ -9353,7 +9353,7 @@
     "it": "Devil's Press",
     "es": "Devil's Press",
     "pt": "Devil's Press",
-    "ja": "Devilのプレス",
+    "ja": "デビルズプレス",
     "ro": "Devil's Press",
     "th": "Devil's Press"
    },
@@ -9439,7 +9439,7 @@
     "it": "Sandbag Clean",
     "es": "Sandbag Clean",
     "pt": "Sandbag Clean",
-    "ja": "サンドバッグ クリーン",
+    "ja": "サンドバッグクリーン",
     "ro": "Sandbag Clean",
     "th": "Sandbag Clean"
    },
@@ -9561,7 +9561,7 @@
     "it": "Sled Drag",
     "es": "Sled Drag",
     "pt": "Sled Drag",
-    "ja": "スライディングドラッグ",
+    "ja": "スレッドドラッグ",
     "ro": "Sled Drag",
     "th": "Sled Drag"
    },
@@ -9687,7 +9687,7 @@
     "it": "Sandbag Carry",
     "es": "Sandbag Carry",
     "pt": "Sandbag Carry",
-    "ja": "サンドバッグ キャリー",
+    "ja": "サンドバッグキャリー",
     "ro": "Sandbag Carry",
     "th": "Sandbag Carry"
    },
@@ -9770,7 +9770,7 @@
     "it": "Zercher Carry",
     "es": "Zercher Carry",
     "pt": "Zercher Carry",
-    "ja": "Zercher キャリー",
+    "ja": "ゼルチャーキャリー",
     "ro": "Zercher Carry",
     "th": "Zercher Carry"
    },
@@ -9891,7 +9891,7 @@
     "it": "Mixed Carry",
     "es": "Mixed Carry",
     "pt": "Mixed Carry",
-    "ja": "混合キャリー",
+    "ja": "ミックスキャリー",
     "ro": "Mixed Carry",
     "th": "Mixed Carry"
    },
@@ -9931,7 +9931,7 @@
     "it": "Depth Jump",
     "es": "Depth Jump",
     "pt": "Depth Jump",
-    "ja": "深さのジャンプ",
+    "ja": "デプスジャンプ",
     "ro": "Depth Jump",
     "th": "Depth Jump"
    },
@@ -10011,7 +10011,7 @@
     "it": "Lateral Bound",
     "es": "Lateral Bound",
     "pt": "Lateral Bound",
-    "ja": "横のバウンド",
+    "ja": "ラテラルバウンド",
     "ro": "Lateral Bound",
     "th": "Lateral Bound"
    },
@@ -10050,7 +10050,7 @@
     "it": "Lateral Hop",
     "es": "Lateral Hop",
     "pt": "Lateral Hop",
-    "ja": "横のホップ",
+    "ja": "ラテラルホップ",
     "ro": "Lateral Hop",
     "th": "Lateral Hop"
    },
@@ -10206,7 +10206,7 @@
     "it": "Single-Leg Hop",
     "es": "Single-Leg Hop",
     "pt": "Single-Leg Hop",
-    "ja": "シングルラグホップ",
+    "ja": "シングルレッグホップ",
     "ro": "Single-Leg Hop",
     "th": "Single-Leg Hop"
    },
@@ -10245,7 +10245,7 @@
     "it": "Hurdle Hop",
     "es": "Hurdle Hop",
     "pt": "Hurdle Hop",
-    "ja": "ハルドルホップ",
+    "ja": "ハードルホップ",
     "ro": "Hurdle Hop",
     "th": "Hurdle Hop"
    },
@@ -10287,7 +10287,7 @@
     "it": "Medicine Ball Slam",
     "es": "Medicine Ball Slam",
     "pt": "Medicine Ball Slam",
-    "ja": "薬ボールスラム",
+    "ja": "メディシンボールスラム",
     "ro": "Medicine Ball Slam",
     "th": "Medicine Ball Slam"
    },
@@ -10329,7 +10329,7 @@
     "it": "Medicine Ball Chest Pass",
     "es": "Medicine Ball Chest Pass",
     "pt": "Medicine Ball Chest Pass",
-    "ja": "薬の球の箱のパス",
+    "ja": "メディシンボール・チェストパス",
     "ro": "Medicine Ball Chest Pass",
     "th": "Medicine Ball Chest Pass"
    },
@@ -10370,7 +10370,7 @@
     "it": "Rotational Throw",
     "es": "Rotational Throw",
     "pt": "Rotational Throw",
-    "ja": "回転スロー",
+    "ja": "ローテーショナルスロー",
     "ro": "Rotational Throw",
     "th": "Rotational Throw"
    },
@@ -10410,7 +10410,7 @@
     "it": "Repeat Broad Jump",
     "es": "Repeat Broad Jump",
     "pt": "Repeat Broad Jump",
-    "ja": "繰り返しの広いジャンプ",
+    "ja": "連続ブロードジャンプ",
     "ro": "Repeat Broad Jump",
     "th": "Repeat Broad Jump"
    },
@@ -10450,7 +10450,7 @@
     "it": "Landmine Rotation",
     "es": "Landmine Rotation",
     "pt": "Landmine Rotation",
-    "ja": "地雷回転",
+    "ja": "ランドマインローテーション",
     "ro": "Landmine Rotation",
     "th": "Landmine Rotation"
    },
@@ -10571,7 +10571,7 @@
     "it": "Renegade Row",
     "es": "Renegade Row",
     "pt": "Renegade Row",
-    "ja": "Renegade 行",
+    "ja": "レネゲードロウ",
     "ro": "Renegade Row",
     "th": "Renegade Row"
    },
@@ -10652,7 +10652,7 @@
     "it": "Half-Kneeling Press",
     "es": "Half-Kneeling Press",
     "pt": "Half-Kneeling Press",
-    "ja": "ハーフキーリングプレス",
+    "ja": "ハーフニーリングプレス",
     "ro": "Half-Kneeling Press",
     "th": "Half-Kneeling Press"
    },
@@ -10732,7 +10732,7 @@
     "it": "Bird-Dog Row",
     "es": "Bird-Dog Row",
     "pt": "Bird-Dog Row",
-    "ja": "バードドッグ・ロウ",
+    "ja": "バードドッグロウ",
     "ro": "Bird-Dog Row",
     "th": "Bird-Dog Row"
    },
@@ -10773,7 +10773,7 @@
     "it": "Single-Arm Dumbbell Press",
     "es": "Single-Arm Dumbbell Press",
     "pt": "Single-Arm Dumbbell Press",
-    "ja": "シングルアームダンベルプレス",
+    "ja": "ワンハンド・ダンベルプレス",
     "ro": "Împins deasupra capului cu o ganteră",
     "th": "ดัมเบลเพรสแขนเดียว"
    },
@@ -10896,7 +10896,7 @@
     "it": "Single-Arm Landmine Press",
     "es": "Single-Arm Landmine Press",
     "pt": "Single-Arm Landmine Press",
-    "ja": "シングルアームランドミンプレス",
+    "ja": "シングルアーム・ランドマインプレス",
     "ro": "Single-Arm Landmine Press",
     "th": "Single-Arm Landmine Press"
    },
@@ -11090,7 +11090,7 @@
     "it": "Decline Press",
     "es": "Decline Press",
     "pt": "Decline Press",
-    "ja": "Declineプレス",
+    "ja": "デクラインプレス",
     "ro": "Decline Press",
     "th": "Decline Press"
    },
@@ -11131,7 +11131,7 @@
     "it": "Ab-Wheel Rollout",
     "es": "Ab-Wheel Rollout",
     "pt": "Ab-Wheel Rollout",
-    "ja": "Ab-Wheelロールアウト",
+    "ja": "アブホイール・ロールアウト",
     "ro": "Abdomene cu roata abdominală",
     "th": "ลูกกลิ้งหน้าท้อง"
    },
@@ -11176,7 +11176,7 @@
     "it": "Reverse Crunch",
     "es": "Reverse Crunch",
     "pt": "Reverse Crunch",
-    "ja": "リバース・クランチ",
+    "ja": "リバースクランチ",
     "ro": "Abdomene inverse",
     "th": "รีเวิร์สครันช์"
    },
@@ -11220,7 +11220,7 @@
     "it": "Decline Sit-Up",
     "es": "Decline Sit-Up",
     "pt": "Decline Sit-Up",
-    "ja": "シフトアップ",
+    "ja": "デクラインシットアップ",
     "ro": "Abdomene pe bancă declinată",
     "th": "ซิตอัพบนม้านั่งลาด"
    },
@@ -11270,7 +11270,7 @@
     "it": "Front Lever Row",
     "es": "Front Lever Row",
     "pt": "Front Lever Row",
-    "ja": "フロントレバー列",
+    "ja": "フロントレバーロウ",
     "ro": "Ramat în front lever",
     "th": "ฟรอนต์ลีเวอร์โรว์"
    },
@@ -11315,7 +11315,7 @@
     "it": "Human Flag Progression",
     "es": "Human Flag Progression",
     "pt": "Human Flag Progression",
-    "ja": "人間の旗の進歩",
+    "ja": "ヒューマンフラッグの段階練習",
     "ro": "Progresie steagul uman",
     "th": "ฝึกฮิวแมนแฟลก"
    },
@@ -11356,7 +11356,7 @@
     "it": "World's Greatest Stretch",
     "es": "World's Greatest Stretch",
     "pt": "World's Greatest Stretch",
-    "ja": "世界最大級のストレッチ",
+    "ja": "ワールドグレイテストストレッチ",
     "ro": "Întinderea completă a corpului",
     "th": "เวิลด์เกรเทสต์สเตรตช์"
    },
@@ -11395,7 +11395,7 @@
     "it": "Band Shoulder Dislocate",
     "es": "Band Shoulder Dislocate",
     "pt": "Band Shoulder Dislocate",
-    "ja": "バンド肩の転置",
+    "ja": "バンド・ショルダーディスロケーション",
     "ro": "Mobilizare umeri cu banda",
     "th": "หมุนไหล่ด้วยยางยืด"
    },
@@ -11435,7 +11435,7 @@
     "it": "Lower-Body Foam Roll",
     "es": "Lower-Body Foam Roll",
     "pt": "Lower-Body Foam Roll",
-    "ja": "低ボディ フォーム ロール",
+    "ja": "下半身フォームローラー",
     "ro": "Foam rolling pentru partea inferioară",
     "th": "โฟมโรลช่วงล่าง"
    },
@@ -11475,7 +11475,7 @@
     "it": "Single-Leg Stand",
     "es": "Single-Leg Stand",
     "pt": "Single-Leg Stand",
-    "ja": "シングルラグスタンド",
+    "ja": "片脚立ち",
     "ro": "Single-Leg Stand",
     "th": "Single-Leg Stand"
    },
@@ -11513,7 +11513,7 @@
     "it": "Tandem Stance",
     "es": "Tandem Stance",
     "pt": "Tandem Stance",
-    "ja": "タンデム・スタンス",
+    "ja": "タンデムスタンス",
     "ro": "Tandem Stance",
     "th": "Tandem Stance"
    },
@@ -11552,7 +11552,7 @@
     "it": "Heel-to-Toe Walk",
     "es": "Heel-to-Toe Walk",
     "pt": "Heel-to-Toe Walk",
-    "ja": "ヒール・ツー・トゥ・ウォーク",
+    "ja": "継ぎ足歩行",
     "ro": "Heel-to-Toe Walk",
     "th": "Heel-to-Toe Walk"
    },
@@ -11590,7 +11590,7 @@
     "it": "Single-Leg Reach",
     "es": "Single-Leg Reach",
     "pt": "Single-Leg Reach",
-    "ja": "シングルラグリーチ",
+    "ja": "シングルレッグリーチ",
     "ro": "Single-Leg Reach",
     "th": "Single-Leg Reach"
    },
@@ -11629,7 +11629,7 @@
     "it": "Airplane Balance",
     "es": "Airplane Balance",
     "pt": "Airplane Balance",
-    "ja": "飛行機のバランス",
+    "ja": "エアプレーンバランス",
     "ro": "Airplane Balance",
     "th": "Airplane Balance"
    },
@@ -11667,7 +11667,7 @@
     "it": "Single-Leg Stand, Eyes Closed",
     "es": "Single-Leg Stand, Eyes Closed",
     "pt": "Single-Leg Stand, Eyes Closed",
-    "ja": "シングルラグスタンド、目が閉じる",
+    "ja": "片脚立ち（閉眼）",
     "ro": "Single-Leg Stand, Eyes Closed",
     "th": "Single-Leg Stand, Eyes Closed"
    },
@@ -11706,7 +11706,7 @@
     "it": "Controlled Step-Down",
     "es": "Controlled Step-Down",
     "pt": "Controlled Step-Down",
-    "ja": "制御ステップダウン",
+    "ja": "コントロールステップダウン",
     "ro": "Controlled Step-Down",
     "th": "Controlled Step-Down"
    },
@@ -11746,7 +11746,7 @@
     "it": "Bent-Over Dumbbell Row",
     "es": "Bent-Over Dumbbell Row",
     "pt": "Bent-Over Dumbbell Row",
-    "ja": "ベントオーバーダンベル列",
+    "ja": "ベントオーバー・ダンベルロウ",
     "ro": "Ramat aplecat cu gantere",
     "th": "ดัมเบลโรว์แบบก้มตัว"
    },
@@ -11786,7 +11786,7 @@
     "it": "Bent-Over Kettlebell Row",
     "es": "Bent-Over Kettlebell Row",
     "pt": "Bent-Over Kettlebell Row",
-    "ja": "ベントオーバー・ケトルベル・ロウ",
+    "ja": "ベントオーバー・ケトルベルロウ",
     "ro": "Bent-Over Kettlebell Row",
     "th": "Bent-Over Kettlebell Row"
    },
@@ -11825,7 +11825,7 @@
     "it": "Bent-Over Band Row",
     "es": "Bent-Over Band Row",
     "pt": "Bent-Over Band Row",
-    "ja": "ベントオーバーバンド列",
+    "ja": "ベントオーバー・バンドロウ",
     "ro": "Bent-Over Band Row",
     "th": "Bent-Over Band Row"
    },
@@ -11863,7 +11863,7 @@
     "it": "Prone Floor Row",
     "es": "Prone Floor Row",
     "pt": "Prone Floor Row",
-    "ja": "傾向がある床の列",
+    "ja": "うつ伏せロウ",
     "ro": "Ramat din culcat pe burtă",
     "th": "โรว์ในท่านอนคว่ำ"
    },
@@ -11903,7 +11903,7 @@
     "it": "Table Row",
     "es": "Table Row",
     "pt": "Table Row",
-    "ja": "テーブルの列",
+    "ja": "テーブルロウ",
     "ro": "Table Row",
     "th": "Table Row"
    },
@@ -11942,7 +11942,7 @@
     "it": "Towel Door Row",
     "es": "Towel Door Row",
     "pt": "Towel Door Row",
-    "ja": "タオルのドアの列",
+    "ja": "タオルドアロウ",
     "ro": "Towel Door Row",
     "th": "Towel Door Row"
    },
@@ -11984,7 +11984,7 @@
     "it": "Band Lat Pullover",
     "es": "Band Lat Pullover",
     "pt": "Band Lat Pullover",
-    "ja": "バンド ラットのプルオーバー",
+    "ja": "バンド・ラットプルオーバー",
     "ro": "Band Lat Pullover",
     "th": "Band Lat Pullover"
    },
@@ -12103,7 +12103,7 @@
     "it": "Towel Door Pulldown",
     "es": "Towel Door Pulldown",
     "pt": "Towel Door Pulldown",
-    "ja": "タオルのドアのプルダウン",
+    "ja": "タオルドアプルダウン",
     "ro": "Towel Door Pulldown",
     "th": "Towel Door Pulldown"
    },
@@ -12143,7 +12143,7 @@
     "it": "Band Straight-Arm Pulldown",
     "es": "Band Straight-Arm Pulldown",
     "pt": "Band Straight-Arm Pulldown",
-    "ja": "バンドストレートアームプルダウン",
+    "ja": "バンド・ストレートアームプルダウン",
     "ro": "Band Straight-Arm Pulldown",
     "th": "Band Straight-Arm Pulldown"
    },
@@ -12181,7 +12181,7 @@
     "it": "Wall Sit",
     "es": "Wall Sit",
     "pt": "Wall Sit",
-    "ja": "壁シット",
+    "ja": "ウォールシット",
     "ro": "Wall Sit",
     "th": "Wall Sit"
    },
@@ -12221,7 +12221,7 @@
     "it": "Cossack Squat",
     "es": "Cossack Squat",
     "pt": "Cossack Squat",
-    "ja": "コザックスクエア",
+    "ja": "コサックスクワット",
     "ro": "Cossack Squat",
     "th": "Cossack Squat"
    },
@@ -12260,7 +12260,7 @@
     "it": "Lateral Lunge",
     "es": "Lateral Lunge",
     "pt": "Lateral Lunge",
-    "ja": "リアラル・ルンネ",
+    "ja": "サイドランジ",
     "ro": "Lateral Lunge",
     "th": "Lateral Lunge"
    },
@@ -12301,7 +12301,7 @@
     "it": "Shrimp Squat",
     "es": "Shrimp Squat",
     "pt": "Shrimp Squat",
-    "ja": "エビスクワット",
+    "ja": "シュリンプスクワット",
     "ro": "Shrimp Squat",
     "th": "Shrimp Squat"
    },
@@ -12340,7 +12340,7 @@
     "it": "Chair Step-Up",
     "es": "Chair Step-Up",
     "pt": "Chair Step-Up",
-    "ja": "椅子のステップアップ",
+    "ja": "椅子ステップアップ",
     "ro": "Urcare pe scaun",
     "th": "ก้าวขึ้นเก้าอี้"
    },
@@ -12380,7 +12380,7 @@
     "it": "Single-Leg Glute Bridge",
     "es": "Single-Leg Glute Bridge",
     "pt": "Single-Leg Glute Bridge",
-    "ja": "シングルラグナットブリッジ",
+    "ja": "シングルレッグ・グルートブリッジ",
     "ro": "Podul fesier pe un picior",
     "th": "สะพานก้นขาเดียว"
    },
@@ -12419,7 +12419,7 @@
     "it": "Nordic Curl, Eccentric",
     "es": "Nordic Curl, Eccentric",
     "pt": "Nordic Curl, Eccentric",
-    "ja": "ノルディックカール、エクセントリック",
+    "ja": "ノルディックカール（エキセントリック）",
     "ro": "Nordic Curl, Eccentric",
     "th": "Nordic Curl, Eccentric"
    },
@@ -12459,7 +12459,7 @@
     "it": "Hamstring Walkout",
     "es": "Hamstring Walkout",
     "pt": "Hamstring Walkout",
-    "ja": "ハムストリング ウォークアウト",
+    "ja": "ハムストリングウォークアウト",
     "ro": "Hamstring Walkout",
     "th": "Hamstring Walkout"
    },
@@ -12539,7 +12539,7 @@
     "it": "Band Overhead Press",
     "es": "Band Overhead Press",
     "pt": "Band Overhead Press",
-    "ja": "バンドオーバーヘッドプレス",
+    "ja": "バンド・オーバーヘッドプレス",
     "ro": "Împins deasupra capului cu bandă",
     "th": "โอเวอร์เฮดเพรสด้วยยางยืด"
    },
@@ -12622,7 +12622,7 @@
     "it": "Loaded Backpack Carry",
     "es": "Loaded Backpack Carry",
     "pt": "Loaded Backpack Carry",
-    "ja": "ロードされたバックパックの運送",
+    "ja": "バックパック・キャリー（荷重あり）",
     "ro": "Mers cu rucsac îngreunat",
     "th": "เดินแบกเป้ถ่วงน้ำหนัก"
    },
@@ -12662,7 +12662,7 @@
     "it": "Suitcase Hold",
     "es": "Suitcase Hold",
     "pt": "Suitcase Hold",
-    "ja": "スーツケースのホールド",
+    "ja": "スーツケースホールド",
     "ro": "Menținere cu greutate într-o mână",
     "th": "ยืนถือน้ำหนักข้างเดียว"
    },
@@ -12697,7 +12697,7 @@
     "it": "Tibialis Raise",
     "es": "Tibialis Raise",
     "pt": "Tibialis Raise",
-    "ja": "ティビアリス・レイズ",
+    "ja": "ティビアリスレイズ",
     "ro": "Tibialis Raise",
     "th": "Tibialis Raise"
    },
@@ -12844,7 +12844,7 @@
     "it": "Towel Hang",
     "es": "Towel Hang",
     "pt": "Towel Hang",
-    "ja": "タオル掛け",
+    "ja": "タオルハング",
     "ro": "Towel Hang",
     "th": "Towel Hang"
    },
@@ -12882,7 +12882,7 @@
     "it": "Wrist Roller",
     "es": "Wrist Roller",
     "pt": "Wrist Roller",
-    "ja": "腕時計のローラー",
+    "ja": "リストローラー",
     "ro": "Wrist Roller",
     "th": "Wrist Roller"
    },
@@ -12917,7 +12917,7 @@
     "it": "Neck Isometric",
     "es": "Neck Isometric",
     "pt": "Neck Isometric",
-    "ja": "ネックイソメトリック",
+    "ja": "ネック・アイソメトリック",
     "ro": "Neck Isometric",
     "th": "Neck Isometric"
    },
@@ -12990,7 +12990,7 @@
     "it": "Side Plank from Knees",
     "es": "Side Plank from Knees",
     "pt": "Side Plank from Knees",
-    "ja": "Kneesのサイドプランク",
+    "ja": "膝つきサイドプランク",
     "ro": "Planșă laterală de pe genunchi",
     "th": "แพลงก์ข้างแบบวางเข่า"
    },
@@ -13028,7 +13028,7 @@
     "it": "Dumbbell Side Bend",
     "es": "Dumbbell Side Bend",
     "pt": "Dumbbell Side Bend",
-    "ja": "Dumbbell サイド ベンド",
+    "ja": "ダンベルサイドベンド",
     "ro": "Dumbbell Side Bend",
     "th": "Dumbbell Side Bend"
    },
@@ -13073,7 +13073,7 @@
     "it": "Kettlebell Turkish Get-Up",
     "es": "Kettlebell Turkish Get-Up",
     "pt": "Kettlebell Turkish Get-Up",
-    "ja": "Kettlebell トルコ語 Get-Up",
+    "ja": "ケトルベル・ターキッシュゲットアップ",
     "ro": "Kettlebell Turkish Get-Up",
     "th": "Kettlebell Turkish Get-Up"
    },
@@ -13117,7 +13117,7 @@
     "it": "Half Turkish Get-Up",
     "es": "Half Turkish Get-Up",
     "pt": "Half Turkish Get-Up",
-    "ja": "ハーフトルコ Get-Up",
+    "ja": "ハーフターキッシュゲットアップ",
     "ro": "Half Turkish Get-Up",
     "th": "Half Turkish Get-Up"
    },
@@ -13158,7 +13158,7 @@
     "it": "Kettlebell Windmill",
     "es": "Kettlebell Windmill",
     "pt": "Kettlebell Windmill",
-    "ja": "ケトルベル風車",
+    "ja": "ケトルベルウィンドミル",
     "ro": "Kettlebell Windmill",
     "th": "Kettlebell Windmill"
    },
@@ -13197,7 +13197,7 @@
     "it": "Kettlebell Around-the-World",
     "es": "Kettlebell Around-the-World",
     "pt": "Kettlebell Around-the-World",
-    "ja": "Kettlebell 世界中で",
+    "ja": "ケトルベル・アラウンドザワールド",
     "ro": "Kettlebell Around-the-World",
     "th": "Kettlebell Around-the-World"
    },
@@ -13235,7 +13235,7 @@
     "it": "Kettlebell Halo",
     "es": "Kettlebell Halo",
     "pt": "Kettlebell Halo",
-    "ja": "ケトルベル・ハロー",
+    "ja": "ケトルベルヘイロー",
     "ro": "Kettlebell Halo",
     "th": "Kettlebell Halo"
    },
@@ -13277,7 +13277,7 @@
     "it": "Kettlebell Figure-8",
     "es": "Kettlebell Figure-8",
     "pt": "Kettlebell Figure-8",
-    "ja": "ケトルベル図8",
+    "ja": "ケトルベル・フィギュアエイト",
     "ro": "Kettlebell Figure-8",
     "th": "Kettlebell Figure-8"
    },
@@ -13319,7 +13319,7 @@
     "it": "Kettlebell Figure-8 to Hold",
     "es": "Kettlebell Figure-8 to Hold",
     "pt": "Kettlebell Figure-8 to Hold",
-    "ja": "ケトルベル図8を握る",
+    "ja": "ケトルベル・フィギュアエイト＋ホールド",
     "ro": "Kettlebell Figure-8 to Hold",
     "th": "Kettlebell Figure-8 to Hold"
    },
@@ -13364,7 +13364,7 @@
     "it": "Dual-Kettlebell Clean",
     "es": "Dual-Kettlebell Clean",
     "pt": "Dual-Kettlebell Clean",
-    "ja": "デュアルケトルベルクリーン",
+    "ja": "ダブルケトルベルクリーン",
     "ro": "Dual-Kettlebell Clean",
     "th": "Dual-Kettlebell Clean"
    },
@@ -13409,7 +13409,7 @@
     "it": "Kettlebell Clean and Jerk",
     "es": "Kettlebell Clean and Jerk",
     "pt": "Kettlebell Clean and Jerk",
-    "ja": "ケトルベル クリーン と Jerk",
+    "ja": "ケトルベル・クリーン＆ジャーク",
     "ro": "Kettlebell Clean and Jerk",
     "th": "Kettlebell Clean and Jerk"
    },
@@ -13453,7 +13453,7 @@
     "it": "Kettlebell Clean and Push Press",
     "es": "Kettlebell Clean and Push Press",
     "pt": "Kettlebell Clean and Push Press",
-    "ja": "ケトルベルクリーンプレス",
+    "ja": "ケトルベル・クリーン＆プッシュプレス",
     "ro": "Kettlebell Clean and Push Press",
     "th": "Kettlebell Clean and Push Press"
    },
@@ -13498,7 +13498,7 @@
     "it": "Kettlebell Snatch",
     "es": "Kettlebell Snatch",
     "pt": "Kettlebell Snatch",
-    "ja": "ケトルベル スナッチ",
+    "ja": "ケトルベルスナッチ",
     "ro": "Kettlebell Snatch",
     "th": "Kettlebell Snatch"
    },
@@ -13542,7 +13542,7 @@
     "it": "Kettlebell Snatch to Overhead Carry",
     "es": "Kettlebell Snatch to Overhead Carry",
     "pt": "Kettlebell Snatch to Overhead Carry",
-    "ja": "Kettlebell スナッチ へ 頭上 運送",
+    "ja": "ケトルベル・スナッチ＋オーバーヘッドキャリー",
     "ro": "Kettlebell Snatch to Overhead Carry",
     "th": "Kettlebell Snatch to Overhead Carry"
    },
@@ -13585,7 +13585,7 @@
     "it": "Kettlebell Swing to Squat",
     "es": "Kettlebell Swing to Squat",
     "pt": "Kettlebell Swing to Squat",
-    "ja": "Kettlebell スイング へ Squat",
+    "ja": "ケトルベル・スイング＋スクワット",
     "ro": "Kettlebell Swing to Squat",
     "th": "Kettlebell Swing to Squat"
    },
@@ -13628,7 +13628,7 @@
     "it": "Kettlebell Squat to Press",
     "es": "Kettlebell Squat to Press",
     "pt": "Kettlebell Squat to Press",
-    "ja": "Kettlebell Squat へ プレス",
+    "ja": "ケトルベル・スクワット＋プレス",
     "ro": "Kettlebell Squat to Press",
     "th": "Kettlebell Squat to Press"
    },
@@ -13671,7 +13671,7 @@
     "it": "Kettlebell Front Rack Squat",
     "es": "Kettlebell Front Rack Squat",
     "pt": "Kettlebell Front Rack Squat",
-    "ja": "ケトルベルフロントラックスクワット",
+    "ja": "ケトルベル・フロントラックスクワット",
     "ro": "Kettlebell Front Rack Squat",
     "th": "Kettlebell Front Rack Squat"
    },
@@ -13712,7 +13712,7 @@
     "it": "Kettlebell Lateral Squat",
     "es": "Kettlebell Lateral Squat",
     "pt": "Kettlebell Lateral Squat",
-    "ja": "ケトルベル横のスクワット",
+    "ja": "ケトルベル・サイドスクワット",
     "ro": "Kettlebell Lateral Squat",
     "th": "Kettlebell Lateral Squat"
    },
@@ -13752,7 +13752,7 @@
     "it": "Kettlebell Curtsy Lunge",
     "es": "Kettlebell Curtsy Lunge",
     "pt": "Kettlebell Curtsy Lunge",
-    "ja": "ケトルベル・カーシー・ルンネ",
+    "ja": "ケトルベル・カーテシーランジ",
     "ro": "Kettlebell Curtsy Lunge",
     "th": "Kettlebell Curtsy Lunge"
    },
@@ -13792,7 +13792,7 @@
     "it": "Kettlebell Lunge with Rotation",
     "es": "Kettlebell Lunge with Rotation",
     "pt": "Kettlebell Lunge with Rotation",
-    "ja": "Kettlebell Lunge with 回転",
+    "ja": "ケトルベル・ランジ＋ローテーション",
     "ro": "Kettlebell Lunge with Rotation",
     "th": "Kettlebell Lunge with Rotation"
    },
@@ -13834,7 +13834,7 @@
     "it": "Kettlebell Reverse Lunge to Press",
     "es": "Kettlebell Reverse Lunge to Press",
     "pt": "Kettlebell Reverse Lunge to Press",
-    "ja": "Kettlebell 逆 Lunge へ プレス",
+    "ja": "ケトルベル・リバースランジ＋プレス",
     "ro": "Kettlebell Reverse Lunge to Press",
     "th": "Kettlebell Reverse Lunge to Press"
    },
@@ -13916,7 +13916,7 @@
     "it": "Kettlebell Walking Lunge",
     "es": "Kettlebell Walking Lunge",
     "pt": "Kettlebell Walking Lunge",
-    "ja": "ケトルベルウォーキングルンゲ",
+    "ja": "ケトルベル・ウォーキングランジ",
     "ro": "Kettlebell Walking Lunge",
     "th": "Kettlebell Walking Lunge"
    },
@@ -13958,7 +13958,7 @@
     "it": "Kettlebell Suitcase Deadlift",
     "es": "Kettlebell Suitcase Deadlift",
     "pt": "Kettlebell Suitcase Deadlift",
-    "ja": "Kettlebellのスーツケースのデッドリフト",
+    "ja": "ケトルベル・スーツケースデッドリフト",
     "ro": "Kettlebell Suitcase Deadlift",
     "th": "Kettlebell Suitcase Deadlift"
    },
@@ -14000,7 +14000,7 @@
     "it": "Kettlebell Romanian Deadlift",
     "es": "Kettlebell Romanian Deadlift",
     "pt": "Kettlebell Romanian Deadlift",
-    "ja": "Kettlebell ルーマニア語デッドリフト",
+    "ja": "ケトルベル・ルーマニアンデッドリフト",
     "ro": "Îndreptări românești cu kettlebell",
     "th": "โรมาเนียนเดดลิฟต์เคตเทิลเบล"
    },
@@ -14042,7 +14042,7 @@
     "it": "Single-leg Kettlebell Deadlift",
     "es": "Single-leg Kettlebell Deadlift",
     "pt": "Single-leg Kettlebell Deadlift",
-    "ja": "シングルラグケトルベルデッドリフト",
+    "ja": "シングルレッグ・ケトルベルデッドリフト",
     "ro": "Single-leg Kettlebell Deadlift",
     "th": "Single-leg Kettlebell Deadlift"
    },
@@ -14084,7 +14084,7 @@
     "it": "Kettlebell Sumo Deadlift",
     "es": "Kettlebell Sumo Deadlift",
     "pt": "Kettlebell Sumo Deadlift",
-    "ja": "Kettlebell Sumoデッドリフト",
+    "ja": "ケトルベル・スモウデッドリフト",
     "ro": "Kettlebell Sumo Deadlift",
     "th": "Kettlebell Sumo Deadlift"
    },
@@ -14126,7 +14126,7 @@
     "it": "Kettlebell Good Morning",
     "es": "Kettlebell Good Morning",
     "pt": "Kettlebell Good Morning",
-    "ja": "Kettlebell 良い朝",
+    "ja": "ケトルベル・グッドモーニング",
     "ro": "Aplecări „bună dimineața” cu kettlebell",
     "th": "กู๊ดมอร์นิงด้วยเคตเทิลเบล"
    },
@@ -14167,7 +14167,7 @@
     "it": "Kettlebell Row",
     "es": "Kettlebell Row",
     "pt": "Kettlebell Row",
-    "ja": "ケトルベル・ロウ",
+    "ja": "ケトルベルロウ",
     "ro": "Ramat cu kettlebell",
     "th": "โรว์ด้วยเคตเทิลเบล"
    },
@@ -14210,7 +14210,7 @@
     "it": "Kettlebell Renegade Row",
     "es": "Kettlebell Renegade Row",
     "pt": "Kettlebell Renegade Row",
-    "ja": "ケトルベル・ルネガデ・ロウ",
+    "ja": "ケトルベル・レネゲードロウ",
     "ro": "Kettlebell Renegade Row",
     "th": "Kettlebell Renegade Row"
    },
@@ -14251,7 +14251,7 @@
     "it": "Kettlebell Gorilla Row",
     "es": "Kettlebell Gorilla Row",
     "pt": "Kettlebell Gorilla Row",
-    "ja": "ケトルベル・ゴリラ・ロウ",
+    "ja": "ケトルベル・ゴリラロウ",
     "ro": "Kettlebell Gorilla Row",
     "th": "Kettlebell Gorilla Row"
    },
@@ -14292,7 +14292,7 @@
     "it": "Kettlebell Suitcase Row",
     "es": "Kettlebell Suitcase Row",
     "pt": "Kettlebell Suitcase Row",
-    "ja": "Kettlebellのスーツケースの列",
+    "ja": "ケトルベル・スーツケースロウ",
     "ro": "Kettlebell Suitcase Row",
     "th": "Kettlebell Suitcase Row"
    },
@@ -14333,7 +14333,7 @@
     "it": "Kettlebell Chest-Supported Row",
     "es": "Kettlebell Chest-Supported Row",
     "pt": "Kettlebell Chest-Supported Row",
-    "ja": "ケトルベルチェストサポート列",
+    "ja": "ケトルベル・チェストサポートロウ",
     "ro": "Kettlebell Chest-Supported Row",
     "th": "Kettlebell Chest-Supported Row"
    },
@@ -14413,7 +14413,7 @@
     "it": "Kettlebell Alternating Floor Press",
     "es": "Kettlebell Alternating Floor Press",
     "pt": "Kettlebell Alternating Floor Press",
-    "ja": "Kettlebellの交流フロアプレス",
+    "ja": "ケトルベル・オルタネイトフロアプレス",
     "ro": "Kettlebell Alternating Floor Press",
     "th": "Kettlebell Alternating Floor Press"
    },
@@ -14493,7 +14493,7 @@
     "it": "Kettlebell Incline Bench Press",
     "es": "Kettlebell Incline Bench Press",
     "pt": "Kettlebell Incline Bench Press",
-    "ja": "Kettlebell Incline ベンチプレス",
+    "ja": "ケトルベル・インクラインベンチプレス",
     "ro": "Kettlebell Incline Bench Press",
     "th": "Kettlebell Incline Bench Press"
    },
@@ -14536,7 +14536,7 @@
     "it": "Kettlebell See-Saw Press",
     "es": "Kettlebell See-Saw Press",
     "pt": "Kettlebell See-Saw Press",
-    "ja": "Kettlebell See-Saw Press(ケトルベル)",
+    "ja": "ケトルベル・シーソープレス",
     "ro": "Kettlebell See-Saw Press",
     "th": "Kettlebell See-Saw Press"
    },
@@ -14577,7 +14577,7 @@
     "it": "Kettlebell Bottoms-Up Press",
     "es": "Kettlebell Bottoms-Up Press",
     "pt": "Kettlebell Bottoms-Up Press",
-    "ja": "ケトルベルボトムアッププレス",
+    "ja": "ケトルベル・ボトムアッププレス",
     "ro": "Kettlebell Bottoms-Up Press",
     "th": "Kettlebell Bottoms-Up Press"
    },
@@ -14619,7 +14619,7 @@
     "it": "Kettlebell Bottoms-Up Clean",
     "es": "Kettlebell Bottoms-Up Clean",
     "pt": "Kettlebell Bottoms-Up Clean",
-    "ja": "ケトルベルボトムアップクリーン",
+    "ja": "ケトルベル・ボトムアップクリーン",
     "ro": "Kettlebell Bottoms-Up Clean",
     "th": "Kettlebell Bottoms-Up Clean"
    },
@@ -14661,7 +14661,7 @@
     "it": "Kettlebell Bottoms-Up Carry",
     "es": "Kettlebell Bottoms-Up Carry",
     "pt": "Kettlebell Bottoms-Up Carry",
-    "ja": "ケトルベルボトムスアップキャリー",
+    "ja": "ケトルベル・ボトムアップキャリー",
     "ro": "Kettlebell Bottoms-Up Carry",
     "th": "Kettlebell Bottoms-Up Carry"
    },
@@ -14703,7 +14703,7 @@
     "it": "Kettlebell Overhead Carry",
     "es": "Kettlebell Overhead Carry",
     "pt": "Kettlebell Overhead Carry",
-    "ja": "ケトルベルオーバーヘッドキャリー",
+    "ja": "ケトルベル・オーバーヘッドキャリー",
     "ro": "Kettlebell Overhead Carry",
     "th": "Kettlebell Overhead Carry"
    },
@@ -14745,7 +14745,7 @@
     "it": "Double Overhead Kettlebell Carry",
     "es": "Double Overhead Kettlebell Carry",
     "pt": "Double Overhead Kettlebell Carry",
-    "ja": "ダブルオーバーヘッドケトルベルキャリー",
+    "ja": "ダブルケトルベル・オーバーヘッドキャリー",
     "ro": "Double Overhead Kettlebell Carry",
     "th": "Double Overhead Kettlebell Carry"
    },
@@ -14787,7 +14787,7 @@
     "it": "Kettlebell Rack Carry",
     "es": "Kettlebell Rack Carry",
     "pt": "Kettlebell Rack Carry",
-    "ja": "ケトルベルラックキャリー",
+    "ja": "ケトルベル・ラックキャリー",
     "ro": "Kettlebell Rack Carry",
     "th": "Kettlebell Rack Carry"
    },
@@ -14831,7 +14831,7 @@
     "it": "Kettlebell Farmer's Walk",
     "es": "Kettlebell Farmer's Walk",
     "pt": "Kettlebell Farmer's Walk",
-    "ja": "ケトルベルファーマーズウォーク",
+    "ja": "ケトルベル・ファーマーズウォーク",
     "ro": "Kettlebell Farmer's Walk",
     "th": "Kettlebell Farmer's Walk"
    },
@@ -14873,7 +14873,7 @@
     "it": "Kettlebell Cross-Body Carry",
     "es": "Kettlebell Cross-Body Carry",
     "pt": "Kettlebell Cross-Body Carry",
-    "ja": "Kettlebell クロスボディ キャリー",
+    "ja": "ケトルベル・クロスボディキャリー",
     "ro": "Kettlebell Cross-Body Carry",
     "th": "Kettlebell Cross-Body Carry"
    },
@@ -14913,7 +14913,7 @@
     "it": "Kettlebell Crush-Grip Push-up",
     "es": "Kettlebell Crush-Grip Push-up",
     "pt": "Kettlebell Crush-Grip Push-up",
-    "ja": "ケトルベルクラッシュグリッププッシュアップ",
+    "ja": "ケトルベル・クラッシュグリッププッシュアップ",
     "ro": "Kettlebell Crush-Grip Push-up",
     "th": "Kettlebell Crush-Grip Push-up"
    },
@@ -14956,7 +14956,7 @@
     "it": "Kettlebell Push-up to Row",
     "es": "Kettlebell Push-up to Row",
     "pt": "Kettlebell Push-up to Row",
-    "ja": "Kettlebell 列へのプッシュアップ",
+    "ja": "ケトルベル・プッシュアップ＋ロウ",
     "ro": "Kettlebell Push-up to Row",
     "th": "Kettlebell Push-up to Row"
    },
@@ -15036,7 +15036,7 @@
     "it": "Kettlebell Russian Twist",
     "es": "Kettlebell Russian Twist",
     "pt": "Kettlebell Russian Twist",
-    "ja": "Kettlebell ロシア ツイスト",
+    "ja": "ケトルベル・ロシアンツイスト",
     "ro": "Kettlebell Russian Twist",
     "th": "Kettlebell Russian Twist"
    },
@@ -15076,7 +15076,7 @@
     "it": "Kettlebell Side Bend",
     "es": "Kettlebell Side Bend",
     "pt": "Kettlebell Side Bend",
-    "ja": "Kettlebellサイドベンド",
+    "ja": "ケトルベルサイドベンド",
     "ro": "Kettlebell Side Bend",
     "th": "Kettlebell Side Bend"
    },
@@ -15154,7 +15154,7 @@
     "it": "Kettlebell Hollow Body Hold",
     "es": "Kettlebell Hollow Body Hold",
     "pt": "Kettlebell Hollow Body Hold",
-    "ja": "Kettlebellの空のボディ ホールド",
+    "ja": "ケトルベル・ホローボディホールド",
     "ro": "Kettlebell Hollow Body Hold",
     "th": "Kettlebell Hollow Body Hold"
    },
@@ -15232,7 +15232,7 @@
     "it": "Kettlebell V-Up",
     "es": "Kettlebell V-Up",
     "pt": "Kettlebell V-Up",
-    "ja": "ケトルベルV-Up",
+    "ja": "ケトルベルVアップ",
     "ro": "Kettlebell V-Up",
     "th": "Kettlebell V-Up"
    },
@@ -15311,7 +15311,7 @@
     "it": "Kettlebell Slasher-to-Halo",
     "es": "Kettlebell Slasher-to-Halo",
     "pt": "Kettlebell Slasher-to-Halo",
-    "ja": "ケトルベル 斬撃 - ハロー",
+    "ja": "ケトルベル・スラッシャー＋ヘイロー",
     "ro": "Kettlebell Slasher-to-Halo",
     "th": "Kettlebell Slasher-to-Halo"
    },
@@ -15392,7 +15392,7 @@
     "it": "Kettlebell Surrender",
     "es": "Kettlebell Surrender",
     "pt": "Kettlebell Surrender",
-    "ja": "ケトルベル サーレンダー",
+    "ja": "ケトルベルサレンダー",
     "ro": "Kettlebell Surrender",
     "th": "Kettlebell Surrender"
    },
@@ -15556,7 +15556,7 @@
     "it": "Jumping Lunge",
     "es": "Jumping Lunge",
     "pt": "Jumping Lunge",
-    "ja": "ジャンプルンネ",
+    "ja": "ジャンピングランジ",
     "ro": "Jumping Lunge",
     "th": "Jumping Lunge"
    },
@@ -15595,7 +15595,7 @@
     "it": "Box Step-up (Bodyweight)",
     "es": "Box Step-up (Bodyweight)",
     "pt": "Box Step-up (Bodyweight)",
-    "ja": "ボックスステップアップ(体重)",
+    "ja": "ボックスステップアップ（自重）",
     "ro": "Box Step-up (Bodyweight)",
     "th": "Box Step-up (Bodyweight)"
    },
@@ -15634,7 +15634,7 @@
     "it": "Curtsy Lunge (Bodyweight)",
     "es": "Curtsy Lunge (Bodyweight)",
     "pt": "Curtsy Lunge (Bodyweight)",
-    "ja": "Curtsy Lunge (ボディウェイト)",
+    "ja": "カーテシーランジ（自重）",
     "ro": "Curtsy Lunge (Bodyweight)",
     "th": "Curtsy Lunge (Bodyweight)"
    },
@@ -15675,7 +15675,7 @@
     "it": "Single-leg Box Squat",
     "es": "Single-leg Box Squat",
     "pt": "Single-leg Box Squat",
-    "ja": "シングルラグボックススクワット",
+    "ja": "シングルレッグ・ボックススクワット",
     "ro": "Single-leg Box Squat",
     "th": "Single-leg Box Squat"
    },
@@ -15757,7 +15757,7 @@
     "it": "Jumping Pistol Squat",
     "es": "Jumping Pistol Squat",
     "pt": "Jumping Pistol Squat",
-    "ja": "ジャンプピストルスクワット",
+    "ja": "ジャンピングピストルスクワット",
     "ro": "Jumping Pistol Squat",
     "th": "Jumping Pistol Squat"
    },
@@ -15797,7 +15797,7 @@
     "it": "Sissy Squat (Unloaded)",
     "es": "Sissy Squat (Unloaded)",
     "pt": "Sissy Squat (Unloaded)",
-    "ja": "シシースクワット(アンロード)",
+    "ja": "シシースクワット（負荷なし）",
     "ro": "Sissy Squat (Unloaded)",
     "th": "Sissy Squat (Unloaded)"
    },
@@ -15838,7 +15838,7 @@
     "it": "Glute-Ham Walkout",
     "es": "Glute-Ham Walkout",
     "pt": "Glute-Ham Walkout",
-    "ja": "グルットハムウォークアウト",
+    "ja": "グルートハム・ウォークアウト",
     "ro": "Glute-Ham Walkout",
     "th": "Glute-Ham Walkout"
    },
@@ -15879,7 +15879,7 @@
     "it": "Hip Thrust (Bodyweight)",
     "es": "Hip Thrust (Bodyweight)",
     "pt": "Hip Thrust (Bodyweight)",
-    "ja": "ヒップスラスト(体重)",
+    "ja": "ヒップスラスト（自重）",
     "ro": "Împins de șold (greutatea corpului)",
     "th": "ฮิปทรัสต์ (น้ำหนักตัว)"
    },
@@ -15920,7 +15920,7 @@
     "it": "Single-leg Hip Thrust (Bodyweight)",
     "es": "Single-leg Hip Thrust (Bodyweight)",
     "pt": "Single-leg Hip Thrust (Bodyweight)",
-    "ja": "シングルレッグヒップスラスト(体重)",
+    "ja": "シングルレッグ・ヒップスラスト（自重）",
     "ro": "Single-leg Hip Thrust (Bodyweight)",
     "th": "Single-leg Hip Thrust (Bodyweight)"
    },
@@ -15959,7 +15959,7 @@
     "it": "Reverse Lunge to Knee Drive",
     "es": "Reverse Lunge to Knee Drive",
     "pt": "Reverse Lunge to Knee Drive",
-    "ja": "Kneeドライブへの逆Lunge",
+    "ja": "リバースランジ＋ニードライブ",
     "ro": "Reverse Lunge to Knee Drive",
     "th": "Reverse Lunge to Knee Drive"
    },
@@ -15998,7 +15998,7 @@
     "it": "Step-back Lunge with Twist",
     "es": "Step-back Lunge with Twist",
     "pt": "Step-back Lunge with Twist",
-    "ja": "ツイスト付きステップバックランゲ",
+    "ja": "ステップバックランジ＋ツイスト",
     "ro": "Step-back Lunge with Twist",
     "th": "Step-back Lunge with Twist"
    },
@@ -16037,7 +16037,7 @@
     "it": "Lateral Step-up",
     "es": "Lateral Step-up",
     "pt": "Lateral Step-up",
-    "ja": "横ステップアップ",
+    "ja": "ラテラルステップアップ",
     "ro": "Lateral Step-up",
     "th": "Lateral Step-up"
    },
@@ -16074,7 +16074,7 @@
     "it": "Calf Raise on Step",
     "es": "Calf Raise on Step",
     "pt": "Calf Raise on Step",
-    "ja": "ステップでCalfレイズ",
+    "ja": "段差カーフレイズ",
     "ro": "Ridicări pe vârfuri pe treaptă",
     "th": "เขย่งน่องบนขั้นบันได"
    },
@@ -16111,7 +16111,7 @@
     "it": "Donkey Calf Raise",
     "es": "Donkey Calf Raise",
     "pt": "Donkey Calf Raise",
-    "ja": "ドンキー・カーフ・レイズ",
+    "ja": "ドンキーカーフレイズ",
     "ro": "Donkey Calf Raise",
     "th": "Donkey Calf Raise"
    },
@@ -16148,7 +16148,7 @@
     "it": "Wall Calf Raise",
     "es": "Wall Calf Raise",
     "pt": "Wall Calf Raise",
-    "ja": "壁カルフレイズ",
+    "ja": "ウォールカーフレイズ",
     "ro": "Wall Calf Raise",
     "th": "Wall Calf Raise"
    },
@@ -16188,7 +16188,7 @@
     "it": "Decline Push-up (High Feet)",
     "es": "Decline Push-up (High Feet)",
     "pt": "Decline Push-up (High Feet)",
-    "ja": "Decline プッシュアップ (ハイフィート)",
+    "ja": "デクラインプッシュアップ（足高め）",
     "ro": "Decline Push-up (High Feet)",
     "th": "Decline Push-up (High Feet)"
    },
@@ -16228,7 +16228,7 @@
     "it": "Clap Push-up",
     "es": "Clap Push-up",
     "pt": "Clap Push-up",
-    "ja": "Clap プッシュアップ",
+    "ja": "クラッププッシュアップ",
     "ro": "Clap Push-up",
     "th": "Clap Push-up"
    },
@@ -16308,7 +16308,7 @@
     "it": "Close-Grip Push-up",
     "es": "Close-Grip Push-up",
     "pt": "Close-Grip Push-up",
-    "ja": "クローズドグリッププッシュアップ",
+    "ja": "クローズグリッププッシュアップ",
     "ro": "Close-Grip Push-up",
     "th": "Close-Grip Push-up"
    },
@@ -16388,7 +16388,7 @@
     "it": "Planche Lean",
     "es": "Planche Lean",
     "pt": "Planche Lean",
-    "ja": "プランチェ・リーン",
+    "ja": "プランシェリーン",
     "ro": "Planche Lean",
     "th": "Planche Lean"
    },
@@ -16428,7 +16428,7 @@
     "it": "Planche Push-up",
     "es": "Planche Push-up",
     "pt": "Planche Push-up",
-    "ja": "Planche プッシュアップ",
+    "ja": "プランシェプッシュアップ",
     "ro": "Planche Push-up",
     "th": "Planche Push-up"
    },
@@ -16467,7 +16467,7 @@
     "it": "Hindu Push-up",
     "es": "Hindu Push-up",
     "pt": "Hindu Push-up",
-    "ja": "Hindu プッシュアップ",
+    "ja": "ヒンドゥープッシュアップ",
     "ro": "Hindu Push-up",
     "th": "Hindu Push-up"
    },
@@ -16506,7 +16506,7 @@
     "it": "Divebomber Push-up",
     "es": "Divebomber Push-up",
     "pt": "Divebomber Push-up",
-    "ja": "Divebomber プッシュアップ",
+    "ja": "ダイブボマープッシュアップ",
     "ro": "Divebomber Push-up",
     "th": "Divebomber Push-up"
    },
@@ -16706,7 +16706,7 @@
     "it": "Bench Dip (Feet on Floor)",
     "es": "Bench Dip (Feet on Floor)",
     "pt": "Bench Dip (Feet on Floor)",
-    "ja": "ベンチディップ(床面)",
+    "ja": "ベンチディップ（足は床）",
     "ro": "Bench Dip (Feet on Floor)",
     "th": "Bench Dip (Feet on Floor)"
    },
@@ -16746,7 +16746,7 @@
     "it": "Bench Dip (Feet Elevated)",
     "es": "Bench Dip (Feet Elevated)",
     "pt": "Bench Dip (Feet Elevated)",
-    "ja": "ベンチディップ(Feet Elevated)",
+    "ja": "ベンチディップ（足上げ）",
     "ro": "Bench Dip (Feet Elevated)",
     "th": "Bench Dip (Feet Elevated)"
    },
@@ -16787,7 +16787,7 @@
     "it": "Ring Dip - Forward Lean",
     "es": "Ring Dip - Forward Lean",
     "pt": "Ring Dip - Forward Lean",
-    "ja": "リングディップ - フォワードリアン",
+    "ja": "リングディップ（前傾）",
     "ro": "Ring Dip - Forward Lean",
     "th": "Ring Dip - Forward Lean"
    },
@@ -16869,7 +16869,7 @@
     "it": "Isometric Dip Hold",
     "es": "Isometric Dip Hold",
     "pt": "Isometric Dip Hold",
-    "ja": "Isometric Dip ホールド",
+    "ja": "ディップホールド（アイソメトリック）",
     "ro": "Isometric Dip Hold",
     "th": "Isometric Dip Hold"
    },
@@ -16995,7 +16995,7 @@
     "it": "Typewriter Pull-up",
     "es": "Typewriter Pull-up",
     "pt": "Typewriter Pull-up",
-    "ja": "タイプライター プルアップ",
+    "ja": "タイプライタープルアップ",
     "ro": "Typewriter Pull-up",
     "th": "Typewriter Pull-up"
    },
@@ -17037,7 +17037,7 @@
     "it": "Commando Pull-up",
     "es": "Commando Pull-up",
     "pt": "Commando Pull-up",
-    "ja": "Commando プルアップ",
+    "ja": "コマンドープルアップ",
     "ro": "Commando Pull-up",
     "th": "Commando Pull-up"
    },
@@ -17077,7 +17077,7 @@
     "it": "Behind-the-Neck Pull-up",
     "es": "Behind-the-Neck Pull-up",
     "pt": "Behind-the-Neck Pull-up",
-    "ja": "バックザネックプルアップ",
+    "ja": "ビハインドネックプルアップ",
     "ro": "Behind-the-Neck Pull-up",
     "th": "Behind-the-Neck Pull-up"
    },
@@ -17118,7 +17118,7 @@
     "it": "One-Arm Pull-up (Assisted)",
     "es": "One-Arm Pull-up (Assisted)",
     "pt": "One-Arm Pull-up (Assisted)",
-    "ja": "ワンアームプルアップ(アシスト)",
+    "ja": "ワンアームプルアップ（アシスト）",
     "ro": "One-Arm Pull-up (Assisted)",
     "th": "One-Arm Pull-up (Assisted)"
    },
@@ -17159,7 +17159,7 @@
     "it": "False-Grip Pull-up",
     "es": "False-Grip Pull-up",
     "pt": "False-Grip Pull-up",
-    "ja": "偽グリッププルアップ",
+    "ja": "フォルスグリッププルアップ",
     "ro": "False-Grip Pull-up",
     "th": "False-Grip Pull-up"
    },
@@ -17202,7 +17202,7 @@
     "it": "Chest-to-Bar Pull-up (Strict)",
     "es": "Chest-to-Bar Pull-up (Strict)",
     "pt": "Chest-to-Bar Pull-up (Strict)",
-    "ja": "チェスト・ツー・バー・プルアップ(Strict)",
+    "ja": "チェスト・トゥ・バー・プルアップ（ストリクト）",
     "ro": "Chest-to-Bar Pull-up (Strict)",
     "th": "Chest-to-Bar Pull-up (Strict)"
    },
@@ -17243,7 +17243,7 @@
     "it": "Inverted Row - Underhand",
     "es": "Inverted Row - Underhand",
     "pt": "Inverted Row - Underhand",
-    "ja": "倒立列 - アンダーハンド",
+    "ja": "インバーテッドロウ（アンダーハンド）",
     "ro": "Inverted Row - Underhand",
     "th": "Inverted Row - Underhand"
    },
@@ -17284,7 +17284,7 @@
     "it": "Inverted Row - Wide Grip",
     "es": "Inverted Row - Wide Grip",
     "pt": "Inverted Row - Wide Grip",
-    "ja": "反転列 - ワイドグリップ",
+    "ja": "インバーテッドロウ（ワイドグリップ）",
     "ro": "Inverted Row - Wide Grip",
     "th": "Inverted Row - Wide Grip"
    },
@@ -17325,7 +17325,7 @@
     "it": "Ring Row (Supinated)",
     "es": "Ring Row (Supinated)",
     "pt": "Ring Row (Supinated)",
-    "ja": "リング・ロウ(Supinated)",
+    "ja": "リングロウ（逆手）",
     "ro": "Ramat la inele (priză supinată)",
     "th": "ริงโรว์แบบหงายมือ"
    },
@@ -17367,7 +17367,7 @@
     "it": "Rope Climb (Feet Clamp)",
     "es": "Rope Climb (Feet Clamp)",
     "pt": "Rope Climb (Feet Clamp)",
-    "ja": "ロープクライム(フィートクランプ)",
+    "ja": "ロープクライム（足を使う）",
     "ro": "Rope Climb (Feet Clamp)",
     "th": "Rope Climb (Feet Clamp)"
    },
@@ -17409,7 +17409,7 @@
     "it": "Rope Climb (Legless)",
     "es": "Rope Climb (Legless)",
     "pt": "Rope Climb (Legless)",
-    "ja": "ロープクライム(Legless)",
+    "ja": "ロープクライム（腕だけ）",
     "ro": "Rope Climb (Legless)",
     "th": "Rope Climb (Legless)"
    },
@@ -17492,7 +17492,7 @@
     "it": "Skin-the-Cat",
     "es": "Skin-the-Cat",
     "pt": "Skin-the-Cat",
-    "ja": "皮膚猫",
+    "ja": "スキン・ザ・キャット",
     "ro": "Skin-the-Cat",
     "th": "Skin-the-Cat"
    },
@@ -17530,7 +17530,7 @@
     "it": "German Hang",
     "es": "German Hang",
     "pt": "German Hang",
-    "ja": "ドイツのハング",
+    "ja": "ジャーマンハング",
     "ro": "German Hang",
     "th": "German Hang"
    },
@@ -17573,7 +17573,7 @@
     "it": "Front Lever Tuck Hold",
     "es": "Front Lever Tuck Hold",
     "pt": "Front Lever Tuck Hold",
-    "ja": "フロントレバータックホール",
+    "ja": "フロントレバー・タックホールド",
     "ro": "Front Lever Tuck Hold",
     "th": "Front Lever Tuck Hold"
    },
@@ -17616,7 +17616,7 @@
     "it": "Front Lever Advanced Tuck",
     "es": "Front Lever Advanced Tuck",
     "pt": "Front Lever Advanced Tuck",
-    "ja": "フロントレバーアドバンストタック",
+    "ja": "フロントレバー・アドバンストタック",
     "ro": "Front Lever Advanced Tuck",
     "th": "Front Lever Advanced Tuck"
    },
@@ -17658,7 +17658,7 @@
     "it": "Back Lever Tuck Hold",
     "es": "Back Lever Tuck Hold",
     "pt": "Back Lever Tuck Hold",
-    "ja": "バックレバータックホール",
+    "ja": "バックレバー・タックホールド",
     "ro": "Back Lever Tuck Hold",
     "th": "Back Lever Tuck Hold"
    },
@@ -17700,7 +17700,7 @@
     "it": "Back Lever Full Hold",
     "es": "Back Lever Full Hold",
     "pt": "Back Lever Full Hold",
-    "ja": "バックレバーフルホールド",
+    "ja": "バックレバー・フルホールド",
     "ro": "Back Lever Full Hold",
     "th": "Back Lever Full Hold"
    },
@@ -17779,7 +17779,7 @@
     "it": "V-Sit Hold",
     "es": "V-Sit Hold",
     "pt": "V-Sit Hold",
-    "ja": "V-Sitホールド",
+    "ja": "Vシットホールド",
     "ro": "V-Sit Hold",
     "th": "V-Sit Hold"
    },
@@ -17817,7 +17817,7 @@
     "it": "Straddle L-Sit",
     "es": "Straddle L-Sit",
     "pt": "Straddle L-Sit",
-    "ja": "ストラドル L-Sit",
+    "ja": "ストラドルLシット",
     "ro": "Straddle L-Sit",
     "th": "Straddle L-Sit"
    },
@@ -17855,7 +17855,7 @@
     "it": "Open Tuck L-Sit",
     "es": "Open Tuck L-Sit",
     "pt": "Open Tuck L-Sit",
-    "ja": "オープンタックL-Sit",
+    "ja": "オープンタックLシット",
     "ro": "Open Tuck L-Sit",
     "th": "Open Tuck L-Sit"
    },
@@ -17893,7 +17893,7 @@
     "it": "Manna Progression Hold",
     "es": "Manna Progression Hold",
     "pt": "Manna Progression Hold",
-    "ja": "マンナプログレッションホールド",
+    "ja": "マンナの段階練習ホールド",
     "ro": "Manna Progression Hold",
     "th": "Manna Progression Hold"
    },
@@ -17932,7 +17932,7 @@
     "it": "Dragon Flag Eccentrics",
     "es": "Dragon Flag Eccentrics",
     "pt": "Dragon Flag Eccentrics",
-    "ja": "ドラゴンフラッグ偏心",
+    "ja": "ドラゴンフラッグ（エキセントリック）",
     "ro": "Dragon Flag Eccentrics",
     "th": "Dragon Flag Eccentrics"
    },
@@ -17971,7 +17971,7 @@
     "it": "Dragon Flag Full",
     "es": "Dragon Flag Full",
     "pt": "Dragon Flag Full",
-    "ja": "ドラゴンフラッグフル",
+    "ja": "ドラゴンフラッグ（フル）",
     "ro": "Dragon Flag Full",
     "th": "Dragon Flag Full"
    },
@@ -18009,7 +18009,7 @@
     "it": "Hip Raise on Bench",
     "es": "Hip Raise on Bench",
     "pt": "Hip Raise on Bench",
-    "ja": "ベンチでヒップレイズ",
+    "ja": "ベンチヒップレイズ",
     "ro": "Hip Raise on Bench",
     "th": "Hip Raise on Bench"
    },
@@ -18047,7 +18047,7 @@
     "it": "Jackknife Sit-up",
     "es": "Jackknife Sit-up",
     "pt": "Jackknife Sit-up",
-    "ja": "Jackknife シットアップ",
+    "ja": "ジャックナイフシットアップ",
     "ro": "Jackknife Sit-up",
     "th": "Jackknife Sit-up"
    },
@@ -18085,7 +18085,7 @@
     "it": "Bicycle Crunch",
     "es": "Bicycle Crunch",
     "pt": "Bicycle Crunch",
-    "ja": "自転車 クランチ",
+    "ja": "バイシクルクランチ",
     "ro": "Bicycle Crunch",
     "th": "Bicycle Crunch"
    },
@@ -18124,7 +18124,7 @@
     "it": "Cross-Body Mountain Climber",
     "es": "Cross-Body Mountain Climber",
     "pt": "Cross-Body Mountain Climber",
-    "ja": "クロスボディマウンテンクライマー",
+    "ja": "クロスボディ・マウンテンクライマー",
     "ro": "Cross-Body Mountain Climber",
     "th": "Cross-Body Mountain Climber"
    },
@@ -18163,7 +18163,7 @@
     "it": "Plank with Shoulder Tap",
     "es": "Plank with Shoulder Tap",
     "pt": "Plank with Shoulder Tap",
-    "ja": "ショルダータップ付きプランク",
+    "ja": "プランク・ショルダータップ",
     "ro": "Planșă cu atingerea umerilor",
     "th": "แพลงก์แตะไหล่"
    },
@@ -18201,7 +18201,7 @@
     "it": "Single-Arm Single-Leg Plank",
     "es": "Single-Arm Single-Leg Plank",
     "pt": "Single-Arm Single-Leg Plank",
-    "ja": "シングルアームシングルラグプランク",
+    "ja": "片手片足プランク",
     "ro": "Planșă pe un braț și un picior",
     "th": "แพลงก์แขนเดียวขาเดียว"
    },
@@ -18240,7 +18240,7 @@
     "it": "Side Plank with Leg Lift",
     "es": "Side Plank with Leg Lift",
     "pt": "Side Plank with Leg Lift",
-    "ja": "足の上昇が付いている側面の板",
+    "ja": "サイドプランク・レッグリフト",
     "ro": "Planșă laterală cu ridicarea piciorului",
     "th": "แพลงก์ข้างยกขา"
    },
@@ -18279,7 +18279,7 @@
     "it": "Copenhagen Side Plank - Long Lever",
     "es": "Copenhagen Side Plank - Long Lever",
     "pt": "Copenhagen Side Plank - Long Lever",
-    "ja": "コペンハーゲンサイドプランク - ロングレバー",
+    "ja": "コペンハーゲン・サイドプランク（ロングレバー）",
     "ro": "Planșă laterală Copenhagen cu piciorul întins",
     "th": "โคเปนเฮเกนแพลงก์ข้างแบบเหยียดขา"
    },
@@ -18321,7 +18321,7 @@
     "it": "Crab Walk",
     "es": "Crab Walk",
     "pt": "Crab Walk",
-    "ja": "カニウォーク",
+    "ja": "クラブウォーク",
     "ro": "Crab Walk",
     "th": "Crab Walk"
    },
@@ -18405,7 +18405,7 @@
     "it": "Walkout to Push-up",
     "es": "Walkout to Push-up",
     "pt": "Walkout to Push-up",
-    "ja": "プッシュアップウォークアウト",
+    "ja": "ウォークアウト＋プッシュアップ",
     "ro": "Walkout to Push-up",
     "th": "Walkout to Push-up"
    },
@@ -18488,7 +18488,7 @@
     "it": "Barbell Rack Pull",
     "es": "Barbell Rack Pull",
     "pt": "Barbell Rack Pull",
-    "ja": "バーベルラックプル",
+    "ja": "バーベル・ラックプル",
     "ro": "Rack pull cu haltera",
     "th": "แร็คพูลด้วยบาร์เบล"
    },
@@ -18530,7 +18530,7 @@
     "it": "Deficit Romanian Deadlift",
     "es": "Deficit Romanian Deadlift",
     "pt": "Deficit Romanian Deadlift",
-    "ja": "Deficit ルーマニア語デッドリフト",
+    "ja": "デフィシット・ルーマニアンデッドリフト",
     "ro": "Îndreptări românești de pe platformă",
     "th": "โรมาเนียนเดดลิฟต์บนแท่นยกสูง"
    },
@@ -18573,7 +18573,7 @@
     "it": "Snatch-Grip Romanian Deadlift",
     "es": "Snatch-Grip Romanian Deadlift",
     "pt": "Snatch-Grip Romanian Deadlift",
-    "ja": "Snatch-Gripルーマニアデッドリフト",
+    "ja": "スナッチグリップ・ルーマニアンデッドリフト",
     "ro": "Îndreptări românești cu priză largă",
     "th": "โรมาเนียนเดดลิฟต์แบบจับกว้าง"
    },
@@ -18615,7 +18615,7 @@
     "it": "Barbell Hip Thrust - Single-Leg",
     "es": "Barbell Hip Thrust - Single-Leg",
     "pt": "Barbell Hip Thrust - Single-Leg",
-    "ja": "バーベルヒップスラスト - シングルラグ",
+    "ja": "バーベルヒップスラスト（シングルレッグ）",
     "ro": "Barbell Hip Thrust - Single-Leg",
     "th": "Barbell Hip Thrust - Single-Leg"
    },
@@ -18657,7 +18657,7 @@
     "it": "Barbell Glute Bridge",
     "es": "Barbell Glute Bridge",
     "pt": "Barbell Glute Bridge",
-    "ja": "バーベル・グルット・ブリッジ",
+    "ja": "バーベル・グルートブリッジ",
     "ro": "Podul fesier cu haltera",
     "th": "สะพานก้นด้วยบาร์เบล"
    },
@@ -18739,7 +18739,7 @@
     "it": "Barbell Walking Lunge (Front Rack)",
     "es": "Barbell Walking Lunge (Front Rack)",
     "pt": "Barbell Walking Lunge (Front Rack)",
-    "ja": "バーベルウォーキングルンネ(フロントラック)",
+    "ja": "バーベル・ウォーキングランジ（フロントラック）",
     "ro": "Barbell Walking Lunge (Front Rack)",
     "th": "Barbell Walking Lunge (Front Rack)"
    },
@@ -18783,7 +18783,7 @@
     "it": "Barbell Split Jerk",
     "es": "Barbell Split Jerk",
     "pt": "Barbell Split Jerk",
-    "ja": "バーベル・スプリット・ジェク",
+    "ja": "バーベル・スプリットジャーク",
     "ro": "Barbell Split Jerk",
     "th": "Barbell Split Jerk"
    },
@@ -18827,7 +18827,7 @@
     "it": "Barbell Push Jerk",
     "es": "Barbell Push Jerk",
     "pt": "Barbell Push Jerk",
-    "ja": "Barbell 押し Jerk",
+    "ja": "バーベル・プッシュジャーク",
     "ro": "Barbell Push Jerk",
     "th": "Barbell Push Jerk"
    },
@@ -18871,7 +18871,7 @@
     "it": "Barbell Power Jerk",
     "es": "Barbell Power Jerk",
     "pt": "Barbell Power Jerk",
-    "ja": "バルベル パワー ジーク",
+    "ja": "バーベル・パワージャーク",
     "ro": "Barbell Power Jerk",
     "th": "Barbell Power Jerk"
    },
@@ -18912,7 +18912,7 @@
     "it": "Barbell Floor Row",
     "es": "Barbell Floor Row",
     "pt": "Barbell Floor Row",
-    "ja": "Barbellのフロア・ロウ",
+    "ja": "バーベル・フロアロウ",
     "ro": "Barbell Floor Row",
     "th": "Barbell Floor Row"
    },
@@ -18952,7 +18952,7 @@
     "it": "Landmine Reverse Lunge",
     "es": "Landmine Reverse Lunge",
     "pt": "Landmine Reverse Lunge",
-    "ja": "ランドミニ リバース ルンネ",
+    "ja": "ランドマイン・リバースランジ",
     "ro": "Landmine Reverse Lunge",
     "th": "Landmine Reverse Lunge"
    },
@@ -18992,7 +18992,7 @@
     "it": "Landmine Lateral Lunge",
     "es": "Landmine Lateral Lunge",
     "pt": "Landmine Lateral Lunge",
-    "ja": "ランドマイン・リアラル・ルンネ",
+    "ja": "ランドマイン・サイドランジ",
     "ro": "Landmine Lateral Lunge",
     "th": "Landmine Lateral Lunge"
    },
@@ -19033,7 +19033,7 @@
     "it": "Landmine Single-Arm Row",
     "es": "Landmine Single-Arm Row",
     "pt": "Landmine Single-Arm Row",
-    "ja": "Landmineシングルアーム列",
+    "ja": "ランドマイン・シングルアームロウ",
     "ro": "Landmine Single-Arm Row",
     "th": "Landmine Single-Arm Row"
    },
@@ -19074,7 +19074,7 @@
     "it": "Landmine Meadows Row",
     "es": "Landmine Meadows Row",
     "pt": "Landmine Meadows Row",
-    "ja": "Landmine Meadows ロウ",
+    "ja": "ランドマイン・メドウズロウ",
     "ro": "Landmine Meadows Row",
     "th": "Landmine Meadows Row"
    },
@@ -19115,7 +19115,7 @@
     "it": "Landmine Single-Arm Press (Half-Kneeling)",
     "es": "Landmine Single-Arm Press (Half-Kneeling)",
     "pt": "Landmine Single-Arm Press (Half-Kneeling)",
-    "ja": "Landmineシングルアームプレス(ハーフ・カネリング)",
+    "ja": "ランドマイン・シングルアームプレス（ハーフニーリング）",
     "ro": "Landmine Single-Arm Press (Half-Kneeling)",
     "th": "Landmine Single-Arm Press (Half-Kneeling)"
    },
@@ -19156,7 +19156,7 @@
     "it": "Dumbbell Sumo Squat",
     "es": "Dumbbell Sumo Squat",
     "pt": "Dumbbell Sumo Squat",
-    "ja": "Dumbbell Sumo スクワット",
+    "ja": "ダンベル・スモウスクワット",
     "ro": "Dumbbell Sumo Squat",
     "th": "Dumbbell Sumo Squat"
    },
@@ -19196,7 +19196,7 @@
     "it": "Dumbbell Step-up with Knee Drive",
     "es": "Dumbbell Step-up with Knee Drive",
     "pt": "Dumbbell Step-up with Knee Drive",
-    "ja": "KneeドライブによるDumbbellのステップアップ",
+    "ja": "ダンベル・ステップアップ＋ニードライブ",
     "ro": "Dumbbell Step-up with Knee Drive",
     "th": "Dumbbell Step-up with Knee Drive"
    },
@@ -19236,7 +19236,7 @@
     "it": "Dumbbell Curtsy Lunge",
     "es": "Dumbbell Curtsy Lunge",
     "pt": "Dumbbell Curtsy Lunge",
-    "ja": "ダンベル・カルシー・ルンネ",
+    "ja": "ダンベル・カーテシーランジ",
     "ro": "Dumbbell Curtsy Lunge",
     "th": "Dumbbell Curtsy Lunge"
    },
@@ -19278,7 +19278,7 @@
     "it": "Dumbbell RDL to Row",
     "es": "Dumbbell RDL to Row",
     "pt": "Dumbbell RDL to Row",
-    "ja": "Dumbbell RDL へ 行",
+    "ja": "ダンベルRDL＋ロウ",
     "ro": "Dumbbell RDL to Row",
     "th": "Dumbbell RDL to Row"
    },
@@ -19321,7 +19321,7 @@
     "it": "Dumbbell Renegade Row with Push-up",
     "es": "Dumbbell Renegade Row with Push-up",
     "pt": "Dumbbell Renegade Row with Push-up",
-    "ja": "Dumbbell Renegade Row with プッシュアップ",
+    "ja": "ダンベル・レネゲードロウ＋プッシュアップ",
     "ro": "Dumbbell Renegade Row with Push-up",
     "th": "Dumbbell Renegade Row with Push-up"
    },
@@ -19361,7 +19361,7 @@
     "it": "Dumbbell Pullover to Press",
     "es": "Dumbbell Pullover to Press",
     "pt": "Dumbbell Pullover to Press",
-    "ja": "Dumbbell プルオーバー へ プレス",
+    "ja": "ダンベル・プルオーバー＋プレス",
     "ro": "Dumbbell Pullover to Press",
     "th": "Dumbbell Pullover to Press"
    },
@@ -19401,7 +19401,7 @@
     "it": "Alternating Dumbbell Bench Press",
     "es": "Alternating Dumbbell Bench Press",
     "pt": "Alternating Dumbbell Bench Press",
-    "ja": "交流ダンベルベンチプレス",
+    "ja": "オルタネイト・ダンベルベンチプレス",
     "ro": "Alternating Dumbbell Bench Press",
     "th": "Alternating Dumbbell Bench Press"
    },
@@ -19440,7 +19440,7 @@
     "it": "Dumbbell Cross-Body Hammer Curl",
     "es": "Dumbbell Cross-Body Hammer Curl",
     "pt": "Dumbbell Cross-Body Hammer Curl",
-    "ja": "Dumbbell クロスボディ ハンマー カール",
+    "ja": "ダンベル・クロスボディハンマーカール",
     "ro": "Dumbbell Cross-Body Hammer Curl",
     "th": "Dumbbell Cross-Body Hammer Curl"
    },
@@ -19479,7 +19479,7 @@
     "it": "Dumbbell Zottman Curl",
     "es": "Dumbbell Zottman Curl",
     "pt": "Dumbbell Zottman Curl",
-    "ja": "ダンベル・ゾットマン・カール",
+    "ja": "ダンベル・ゾットマンカール",
     "ro": "Dumbbell Zottman Curl",
     "th": "Dumbbell Zottman Curl"
    },
@@ -19518,7 +19518,7 @@
     "it": "Dumbbell Concentration Curl",
     "es": "Dumbbell Concentration Curl",
     "pt": "Dumbbell Concentration Curl",
-    "ja": "ダンベル集中カール",
+    "ja": "ダンベル・コンセントレーションカール",
     "ro": "Dumbbell Concentration Curl",
     "th": "Dumbbell Concentration Curl"
    },
@@ -19556,7 +19556,7 @@
     "it": "Dumbbell Reverse Fly (Incline)",
     "es": "Dumbbell Reverse Fly (Incline)",
     "pt": "Dumbbell Reverse Fly (Incline)",
-    "ja": "Dumbbell リバースフライ (株)",
+    "ja": "ダンベル・リバースフライ（インクライン）",
     "ro": "Dumbbell Reverse Fly (Incline)",
     "th": "Dumbbell Reverse Fly (Incline)"
    },
@@ -19633,7 +19633,7 @@
     "it": "Dumbbell Cuban Press",
     "es": "Dumbbell Cuban Press",
     "pt": "Dumbbell Cuban Press",
-    "ja": "ダンベルキューバプレス",
+    "ja": "ダンベル・キューバンプレス",
     "ro": "Dumbbell Cuban Press",
     "th": "Dumbbell Cuban Press"
    },
@@ -19672,7 +19672,7 @@
     "it": "Dumbbell Tate Press",
     "es": "Dumbbell Tate Press",
     "pt": "Dumbbell Tate Press",
-    "ja": "Dumbbell Tateプレス",
+    "ja": "ダンベル・テイトプレス",
     "ro": "Dumbbell Tate Press",
     "th": "Dumbbell Tate Press"
    },
@@ -19751,7 +19751,7 @@
     "it": "Dumbbell Squeeze Press",
     "es": "Dumbbell Squeeze Press",
     "pt": "Dumbbell Squeeze Press",
-    "ja": "ダンベル・スクイーズプレス",
+    "ja": "ダンベルスクイーズプレス",
     "ro": "Dumbbell Squeeze Press",
     "th": "Dumbbell Squeeze Press"
    },
@@ -19794,7 +19794,7 @@
     "it": "Farmer's Walk with Trap Bar",
     "es": "Farmer's Walk with Trap Bar",
     "pt": "Farmer's Walk with Trap Bar",
-    "ja": "トラップバー付きファーマーズウォーク",
+    "ja": "トラップバー・ファーマーズウォーク",
     "ro": "Farmer's Walk with Trap Bar",
     "th": "Farmer's Walk with Trap Bar"
    },
@@ -19837,7 +19837,7 @@
     "it": "Suitcase Carry (Single Dumbbell)",
     "es": "Suitcase Carry (Single Dumbbell)",
     "pt": "Suitcase Carry (Single Dumbbell)",
-    "ja": "スーツケースキャリー(シングルダンベル)",
+    "ja": "スーツケースキャリー（ダンベル1個）",
     "ro": "Suitcase Carry (Single Dumbbell)",
     "th": "Suitcase Carry (Single Dumbbell)"
    },
@@ -19880,7 +19880,7 @@
     "it": "Front Rack Carry (Barbell)",
     "es": "Front Rack Carry (Barbell)",
     "pt": "Front Rack Carry (Barbell)",
-    "ja": "フロントラックキャリー(バーベル)",
+    "ja": "フロントラックキャリー（バーベル）",
     "ro": "Front Rack Carry (Barbell)",
     "th": "Front Rack Carry (Barbell)"
    },
@@ -19923,7 +19923,7 @@
     "it": "Sandbag Bear-Hug Carry",
     "es": "Sandbag Bear-Hug Carry",
     "pt": "Sandbag Bear-Hug Carry",
-    "ja": "サンドバッグベア - 抱擁キャリー",
+    "ja": "サンドバッグ・ベアハグキャリー",
     "ro": "Sandbag Bear-Hug Carry",
     "th": "Sandbag Bear-Hug Carry"
    },
@@ -19966,7 +19966,7 @@
     "it": "Sandbag Shouldering",
     "es": "Sandbag Shouldering",
     "pt": "Sandbag Shouldering",
-    "ja": "サンドバッグ ショルダー",
+    "ja": "サンドバッグ・ショルダリング",
     "ro": "Sandbag Shouldering",
     "th": "Sandbag Shouldering"
    },
@@ -20009,7 +20009,7 @@
     "it": "Sandbag Over-the-Shoulder Throw",
     "es": "Sandbag Over-the-Shoulder Throw",
     "pt": "Sandbag Over-the-Shoulder Throw",
-    "ja": "サンドバッグオーバーザショルダースロー",
+    "ja": "サンドバッグ・オーバーショルダースロー",
     "ro": "Sandbag Over-the-Shoulder Throw",
     "th": "Sandbag Over-the-Shoulder Throw"
    },
@@ -20052,7 +20052,7 @@
     "it": "Atlas Stone to Platform",
     "es": "Atlas Stone to Platform",
     "pt": "Atlas Stone to Platform",
-    "ja": "プラットフォームへのアトラスストーン",
+    "ja": "アトラスストーンの台のせ",
     "ro": "Atlas Stone to Platform",
     "th": "Atlas Stone to Platform"
    },
@@ -20173,7 +20173,7 @@
     "it": "Smith Machine Incline Bench Press",
     "es": "Smith Machine Incline Bench Press",
     "pt": "Smith Machine Incline Bench Press",
-    "ja": "スミスマシン傾斜ベンチプレス",
+    "ja": "スミスマシン・インクラインベンチプレス",
     "ro": "Smith Machine Incline Bench Press",
     "th": "Smith Machine Incline Bench Press"
    },
@@ -20255,7 +20255,7 @@
     "it": "Hack Squat - Reverse",
     "es": "Hack Squat - Reverse",
     "pt": "Hack Squat - Reverse",
-    "ja": "ハックスクワット - 逆",
+    "ja": "リバースハックスクワット",
     "ro": "Hack Squat - Reverse",
     "th": "Hack Squat - Reverse"
    },
@@ -20296,7 +20296,7 @@
     "it": "Pendulum Squat Machine",
     "es": "Pendulum Squat Machine",
     "pt": "Pendulum Squat Machine",
-    "ja": "Pendulumのスクワット機械",
+    "ja": "ペンデュラムスクワットマシン",
     "ro": "Pendulum Squat Machine",
     "th": "Pendulum Squat Machine"
    },
@@ -20337,7 +20337,7 @@
     "it": "Vertical Leg Press Machine",
     "es": "Vertical Leg Press Machine",
     "pt": "Vertical Leg Press Machine",
-    "ja": "縦の足の出版物機械",
+    "ja": "バーティカルレッグプレスマシン",
     "ro": "Vertical Leg Press Machine",
     "th": "Vertical Leg Press Machine"
    },
@@ -20379,7 +20379,7 @@
     "it": "Reverse Hyper Machine",
     "es": "Reverse Hyper Machine",
     "pt": "Reverse Hyper Machine",
-    "ja": "逆のハイパー機械",
+    "ja": "リバースハイパーマシン",
     "ro": "Reverse Hyper Machine",
     "th": "Reverse Hyper Machine"
    },
@@ -20419,7 +20419,7 @@
     "it": "Cable Cross-Over - High to Low",
     "es": "Cable Cross-Over - High to Low",
     "pt": "Cable Cross-Over - High to Low",
-    "ja": "ケーブル クロスオーバー - 高〜低",
+    "ja": "ケーブルクロスオーバー（上から下）",
     "ro": "Cable Cross-Over - High to Low",
     "th": "Cable Cross-Over - High to Low"
    },
@@ -20459,7 +20459,7 @@
     "it": "Cable Cross-Over - Low to High",
     "es": "Cable Cross-Over - Low to High",
     "pt": "Cable Cross-Over - Low to High",
-    "ja": "ケーブル クロスオーバー - 低〜高",
+    "ja": "ケーブルクロスオーバー（下から上）",
     "ro": "Cable Cross-Over - Low to High",
     "th": "Cable Cross-Over - Low to High"
    },
@@ -20499,7 +20499,7 @@
     "it": "Single-Arm Cable Chest Press",
     "es": "Single-Arm Cable Chest Press",
     "pt": "Single-Arm Cable Chest Press",
-    "ja": "シングルアームケーブルチェストプレス",
+    "ja": "シングルアーム・ケーブルチェストプレス",
     "ro": "Single-Arm Cable Chest Press",
     "th": "Single-Arm Cable Chest Press"
    },
@@ -20539,7 +20539,7 @@
     "it": "Standing Cable Fly",
     "es": "Standing Cable Fly",
     "pt": "Standing Cable Fly",
-    "ja": "スタンドケーブルフライ",
+    "ja": "スタンディング・ケーブルフライ",
     "ro": "Standing Cable Fly",
     "th": "Standing Cable Fly"
    },
@@ -20577,7 +20577,7 @@
     "it": "Single-Arm Cable Lateral Raise",
     "es": "Single-Arm Cable Lateral Raise",
     "pt": "Single-Arm Cable Lateral Raise",
-    "ja": "シングルアームケーブル横上げ",
+    "ja": "シングルアーム・ケーブルサイドレイズ",
     "ro": "Single-Arm Cable Lateral Raise",
     "th": "Single-Arm Cable Lateral Raise"
    },
@@ -20615,7 +20615,7 @@
     "it": "Cable Rear-Delt Fly (Standing)",
     "es": "Cable Rear-Delt Fly (Standing)",
     "pt": "Cable Rear-Delt Fly (Standing)",
-    "ja": "ケーブル リア フェルト フライ (スタンディング)",
+    "ja": "ケーブル・リアデルトフライ（スタンディング）",
     "ro": "Cable Rear-Delt Fly (Standing)",
     "th": "Cable Rear-Delt Fly (Standing)"
    },
@@ -20654,7 +20654,7 @@
     "it": "Cable Rope Overhead Triceps Extension",
     "es": "Cable Rope Overhead Triceps Extension",
     "pt": "Cable Rope Overhead Triceps Extension",
-    "ja": "ケーブル ロープの頭上式のトリムの延長",
+    "ja": "ケーブル・ロープオーバーヘッドトライセプスエクステンション",
     "ro": "Cable Rope Overhead Triceps Extension",
     "th": "Cable Rope Overhead Triceps Extension"
    },
@@ -20732,7 +20732,7 @@
     "it": "Cable Rope Hammer Curl",
     "es": "Cable Rope Hammer Curl",
     "pt": "Cable Rope Hammer Curl",
-    "ja": "ケーブル ロープのハンマーのカール",
+    "ja": "ケーブル・ロープハンマーカール",
     "ro": "Cable Rope Hammer Curl",
     "th": "Cable Rope Hammer Curl"
    },
@@ -20771,7 +20771,7 @@
     "it": "Cable Hip Flexion",
     "es": "Cable Hip Flexion",
     "pt": "Cable Hip Flexion",
-    "ja": "ケーブル ヒップの屈曲",
+    "ja": "ケーブル・ヒップフレクション",
     "ro": "Cable Hip Flexion",
     "th": "Cable Hip Flexion"
    },
@@ -20809,7 +20809,7 @@
     "it": "Cable Kickback (Glutes)",
     "es": "Cable Kickback (Glutes)",
     "pt": "Cable Kickback (Glutes)",
-    "ja": "ケーブル・キックバック(ゲルト)",
+    "ja": "ケーブルキックバック（臀筋）",
     "ro": "Cable Kickback (Glutes)",
     "th": "Cable Kickback (Glutes)"
    },
@@ -20894,7 +20894,7 @@
     "it": "Cable Squat Row",
     "es": "Cable Squat Row",
     "pt": "Cable Squat Row",
-    "ja": "ケーブルスクワット列",
+    "ja": "ケーブル・スクワットロウ",
     "ro": "Cable Squat Row",
     "th": "Cable Squat Row"
    },
@@ -20935,7 +20935,7 @@
     "it": "Lat Pulldown - Single-Arm",
     "es": "Lat Pulldown - Single-Arm",
     "pt": "Lat Pulldown - Single-Arm",
-    "ja": "ラットプルダウン - シングルアーム",
+    "ja": "シングルアーム・ラットプルダウン",
     "ro": "Lat Pulldown - Single-Arm",
     "th": "Lat Pulldown - Single-Arm"
    },
@@ -21013,7 +21013,7 @@
     "it": "Machine Reverse Fly",
     "es": "Machine Reverse Fly",
     "pt": "Machine Reverse Fly",
-    "ja": "機械逆のフライ",
+    "ja": "マシンリバースフライ",
     "ro": "Machine Reverse Fly",
     "th": "Machine Reverse Fly"
    },
@@ -21054,7 +21054,7 @@
     "it": "Hammer-Strength Row Machine",
     "es": "Hammer-Strength Row Machine",
     "pt": "Hammer-Strength Row Machine",
-    "ja": "ハンマー強さの列機械",
+    "ja": "ハンマーストレングス・ロウマシン",
     "ro": "Ramat la aparat cu discuri",
     "th": "เครื่องโรว์แบบใส่แผ่นน้ำหนัก"
    },
@@ -21094,7 +21094,7 @@
     "it": "Hammer-Strength Incline Press",
     "es": "Hammer-Strength Incline Press",
     "pt": "Hammer-Strength Incline Press",
-    "ja": "ハンマー強度傾斜プレス",
+    "ja": "ハンマーストレングス・インクラインプレス",
     "ro": "Împins înclinat la aparat cu discuri",
     "th": "เครื่องอินไคลน์เพรสแบบใส่แผ่นน้ำหนัก"
    },
@@ -21135,7 +21135,7 @@
     "it": "Seated Machine Shoulder Press (Neutral)",
     "es": "Seated Machine Shoulder Press (Neutral)",
     "pt": "Seated Machine Shoulder Press (Neutral)",
-    "ja": "シートマシンショルダープレス(中立)",
+    "ja": "シーテッド・マシンショルダープレス（ニュートラル）",
     "ro": "Seated Machine Shoulder Press (Neutral)",
     "th": "Seated Machine Shoulder Press (Neutral)"
    },
@@ -21173,7 +21173,7 @@
     "it": "Standing Hip CARs",
     "es": "Standing Hip CARs",
     "pt": "Standing Hip CARs",
-    "ja": "ヒップカースタンド",
+    "ja": "スタンディング・ヒップCARs",
     "ro": "Standing Hip CARs",
     "th": "Standing Hip CARs"
    },
@@ -21210,7 +21210,7 @@
     "it": "Shoulder CARs",
     "es": "Shoulder CARs",
     "pt": "Shoulder CARs",
-    "ja": "ショルダーカー",
+    "ja": "ショルダーCARs",
     "ro": "Shoulder CARs",
     "th": "Shoulder CARs"
    },
@@ -21247,7 +21247,7 @@
     "it": "Ankle CARs",
     "es": "Ankle CARs",
     "pt": "Ankle CARs",
-    "ja": "アンクル車",
+    "ja": "アンクルCARs",
     "ro": "Ankle CARs",
     "th": "Ankle CARs"
    },
@@ -21285,7 +21285,7 @@
     "it": "90/90 Shin Box Switch",
     "es": "90/90 Shin Box Switch",
     "pt": "90/90 Shin Box Switch",
-    "ja": "90/90 箱スイッチ",
+    "ja": "90/90シンボックススイッチ",
     "ro": "90/90 Shin Box Switch",
     "th": "90/90 Shin Box Switch"
    },
@@ -21323,7 +21323,7 @@
     "it": "Frog Stretch",
     "es": "Frog Stretch",
     "pt": "Frog Stretch",
-    "ja": "カエルストレッチ",
+    "ja": "フロッグストレッチ",
     "ro": "Frog Stretch",
     "th": "Frog Stretch"
    },
@@ -21361,7 +21361,7 @@
     "it": "Pigeon Stretch",
     "es": "Pigeon Stretch",
     "pt": "Pigeon Stretch",
-    "ja": "ピジョンストレッチ",
+    "ja": "鳩のポーズストレッチ",
     "ro": "Pigeon Stretch",
     "th": "Pigeon Stretch"
    },
@@ -21398,7 +21398,7 @@
     "it": "Thread-the-Needle Stretch",
     "es": "Thread-the-Needle Stretch",
     "pt": "Thread-the-Needle Stretch",
-    "ja": "糸の針の伸張",
+    "ja": "針の糸通しストレッチ",
     "ro": "Thread-the-Needle Stretch",
     "th": "Thread-the-Needle Stretch"
    },
@@ -21435,7 +21435,7 @@
     "it": "Brettzel Stretch",
     "es": "Brettzel Stretch",
     "pt": "Brettzel Stretch",
-    "ja": "Brettzelストレッチ",
+    "ja": "ブレッツェルストレッチ",
     "ro": "Brettzel Stretch",
     "th": "Brettzel Stretch"
    },
@@ -21474,7 +21474,7 @@
     "it": "Jefferson Curl",
     "es": "Jefferson Curl",
     "pt": "Jefferson Curl",
-    "ja": "ジェファーソン・カール",
+    "ja": "ジェファーソンカール",
     "ro": "Jefferson Curl",
     "th": "Jefferson Curl"
    },
@@ -21511,7 +21511,7 @@
     "it": "Single-Leg Balance Reach",
     "es": "Single-Leg Balance Reach",
     "pt": "Single-Leg Balance Reach",
-    "ja": "シングルラグバランスリーチ",
+    "ja": "シングルレッグ・バランスリーチ",
     "ro": "Single-Leg Balance Reach",
     "th": "Single-Leg Balance Reach"
    },
@@ -21555,7 +21555,7 @@
     "it": "Steel Mace 360",
     "es": "Steel Mace 360",
     "pt": "Steel Mace 360",
-    "ja": "鋼鉄マケ360",
+    "ja": "スチールメイス360",
     "ro": "Steel Mace 360",
     "th": "Steel Mace 360"
    },
@@ -21599,7 +21599,7 @@
     "it": "Steel Mace 10-to-2",
     "es": "Steel Mace 10-to-2",
     "pt": "Steel Mace 10-to-2",
-    "ja": "スチールマケ10〜2",
+    "ja": "スチールメイス 10-to-2",
     "ro": "Steel Mace 10-to-2",
     "th": "Steel Mace 10-to-2"
    },
@@ -21641,7 +21641,7 @@
     "it": "Steel Mace Uppercut",
     "es": "Steel Mace Uppercut",
     "pt": "Steel Mace Uppercut",
-    "ja": "スチールメークアッパーカット",
+    "ja": "スチールメイス・アッパーカット",
     "ro": "Steel Mace Uppercut",
     "th": "Steel Mace Uppercut"
    },
@@ -21683,7 +21683,7 @@
     "it": "Steel Mace Offset Press",
     "es": "Steel Mace Offset Press",
     "pt": "Steel Mace Offset Press",
-    "ja": "鋼鉄Maceのオフセット出版物",
+    "ja": "スチールメイス・オフセットプレス",
     "ro": "Steel Mace Offset Press",
     "th": "Steel Mace Offset Press"
    },
@@ -21725,7 +21725,7 @@
     "it": "Steel Mace Offset Squat",
     "es": "Steel Mace Offset Squat",
     "pt": "Steel Mace Offset Squat",
-    "ja": "鋼鉄Maceのオフセットのスクワット",
+    "ja": "スチールメイス・オフセットスクワット",
     "ro": "Steel Mace Offset Squat",
     "th": "Steel Mace Offset Squat"
    },
@@ -21768,7 +21768,7 @@
     "it": "Steel Mace Rotational Lunge",
     "es": "Steel Mace Rotational Lunge",
     "pt": "Steel Mace Rotational Lunge",
-    "ja": "鋼鉄マケの回転Lunge",
+    "ja": "スチールメイス・ローテーショナルランジ",
     "ro": "Steel Mace Rotational Lunge",
     "th": "Steel Mace Rotational Lunge"
    },
@@ -21810,7 +21810,7 @@
     "it": "Steel Mace Single-Arm Swing",
     "es": "Steel Mace Single-Arm Swing",
     "pt": "Steel Mace Single-Arm Swing",
-    "ja": "スチールメークシングルアームスイング",
+    "ja": "スチールメイス・シングルアームスイング",
     "ro": "Steel Mace Single-Arm Swing",
     "th": "Steel Mace Single-Arm Swing"
    },
@@ -21853,7 +21853,7 @@
     "it": "Steel Mace Overhead Carry",
     "es": "Steel Mace Overhead Carry",
     "pt": "Steel Mace Overhead Carry",
-    "ja": "鋼鉄マケの頭上式の運送",
+    "ja": "スチールメイス・オーバーヘッドキャリー",
     "ro": "Steel Mace Overhead Carry",
     "th": "Steel Mace Overhead Carry"
    },
@@ -21893,7 +21893,7 @@
     "it": "Flying Lunge",
     "es": "Flying Lunge",
     "pt": "Flying Lunge",
-    "ja": "Flying Lunge",
+    "ja": "フライングランジ",
     "ro": "Flying Lunge",
     "th": "Flying Lunge"
    },
@@ -21938,7 +21938,7 @@
     "it": "Stationary Bike",
     "es": "Stationary Bike",
     "pt": "Stationary Bike",
-    "ja": "固定バイク",
+    "ja": "フィットネスバイク",
     "ro": "Bicicletă staționară",
     "th": "จักรยานอยู่กับที่"
    },
@@ -22078,7 +22078,7 @@
     "it": "Outdoor Running",
     "es": "Outdoor Running",
     "pt": "Outdoor Running",
-    "ja": "屋外のランニング",
+    "ja": "屋外ランニング",
     "ro": "Outdoor Running",
     "th": "Outdoor Running"
    },
@@ -22166,7 +22166,7 @@
     "it": "Incline Treadmill Walk",
     "es": "Incline Treadmill Walk",
     "pt": "Incline Treadmill Walk",
-    "ja": "インライントレッドミルウォーク",
+    "ja": "インクライン・トレッドミルウォーク",
     "ro": "Incline Treadmill Walk",
     "th": "Incline Treadmill Walk"
    },
@@ -22209,7 +22209,7 @@
     "it": "Rowing Machine",
     "es": "Rowing Machine",
     "pt": "Rowing Machine",
-    "ja": "ロウイングマシン",
+    "ja": "ローイングマシン",
     "ro": "Ergometru de vâslit",
     "th": "เครื่องกรรเชียงบก"
    },
@@ -22252,7 +22252,7 @@
     "it": "Ski Erg",
     "es": "Ski Erg",
     "pt": "Ski Erg",
-    "ja": "スキーアーグ",
+    "ja": "スキーエルゴ",
     "ro": "Ergometru de schi",
     "th": "เครื่องสกีเอิร์ก"
    },
@@ -22386,7 +22386,7 @@
     "it": "Stair Climber",
     "es": "Stair Climber",
     "pt": "Stair Climber",
-    "ja": "階段クライマー",
+    "ja": "ステアクライマー",
     "ro": "Aparat de urcat scări",
     "th": "เครื่องขึ้นบันได"
    },
@@ -22464,7 +22464,7 @@
     "it": "Jump Rope",
     "es": "Jump Rope",
     "pt": "Jump Rope",
-    "ja": "ジャンプロープ",
+    "ja": "縄跳び",
     "ro": "Sărituri cu coarda",
     "th": "กระโดดเชือก"
    },
@@ -22503,7 +22503,7 @@
     "it": "Sled Push or Drag",
     "es": "Sled Push or Drag",
     "pt": "Sled Push or Drag",
-    "ja": "Sledプッシュまたはドラッグ",
+    "ja": "スレッドプッシュ／ドラッグ",
     "ro": "Sanie împinsă sau trasă",
     "th": "ดันหรือลากสเลด"
    },

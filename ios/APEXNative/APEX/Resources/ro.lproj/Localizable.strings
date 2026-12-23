@@ -720,7 +720,7 @@
 "decrease water" = "micșorează apa";
 "Decrease water" = "Scade cantitatea de apă";
 "Deep calorie deficit under a strength session. XP tempered -15%, recovery costs energy" = "Deficit caloric mare într-o zi de forță. XP redus cu 15%; recuperarea consumă energie";
-"Deep ROM. Rest 90-120s" = "Amplitudine mare. Pauză 90-120 secunde";
+"Deep ROM. Rest 90-120s" = "Amplitudine mare. Pauză 90-120 de secunde";
 "Deep stretch" = "Întindere profundă";
 "Deep tissue" = "Masaj profund";
 "Default training time" = "Ora obișnuită de antrenament";
@@ -903,7 +903,7 @@
 "EXAMPLE DAYS" = "EXEMPLE DE ZILE";
 "Example: 4:15:00" = "Exemplu: 4:15:00";
 "Execute the rehearsed pacing and fueling strategy. Use effort as the fallback when conditions differ." = "Aplică strategia de ritm și alimentare pe care ai exersat-o. Dacă condițiile diferă, ghidează-te după efort.";
-"exercise" = "exercițiu";
+"exercise" = "mișcare";
 "Example pace" = "Ritm demonstrativ";
 "Exercise complete" = "Exercițiu finalizat";
 "Exercise instructions" = "Instrucțiuni pentru exercițiu";
@@ -911,7 +911,7 @@
 "Exercise logged." = "Exercițiu înregistrat.";
 "Exercise removed" = "Exercițiul a fost eliminat";
 "Exercise saved. Rest continues." = "Exercițiul a fost salvat. Pauza continuă.";
-"exercises" = "exerciții";
+"exercises" = "mișcări";
 "Exit" = "Ieșire";
 "Expand" = "Extinde";
 "Expanded" = "Extins";
@@ -1343,7 +1343,7 @@
 "lean athletic function starts high, with energy availability, cycle changes and recovery treated as watchpoints." = "funcția atletică a unui corp suplu pornește de la un nivel ridicat, iar energia disponibilă, schimbările ciclului și recuperarea sunt urmărite atent.";
 "Lean bulk" = "Masă musculară controlată";
 "LEAN BULK" = "MASĂ CONTROLATĂ";
-"Lean dinner" = "Cină slabă";
+"Lean dinner" = "Cină ușoară";
 "Lean power · morning performance · resilient conditioning" = "Forță definită · performanță dimineața · condiție rezistentă";
 "Lean power, abs and conditioning" = "Forță, abdomen definit și condiție";
 "Lean recomp" = "Recompoziție";
@@ -1786,7 +1786,7 @@
 "OPTIONS" = "OPȚIUNI";
 "Or DB OHP" = "Sau împins cu gantere deasupra capului";
 "Or inverted row under table" = "Sau ramat invers sub masă";
-"Or single-leg RDL if load feels light. Hams at max stretch, flat spine. Rest 90-120s" = "Sau RDL pe un picior dacă greutatea pare mică. Întinde bine posteriorii, spatele drept. Pauză 90-120 secunde";
+"Or single-leg RDL if load feels light. Hams at max stretch, flat spine. Rest 90-120s" = "Sau RDL pe un picior dacă greutatea pare mică. Întinde bine femuralii, spatele drept. Pauză 90-120 de secunde";
 "Orbit" = "Orbit";
 "Orbit asks about timing only. It does not interpret a procedure." = "Orbit întreabă doar despre moment. Nu interpretează procedura.";
 "Orbit can match route characteristics during specific training." = "Orbit poate potrivi caracteristicile traseului în antrenamentul specific.";
@@ -1869,10 +1869,10 @@
 "Parallettes or bars" = "Mini-paralele sau bare";
 "partial" = "parțial";
 "Partner priority, 1-2 sets for me or stretch" = "Prioritate partenerului; 1-2 seturi pentru mine sau stretching";
-"Partner-sync block 1 of 3." = "Bloc sincronizat cu partenerul 1 din 3.";
-"Partner-sync block 1 of 3. Control every rep." = "Bloc sincronizat cu partenerul 1 din 3. Controlează fiecare repetare.";
-"Partner-sync block 2 of 3." = "Bloc sincronizat cu partenerul 2 din 3.";
-"Partner-sync block 3 of 3." = "Bloc sincronizat cu partenerul 3 din 3.";
+"Partner-sync block 1 of 3." = "Blocul 1 din 3, sincronizat cu partenerul.";
+"Partner-sync block 1 of 3. Control every rep." = "Blocul 1 din 3, sincronizat cu partenerul. Controlează fiecare repetare.";
+"Partner-sync block 2 of 3." = "Blocul 2 din 3, sincronizat cu partenerul.";
+"Partner-sync block 3 of 3." = "Blocul 3 din 3, sincronizat cu partenerul.";
 "Paste" = "Lipește";
 "Paste copied day" = "Lipește ziua copiată";
 "Paste day" = "Lipește ziua";
@@ -2180,7 +2180,7 @@
 "Resistance band" = "Bandă elastică";
 "rest" = "pauză";
 "Rest" = "Pauză";
-"Rest 90-120s" = "Pauză 90-120 secunde";
+"Rest 90-120s" = "Pauză 90-120 de secunde";
 "Rest day" = "Zi de odihnă";
 "Rest over." = "Pauza s-a terminat.";
 "Rest seconds" = "Secunde de pauză";
@@ -3312,7 +3312,7 @@
 "Average daily energy" = "Energie medie zilnică";
 "Average daily water" = "Apă medie zilnică";
 "Client email" = "E-mailul clientului";
-"Coach note" = "Nota antrenorului";
+"Coach note" = "Notă de la antrenor";
 "Coach workspace" = "Spațiul antrenorului";
 "Coach-sponsored accounts follow the coach plan. An individual subscription keeps custom workouts available." = "Conturile oferite de antrenor urmează planul acestuia. Un abonament individual păstrează disponibile antrenamentele personalizate.";
 "Create private invite" = "Creează invitație privată";
@@ -3489,7 +3489,7 @@
 "Takes the edge off caffeine without removing the alertness. Commonly paired one-to-one or two-to-one with it." = "Taie din nervozitatea cofeinei fără să îi ia din vigilență. Se combină de obicei unu la unu sau doi la unu cu ea.";
 "A choline source studied for cognition and, in small trials, power output. Evidence is early and the effect sizes are modest." = "O sursă de colină studiată pentru funcția cognitivă și, în studii mici, pentru puterea musculară. Dovezile sunt timpurii, iar efectele modeste.";
 "An adaptogen with reasonable evidence for fatigue and perceived stress, weaker evidence for performance. Standardised extracts vary widely in strength." = "Un adaptogen cu dovezi rezonabile pentru oboseală și stresul perceput, și mai slabe pentru performanță. Extractele standardizate variază mult ca putere.";
-"Root-only extracts are the ones used in most strength and anxiety trials, and are the higher-withanolide, daytime-marketed form. Thyroid and hormonal activity; not for use in pregnancy." = "Extractele doar din rădăcină sunt cele folosite în majoritatea studiilor pe forță și anxietate, au conținut mai mare de witanolide și sunt promovate pentru utilizare în timpul zilei. Are activitate tiroidiană și hormonală; nu se folosește în sarcină.";
+"Root-only extracts are the ones used in most strength and anxiety trials, and are the higher-withanolide, daytime-marketed form. Thyroid and hormonal activity; not for use in pregnancy." = "Extractele doar din rădăcină sunt cele folosite în majoritatea studiilor pe forță și anxietate, au conținut mai mare de witanolide și sunt promovate pentru utilizare în timpul zilei. Au activitate tiroidiană și hormonală; nu se folosește în sarcină.";
 "Root-and-leaf extracts carry more withaferin A and are marketed for calm and sleep rather than for training. Fewer trials than the root-only form, at lower doses." = "Extractele din rădăcină și frunze conțin mai multă witaferină A și sunt promovate pentru calm și somn, nu pentru antrenament. Au mai puține studii decât forma din rădăcină, la doze mai mici.";
 "Improves memory formation over eight to twelve weeks rather than acutely. Commonly causes stomach upset if taken without food." = "Îmbunătățește formarea memoriei pe parcursul a opt până la douăsprezece săptămâni, nu imediat. Deranjează frecvent stomacul dacă este luat fără mâncare.";
 "Early human trials on cognition and mood are small and short. Popular well ahead of its evidence." = "Studiile timpurii pe oameni privind funcția cognitivă și dispoziția sunt mici și scurte. Popular cu mult înaintea dovezilor.";
@@ -3663,7 +3663,7 @@
 "%@ · %@ %d" = "%@ · %@ %d";
 "%@, %@ %d" = "%@, %@ %d";
 "%@. %@ %d of %d." = "%@. %@ %d din %d.";
-"%d completed workouts between" = "%d antrenamente finalizate între";
+"%d completed workouts between" = "%d antrenamente finalizate între ele";
 "%d days apart" = "la %d zile distanță";
 "%d kcal · %@ · %@" = "%d kcal · %@ · %@";
 "%d recorded" = "%d înregistrate";
@@ -4355,7 +4355,7 @@
 "Band Face Pulls (2s hold)" = "Face pull cu bandă (menținere 2 s)";
 "Baseline calibrated: VO2max   from your watch pulled Endurance toward  " = "Reper calibrat: VO2max   de pe ceas a ajustat Anduranța spre  ";
 "Baseline credit:   Apple Health workouts in the 60 days before FITR MAX" = "Credit inițial:   antrenamente Apple Health în cele 60 de zile dinainte de FITR MAX";
-"Below last time" = "Sub ultima dată";
+"Below last time" = "Mai puțin decât data trecută";
 "Berries or apple" = "Fructe de pădure sau măr";
 "Best default; use measured trends instead of cutting harder too soon." = "Cea mai bună opțiune implicită; urmează tendințele măsurate în loc să tai mai agresiv prea devreme.";
 "Bodyweight and only the equipment you select" = "Greutatea corporală și numai echipamentul pe care îl selectați";
@@ -5896,7 +5896,7 @@
 "Build the streak" = "Construiește-ți seria";
 "Creatine pays off when taken every day. Pair it with something you already do daily." = "Creatina dă rezultate când e luată zilnic. Asociaz-o cu ceva ce faci deja în fiecare zi.";
 "Taken on %d of %d days · longest streak %d days" = "Luată în %d din %d zile · cea mai lungă serie %d zile";
-"Logged on %d days" = "Înregistrate în %d zile";
+"Logged on %d days" = "Înregistrată în %d zile";
 "Next: %@" = "Următorul: %@";
 "About the same volume" = "Cam același volum";
 "Enough to fill %@" = "Suficient pentru a umple %@";
@@ -6450,3 +6450,4 @@
 "mg" = "mg";
 "For your body weight. Loads in workouts stay in kilograms." = "Pentru greutatea corpului. Greutățile din antrenamente rămân în kilograme.";
 "Weight (lb)" = "Greutate (lb)";
+"You increased %@ by %@ kg across %@." = "Ai crescut greutatea de lucru pentru %1$@ cu %2$@ kg în %3$@.";

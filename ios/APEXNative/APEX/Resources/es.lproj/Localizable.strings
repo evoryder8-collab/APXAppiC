@@ -1458,7 +1458,7 @@
 "%d recorded · %d total reps" = "%d registrados · %d repeticiones totales";
 "%d kcal · finish recorded" = "%d kcal · final registrado";
 "%d km · paused and protected" = "%d km · en pausa y protegida";
-"%d completed workouts between" = "%d entrenamientos completados entre";
+"%d completed workouts between" = "%d entrenamientos completados entre medias";
 "%d planned sessions completed in the last 14 days." = "%d sesiones previstas completadas en los últimos 14 días.";
 "%d structured meals recorded · %.0f kcal." = "%d comidas estructuradas registradas · %.0f kcal.";
 "Add food · %d kcal" = "Añadir · %d kcal";
@@ -6472,3 +6472,4 @@
 "mg" = "mg";
 "For your body weight. Loads in workouts stay in kilograms." = "Para tu peso corporal. Las cargas de los entrenamientos siguen en kilogramos.";
 "Weight (lb)" = "Peso (lb)";
+"You increased %@ by %@ kg across %@." = "Aumentaste %1$@ %2$@ kg en %3$@.";

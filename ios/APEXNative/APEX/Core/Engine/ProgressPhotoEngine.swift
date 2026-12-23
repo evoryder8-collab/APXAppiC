@@ -414,7 +414,7 @@ enum ProgressPhotoEngine {
                 guard value > 0 else { return nil }
                 let shown = value.formatted(.number.locale(locale))
                 return Figure(kind: kind, value: shown, caption: language.text(value == 1 ? one : many),
-                              spoken: shown + " " + language.text(value == 1 ? one : many))
+                              spoken: shown + " " + locale.noun(language.text(value == 1 ? one : many), after: shown))
             }
 
             let moved = units.weight == .kilograms && movedKG >= 999.5

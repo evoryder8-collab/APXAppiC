@@ -142,6 +142,35 @@ final class LocalizationTests: XCTestCase {
                        "Bench / Plyo Box / Step · Chest, Triceps, Front delts")
     }
 
+    /// A list of movements asks for every name. Trying the sentence patterns on each took a tenth of a second.
+    func testMovementNamesAreFoundWithoutTryingTheSentencePatterns() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        for language in AppLanguage.allCases where language != .english {
+            state.language = language
+            LanguageState.compiledPatterns = [:]
+            for item in ExerciseCatalog.choices { _ = state.text(item.name) }
+            XCTAssertEqual(LanguageState.compiledPatterns.count, 0, language.rawValue)
+        }
+        state.language = .german
+        XCTAssertNotEqual(state.text("Very active day: oats 45 g instead of 80 g."), "Very active day: oats 45 g instead of 80 g.")
+        XCTAssertGreaterThan(LanguageState.compiledPatterns.count, 0)
+    }
+
+    /// The website and older builds read the stored name, so an untouched "Frühstück" stays "Breakfast" there.
+    func testAnUntouchedMealNameIsStoredInEnglish() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        state.language = .german
+        let request = MealComposerRequest.create(date: .now, slot: "breakfast")
+        XCTAssertEqual(request.shownName("Breakfast", in: state), "Frühstück")
+        XCTAssertEqual(request.storedName("Frühstück", in: state), "Breakfast")
+        XCTAssertEqual(request.storedName("Frühstück bei Oma", in: state), "Frühstück bei Oma")
+        XCTAssertEqual(request.shownName("Frühstück bei Oma", in: state), "Frühstück bei Oma")
+    }
+
     func testOneOfSomethingIsCountedInTheSingular() {
         let state = LanguageState.shared
         let previous = state.language
@@ -167,6 +196,52 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual([2, 19, 20, 45, 100, 101, 119, 120].map { state.count($0, one: "1 session", many: "%d sessions") },
                        ["2 sesiuni", "19 sesiuni", "20 de sesiuni", "45 de sesiuni", "100 de sesiuni", "101 sesiuni", "119 sesiuni", "120 de sesiuni"])
         XCTAssertEqual(state.count(25, one: "1 day apart", many: "%d days apart"), "la 25 de zile distanță")
+    }
+
+    /// Romanian says "19 zile", but "20 de zile": every sentence with a number goes through one rule.
+    func testRomanianJoinsAnAmountFromTwentyOnToItsNoun() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        state.language = .romanian
+
+        XCTAssertEqual([1, 2, 19, 20, 21, 99, 100, 101, 119, 120, 1_015, 1_234].map { state.format("%d days", $0) },
+                       ["1 zile", "2 zile", "19 zile", "20 de zile", "21 de zile", "99 de zile", "100 de zile", "101 zile", "119 zile",
+                        "120 de zile", "1.015 zile", "1.234 de zile"])
+        let sentences: [(String, [CVarArg], String)] = [
+            ("Taken on %d of %d days · longest streak %d days", [20, 30, 21], "Luată în 20 din 30 de zile · cea mai lungă serie 21 de zile"),
+            ("Taken on %d of %d days · longest streak %d days", [25, 119, 3], "Luată în 25 din 119 zile · cea mai lungă serie 3 zile"),
+            ("SET %d OF %d", [20, 25], "SETUL 20 DIN 25"),
+            ("%d SETS · %@ %@", [20, "30", "s"], "20 DE SETURI · 30 s"),
+            ("%d millilitres water", [250], "250 de mililitri de apă"),
+            ("%d / 300 points", [120], "120 / 300 de puncte"),
+            ("%d kcal", [450], "450 kcal"), ("%d min", [45], "45 min"), ("%d ml", [250], "250 ml"), ("%d g", [30], "30 g"),
+            ("%.1f km", [22.5], "22,5 km"), ("%.0f kg", [100.0], "100 kg"), ("%d percent", [80], "80 la sută"),
+            ("%+.1f over %d days · tap for the full story", [22.5, 28], "+22,5 în 28 de zile · apasă pentru povestea completă"),
+            ("%@ steps · %@", ["8.432", "x"], "8.432 de pași · x"), ("%@ steps · %@", ["2.012", "x"], "2.012 pași · x"),
+            // A name a person typed stays as it is, also when it looks like an amount.
+            ("%@ · %d items", ["20 zile fără zahăr", 3], "20 zile fără zahăr · 3 elemente"),
+            ("%@ · %d items", ["Prânz", 24], "Prânz · 24 de elemente"),
+        ]
+        for (key, values, expected) in sentences {
+            XCTAssertEqual(state.language.locale.format(state.text(key), values), expected)
+        }
+        XCTAssertEqual(state.text("42 minutes at comfortably hard, controlled effort."), "42 de minute la un efort susținut, dar controlat.")
+        XCTAssertEqual(state.text("12 minutes at comfortably hard, controlled effort."), "12 minute la un efort susținut, dar controlat.")
+        XCTAssertEqual(state.text("Baseline credit: 24 Apple Health workouts in the 60 days before FITR MAX"),
+                       "Credit inițial: 24 de antrenamente Apple Health în cele 60 de zile dinainte de FITR MAX")
+
+        let locale = state.language.locale
+        XCTAssertEqual(["12", "15–20", "20–115", "1.234", "22,5", "+25", "MAX", ""].map { locale.noun("repetări", after: $0) },
+                       ["repetări", "de repetări", "repetări", "de repetări", "repetări", "de repetări", "repetări", "repetări"])
+        XCTAssertEqual([locale.noun("REPETĂRI", after: "20"), locale.noun("kg", after: "20"), locale.noun("selectate", after: "20")],
+                       ["DE REPETĂRI", "kg", "selectate"])
+        XCTAssertEqual(ExerciseLogging.localized("20 reps", language: state), "20 de repetări")
+        XCTAssertEqual(ExerciseLogging.localized("45 seconds", language: state), "45 de secunde")
+
+        state.language = .german
+        XCTAssertEqual(state.format("%d days", 20), "20 Tage")
+        XCTAssertEqual(state.language.locale.noun("minute", after: "20"), "minute")
     }
 
     func testHydrationPresetNamesAreNaturalInEveryOfferedLanguage() {

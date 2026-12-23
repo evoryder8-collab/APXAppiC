@@ -2407,9 +2407,27 @@
           }
         },
         "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adaugă %1$lld mililitri de %2$@"
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Adaugă %1$lld mililitri de %2$@"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Adaugă %1$lld mililitru de %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Adaugă %1$lld de mililitri de %2$@"
+                }
+              }
+            }
           }
         },
         "th": {
@@ -3789,13 +3807,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld mL entfernen"
+            "value": "%lld ml entfernen"
           }
         },
         "de-CH": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld mL entferne"
+            "value": "%lld ml entferne"
           }
         },
         "es": {
@@ -3941,9 +3959,27 @@
           }
         },
         "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld mililitri, %2$@"
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld mililitri, %2$@"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld mililitru, %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld de mililitri, %2$@"
+                }
+              }
+            }
           }
         },
         "th": {

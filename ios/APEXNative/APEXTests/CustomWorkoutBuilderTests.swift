@@ -209,8 +209,6 @@ final class CustomWorkoutBuilderTests: XCTestCase {
         id: String = "test",
         category: String = "calisthenics",
         unit: String = "reps",
-        names: [String: String] = [:],
-        aliases: [String: [String]] = [:],
         muscles: [String] = ["chest"]
     ) -> ExerciseCatalogItem {
         ExerciseCatalogItem(
@@ -229,8 +227,8 @@ final class CustomWorkoutBuilderTests: XCTestCase {
             perSide: false,
             loadable: category == "weights" || category == "machine",
             incrementKG: category == "weights" || category == "machine" ? 2.5 : 0,
-            names: names,
-            aliases: aliases
+            names: [:],
+            aliases: [:]
         )
     }
 
@@ -814,20 +812,41 @@ final class CustomWorkoutBuilderTests: XCTestCase {
     }
 
     func testSearchFindsAMovementThroughAnAliasInAnotherLanguage() {
-        let push = item(names: ["ro": "Flotări"], aliases: ["ro": ["flotari"]])
-        XCTAssertTrue(push.matches("flotari", language: .english))
-        XCTAssertTrue(push.matches("Flotări", language: .english))
-        XCTAssertFalse(push.matches("deadlift", language: .english))
+        for typed in ["flotari", "Flotări", "FLOTARI"] {
+            XCTAssertTrue(found(typed).contains("push_up"), typed)
+        }
+        XCTAssertFalse(found("deadlift").contains("push_up"))
     }
 
-    func testSearchIgnoresCaseAndDiacritics() {
-        let push = item(names: ["ro": "Flotări"])
-        XCTAssertTrue(push.matches("FLOTARI", language: .romanian))
-        XCTAssertTrue(push.matches("push", language: .english))
+    /// A hyphen, an accent or a space at the end is not worth an empty list.
+    func testSearchReadsPlainWords() {
+        XCTAssertTrue(found("push up").contains("push_up"))
+        XCTAssertTrue(found("chin up").contains("chin_up"))
+        XCTAssertTrue(found("step up").contains("step_up"))
+        XCTAssertEqual(found("push up"), found("Push-Up"))
+        XCTAssertFalse(found("deadlift").isEmpty)
+        XCTAssertEqual(found("deadlift "), found("deadlift"))
+        XCTAssertTrue(found("flexion inclinada", .spanish).contains("incline_push_up"))
+        XCTAssertEqual(found(" ").count, ExerciseCatalog.choices.count)
     }
 
-    func testEmptyQueryKeepsEverything() {
-        XCTAssertTrue(item().matches("", language: .english))
+    func testEveryLanguageFindsTheNameItShows() {
+        let state = LanguageState.shared
+        let previous = state.language
+        defer { state.language = previous }
+        for language in AppLanguage.allCases {
+            state.language = language
+            for index in stride(from: 0, to: ExerciseCatalog.choices.count, by: 20) {
+                let item = ExerciseCatalog.choices[index]
+                let shown = state.text(item.name)
+                let typed = shown.folding(options: .diacriticInsensitive, locale: nil).lowercased().replacing("-", with: " ") + " "
+                XCTAssertTrue(found(typed, language).contains(item.id), "\(language.rawValue): \(typed)")
+            }
+        }
+    }
+
+    private func found(_ typed: String, _ language: AppLanguage = .english) -> [String] {
+        ExerciseCatalog.search(typed, category: "all", language: language).map(\.id)
     }
 
     func testRepBasedEstimateMatchesTheWebArithmetic() {

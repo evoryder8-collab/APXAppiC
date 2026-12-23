@@ -1768,6 +1768,18 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertEqual(WorkoutReceipt.insightText(up, language: state),
                        "You increased Bench Press by 2.5 kg across 31 days. Estimated strength rose 6.0 kg.")
 
+        // The sentence claims a rise only when the estimate rose.
+        let heavierForFewerReps = [0, -3.4, nil].map { change in
+            StrengthProgress.SessionInsight(
+                key: "id:bench", name: "Bench Press", current: point,
+                previous: reference, reference: reference, daysCompared: 31,
+                loadDelta: 2.5, estimated1RMDelta: change
+            )
+        }
+        for insight in heavierForFewerReps {
+            XCTAssertEqual(WorkoutReceipt.insightText(insight, language: state), "You increased Bench Press by 2.5 kg across 31 days.")
+        }
+
         let flat = StrengthProgress.SessionInsight(
             key: "id:bench", name: "Bench Press", current: point,
             previous: reference, reference: reference, daysCompared: 31,
@@ -1792,9 +1804,12 @@ final class WorkoutReceiptTests: XCTestCase {
         state.language = .german
         XCTAssertEqual(WorkoutReceipt.insightText(up, language: state),
                        "Du hast Bankdrücken über 31 Tage um 2,5 kg gesteigert. Die geschätzte Kraft stieg um 6,0 kg.")
+        state.language = .romanian
+        XCTAssertEqual(WorkoutReceipt.insightText(up, language: state),
+                       "Ai crescut greutatea de lucru pentru Împins la bancă cu 2,5 kg în 31 de zile. Forța estimată a urcat cu 6,0 kg.")
         for language in AppLanguage.allCases where language != .english {
             state.language = language
-            for insight in [up, flat, down, baseline] {
+            for insight in [up, flat, down, baseline] + heavierForFewerReps {
                 let sentence = WorkoutReceipt.insightText(insight, language: state)
                 for english in ["increased", "steady", "below", "baseline", "days", "Bench Press"] {
                     XCTAssertFalse(sentence.contains(english), "\(language.rawValue): \(sentence)")

@@ -14,6 +14,7 @@ import {
 } from '../../lib/progressPhoto'
 import { createProgressComparisonPoster, journeyFigures, type JourneyFigure, type ProgressExportMode, type ProgressJourney } from '../../lib/progressComparison'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
+import { romanianJoint } from '../../lib/translations'
 
 const IDENTITY = { scale: 1, x: 0, y: 0 }
 
@@ -33,7 +34,7 @@ const COPY = {
     share: 'Card de progres pentru distribuire', preserve: 'Zoomul și poziționarea actuală sunt păstrate în imaginea PNG de înaltă rezoluție.', creating: 'Se creează imaginea PNG…', export: 'Exportă PNG',
     mismatch: 'Ai selectat poziții diferite. Pozițiile identice oferă o comparație mai corectă.', zoomOut: 'Micșorează', zoomIn: 'Mărește', movement: 'Mod de deplasare a comparației',
     framingMismatch: 'Ai selectat încadrări diferite. Pentru cea mai clară comparație, combină două fotografii Corp întreg, Trunchi sau Liber.',
-    days: (value: number) => `${value} zile între fotografii`, workouts: (value: number) => `${value} antrenamente finalizate între date`,
+    days: (value: number) => `${value}${romanianJoint(value)} zile între fotografii`, workouts: (value: number) => `${value}${romanianJoint(value)} antrenamente finalizate între date`,
     loading: 'Fotografiile încă se încarcă.', failure: 'Imaginea nu a putut fi exportată. Așteaptă încărcarea fotografiilor și încearcă din nou.',
   },
   th: {

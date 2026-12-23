@@ -7,7 +7,7 @@ import {
   setIntroLanguage,
   type IntroLanguage,
 } from './introLanguage'
-import { ACTIVITY_TRANSLATIONS, COUNTED_UNITS, DATE_WORDS, UI_TRANSLATIONS, translatePlanBadge } from './translations'
+import { ACTIVITY_TRANSLATIONS, COUNTED_UNITS, DATE_WORDS, UI_TRANSLATIONS, romanianJoint, translatePlanBadge } from './translations'
 import { translateAvatarAssessmentSummary } from './avatarLocalization'
 import { replaceInterfaceSegment } from './translationSegments'
 import { displayBrand } from './brand'
@@ -142,10 +142,9 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   const unit = counted && value !== 'minute' && COUNTED_UNITS.find(([one, many]) => counted[2] === one || counted[2] === many)
   if (unit) {
     const template = unit[language === 'th' ? 4 : (counted[1] ? counted[1] === '1' : counted[2] !== unit[1]) ? 2 : 3]
-    // Romanian says 20 de seturi, but 119 zile and 25 kg. A unit sign has one form, a noun has two.
-    const amount = Number(counted[1]?.replace(/^[~≈+-]?\s?|,/g, '')) || 0
-    const joint = language === 'ro' && unit[2] !== unit[3] && new Intl.PluralRules('ro').select(amount) === 'other' ? ' de' : ''
-    return (counted[1] ? template.replace('#', counted[1] + joint) : template.replace('# ', '')) + counted[3]
+    // A unit sign has one form and takes no "de" (25 kg), a noun has two.
+    const joint = language === 'ro' && unit[2] !== unit[3] ? romanianJoint(counted[1] ?? 0) : ''
+    return (counted[1] ? template.replace('#', counted[1] + (template === template.toUpperCase() ? joint.toUpperCase() : joint)) : template.replace('# ', '')) + counted[3]
   }
   const duration = value.match(/^([\d.,]+ h) (\d+ min)$/)
   if (duration) return `${translateInterfaceText(duration[1], language)} ${translateInterfaceText(duration[2], language)}`
@@ -221,7 +220,7 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   if (shortVersion) return language === 'ro' ? `Ai puțin timp? Fă versiunea de ${shortVersion[1]} min` : `เวลาน้อยใช่ไหม? ทำเวอร์ชัน ${shortVersion[1]} นาที`
   const closeRace = value.match(/^There are (\d+) days until the race, which is shorter than Orbit’s 12-week marathon-specific block\. Choose a later event or change the objective rather than compressing the progression\.$/)
   if (closeRace) return language === 'ro'
-    ? `Mai sunt ${closeRace[1]} zile până la cursă, mai puțin decât blocul Orbit de 12 săptămâni specific maratonului. Alege un eveniment ulterior sau schimbă obiectivul în loc să comprimi progresia.`
+    ? `Mai sunt ${closeRace[1]}${romanianJoint(closeRace[1])} zile până la cursă, mai puțin decât blocul Orbit de 12 săptămâni specific maratonului. Alege un eveniment ulterior sau schimbă obiectivul în loc să comprimi progresia.`
     : `เหลือ ${closeRace[1]} วันก่อนแข่ง ซึ่งสั้นกว่าช่วงฝึกเฉพาะมาราธอน 12 สัปดาห์ของ Orbit ควรเลือกรายการที่ช้ากว่านี้หรือเปลี่ยนเป้าหมาย แทนการเร่งแผน`
   const foundationGate = value.match(/^Foundation to First Marathon was selected because the recent base is below the marathon-specific gate: (\d+) run days per week, approximately (\d+) km per week and a longest recent run near (\d+) km\.$/)
   if (foundationGate) return language === 'ro'
@@ -229,19 +228,19 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
     : `เลือกแผนพื้นฐานสู่มาราธอนแรก เพราะพื้นฐานช่วงหลังยังต่ำกว่าเกณฑ์ฝึกเฉพาะมาราธอน: วิ่ง ${foundationGate[1]} วันต่อสัปดาห์ ประมาณ ${foundationGate[2]} กม. ต่อสัปดาห์ และวิ่งยาวล่าสุดราว ${foundationGate[3]} กม.`
   const foundationTimeline = value.match(/^The race is (\d+) days away, but a credible Foundation plus marathon-specific journey needs approximately (\d+) days\. A later race is recommended\.$/)
   if (foundationTimeline) return language === 'ro'
-    ? `Cursa este peste ${foundationTimeline[1]} zile, dar o Fundație realistă urmată de pregătirea specifică necesită aproximativ ${foundationTimeline[2]} zile. Este recomandată o cursă ulterioară.`
+    ? `Cursa este peste ${foundationTimeline[1]}${romanianJoint(foundationTimeline[1])} zile, dar o Fundație realistă urmată de pregătirea specifică necesită aproximativ ${foundationTimeline[2]}${romanianJoint(foundationTimeline[2])} zile. Este recomandată o cursă ulterioară.`
     : `การแข่งขันเหลือ ${foundationTimeline[1]} วัน แต่เส้นทางพื้นฐานรวมช่วงฝึกเฉพาะมาราธอนที่สมเหตุผลต้องใช้ประมาณ ${foundationTimeline[2]} วัน จึงแนะนำให้เลือกรายการที่ช้ากว่านี้`
   const sessionMinutes = value.match(/^(\d+) minutes at (controlled marathon effort inside the session|comfortably hard, controlled effort)\.$/)
   if (sessionMinutes) {
     if (language === 'ro') return sessionMinutes[2].startsWith('controlled marathon')
-      ? `${sessionMinutes[1]} minute la efort de maraton controlat în cadrul sesiunii.`
-      : `${sessionMinutes[1]} minute la un efort susținut, dar confortabil și controlat.`
+      ? `${sessionMinutes[1]}${romanianJoint(sessionMinutes[1])} minute la efort de maraton controlat în cadrul sesiunii.`
+      : `${sessionMinutes[1]}${romanianJoint(sessionMinutes[1])} minute la un efort susținut, dar confortabil și controlat.`
     return sessionMinutes[2].startsWith('controlled marathon')
       ? `${sessionMinutes[1]} นาทีที่ระดับแรงมาราธอนแบบควบคุมภายในเซสชัน`
       : `${sessionMinutes[1]} นาทีที่ระดับหนักพอสบายแบบควบคุม`
   }
   const thresholdBlocks = value.match(/^3 controlled blocks of (\d+) minutes with easy recovery\.$/)
-  if (thresholdBlocks) return language === 'ro' ? `3 blocuri controlate a câte ${thresholdBlocks[1]} minute, cu recuperare ușoară.` : `3 ช่วงแบบควบคุม ช่วงละ ${thresholdBlocks[1]} นาที พร้อมพักเบา`
+  if (thresholdBlocks) return language === 'ro' ? `3 blocuri controlate a câte ${thresholdBlocks[1]}${romanianJoint(thresholdBlocks[1])} minute, cu recuperare ușoară.` : `3 ช่วงแบบควบคุม ช่วงละ ${thresholdBlocks[1]} นาที พร้อมพักเบา`
   const campaignWhy = value.match(/^(.+) phase · (.+) campaign · placed to preserve recovery around demanding work\.$/)
   if (campaignWhy) {
     const phase = translateInterfaceText(campaignWhy[1].replace(/\b\w/g, (letter) => letter.toUpperCase()), language)
@@ -257,7 +256,7 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
     return `ช่วง${phase} · แผน ${family} · จัดไว้เพื่อรักษาการฟื้นตัวรอบงานหนัก`
   }
   const completedCampaign = value.match(/^(\d+) campaign sessions are recorded as completed\.$/)
-  if (completedCampaign) return language === 'ro' ? `${completedCampaign[1]} sesiuni din campanie sunt înregistrate ca finalizate.` : `บันทึกการฝึกตามแผนที่เสร็จแล้ว ${completedCampaign[1]} ครั้ง`
+  if (completedCampaign) return language === 'ro' ? `${completedCampaign[1]}${romanianJoint(completedCampaign[1])} sesiuni din campanie sunt înregistrate ca finalizate.` : `บันทึกการฝึกตามแผนที่เสร็จแล้ว ${completedCampaign[1]} ครั้ง`
   const recentLongRuns = value.match(/^(\d+) recent long runs are available for comparison\.$/)
   if (recentLongRuns) return language === 'ro' ? `${recentLongRuns[1]} alergări lungi recente sunt disponibile pentru comparație.` : `มีวิ่งยาวล่าสุด ${recentLongRuns[1]} ครั้งสำหรับเปรียบเทียบ`
   const controlledRuns = value.match(/^(\d+) recent runs were completed at controlled perceived effort\.$/)
@@ -297,7 +296,7 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
     : `การวิ่งมีภาระฟื้นตัวสูง และการฝึกช่วงล่างครั้งถัดไปคือ ${nextLower[1]} Orbit เสนอให้ปกป้องเซสชันนั้นแทนการย้ายอย่างเงียบ ๆ`
   const avatarMinutes = value.match(/^Orbit contributes (\d+) recorded endurance minutes\. The existing Avatar engine receives one authoritative endurance record, not raw GPS points\.$/)
   if (avatarMinutes) return language === 'ro'
-    ? `Orbit contribuie cu ${avatarMinutes[1]} minute de anduranță înregistrate. Motorul Avatar primește o singură înregistrare autoritară de anduranță, nu puncte GPS brute.`
+    ? `Orbit contribuie cu ${avatarMinutes[1]}${romanianJoint(avatarMinutes[1])} minute de anduranță înregistrate. Motorul Avatar primește o singură înregistrare autoritară de anduranță, nu puncte GPS brute.`
     : `Orbit เพิ่มข้อมูลความทนทานที่บันทึกไว้ ${avatarMinutes[1]} นาที ระบบ Avatar จะรับข้อมูลความทนทานที่เชื่อถือได้เพียงรายการเดียว ไม่ใช่จุด GPS ดิบ`
   const kcalLogged = value.match(/^(\d[\d,.]*) kcal logged so far$/)
   if (kcalLogged) return language === 'ro' ? `${kcalLogged[1]} kcal înregistrate până acum` : `บันทึกแล้ว ${kcalLogged[1]} แคลอรี`
@@ -368,7 +367,7 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   if (levelProgress) return language === 'ro' ? `${levelProgress[1]}% până la nivelul ${levelProgress[2]}` : `อีก ${levelProgress[1]}% ถึงระดับ ${levelProgress[2]}`
   const calibrated = value.match(/^Calibrated for (.+): age (\d+), ([\d.]+) (kg|lb)(?:, ([\d.]+)% body fat)? and ([\d.]+) cm\.(?: (.+))?$/)
   if (calibrated) return language === 'ro'
-    ? `Calibrat pentru ${calibrated[1]}: ${calibrated[2]} ani, ${calibrated[3]} ${calibrated[4]}${calibrated[5] ? `, ${calibrated[5]}% grăsime corporală` : ''} și ${calibrated[6]} cm. ${translateInterfaceText(calibrated[7] ?? '', language)}`
+    ? `Calibrat pentru ${calibrated[1]}: ${calibrated[2]}${romanianJoint(calibrated[2])} ani, ${calibrated[3]} ${calibrated[4]}${calibrated[5] ? `, ${calibrated[5]}% grăsime corporală` : ''} și ${calibrated[6]} cm. ${translateInterfaceText(calibrated[7] ?? '', language)}`
     : `ปรับเทียบสำหรับ ${calibrated[1]}: อายุ ${calibrated[2]} ปี น้ำหนัก ${calibrated[3]} ${calibrated[4] === 'lb' ? 'ปอนด์' : 'กก.'}${calibrated[5] ? ` ไขมัน ${calibrated[5]}%` : ''} และส่วนสูง ${calibrated[6]} ซม. ${translateInterfaceText(calibrated[7] ?? '', language)}`
   const baselineLabel = value.match(/^(Strength-Upper|Strength-Lower|Endurance|Flexibility|Joint Health|Health) ([\d.]+)$/)
   if (baselineLabel) return `${translateInterfaceText(baselineLabel[1], language)} ${baselineLabel[2]}`
@@ -378,30 +377,30 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
     : `คะแนนรวมคำนวณจากน้ำหนัก: ความแข็งแรง 25% ความอดทน 20% ข้อต่อ 20% สุขภาพ 20% และความยืดหยุ่น 15% โดยเริ่มที่ ${overallWeights[1]}`
   const rising = value.match(/^Your Overall score has risen ([\d.]+) points over the comparison window, so the current direction is productive\.$/)
   if (rising) return language === 'ro'
-    ? `Scorul general a crescut cu ${rising[1]} puncte în perioada comparată, deci direcția actuală este bună.`
+    ? `Scorul general a crescut cu ${rising[1]}${romanianJoint(rising[1])} puncte în perioada comparată, deci direcția actuală este bună.`
     : `คะแนนรวมเพิ่มขึ้น ${rising[1]} จุดในช่วงที่เปรียบเทียบ แสดงว่าทิศทางปัจจุบันกำลังได้ผล`
   const falling = value.match(/^Your Overall score has fallen ([\d.]+) points over the comparison window, which points to an underfed training or recovery input\.$/)
   if (falling) return language === 'ro'
-    ? `Scorul general a scăzut cu ${falling[1]} puncte în perioada comparată, ceea ce indică alimentație sau recuperare insuficientă.`
+    ? `Scorul general a scăzut cu ${falling[1]}${romanianJoint(falling[1])} puncte în perioada comparată, ceea ce indică alimentație sau recuperare insuficientă.`
     : `คะแนนรวมลดลง ${falling[1]} จุดในช่วงที่เปรียบเทียบ ซึ่งชี้ว่าอาหารหรือการฟื้นตัวยังไม่พอ`
   const restingHeartRate = value.match(/^Resting heart rate up ([\d.]+) bpm this week$/)
   if (restingHeartRate) return language === 'ro'
     ? `Pulsul de repaus a crescut cu ${restingHeartRate[1]} bpm săptămâna aceasta`
     : `ชีพจรขณะพักเพิ่มขึ้น ${restingHeartRate[1]} ครั้งต่อนาทีในสัปดาห์นี้`
   const enduranceDown = value.match(/^Endurance down ([\d.]+) points in 2 weeks$/)
-  if (enduranceDown) return language === 'ro' ? `Anduranța a scăzut cu ${enduranceDown[1]} puncte în 2 săptămâni` : `ความอดทนลดลง ${enduranceDown[1]} จุดใน 2 สัปดาห์`
+  if (enduranceDown) return language === 'ro' ? `Anduranța a scăzut cu ${enduranceDown[1]}${romanianJoint(enduranceDown[1])} puncte în 2 săptămâni` : `ความอดทนลดลง ${enduranceDown[1]} จุดใน 2 สัปดาห์`
   const noCardio = value.match(/^No cardio in (\d+) days$/)
-  if (noCardio) return language === 'ro' ? `Fără cardio de ${noCardio[1]} zile` : `ไม่ได้ทำคาร์ดิโอมา ${noCardio[1]} วัน`
+  if (noCardio) return language === 'ro' ? `Fără cardio de ${noCardio[1]}${romanianJoint(noCardio[1])} zile` : `ไม่ได้ทำคาร์ดิโอมา ${noCardio[1]} วัน`
   const flexibilityDown = value.match(/^Flexibility down ([\d.]+) points over 2 weeks$/)
-  if (flexibilityDown) return language === 'ro' ? `Flexibilitatea a scăzut cu ${flexibilityDown[1]} puncte în 2 săptămâni` : `ความยืดหยุ่นลดลง ${flexibilityDown[1]} จุดใน 2 สัปดาห์`
+  if (flexibilityDown) return language === 'ro' ? `Flexibilitatea a scăzut cu ${flexibilityDown[1]}${romanianJoint(flexibilityDown[1])} puncte în 2 săptămâni` : `ความยืดหยุ่นลดลง ${flexibilityDown[1]} จุดใน 2 สัปดาห์`
   const mobilityDays = value.match(/^(\d+) days since mobility work$/)
-  if (mobilityDays) return language === 'ro' ? `${mobilityDays[1]} zile de la ultima sesiune de mobilitate` : `ไม่ได้ฝึกความคล่องตัวมา ${mobilityDays[1]} วัน`
+  if (mobilityDays) return language === 'ro' ? `${mobilityDays[1]}${romanianJoint(mobilityDays[1])} zile de la ultima sesiune de mobilitate` : `ไม่ได้ฝึกความคล่องตัวมา ${mobilityDays[1]} วัน`
   const jointDown = value.match(/^Joint Health down ([\d.]+) points$/)
-  if (jointDown) return language === 'ro' ? `Sănătatea articulațiilor a scăzut cu ${jointDown[1]} puncte` : `สุขภาพข้อต่อลดลง ${jointDown[1]} จุด`
+  if (jointDown) return language === 'ro' ? `Sănătatea articulațiilor a scăzut cu ${jointDown[1]}${romanianJoint(jointDown[1])} puncte` : `สุขภาพข้อต่อลดลง ${jointDown[1]} จุด`
   const healthDown = value.match(/^Health slipping, ([\d.]+) points in 2 weeks$/)
-  if (healthDown) return language === 'ro' ? `Sănătatea a scăzut cu ${healthDown[1]} puncte în 2 săptămâni` : `สุขภาพลดลง ${healthDown[1]} จุดใน 2 สัปดาห์`
+  if (healthDown) return language === 'ro' ? `Sănătatea a scăzut cu ${healthDown[1]}${romanianJoint(healthDown[1])} puncte în 2 săptămâni` : `สุขภาพลดลง ${healthDown[1]} จุดใน 2 สัปดาห์`
   const pushPullDays = value.match(/^(\d+) days since a push or pull day$/)
-  if (pushPullDays) return language === 'ro' ? `${pushPullDays[1]} zile de la ultima zi de împins sau tras` : `ไม่ได้ฝึกดันหรือดึงมา ${pushPullDays[1]} วัน`
+  if (pushPullDays) return language === 'ro' ? `${pushPullDays[1]}${romanianJoint(pushPullDays[1])} zile de la ultima zi de împins sau tras` : `ไม่ได้ฝึกดันหรือดึงมา ${pushPullDays[1]} วัน`
   const lagging = value.match(/^Strength-Lower is your lagging stat \(([\d.]+) vs ([\d.]+) upper\)$/)
   if (lagging) return language === 'ro'
     ? `Forța părții inferioare este în urmă (${lagging[1]} față de ${lagging[2]} sus)`
@@ -430,7 +429,7 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   if (momentum) return language === 'ro' ? `Direcția este pozitivă: scor general +${momentum[1]}.` : `แนวโน้มเป็นบวก: คะแนนรวม +${momentum[1]}`
   const sessions = value.match(/^(\d+) planned sessions? completed in the last 14 days\.$/)
   if (sessions) return language === 'ro'
-    ? `${sessions[1]} sesiuni planificate finalizate în ultimele 14 zile.`
+    ? `${sessions[1]}${romanianJoint(sessions[1])} sesiuni planificate finalizate în ultimele 14 zile.`
     : `ทำการฝึกตามแผนเสร็จ ${sessions[1]} ครั้งใน 14 วันล่าสุด`
   const proteinTarget = value.match(/^Protein was on target on (\d+)% of logged days\.$/)
   if (proteinTarget) return language === 'ro' ? `Proteina a fost la obiectiv în ${proteinTarget[1]}% din zilele înregistrate.` : `โปรตีนถึงเป้าใน ${proteinTarget[1]}% ของวันที่บันทึก`

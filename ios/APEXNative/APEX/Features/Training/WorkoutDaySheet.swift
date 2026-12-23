@@ -461,7 +461,7 @@ struct WorkoutDaySheet: View {
         }
         var body = ""
         if let weight = log.weightKG { body += "\(number(weight)) kg × " }
-        body += "\(reps) \(language.text(MovementTiming.unit("reps", for: reps)))"
+        body += "\(reps) \(language.language.locale.noun(language.text(MovementTiming.unit("reps", for: reps)), after: "\(reps)"))"
         if let rir = log.rir { body += ", RIR \(rir)" }
         return prefix + body
     }

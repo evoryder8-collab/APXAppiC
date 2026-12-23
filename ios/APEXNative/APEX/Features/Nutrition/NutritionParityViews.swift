@@ -405,6 +405,8 @@ struct APEXDateNavigator: View {
     let onNext: () -> Void
     let onOpenCalendar: () -> Void
 
+    private var isToday: Bool { date.apexDateKey == session.data.accountDay() }
+
     var body: some View {
         HStack(spacing: 14) {
             Button(action: onPrevious) {
@@ -426,7 +428,7 @@ struct APEXDateNavigator: View {
                         .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(date.apexDateKey == session.data.accountDay() ? language.text("TODAY") : language.text("OPEN CALENDAR"))
+                    Text(isToday ? language.text("TODAY") : language.text("OPEN CALENDAR"))
                         .font(APEXFont.mono(8))
                         .foregroundStyle(APEXColor.violet)
                 }
@@ -439,6 +441,8 @@ struct APEXDateNavigator: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(language.text("Open calendar"))
+            .accessibilityValue(date.formatted(.dateTime.weekday(.wide).day().month(.wide).gregorian(language.language.locale))
+                + (isToday ? ", " + language.text("Today") : ""))
 
             Button(action: onNext) {
                 Image(systemName: "chevron.right")

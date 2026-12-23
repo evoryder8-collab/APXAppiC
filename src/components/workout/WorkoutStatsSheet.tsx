@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ACCENTS, type Accent } from '../../lib/theme'
 import type { IntroLanguage } from '../../lib/introLanguage'
 import type { WorkoutLog } from '../../lib/types'
-import { bodyweightOnDay, distinctInsightTexts, sessionStrengthInsights, workoutReceiptSummary, type SessionStrengthInsight } from '../../lib/strengthProgress'
+import { bodyweightOnDay, distinctInsightTexts, sessionStrengthInsights, strengthInsightText, workoutReceiptSummary } from '../../lib/strengthProgress'
 import { useStore } from '../../store/AppStore'
 import { AccentChip, Sheet } from '../ui'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
@@ -69,25 +69,6 @@ function progressLabel(progress: ExerciseProgress): string {
   }
 }
 
-function insightText(insight: SessionStrengthInsight, language: IntroLanguage): string {
-  if (insight.reference == null || insight.loadDelta == null || insight.daysCompared == null) return COPY[language].first
-  const delta = Math.abs(insight.loadDelta)
-  const e1rm = Math.abs(insight.estimated1rmDelta ?? 0)
-  if (language === 'ro') {
-    if (insight.loadDelta > 0) return `Ai crescut greutatea de lucru pentru ${insight.name} cu ${delta} kg în ${insight.daysCompared} zile. Forța estimată a urcat cu ${e1rm.toFixed(1)} kg.`
-    if (insight.loadDelta < 0) return `${insight.name} a fost cu ${delta} kg sub reperul de acum ${insight.daysCompared} zile. Contextul de deload, repetările și RIR-ul contează înainte de următoarea creștere.`
-    return `${insight.name} a rămas stabil timp de ${insight.daysCompared} zile. Următoarea creștere se câștigă prin repetări curate și RIR controlat.`
-  }
-  if (language === 'th') {
-    if (insight.loadDelta > 0) return `น้ำหนักฝึก ${insight.name} เพิ่มขึ้น ${delta} กก. ใน ${insight.daysCompared} วัน ความแข็งแรงโดยประมาณเพิ่ม ${e1rm.toFixed(1)} กก.`
-    if (insight.loadDelta < 0) return `${insight.name} ต่ำกว่าค่าอ้างอิงเมื่อ ${insight.daysCompared} วันก่อน ${delta} กก. ควรดูช่วงลดโหลด จำนวนครั้ง และ RIR ก่อนเพิ่มครั้งถัดไป`
-    return `${insight.name} คงที่ตลอด ${insight.daysCompared} วัน เพิ่มระดับเมื่อทำซ้ำได้คมชัดและควบคุม RIR ได้`
-  }
-  if (insight.loadDelta > 0) return `You increased ${insight.name} by ${delta} kg across ${insight.daysCompared} days. Estimated strength rose ${e1rm.toFixed(1)} kg.`
-  if (insight.loadDelta < 0) return `${insight.name} was ${delta} kg below the ${insight.daysCompared}-day reference. Deload context, reps and RIR matter before the next increase.`
-  return `${insight.name} held steady across ${insight.daysCompared} days. The next increase is earned through clean reps and controlled RIR.`
-}
-
 /** `justFinished` is set only by the screen that shows the receipt as the workout ends: only then does it name the
     medals the workout earned. */
 export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinished = false }: { open: boolean; onClose: () => void; sessionId: string | null; accent: Accent; justFinished?: boolean }) {
@@ -115,7 +96,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinish
     return [...map.entries()]
   }, [ownedLogs])
   const insights = receipt ? sessionStrengthInsights(data, receipt.id) : []
-  const insightLines = distinctInsightTexts(insights.map((insight) => insightText(insight, language)))
+  const insightLines = distinctInsightTexts(insights.map((insight) => strengthInsightText(insight, language) ?? copy.first))
   // Medals this workout raised. A medal held before it is never new here, and a replayed receipt raises none.
   const newMedals = useMemo(() => justFinished && receipt && clientPolicyForAccount(appAccess, coachContext).can_use_avatar
     ? medalsRaisedBy(receipt.id, receipt.user_id, data) : [], [appAccess, coachContext, data, justFinished, receipt])

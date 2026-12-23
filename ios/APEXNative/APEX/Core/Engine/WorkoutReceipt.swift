@@ -292,8 +292,11 @@ enum WorkoutReceipt {
         let span = days == 1 ? language.text("1 day") : language.format("%d days", days)
         let delta = abs(loadDelta).formatted(.number.precision(.fractionLength(0...1)).locale(language.language.locale))
         if loadDelta > 0 {
-            return language.format("You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg.",
-                                   name, delta, span, abs(insight.estimated1RMDelta ?? 0))
+            // More weight for fewer reps can leave the estimate where it was, or lower.
+            guard let rise = insight.estimated1RMDelta, rise > 0 else {
+                return language.format("You increased %@ by %@ kg across %@.", name, delta, span)
+            }
+            return language.format("You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg.", name, delta, span, rise)
         }
         if loadDelta < 0 {
             return language.format("%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase.",

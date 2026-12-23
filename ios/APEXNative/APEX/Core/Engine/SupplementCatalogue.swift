@@ -94,7 +94,7 @@ enum SupplementCatalogue {
     static func localizedDose(_ dose: String, language: LanguageState) -> String {
         let parts = dose.split(separator: " ", maxSplits: 1).map(String.init)
         guard parts.count == 2, Double(parts[0]) != nil else { return language.text(dose) }
-        return "\(language.decimal(parts[0])) \(language.text(parts[1]))"
+        return "\(language.decimal(parts[0])) \(language.language.locale.noun(language.text(parts[1]), after: parts[0]))"
     }
 
     private static func normalise(_ value: String) -> String {

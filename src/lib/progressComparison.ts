@@ -4,6 +4,7 @@ import { resolveHydrationDay, type HydrationEvent } from './hydrationLedger.ts'
 import { buildExerciseFamilies, recordIndex, workingLoads } from './strengthProgress.ts'
 import { APP_NAME } from './brand.ts'
 import { joinedDay, orbitStandIns, type ProfileRun } from './trainingProfile.ts'
+import { romanianJoint } from './translations.ts'
 import type { AppData, Settings } from './types'
 import { workoutInsights } from './workoutInsights.ts'
 
@@ -131,7 +132,7 @@ const JOURNEY_COPY: Record<IntroLanguage, {
     lifts: (count) => `across ${count} lifts`, biggest: (name, gain) => `Biggest: ${name} ${gain}`,
     tonnes: (number, plural) => `${number} ${plural === 'one' ? 'tonne' : 'tonnes'}` },
   ro: { lifted: 'ridicate', covered: 'parcurși', water: 'apă', day: 'zi', days: 'zile', set: 'set', sets: 'seturi', rep: 'rep.', reps: 'repetări',
-    lifts: (count) => `la ${count} exerciții`, biggest: (name, gain) => `Cel mai mare salt: ${name} ${gain}`,
+    lifts: (count) => `la ${count}${romanianJoint(count)} exerciții`, biggest: (name, gain) => `Cel mai mare salt: ${name} ${gain}`,
     tonnes: (number, plural) => `${number} ${plural === 'one' ? 'tonă' : plural === 'few' ? 'tone' : 'de tone'}` },
   th: { lifted: 'ที่ยก', covered: 'ระยะทาง', water: 'น้ำ', day: 'วัน', days: 'วัน', set: 'เซต', sets: 'เซต', rep: 'ครั้ง', reps: 'ครั้ง',
     lifts: (count) => `ใน ${count} ท่า`, biggest: (name, gain) => `เพิ่มมากที่สุด: ${name} ${gain}`,

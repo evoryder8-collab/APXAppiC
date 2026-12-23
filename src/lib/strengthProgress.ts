@@ -8,6 +8,8 @@ import { MANUAL_WORKOUT_PREFIX, parseTreadmillLog } from './manualWorkout.ts'
 import { replayReceiptId } from './workoutTimingMetadata.ts'
 import { isFocusT25Name } from './focusT25.ts'
 import { bespokeProtocolFor } from './profilePolicy.ts'
+import type { IntroLanguage } from './introLanguage.ts'
+import { romanianJoint } from './translations.ts'
 
 export type JointRegion = 'arms' | 'core' | 'legs'
 export type DeloadState = 'clear' | 'watch' | 'regional_deload' | 'whole_deload' | 'stop_and_review'
@@ -361,6 +363,31 @@ export function dumbbellsMoved(name: string, movementId: string | null): number 
 
 function daysBetween(earlier: string, later: string): number {
   return Math.max(0, Math.round((Date.parse(`${later}T12:00:00Z`) - Date.parse(`${earlier}T12:00:00Z`)) / 86_400_000))
+}
+
+/** One sentence on a movement's working weight against its reference, or null while there is nothing to compare. */
+export function strengthInsightText(
+  { name, loadDelta, estimated1rmDelta, reference, daysCompared: days }: SessionStrengthInsight, language: IntroLanguage,
+): string | null {
+  if (reference == null || loadDelta == null || days == null) return null
+  const delta = Math.abs(loadDelta)
+  // More weight for fewer reps can leave the estimate where it was, or lower: then nothing is said about it.
+  const rise = (estimated1rmDelta ?? 0) > 0 ? estimated1rmDelta!.toFixed(1) : null
+  if (language === 'ro') {
+    const span = days === 1 ? '1 zi' : `${days}${romanianJoint(days)} zile`
+    if (loadDelta > 0) return `Ai crescut greutatea de lucru pentru ${name} cu ${delta} kg în ${span}.${rise ? ` Forța estimată a urcat cu ${rise} kg.` : ''}`
+    if (loadDelta < 0) return `${name} a fost cu ${delta} kg sub reperul de acum ${span}. Contextul de deload, repetările și RIR-ul contează înainte de următoarea creștere.`
+    return `${name} a rămas stabil timp de ${span}. Următoarea creștere se câștigă prin repetări curate și RIR controlat.`
+  }
+  if (language === 'th') {
+    if (loadDelta > 0) return `น้ำหนักฝึก ${name} เพิ่มขึ้น ${delta} กก. ใน ${days} วัน${rise ? ` ความแข็งแรงโดยประมาณเพิ่ม ${rise} กก.` : ''}`
+    if (loadDelta < 0) return `${name} ต่ำกว่าค่าอ้างอิงเมื่อ ${days} วันก่อน ${delta} กก. ควรดูช่วงลดโหลด จำนวนครั้ง และ RIR ก่อนเพิ่มครั้งถัดไป`
+    return `${name} คงที่ตลอด ${days} วัน เพิ่มระดับเมื่อทำซ้ำได้คมชัดและควบคุม RIR ได้`
+  }
+  const span = days === 1 ? '1 day' : `${days} days`
+  if (loadDelta > 0) return `You increased ${name} by ${delta} kg across ${span}.${rise ? ` Estimated strength rose ${rise} kg.` : ''}`
+  if (loadDelta < 0) return `${name} was ${delta} kg below the ${days}-day reference. Deload context, reps and RIR matter before the next increase.`
+  return `${name} held steady across ${span}. The next increase is earned through clean reps and controlled RIR.`
 }
 
 export function distinctInsightTexts(lines: string[], limit = 3): string[] {

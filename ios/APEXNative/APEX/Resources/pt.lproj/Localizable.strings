@@ -1458,7 +1458,7 @@
 "%d recorded · %d total reps" = "%d registados · %d repetições no total";
 "%d kcal · finish recorded" = "%d kcal · fim registado";
 "%d km · paused and protected" = "%d km · em pausa e protegida";
-"%d completed workouts between" = "%d treinos concluídos entre";
+"%d completed workouts between" = "%d treinos concluídos entretanto";
 "%d planned sessions completed in the last 14 days." = "%d sessões previstas concluídas nos últimos 14 dias.";
 "%d structured meals recorded · %.0f kcal." = "%d refeições estruturadas registadas · %.0f kcal.";
 "Add food · %d kcal" = "Adicionar · %d kcal";
@@ -5917,7 +5917,7 @@
 "Build the streak" = "Constrói a tua sequência";
 "Creatine pays off when taken every day. Pair it with something you already do daily." = "A creatina compensa quando é tomada todos os dias. Junta-a a algo que já fazes diariamente.";
 "Taken on %d of %d days · longest streak %d days" = "Tomada em %d de %d dias · sequência mais longa %d dias";
-"Logged on %d days" = "Registadas em %d dias";
+"Logged on %d days" = "Registada em %d dias";
 "Next: %@" = "Próximo: %@";
 "About the same volume" = "Mais ou menos o mesmo volume";
 "Enough to fill %@" = "O suficiente para encher %@";
@@ -6471,3 +6471,4 @@
 "mg" = "mg";
 "For your body weight. Loads in workouts stay in kilograms." = "Para o teu peso corporal. As cargas dos treinos continuam em quilogramas.";
 "Weight (lb)" = "Peso (lb)";
+"You increased %@ by %@ kg across %@." = "Aumentaste %1$@ em %2$@ kg ao longo de %3$@.";

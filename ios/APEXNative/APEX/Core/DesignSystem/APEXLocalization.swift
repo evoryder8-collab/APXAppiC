@@ -22,6 +22,54 @@ extension Date.FormatStyle {
     }
 }
 
+/// Romanian says "19 zile", but "20 de zile" and "120 de zile": a whole amount whose last two digits are 00 or 20 to 99
+/// is joined to its noun with "de". A unit sign ("25 kg") and an amount with decimals ("22,5 minute") take none.
+extension Locale {
+    private static let romanianNouns: Set<String> = [
+        "alergări", "alimente", "ani", "antrenamente", "categorii", "clienți", "contacte", "elemente", "exerciții",
+        "finalizări", "fotografii", "luni", "lucruri", "mese", "metri", "miliarde", "mililitri", "minute", "mișcări",
+        "note", "notițe", "ore", "pași", "puncte", "repetări", "runde", "săptămâni", "secunde", "serii", "sesiuni", "seturi", "suplimente",
+        "țineri", "unități", "verificări", "zile",
+    ]
+    private static let placeholder = try! NSRegularExpression(
+        pattern: #"%(?:%|(?:([0-9]+)\$)?([-+0-9.]*(?:ll?)?[dfu@])(?: (\p{L}+))?)"#
+    )
+
+    /// The noun as it stands behind this amount: "repetări" after "12", "de repetări" after "25" or "15–20".
+    func noun(_ noun: String, after amount: String) -> String {
+        guard language.languageCode == .romanian,
+              let word = noun.split(separator: " ").first.map(String.init), Self.romanianNouns.contains(word.lowercased()),
+              let figure = amount.split(whereSeparator: { !$0.isNumber && $0 != "." && $0 != "," }).last
+        else { return noun }
+        // "1.234" is a whole number, "22,5" is not.
+        let groups = figure.split { $0 == "." || $0 == "," }
+        guard groups.dropFirst().allSatisfy({ $0.count == 3 }), let value = Int(groups.joined()),
+              value >= 20, !(1...19).contains(value % 100) else { return noun }
+        return (word == word.uppercased() ? "DE " : "de ") + noun
+    }
+
+    /// `String(format:)` with that rule. It reads the app's own sentence only, never a name that is put into it.
+    func format(_ sentence: String, _ arguments: [CVarArg]) -> String {
+        guard language.languageCode == .romanian else { return String(format: sentence, locale: self, arguments: arguments) }
+        let source = sentence as NSString
+        let result = NSMutableString(string: sentence)
+        var next = 0
+        var words: [(NSRange, String)] = []
+        for match in Self.placeholder.matches(in: sentence, range: NSRange(location: 0, length: source.length)) {
+            func part(_ index: Int) -> String? {
+                match.range(at: index).location == NSNotFound ? nil : source.substring(with: match.range(at: index))
+            }
+            guard let style = part(2) else { continue }
+            let index = part(1).flatMap(Int.init).map { $0 - 1 } ?? next
+            next += 1
+            guard let word = part(3), arguments.indices.contains(index) else { continue }
+            words.append((match.range(at: 3), noun(word, after: String(format: "%" + style, locale: self, arguments[index]))))
+        }
+        for (range, word) in words.reversed() { result.replaceCharacters(in: range, with: word) }
+        return String(format: result as String, locale: self, arguments: arguments)
+    }
+}
+
 enum AppLanguage: String, CaseIterable, Identifiable {
     case english = "en"
     case thai = "th"
@@ -133,19 +181,21 @@ final class LanguageState {
         return text(resolved)
     }
 
+    static func table(_ language: AppLanguage) -> Bundle? {
+        Bundle.main.path(forResource: language.rawValue, ofType: "lproj").flatMap(Bundle.init(path:))
+    }
+
     /// Translates runtime strings such as Supabase-backed programme names,
     /// exercise notes and adaptive coaching copy. SwiftUI localizes static
     /// literals automatically; this path covers content that arrives as data.
     func text(_ source: String) -> String {
         let value = AppBrand.displayText(source)
-        guard language != .english,
-              let path = Bundle.main.path(forResource: language.rawValue, ofType: "lproj"),
-              let bundle = Bundle(path: path)
-        else { return value }
+        guard language != .english, let bundle = Self.table(language) else { return value }
         let exact = bundle.localizedString(forKey: value, value: value, table: "Localizable")
         if exact != value { return AppBrand.displayText(exact) }
-        return AppBrand.displayText(translatedPlanBadge(value) ?? translatedRuntimePattern(value)
-            ?? ExerciseCatalog.item(named: value)?.localizedName(language) ?? value)
+        // The library comes first: a list of movements asks for every name, and no name is one of the sentences.
+        return AppBrand.displayText(ExerciseCatalog.item(named: value)?.localizedName(language)
+            ?? translatedPlanBadge(value) ?? translatedRuntimePattern(value) ?? value)
     }
 
     /// Plan badges carry a number or an event's name. The tables keep the sentence with a wider gap in its place.
@@ -168,7 +218,7 @@ final class LanguageState {
             return part[0] + text(" : recovery micro-session").dropFirst()
         }
         if let part = captures(#"^Taper: ([0-9]+)% fewer sets, ([0-9]+) days? to (.+)$"#, in: value) {
-            let days = part[1] == "1" ? text("1 day") : text("%d days").replacingOccurrences(of: "%d", with: part[1])
+            let days = part[1] == "1" ? text("1 day") : format("%d days", Int(part[1]) ?? 0)
             return filled("Taper:  % fewer sets,     to  ", [part[0], days, part[2]])
         }
         return nil
@@ -192,19 +242,12 @@ final class LanguageState {
     }
 
     func format(_ key: String, _ arguments: CVarArg...) -> String {
-        String(
-            format: text(key),
-            locale: language.locale,
-            arguments: arguments
-        )
+        language.locale.format(text(key), arguments)
     }
 
     /// "1 rep" or "12 reps". One has a sentence of its own, because in most languages more changes than the noun.
     func count(_ value: Int, one: String, many: String) -> String {
-        guard value != 1 else { return text(one) }
-        // Romanian says "19 zile", but "20 de zile" and "120 de zile".
-        guard language == .romanian, value >= 20, !(1...19).contains(value % 100) else { return format(many, value) }
-        return String(format: text(many).replacingOccurrences(of: "%d ", with: "%d de "), locale: language.locale, value)
+        value == 1 ? text(one) : format(many, value)
     }
 
     /// "22.5" as the app keeps it, with the decimal sign of the person's language.
@@ -235,6 +278,7 @@ final class LanguageState {
     /// numeric/date-bearing sentences that cannot use an exact strings key.
     private func translatedRuntimePattern(_ value: String) -> String? {
         guard language == .thai || language == .romanian else { return translatedRuntimeSentence(value) }
+        let noun = language.locale.noun(_:after:)
         if let values = captures(#"^(.+) day: oats ([0-9]+) g instead of ([0-9]+) g\.$"#, in: value) {
             let day = text(values[0])
             return language == .thai
@@ -294,43 +338,43 @@ final class LanguageState {
         if let values = captures(#"^Orbit contributes ([0-9]+) recorded endurance minutes\. The Avatar receives one authoritative endurance record, not raw GPS points\.$"#, in: value) {
             return language == .thai
                 ? "Orbit เพิ่มเวลาความอึดที่บันทึกไว้ \(values[0]) นาที Avatar รับข้อมูลความอึดที่เชื่อถือได้หนึ่งรายการ ไม่ใช่จุด GPS ดิบ"
-                : "Orbit adaugă \(values[0]) minute de anduranță înregistrate. Avatarul primește o singură înregistrare autorizată, nu puncte GPS brute."
+                : "Orbit adaugă \(values[0]) \(noun("minute", values[0])) de anduranță înregistrate. Avatarul primește o singură înregistrare autorizată, nu puncte GPS brute."
         }
         if let values = captures(#"^There are ([0-9-]+) days until the race, which is shorter than Orbit’s 12-week marathon-specific block\. Choose a later event or change the objective rather than compressing the progression\.$"#, in: value) {
             return language == .thai
                 ? "เหลือ \(values[0]) วันถึงวันแข่ง ซึ่งสั้นกว่าบล็อกเฉพาะมาราธอน 12 สัปดาห์ของ Orbit ควรเลือกรายการที่ช้ากว่าหรือเปลี่ยนเป้าหมายแทนการบีบแผน"
-                : "Mai sunt \(values[0]) zile până la cursă, mai puțin decât blocul Orbit de 12 săptămâni. Alege un eveniment mai târziu sau schimbă obiectivul, în loc să comprimi progresia."
+                : "Mai sunt \(values[0]) \(noun("zile", values[0])) până la cursă, mai puțin decât blocul Orbit de 12 săptămâni. Alege un eveniment mai târziu sau schimbă obiectivul, în loc să comprimi progresia."
         }
         if let values = captures(#"^The race is ([0-9-]+) days away, but a credible Foundation plus marathon-specific journey needs approximately ([0-9]+) days\. A later race is recommended\.$"#, in: value) {
             return language == .thai
                 ? "เหลือ \(values[0]) วันถึงวันแข่ง แต่เส้นทางพื้นฐานต่อด้วยแผนเฉพาะมาราธอนที่สมเหตุสมผลต้องใช้ราว \(values[1]) วัน แนะนำให้เลือกรายการที่ช้ากว่า"
-                : "Cursa este peste \(values[0]) zile, dar o fundație credibilă urmată de pregătirea specifică necesită aproximativ \(values[1]) zile. Se recomandă o cursă mai târziu."
+                : "Cursa este peste \(values[0]) \(noun("zile", values[0])), dar o fundație credibilă urmată de pregătirea specifică necesită aproximativ \(values[1]) \(noun("zile", values[1])). Se recomandă o cursă mai târziu."
         }
         if let values = captures(#"^Foundation to First Marathon was selected because the recent base is below the marathon-specific gate: ([0-9]+) run days per week, approximately ([0-9]+) km per week and a longest recent run near ([0-9]+) km\.$"#, in: value) {
             return language == .thai
                 ? "เลือกแผนจากพื้นฐานสู่มาราธอนแรก เพราะฐานล่าสุดยังไม่ถึงเกณฑ์เฉพาะมาราธอน: วิ่ง \(values[0]) วันต่อสัปดาห์ ราว \(values[1]) กม.ต่อสัปดาห์ และวิ่งยาวล่าสุดประมาณ \(values[2]) กม."
-                : "A fost ales traseul De la bază la primul maraton deoarece baza recentă este sub pragul specific: \(values[0]) zile de alergare pe săptămână, aproximativ \(values[1]) km pe săptămână și o alergare lungă recentă de aproape \(values[2]) km."
+                : "A fost ales traseul De la bază la primul maraton deoarece baza recentă este sub pragul specific: \(values[0]) \(noun("zile", values[0])) de alergare pe săptămână, aproximativ \(values[1]) km pe săptămână și o alergare lungă recentă de aproape \(values[2]) km."
         }
         if let values = captures(#"^([0-9]+) campaign sessions are recorded as completed\.$"#, in: value) {
-            return language == .thai ? "บันทึกว่าเสร็จแล้ว \(values[0]) เซสชันตามแผน" : "Sunt înregistrate \(values[0]) sesiuni de campanie finalizate."
+            return language == .thai ? "บันทึกว่าเสร็จแล้ว \(values[0]) เซสชันตามแผน" : "Sunt înregistrate \(values[0]) \(noun("sesiuni", values[0])) de campanie finalizate."
         }
         if let values = captures(#"^([0-9]+) recent long runs are available for comparison\.$"#, in: value) {
-            return language == .thai ? "มีการวิ่งยาวล่าสุด \(values[0]) ครั้งให้เปรียบเทียบ" : "Sunt disponibile \(values[0]) alergări lungi recente pentru comparație."
+            return language == .thai ? "มีการวิ่งยาวล่าสุด \(values[0]) ครั้งให้เปรียบเทียบ" : "Sunt disponibile \(values[0]) \(noun("alergări", values[0])) lungi recente pentru comparație."
         }
         if let values = captures(#"^([0-9]+) recent runs were completed at controlled perceived effort\.$"#, in: value) {
-            return language == .thai ? "การวิ่งล่าสุด \(values[0]) ครั้งเสร็จด้วยระดับแรงที่ควบคุมได้" : "\(values[0]) alergări recente au fost finalizate cu efort perceput controlat."
+            return language == .thai ? "การวิ่งล่าสุด \(values[0]) ครั้งเสร็จด้วยระดับแรงที่ควบคุมได้" : "\(values[0]) \(noun("alergări", values[0])) recente au fost finalizate cu efort perceput controlat."
         }
         if let values = captures(#"^([0-9]+) long-run notes mention fueling practice\.$"#, in: value) {
-            return language == .thai ? "บันทึกวิ่งยาว \(values[0]) รายการกล่าวถึงการซ้อมเติมพลัง" : "\(values[0]) note de alergare lungă menționează practica alimentării."
+            return language == .thai ? "บันทึกวิ่งยาว \(values[0]) รายการกล่าวถึงการซ้อมเติมพลัง" : "\(values[0]) \(noun("note", values[0])) de alergare lungă menționează practica alimentării."
         }
         if let values = captures(#"^([0-9]+) minutes at controlled marathon effort inside the session\.$"#, in: value) {
-            return language == .thai ? "วิ่งที่แรงระดับมาราธอนแบบคุมได้ \(values[0]) นาทีภายในเซสชัน" : "\(values[0]) minute la efort de maraton controlat în cadrul sesiunii."
+            return language == .thai ? "วิ่งที่แรงระดับมาราธอนแบบคุมได้ \(values[0]) นาทีภายในเซสชัน" : "\(values[0]) \(noun("minute", values[0])) la efort de maraton controlat în cadrul sesiunii."
         }
         if let values = captures(#"^([0-9]+) minutes at comfortably hard, controlled effort\.$"#, in: value) {
-            return language == .thai ? "วิ่งหนักแบบยังคุมได้ \(values[0]) นาที" : "\(values[0]) minute la un efort susținut, dar controlat."
+            return language == .thai ? "วิ่งหนักแบบยังคุมได้ \(values[0]) นาที" : "\(values[0]) \(noun("minute", values[0])) la un efort susținut, dar controlat."
         }
         if let values = captures(#"^3 controlled blocks of ([0-9]+) minutes with easy recovery\.$"#, in: value) {
-            return language == .thai ? "3 ช่วง ช่วงละ \(values[0]) นาทีแบบคุมแรง คั่นด้วยการพักเบา" : "3 blocuri controlate de câte \(values[0]) minute, cu recuperare ușoară."
+            return language == .thai ? "3 ช่วง ช่วงละ \(values[0]) นาทีแบบคุมแรง คั่นด้วยการพักเบา" : "3 blocuri controlate de câte \(values[0]) \(noun("minute", values[0])), cu recuperare ușoară."
         }
         if let values = captures(#"^(.+) phase · (.+) campaign · placed to preserve recovery around demanding work\.$"#, in: value) {
             let phase = text(values[0].replacingOccurrences(of: "_", with: " ").capitalized)
@@ -400,22 +444,30 @@ final class LanguageState {
                 if Double(value) != nil { return decimal(value) }
                 let label = value.capitalized
                 return [text(value), text(label)].first { $0 != value && $0 != label } ?? dateKey(value)
-            })
+            }, locale: language.locale)
         }
         return nil
     }
 
-    private static func filled(_ sentence: String, with values: [String]) -> String {
+    private static func filled(_ sentence: String, with values: [String], locale: Locale? = nil) -> String {
         var values = values[...]
         return sentence.replacing(#/ {2,}/#) { gap in
-            let value = values.popFirst() ?? ""
+            var value = values.popFirst() ?? ""
+            let word = String(sentence[gap.range.upperBound...].prefix(while: \.isLetter))
+            if let locale { value = (value + " " + locale.noun(word, after: value).dropLast(word.count)).trimmingCharacters(in: .whitespaces) }
             if sentence[..<gap.range.lowerBound].last.map("(（".contains) ?? true { return value + " " }
             return " " + value + (gap.output.count > 2 ? " " : "")
         }
     }
 
+    /// Every sentence pattern that was needed so far. Compiling one costs far more than trying it.
+    static var compiledPatterns: [String: NSRegularExpression] = [:]
+
     private func captures(_ pattern: String, in value: String) -> [String]? {
-        guard let expression = try? NSRegularExpression(pattern: pattern),
+        if Self.compiledPatterns[pattern] == nil {
+            Self.compiledPatterns[pattern] = try? NSRegularExpression(pattern: pattern)
+        }
+        guard let expression = Self.compiledPatterns[pattern],
               let match = expression.firstMatch(
                 in: value,
                 range: NSRange(value.startIndex..., in: value)

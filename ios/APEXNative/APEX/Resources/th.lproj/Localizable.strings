@@ -3663,7 +3663,7 @@
 "%@ · %@ %d" = "%@ · %@ %d";
 "%@, %@ %d" = "%@, %@ %d";
 "%@. %@ %d of %d." = "%@ %@ ที่ %d จาก %d";
-"%d completed workouts between" = "การฝึกที่เสร็จแล้ว %d ครั้ง ระหว่าง";
+"%d completed workouts between" = "การฝึกที่เสร็จแล้ว %d ครั้งในระหว่างนั้น";
 "%d days apart" = "ห่างกัน %d วัน";
 "%d kcal · %@ · %@" = "%d kcal · %@ · %@";
 "%d recorded" = "บันทึกแล้ว %d";
@@ -4858,7 +4858,7 @@
 "Water write access is off. Open Health > profile > Apps and Services > FITR MAX and enable Water." = "ปิดสิทธิ์เขียนข้อมูลน้ำอยู่ เปิดแอปสุขภาพ > โปรไฟล์ > แอปและบริการ > FITR MAX แล้วเปิด น้ำ";
 "WaterSports" = "กีฬาทางน้ำ";
 "Wearable cardio (  min) fed Endurance" = "คาร์ดิโอจากอุปกรณ์สวมใส่ (  นาที) เพิ่มค่าความทนทาน";
-"Wearable data is active" = "ข้อมูลที่สวมใส่ได้เปิดใช้งานอยู่";
+"Wearable data is active" = "ข้อมูลจากอุปกรณ์สวมใส่เปิดใช้งานอยู่";
 "Wearable estimates are a starting point, not a metabolic measurement." = "ค่าประมาณจากอุปกรณ์สวมใส่เป็นเพียงจุดเริ่มต้น ไม่ใช่การวัดการเผาผลาญ";
 "Wearable or detailed activity is active. Tap a level to use manual activity." = "กำลังใช้กิจกรรมจากอุปกรณ์สวมใส่หรือข้อมูลโดยละเอียด แตะระดับเพื่อใช้กิจกรรมแบบกรอกเอง";
 "Wearable strength work (  min) fed Strength" = "การฝึกความแข็งแรงจากอุปกรณ์สวมใส่ (  นาที) เพิ่มค่าความแข็งแรง";
@@ -6450,3 +6450,4 @@
 "mg" = "มิลลิกรัม";
 "For your body weight. Loads in workouts stay in kilograms." = "ใช้กับน้ำหนักตัว ส่วนน้ำหนักที่ใช้ฝึกยังเป็นกิโลกรัม";
 "Weight (lb)" = "น้ำหนัก (ปอนด์)";
+"You increased %@ by %@ kg across %@." = "น้ำหนักฝึก %1$@ เพิ่มขึ้น %2$@ กก. ใน %3$@";

@@ -70,6 +70,17 @@ struct MealComposerRequest: Identifiable, Hashable {
             suggestedFinishedAt: nil
         )
     }
+
+    /// The app's own meal name reads in the person's language, and stays stored as it is until they write another.
+    @MainActor
+    func shownName(_ stored: String, in language: LanguageState) -> String {
+        stored == displayName ? language.text(displayName) : stored
+    }
+
+    @MainActor
+    func storedName(_ shown: String, in language: LanguageState) -> String {
+        shown == language.text(displayName) ? displayName : shown
+    }
 }
 
 private enum MealComposerDensity: String, CaseIterable {
@@ -374,15 +385,6 @@ struct MealComposerView: View {
         }
     }
 
-    /// Reads the app's own meal names in the person's language and keeps the stored name until they change it.
-    private var name: Binding<String> {
-        let suggested = language.text(request.displayName)
-        return Binding(
-            get: { draft.displayName == request.displayName ? suggested : draft.displayName },
-            set: { draft.displayName = $0 == suggested ? request.displayName : $0 }
-        )
-    }
-
     private var mealSummary: some View {
         GlassCard(radius: 30, padding: 20) {
             VStack(alignment: .leading, spacing: 17) {
@@ -391,7 +393,10 @@ struct MealComposerView: View {
                         Text(language.text("Meal name"))
                             .font(APEXFont.body(12, weight: .bold))
                             .foregroundStyle(APEXColor.secondaryInk)
-                        TextField(language.text("Meal name"), text: name)
+                        TextField(language.text("Meal name"), text: Binding(
+                            get: { request.shownName(draft.displayName, in: language) },
+                            set: { draft.displayName = request.storedName($0, in: language) }
+                        ))
                             .font(APEXFont.display(26, cap: 44))
                             .textInputAutocapitalization(.words)
                             .accessibilityIdentifier("meal-composer-name")
