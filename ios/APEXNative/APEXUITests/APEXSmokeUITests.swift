@@ -672,6 +672,11 @@ final class APEXSmokeUITests: XCTestCase {
             let app = configuredApp()
             app.launchArguments += ["-apex.ui-test-language", "de"]
             app.launch()
+            if screen == "portal.transition" {
+                let phases = app.buttons["portal.fitness-plan"]
+                XCTAssertTrue(scrollUntilVisible(phases, in: app))
+                tapClearOfDock(phases)
+            }
             let opens = screen == "simple" ? app.buttons["EINFACH"] : app.buttons[screen]
             XCTAssertTrue(opens.waitForExistence(timeout: 8), screen)
             XCTAssertTrue(scrollUntilVisible(opens, in: app), screen)
