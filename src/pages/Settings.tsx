@@ -8,7 +8,7 @@ import { ageFrom, validateMeasuredRestingEnergySubmission } from '../lib/nutriti
 import { todaysNutrition } from '../lib/todaysNutrition'
 import { ensurePermission } from '../lib/notify'
 import { dailyLogId } from '../lib/ids'
-import { shownWeight, WEIGHT_LIMITS_KG, weightToKg, weightUnitFromSettings } from '../lib/simpleMode'
+import { shownWeight, WEIGHT_LIMITS_KG, weightText, weightToKg, weightUnitFromSettings } from '../lib/simpleMode'
 import { buildImportRows, parseHealthFile, type ImportResult } from '../lib/healthImport'
 import { clearEntryGrant, clearSelectedPersona } from '../lib/persona'
 import { bespokeProtocolFor } from '../lib/profilePolicy'
@@ -1057,7 +1057,7 @@ export function Settings() {
               <AccentChip accent={amber}>WORKOUTS {importState.result.workoutsAdded}</AccentChip>
               <AccentChip accent={amber}>BODY METRIC DAYS {importState.result.metricsTouched}</AccentChip>
               {importState.result.latestWeight != null && (
-                <AccentChip accent={amber}>LATEST WEIGHT {importState.result.latestWeight.toFixed(1)} KG</AccentChip>
+                <AccentChip accent={amber}>LATEST WEIGHT {weightText(importState.result.latestWeight, weightUnitFromSettings(settings))}</AccentChip>
               )}
               {importState.result.latestVo2max != null && (
                 <AccentChip accent={amber}>VO2MAX {importState.result.latestVo2max.toFixed(1)}</AccentChip>
