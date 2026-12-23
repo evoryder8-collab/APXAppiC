@@ -455,7 +455,7 @@ private struct GleamingPhaseInfoButton: View {
 
 /// The symbol of a tile beside its words. Where the longest word of the title would break, the title gives up its
 /// letter spacing and then the symbol moves above it.
-private struct PortalTileRow<Symbol: View, Detail: View>: View {
+struct PortalTileRow<Symbol: View, Detail: View>: View {
     let title: String
     @ViewBuilder let symbol: Symbol
     @ViewBuilder let detail: Detail

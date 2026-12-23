@@ -686,7 +686,9 @@ final class APEXSmokeUITests: XCTestCase {
             var last: [CGRect] = [], count = 0
             for _ in 0..<40 {
                 let page = controls(try app.snapshot())
-                for control in page where unnamed.contains(control.label.trimmingCharacters(in: .whitespaces)) || control.label.contains(".fill") {
+                // iOS itself names its back button, in the language of the phone.
+                for control in page where control.identifier != "BackButton"
+                    && (unnamed.contains(control.label.trimmingCharacters(in: .whitespaces)) || control.label.contains(".fill")) {
                     XCTFail("\(screen): \(control.identifier) at \(control.frame) is called \"\(control.label)\"")
                 }
                 count = max(count, page.count)
@@ -2269,14 +2271,6 @@ final class APEXSmokeUITests: XCTestCase {
             "pt": ["CONSUMIDO", "GASTAS", "Proteína", "Hidratos", "Gordura"],
             "ro": ["CONSUMATE", "ARSE", "Proteine", "Carbohidrați", "Grăsimi"],
         ]
-        // The two longest tile titles of Home, which broke in Spanish and Romanian even at the default size.
-        let tiles = [
-            "de": ["TRAININGSPLAN", "EIGENE WORKOUTS"],
-            "es": ["PLAN DE ENTRENAMIENTO", "ENTRENAMIENTOS PERSONALIZADOS"],
-            "it": ["PIANO DI ALLENAMENTO", "ALLENAMENTI PERSONALIZZATI"],
-            "pt": ["PLANO DE TREINO", "TREINOS PERSONALIZADOS"],
-            "ro": ["PLAN DE ANTRENAMENT", "ANTRENAMENTE PERSONALIZATE"],
-        ]
         for (language, size) in [("de", "L"), ("es", "L"), ("it", "L"), ("pt", "L"), ("ro", "L"), ("de", "XXXL"), ("ro", "XXXL")] {
             let app = configuredApp()
             app.launchArguments += [
@@ -2286,15 +2280,9 @@ final class APEXSmokeUITests: XCTestCase {
             app.launch()
             let nutrition = app.buttons["portal.nutrition"]
             XCTAssertTrue(nutrition.waitForExistence(timeout: 8), language)
-            for (tile, title) in zip(["portal.fitness-plan", "portal.custom"], tiles[language]!) {
-                XCTAssertTrue(scrollUntilVisible(app.buttons[tile], in: app), "\(language) \(size): \(tile)")
-                let text = app.buttons[tile].staticTexts[title].firstMatch
-                XCTAssertTrue(text.exists, "\(language) \(size): \(title)")
-                // At most one line for every word. The lines of this font are 24 points high, 31 at the larger size.
-                let lines = (text.frame.height / (size == "L" ? 24 : 31)).rounded()
-                XCTAssertLessThanOrEqual(Int(lines), title.split(separator: " ").count, "\(language) \(size): \(title) is broken")
-                capture("home-\(tile)-\(language)-\(size)")
-            }
+            // The tiles are one element each for this test; testAHomeTileKeepsEveryWordOfItsTitleWhole measures their words.
+            XCTAssertTrue(scrollUntilVisible(app.buttons["portal.custom"], in: app), "\(language) \(size)")
+            capture("home-tiles-\(language)-\(size)")
             XCTAssertTrue(scrollUpUntilVisible(nutrition, in: app), language)
             tapClearOfDock(nutrition)
             let card = app.otherElements["nutrition-glance-card"]

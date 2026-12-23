@@ -269,6 +269,7 @@ struct TrainingInductionPanel: View {
                         .padding(.top, 24)
                         .padding(.bottom, 28)
                 }
+                .id(builderStep) // a step starts at its top, not where the last one was scrolled to
                 .scrollIndicators(.hidden)
                 builderFooter
             }

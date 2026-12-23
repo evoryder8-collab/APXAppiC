@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import APEX
 
@@ -954,5 +955,26 @@ final class NutritionDayTests: XCTestCase {
         XCTAssertEqual(TileRow.widths(ideal: [80, 120, 100], available: 318, spacing: 9), [80, 120, 100])
         XCTAssertNil(TileRow.widths(ideal: [81, 120, 100], available: 318, spacing: 9))
         XCTAssertEqual(TileRow.widths(ideal: [], available: 318, spacing: 9), [])
+    }
+
+    /// "ENTRENAMIENTOS" and "ANTRENAMENTE" broke beside the symbol of a Home tile on a 375 point phone.
+    func testAHomeTileKeepsEveryWordOfItsTitleWhole() {
+        func height(_ title: String, _ width: CGFloat) -> CGFloat {
+            let row = PortalTileRow(title: title) {
+                Color.clear.frame(width: 70, height: 0)
+            } detail: {
+                Color.clear.frame(height: 0)
+            }
+            return UIHostingController(rootView: row).sizeThatFits(in: CGSize(width: width, height: 2_000)).height
+        }
+        // A line is 24 points high, so two whole words stay below three lines. A broken word needs a third line.
+        for title in [
+            "EIGENE WORKOUTS", "ENTRENAMIENTOS PERSONALIZADOS", "ALLENAMENTI PERSONALIZZATI", "TREINOS PERSONALIZADOS",
+            "ANTRENAMENTE PERSONALIZATE", "PLAN DE ENTRENAMIENTO", "PIANO DI ALLENAMENTO",
+        ] {
+            XCTAssertLessThan(height(title, 278), 72, "\(title) beside the symbol")
+            XCTAssertLessThan(height(title, 200), 72, "\(title) with the symbol above")
+        }
+        XCTAssertGreaterThan(height("ENTRENAMIENTOS", 200), height("ENTRENAMIENTOS", 278) + 10, "the symbol moves above")
     }
 }
