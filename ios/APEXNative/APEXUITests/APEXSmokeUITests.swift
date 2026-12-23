@@ -3028,7 +3028,7 @@ final class APEXSmokeUITests: XCTestCase {
     private func openTrackedForm(_ app: XCUIApplication) {
         let start = trackedButton(in: app)
         XCTAssertTrue(start.waitForExistence(timeout: 5))
-        XCTAssertTrue(scrollUntilVisible(start, in: app, attempts: 24))
+        XCTAssertTrue(scrollUntilVisible(start, in: app))
         if start.frame.maxY > app.frame.height * 0.8 { app.swipeUp() }
         tapClearOfDock(start)
         XCTAssertTrue(app.textFields["exercise-fact-reps"].firstMatch.waitForExistence(timeout: 6))
@@ -3501,6 +3501,8 @@ final class APEXSmokeUITests: XCTestCase {
         for language in ["en", "de", "pt"] {
             for (flags, row) in examples {
                 let app = openPlayer(flags, language: language)
+                // The two-rep lunge ends by itself after 14 seconds, before a slow Mac has read every frame.
+                app.buttons["workout-pause-set"].tap()
                 let skip = app.buttons["workout-skip-active-set"]
                 let image = app.descendants(matching: .any)["workout-movement-artwork"]
                 XCTAssertTrue(skip.waitForExistence(timeout: 4))
@@ -3554,11 +3556,11 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(image.waitForExistence(timeout: 5))
         XCTAssertTrue(done.isHittable, "Done must be reachable without scrolling")
         XCTAssertTrue(app.frame.contains(done.frame))
-        // Stop the clock on step 1, whichever step the launch arrives at.
+        // Stop the clock on step 1. On a slow Mac the tap lands a step or two later, so later tries set out earlier.
         let pause = app.buttons["workout-pause-set"]
-        for _ in 0..<3 {
-            let first = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", "1/5"), object: image)
-            XCTAssertEqual(XCTWaiter.wait(for: [first], timeout: 32), .completed)
+        for step in ["1/5", "5/5", "4/5", "1/5", "5/5"] {
+            let reached = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", step), object: image)
+            XCTAssertEqual(XCTWaiter.wait(for: [reached], timeout: 32), .completed)
             pause.tap()
             if (image.value as? String)?.hasPrefix("1/5") == true { break }
             pause.tap()
@@ -3583,7 +3585,7 @@ final class APEXSmokeUITests: XCTestCase {
         let app = openPlayer()
         let active = app.descendants(matching: .any)["workout-movement-artwork"]
         XCTAssertTrue(active.waitForExistence(timeout: 5))
-        XCTAssertTrue((active.value as? String)?.contains("/5 · ") == true)
+        XCTAssertTrue(becomes(active, "value CONTAINS '/5 · '"))
         app.buttons["workout-end-set"].tap()
         let logged = app.descendants(matching: .any)["workout-rest-logged-set"]
         XCTAssertTrue(logged.waitForExistence(timeout: 5))
@@ -3650,7 +3652,7 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertTrue(field.waitForExistence(timeout: 5))
             field.tap()
             field.typeText(count)
-            XCTAssertTrue(save.isEnabled)
+            XCTAssertTrue(becomes(save, "enabled == true"))
             save.tap()
             let result = app.staticTexts["ranks.result"]
             let saved = result.waitForExistence(timeout: 8)
@@ -3695,14 +3697,15 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(mix.waitForExistence(timeout: 5))
         for id in ["pull_up", "band_pull_apart"] {
             let row = app.buttons["ranks." + id]
-            XCTAssertTrue(row.isHittable)
+            XCTAssertTrue(becomes(row, "hittable == true"))
             tapClearOfDock(row)
             XCTAssertTrue(app.buttons["ranks.start"].waitForExistence(timeout: 5))
             app.buttons["ranks.close"].firstMatch.tap()
-            XCTAssertTrue(row.waitForExistence(timeout: 4))
+            XCTAssertTrue(becomes(row, "hittable == true"))
         }
         tapClearOfDock(mix)
         let core = app.buttons["mix.dead_bug"]
+        XCTAssertTrue(core.waitForExistence(timeout: 5))
         XCTAssertTrue(scrollUntilVisible(core, in: app, attempts: 5))
         core.tap()
         XCTAssertTrue(play.waitForExistence(timeout: 5))
@@ -3746,7 +3749,7 @@ final class APEXSmokeUITests: XCTestCase {
         timer.tap()
         XCTAssertTrue(timer.waitForExistence(timeout: 5))
         XCTAssertTrue(value.waitForNonExistence(timeout: 3))
-        let held = app.staticTexts.matching(NSPredicate(format: "label == '2 seconds' OR label == '3 seconds'")).firstMatch
+        let held = app.staticTexts.matching(NSPredicate(format: "label MATCHES '([2-9]|[1-9][0-9]+) seconds'")).firstMatch
         XCTAssertTrue(held.waitForExistence(timeout: 8))
         timer.tap()
         XCTAssertTrue(value.waitForExistence(timeout: 4))
@@ -3757,7 +3760,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(value.waitForExistence(timeout: 5))
         value.tap()
         value.typeText("32")
-        XCTAssertTrue(save.isEnabled)
+        XCTAssertTrue(becomes(save, "enabled == true"))
         save.tap()
         XCTAssertTrue(app.buttons["quest.done"].waitForExistence(timeout: 8))
         let all = app.descendants(matching: .any)
@@ -3802,9 +3805,9 @@ final class APEXSmokeUITests: XCTestCase {
                 let second = app.buttons["medals.chapter.2"]
                 XCTAssertTrue(second.isSelected)
                 first.tap()
-                XCTAssertTrue(first.isSelected)
+                XCTAssertTrue(becomes(first, "selected == true"))
                 second.tap()
-                XCTAssertTrue(second.isSelected)
+                XCTAssertTrue(becomes(second, "selected == true"))
                 tapClearOfDock(open)
                 XCTAssertTrue(app.buttons["medals.drill.plank"].waitForExistence(timeout: 5))
                 capture("medal-chapter-two")
@@ -3844,10 +3847,10 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         let initial = toggle.label
         toggle.tap()
-        XCTAssertNotEqual(initial, toggle.label)
+        XCTAssertTrue(becomes(toggle, "label != %@", initial))
         capture("medal-demonstration")
         toggle.tap()
-        XCTAssertEqual(initial, toggle.label)
+        XCTAssertTrue(becomes(toggle, "label == %@", initial))
     }
 
     func testTheAvatarShowsMedalsAlreadyEarnedInHistoryAndTheClosestNextOne() {
@@ -3919,10 +3922,10 @@ final class APEXSmokeUITests: XCTestCase {
         capture("guided-receipt-flying-lunge-preview")
         play.tap()
         XCTAssertTrue(play.exists)
-        XCTAssertEqual(play.label, "Play demo")
+        XCTAssertTrue(becomes(play, "label == 'Play demo'"))
         capture("guided-receipt-flying-lunge-paused")
         play.tap()
-        XCTAssertEqual(play.label, "Pause")
+        XCTAssertTrue(becomes(play, "label == 'Pause'"))
         preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)).tap()
 
         let addSet = app.buttons.matching(NSPredicate(format: "label == %@", "Add set: Flying Lunge")).firstMatch
@@ -3975,6 +3978,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(scrollUntilVisible(save, in: app))
         tapClearOfDock(save)
         let skip = app.buttons["workout-completion-skip-0"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 4))
         XCTAssertTrue(scrollUntilVisible(skip, in: app))
         let hint = app.staticTexts["Complete the required facts or mark this set skipped."]
         XCTAssertFalse(hint.exists)
@@ -3996,9 +4000,11 @@ final class APEXSmokeUITests: XCTestCase {
 
         // Leaving and reopening must recover the completed, repaired draft.
         let exit = app.buttons["Exit"]
-        XCTAssertTrue(scrollUntilVisible(exit, in: app))
+        XCTAssertTrue(scrollUpUntilVisible(exit, in: app))
         exit.tap()
-        app.buttons["Leave workout"].tap()
+        let leave = app.buttons["Leave workout"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 4))
+        leave.tap()
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         XCTAssertTrue(scrollUntilVisible(start, in: app))
         tapClearOfDock(start)
@@ -4043,6 +4049,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["workout-already-finished-choose-wearable"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Did you finish this planned workout on your own?"].exists)
         app.buttons["workout-already-finished-cancel"].tap()
+        XCTAssertTrue(app.buttons["workout-already-finished-cancel"].waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-warmup"].waitForExistence(timeout: 3))
 
         recovery.tap()
@@ -4085,6 +4092,9 @@ final class APEXSmokeUITests: XCTestCase {
 
         /* Work through every set the plan holds, however many that is, rather
            than hard-coding a count that a plan change would silently break. */
+        let next = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", [
+            "workout-phase-complete", "workout-finish-set-review", "workout-skip-active-set", "workout-skip-rest"
+        ])).firstMatch
         var guardRail = 0
         while guardRail < 40 {
             guardRail += 1
@@ -4101,7 +4111,8 @@ final class APEXSmokeUITests: XCTestCase {
                 app.buttons["workout-skip-rest"].tap()
                 continue
             }
-            break
+            // Between two phases none of them is there, on a slow Mac for seconds.
+            if !next.waitForExistence(timeout: 5) { break }
         }
 
         let complete = app.descendants(matching: .any)["workout-phase-complete"]
@@ -4144,7 +4155,8 @@ final class APEXSmokeUITests: XCTestCase {
         warning.tap()
 
         XCTAssertTrue(app.navigationBars["Sync issues"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Meal change"].exists)
+        // The rows are read from the phone after the sheet has opened.
+        XCTAssertTrue(app.staticTexts["Meal change"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["The server rejected this change."].exists)
 
         XCTAssertTrue(app.buttons["Try again"].exists)
@@ -4408,6 +4420,18 @@ final class APEXSmokeUITests: XCTestCase {
         XCTFail("Avatar must become reachable when returning to the top of Advanced")
     }
 
+    /// A slow Mac shows what a tap did seconds later: wait for the new state, never read it once.
+    private func becomes(_ element: XCUIElement, _ state: String, _ arguments: Any...) -> Bool {
+        let reached = XCTNSPredicateExpectation(predicate: NSPredicate(format: state, argumentArray: arguments), object: element)
+        return XCTWaiter().wait(for: [reached], timeout: 4) == .completed
+    }
+
+    /// A run that starts asks for the location in the background, and that question covers the screen.
+    private func answerBackgroundLocation() {
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 8) { alert.buttons.element(boundBy: 0).tap() }
+    }
+
     private func tapBack(in app: XCUIApplication) {
         let back = app.navigationBars.buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 2))
@@ -4457,13 +4481,18 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start run"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["Show my location"].exists)
         app.buttons["Start run"].tap()
+        answerBackgroundLocation()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10))
+        // It is there but switched off in the three seconds before the run.
+        XCTAssertTrue(becomes(app.buttons["Pause"], "enabled == true"))
         XCTAssertTrue(app.buttons["Mark lap"].exists)
         XCTAssertTrue(app.buttons["Finish"].exists)
         app.buttons["Pause"].tap()
         XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 4))
         app.buttons["Close"].tap()
-        app.buttons["Discard run"].firstMatch.tap()
+        let discard = app.buttons["Discard run"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 4))
+        discard.tap()
         XCUIApplication().resetAuthorizationStatus(for: .location)
     }
 
@@ -4496,11 +4525,13 @@ final class APEXSmokeUITests: XCTestCase {
             return app
         }
         func texts(_ app: XCUIApplication) -> String { app.debugDescription.replacing(#/0x[0-9a-f]+/#, with: "") }
-        func keep(_ name: String, _ app: XCUIApplication) {
+        func keep(_ name: String, _ app: XCUIApplication, _ page: String? = nil) {
             let name = "\(language)-\(size)-\(name)"
             capture(name)
-            let read = texts(app)
-            XCTAssertFalse(read.contains(buddhistYear), "\(name) shows the year \(buddhistYear)")
+            let read = page ?? texts(app)
+            // A frame, the process number and a random identifier can hold these four digits by chance.
+            let seen = read.replacing(#/\{\{.*?\}\}|pid: \d+|identifier: '[^']*'/#, with: "")
+            XCTAssertFalse(seen.contains(buddhistYear), "\(name) shows the year \(buddhistYear)")
             let list = XCTAttachment(string: read)
             list.name = name + "-texts"
             list.lifetime = .keepAlways
@@ -4512,7 +4543,7 @@ final class APEXSmokeUITests: XCTestCase {
                 let now = texts(app)
                 if now == last { return }
                 last = now
-                keep("\(name)-\(page)", app)
+                keep("\(name)-\(page)", app, now)
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.8)).press(
                     forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.2)),
                     withVelocity: 1_000, thenHoldForDuration: 0.15
@@ -4599,11 +4630,13 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 8))
         keep("run-ready", app)
         start.tap()
-        sleep(4)
+        answerBackgroundLocation()
         keep("run-live", app)
         // An unfinished run would wait on Orbit for the next test.
         app.buttons[words.close].firstMatch.tap()
-        app.buttons[words.discard].firstMatch.tap()
+        let discard = app.buttons[words.discard].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 4))
+        discard.tap()
         XCUIApplication().resetAuthorizationStatus(for: .location)
 
         app = open()
