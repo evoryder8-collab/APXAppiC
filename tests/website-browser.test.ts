@@ -258,11 +258,17 @@ describe('the website for a stranger', () => {
     const weights = backend.writes.slice(writes).filter(write => write.table === 'daily_logs').map(write => (write.body as { weight_kg?: number }).weight_kg)
     assert.deepEqual(weights.filter(value => value !== undefined && value !== 80), [])
 
-    // The weight of a new photo starts with the profile's weight, in pounds too.
-    const profile = backend.rows('profile').find(row => row.user_id === FIRST)!.weight_kg as number
+    // Settings and a new photo show the newest weigh-in, not the weight typed at setup, and a step in Settings is today's weigh-in.
+    await go(page, '/settings')
+    const step = page.getByRole('group', { name: 'Weight' })
+    await step.getByText('176.4').waitFor()
+    await step.getByRole('button', { name: 'increase' }).click()
+    await step.getByText('177.4').waitFor()
+    await waitFor(() => Math.abs((saved() ?? 0) - 177.4 / 2.2046226218) < 1e-9)
+    await waitFor(() => backend.rows('profile').find(row => row.user_id === FIRST)!.weight_kg === saved())
     await go(page, '/progress')
     await page.getByRole('button', { name: 'Take progress photo' }).click()
-    assert.equal(await page.getByPlaceholder('Weight lb (optional)').inputValue(), String(Number((profile * 2.2046226218).toFixed(1))))
+    assert.equal(await page.getByPlaceholder('Weight lb (optional)').inputValue(), '177.4')
     await page.context().close()
   })
 
