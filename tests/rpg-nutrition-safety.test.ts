@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { seedSettings } from '../src/data/seed.ts'
 import { buildMealRhythmDay } from '../src/lib/mealRhythm.ts'
+import { computeTargets } from '../src/lib/nutrition.ts'
 import { assessBodyState, computeEngine, whatYourBodyNeeds } from '../src/lib/rpg.ts'
 import {
   EMPTY_DATA,
@@ -155,6 +156,16 @@ test('blocked targets never report a protein hit percentage', () => {
   assert.ok(assessment)
   assert.equal(assessment.strengths.some((line) => line.startsWith('Protein was on target')), false)
   assert.equal(assessment.priorities.some((line) => line.startsWith('Protein reached target')), false)
+})
+
+test('the protein check uses the newest weigh-in, as the Nutrition page does', () => {
+  const dates = Array.from({ length: 10 }, (_, index) => `2026-12-${String(index + 10)}`)
+  const lighter = { ...EMPTY_DATA, profile: profile({ weight_kg: 82 }) }
+  const protein = computeTargets(profile({ weight_kg: 74 })).protein_g
+  assert.ok(protein < computeTargets(lighter.profile).protein_g * 0.95)
+  const daily_logs = dates.map((date) => ({ ...nutritionLog(date, ownerID, 2_300, protein), weight_kg: 74 }))
+  const assessment = assessBodyState({ ...lighter, daily_logs }, [{ ...snapshot(), date: dates.at(-1)! }])
+  assert.ok(assessment?.strengths.includes('Protein was on target on 100% of logged days.'))
 })
 
 test('foreign nutrition cannot earn an owner target synergy', () => {

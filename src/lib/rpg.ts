@@ -15,7 +15,7 @@
  * Every rule that fires is logged as a SynergyEvent so the Avatar page can
  * show its reasoning in plain language.
  */
-import { finishedWorkouts, withoutReplays } from './strengthProgress.ts'
+import { finishedWorkouts, weighedProfile, withoutReplays } from './strengthProgress.ts'
 import { differenceInCalendarDays } from 'date-fns'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
@@ -1428,7 +1428,7 @@ export function assessBodyState(data: AppData, snapshots: RpgSnapshot[], hydrati
     strengths.push(`${recentSessions.length} planned session${recentSessions.length === 1 ? '' : 's'} completed in the last 14 days.`)
   }
 
-  const targets = computeTargets(profile, nutritionPlanContext(data.settings?.addons.training_induction ?? data.settings?.addons.training_induction_baseline))
+  const targets = computeTargets(weighedProfile(data, now.date) ?? profile, nutritionPlanContext(data.settings?.addons.training_induction ?? data.settings?.addons.training_induction_baseline))
   const canScoreNutrition = hasScorableNutritionTargets(targets)
   const loggedProteinDays = recentLogs.filter((log) => log.protein_g != null)
   const proteinHitRate = !canScoreNutrition || loggedProteinDays.length === 0

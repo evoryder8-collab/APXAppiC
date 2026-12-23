@@ -803,6 +803,12 @@ final class MealComposerTests: XCTestCase {
         XCTAssertFalse(undo.restore(into: &items, at: start.addingTimeInterval(5)))
         XCTAssertEqual(items.map(\.id), [first.id, last.id])
         XCTAssertNil(undo.removedName)
+
+        // With VoiceOver the offer stays for thirty.
+        XCTAssertTrue(undo.remove(last.id, from: &items, at: start, lifetime: 30))
+        XCTAssertEqual(undo.secondsRemaining(at: start), 30)
+        XCTAssertTrue(undo.restore(into: &items, at: start.addingTimeInterval(29)))
+        XCTAssertEqual(items.map(\.id), [first.id, last.id])
     }
 
     func testUndoBarOwnsItsFiveSecondTaskAndVisibleCountdown() throws {

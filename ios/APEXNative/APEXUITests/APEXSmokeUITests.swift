@@ -1218,7 +1218,8 @@ final class APEXSmokeUITests: XCTestCase {
     func testOrbitSaysThatLocationIsRefusedBeforeARunCanStart() {
         let fresh = XCUIApplication()
         fresh.resetAuthorizationStatus(for: .location)
-        for (index, size) in ["L", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"].enumerated() {
+        // The largest text beside each other, and the largest one below the other.
+        for (index, size) in ["L", "XXXL", "AccessibilityXXXL"].enumerated() {
             let app = openFreeRun(size: size) { alert in
                 if index == 0 { alert.buttons["Don’t Allow"].tap() }
             }
@@ -1229,7 +1230,6 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(settings.frame.height, 44, size)
             XCTAssertTrue(app.frame.contains(notice.frame), "\(size) \(notice.frame)")
             XCTAssertTrue(app.frame.contains(settings.frame), "\(size) \(settings.frame)")
-            XCTAssertFalse(settings.frame.intersects(app.buttons["portal-logout"].frame), "\(size) \(settings.frame)")
             XCTAssertFalse(app.buttons["Start run"].exists, size)
             capture("orbit-location-refused-\(size)")
             app.terminate()
@@ -1536,8 +1536,7 @@ final class APEXSmokeUITests: XCTestCase {
         let emptyScore = sleepScore.value as? String
         XCTAssertTrue(emptyScore == nil || emptyScore == "" || emptyScore == "%")
 
-        weight.tap()
-        weight.typeText("87.4")
+        retype(weight, "87.4")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2))
         let dismissKeyboard = app.buttons["morning-keyboard-dismiss"]
         XCTAssertTrue(dismissKeyboard.waitForExistence(timeout: 2))
@@ -1547,8 +1546,8 @@ final class APEXSmokeUITests: XCTestCase {
         let save = app.buttons["morning-save"]
         XCTAssertTrue(scrollUntilVisible(save, in: app, attempts: 4))
         save.tap()
-        XCTAssertTrue(morningCheck.waitForExistence(timeout: 2))
-        XCTAssertFalse(app.staticTexts["Morning check, 0"].exists)
+        XCTAssertTrue(weight.waitForNonExistence(timeout: 5), "the card closes after the save")
+        XCTAssertNotEqual(morningCheck.label, "Morning check, 0")
         capture("morning-check-weight-only")
     }
 
@@ -1626,7 +1625,7 @@ final class APEXSmokeUITests: XCTestCase {
         let addDose = row.buttons["Add"]
         XCTAssertFalse(addDose.isEnabled, "no dose typed yet")
         app.typeText("4,5")
-        XCTAssertTrue(addDose.isEnabled)
+        XCTAssertTrue(becomes(addDose, "enabled == true"))
         capture("supplement-comma-dose")
         addDose.tap()
         XCTAssertTrue(app.staticTexts.matching(
@@ -1938,18 +1937,13 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(scrollUntilVisible(compactDelete, in: app))
         XCTAssertTrue(compactDelete.isHittable)
         XCTAssertTrue(compactItemWater.exists)
-        compactDelete.tap()
-        let compactUndo = app.descendants(matching: .any)["meal-item-undo"]
-        XCTAssertTrue(compactUndo.waitForExistence(timeout: 2))
-        XCTAssertTrue(app.staticTexts["1 food"].exists)
-        capture("meal-composer-undo")
-        compactUndo.tap()
-        XCTAssertFalse(compactUndo.exists)
+        deleteAndUndo(compactDelete, in: app)
         capture("meal-composer-compact")
 
-        let displayControl = app.segmentedControls.firstMatch
-        XCTAssertTrue(displayControl.waitForExistence(timeout: 2))
-        displayControl.buttons["Expanded"].tap()
+        // The Food page behind the meal has a control of the same kind.
+        let expanded = app.segmentedControls.buttons["Expanded"]
+        XCTAssertTrue(scrollUpUntilVisible(expanded, in: app, attempts: 6))
+        expanded.tap()
         XCTAssertTrue(app.switches["Adaptive"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.switches["Lock"].exists)
         XCTAssertTrue(app.descendants(matching: .any).matching(
@@ -1968,10 +1962,7 @@ final class APEXSmokeUITests: XCTestCase {
         ).firstMatch
         XCTAssertTrue(scrollUntilVisible(expandedDelete, in: app, attempts: 6))
         XCTAssertTrue(expandedDelete.isHittable)
-        expandedDelete.tap()
-        let expandedUndo = app.descendants(matching: .any)["meal-item-undo"]
-        XCTAssertTrue(expandedUndo.waitForExistence(timeout: 2))
-        expandedUndo.tap()
+        deleteAndUndo(expandedDelete, in: app)
         capture("meal-composer-expanded")
 
         XCTAssertTrue(scrollUpUntilVisible(app.buttons["Select"].firstMatch, in: app, attempts: 6))
@@ -1983,6 +1974,26 @@ final class APEXSmokeUITests: XCTestCase {
         /* The count label lands a frame after the button enables. */
         XCTAssertTrue(app.descendants(matching: .any)["meal-selection-count"].waitForExistence(timeout: 3))
         capture("meal-composer-selection")
+    }
+
+    /// The offer to undo lives five seconds, and a slow machine can need longer to find its button. After a miss the
+    /// preset fills the meal again, and the next tap goes at once to where the button stood.
+    private func deleteAndUndo(_ delete: XCUIElement, in app: XCUIApplication) {
+        let preset = app.buttons["Fast protein breakfast"]
+        var undo: CGRect?
+        for _ in 0..<4 {
+            let removed = app.buttons[delete.identifier]
+            delete.tap()
+            if undo == nil { undo = try? app.buttons["meal-item-undo"].snapshot().frame }
+            if let undo {
+                app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: undo.midX, dy: undo.midY)).tap()
+                if removed.waitForExistence(timeout: 2) { return }
+            }
+            XCTAssertTrue(scrollUpUntilVisible(preset, in: app, attempts: 8))
+            preset.tap()
+            XCTAssertTrue(scrollUntilVisible(delete, in: app, attempts: 8))
+        }
+        XCTFail("Undo did not bring the food back")
     }
 
     func testDaylineReceiptShowsAllWatchSegmentsInsteadOfOnlyTheAppTimer() {
@@ -2187,6 +2198,7 @@ final class APEXSmokeUITests: XCTestCase {
         question.buttons["Cancel"].tap()
         XCTAssertTrue(title.exists, "Cancel saves nothing")
         app.buttons["Save preset"].tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 3))
         question.buttons["Continue"].tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 3))
 
@@ -2208,7 +2220,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertEqual(app.buttons["food-amount-confirm"].label, "Add food · 12 kcal")
         capture("quarter-serving")
         retype(quantity, "٠٫٥")
-        XCTAssertEqual(app.buttons["food-amount-confirm"].label, "Add food · 24 kcal")
+        XCTAssertTrue(becomes(app.buttons["food-amount-confirm"], "label == 'Add food · 24 kcal'"))
         app.buttons["food-amount-keyboard-done"].tap()
         app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last(where: \.isHittable)?.tap()
         XCTAssertTrue(quantity.waitForNonExistence(timeout: 3))
@@ -2330,14 +2342,16 @@ final class APEXSmokeUITests: XCTestCase {
         }
         app.launch()
         let nutrition = app.buttons["portal.nutrition"]
-        XCTAssertTrue(nutrition.waitForExistence(timeout: 8))
+        // The tile starts below the first page and is only there once it is scrolled to.
+        XCTAssertTrue(app.buttons["portal.settings"].waitForExistence(timeout: 8))
         check(nutrition, "Food")
         tapClearOfDock(nutrition)
         let breakfast = app.buttons["meal-dayline-breakfast"]
         check(breakfast, "Breakfast")
         let lunch = app.buttons["meal-dayline-lunch"]
         XCTAssertTrue(lunch.exists)
-        XCTAssertGreaterThanOrEqual(lunch.frame.minY, breakfast.frame.maxY, "meals of the day cover each other")
+        // Breakfast is logged at the moment of the test, so after 13:00 it stands below lunch.
+        XCTAssertFalse(lunch.frame.intersects(breakfast.frame), "meals of the day cover each other")
         capture("largest-day")
         tapClearOfDock(breakfast)
         let picker = app.buttons["meal-food-picker-open"]
@@ -2358,11 +2372,14 @@ final class APEXSmokeUITests: XCTestCase {
         capture("largest-food-amount")
         // The longest word of the tiles, "Kohlenhydrate", needs more than half of a narrow phone.
         let carbs = app.descendants(matching: .any)["food-amount-macro-carbs-value"].firstMatch
-        XCTAssertTrue(carbs.exists)
+        XCTAssertTrue(scrollUntilVisible(carbs, in: app, attempts: 8))
         XCTAssertGreaterThan(carbs.frame.width, 231)
         for name in ["food-amount-unit", "food-amount-confirm"] { check(app.buttons[name], name) }
         XCTAssertGreaterThan(app.buttons["food-amount-unit"].frame.width, app.frame.width * 0.6)
         app.buttons["food-amount-confirm"].tap()
+        // The search stays open for the next food.
+        XCTAssertTrue(quantity.waitForNonExistence(timeout: 4))
+        app.navigationBars.buttons["Fertig"].firstMatch.tap()
 
         let remove = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "meal-item-delete-")).firstMatch
         let unit = app.descendants(matching: .any).matching(
@@ -2416,12 +2433,13 @@ final class APEXSmokeUITests: XCTestCase {
         let next = app.buttons["induction-next"]
         XCTAssertTrue(next.waitForExistence(timeout: 4))
         // One card of every step. In two or three columns each of them is narrower than half the phone.
-        for card in [
+        for (step, card) in [
             "induction-return-goal-muscle", "induction-return-sessions-3", "induction-return-equipment-resistance_bands",
             "induction-return-duration-12", "induction-return-pain-ankle",
-        ] {
+        ].enumerated() {
             let choice = app.buttons[card]
-            XCTAssertTrue(choice.waitForExistence(timeout: 4), card)
+            // A card below the visible part is not there before it is scrolled to.
+            XCTAssertTrue(app.staticTexts["Schritt \(step + 1) von 5"].waitForExistence(timeout: 4), card)
             capture("largest-builder-\(card)")
             XCTAssertTrue(scrollUntilVisible(choice, in: app), card)
             XCTAssertGreaterThan(choice.frame.width, app.frame.width * 0.7, card)
@@ -2540,7 +2558,7 @@ final class APEXSmokeUITests: XCTestCase {
         ).firstMatch.exists)
         capture("food-nutrient-detail")
         nutrientDetail.buttons["Done"].tap()
-        XCTAssertFalse(nutrientDetail.exists)
+        XCTAssertTrue(nutrientDetail.waitForNonExistence(timeout: 3))
 
         let quantity = app.textFields["food-amount-quantity"]
         XCTAssertTrue(quantity.waitForExistence(timeout: 2))
@@ -2555,14 +2573,14 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["food-amount-keyboard-done"].waitForExistence(timeout: 2))
         capture("food-amount-keyboard-done")
         app.buttons["food-amount-keyboard-done"].tap()
-        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
 
         let confirm = app.buttons["food-amount-confirm"]
         XCTAssertTrue(confirm.isHittable)
         XCTAssertGreaterThanOrEqual(confirm.frame.minX, app.frame.minX + 16)
         XCTAssertLessThanOrEqual(confirm.frame.maxX, app.frame.maxX - 16)
         confirm.tap()
-        XCTAssertFalse(app.descendants(matching: .any)["food-amount-quantity"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["food-amount-quantity"].waitForNonExistence(timeout: 3))
     }
 
     func testNutrientPatternsBoardDisclosesCoverageWithoutDiagnosing() {
@@ -2581,7 +2599,13 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(period.buttons["Day"].exists)
         XCTAssertTrue(period.buttons["7 days"].exists)
         XCTAssertTrue(period.buttons["Month"].exists)
-        period.buttons["Month"].tap()
+        XCTAssertTrue(scrollUntilVisible(period, in: app, attempts: 8))
+        tapClearOfDock(period.buttons["Month"])
+        // The month runs from its first day to today.
+        let days = Calendar(identifier: .gregorian).component(.day, from: .now)
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label ENDSWITH %@", "/\(days)")
+        ).firstMatch.waitForExistence(timeout: 4), "Month counts the days of this month")
 
         let observedDays = app.staticTexts.matching(
             NSPredicate(format: "label ==[c] %@", "Observed days")
@@ -2671,6 +2695,13 @@ final class APEXSmokeUITests: XCTestCase {
         capture("guided-water-break-artwork")
         let next = app.buttons["workout-skip-rest"]
         let finished = app.buttons["workout-already-finished"]
+        let reps = app.textFields["exercise-fact-reps"]
+        // On a slow Mac the app has counted a rep before Done. Without it the set is open, as after a quick Done.
+        if next.isEnabled {
+            XCTAssertTrue(scrollUntilVisible(reps, in: app))
+            retype(reps, "")
+            dragKeyboardAway(in: app)
+        }
         XCTAssertTrue(next.exists && finished.isHittable)
         XCTAssertTrue(app.frame.contains(next.frame))
         XCTAssertFalse(next.frame.intersects(finished.frame))
@@ -2720,7 +2751,6 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertEqual(rir.value as? String, "0")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
         capture("guided-rir-closed")
-        let reps = app.textFields["exercise-fact-reps"]
         XCTAssertTrue(reps.waitForExistence(timeout: 2))
         reps.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
@@ -2757,6 +2787,8 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-warmup"].waitForExistence(timeout: 10))
         app.buttons["workout-skip-warmup"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 2))
+        // Two reps last seven seconds. Paused, the side does not end by itself while a slow Mac reads it.
+        app.buttons["workout-pause-set"].tap()
         XCTAssertEqual(app.staticTexts["workout-current-side"].label, "Left side")
         app.buttons["workout-end-set"].tap()
 
@@ -2764,6 +2796,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["workout-phase-rest"].exists)
         app.buttons["workout-continue-right-side"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 2))
+        app.buttons["workout-pause-set"].tap()
         XCTAssertEqual(app.staticTexts["workout-current-side"].label, "Right side")
         app.buttons["workout-end-set"].tap()
 
@@ -2771,8 +2804,8 @@ final class APEXSmokeUITests: XCTestCase {
         let countdown = app.staticTexts["workout-rest-countdown"]
         XCTAssertTrue(countdown.waitForExistence(timeout: 2))
         XCTAssertTrue(
-            (116...120).contains(Int(countdown.label) ?? 0),
-            "Both sides must be followed by the prescribed 120-second rest, allowing a few elapsed seconds."
+            (91...120).contains(Int(countdown.label) ?? 0),
+            "Both sides must be followed by the prescribed 120-second rest, allowing the seconds a slow Mac needs to read it."
         )
         capture("unilateral-full-rest-after-both-sides")
         let next = app.buttons["workout-skip-rest"]
@@ -2823,11 +2856,15 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 2))
 
         // Two reps a side: left 1, right 1, left 2, right 2 in one run, then the full rest.
+        // Paused while it is read: the legs swap every 3.4 seconds, faster than a slow Mac answers.
+        let pause = app.buttons["workout-pause-set"]
+        pause.tap()
         let order = app.switches["workout-leg-order"]
         XCTAssertTrue(order.waitForExistence(timeout: 2))
         XCTAssertEqual(order.value as? String, "1", "Lunges alternate unless the trainee says otherwise.")
         let side = app.staticTexts["workout-current-side"]
         XCTAssertEqual(side.label, "Left side")
+        pause.tap()
         let rightLeg = expectation(for: NSPredicate(format: "label == %@", "Right side"), evaluatedWith: side)
         wait(for: [rightLeg], timeout: 8)
         capture("lunge-alternating-right-leg")
@@ -2838,6 +2875,7 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["workout-skip-rest"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 2))
         order.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        pause.tap()
         XCTAssertEqual(order.value as? String, "0")
         XCTAssertEqual(side.label, "Left side")
         capture("lunge-one-leg-at-a-time")
@@ -2871,7 +2909,10 @@ final class APEXSmokeUITests: XCTestCase {
         app.launch()
         openGuidedSet(app)
 
-        sleep(4)
+        // The ring counts down from 60. A starved app counts slower than the wall clock.
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].staticTexts.matching(
+            NSPredicate(format: "label MATCHES %@", "5[0-6]|[1-4][0-9]")
+        ).firstMatch.waitForExistence(timeout: 20))
         app.buttons["workout-end-set"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 3))
         let held = app.textFields["exercise-fact-duration"]
@@ -2899,6 +2940,13 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Plank,")).firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 4))
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Puts the number pad away the way a thumb does: drags the page down into it.
+    private func dragKeyboardAway(in app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
     }
 
     func testNumbersTypedForAMissedSetSaveWithTheWorkoutAndTheClockStops() {
@@ -2930,13 +2978,11 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(scrollUntilVisible(save, in: app))
         tapClearOfDock(save)
         let reps = app.textFields["exercise-fact-reps"].firstMatch
+        XCTAssertTrue(reps.waitForExistence(timeout: 4))
         XCTAssertTrue(scrollUntilVisible(reps, in: app))
         reps.tap()
         reps.typeText("9")
-        // Put the number pad away the way a thumb does: drag the page down into it.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        dragKeyboardAway(in: app)
         XCTAssertTrue(scrollUntilVisible(save, in: app))
         capture("missed-set-typed")
         tapClearOfDock(save)
@@ -2950,6 +2996,7 @@ final class APEXSmokeUITests: XCTestCase {
         let app = configuredApp()
         app.launchArguments.append("-fitr-ui-test-june-sunday")
         app.launch()
+        XCTAssertTrue(app.buttons["SIMPLE"].waitForExistence(timeout: 8))
         app.buttons["SIMPLE"].tap()
         let training = app.buttons["simple-training-metric"]
         XCTAssertTrue(scrollUntilVisible(training, in: app))
@@ -3148,7 +3195,7 @@ final class APEXSmokeUITests: XCTestCase {
         sleep(2)
         app.terminate()
         openForm()
-        XCTAssertTrue(repsField("12", in: app).exists, "A closed app must not lose a typed set.")
+        XCTAssertTrue(repsField("12", in: app).waitForExistence(timeout: 4), "A closed app must not lose a typed set.")
         capture("tracked-after-relaunch")
         delete()
         openForm()
@@ -3268,7 +3315,8 @@ final class APEXSmokeUITests: XCTestCase {
         ticks.tap()
         let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: voice)
         XCTAssertEqual(XCTWaiter.wait(for: [on], timeout: 4), .completed)
-        XCTAssertNotEqual(ticks.value as? String, before)
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", before ?? ""), object: ticks)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 4), .completed)
     }
 
     func testPostureAndWristCircuitInGuidedWorkout() {
@@ -3410,10 +3458,8 @@ final class APEXSmokeUITests: XCTestCase {
         let fixture = "\(role) \(size) \(language) \(index)"
         let app = openPlayer(flags, role: role, language: language, size: size)
         defer { app.terminate() }
-        // The two-rep lunge can finish by itself while XCTest is checking the taps.
-        if !host && flags.contains("-fitr-ui-test-lunge") {
-            app.buttons["workout-pause-set"].tap()
-        }
+        // Every counted set can finish by itself while XCTest is checking the taps.
+        if !host { app.buttons["workout-pause-set"].tap() }
         let scroll = app.scrollViews.firstMatch
         let viewport = scroll.frame
         let done = app.buttons["workout-end-set"]

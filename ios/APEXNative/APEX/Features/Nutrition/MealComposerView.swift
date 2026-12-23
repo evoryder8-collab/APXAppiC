@@ -115,8 +115,6 @@ enum MealComposerHydration {
 }
 
 struct MealComposerUndoBuffer {
-    private static let lifetime: TimeInterval = 5
-
     private struct Removal {
         let item: MealComposerItem
         let index: Int
@@ -132,14 +130,15 @@ struct MealComposerUndoBuffer {
     mutating func remove(
         _ id: UUID,
         from items: inout [MealComposerItem],
-        at now: Date = Date()
+        at now: Date = Date(),
+        lifetime: TimeInterval = 5
     ) -> Bool {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return false }
         removal = Removal(
             item: items.remove(at: index),
             index: index,
             token: UUID(),
-            expiresAt: now.addingTimeInterval(Self.lifetime)
+            expiresAt: now.addingTimeInterval(lifetime)
         )
         return true
     }
@@ -173,6 +172,8 @@ struct MealComposerView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @State private var language = LanguageState.shared
 
     let request: MealComposerRequest
@@ -899,7 +900,7 @@ struct MealComposerView: View {
         .background(.ultraThinMaterial)
         .task(id: undoBuffer.removalToken) {
             guard let token = undoBuffer.removalToken else { return }
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(undoLifetime))
             guard Task.isCancelled == false else { return }
             withAnimation(.snappy) { undoBuffer.expire(token: token) }
         }
@@ -986,15 +987,21 @@ struct MealComposerView: View {
         withAnimation(.snappy) { draft.items.swapAt(source, destination) }
     }
 
+    /// Whoever steps from control to control needs longer than five seconds to reach the offer.
+    private var undoLifetime: TimeInterval { voiceOver || switchControl ? 30 : 5 }
+
     private func remove(_ id: UUID) {
         var items = draft.items
         var nextUndo = undoBuffer
-        guard nextUndo.remove(id, from: &items) else { return }
+        guard nextUndo.remove(id, from: &items, lifetime: undoLifetime) else { return }
         withAnimation(.snappy) {
             draft.items = items
             undoBuffer = nextUndo
         }
         selectedItemIDs.remove(id)
+        if let name = nextUndo.removedName {
+            UIAccessibility.post(notification: .announcement, argument: language.format("%@ removed", name))
+        }
     }
 
     private func undoRemoval() {

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
 import { scopedUuid } from '../src/lib/ids.ts'
 import { generateTrainingPlan } from '../src/lib/trainingInduction.ts'
+import { weighedProfile } from '../src/lib/strengthProgress.ts'
 import { guidedSessionId } from '../src/lib/workoutSession.ts'
 import { rebuildOrder } from '../tools/rebuild-database.mjs'
 import { postgresAvailable, startServerDatabase } from './fixtures/server-database.ts'
@@ -123,6 +124,41 @@ describe('server database', { skip: !postgresAvailable }, () => {
       db.apply([fileURLToPath(new URL(`./${script}-db-integration.sql`, import.meta.url))])
     })
   }
+
+  test('a coach reads the same current weight as the client', () => {
+    const [client, trainer, relationship] = [addPerson(), addPerson(), randomUUID()]
+    const [today, later] = [0, 2].map((days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10))
+    db.sql(`insert into public.profile(id, user_id, display_name, weight_kg) values ('${client}', '${client}', 'Client', 82)
+        on conflict (user_id) do update set weight_kg = 82;
+      insert into public.coach_profiles(user_id, display_name, status) values ('${trainer}', 'Coach', 'active');
+      insert into public.coach_relationships(id, coach_user_id, client_user_id, offered_scopes, consented_scopes)
+        values ('${relationship}', '${trainer}', '${client}', array['measurements'], array['measurements'])`)
+    type Reading = [date: string, kg: number, burned?: number]
+    const cases: Array<[name: string, typed: Reading[], health: Reading[], expected: number]> = [
+      ['no weigh-in', [], [], 82],
+      ['the newest one', [['2026-12-01', 80], ['2026-12-20', 78.5]], [], 78.5],
+      ['before weigh-ins were dated', [['2026-11-02', 79]], [], 82],
+      ['a typing mistake', [['2026-12-10', 79], ['2026-12-20', 785]], [], 79],
+      ['an old Health reading saved again', [['2026-12-05', 78]], [['2026-12-01', 80], ['2026-12-06', 80]], 78],
+      ['a newer Health reading', [['2026-12-05', 78]], [['2026-12-01', 80], ['2026-12-07', 77]], 77],
+      ['typed and read on one day', [['2026-12-07', 78]], [['2026-12-07', 77]], 78],
+      ['a copy of the setup weight', [['2026-12-01', 79], ['2026-12-05', 82, 2_400], ['2026-12-06', 400]], [], 79],
+      ['a day that has not come', [['2026-12-01', 79], [later, 60]], [], 79],
+    ]
+    for (const [name, typed, health, expected] of cases) {
+      const row = ([date, weight_kg, burned]: Reading) => ({ user_id: client, date, weight_kg, estimated_tdee: burned ?? null })
+      const seen = weighedProfile({ profile: { user_id: client, weight_kg: 82 }, daily_logs: typed.map(row),
+        health_metrics: health.map(row) } as unknown as Parameters<typeof weighedProfile>[0], today)
+      assert.equal(seen?.weight_kg, expected, `${name}, client`)
+      db.sql(`delete from public.daily_logs where user_id = '${client}'; delete from public.health_metrics where user_id = '${client}'`)
+      for (const [date, kg, burned] of typed) db.sql(`insert into public.daily_logs(id, user_id, date, weight_kg, estimated_tdee)
+        values ('${randomUUID()}', '${client}', '${date}', ${kg}, ${burned ?? 'null'})`)
+      for (const [date, kg] of health) db.sql(`insert into public.health_metrics(id, user_id, date, weight_kg)
+        values ('${randomUUID()}', '${client}', '${date}', ${kg})`)
+      assert.equal(Number(db.sql(`select set_config('request.jwt.claims', '{"sub":"${trainer}","role":"authenticated"}', false);
+        select public.coach_get_client_overview('${relationship}') -> 'measurements' ->> 'weight_kg'`).split('\n').at(-1)), expected, `${name}, coach`)
+    }
+  })
 
   describe('limits on edge functions', () => {
     const reserve = (person: string, feature: string, perMinute: number | null, perDay: number, everyone: number | null) =>

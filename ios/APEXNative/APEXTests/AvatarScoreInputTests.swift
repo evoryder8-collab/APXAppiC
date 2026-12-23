@@ -596,6 +596,58 @@ final class AvatarScoreInputTests: XCTestCase {
         XCTAssertEqual(try recalculatedHealth(&data, at: "2026-10-02T12:00:00Z"), before)
     }
 
+    /// The movement library learned nine names after build 475. A workout that also holds a movement it knew before
+    /// keeps its score. One that holds nothing else is read as strength now, which shows that this scenario can tell.
+    func testANameTheLibraryLearnedLaterMovesNoWorkoutWithAnotherKnownMovement() throws {
+        func endurance(_ names: [String]) throws -> Double {
+            var data = dashboard()
+            data.programDays = []
+            let done = workout()
+            data.workoutSessions = [done]
+            data.workoutLogs = names.map { name in
+                var row = set(nil, session: done.id, weight: nil)
+                row.exerciseName = name
+                return row
+            }
+            data.importedActivities = [ImportedActivity(
+                id: UUID(), userID: owner, date: "2026-10-05", kind: "endurance", activity: "High Intensity Interval Training",
+                durationMinutes: 97, source: "Apple Watch", healthKitWorkoutID: UUID(),
+                startedAt: "2026-10-05T08:00:42Z", endedAt: "2026-10-05T09:37:42Z",
+                workoutNameKey: "health.workout.high_intensity_interval_training", activeEnergyKcal: 600,
+                sourceBundleIdentifier: "com.apple.health", apexWorkoutSessionID: done.id)]
+            var input = try XCTUnwrap(FitnessBrainService.engineInput(from: data))
+            input.rulesFrom = "2026-10-01"
+            return try scores(input).endurance
+        }
+        let unknown = try endurance(["Unlisted lift", "Push-Up"])
+        for name in ["Assisted Pull-Up", "Backpack Front Squat", "Band Hip Hinge", "Controlled Chair Squat", "Incline Pike Press",
+                     "Supported Split Squat", "Towel Isometric Row", "Weighted Vest Push-Up", "Weighted Vest Squat"] {
+            XCTAssertEqual(try endurance([name, "Push-Up"]), unknown, name)
+        }
+        XCTAssertNotEqual(try endurance(["Controlled Chair Squat"]), try endurance(["Unlisted lift"]))
+    }
+
+    /// Since 476 nobody underweight is asked to eat below what they burn. The days before keep the target they had.
+    func testTheTargetForALowWeightLeavesEarlierDaysGradedAsTheyWere() throws {
+        var data = historyStart()
+        APEXDebugFixture.lowTarget(weightKG: 40, in: &data)
+        data.profile?.goal = .recomp
+        let input = try XCTUnwrap(FitnessBrainService.engineInput(from: data))
+        let targets = FitnessBrainTargets.computeTargets(
+            input.profile, asOf: "2026-10-01", trainingGoal: input.trainingGoal, planWeeks: input.planWeeks)
+        var earlier = targets
+        earlier.kcal = (targets.tdee * 0.84).rounded()
+        earlier.carbsG = ((earlier.kcal - earlier.proteinG * 4 - earlier.fatG * 9) / 4).rounded(.down)
+        XCTAssertTrue(earlier.isPublishable)
+        data.dailyLogs = thirtyDays(kcal: Int(earlier.kcal), protein: Int(earlier.proteinG.rounded()) + 5)
+        var withoutHistory = data
+        XCTAssertLessThan(try recalculatedHealth(&withoutHistory, at: "2026-10-02T12:00:00Z"), 60)
+        var history = ScoreGoalHistory()
+        history.current = ScoreGoalHistory.Goals(customWaterML: nil, weightKG: 40, targets: earlier)
+        data.settings?.keep(history)
+        XCTAssertGreaterThan(try recalculatedHealth(&data, at: "2026-10-02T12:00:00Z"), 60)
+    }
+
     @MainActor
     func testHomeWaterCardShowsAnEarlierDayTheGoalItHad() throws {
         var data = historyStart()
