@@ -10,6 +10,7 @@ final class APEXSmokeUITests: XCTestCase {
     func testQuickLogKeepsSelectedCalendarDateAcrossSimpleAndAdvanced() {
         let app = configuredApp()
         app.launch()
+        XCTAssertTrue(app.buttons["SIMPLE"].waitForExistence(timeout: 8))
         app.buttons["SIMPLE"].tap()
         let previousDay = app.buttons["Previous day"].firstMatch
         XCTAssertTrue(previousDay.waitForExistence(timeout: 5))
@@ -41,6 +42,7 @@ final class APEXSmokeUITests: XCTestCase {
     func testQuickLogRIRAllowsTypingTappingAndClearing() {
         let app = configuredApp()
         app.launch()
+        XCTAssertTrue(app.buttons["SIMPLE"].waitForExistence(timeout: 8))
         app.buttons["SIMPLE"].tap()
         let quickLog = app.buttons["simple-quick-log"]
         XCTAssertTrue(scrollUntilVisible(quickLog, in: app, attempts: 10))
@@ -82,6 +84,7 @@ final class APEXSmokeUITests: XCTestCase {
         load.tap()
         load.typeText("٤٢٫٥")
 
+        // A RIR choice closes the keyboard of the load field too, and the field then shows the load that was stored.
         let zero = app.buttons["exercise-fact-rir-option-0"]
         XCTAssertTrue(scrollUntilVisible(zero, in: app, attempts: 5))
         zero.tap()
@@ -102,6 +105,7 @@ final class APEXSmokeUITests: XCTestCase {
         app.launchEnvironment["APEX_UI_TESTING"] = "1"
         app.launch()
 
+        XCTAssertTrue(app.buttons["I don't accept"].waitForExistence(timeout: 8))
         app.buttons["I don't accept"].tap()
         let alert = app.alerts["FITR MAX cannot personalise without permission"]
         XCTAssertTrue(alert.waitForExistence(timeout: 3))
@@ -151,6 +155,7 @@ final class APEXSmokeUITests: XCTestCase {
         let app = configuredApp()
         app.launchArguments.append("-apex-ui-test-developer-mode")
         app.launch()
+        XCTAssertTrue(app.buttons["portal.settings"].waitForExistence(timeout: 8))
         app.buttons["portal.settings"].tap()
         let modes = app.buttons["developer-mode-selector"]
         XCTAssertTrue(scrollUntilVisible(modes, in: app, attempts: 8))
@@ -551,15 +556,17 @@ final class APEXSmokeUITests: XCTestCase {
             // The fixture was born on 1 January 1988, on every phone.
             var gregorian = Calendar(identifier: .gregorian)
             gregorian.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
-            func age(born year: Int) -> String {
-                "Age \(gregorian.component(.year, from: .now) - year), computed from your birthdate. Never hardcoded."
+            func age(born year: Int, _ month: Int, _ day: Int) throws -> String {
+                let birth = try XCTUnwrap(gregorian.date(from: DateComponents(year: year, month: month, day: day)))
+                let years = try XCTUnwrap(gregorian.dateComponents([.year], from: birth, to: .now).year)
+                return "Age \(years), computed from your birthdate. Never hardcoded."
             }
             let birthdate = app.buttons["settings-birthdate"]
             XCTAssertTrue(scrollUntilVisible(birthdate, in: app), region)
-            XCTAssertTrue(app.staticTexts[age(born: 1988)].exists, region)
+            XCTAssertTrue(try app.staticTexts[age(born: 1988, 1, 1)].exists, region)
             if let wheels {
                 chooseDate("settings-birthdate", wheels, in: app)
-                XCTAssertTrue(app.staticTexts[age(born: 1990)].waitForExistence(timeout: 4), region)
+                XCTAssertTrue(try app.staticTexts[age(born: 1990, 3, 14)].waitForExistence(timeout: 4), region)
             }
             if let shown { XCTAssertTrue(birthdate.label.contains(shown), birthdate.label) }
 
@@ -601,6 +608,7 @@ final class APEXSmokeUITests: XCTestCase {
     func testSettingsShowsTheTargetsOfNutritionAndKeepsAName() {
         let app = configuredApp()
         app.launch()
+        XCTAssertTrue(app.buttons["portal.settings"].waitForExistence(timeout: 8))
         app.buttons["portal.settings"].tap()
         let energy = app.staticTexts["settings-target-kcal"]
         XCTAssertTrue(energy.waitForExistence(timeout: 5))
@@ -640,6 +648,7 @@ final class APEXSmokeUITests: XCTestCase {
     func testSettingsShowsAndStepsTheWeightInTheChosenUnit() {
         let app = configuredApp()
         app.launch()
+        XCTAssertTrue(app.buttons["portal.settings"].waitForExistence(timeout: 8))
         app.buttons["portal.settings"].tap()
         let pounds = app.buttons["Pounds (lb)"]
         XCTAssertTrue(scrollUntilVisible(pounds, in: app))
@@ -740,6 +749,7 @@ final class APEXSmokeUITests: XCTestCase {
         let app = configuredApp()
         app.launchArguments.append("-apex-ui-test-developer-mode")
         app.launch()
+        XCTAssertTrue(app.buttons["portal.settings"].waitForExistence(timeout: 8))
         app.buttons["portal.settings"].tap()
         let selector = app.buttons["developer-mode-selector"]
         XCTAssertTrue(scrollUntilVisible(selector, in: app, attempts: 18))
@@ -785,6 +795,7 @@ final class APEXSmokeUITests: XCTestCase {
         let app = configuredApp()
         app.launchArguments.append("-apex-ui-test-developer-mode")
         app.launch()
+        XCTAssertTrue(app.buttons["portal.settings"].waitForExistence(timeout: 8))
         app.buttons["portal.settings"].tap()
         let selector = app.buttons["developer-mode-selector"]
         let back = app.buttons["developer-sandbox-return"]
@@ -792,6 +803,10 @@ final class APEXSmokeUITests: XCTestCase {
         selector.tap()
         app.buttons["developer-mode-invitedClient"].tap()
         XCTAssertTrue(back.waitForExistence(timeout: 5))
+        // The preview slides up over the account. Its own button for the coach plan says it has arrived.
+        let plan = app.buttons["portal.coach-plan"].firstMatch
+        let arrived = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: plan)
+        XCTAssertEqual(XCTWaiter.wait(for: [arrived], timeout: 10), .completed)
         let visibleSettings = try XCTUnwrap(app.buttons.matching(identifier: "portal.settings")
             .allElementsBoundByIndex.first { $0.isHittable })
         visibleSettings.tap()
@@ -800,7 +815,6 @@ final class APEXSmokeUITests: XCTestCase {
             .allElementsBoundByIndex.allSatisfy { !$0.isHittable })
         capture("ui-mode-client-membership")
         try XCTUnwrap(app.navigationBars.buttons.allElementsBoundByIndex.first { $0.isHittable }).tap()
-        let plan = app.buttons["portal.coach-plan"].firstMatch
         XCTAssertTrue(scrollUntilVisible(plan, in: app, attempts: 12))
         plan.tap()
         let acknowledge = app.buttons["Acknowledge plan"]
@@ -881,7 +895,7 @@ final class APEXSmokeUITests: XCTestCase {
             app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", pattern)).count
         }
         XCTAssertEqual(points("[0-9]{4}-[0-9]{2}-[0-9]{2}"), 0)
-        XCTAssertGreaterThan(points("[0-9]{1,2} [A-Z][a-z]{2} [0-9]{4}"), 0)
+        XCTAssertGreaterThan(points("[0-9]{1,2} [A-Z][a-z]{2,3} [0-9]{4}"), 0)
         XCTAssertTrue(scrollUpUntilVisible(picker, in: app))
         picker.tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", "Squat · Goblet")).firstMatch.waitForExistence(timeout: 3))

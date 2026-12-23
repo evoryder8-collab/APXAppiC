@@ -185,6 +185,12 @@ struct ExerciseFactFieldsView: View {
         values = updated
     }
 
+    /// The load field may hold the keyboard while a RIR is chosen, and it keeps its focus to itself.
+    private func closeKeyboard() {
+        rirFocused = false
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
     private var rirPicker: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
@@ -199,7 +205,7 @@ struct ExerciseFactFieldsView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button {
-                    rirFocused = false
+                    closeKeyboard()
                     setRIR(nil)
                 } label: {
                     Image(systemName: "xmark.circle")
@@ -229,7 +235,7 @@ struct ExerciseFactFieldsView: View {
             ForEach(range, id: \.self) { option in
                 let selected = values.rir == option
                 Button {
-                    rirFocused = false
+                    closeKeyboard()
                     setRIR(option)
                 } label: {
                     Text(option == 5 ? "5+" : String(option))
@@ -384,6 +390,8 @@ private struct NumericFactField: View {
                 pendingCommit?.cancel()
                 commit(text)
                 edited = false
+                // Text that is no number was not stored, so it must not look as if it was.
+                text = shown(value)
             } else {
                 text = shown(value)
             }
