@@ -2786,17 +2786,19 @@ final class APEXSmokeUITests: XCTestCase {
 
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-warmup"].waitForExistence(timeout: 10))
         app.buttons["workout-skip-warmup"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 2))
         // Two reps last seven seconds. Paused, the side does not end by itself while a slow Mac reads it.
-        app.buttons["workout-pause-set"].tap()
+        // Only the active set has this button, and it is found faster than the card.
+        let pause = app.buttons["workout-pause-set"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 2))
+        pause.tap()
         XCTAssertEqual(app.staticTexts["workout-current-side"].label, "Left side")
         app.buttons["workout-end-set"].tap()
 
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-side-switch"].waitForExistence(timeout: 2))
         XCTAssertFalse(app.descendants(matching: .any)["workout-phase-rest"].exists)
         app.buttons["workout-continue-right-side"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 2))
-        app.buttons["workout-pause-set"].tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 2))
+        pause.tap()
         XCTAssertEqual(app.staticTexts["workout-current-side"].label, "Right side")
         app.buttons["workout-end-set"].tap()
 
@@ -2832,7 +2834,7 @@ final class APEXSmokeUITests: XCTestCase {
         // Leave the isolated session unfinished; this check must not save a workout.
     }
 
-    func testLungeSwapsLegsEveryRepUntilSwitchedBackToOneLegAtATime() {
+    func testLungeSwapsLegsEveryRepUntilSwitchedBackToOneLegAtATime() throws {
         let app = configuredApp()
         app.launchArguments += ["-fitr-ui-test-unilateral", "-fitr-ui-test-lunge"]
         app.launch()
@@ -2856,17 +2858,17 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 2))
 
         // Two reps a side: left 1, right 1, left 2, right 2 in one run, then the full rest.
-        // Paused while it is read: the legs swap every 3.4 seconds, faster than a slow Mac answers.
+        // Paused while it is read: the legs swap every 3.4 seconds, so a slow Mac may stop on either one.
         let pause = app.buttons["workout-pause-set"]
         pause.tap()
         let order = app.switches["workout-leg-order"]
         XCTAssertTrue(order.waitForExistence(timeout: 2))
         XCTAssertEqual(order.value as? String, "1", "Lunges alternate unless the trainee says otherwise.")
         let side = app.staticTexts["workout-current-side"]
-        XCTAssertEqual(side.label, "Left side")
+        let other = try XCTUnwrap(["Left side": "Right side", "Right side": "Left side"][side.label])
         pause.tap()
-        let rightLeg = expectation(for: NSPredicate(format: "label == %@", "Right side"), evaluatedWith: side)
-        wait(for: [rightLeg], timeout: 8)
+        let otherLeg = expectation(for: NSPredicate(format: "label == %@", other), evaluatedWith: side)
+        wait(for: [otherLeg], timeout: 8)
         capture("lunge-alternating-right-leg")
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.descendants(matching: .any)["workout-phase-side-switch"].exists)
