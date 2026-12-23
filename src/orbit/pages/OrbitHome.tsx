@@ -7,7 +7,7 @@ import { readableError } from '../../lib/i18n.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { todayIso } from '../../lib/plan.ts'
 import { useStore } from '../../store/AppStore.tsx'
-import { missionLabel } from '../domain/analysis.ts'
+import { excludedPauses, missionLabel } from '../domain/analysis.ts'
 import { activeCampaign, campaignFamilyLabel, campaignPhaseLabel } from '../domain/campaign.ts'
 import { recommendMission } from '../domain/missions.ts'
 import type { RunMission } from '../domain/types.ts'
@@ -116,6 +116,7 @@ export function OrbitHome() {
                 <OrbitMap
                   planned={familiarRoute?.points ?? []}
                   completed={familiarRoute ? [] : latestRun?.samples ?? []}
+                  pauses={latestRun ? excludedPauses(latestRun) : []}
                   history={routeHistory}
                   className="h-56 sm:h-64"
                 />

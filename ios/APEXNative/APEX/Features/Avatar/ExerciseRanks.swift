@@ -113,8 +113,7 @@ enum ExerciseRanks {
     }
 
     static func testReps(_ raw: String) -> Int? {
-        guard (1...4).contains(raw.count), raw.allSatisfy({ $0.isASCII && $0.isNumber }),
-              let reps = Int(raw), reps > 0 else { return nil }
+        guard (1...4).contains(raw.count), raw.allSatisfy(\.isWholeNumber), let reps = Int(typed: raw), reps > 0 else { return nil }
         return reps
     }
 

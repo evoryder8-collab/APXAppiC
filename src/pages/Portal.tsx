@@ -67,7 +67,7 @@ export function Portal() {
             title={<PersonName name={profile?.display_name || firstName} />}
             subtitle="Stats, level and what your body needs"
             portrait={profile?.avatar_path ? undefined : portrait}
-            icon={portrait ? <img src={portrait} alt="" className="size-full rounded-2xl object-cover" /> : firstName.charAt(0)}
+            icon={portrait ? <img src={portrait} alt="" className="size-full rounded-2xl object-cover" /> : <span data-no-translate>{firstName.charAt(0)}</span>}
             portraitAlt={`${nameText(profile?.display_name, t)} portrait`}
             index={0}
           />
@@ -97,7 +97,7 @@ export function Portal() {
             to="/coach-plan"
             accent={ACCENTS.violet}
             title={coachText('Your coach plan', language).toUpperCase()}
-            subtitle={`${coachText('Provided by', language)} ${coachContext.sponsorship?.coach_display_name ?? 'FITR MAX'}`}
+            subtitle={`${coachText('Provided by', language)} ${nameText(coachContext.sponsorship?.coach_display_name, () => 'FITR MAX')}`}
             icon={<DumbbellIcon className="h-7 w-7" />}
             index={2}
           />

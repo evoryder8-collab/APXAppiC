@@ -16,11 +16,13 @@ struct PortalHomeView: View {
     }
 
     private var greetingLine: String {
-        let name = session.profile?.displayName ?? "FITR MAX"
         /* Thai and Japanese do not punctuate a greeting the way the Latin
            languages do, so the comma and full stop are dropped rather than
            transplanted. */
         let latinPunctuation = ![.thai, .japanese].contains(language.language)
+        guard let name = PersonName.given(session.profile?.displayName) else {
+            return latinPunctuation ? "\(greeting)." : greeting
+        }
         return latinPunctuation ? "\(greeting),\n\(name)." : "\(greeting)\n\(name)"
     }
 
@@ -79,7 +81,7 @@ struct PortalHomeView: View {
                 if session.coachContext.activelyCoached {
                     PortalTile(
                         title: language.text("Your coach plan"),
-                        subtitle: language.format("Provided by %@", session.coachContext.sponsorship?.coachDisplayName ?? "FITR MAX"),
+                        subtitle: language.format("Provided by %@", PersonName.given(session.coachContext.sponsorship?.coachDisplayName) ?? "FITR MAX"),
                         icon: "person.crop.circle.badge.checkmark",
                         color: APEXColor.violet,
                         destination: .coachPlan
@@ -529,7 +531,7 @@ private struct ProfilePortalTile: View {
     @State private var shine = false
 
     private var name: String {
-        (session.profile?.displayName ?? language.text("Profile")).uppercased()
+        (session.profile?.shownName ?? language.text("Profile")).uppercased()
     }
 
     var body: some View {

@@ -253,15 +253,7 @@ enum OrbitRunMetricsEngine {
     }
 
     private static func elevationGain(_ samples: [OrbitLocationSample], _ pauses: [OrbitPauseInterval]) -> Double? {
-        var legs: [[OrbitLocationSample]] = []
-        for sample in samples {
-            if let previous = legs.last?.last, pauses.separate(previous.timestamp, sample.timestamp) == false {
-                legs[legs.count - 1].append(sample)
-            } else {
-                legs.append([sample])
-            }
-        }
-        let elevations = legs.map(smoothedElevations)
+        let elevations = pauses.legs(samples) { $0.timestamp }.map(smoothedElevations)
         guard elevations.joined().count >= 3 else { return nil }
         var anchor: Double?
         var latest = 0.0

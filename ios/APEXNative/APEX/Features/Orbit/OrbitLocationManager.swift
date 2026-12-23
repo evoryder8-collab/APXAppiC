@@ -58,6 +58,22 @@ extension [OrbitPauseInterval] {
         contains { $0.startedAt < current && ($0.endedAt ?? .distantFuture) > previous }
     }
 
+    /// A track in the pieces between its pauses. A line is drawn along a piece, never from one to the next.
+    func legs<Fix>(_ track: [Fix], at time: (Fix) -> Date?) -> [[Fix]] {
+        var legs: [[Fix]] = []
+        for fix in track {
+            if let previous = legs.last?.last {
+                let paused = time(previous).flatMap { before in time(fix).map { separate(before, $0) } } ?? false
+                if !paused {
+                    legs[legs.count - 1].append(fix)
+                    continue
+                }
+            }
+            legs.append([fix])
+        }
+        return legs
+    }
+
     func seconds(from start: Date, through end: Date) -> TimeInterval {
         reduce(0) { total, pause in
             total + Swift.max(0, Swift.min(pause.endedAt ?? end, end).timeIntervalSince(Swift.max(pause.startedAt, start)))
@@ -96,6 +112,8 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
     var movingSeconds: TimeInterval = 0
     var distanceM: Double = 0
     var pauseIntervals: [OrbitPauseInterval] = []
+    /// The track so far as it is drawn, in the pieces between the pauses.
+    var legs: [[CLLocationCoordinate2D]] { pauseIntervals.legs(samples) { $0.timestamp }.map { $0.map(\.coordinate) } }
     var manualLapsM: [Double] = []
     var weakGPS = false
     var errorMessage: String?

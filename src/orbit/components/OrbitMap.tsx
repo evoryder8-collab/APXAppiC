@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import type { GeoPoint } from '../domain/types.ts'
+import { trackLegs } from '../domain/geo.ts'
+import type { GeoPoint, PauseInterval, TrackSample } from '../domain/types.ts'
 import { MAP_TILE_STYLES, mapTileOptions, nextMapStyle, type MapStyle } from '../domain/mapStyles.ts'
 import { cleanRoutePoints, routeGeometryKey } from '../domain/routePresentation.ts'
 import { useOrbitText } from '../ui/i18n.ts'
@@ -27,6 +28,7 @@ export function OrbitMap({
   planned = [],
   plannedRouteId,
   completed = [],
+  pauses = [],
   current = null,
   history = [],
   editable = false,
@@ -36,7 +38,8 @@ export function OrbitMap({
 }: {
   planned?: GeoPoint[]
   plannedRouteId?: string
-  completed?: GeoPoint[]
+  completed?: TrackSample[]
+  pauses?: PauseInterval[]
   current?: GeoPoint | null
   history?: GeoPoint[][]
   editable?: boolean
@@ -132,6 +135,7 @@ export function OrbitMap({
     const cleanCompleted = cleanRoutePoints(completed)
     const plannedLatLngs = latLngs(cleanPlanned)
     const completedLatLngs = latLngs(cleanCompleted)
+    const completedLegs = trackLegs(completed, pauses).map((leg) => latLngs(cleanRoutePoints(leg))).filter((leg) => leg.length > 1)
     const primaryKeys = new Set([routeGeometryKey(cleanPlanned), routeGeometryKey(cleanCompleted)])
     const seenHistory = new Set<string>()
     const usableHistory = historyVisible ? history
@@ -157,10 +161,10 @@ export function OrbitMap({
       L.polyline(plannedLatLngs, { pane: 'orbitRoute', color: '#6366f1', weight: 10, opacity: 0.32, interactive: false, className: 'orbit-planned-halo' }).addTo(group)
       L.polyline(plannedLatLngs, { pane: 'orbitRoute', color: '#dbeafe', weight: 4.5, opacity: 0.98, interactive: false, lineCap: 'round', lineJoin: 'round', className: 'orbit-planned-line' }).addTo(group)
     }
-    if (completedLatLngs.length > 1) {
-      L.polyline(completedLatLngs, { pane: 'orbitProgress', color: '#020617', weight: 13, opacity: 0.94, interactive: false }).addTo(group)
-      L.polyline(completedLatLngs, { pane: 'orbitProgress', color: '#f59e0b', weight: 11, opacity: 0.34, interactive: false, className: 'orbit-progress-halo' }).addTo(group)
-      L.polyline(completedLatLngs, { pane: 'orbitProgress', color: '#fbbf24', weight: 5.5, opacity: 1, interactive: false, lineCap: 'round', lineJoin: 'round', className: 'orbit-progress-line' }).addTo(group)
+    if (completedLegs.length > 0) {
+      L.polyline(completedLegs, { pane: 'orbitProgress', color: '#020617', weight: 13, opacity: 0.94, interactive: false }).addTo(group)
+      L.polyline(completedLegs, { pane: 'orbitProgress', color: '#f59e0b', weight: 11, opacity: 0.34, interactive: false, className: 'orbit-progress-halo' }).addTo(group)
+      L.polyline(completedLegs, { pane: 'orbitProgress', color: '#fbbf24', weight: 5.5, opacity: 1, interactive: false, lineCap: 'round', lineJoin: 'round', className: 'orbit-progress-line' }).addTo(group)
     }
 
     if (plannedLatLngs.length > 0) {
@@ -199,7 +203,7 @@ export function OrbitMap({
       map.panTo([current.lat, current.lng], { animate: true, duration: 0.45 })
     }
     map.getContainer().style.cursor = editable ? 'crosshair' : ''
-  }, [completed, current, editable, fitMap, followCurrent, history, historyVisible, planned, plannedRouteId])
+  }, [completed, pauses, current, editable, fitMap, followCurrent, history, historyVisible, planned, plannedRouteId])
 
   const cycleStyle = (): void => setStyle(nextMapStyle)
   const styleLabel = t(style === 'night' ? 'Night map' : style === 'light' ? 'Light map' : 'Satellite map')

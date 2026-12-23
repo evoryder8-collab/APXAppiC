@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateRunMetrics, filterGpsSamples, geographicDistanceM, routeDeviationM, routeNavigationCue, trimRoutePrivacy } from '../src/orbit/domain/geo.ts'
+import { calculateRunMetrics, filterGpsSamples, geographicDistanceM, routeDeviationM, routeNavigationCue, trackLegs, trimRoutePrivacy } from '../src/orbit/domain/geo.ts'
 import { exportGpx, importGpx } from '../src/orbit/domain/gpx.ts'
 import { posterMetadata, posterSvg } from '../src/orbit/domain/poster.ts'
 import { cardiacDriftPct, segmentEffort, segmentSummary } from '../src/orbit/domain/analysis.ts'
@@ -153,6 +153,21 @@ test('a segment compares completed runs of its own route and its recent time is 
     assert.equal(summary.typical_s, summary.recent.duration_s, 'typical is the middle attempt, as on the iPhone')
   }
   assert.equal(segmentSummary(segment, runs.slice(3)), null)
+})
+
+test('the line of a run stops at a pause and every number stays', () => {
+  const { samples, pause } = pausedFiveKilometres(4_000, 0)
+  const first = samples.findIndex((sample) => sample.recorded_at > pause.started_at)
+  assert.deepEqual(trackLegs(samples, []), [samples])
+  assert.deepEqual(trackLegs(samples, [pause]), [samples.slice(0, first), samples.slice(first)])
+
+  const recorded = { ...runWith(samples), pauses: [pause], metrics: calculateRunMetrics(samples, [pause], 70) }
+  const old = { ...recorded, metrics: { ...recorded.metrics, pauses_excluded: undefined } }
+  const poster = (run: OrbitRun) => posterSvg(posterMetadata(run, 'minimal', 'Runner', 200, false))
+  const route = (run: OrbitRun) => /<path d="([^"]+)"/.exec(poster(run))![1]
+  assert.match(route(recorded), /^M[^ML]+L[^ML]+M[^ML]+L[^ML]+$/)
+  assert.match(route(old), /^M[^ML]+L[^ML]+$/, 'its distance counts the pause, so its line does too')
+  assert.equal(poster(recorded).replace(route(recorded), ''), poster(old).replace(route(old), ''))
 })
 
 test('segments and cardiac drift leave the pause out of a new run and keep the numbers of an old one', () => {

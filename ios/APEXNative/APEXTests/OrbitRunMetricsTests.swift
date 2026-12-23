@@ -253,6 +253,36 @@ final class OrbitRunMetricsTests: XCTestCase {
         XCTAssertNotNil(manager.finish(for: owner))
     }
 
+    /// The person moved 4 km in the pause. A straight line across it was never run.
+    @MainActor
+    func testTheLineOfARunStopsAtAPauseAndEveryNumberStays() throws {
+        let run = pausedFiveKilometres(movedM: 4_000, climbedM: 0)
+        let first = try XCTUnwrap(run.samples.firstIndex { $0.timestamp > run.pause.startedAt })
+        let manager = OrbitLocationManager(draftDirectory: FileManager.default.temporaryDirectory.appending(path: "orbit-legs-\(UUID().uuidString)"))
+        manager.samples = run.samples
+        XCTAssertEqual(manager.legs.map(\.count), [run.samples.count])
+        manager.pauseIntervals = [run.pause]
+        XCTAssertEqual(manager.legs.map(\.count), [first, run.samples.count - first])
+
+        let recorded = record(run.samples, pauses: [run.pause], metrics: excluded)
+        let old = record(run.samples, pauses: [run.pause], metrics: [:])
+        XCTAssertEqual(OrbitAnalysisEngine.legs(recorded).map(\.count), [first, run.samples.count - first])
+        XCTAssertEqual(OrbitAnalysisEngine.legs(old).count, 1, "its distance counts the pause, so its line does too")
+
+        let points = OrbitPosterRenderer.trimmedPoints(run: recorded, trimM: 300)
+        let whole = OrbitPosterRenderer.trimmedPoints(run: old, trimM: 300)
+        XCTAssertEqual(points.map(\.distanceM), whole.map(\.distanceM))
+        XCTAssertEqual(points.map(\.x), whole.map(\.x))
+        XCTAssertEqual(Set(points.map(\.leg)), [0, 1])
+        XCTAssertEqual(Set(whole.map(\.leg)), [0])
+        func poster(_ run: OrbitRunRecord) throws -> Data {
+            try Data(contentsOf: OrbitPosterRenderer.render(
+                run: run, profileName: "Runner", style: "minimal", privacyTrimM: 300, includeHeartRate: false, note: ""
+            ))
+        }
+        XCTAssertNotEqual(try poster(recorded), try poster(old), "the poster leaves the pause open")
+    }
+
     @MainActor
     func testThePosterHidesStartAndFinishAndCarriesHeartRateOnlyWhenAsked() throws {
         func run(heartRate: JSONValue, detourM: Double) -> OrbitRunRecord {

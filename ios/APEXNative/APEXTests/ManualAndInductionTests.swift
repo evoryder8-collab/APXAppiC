@@ -491,12 +491,14 @@ final class WorkoutSessionModeContractTests: XCTestCase {
 
     func testTrackedOptionalNumericEntryParsesAndClearsIndependentSetFacts() {
         XCTAssertEqual(TrackedWorkout.optionalWholeNumber(from: "10", maximum: 600), 10)
+        XCTAssertEqual(TrackedWorkout.optionalWholeNumber(from: "१०", maximum: 600), 10)
         XCTAssertNil(TrackedWorkout.optionalWholeNumber(from: "", maximum: 600))
         XCTAssertNil(TrackedWorkout.optionalWholeNumber(from: "10.5", maximum: 600))
 
         XCTAssertEqual(TrackedWorkout.optionalDecimal(from: "80", maximum: 1_000), 80)
         XCTAssertEqual(TrackedWorkout.optionalDecimal(from: "80.25", maximum: 1_000), 80.25)
         XCTAssertEqual(TrackedWorkout.optionalDecimal(from: "42.5", maximum: 1_000), 42.5)
+        XCTAssertEqual(TrackedWorkout.optionalDecimal(from: "٤٢٫٥", maximum: 1_000), 42.5)
         XCTAssertNil(TrackedWorkout.optionalDecimal(from: "", maximum: 1_000))
     }
 

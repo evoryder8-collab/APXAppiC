@@ -23,7 +23,7 @@ struct OrbitRoutePosterSheet: View {
                 VStack(spacing: 16) {
                     RoutePosterArtwork(
                         run: run,
-                        profileName: session.profile?.displayName ?? "FITR MAX athlete",
+                        profileName: PersonName.shown(session.profile?.displayName),
                         style: style,
                         privacyTrimM: trimM,
                         includeHeartRate: includeHeartRate,
@@ -111,7 +111,7 @@ struct OrbitRoutePosterSheet: View {
         do {
             renderedURL = try OrbitPosterRenderer.render(
                 run: run,
-                profileName: session.profile?.displayName ?? "FITR MAX athlete",
+                profileName: PersonName.shown(session.profile?.displayName),
                 style: style,
                 privacyTrimM: trimM,
                 includeHeartRate: includeHeartRate,
@@ -310,8 +310,9 @@ private struct PosterRouteCanvas: View {
                 CGPoint(x: originX + (point.x - minX) * scale, y: originY + (maxY - point.y) * scale)
             }
             var path = Path()
-            path.move(to: rendered[0])
-            for point in rendered.dropFirst() { path.addLine(to: point) }
+            for (index, point) in rendered.enumerated() {
+                if index > 0, points[index].leg == points[index - 1].leg { path.addLine(to: point) } else { path.move(to: point) }
+            }
             context.stroke(path, with: .color(style == "minimal" ? .black.opacity(0.13) : .white.opacity(0.18)), style: .init(lineWidth: 7, lineCap: .round, lineJoin: .round))
             context.stroke(path, with: .color(accent), style: .init(lineWidth: style == "constellation" ? 1.7 : 2.8, lineCap: .round, lineJoin: .round))
             if style == "constellation" {
@@ -328,25 +329,23 @@ struct PosterPoint: Hashable, Sendable {
     let x: CGFloat
     let y: CGFloat
     let distanceM: Double
+    /// The piece of the track it belongs to. No line leads from one piece to the next.
+    let leg: Int
 }
 
 enum OrbitPosterRenderer {
     static func trimmedPoints(run: OrbitRunRecord, trimM: Double) -> [PosterPoint] {
-        let coordinates: [(Double, Double)] = run.samples.compactMap { sample in
-            guard let object = sample.objectValue,
-                  let lat = object["lat"]?.numberValue,
-                  let lng = object["lng"]?.numberValue
-            else { return nil }
-            return (lat, lng)
-        }
+        let legs = OrbitAnalysisEngine.legs(run)
+        let coordinates = legs.flatMap { $0 }
+        let leg = legs.enumerated().flatMap { index, fixes in fixes.map { _ in index } }
         guard coordinates.count >= 2 else { return [] }
         let origin = coordinates[0]
         let latitudeScale = Double.pi * 6_371_000 / 180
-        let longitudeScale = latitudeScale * cos(origin.0 * .pi / 180)
+        let longitudeScale = latitudeScale * cos(origin.latitude * .pi / 180)
         var cumulative = [0.0]
         for index in 1..<coordinates.count {
-            let first = CLLocation(latitude: coordinates[index - 1].0, longitude: coordinates[index - 1].1)
-            let second = CLLocation(latitude: coordinates[index].0, longitude: coordinates[index].1)
+            let first = CLLocation(latitude: coordinates[index - 1].latitude, longitude: coordinates[index - 1].longitude)
+            let second = CLLocation(latitude: coordinates[index].latitude, longitude: coordinates[index].longitude)
             cumulative.append(cumulative.last! + second.distance(from: first))
         }
         let total = cumulative.last ?? 0
@@ -355,9 +354,10 @@ enum OrbitPosterRenderer {
             let distance = cumulative[index]
             guard distance >= trimM, distance <= total - trimM else { return nil }
             return PosterPoint(
-                x: CGFloat((coordinate.1 - origin.1) * longitudeScale),
-                y: CGFloat((coordinate.0 - origin.0) * latitudeScale),
-                distanceM: distance
+                x: CGFloat((coordinate.longitude - origin.longitude) * longitudeScale),
+                y: CGFloat((coordinate.latitude - origin.latitude) * latitudeScale),
+                distanceM: distance,
+                leg: leg[index]
             )
         }
     }

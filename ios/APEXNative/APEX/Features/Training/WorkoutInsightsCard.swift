@@ -333,7 +333,7 @@ struct WorkoutInsightsCard: View {
         do {
             let url = try WorkoutInsightsPoster.render(
                 summary: summary,
-                athleteName: session.profile?.displayName ?? language.text("FITR MAX athlete"),
+                athleteName: PersonName.shown(session.profile?.displayName),
                 rangeLabel: summary.localizedRange(locale: language.language.locale),
                 accent: accent,
                 labels: .init(language: language, noteKey: summary.noteKey)

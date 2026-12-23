@@ -1253,7 +1253,7 @@ private struct MealComposerItemCard: View {
                     TextField(language.text("Amount"), value: Binding(
                         get: { item.quantity },
                         set: { item.setQuantity($0, food: food) }
-                    ), format: .number.precision(.fractionLength(0...2)))
+                    ), format: TypedNumberStyle(fraction: 0...2))
                         .keyboardType(.decimalPad)
                         .font(APEXFont.mono(density == .compact ? 18 : 22))
                         .multilineTextAlignment(.center)
@@ -1346,7 +1346,7 @@ private struct MealComposerItemCard: View {
         TextField(language.text("Amount"), value: Binding(
             get: { item.quantity },
             set: { item.setQuantity($0, food: food) }
-        ), format: .number.precision(.fractionLength(0...2)))
+        ), format: TypedNumberStyle(fraction: 0...2))
             .keyboardType(.decimalPad)
             .font(APEXFont.mono(16))
             .multilineTextAlignment(.center)

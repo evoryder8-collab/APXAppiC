@@ -397,7 +397,7 @@ struct TrainTogetherInviteCard: View {
     }
 
     private var startLine: String {
-        let host = room.info.hostName
+        let host = room.info.givenHostName ?? ""
         guard room.info.startsAt > room.serverNow.addingTimeInterval(60) else {
             return host.isEmpty ? language.text("Starting now") : language.format("With %@ · starting now", host)
         }
@@ -411,7 +411,7 @@ struct TrainTogetherInviteCard: View {
         }
         let others = room.names
             .filter { $0.key != room.myUserID && $0.key != room.info.hostUserID }
-            .map(\.value).filter { !$0.isEmpty }.sorted()
+            .map(\.value).sorted()
         if others.isEmpty { return language.text("Nobody else has joined yet") }
         return language.format("Here: %@", others.joined(separator: ", "))
     }
@@ -505,7 +505,7 @@ struct TrainTogetherLobby: View {
                 .buttonStyle(APEXPrimaryButtonStyle(color: accent))
                 .accessibilityIdentifier("train-together-start")
             } else {
-                Text(language.format("Waiting for %@ to start", room.info.hostName))
+                Text(language.format("Waiting for %@ to start", room.info.shownHostName))
                     .font(APEXFont.body(13, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .frame(maxWidth: .infinity)
@@ -610,7 +610,7 @@ struct TrainTogetherBanner: View {
     let onCarryOn: () -> Void
 
     var body: some View {
-        let host = room.info.hostName
+        let host = room.info.givenHostName ?? ""
         if let error = room.lastError {
             Text(language.text(error.message))
                 .font(APEXFont.body(12, weight: .semibold))
@@ -657,9 +657,9 @@ struct TrainTogetherRestLines: View {
         if room.info.kind == .friends {
             let shared = room.present
                 .filter { $0.key != room.myUserID }
-                .compactMap { id, presence in presence.set.map { (room.names[id] ?? "", $0) } }
-                .sorted { $0.0 < $1.0 }
-            ForEach(shared, id: \.0) { name, set in
+                .compactMap { id, presence in presence.set.map { (id: id, name: room.names[id] ?? PersonName.shown(nil), set: $0) } }
+                .sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) }
+            ForEach(shared, id: \.id) { _, name, set in
                 Text("\(name): \(line(set))")
                     .font(APEXFont.body(12, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)

@@ -57,6 +57,8 @@ export class Backend {
   writes: { table: string; method: string; body: Row | Row[] }[] = []
   latency = 0
   signIns = 0
+  /** The answers of server functions a test needs, by name. */
+  replies: Record<string, unknown> = {}
   accounts: Record<string, Account>
 
   constructor(accounts: Record<string, Account>) {
@@ -103,6 +105,7 @@ export class Backend {
         user_id: user, state: 'granted', expires_at: '2027-12-31T00:00:00Z', entitlement_updated_at: NOW, server_now: NOW,
         sponsored_seat_active: false, minimum_build: 0, update_required: false, web_beta_codes_enabled: false,
       }])
+      if (name in this.replies) return send(200, this.replies[name])
       this.writes.push({ table: name, method: 'RPC', body })
       return send(200, name === 'save_meal_preset' ? { ...body.p_preset, user_id: user, version: 1, created_at: NOW, updated_at: NOW } : null)
     }
@@ -170,6 +173,8 @@ export interface Website {
 }
 
 export async function startWebsite(): Promise<Website> {
+  // All test files share one process, and a Vite dev server in another file leaves it in development mode.
+  process.env.NODE_ENV = 'production'
   const outDir = await mkdtemp(join(tmpdir(), 'website-'))
   await build({
     configFile: false, envDir: false, publicDir: false, base: '/', logLevel: 'error',

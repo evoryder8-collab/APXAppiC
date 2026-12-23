@@ -224,6 +224,14 @@ function nextWorkLabel(position: WorkPosition, exercise: PlannedExercise): strin
     : `${exercise.name}, set ${position.setNo}`
 }
 
+/** That label in the person's language, to read and to hear. */
+export function translatedNextLabel(label: string, translate: (value: string) => string): string {
+  const group = label.match(/^([A-Z]\d+) · (.+), round (\d+)$/i)
+  if (group) return `${group[1]} · ${translate(group[2])}, ${translate('Round')} ${group[3]}`
+  const set = label.match(/^(.+), set (\d+)$/i)
+  return set ? `${translate(set[1])}, ${translate('Set')} ${set[2]}` : translate(label)
+}
+
 export function buildTimeline(plan: PlannedDay, { alternateLunges = false }: { alternateLunges?: boolean } = {}): Block[] {
   const movementOf = (e: PlannedExercise) => movementForExercise(e)
   const blocks: Block[] = []

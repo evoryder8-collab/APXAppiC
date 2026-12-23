@@ -171,8 +171,8 @@ struct ExerciseFactFieldsView: View {
                 if values.rir == 0, text.count > 1, let zero = text.firstIndex(of: "0") { text.remove(at: zero) }
                 if text.isEmpty {
                     setRIR(nil)
-                } else if let rir = Int32(text), rir >= 0 {
-                    setRIR(Int(rir))
+                } else if let rir = Int(typed: text), (0...Int(Int32.max)).contains(rir) {
+                    setRIR(rir)
                 }
             }
         )
@@ -321,8 +321,7 @@ enum NumericFactDraft {
         allowsNegative: Bool
     ) -> Resolution {
         if text.isEmpty { return .clear }
-        guard let parsed = Double(text.replacingOccurrences(of: ",", with: ".")),
-              parsed.isFinite, allowsNegative || parsed >= 0,
+        guard let parsed = Double(typed: text), allowsNegative || parsed >= 0,
               !integer || Int(exactly: parsed.rounded()) != nil else {
             return .incomplete
         }

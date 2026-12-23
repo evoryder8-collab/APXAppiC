@@ -153,8 +153,8 @@ struct APEXTopBar: View {
                yielding. Squeezed to nothing it left an empty white capsule
                beside the logo, which reads as a rendering fault rather than as
                a name that did not fit. */
-            if let profile, !dynamicTypeSize.isAccessibilitySize {
-                Text(profile.displayName.uppercased())
+            if let name = PersonName.given(profile?.displayName), !dynamicTypeSize.isAccessibilitySize {
+                Text(name.uppercased())
                     .font(APEXFont.mono(10))
                     .tracking(2)
                     .lineLimit(1)

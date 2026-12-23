@@ -51,7 +51,7 @@ enum APEXDebugFixture {
             persona: .constantine,
             profileKind: .standard,
             bespokeProtocolID: nil,
-            displayName: "Constantine",
+            displayName: ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-no-name") ? PersonName.stored : "Constantine",
             sex: "male",
             weightKG: 70,
             bodyFatPercent: 18,
@@ -224,22 +224,27 @@ enum APEXDebugFixture {
             HealthMetric(id: UUID(), userID: userID, date: priorDate, weightKG: 70.6, vo2Max: 43.1, restingHeartRate: 59),
             HealthMetric(id: UUID(), userID: userID, date: today, weightKG: 70, vo2Max: 44.3, restingHeartRate: 56),
         ]
-        // A recorded track with heart rate, for the route poster.
+        // A recorded track with heart rate, for the route poster. The person moved on by 900 m in a pause of ten minutes.
+        let trackStart = currentDate.timeIntervalSince1970 * 1_000
         let track: [JSONValue] = ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-orbit-track")
             ? (0..<256).map { index in
-                .object([
-                    "lat": .number(47 + sin(Double(index) / 40) * 0.004), "lng": .number(8 + Double(index) * 0.00026),
-                    "recorded_at": .number(currentDate.timeIntervalSince1970 * 1_000 + Double(index) * 7_400),
+                let rested = index < 128 ? 0.0 : 1
+                return .object([
+                    "lat": .number(47 + sin(Double(index) / 40) * 0.004), "lng": .number(8 + Double(index) * 0.00026 + rested * 0.012),
+                    "recorded_at": .number(trackStart + Double(index) * 7_400 + rested * 600_000),
                     "heart_rate_bpm": .number(148),
                 ])
             } : []
+        let rest = JSONValue.object([
+            "started_at": .number(trackStart + 128 * 7_400), "ended_at": .number(trackStart + 127 * 7_400 + 600_000),
+        ])
         let run = OrbitRunRecord(
             id: UUID(), userID: userID, clientIdempotencyKey: "ui-test-run", localDate: today,
             startedAt: now, endedAt: now, mission: "aerobic_base", routeID: nil,
-            campaignSessionID: nil, shoeID: nil, samples: track, pauses: [], manualLapsM: [],
+            campaignSessionID: nil, shoeID: nil, samples: track, pauses: track.isEmpty ? [] : [rest], manualLapsM: [],
             metrics: [
                 "distance_m": .number(5_120), "moving_s": .number(1_890), "avg_pace_sec_km": .number(369),
-                "heart_rate_avg": track.isEmpty ? .null : .number(148),
+                "heart_rate_avg": track.isEmpty ? .null : .number(148), "pauses_excluded": .bool(true),
             ],
             checkIn: ["perceived_effort": .number(4)], nutritionAdjustmentAppliedAt: nil,
             status: "completed", createdAt: now, updatedAt: now

@@ -9,7 +9,7 @@ import { useStore } from '../../store/AppStore.tsx'
 import { useFoodStore } from '../../store/FoodStore.tsx'
 import { calculatePortion, isFoodNutritionComplete, type FoodRecord } from '../../lib/food.ts'
 import { adaptAfterRun } from '../domain/campaign.ts'
-import { analyzeRun, buildRouteDna, missionLabel } from '../domain/analysis.ts'
+import { analyzeRun, buildRouteDna, excludedPauses, missionLabel } from '../domain/analysis.ts'
 import { avatarContributionForRun, nutritionAdjustmentForRun, trainingAdjustmentForRun } from '../domain/integrations.ts'
 import { orbitUuid } from '../domain/ids.ts'
 import { posterMetadata, posterSvg } from '../domain/poster.ts'
@@ -173,7 +173,7 @@ export function RunDebrief() {
         <div className="relative overflow-hidden rounded-[30px] border border-sky-100/20 bg-[#050b16] p-4 text-white shadow-2xl sm:p-5">
           <div className="orbit-stars pointer-events-none absolute inset-0 opacity-45" aria-hidden />
           <div className="relative">
-            {run.samples.length > 1 ? <Suspense fallback={<div className="h-72 animate-pulse rounded-[22px] bg-slate-900" />}><OrbitMap planned={route?.points ?? []} completed={run.samples} /></Suspense> : <div className="grid h-44 place-items-center rounded-[22px] bg-white/5 text-sm text-slate-400">{t('No usable GPS track was recorded.')}</div>}
+            {run.samples.length > 1 ? <Suspense fallback={<div className="h-72 animate-pulse rounded-[22px] bg-slate-900" />}><OrbitMap planned={route?.points ?? []} completed={run.samples} pauses={excludedPauses(run)} /></Suspense> : <div className="grid h-44 place-items-center rounded-[22px] bg-white/5 text-sm text-slate-400">{t('No usable GPS track was recorded.')}</div>}
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div><p className="text-[10px] text-slate-500">{t('DISTANCE')}</p><p className="font-mono text-xl font-bold">{formatDistance(run.metrics.distance_m)}</p></div>
               <div><p className="text-[10px] text-slate-500">{t('ELAPSED')}</p><p className="font-mono text-xl font-bold">{formatDuration(run.metrics.elapsed_s)}</p></div>
@@ -216,7 +216,7 @@ export function RunDebrief() {
             <label className="text-xs font-bold text-ink-faint">{t('Legs')}<select value={checkIn.legs ?? ''} onChange={(event) => setCheckIn((current) => ({ ...current, legs: (event.target.value || null) as RunCheckIn['legs'] }))} className="mt-1 min-h-12 w-full rounded-2xl border border-white/80 bg-white/70 px-3 text-sm text-ink"><option value="">{t('Choose')}</option><option value="fresh">{t('Fresh')}</option><option value="normal">{t('Normal')}</option><option value="heavy">{t('Heavy')}</option><option value="very_heavy">{t('Very heavy')}</option></select></label>
             <label className="text-xs font-bold text-ink-faint">{t('Discomfort')}<select value={checkIn.discomfort ?? ''} onChange={(event) => setCheckIn((current) => ({ ...current, discomfort: (event.target.value || null) as RunCheckIn['discomfort'] }))} className="mt-1 min-h-12 w-full rounded-2xl border border-white/80 bg-white/70 px-3 text-sm text-ink"><option value="">{t('Choose')}</option><option value="none">{t('None')}</option><option value="noticeable">{t('Noticeable')}</option><option value="changed_movement">{t('Changed movement')}</option></select></label>
           </div>
-          <textarea value={checkIn.note} onChange={(event) => setCheckIn((current) => ({ ...current, note: event.target.value }))} placeholder={t('Optional private note, including fueling tolerance')} className="mt-3 min-h-24 w-full rounded-2xl border border-white/80 bg-white/70 p-3 text-sm text-ink outline-none" />
+          <textarea aria-label={t('Optional private note, including fueling tolerance')} value={checkIn.note} onChange={(event) => setCheckIn((current) => ({ ...current, note: event.target.value }))} placeholder={t('Optional private note, including fueling tolerance')} className="mt-3 min-h-24 w-full rounded-2xl border border-white/80 bg-white/70 p-3 text-sm text-ink outline-none" />
           {checkIn.discomfort === 'changed_movement' && <p className="mt-3 rounded-2xl bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">{t('Orbit will reduce training load. It cannot diagnose an injury. Consider professional review if symptoms persist or concern you.')}</p>}
           <GradientButton accent={ACCENTS.violet} onClick={() => void saveCheckIn()} className="mt-4">{t('Save check-in')}</GradientButton>
         </GlassCard>

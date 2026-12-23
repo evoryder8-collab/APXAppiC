@@ -177,7 +177,7 @@ private struct CoachRosterRow: View {
                 .fill(client.attention.isEmpty ? APEXColor.green : APEXColor.amber)
                 .frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 3) {
-                Text(client.displayName)
+                Text(PersonName.shown(client.displayName))
                     .font(APEXFont.body(15, weight: .bold))
                     .foregroundStyle(APEXColor.ink)
                     .lineLimit(1)
@@ -358,7 +358,7 @@ private struct CoachClientStudioView: View {
                 .padding(.bottom, 34)
             }
         }
-        .navigationTitle(client.displayName)
+        .navigationTitle(PersonName.shown(client.displayName))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             guard let operation = session.accountOperationLease() else { return }

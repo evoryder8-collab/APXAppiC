@@ -239,6 +239,15 @@ enum OrbitAnalysisEngine {
         return ((efficiencies[0] - efficiencies[1]) / efficiencies[0] * 1_000).rounded() / 10
     }
 
+    /// The track of a run as it is drawn, in the pieces between its pauses. An old run counts them, so it stays whole.
+    static func legs(_ run: OrbitRunRecord) -> [[CLLocationCoordinate2D]] {
+        let fixes: [(coordinate: CLLocationCoordinate2D, recordedAt: Date?)] = run.samples.compactMap { sample in
+            guard let fix = sample.objectValue, let lat = fix["lat"]?.numberValue, let lng = fix["lng"]?.numberValue else { return nil }
+            return (.init(latitude: lat, longitude: lng), fix["recorded_at"]?.numberValue.map { Date(timeIntervalSince1970: $0 / 1_000) })
+        }
+        return excludedPauses(run).legs(fixes) { $0.recordedAt }.map { $0.map(\.coordinate) }
+    }
+
     /// An old run keeps the numbers it was saved with, so its pauses stay in every later reading too.
     private static func excludedPauses(_ run: OrbitRunRecord) -> [OrbitPauseInterval] {
         run.metrics["pauses_excluded"]?.boolValue == true ? run.pauses.compactMap(OrbitPauseInterval.init(json:)) : []
