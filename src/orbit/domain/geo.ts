@@ -27,6 +27,16 @@ export function crossesPause(pauses: PauseInterval[], previous: TrackSample, cur
   return pauses.some((pause) => pause.started_at < current.recorded_at && (pause.ended_at ?? Number.POSITIVE_INFINITY) > previous.recorded_at)
 }
 
+/* A track in the pieces between its pauses. A line is drawn along a piece, never from one to the next. */
+export function trackLegs(samples: TrackSample[], pauses: PauseInterval[]): TrackSample[][] {
+  const legs: TrackSample[][] = []
+  samples.forEach((sample, index) => {
+    if (index === 0 || crossesPause(pauses, samples[index - 1], sample)) legs.push([])
+    legs.at(-1)!.push(sample)
+  })
+  return legs
+}
+
 export function trackDistanceM(samples: TrackSample[], pauses: PauseInterval[]): number {
   let total = 0
   for (let index = 1; index < samples.length; index += 1) {
@@ -115,12 +125,7 @@ export function smoothElevations(samples: TrackSample[], radius = 2): Array<numb
 }
 
 export function elevationGainM(samples: TrackSample[], pauses: PauseInterval[] = []): number | null {
-  const legs: TrackSample[][] = []
-  samples.forEach((sample, index) => {
-    if (index === 0 || crossesPause(pauses, samples[index - 1], sample)) legs.push([])
-    legs.at(-1)!.push(sample)
-  })
-  const elevations = legs.map((leg) => smoothElevations(leg).filter((value): value is number => value != null))
+  const elevations = trackLegs(samples, pauses).map((leg) => smoothElevations(leg).filter((value): value is number => value != null))
   if (elevations.flat().length < 3) return null
   let gain = 0
   let anchor: number | null = null

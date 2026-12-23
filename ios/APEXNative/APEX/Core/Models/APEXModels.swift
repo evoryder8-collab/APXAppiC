@@ -284,8 +284,9 @@ struct Profile: Codable, Identifiable, Hashable, Sendable {
 
     var age: Int { FitnessBrainTargets.ageFrom(birthdate: birthdate, asOf: Date().apexDateKey) }
 
-    /// What the app calls an account until its owner gives a name.
-    var hasDefaultName: Bool { displayName == "APEX Athlete" }
+    var hasDefaultName: Bool { displayName == PersonName.stored }
+    /// The name for a label, a picture or a report.
+    @MainActor var shownName: String { PersonName.shown(displayName) }
 
     /// A typed name as it is stored, or nil when it has no letter or more than 40.
     static func acceptedName(_ typed: String) -> String? {
@@ -294,15 +295,71 @@ struct Profile: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// What the app calls a person. src/components/PersonName.tsx is the twin.
+enum PersonName {
+    /// An account until its owner gives a name. The server and every installed build know this value.
+    static let stored = "APEX Athlete"
+
+    /// The name a person gave, or nil. The server sends a coach its own words for a person without one.
+    static func given(_ name: String?) -> String? {
+        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+              ![stored, "APEX client", "APEX coach"].contains(name) else { return nil }
+        return name
+    }
+
+    /// A shared workout carries only the first word of the stored name, so a person without one arrives as "APEX".
+    static func given(inRoom firstName: String) -> String? {
+        firstName == "APEX" ? nil : given(firstName)
+    }
+
+    @MainActor static func shown(_ name: String?) -> String {
+        given(name) ?? LanguageState.shared.text("FITR MAX athlete")
+    }
+}
+
 extension Double {
     /// A number as a person types it: with a comma or a point, in the digits of any keyboard.
     init?(typed text: String) {
-        let plain = text.trimmingCharacters(in: .whitespacesAndNewlines).map { character in
-            if let digit = character.wholeNumberValue, (0...9).contains(digit) { return String(digit) }
-            return ",٫".contains(character) ? "." : String(character)
-        }.joined()
+        let plain = text.plainDigits.map { ",٫".contains($0) ? "." : String($0) }.joined()
         guard let value = Double(plain), value.isFinite else { return nil }
         self = value
+    }
+}
+
+extension Int {
+    /// A whole number as a person types it, in the digits of any keyboard.
+    init?(typed text: String) { self.init(text.plainDigits) }
+}
+
+private extension String {
+    /// The typed text with 0 to 9 for the digits of any keyboard.
+    var plainDigits: String {
+        trimmingCharacters(in: .whitespacesAndNewlines).map { character in
+            character.wholeNumberValue.flatMap { (0...9).contains($0) ? String($0) : nil } ?? String(character)
+        }.joined()
+    }
+}
+
+/// For a number field. The system's own style drops the fraction when the decimal sign of the phone's keyboard is not
+/// the one of the app's language: "4,5" was 4 in English, "4.5" was 4 in German. It groups nothing, so that what it
+/// shows reads back as the same number.
+struct TypedNumberStyle: ParseableFormatStyle {
+    var fraction: ClosedRange<Int>
+    var locale = Locale.autoupdatingCurrent
+
+    func format(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(fraction)).grouping(.never).locale(locale))
+    }
+
+    func locale(_ locale: Locale) -> Self { Self(fraction: fraction, locale: locale) }
+
+    var parseStrategy: Strategy { Strategy() }
+
+    struct Strategy: ParseStrategy {
+        func parse(_ text: String) throws -> Double {
+            guard let number = Double(typed: text) else { throw CocoaError(.formatting) }
+            return number
+        }
     }
 }
 

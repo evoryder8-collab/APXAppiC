@@ -2236,7 +2236,7 @@ final class SkillMedalTests: XCTestCase {
         for raw in ["", "0", "2.5", "-1", "1e3", "4 1", "10000"] {
             XCTAssertNil(ExerciseRanks.testReps(raw))
         }
-        XCTAssertEqual(ExerciseRanks.testReps("90"), 90)
+        for raw in ["90", "٩٠", "९०"] { XCTAssertEqual(ExerciseRanks.testReps(raw), 90, raw) }
         XCTAssertNil(ExerciseRanks.testDraft(movementID: "assisted_pull_up", reps: 20, setID: UUID()))
     }
 

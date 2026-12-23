@@ -76,14 +76,18 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(clear.isEnabled)
         rir.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2))
-        rir.typeText("3")
+        // The digits of an Arabic keyboard.
+        rir.typeText("٣")
         XCTAssertEqual(rir.value as? String, "3")
+        load.tap()
+        load.typeText("٤٢٫٥")
 
         let zero = app.buttons["exercise-fact-rir-option-0"]
         XCTAssertTrue(scrollUntilVisible(zero, in: app, attempts: 5))
         zero.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 2))
         XCTAssertEqual(rir.value as? String, "0")
+        XCTAssertEqual(load.value as? String, "42.5")
         capture("quick-log-rir-zero")
         clear.tap()
         XCTAssertFalse(clear.isEnabled)
@@ -177,8 +181,9 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["induction-next"].tap()
         XCTAssertTrue(health.waitForExistence(timeout: 5))
         health.coordinate(withNormalizedOffset: CGVector(dx: 0.83, dy: 0.5)).doubleTap()
-        health.typeText("100")
-        XCTAssertEqual(health.value as? String, "100")
+        // The digits of a Persian keyboard count too.
+        health.typeText("۱۰۰")
+        XCTAssertEqual(health.value as? String, "۱۰۰")
         app.buttons["Done"].tap()
         let savePoints = app.buttons["avatar.starting-points.save"]
         XCTAssertFalse(savePoints.isEnabled)
@@ -632,6 +637,41 @@ final class APEXSmokeUITests: XCTestCase {
         ).firstMatch.waitForExistence(timeout: 5), "Nutrition shows \(grouped) kcal too")
     }
 
+    /// Skipping the name at the setup is normal. The stored stand-in "APEX Athlete" was shown as if it were a name.
+    func testAPersonWithoutANameNeverReadsTheStoredOne() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-no-name")
+        app.launch()
+        let greeting = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["Good morning.", "Good afternoon.", "Good evening."])).firstMatch
+        XCTAssertTrue(greeting.waitForExistence(timeout: 8))
+        let old = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'APEX'")).firstMatch
+        XCTAssertFalse(old.exists, old.exists ? old.label : "")
+        XCTAssertTrue(app.buttons["portal.avatar"].label.localizedCaseInsensitiveContains("FITR MAX athlete"))
+        capture("home-without-a-name")
+
+        app.buttons["portal.avatar"].tap()
+        XCTAssertTrue(app.navigationBars["Avatar"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["FITR MAX athlete"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertFalse(old.exists, old.exists ? old.label : "")
+        capture("avatar-without-a-name")
+        tapBack(in: app)
+
+        app.buttons["portal.settings"].tap()
+        let name = app.staticTexts["settings-active-identity-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.label, "FITR MAX athlete")
+        let field = app.textFields["settings-name"]
+        XCTAssertTrue(scrollUntilVisible(field, in: app))
+        XCTAssertEqual(field.placeholderValue, "FITR MAX athlete")
+        XCTAssertFalse(old.exists, old.exists ? old.label : "")
+        capture("settings-without-a-name")
+        app.terminate()
+
+        let guest = openPlayer(["-fitr-ui-test-posture", "-fitr-ui-test-no-name"], role: "guest")
+        XCTAssertTrue(guest.staticTexts["Following along"].exists)
+        capture("guest-of-a-host-without-a-name")
+    }
+
     func testDeveloperPreviewReturnsToBespokeAccountFromSetupAndCoachSheet() {
         let app = configuredApp()
         app.launchArguments.append("-apex-ui-test-developer-mode")
@@ -970,7 +1010,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(save.isEnabled)
 
         app.textFields["calibration.result.dexa-body-fat"].tap()
-        app.textFields["calibration.result.dexa-body-fat"].typeText("18.4")
+        app.textFields["calibration.result.dexa-body-fat"].typeText("١٨٫٤")
         app.textFields["calibration.result.dexa-resting-energy"].tap()
         app.textFields["calibration.result.dexa-resting-energy"].typeText("1683")
         let keyboardDone = app.buttons["Done"].firstMatch
@@ -1162,6 +1202,9 @@ final class APEXSmokeUITests: XCTestCase {
         tapClearOfDock(run)
         let poster = app.buttons["Create route poster"]
         XCTAssertTrue(poster.waitForExistence(timeout: 4))
+        sleep(3)
+        // The run has a pause in the middle: two lines, and nothing between them.
+        capture("orbit-debrief-map-with-a-pause")
         scrollPastMap(to: poster, in: app)
         tapClearOfDock(poster)
         let heartRate = app.switches["Include recorded heart rate"]
@@ -2085,6 +2128,9 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertEqual(quantity.value as? String, "0.25")
         XCTAssertEqual(app.buttons["food-amount-confirm"].label, "Add food · 12 kcal")
         capture("quarter-serving")
+        retype(quantity, "٠٫٥")
+        XCTAssertEqual(app.buttons["food-amount-confirm"].label, "Add food · 24 kcal")
+        app.buttons["food-amount-keyboard-done"].tap()
         app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last(where: \.isHittable)?.tap()
         XCTAssertTrue(quantity.waitForNonExistence(timeout: 3))
 
@@ -2099,6 +2145,37 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Nutrition is incomplete. Review it manually before logging."].exists)
         XCTAssertFalse(app.buttons["food-amount-confirm"].isEnabled)
         capture("food-without-calories")
+    }
+
+    /// The keyboard follows the phone and the field follows the app: the half was lost when their decimal signs differ.
+    func testAMealAmountKeepsItsHalfInAnyDigitsAndWithAnyDecimalSign() {
+        let app = configuredApp()
+        app.launch()
+        XCTAssertTrue(app.buttons["portal.nutrition"].waitForExistence(timeout: 4))
+        app.buttons["portal.nutrition"].tap()
+        let breakfast = app.staticTexts["meal-dayline-title-breakfast"]
+        XCTAssertTrue(scrollUntilVisible(breakfast, in: app))
+        tapClearOfDock(breakfast)
+        XCTAssertTrue(app.staticTexts["Build this meal"].waitForExistence(timeout: 3))
+
+        let amounts = app.textFields.matching(NSPredicate(format: "label == 'Amount' OR placeholderValue == 'Amount'"))
+        XCTAssertTrue(scrollUntilVisible(amounts.element(boundBy: 1), in: app))
+        let oats = amounts.element(boundBy: 0), milk = amounts.element(boundBy: 1)
+        XCTAssertEqual(oats.value as? String, "60")
+        for (typed, shown) in [("٤٢٫٥", "42.5"), ("7,5", "7.5")] {
+            scrollAboveKeyboard(oats, in: app)
+            retype(oats, typed)
+            scrollAboveKeyboard(milk, in: app)
+            milk.tap()
+            XCTAssertEqual(oats.value as? String, shown, typed)
+        }
+        capture("meal-amount-keeps-its-half")
+    }
+
+    /// Replaces a short number: the caret goes behind it first.
+    private func retype(_ field: XCUIElement, _ text: String) {
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + text)
     }
 
     func testFoodAmountDecimalPadHasDoneAndCanAddFood() {

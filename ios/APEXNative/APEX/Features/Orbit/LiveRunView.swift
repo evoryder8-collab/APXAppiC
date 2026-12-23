@@ -49,10 +49,7 @@ struct LiveRunView: View {
                     MapPolyline(coordinates: routePoints.map(\.coordinate))
                         .stroke(APEXColor.violet.opacity(0.82), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
                 }
-                if location.samples.count > 1 {
-                    MapPolyline(coordinates: location.samples.map(\.coordinate))
-                        .stroke(APEXColor.cyan.gradient, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
-                }
+                OrbitTrackLine(legs: location.legs, style: APEXColor.cyan.gradient, width: 7)
             }
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
             .ignoresSafeArea()

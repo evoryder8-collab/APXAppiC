@@ -38,7 +38,7 @@ struct OrbitHomeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 8)
 
-                OrbitMapHero(position: $mapPosition, samples: location.samples, gpsReady: location.accessProblem == nil)
+                OrbitMapHero(position: $mapPosition, legs: location.legs, gpsReady: location.accessProblem == nil)
 
                 GlassCard(radius: 32, padding: 21) {
                     VStack(alignment: .leading, spacing: 15) {
@@ -323,17 +323,14 @@ private struct OrbitShareSheet: UIViewControllerRepresentable {
 private struct OrbitMapHero: View {
     @State private var language = LanguageState.shared
     @Binding var position: MapCameraPosition
-    let samples: [OrbitLocationSample]
+    let legs: [[CLLocationCoordinate2D]]
     let gpsReady: Bool
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Map(position: $position, interactionModes: [.pan, .zoom, .rotate]) {
                 UserAnnotation()
-                if samples.count > 1 {
-                    MapPolyline(coordinates: samples.map(\.coordinate))
-                        .stroke(APEXColor.cyan.gradient, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-                }
+                OrbitTrackLine(legs: legs, style: APEXColor.cyan.gradient, width: 6)
             }
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
             .mapControls {
@@ -463,6 +460,20 @@ private struct OrbitContextCard: View {
             Text(value).font(APEXFont.display(15))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The track of a run on a map, one line for each piece between the pauses.
+struct OrbitTrackLine<Style: ShapeStyle>: MapContent {
+    let legs: [[CLLocationCoordinate2D]]
+    let style: Style
+    let width: CGFloat
+
+    var body: some MapContent {
+        ForEach(Array(legs.filter { $0.count > 1 }.enumerated()), id: \.offset) { _, leg in
+            MapPolyline(coordinates: leg)
+                .stroke(style, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        }
     }
 }
 

@@ -593,6 +593,21 @@ final class SimpleHomeLogicTests: XCTestCase {
         for typed in ["", ",", "4,5,6", "four", "inf", "NaN"] {
             XCTAssertNil(Double(typed: typed), typed)
         }
+        for typed in ["45", " 45 ", "٤٥", "۴۵", "४५", "๔๕"] { XCTAssertEqual(Int(typed: typed), 45, typed) }
+        for typed in ["", "4.5", "٤٫٥", "8.000", "four"] { XCTAssertNil(Int(typed: typed), typed) }
+    }
+
+    /// The keyboard follows the phone and the field follows the app, so "4,5" in English was stored as 4.
+    func testANumberFieldKeepsTheFractionOfAnyKeyboardAndReadsBackWhatItShows() throws {
+        for id in ["en_GB", "de_DE", "de_CH", "th_TH", "ar_SA"] {
+            let style = TypedNumberStyle(fraction: 0...2).locale(Locale(identifier: id))
+            for typed in ["4,5", "4.5", "٤٫٥", "۴٫۵", "४.५"] { XCTAssertEqual(try style.parseStrategy.parse(typed), 4.5, "\(id) \(typed)") }
+            for value in [0, 0.25, 42.5, 1_250, 12_345.75] {
+                XCTAssertEqual(try style.parseStrategy.parse(style.format(value)), value, "\(id) \(style.format(value))")
+            }
+            XCTAssertThrowsError(try style.parseStrategy.parse(""))
+        }
+        XCTAssertEqual(TypedNumberStyle(fraction: 1...1).locale(Locale(identifier: "de_DE")).format(5), "5,0")
     }
 
     func testMorningWeightPreservesExistingDailyNutritionFacts() {

@@ -359,8 +359,7 @@ struct FoodAmountSheet: View {
                     .onChange(of: quantityText) { _, value in
                         // The text is rounded for reading; only what is typed changes the amount.
                         guard value != shownQuantity(quantity) else { return }
-                        let normalized = value.replacingOccurrences(of: ",", with: ".")
-                        quantity = max(0, Double(normalized) ?? 0)
+                        quantity = max(0, Double(typed: value) ?? 0)
                     }
                     .accessibilityIdentifier("food-amount-quantity")
             }

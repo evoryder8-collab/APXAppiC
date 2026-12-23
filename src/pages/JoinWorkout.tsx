@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { isDefaultName } from '../components/PersonName'
 import { MOVEMENT_BY_ID } from '../data/movements'
 import { useLanguage } from '../lib/i18n'
 import type { IntroLanguage } from '../lib/introLanguage'
@@ -50,13 +51,13 @@ function icsStamp(date: Date): string {
 }
 const icsText = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[,;]/g, (c) => `\\${c}`)
 
-function downloadCalendar(preview: GroupWorkoutPreview, code: string, heading: string): void {
+function downloadCalendar(preview: GroupWorkoutPreview, code: string, summary: string): void {
   const start = new Date(preview.starts_at)
   const end = new Date(start.getTime() + 60 * 60_000)
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FITR MAX//Train together//EN', 'BEGIN:VEVENT',
     `UID:join-${code}@fitrmax`, `DTSTAMP:${icsStamp(new Date())}`, `DTSTART:${icsStamp(start)}`, `DTEND:${icsStamp(end)}`,
-    `SUMMARY:${icsText(`${heading}: ${preview.title}`)}`,
+    `SUMMARY:${icsText(summary)}`,
     `DESCRIPTION:${icsText(`Join with code ${code}: ${window.location.href}`)}`,
     'END:VEVENT', 'END:VCALENDAR',
   ]
@@ -101,7 +102,10 @@ export function JoinWorkout() {
     return [...items]
   }, [preview])
 
-  const heading = preview ? (preview.kind === 'friends' ? fill(t("{name}'s workout"), { name: preview.host_name }) : fill(t('Class with {name}'), { name: preview.host_name })) : ''
+  // The server sends the first word of the stored name, so a host without a name arrives as "APEX".
+  const host = preview && preview.host_name !== 'APEX' && !isDefaultName(preview.host_name) ? preview.host_name : ''
+  const heading = !host ? t('Group workout') : fill(t(preview?.kind === 'friends' ? "{name}'s workout" : 'Class with {name}'), { name: host })
+  const title = preview?.exercises.length ? preview.title : t('Group workout')
   const start = preview ? new Date(preview.starts_at) : null
   const startValid = start !== null && !Number.isNaN(start.getTime())
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -122,7 +126,7 @@ export function JoinWorkout() {
         ) : (
           <>
             <h1 data-no-translate className="mt-3 font-display text-3xl font-black tracking-tight break-words text-ink">{heading}</h1>
-            <p className="mt-1 text-lg font-bold break-words text-ink-soft">{preview.exercises.length === 0 ? t('Group workout') : preview.title}</p>
+            {title !== heading && <p className="mt-1 text-lg font-bold break-words text-ink-soft">{title}</p>}
             <p className="mt-4 text-base font-black text-violet-700">
               {ended ? t('This workout has ended.') : preview.status === 'live' ? t('On now') : startValid && (
                 <><span className="whitespace-nowrap">{when}</span> <span className="whitespace-nowrap">({zone})</span></>
@@ -148,7 +152,7 @@ export function JoinWorkout() {
             {!ended && (
               <div className="mt-6 space-y-3">
                 <a href={`apex://join/${encodeURIComponent(code)}`} className={`${btn} bg-gradient-to-r from-violet-600 to-fuchsia-500 text-white shadow-xl`}>{t('Open in the app')}</a>
-                {startValid && <button type="button" onClick={() => downloadCalendar(preview, code, heading)} className={`${btn} bg-ink text-white`}>{t('Add to calendar')}</button>}
+                {startValid && <button type="button" onClick={() => downloadCalendar(preview, code, title === heading ? heading : `${heading}: ${title}`)} className={`${btn} bg-ink text-white`}>{t('Add to calendar')}</button>}
               </div>
             )}
             <p className="mt-5 text-sm font-semibold text-ink-soft">{t('Install and sign up before the session; it takes two minutes.')}</p>

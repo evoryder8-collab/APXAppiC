@@ -97,7 +97,7 @@ export function Portal() {
             to="/coach-plan"
             accent={ACCENTS.violet}
             title={coachText('Your coach plan', language).toUpperCase()}
-            subtitle={`${coachText('Provided by', language)} ${coachContext.sponsorship?.coach_display_name ?? 'FITR MAX'}`}
+            subtitle={`${coachText('Provided by', language)} ${nameText(coachContext.sponsorship?.coach_display_name, () => 'FITR MAX')}`}
             icon={<DumbbellIcon className="h-7 w-7" />}
             index={2}
           />

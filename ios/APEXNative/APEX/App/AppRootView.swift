@@ -94,10 +94,8 @@ struct AppRootView: View {
     }
 
     private var healthLinkTitle: String {
-        let name = session.profile?.displayName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return name.isEmpty
-            ? language.text("Link this iPhone's Apple Health to this account?")
-            : language.format("Link this iPhone's Apple Health to %@?", name)
+        PersonName.given(session.profile?.displayName).map { language.format("Link this iPhone's Apple Health to %@?", $0) }
+            ?? language.text("Link this iPhone's Apple Health to this account?")
     }
 
     private var accessGateEnabled: Bool {

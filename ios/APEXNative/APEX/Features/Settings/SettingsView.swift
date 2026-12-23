@@ -119,7 +119,7 @@ struct SettingsView: View {
                             .accessibilityIdentifier("developer-mode-\(role.rawValue)")
                     }
                 } label: {
-                    Label(language.text("My account") + " — " + (profile?.displayName ?? ""), systemImage: "chevron.up.chevron.down")
+                    Label(language.text("My account") + " — " + (profile?.shownName ?? ""), systemImage: "chevron.up.chevron.down")
                         .font(.subheadline.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.vertical, 10)
@@ -197,7 +197,7 @@ struct SettingsView: View {
                         Text(language.text("ACTIVE IDENTITY"))
                             .font(APEXFont.mono(10)).tracking(2)
                             .foregroundStyle(APEXColor.secondaryInk)
-                        Text(profile?.displayName ?? "FITR MAX")
+                        Text(profile?.shownName ?? "FITR MAX")
                             .font(APEXFont.display(26))
                             .lineLimit(1)
                             .allowsTightening(true)
@@ -256,7 +256,7 @@ struct SettingsView: View {
     private var nameField: some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(language.text("Name")).font(APEXFont.display(16))
-            TextField(profile?.displayName ?? "", text: $nameDraft)
+            TextField(profile?.shownName ?? "", text: $nameDraft)
                 .textContentType(.name)
                 .autocorrectionDisabled()
                 .submitLabel(.done)
@@ -754,7 +754,7 @@ struct SettingsView: View {
         GlassCard(radius: 31, padding: 20) {
             VStack(alignment: .leading, spacing: 14) {
                 Text(language.text("Account")).font(APEXFont.display(22))
-                Text(profile?.displayName ?? "FITR MAX").font(APEXFont.body(15, weight: .bold))
+                Text(profile?.shownName ?? "FITR MAX").font(APEXFont.body(15, weight: .bold))
                 Text(language.text("Manage sign-in and your personal records."))
                     .font(APEXFont.body(12, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
                 Button(role: .destructive) { showLogout = true } label: {

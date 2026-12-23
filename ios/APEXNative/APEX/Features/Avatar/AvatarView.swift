@@ -112,7 +112,7 @@ struct AvatarView: View {
             .padding(.bottom, 34)
 .dockClearance()
         }
-        .navigationTitle(session.profile?.displayName ?? language.text("Avatar"))
+        .navigationTitle(PersonName.given(session.profile?.displayName) ?? language.text("Avatar"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             loadJointCheck()
@@ -1284,7 +1284,7 @@ private struct AvatarHero: View {
                     /* The name only. The overall score has its own card
                        directly underneath, and printing it twice made the
                        second one look like a different number. */
-                    Text(profile?.displayName ?? "FITR MAX")
+                    Text(profile?.shownName ?? "FITR MAX")
                         .font(APEXFont.display(24))
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1310,7 +1310,7 @@ struct AvatarStartingPointsEditor: View {
     @FocusState private var editing: String?
     private var points: [String: Int] {
         entries.compactMapValues { text in
-            guard let value = Int(text), (0...100).contains(value) else { return nil }
+            guard let value = Int(typed: text), (0...100).contains(value) else { return nil }
             return value
         }
     }

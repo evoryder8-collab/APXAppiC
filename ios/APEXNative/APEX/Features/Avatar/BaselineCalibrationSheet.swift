@@ -780,13 +780,12 @@ struct BaselineCalibrationSheet: View {
     }
 
     private var parsedResultValue: Double? {
-        Double(resultValue.replacingOccurrences(of: ",", with: "."))
+        Double(typed: resultValue)
     }
 
     private func optionalNumber(_ text: String) -> Double?? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return .some(nil) }
-        guard let value = Double(trimmed.replacingOccurrences(of: ",", with: ".")) else { return nil }
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .some(nil) }
+        guard let value = Double(typed: text) else { return nil }
         return .some(value)
     }
 

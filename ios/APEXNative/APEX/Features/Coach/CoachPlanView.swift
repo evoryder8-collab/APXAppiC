@@ -47,7 +47,7 @@ struct CoachPlanView: View {
 
     private func planHeader(_ sponsorship: CoachSponsorshipSummary) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(language.text("Provided by")) \(sponsorship.coachDisplayName)")
+            Text("\(language.text("Provided by")) \(PersonName.given(sponsorship.coachDisplayName) ?? AppBrand.name)")
                 .font(APEXFont.mono(9, weight: .bold))
                 .tracking(1.5)
                 .foregroundStyle(.white.opacity(0.8))
@@ -308,7 +308,7 @@ struct CoachInvitationAcceptanceCard: View {
                     .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                 if let invitationPreview {
-                    Text("\(language.text("Provided by")) \(invitationPreview.coachDisplayName)")
+                    Text("\(language.text("Provided by")) \(PersonName.given(invitationPreview.coachDisplayName) ?? AppBrand.name)")
                         .font(APEXFont.body(14, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
                     CoachScopeSelector(
