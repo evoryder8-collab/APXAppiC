@@ -173,6 +173,8 @@ struct LiveRunView: View {
                                 }
                                 .buttonStyle(OrbitControlStyle(color: APEXColor.amber))
                                 .accessibilityLabel(language.text(location.state == .paused ? "Resume" : "Pause"))
+                                .disabled(isCountingDown)
+                                .opacity(isCountingDown ? 0.4 : 1)
 
                                 Button { location.markManualLap() } label: {
                                     Image(systemName: "flag.fill")
@@ -181,6 +183,8 @@ struct LiveRunView: View {
                                 }
                                 .buttonStyle(OrbitControlStyle(color: APEXColor.violet))
                                 .accessibilityLabel(language.text("Mark lap"))
+                                .disabled(isCountingDown)
+                                .opacity(isCountingDown ? 0.4 : 1)
 
                                 Button { showFinish = true } label: {
                                     Image(systemName: "stop.fill")
@@ -268,6 +272,11 @@ struct LiveRunView: View {
                 }
             }
         }
+    }
+
+    /// Nothing runs yet, so there is nothing to pause or to mark. Finish stays: it is the way out.
+    private var isCountingDown: Bool {
+        if case .countdown = location.state { true } else { false }
     }
 
     /// Before the start a refused location leaves only the way to iOS Settings. A run that is under way keeps its controls.
