@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CoachScopePicker } from '../components/coach/CoachScopePicker'
-import { nameText } from '../components/PersonName'
+import { CoachName } from '../components/PersonName'
 import { coachAPI } from '../lib/coachApi'
 import { coachText } from '../lib/coachCopy'
 import type { CoachConsentScope, CoachInvitationPreview } from '../lib/coachPlatform'
@@ -54,7 +54,7 @@ export function CoachInvitation() {
         <h1 className="mt-3 font-display text-4xl font-black tracking-tight text-ink">{t('Accept coach invitation')}</h1>
         {loading ? <div className="mt-8 h-56 animate-pulse rounded-3xl bg-violet-50" /> : preview ? (
           <>
-            <p className="mt-3 text-sm font-semibold leading-relaxed text-ink-soft"><strong className="text-ink">{nameText(preview.coach_display_name, () => 'FITR MAX')}</strong><br />{t('Review every category before sharing. You can change these choices later.')}</p>
+            <p className="mt-3 text-sm font-semibold leading-relaxed text-ink-soft"><strong className="text-ink"><CoachName name={preview.coach_display_name} /></strong><br />{t('Review every category before sharing. You can change these choices later.')}</p>
             <div className="mt-6">
               <CoachScopePicker
                 language={language}

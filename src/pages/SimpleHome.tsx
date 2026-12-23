@@ -68,6 +68,7 @@ import { NutritionTargetStatus } from '../components/nutrition/NutritionTargetSt
 import { calorieTargetNotes, publishableNutritionPrescription } from '../lib/nutritionTargetPresentation'
 import { SupplementStackEditor } from '../components/supplements/SupplementStackEditor'
 import { CompletedWorkoutHistoryCards } from '../components/workout/CompletedWorkoutHistoryCards'
+import { CoachName } from '../components/PersonName'
 import { WorkoutInsightsCard } from '../components/workout/WorkoutInsightsCard'
 import { accountAccessHasSponsoredAccess, clientPolicyForAccount } from '../lib/coachAccess'
 import { hasActiveCoaching } from '../lib/coachPlatform'
@@ -1069,7 +1070,7 @@ export function SimpleHome() {
       {showCoachPlan && (
         <Link to="/coach-plan" className="mb-4 block">
           <GlassCard accent={ACCENTS.violet} className="p-4">
-            <div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl text-white" style={{ background: ACCENTS.violet.gradient }}><DumbbellIcon className="h-5 w-5" /></div><div className="min-w-0 flex-1"><p className="font-display text-base font-bold text-ink">{coachText('Your coach plan', language)}</p><p className="truncate text-[11px] font-medium text-ink-soft">{coachText('Provided by', language)} {coachContext.sponsorship?.coach_display_name}</p></div><span className="font-mono text-[10px] font-black text-violet-700">OPEN</span></div>
+            <div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl text-white" style={{ background: ACCENTS.violet.gradient }}><DumbbellIcon className="h-5 w-5" /></div><div className="min-w-0 flex-1"><p className="font-display text-base font-bold text-ink">{coachText('Your coach plan', language)}</p><p className="truncate text-[11px] font-medium text-ink-soft">{coachText('Provided by', language)} <CoachName name={coachContext.sponsorship?.coach_display_name} /></p></div><span className="font-mono text-[10px] font-black text-violet-700">OPEN</span></div>
           </GlassCard>
         </Link>
       )}

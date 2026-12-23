@@ -171,7 +171,7 @@ private struct ActivityEntryForm: View {
                         Text(language.text("MY WATCH SAYS"))
                             .font(APEXFont.mono(10))
                             .tracking(1.2)
-                        TextField("kcal", value: $watchKcal, format: .number)
+                        TextField("kcal", value: $watchKcal, format: TypedNumberStyle(fraction: 0...1))
                             .keyboardType(.decimalPad)
                             .textFieldStyle(.roundedBorder)
                         Text(language.text("FITR MAX counts 80% because wrist estimates commonly run hot. If distance is also present, FITR MAX uses the larger estimate, never both."))

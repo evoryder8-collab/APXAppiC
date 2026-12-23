@@ -406,8 +406,8 @@
     "es": "Machine Hip Thrust",
     "pt": "Machine Hip Thrust",
     "ja": "マシンヒップスラスト",
-    "ro": "Machine Hip Thrust",
-    "th": "Machine Hip Thrust"
+    "ro": "Hip thrust la aparat",
+    "th": "ฮิปทรัสต์ด้วยเครื่อง"
    },
    "aliases": {
     "en": [],
@@ -1405,8 +1405,8 @@
     "es": "Smith Machine Split Squat",
     "pt": "Smith Machine Split Squat",
     "ja": "スミスマシンスプリットスクワット",
-    "ro": "Smith Machine Split Squat",
-    "th": "Smith Machine Split Squat"
+    "ro": "Fandare statică la aparatul Smith",
+    "th": "สปลิตสควอตเครื่องสมิธ"
    },
    "aliases": {
     "en": [],
@@ -1650,8 +1650,8 @@
     "es": "Incline Smith Machine Press",
     "pt": "Incline Smith Machine Press",
     "ja": "インクライン・スミスマシンプレス",
-    "ro": "Incline Smith Machine Press",
-    "th": "Incline Smith Machine Press"
+    "ro": "Împins înclinat la aparatul Smith",
+    "th": "อินไคลน์เพรสเครื่องสมิธ"
    },
    "aliases": {
     "en": [],
@@ -2522,8 +2522,8 @@
     "es": "Chest-Supported T-Bar Row",
     "pt": "Chest-Supported T-Bar Row",
     "ja": "チェストサポートTバーロウ",
-    "ro": "Chest-Supported T-Bar Row",
-    "th": "Chest-Supported T-Bar Row"
+    "ro": "Ramat T-bar cu pieptul sprijinit",
+    "th": "ทีบาร์โรว์แบบพิงอก"
    },
    "aliases": {
     "en": [],
@@ -2610,8 +2610,8 @@
     "es": "Single-Arm Cable Row",
     "pt": "Single-Arm Cable Row",
     "ja": "シングルアーム・ケーブルロウ",
-    "ro": "Single-Arm Cable Row",
-    "th": "Single-Arm Cable Row"
+    "ro": "Ramat unilateral la cablu",
+    "th": "เคเบิลโรว์แขนเดียว"
    },
    "aliases": {
     "en": [],
@@ -3001,8 +3001,8 @@
     "es": "Dead Hang",
     "pt": "Dead Hang",
     "ja": "デッドハング",
-    "ro": "Dead Hang",
-    "th": "Dead Hang"
+    "ro": "Atârnare la bară",
+    "th": "แขวนบาร์"
    },
    "aliases": {
     "en": [
@@ -3591,8 +3591,8 @@
     "es": "Incline Dumbbell Curl",
     "pt": "Incline Dumbbell Curl",
     "ja": "インクライン・ダンベルカール",
-    "ro": "Incline Dumbbell Curl",
-    "th": "Incline Dumbbell Curl"
+    "ro": "Flexie cu gantera pe bancă înclinată",
+    "th": "ดัมเบลเคิร์ลบนม้านั่งเอียง"
    },
    "aliases": {
     "en": [],
@@ -4083,8 +4083,8 @@
     "es": "Cable External Rotation",
     "pt": "Cable External Rotation",
     "ja": "ケーブル・エクスターナルローテーション",
-    "ro": "Cable External Rotation",
-    "th": "Cable External Rotation"
+    "ro": "Rotație externă la cablu",
+    "th": "หมุนหัวไหล่ออกด้วยเคเบิล"
    },
    "aliases": {
     "en": [],
@@ -6034,8 +6034,8 @@
     "es": "Pullover Machine",
     "pt": "Pullover Machine",
     "ja": "プルオーバーマシン",
-    "ro": "Pullover Machine",
-    "th": "Pullover Machine"
+    "ro": "Aparat pullover",
+    "th": "เครื่องพูลโอเวอร์"
    },
    "aliases": {
     "en": [],
@@ -6757,8 +6757,8 @@
     "es": "Back Extension Machine",
     "pt": "Back Extension Machine",
     "ja": "バックエクステンションマシン",
-    "ro": "Back Extension Machine",
-    "th": "Back Extension Machine"
+    "ro": "Aparat de extensii lombare",
+    "th": "เครื่องแบ็กเอ็กซ์เทนชัน"
    },
    "aliases": {
     "en": [],
@@ -20297,8 +20297,8 @@
     "es": "Pendulum Squat Machine",
     "pt": "Pendulum Squat Machine",
     "ja": "ペンデュラムスクワットマシン",
-    "ro": "Pendulum Squat Machine",
-    "th": "Pendulum Squat Machine"
+    "ro": "Aparat pendulum squat",
+    "th": "เครื่องเพนดูลัมสควอต"
    },
    "aliases": {
     "en": [],
@@ -20380,8 +20380,8 @@
     "es": "Reverse Hyper Machine",
     "pt": "Reverse Hyper Machine",
     "ja": "リバースハイパーマシン",
-    "ro": "Reverse Hyper Machine",
-    "th": "Reverse Hyper Machine"
+    "ro": "Aparat reverse hyper",
+    "th": "เครื่องรีเวิร์สไฮเปอร์"
    },
    "aliases": {
     "en": [],

@@ -9,7 +9,7 @@ interface PortalCardProps {
   to: string
   accent: Accent
   title: ReactNode
-  subtitle: string
+  subtitle: ReactNode
   icon?: ReactNode
   portrait?: string
   portraitAlt?: string

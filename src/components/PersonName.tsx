@@ -8,5 +8,10 @@ export const nameText = (name: string | undefined, t: (value: string) => string)
 
 /** A name that a person typed is not interface text, so "May" stays May in Romanian. Only the default names of the app are. */
 export function PersonName({ name }: { name: string }) {
-  return <span data-no-translate={isDefaultName(name) ? undefined : ''} className="[overflow-wrap:anywhere]">{name}</span>
+  return <span data-no-translate={isDefaultName(name) ? undefined : ''} className="[overflow-wrap:anywhere]">{isDefaultName(name) ? 'FITR MAX athlete' : name}</span>
+}
+
+/** Who provides a coach plan: the coach, or the app when the coach has no name yet. */
+export function CoachName({ name }: { name: string | undefined }) {
+  return <span data-no-translate>{nameText(name, () => 'FITR MAX')}</span>
 }

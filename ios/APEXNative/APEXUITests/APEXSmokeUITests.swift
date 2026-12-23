@@ -4527,7 +4527,8 @@ final class APEXSmokeUITests: XCTestCase {
         app = open()
         portal("portal.nutrition", app)
         keep("nutrition", app)
-        let breakfast = app.staticTexts["meal-dayline-title-breakfast"]
+        // At the largest text the day is a list of buttons.
+        let breakfast = size == "L" ? app.staticTexts["meal-dayline-title-breakfast"] : app.buttons["meal-dayline-breakfast"]
         XCTAssertTrue(scrollUntilVisible(breakfast, in: app))
         tapClearOfDock(breakfast)
         pages("nutrition-meal-and-stack", app, limit)

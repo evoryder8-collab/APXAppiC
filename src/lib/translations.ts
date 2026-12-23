@@ -1769,8 +1769,8 @@ const rows: Array<[string, string, string]> = [
 /** Romanian says 19 zile, but 20 de zile and 120 de zile: the joint between a shown amount and its noun.
     In a range the last number decides, and an amount with decimals takes none. */
 export function romanianJoint(amount: string | number): '' | ' de' {
-  const last = Number(String(amount).replace(/^.*[–-](?=\d)|^[~≈+]?\s?|,/g, ''))
-  return new Intl.PluralRules('ro').select(last || 0) === 'other' ? ' de' : ''
+  const last = String(amount).replace(/^.*[–-](?=\d)|^[~≈+]?\s?|,/g, '')
+  return !last.includes('.') && new Intl.PluralRules('ro').select(Number(last) || 0) === 'other' ? ' de' : ''
 }
 
 /** A figure with what it counts: [one, many, Romanian one, Romanian many, Thai]. "#" is the figure. */
@@ -3410,6 +3410,18 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['Weight lb (optional)', 'Greutate lb (opțional)', 'น้ำหนัก ปอนด์ (ไม่บังคับ)'],
   ['Dumbbell Curl', 'Flexii cu gantere pentru biceps', 'ดัมเบลเคิร์ล'],
   ['Cable Fly', 'Fluturări la cablu', 'เคเบิลฟลาย'],
+  ['Machine Hip Thrust', 'Hip thrust la aparat', 'ฮิปทรัสต์ด้วยเครื่อง'],
+  ['Smith Machine Split Squat', 'Fandare statică la aparatul Smith', 'สปลิตสควอตเครื่องสมิธ'],
+  ['Incline Smith Machine Press', 'Împins înclinat la aparatul Smith', 'อินไคลน์เพรสเครื่องสมิธ'],
+  ['Chest-Supported T-Bar Row', 'Ramat T-bar cu pieptul sprijinit', 'ทีบาร์โรว์แบบพิงอก'],
+  ['Single-Arm Cable Row', 'Ramat unilateral la cablu', 'เคเบิลโรว์แขนเดียว'],
+  ['Dead Hang', 'Atârnare la bară', 'แขวนบาร์'],
+  ['Incline Dumbbell Curl', 'Flexie cu gantera pe bancă înclinată', 'ดัมเบลเคิร์ลบนม้านั่งเอียง'],
+  ['Cable External Rotation', 'Rotație externă la cablu', 'หมุนหัวไหล่ออกด้วยเคเบิล'],
+  ['Pullover Machine', 'Aparat pullover', 'เครื่องพูลโอเวอร์'],
+  ['Back Extension Machine', 'Aparat de extensii lombare', 'เครื่องแบ็กเอ็กซ์เทนชัน'],
+  ['Pendulum Squat Machine', 'Aparat pendulum squat', 'เครื่องเพนดูลัมสควอต'],
+  ['Reverse Hyper Machine', 'Aparat reverse hyper', 'เครื่องรีเวิร์สไฮเปอร์'],
   ['Neutral-Grip Lat Pulldown', 'Tracțiune la helcometru cu priză neutră', 'แลตพูลดาวน์กริปกลาง'],
   ['Overhead Triceps Extension', 'Extensii triceps deasupra capului', 'เหยียดไตรเซปส์เหนือศีรษะ'],
   ['Reverse Pec Deck', 'Fluturări inverse la aparat', 'รีเวิร์สเพคเด็ค'],

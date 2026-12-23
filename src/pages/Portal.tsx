@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { format } from 'date-fns'
 import { PortalCard } from '../components/PortalCard'
-import { isDefaultName, nameText, PersonName } from '../components/PersonName'
+import { CoachName, isDefaultName, nameText, PersonName } from '../components/PersonName'
 import { FitnessPlanDisclosure } from '../components/FitnessPlanDisclosure'
 import { ACCENTS } from '../lib/theme'
 import { DumbbellIcon, LeafIcon, OrbitIcon } from '../components/Icons'
@@ -97,7 +97,7 @@ export function Portal() {
             to="/coach-plan"
             accent={ACCENTS.violet}
             title={coachText('Your coach plan', language).toUpperCase()}
-            subtitle={`${coachText('Provided by', language)} ${nameText(coachContext.sponsorship?.coach_display_name, () => 'FITR MAX')}`}
+            subtitle={<>{coachText('Provided by', language)} <CoachName name={coachContext.sponsorship?.coach_display_name} /></>}
             icon={<DumbbellIcon className="h-7 w-7" />}
             index={2}
           />
