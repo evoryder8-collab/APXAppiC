@@ -431,7 +431,8 @@ struct ProgressComparisonView: View {
             } ?? "",
             figures: between.figures(session.progressUnits, language: language, days: daysApart),
             beforeWeightKG: before.weightKG,
-            afterWeightKG: after.weightKG
+            afterWeightKG: after.weightKG,
+            weightUnit: session.progressUnits.weight
         )
         exportTask?.cancel()
         exportTask = Task { @MainActor in

@@ -257,6 +257,12 @@ describe('the website for a stranger', () => {
     // The page saves the day's energy by itself, with the same weight.
     const weights = backend.writes.slice(writes).filter(write => write.table === 'daily_logs').map(write => (write.body as { weight_kg?: number }).weight_kg)
     assert.deepEqual(weights.filter(value => value !== undefined && value !== 80), [])
+
+    // The weight of a new photo starts with the profile's weight, in pounds too.
+    const profile = backend.rows('profile').find(row => row.user_id === FIRST)!.weight_kg as number
+    await go(page, '/progress')
+    await page.getByRole('button', { name: 'Take progress photo' }).click()
+    assert.equal(await page.getByPlaceholder('Weight lb (optional)').inputValue(), String(Number((profile * 2.2046226218).toFixed(1))))
     await page.context().close()
   })
 

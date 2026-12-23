@@ -1,6 +1,7 @@
 import type { IntroLanguage } from './introLanguage'
 import { formatProgressPhotoMoment, progressFramingMode, type ComparisonView, type ComparisonViews, type ProgressPhoto } from './progressPhoto.ts'
 import { resolveHydrationDay, type HydrationEvent } from './hydrationLedger.ts'
+import { shownWeight, type WeightUnit } from './simpleMode.ts'
 import { buildExerciseFamilies, recordIndex, workingLoads } from './strengthProgress.ts'
 import { APP_NAME } from './brand.ts'
 import { joinedDay, orbitStandIns, type ProfileRun } from './trainingProfile.ts'
@@ -188,13 +189,13 @@ export function journeyFigures(journey: ProgressJourney, language: IntroLanguage
 
 const POSTER_COPY = {
   en: {
-    kicker: 'PRIVATE PROGRESS', before: 'BEFORE', after: 'AFTER', weight: 'BODY WEIGHT', kg: 'KG', private: 'CREATED PRIVATELY ON DEVICE', profile: 'PROFILE', side: 'SIDE', back: 'BACK', front: 'FRONT',
+    kicker: 'PRIVATE PROGRESS', before: 'BEFORE', after: 'AFTER', weight: 'BODY WEIGHT', kg: 'KG', lb: 'LB', private: 'CREATED PRIVATELY ON DEVICE', profile: 'PROFILE', side: 'SIDE', back: 'BACK', front: 'FRONT',
   },
   ro: {
-    kicker: 'PROGRES PRIVAT', before: 'ÎNAINTE', after: 'DUPĂ', weight: 'GREUTATE', kg: 'KG', private: 'CREAT PRIVAT PE DISPOZITIV', profile: 'PROFIL', side: 'PROFIL', back: 'SPATE', front: 'FAȚĂ',
+    kicker: 'PROGRES PRIVAT', before: 'ÎNAINTE', after: 'DUPĂ', weight: 'GREUTATE', kg: 'KG', lb: 'LB', private: 'CREAT PRIVAT PE DISPOZITIV', profile: 'PROFIL', side: 'PROFIL', back: 'SPATE', front: 'FAȚĂ',
   },
   th: {
-    kicker: 'ความก้าวหน้าส่วนตัว', before: 'ก่อน', after: 'หลัง', weight: 'น้ำหนักตัว', kg: 'กก.', private: 'สร้างแบบส่วนตัวบนอุปกรณ์', profile: 'ด้านข้าง', side: 'ด้านข้าง', back: 'ด้านหลัง', front: 'ด้านหน้า',
+    kicker: 'ความก้าวหน้าส่วนตัว', before: 'ก่อน', after: 'หลัง', weight: 'น้ำหนักตัว', kg: 'กก.', lb: 'ปอนด์', private: 'สร้างแบบส่วนตัวบนอุปกรณ์', profile: 'ด้านข้าง', side: 'ด้านข้าง', back: 'ด้านหลัง', front: 'ด้านหน้า',
   },
 } satisfies Record<IntroLanguage, Record<string, string>>
 
@@ -384,6 +385,7 @@ export async function createProgressComparisonPoster(input: {
   athleteName: string
   language: IntroLanguage
   mode: ProgressExportMode
+  weightUnit: WeightUnit
 }): Promise<Blob> {
   await document.fonts?.ready
   const [leftImage, rightImage] = await Promise.all([decodePosterImage(input.leftUrl), decodePosterImage(input.rightUrl)])
@@ -488,8 +490,10 @@ export async function createProgressComparisonPoster(input: {
       drawJourneyFigures(context, input.figures)
 
       if (input.left.weight_kg != null && input.right.weight_kg != null) {
-        const delta = Math.round((input.right.weight_kg - input.left.weight_kg) * 10) / 10
-        const weightLine = `${copy.weight}  ${input.left.weight_kg} → ${input.right.weight_kg} ${copy.kg}  (${delta > 0 ? '+' : ''}${delta} ${copy.kg})`
+        const [before, after] = [input.left.weight_kg, input.right.weight_kg].map((kg) => shownWeight(kg, input.weightUnit))
+        const delta = Math.round((after - before) * 10) / 10
+        const unit = copy[input.weightUnit]
+        const weightLine = `${copy.weight}  ${before} → ${after} ${unit}  (${delta > 0 ? '+' : ''}${delta} ${unit})`
         context.fillStyle = 'rgba(184,167,255,.18)'
         roundedPath(context, 72, 1210, 560, 50, 25)
         context.fill()

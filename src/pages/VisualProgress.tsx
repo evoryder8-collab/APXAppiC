@@ -8,10 +8,10 @@ import {
   type ProcessedProgressPhoto,
   type ProgressFramingMode,
   type ProgressPhoto,
+  photoWeight,
   type ProgressPose,
 } from '../lib/progressPhoto'
-import { parseDecimalInput } from '../lib/food'
-import { weightRefusal, weightToKg, weightUnitFromSettings } from '../lib/simpleMode'
+import { weightText, weightUnitFromSettings } from '../lib/simpleMode'
 import { localDay } from '../lib/wearableWorkoutLinking'
 import { useProgressPhotoStore } from '../store/ProgressPhotoStore'
 import { useStore } from '../store/AppStore'
@@ -48,7 +48,7 @@ export function VisualProgress() {
   const [camera, setCamera] = useState(false)
   const [pose, setPose] = useState<ProgressPose>('front')
   const [framingMode, setFramingMode] = useState<ProgressFramingMode>('full')
-  const [weight, setWeight] = useState(data.profile?.weight_kg ? String(data.profile.weight_kg) : '')
+  const [typedWeight, setTypedWeight] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [selected, setSelected] = useState<ProgressPhoto | null>(null)
   const [selecting, setSelecting] = useState(false)
@@ -115,16 +115,14 @@ export function VisualProgress() {
     setSelecting(false)
   }
   const weightUnit = weightUnitFromSettings(data.settings)
-  const typed = parseDecimalInput(weight)
-  const typedWeight = typed == null ? null : weightToKg(typed, weightUnit)
-  const weightProblem = weight.trim() ? weightRefusal(typedWeight, weightUnit) : null
+  const weight = photoWeight(typedWeight, data.profile?.weight_kg, weightUnit)
   const saveCapture = async (blob: Blob, capturedPose: ProgressPose, capturedFramingMode: ProgressFramingMode, processed?: ProcessedProgressPhoto) => {
     await store.savePhoto({
       raw: blob,
       processed,
       pose: capturedPose,
       framingMode: capturedFramingMode,
-      weightKg: weightProblem ? null : typedWeight,
+      weightKg: weight.kg,
       note,
       // The alignment guide can remain local, but server metadata may only
       // reference a row that has already crossed the sync boundary.
@@ -189,7 +187,7 @@ export function VisualProgress() {
                   return (
                   <button key={photo.id} type="button" aria-pressed={selecting ? chosen : undefined} onClick={() => selecting ? toggleComparePhoto(photo.id) : setSelected(photo)} className={`glass overflow-hidden rounded-3xl text-left transition ${chosen ? 'ring-2 ring-violet-500 ring-offset-2 ring-offset-transparent' : ''}`}>
                     <div className="relative aspect-[2/3] overflow-hidden bg-white/50"><PhotoImage photo={photo} thumbnail className="h-full w-full object-cover" />{selecting && <span className={`absolute top-2 left-2 grid h-7 w-7 place-items-center rounded-full border text-[10px] font-bold backdrop-blur ${chosen ? 'border-violet-300 bg-violet-500 text-white' : 'border-white/70 bg-black/25 text-white'}`}>{chosen ? compareIndex + 1 : ''}</span>}<span className="absolute right-2 bottom-2 rounded-full bg-black/45 px-2 py-1 text-[9px] font-bold text-white uppercase backdrop-blur">{progressPoseLabel(photo.pose, language)}</span></div>
-                    <div className="p-3"><p className="font-mono text-[10px] font-bold text-ink">{formatProgressPhotoMoment(photo, language)}</p><p className="mt-1 truncate text-[10px] text-ink-faint">{photo.weight_kg ? `${photo.weight_kg} kg · ` : ''}{photo.sync_status}</p></div>
+                    <div className="p-3"><p className="font-mono text-[10px] font-bold text-ink">{formatProgressPhotoMoment(photo, language)}</p><p className="mt-1 truncate text-[10px] text-ink-faint">{photo.weight_kg ? `${weightText(photo.weight_kg, weightUnit)} · ` : ''}{photo.sync_status}</p></div>
                   </button>
                 )})}
               </div>
@@ -228,8 +226,8 @@ export function VisualProgress() {
             <div className="mt-3 grid grid-cols-3 gap-2" aria-label={t('Photo framing')}>
               {(['full', 'torso', 'free'] as const).map((value) => <button key={value} type="button" onClick={() => setFramingMode(value)} aria-pressed={framingMode === value} className={`rounded-xl px-2 py-2.5 text-[10px] font-bold uppercase ${framingMode === value ? 'bg-ink text-white' : 'bg-white/70 text-ink-soft'}`}>{t(value === 'full' ? 'Full body' : value === 'torso' ? 'Torso only' : 'Free')}</button>)}
             </div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2"><input inputMode="decimal" value={weight} onChange={(event) => setWeight(event.target.value)} placeholder={t(weightUnit === 'lb' ? 'Weight lb (optional)' : 'Weight kg (optional)')} aria-invalid={weightProblem != null} className="rounded-xl bg-white/70 px-3 py-2.5 text-sm outline-none" /><input value={note} onChange={(event) => setNote(event.target.value)} placeholder={t('Short note (optional)')} className="rounded-xl bg-white/70 px-3 py-2.5 text-sm outline-none" /></div>
-            {weightProblem && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{t(weightProblem)}</p>}
+            <div className="mt-3 grid gap-2 sm:grid-cols-2"><input inputMode="decimal" value={weight.text} onChange={(event) => setTypedWeight(event.target.value)} placeholder={t(weightUnit === 'lb' ? 'Weight lb (optional)' : 'Weight kg (optional)')} aria-invalid={weight.refusal != null} className="rounded-xl bg-white/70 px-3 py-2.5 text-sm outline-none" /><input value={note} onChange={(event) => setNote(event.target.value)} placeholder={t('Short note (optional)')} className="rounded-xl bg-white/70 px-3 py-2.5 text-sm outline-none" /></div>
+            {weight.refusal && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{t(weight.refusal)}</p>}
             <p className="mt-4 text-[10px] leading-relaxed font-medium text-ink-faint">{t('Camera access begins only after you confirm below. Nothing is uploaded until you review and save.')}</p>
             <div className="mt-auto flex gap-2 pt-5"><button type="button" onClick={() => setGuide(false)} className="rounded-2xl bg-white/75 px-4 py-3 text-sm font-bold text-ink">{t('Cancel')}</button><GradientButton accent={violet} onClick={openCamera} className="flex-1">{t('Got it, open camera')}</GradientButton></div>
           </GlassCard>
@@ -244,6 +242,7 @@ export function VisualProgress() {
           right={right}
           between={between}
           includeTotals={showTotals}
+          weightUnit={weightUnit}
           athleteName={nameText(data.profile?.display_name, t)}
           exportMode={resolveProgressExportMode(data.settings?.addons.comparison_export_mode)}
           photoUrls={{ ...store.thumbnailUrls, ...store.fullUrls }}
@@ -255,7 +254,7 @@ export function VisualProgress() {
 
       {selected && (
         <div className="fixed inset-0 z-[85] flex flex-col bg-[#090a0f] text-white" role="dialog" aria-modal="true">
-          <div className="flex items-center justify-between px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-3"><div><p className="font-mono text-xs font-bold">{formatProgressPhotoMoment(selected, language)} · {progressPoseLabel(selected.pose, language)}</p><p className="text-[10px] text-white/55">{selected.weight_kg ? `${selected.weight_kg} kg · ` : ''}{selected.sync_status}</p></div><button type="button" onClick={() => setSelected(null)} className="rounded-full bg-white/12 px-4 py-2 text-sm font-bold">Close</button></div>
+          <div className="flex items-center justify-between px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-3"><div><p className="font-mono text-xs font-bold">{formatProgressPhotoMoment(selected, language)} · {progressPoseLabel(selected.pose, language)}</p><p className="text-[10px] text-white/55">{selected.weight_kg ? `${weightText(selected.weight_kg, weightUnit)} · ` : ''}{selected.sync_status}</p></div><button type="button" onClick={() => setSelected(null)} className="rounded-full bg-white/12 px-4 py-2 text-sm font-bold">Close</button></div>
           <div className="min-h-0 flex-1 overflow-hidden"><PhotoImage photo={selected} className="h-full w-full object-contain" /></div>
           <div className="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">{openedFigures.length > 0 && <div className="mb-3"><JourneyStrip figures={openedFigures} /></div>}<p className="text-xs text-white/70">{selected.note || 'No note'}</p>{deleteConfirm === selected.id ? <div className="mt-3 flex gap-2"><button type="button" onClick={() => { void store.deletePhoto(selected.id); setSelected(null); setDeleteConfirm(null) }} className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold">Delete forever</button><button type="button" onClick={() => setDeleteConfirm(null)} className="rounded-xl bg-white/12 px-4 py-2 text-xs font-bold">Cancel</button></div> : <button type="button" onClick={() => setDeleteConfirm(selected.id)} className="mt-3 text-xs font-bold text-red-300">Delete private photo</button>}</div>
         </div>

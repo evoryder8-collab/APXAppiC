@@ -85,9 +85,14 @@ export function weightToKg(weight: number, unit: WeightUnit): number {
   return unit === 'lb' ? weight / 2.2046226218 : weight
 }
 
+/** A weight in the chosen unit, as every page and field shows it. */
+export function shownWeight(weightKg: number, unit: WeightUnit): number {
+  return Number(weightFromKg(weightKg, unit).toFixed(1))
+}
+
 /** A weight with its unit, as every page prints it. */
 export function weightText(weightKg: number, unit: WeightUnit): string {
-  return `${Number(weightFromKg(weightKg, unit).toFixed(1))} ${unit}`
+  return `${shownWeight(weightKg, unit)} ${unit}`
 }
 
 /* Custom hydration accepts the way people naturally type it: `750`,

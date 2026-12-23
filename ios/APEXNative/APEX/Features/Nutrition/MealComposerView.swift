@@ -171,6 +171,7 @@ struct MealComposerUndoBuffer {
 
 struct MealComposerView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.dismiss) private var dismiss
     @State private var language = LanguageState.shared
 
@@ -423,7 +424,7 @@ struct MealComposerView: View {
                     Text("kcal")
                         .font(APEXFont.body(14, weight: .bold))
                         .foregroundStyle(APEXColor.secondaryInk)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if !textSize.isAccessibilitySize { Spacer() }
                     if !guideLines.isEmpty {
                         Button {
                             withAnimation(.snappy(duration: 0.26)) { guideOpen.toggle() }
@@ -793,7 +794,8 @@ struct MealComposerView: View {
                         .foregroundStyle(APEXColor.amberDeep)
                         .fixedSize()
                         .accessibilityIdentifier("meal-selection-count")
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: textSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
+                    if !textSize.isAccessibilitySize { Spacer(minLength: 6) }
                     Button(language.text("Cancel")) {
                         selectionMode = false
                         selectedItemIDs.removeAll()

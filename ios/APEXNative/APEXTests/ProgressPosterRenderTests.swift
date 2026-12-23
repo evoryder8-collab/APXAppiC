@@ -61,6 +61,14 @@ final class ProgressPosterRenderTests: XCTestCase {
         )
     }
 
+    func testTheBodyWeightLineIsInTheChosenUnit() {
+        let words = ProgressPosterRenderer.Words(LanguageState.shared)
+        let pounds = ProgressPosterRenderer.weightLine(before: 82.1, after: 79.8, unit: .pounds, words: words)
+        XCTAssertTrue(pounds.hasSuffix("181 → 176 LB  (-5 LB)"), pounds)
+        let kilograms = ProgressPosterRenderer.weightLine(before: 74, after: 71, unit: .kilograms, words: words)
+        XCTAssertTrue(kilograms.hasSuffix("74 → 71 \(words.kilograms)  (-3 \(words.kilograms))"), kilograms)
+    }
+
     func testRendersAtTheWebCanvasSize() {
         let card = ProgressPosterRenderer.render(input(detailed: true))
         XCTAssertEqual(card.size.width, 1080)

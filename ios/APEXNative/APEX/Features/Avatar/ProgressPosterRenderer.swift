@@ -36,6 +36,7 @@ enum ProgressPosterRenderer {
         var figures: [ProgressPhotoEngine.Journey.Figure]
         var beforeWeightKG: Double?
         var afterWeightKG: Double?
+        var weightUnit: WeightUnit = .kilograms
     }
 
     /// The card's own words, in the language of the person who makes it.
@@ -140,7 +141,7 @@ enum ProgressPosterRenderer {
             if input.content.stats {
                 drawStats(input.figures, cg)
                 if let before = input.beforeWeightKG, let after = input.afterWeightKG {
-                    drawWeight(before: before, after: after, words: input.words)
+                    drawWeight(weightLine(before: before, after: after, unit: input.weightUnit, words: input.words))
                 }
                 if input.content.privateFooter {
                     text(input.words.footer, at: CGPoint(x: 72, y: 1287 - 14),
@@ -321,10 +322,15 @@ enum ProgressPosterRenderer {
         }
     }
 
-    private static func drawWeight(before: Double, after: Double, words: Words) {
+    static func weightLine(before: Double, after: Double, unit: WeightUnit, words: Words) -> String {
+        let (before, after) = (unit.shownValue(fromKilograms: before), unit.shownValue(fromKilograms: after))
         let delta = ((after - before) * 10).rounded() / 10
         let change = (delta > 0 ? "+" : "") + formatted(delta, words.locale)
-        let line = "\(words.bodyWeight)  \(formatted(before, words.locale)) → \(formatted(after, words.locale)) \(words.kilograms)  (\(change) \(words.kilograms))"
+        let name = unit == .pounds ? "LB" : words.kilograms
+        return "\(words.bodyWeight)  \(formatted(before, words.locale)) → \(formatted(after, words.locale)) \(name)  (\(change) \(name))"
+    }
+
+    private static func drawWeight(_ line: String) {
         UIColor(red: 0.722, green: 0.655, blue: 1, alpha: 0.18).setFill()
         UIBezierPath(roundedRect: CGRect(x: 72, y: 1210, width: 560, height: 50), cornerRadius: 25).fill()
         text(line, at: CGPoint(x: 94, y: 1242 - 16), width: 520,

@@ -25,6 +25,7 @@ import {
   updateComparisonViews,
   zoomComparisonView,
   type ProgressPhoto,
+  photoWeight,
 } from '../src/lib/progressPhoto.ts'
 import { EMPTY_DATA, type AppData, type DailyLog, type ImportedActivity, type RpgSnapshot, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
 import {
@@ -521,18 +522,32 @@ test('the comparison card prints the app\'s one name once and its words in the p
     const view = { scale: 1, x: 0, y: 0 }
     await createProgressComparisonPoster({ left, right, leftUrl: 'blob:a', rightUrl: 'blob:b', views: { left: view, right: view },
       figures: journeyFigures({ ...EMPTY_JOURNEY, sets: 12 }, 'th', { days: 98 }), includeStats: true, athleteName: 'Ana', language: 'th',
-      mode: 'detailed' })
+      mode: 'detailed', weightUnit: 'kg' })
+    await createProgressComparisonPoster({ left: { ...left, weight_kg: 181 / 2.2046226218 }, right: { ...right, weight_kg: 176 / 2.2046226218 }, leftUrl: 'blob:a', rightUrl: 'blob:b',
+      views: { left: view, right: view }, figures: [], includeStats: true, athleteName: 'Ana', language: 'en', mode: 'detailed', weightUnit: 'lb' })
   } finally {
     for (const [name, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor)
       else delete (globalThis as Record<string, unknown>)[name]
     }
   }
+  assert.ok(painted.includes('BODY WEIGHT  181 → 176 LB  (-5 LB)'), 'body weight in the chosen unit, rounded')
+  painted.length = painted.indexOf(APP_NAME) + 1 // the card in Thai
   assert.equal(painted.filter((text) => text.includes(APP_NAME)).length, 1, painted.join(' | '))
   assert.equal(painted.at(-1), APP_NAME)
   assert.ok(!painted.some((text) => /A P E X|APEX/.test(text)), 'the old codename')
   assert.ok(painted.includes('ความก้าวหน้าส่วนตัว'), 'the top line in Thai')
   assert.ok(painted.some((text) => text.startsWith('น้ำหนักตัว') && text.includes('กก.') && !text.includes('KG')), 'body weight in Thai units')
+})
+
+test('a photo is saved with the weight its field shows, in kilograms and in pounds', () => {
+  assert.deepEqual(photoWeight(null, 82, 'kg'), { text: '82', kg: 82, refusal: null })
+  assert.deepEqual(photoWeight(null, 82, 'lb'), { text: '180.8', kg: 82, refusal: null })
+  assert.deepEqual(photoWeight(null, 60, 'lb'), { text: '132.3', kg: 60, refusal: null })
+  assert.equal(Math.round(photoWeight('181', 82, 'lb').kg! * 10) / 10, 82.1)
+  assert.equal(photoWeight('82,5', 80, 'kg').kg, 82.5)
+  for (const empty of [photoWeight('', 82, 'lb'), photoWeight(null, null, 'lb')]) assert.deepEqual(empty, { text: '', kg: null, refusal: null })
+  assert.deepEqual(photoWeight('20', 82, 'kg'), { text: '20', kg: null, refusal: 'Enter a weight between 30 and 300 kg.' })
 })
 
 test('progress camera release stops every attached track and clears the video element', () => {

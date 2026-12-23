@@ -1906,6 +1906,7 @@ final class APEXSmokeUITests: XCTestCase {
         /* Overlapping Dayline cards used to hand the tap to a neighbouring
            meal, which then failed further down for the wrong reason. */
         XCTAssertEqual(composerName.value as? String, "Breakfast", "tapped breakfast, opened something else")
+        XCTAssertLessThan(app.buttons["meal-guide-toggle"].frame.height, 42, "one line beside the calories")
         /* The presets card sits below the fold inside a lazy stack, so it is not
            built until the sheet is scrolled to it. */
         XCTAssertTrue(scrollUntilVisible(app.staticTexts["FAST STARTS"], in: app))

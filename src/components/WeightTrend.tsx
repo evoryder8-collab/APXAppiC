@@ -3,7 +3,7 @@ import { useId, useMemo, useState } from 'react'
 import { dayLabel } from '../lib/dayLabel'
 import { useLanguage } from '../lib/i18n'
 import type { IntroLanguage } from '../lib/introLanguage'
-import { weightFromKg, type WeightUnit } from '../lib/simpleMode'
+import { shownWeight, type WeightUnit } from '../lib/simpleMode'
 import type { DailyLog } from '../lib/types'
 import { buildWeightTrend, weightTrendChange, type WeightTrendRange } from '../lib/weightTrend'
 
@@ -64,11 +64,11 @@ export function WeightTrend({ logs, anchorDate, unit }: { logs: DailyLog[]; anch
   const copy = COPY[language]
   const [range, setRange] = useState<WeightTrendRange>(30)
   const points = useMemo(() => buildWeightTrend(logs, anchorDate, range), [anchorDate, logs, range])
-  const displayPoints = useMemo(() => points.map((point) => ({ date: point.date, value: Number(weightFromKg(point.weightKg, unit).toFixed(1)) })), [points, unit])
+  const displayPoints = useMemo(() => points.map((point) => ({ date: point.date, value: shownWeight(point.weightKg, unit) })), [points, unit])
   const graph = graphGeometry(displayPoints)
   const id = useId().replace(/:/g, '')
   const changeKg = weightTrendChange(points)
-  const change = changeKg == null ? null : Number(weightFromKg(changeKg, unit).toFixed(1))
+  const change = changeKg == null ? null : shownWeight(changeKg, unit)
   const latest = displayPoints.at(-1)?.value ?? null
 
   return (

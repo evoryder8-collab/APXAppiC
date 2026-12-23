@@ -2,6 +2,8 @@ import type { RpgSnapshot } from './types'
 import type { IntroLanguage } from './introLanguage'
 
 import type { SUPABASE_ENUMS } from './supabaseEnums'
+import { parseDecimalInput } from './food.ts'
+import { shownWeight, weightRefusal, weightToKg, type WeightUnit } from './simpleMode.ts'
 
 export type ProgressPose = (typeof SUPABASE_ENUMS.progress_pose)[number]
 export type ProgressFramingMode = 'full' | 'torso' | 'free'
@@ -406,4 +408,13 @@ export function mergePhotoUploadsIdempotently<T extends { entity_id: string; ope
   ))
   next.push(incoming)
   return next
+}
+
+/** The weight field of a progress photo. It shows the profile's weight until the person types (`typed` is null until then). */
+export function photoWeight(typed: string | null, profileKg: number | null | undefined, unit: WeightUnit): { text: string; kg: number | null; refusal: string | null } {
+  const text = typed ?? (profileKg ? String(shownWeight(profileKg, unit)) : '')
+  const value = parseDecimalInput(text)
+  const kg = typed == null ? profileKg || null : value == null ? null : weightToKg(value, unit)
+  const refusal = text.trim() ? weightRefusal(kg, unit) : null
+  return { text, kg: refusal ? null : kg, refusal }
 }

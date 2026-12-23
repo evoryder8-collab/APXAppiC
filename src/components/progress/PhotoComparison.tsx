@@ -14,6 +14,7 @@ import {
 } from '../../lib/progressPhoto'
 import { createProgressComparisonPoster, journeyFigures, type JourneyFigure, type ProgressExportMode, type ProgressJourney } from '../../lib/progressComparison'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
+import type { WeightUnit } from '../../lib/simpleMode'
 import { romanianJoint } from '../../lib/translations'
 
 const IDENTITY = { scale: 1, x: 0, y: 0 }
@@ -146,6 +147,7 @@ export function PhotoComparison({
   right,
   between,
   includeTotals,
+  weightUnit,
   athleteName,
   exportMode,
   photoUrls,
@@ -159,6 +161,7 @@ export function PhotoComparison({
   between: ProgressJourney
   /** The person's "Totals on photos" switch. */
   includeTotals: boolean
+  weightUnit: WeightUnit
   athleteName: string
   exportMode: ProgressExportMode
   photoUrls: Record<string, string>
@@ -251,6 +254,7 @@ export function PhotoComparison({
         athleteName,
         language,
         mode: exportMode,
+        weightUnit,
         figures: journeyFigures(between, language, { days: daysBetweenPhotos(left, right), translate }),
         includeStats: includeTotals,
       })

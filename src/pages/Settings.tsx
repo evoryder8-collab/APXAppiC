@@ -7,7 +7,7 @@ import { isLocalMode } from '../lib/supabase'
 import { ageFrom, validateMeasuredRestingEnergySubmission } from '../lib/nutrition'
 import { todaysNutrition } from '../lib/todaysNutrition'
 import { ensurePermission } from '../lib/notify'
-import { WEIGHT_LIMITS_KG, weightFromKg, weightToKg, weightUnitFromSettings } from '../lib/simpleMode'
+import { shownWeight, WEIGHT_LIMITS_KG, weightToKg, weightUnitFromSettings } from '../lib/simpleMode'
 import { buildImportRows, parseHealthFile, type ImportResult } from '../lib/healthImport'
 import { clearEntryGrant, clearSelectedPersona } from '../lib/persona'
 import { bespokeProtocolFor } from '../lib/profilePolicy'
@@ -717,7 +717,7 @@ export function Settings() {
             <div className={row}>
               <span className={label}>Weight</span>
               {weightUnitFromSettings(settings) === 'lb'
-                ? <Stepper accent={violet} label="Weight" value={Number(weightFromKg(profile.weight_kg, 'lb').toFixed(1))} step={1} min={67} max={661} unit="lb" onChange={(v) => setProfile({ weight_kg: weightToKg(v, 'lb') })} />
+                ? <Stepper accent={violet} label="Weight" value={shownWeight(profile.weight_kg, 'lb')} step={1} min={67} max={661} unit="lb" onChange={(v) => setProfile({ weight_kg: weightToKg(v, 'lb') })} />
                 : <Stepper accent={violet} label="Weight" value={profile.weight_kg} step={0.5} min={WEIGHT_LIMITS_KG.min} max={WEIGHT_LIMITS_KG.max} unit="kg" onChange={(v) => setProfile({ weight_kg: v })} />}
             </div>
             <div className={`${row} items-start`}>

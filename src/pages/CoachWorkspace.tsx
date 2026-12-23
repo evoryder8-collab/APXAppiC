@@ -18,6 +18,7 @@ import {
 } from '../lib/coachPlatform'
 import { copyReport } from '../lib/exportReport'
 import { readableError, useLanguage } from '../lib/i18n'
+import { weightText } from '../lib/simpleMode'
 import { useStore } from '../store/AppStore'
 
 const DEFAULT_SCOPES: CoachConsentScope[] = [
@@ -292,7 +293,7 @@ export function CoachWorkspace() {
                   {overview.workouts && <OverviewStat label={t('Workouts in 30 days')} value={String(overview.workouts.completed_30d)} />}
                   {overview.nutrition && <OverviewStat label={t('Average daily energy')} value={overview.nutrition.average_kcal == null ? '–' : `${overview.nutrition.average_kcal} kcal`} />}
                   {overview.hydration && <OverviewStat label={t('Average daily water')} value={overview.hydration.average_litres == null ? '–' : `${overview.hydration.average_litres} L`} />}
-                  {overview.measurements && <OverviewStat label={t('Current weight')} value={`${overview.measurements.weight_kg} kg`} />}
+                  {overview.measurements && <OverviewStat label={t('Current weight')} value={weightText(overview.measurements.weight_kg, 'kg')} />}
                 </div>
               </Surface>
 

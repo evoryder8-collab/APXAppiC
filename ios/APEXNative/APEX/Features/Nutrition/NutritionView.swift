@@ -303,7 +303,8 @@ private struct TodaysActivitiesPanel: View {
                                 .tracking(1.4)
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: textSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
+                        if !textSize.isAccessibilitySize { Spacer() }
                         VStack(alignment: textSize.isAccessibilitySize ? .leading : .trailing, spacing: 5) {
                             Text(language.text(targets.estimatedLevel.title).uppercased(with: language.language.locale))
                                 .font(APEXFont.mono(11))
@@ -482,6 +483,7 @@ private struct TodaysActivitiesPanel: View {
 
 private struct DailyTargetsCard: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let targets: NutritionTargets
     let precise: Bool
@@ -501,7 +503,7 @@ private struct DailyTargetsCard: View {
                 StackingRow {
                     Text(language.text("Daily targets"))
                         .font(APEXFont.display(27, cap: 44))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if !textSize.isAccessibilitySize { Spacer() }
                     if namesGoal {
                         Text(language.text(activeGoalLabel).uppercased(with: language.language.locale))
                             .font(APEXFont.mono(10))
@@ -734,6 +736,7 @@ private struct MealTimeline: View {
 
 private struct NutrientPatternsCard: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @State private var language = LanguageState.shared
     @State private var period: NutrientPatternPeriod = .week
@@ -892,9 +895,11 @@ private struct NutrientPatternsCard: View {
                 Text(language.text(row.name))
                     .font(APEXFont.body(12, weight: .bold))
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: textSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
+                if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
                 Text("\(formatted(row.averagePerObservedDay)) \(row.unit) / \(language.text("observed day"))")
                     .font(APEXFont.mono(10))
+                    .multilineTextAlignment(textSize.isAccessibilitySize ? .leading : .trailing)
                     .fixedSize(horizontal: false, vertical: true)
             }
             GeometryReader { proxy in

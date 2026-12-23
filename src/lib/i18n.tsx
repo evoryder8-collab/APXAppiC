@@ -204,14 +204,14 @@ function translateDynamic(value: string, language: Exclude<IntroLanguage, 'en'>)
   if (namedDaysRemaining) return `${namedDaysRemaining[1]} · ${translateInterfaceText(namedDaysRemaining[2], language)}`
   const questionProgress = value.match(/^QUESTION (\d+) OF (\d+)$/)
   if (questionProgress) return language === 'ro' ? `ÎNTREBAREA ${questionProgress[1]} DIN ${questionProgress[2]}` : `คำถาม ${questionProgress[1]} จาก ${questionProgress[2]}`
-  const knownProfile = value.match(/^FITR MAX already knows: (age unavailable|age \d+) · (weight unavailable|[\d.]+ kg) · (\d+) strength days in the Main Phase\.$/)
+  const knownProfile = value.match(/^FITR MAX already knows: (age unavailable|age \d+) · (weight unavailable|[\d.]+ (?:kg|lb)) · (\d+) strength days in the Main Phase\.$/)
   if (knownProfile) {
     const age = knownProfile[1] === 'age unavailable'
       ? (language === 'ro' ? 'vârstă indisponibilă' : 'ไม่พบข้อมูลอายุ')
       : (language === 'ro' ? `vârsta ${knownProfile[1].slice(4)}` : `อายุ ${knownProfile[1].slice(4)} ปี`)
     const weight = knownProfile[2] === 'weight unavailable'
       ? (language === 'ro' ? 'greutate indisponibilă' : 'ไม่พบข้อมูลน้ำหนัก')
-      : (language === 'ro' ? knownProfile[2] : knownProfile[2].replace(' kg', ' กก.'))
+      : (language === 'ro' ? knownProfile[2] : knownProfile[2].replace(' kg', ' กก.').replace(' lb', ' ปอนด์'))
     return language === 'ro'
       ? `FITR MAX știe deja: ${age} · ${weight} · ${knownProfile[3]} zile de antrenament de forță în Faza principală.`
       : `FITR MAX รู้แล้ว: ${age} · ${weight} · ฝึกแรง ${knownProfile[3]} วันในโปรแกรมหลัก`

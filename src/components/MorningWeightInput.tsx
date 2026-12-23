@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { parseDecimalInput } from '../lib/food'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
-import { weightFromKg, weightRefusal, weightToKg, type WeightUnit } from '../lib/simpleMode'
+import { shownWeight, weightRefusal, weightToKg, type WeightUnit } from '../lib/simpleMode'
 import { useStore } from '../store/AppStore'
 
 const shown = (kg: number | null | undefined, unit: WeightUnit): string =>
-  kg == null ? '' : String(Number(weightFromKg(kg, unit).toFixed(1)))
+  kg == null ? '' : String(shownWeight(kg, unit))
 
 /** Saved when the field is left. Only what is shown is rounded: 180 lb rounded to 81.6 kg would come back as 179.9 lb. */
 export function MorningWeightInput({ kg, unit, onSave, className }: {
