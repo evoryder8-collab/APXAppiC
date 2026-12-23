@@ -49,6 +49,7 @@ import { shownExerciseName } from '../data/exerciseCatalog'
 import { isConditioningFocusT25, isFocusT25Name } from '../lib/focusT25'
 import { exerciseExecutionCue } from '../lib/exerciseGuidance'
 import { timeZoneFromSettings, zonedClock } from '../lib/mealTiming'
+import { weighedProfile } from '../lib/strengthProgress'
 import { useFoodStore } from '../store/FoodStore'
 import {
   ATHLETE_SUPPORT_PROTOCOLS,
@@ -646,7 +647,7 @@ export function Player() {
       }
       upsert(
         'activity_logs',
-        activityLogFromBlock(activityBlock, data.profile, date, activityCatalog),
+        activityLogFromBlock(activityBlock, weighedProfile(data, date) ?? data.profile, date, activityCatalog),
       )
     }
     if (!externallyCompleted && completedAt && completedFocusT25 && dayType !== 't25' && data.profile) {
@@ -661,7 +662,7 @@ export function Player() {
           source: 'workout_module' as const,
           reconciled: true,
         }
-        upsert('activity_logs', activityLogFromBlock(focusBlock, data.profile, date, activityCatalog))
+        upsert('activity_logs', activityLogFromBlock(focusBlock, weighedProfile(data, date) ?? data.profile, date, activityCatalog))
       }
     }
     localStorage.removeItem(persistKey)

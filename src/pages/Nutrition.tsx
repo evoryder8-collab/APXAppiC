@@ -287,8 +287,8 @@ export function Nutrition() {
   // A past day keeps the targets it had: the goal history the iPhone keeps with the settings.
   const goalHistory = useMemo(() => scoreGoalHistory(data), [data])
   const namesTodaysGoal = pastTargets(goalHistory, selectedLogDate, today) == null
-  const waterGoal = useMemo(() => waterTargetResolver(data, coachPolicy.can_follow_coach_plan,
-    coachPolicy.can_create_custom_workouts, goalHistory), [data, coachPolicy.can_follow_coach_plan, coachPolicy.can_create_custom_workouts, goalHistory])
+  const waterGoal = useMemo(() => waterTargetResolver({ ...data, profile: measured ?? data.profile }, coachPolicy.can_follow_coach_plan,
+    coachPolicy.can_create_custom_workouts, goalHistory), [data, measured, coachPolicy.can_follow_coach_plan, coachPolicy.can_create_custom_workouts, goalHistory])
   const hydrationTarget = profile ? waterGoal(selectedLogDate, today, Math.floor(clockToMinute(zonedClock(new Date(), mealTimeZone).time) / 60)) : null
   const targets = useMemo(() => {
     const resolved = resolveActivityAdjustedTargets(quickTargets, activityEstimate, usesWholeDayProtocol)
@@ -1022,7 +1022,7 @@ export function Nutrition() {
           <div className="mt-4 space-y-4 border-t border-ink/7 pt-4">
         <TodaysActivities
           date={selectedLogDate}
-          profile={profile}
+          profile={measured}
           activityTypes={data.activity_types}
           blocks={activityBlocks}
           estimate={activityEstimate}

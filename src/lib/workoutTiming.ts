@@ -1,8 +1,8 @@
 import type { AppData, WorkoutSession } from './types.ts'
 import type { OwnerBoundMutationWrite } from './ownerBoundMutation.ts'
 import { activityCatalogMap, blockFromActivityLog, netKcalForBlock } from './activity.ts'
-import { zonedClock, zonedDateTimeToIso } from './mealTiming.ts'
-import { withoutReplays, workoutCopies } from './strengthProgress.ts'
+import { accountDay, zonedClock, zonedDateTimeToIso } from './mealTiming.ts'
+import { weighedProfile, withoutReplays, workoutCopies } from './strengthProgress.ts'
 import { isWorkoutDate, withWorkoutTimingMetadata, workoutGeneratedActivityIDs } from './workoutTimingMetadata.ts'
 
 export interface WorkoutTimingDraft {
@@ -102,6 +102,7 @@ function retimedRows(current: AppData, session: WorkoutSession, date: string, st
   const positiveMinutes = generated.reduce((sum, row) => sum + positiveDuration(row.duration_min), 0)
   const updatesDuration = elapsedMinutes != null && (generated.length === 1 || positiveMinutes > 0)
   const catalog = activityCatalogMap(current.activity_types)
+  const profile = weighedProfile(current, accountDay(current, now))
   let allocated = 0
   const activities = generated.map((row, index) => {
     let correctedDuration = row.duration_min
@@ -110,10 +111,10 @@ function retimedRows(current: AppData, session: WorkoutSession, date: string, st
         : Math.floor(elapsedMinutes * positiveDuration(row.duration_min) / positiveMinutes)
       allocated += correctedDuration
     }
-    const canEstimate = updatesDuration && row.watch_kcal == null && correctedDuration != null && Number.isFinite(correctedDuration) && current.profile
-      && Number.isFinite(current.profile.weight_kg) && current.profile.weight_kg > 0 && catalog.has(row.type_id)
+    const canEstimate = updatesDuration && row.watch_kcal == null && correctedDuration != null && Number.isFinite(correctedDuration) && profile
+      && Number.isFinite(profile.weight_kg) && profile.weight_kg > 0 && catalog.has(row.type_id)
     const computed = canEstimate ? Math.round(netKcalForBlock({ ...blockFromActivityLog(row, catalog),
-      durationMin: correctedDuration, watchKcal: null }, current.profile!.weight_kg, catalog)) : row.computed_kcal
+      durationMin: correctedDuration, watchKcal: null }, profile.weight_kg, catalog)) : row.computed_kcal
     return { ...row, date, duration_min: correctedDuration, computed_kcal: computed,
       created_at: shifted(row.created_at), updated_at: now.toISOString() }
   })

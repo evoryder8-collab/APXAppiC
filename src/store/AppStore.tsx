@@ -1554,10 +1554,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (!data.activity_logs.some(
         (log) => log.user_id === profile.user_id && log.id === block.id,
       )) {
-        upsert('activity_logs', activityLogFromBlock(block, profile, date, catalog))
+        upsert('activity_logs', activityLogFromBlock(block, weighedProfile(data, date) ?? profile, date, catalog))
       }
     }
-  }, [dailyLogsReady, data.activity_logs, data.activity_types, data.events, data.profile, data.settings, upsert])
+  }, [dailyLogsReady, data, upsert])
 
   // The last energy result this page saved. A page of another version may count the day differently, and the two
   // would otherwise correct each other without end.

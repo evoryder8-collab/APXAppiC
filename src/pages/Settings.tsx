@@ -7,6 +7,7 @@ import { isLocalMode } from '../lib/supabase'
 import { ageFrom, validateMeasuredRestingEnergySubmission } from '../lib/nutrition'
 import { todaysNutrition } from '../lib/todaysNutrition'
 import { ensurePermission } from '../lib/notify'
+import { dailyLogId } from '../lib/ids'
 import { shownWeight, WEIGHT_LIMITS_KG, weightToKg, weightUnitFromSettings } from '../lib/simpleMode'
 import { buildImportRows, parseHealthFile, type ImportResult } from '../lib/healthImport'
 import { clearEntryGrant, clearSelectedPersona } from '../lib/persona'
@@ -31,7 +32,7 @@ type ImportState =
   | { phase: 'done'; result: ImportResult }
 
 export function Settings() {
-  const { appAccess, coachContext, data, setProfile, setSettings, signOut, toast, bulkUpsert, currentImportData } = useStore()
+  const { appAccess, coachContext, data, setProfile, setSettings, signOut, toast, upsert, bulkUpsert, currentImportData } = useStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -99,6 +100,13 @@ export function Settings() {
   const nutrition = useMemo(() => todaysNutrition(data, today), [data, today])
   if (!profile || !settings || !nutrition) return null
   const { targets } = nutrition
+  const bodyweight = nutrition.profile.weight_kg
+  /** Also today's weigh-in, as on the iPhone: the targets read the newest weigh-in, so the profile alone would change nothing. */
+  const saveBodyweight = (weight_kg: number): void => {
+    setProfile({ weight_kg })
+    const existing = data.daily_logs.find((log) => log.date === today && log.user_id === profile.user_id)
+    upsert('daily_logs', { id: existing?.id ?? dailyLogId(today, profile.user_id), user_id: profile.user_id, date: today, weight_kg })
+  }
   const mealBlockSettings = normalizeMealBlockSettings(settings.addons.meal_blocks)
   const timeZoneOptions = searchTimeZoneOptions(
     timeZoneDraft === resolvedTimeZone ? '' : timeZoneDraft,
@@ -717,8 +725,8 @@ export function Settings() {
             <div className={row}>
               <span className={label}>Weight</span>
               {weightUnitFromSettings(settings) === 'lb'
-                ? <Stepper accent={violet} label="Weight" value={shownWeight(profile.weight_kg, 'lb')} step={1} min={67} max={661} unit="lb" onChange={(v) => setProfile({ weight_kg: weightToKg(v, 'lb') })} />
-                : <Stepper accent={violet} label="Weight" value={profile.weight_kg} step={0.5} min={WEIGHT_LIMITS_KG.min} max={WEIGHT_LIMITS_KG.max} unit="kg" onChange={(v) => setProfile({ weight_kg: v })} />}
+                ? <Stepper accent={violet} label="Weight" value={shownWeight(bodyweight, 'lb')} step={1} min={67} max={661} unit="lb" onChange={(v) => saveBodyweight(weightToKg(v, 'lb'))} />
+                : <Stepper accent={violet} label="Weight" value={bodyweight} step={0.5} min={WEIGHT_LIMITS_KG.min} max={WEIGHT_LIMITS_KG.max} unit="kg" onChange={saveBodyweight} />}
             </div>
             <div className={`${row} items-start`}>
               <div className="max-w-[52%]">

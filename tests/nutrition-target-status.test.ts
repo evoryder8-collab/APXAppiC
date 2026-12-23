@@ -328,13 +328,13 @@ test('every website screen that shows a day’s targets reads the targets that d
   const composer = source('components/food/MealComposer.tsx')
 
   assert.match(nutrition, /targetsOnDay\(resolved, goalHistory, selectedLogDate, today\)/)
-  assert.match(nutrition, /waterTargetResolver\(data, coachPolicy\.can_follow_coach_plan,\s*coachPolicy\.can_create_custom_workouts, goalHistory\)/)
+  assert.match(nutrition, /waterTargetResolver\(\{[^}]*\}, coachPolicy\.can_follow_coach_plan,\s*coachPolicy\.can_create_custom_workouts, goalHistory\)/)
   for (const page of [nutrition, simple, composer, source('pages/Settings.tsx')]) {
     assert.match(page, /todaysNutrition\(data,/)
     assert.doesNotMatch(page, /computeTargets\(/)
   }
   assert.match(simple, /targetsOnDay\(nutrition.targets, goalHistory, selectedDate, today\)/)
-  assert.match(simple, /waterTargetResolver\(data, [^)]*, goalHistory\)/)
+  assert.match(simple, /waterTargetResolver\(\{[^}]*\}, [^)]*, goalHistory\)/)
   assert.match(composer, /targetsOnDay\(nutrition.targets, scoreGoalHistory\(data\), mealDate, currentClock\.date\)/)
   // A day that kept earlier targets does not print today's goal name and activity level beside them.
   assert.match(nutrition, /namesTodaysGoal \? `\$\{nutritionPrescription\.kcal\} kcal · \$\{activeDayLabel\} · \$\{activeNutritionGoalPreset\.label\}` : `\$\{nutritionPrescription\.kcal\} kcal`/)

@@ -67,6 +67,9 @@ final class ProgressPosterRenderTests: XCTestCase {
         XCTAssertTrue(pounds.hasSuffix("181 → 176 LB  (-5 LB)"), pounds)
         let kilograms = ProgressPosterRenderer.weightLine(before: 74, after: 71, unit: .kilograms, words: words)
         XCTAssertTrue(kilograms.hasSuffix("74 → 71 \(words.kilograms)  (-3 \(words.kilograms))"), kilograms)
+        // The change is the one between the two printed weights.
+        let decimals = ProgressPosterRenderer.weightLine(before: 60.07, after: 58.94, unit: .kilograms, words: words)
+        XCTAssertTrue(decimals.contains("60.1 → 58.9") && decimals.contains("(-1.2 "), decimals)
     }
 
     func testRendersAtTheWebCanvasSize() {

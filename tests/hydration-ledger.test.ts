@@ -97,8 +97,9 @@ test('Simple and Nutrition both include the scheduled session in the automatic t
   const simple = readFileSync('src/pages/SimpleHome.tsx', 'utf8')
   const nutrition = readFileSync('src/pages/Nutrition.tsx', 'utf8')
 
-  assert.match(simple, /waterTargetResolver\(data,/)
-  assert.match(nutrition, /waterTargetResolver\(data,/)
+  // The newest weigh-in, as the score reads it, not the weight typed at setup.
+  assert.match(simple, /waterTargetResolver\(\{ \.\.\.data, profile: nutrition\?\.profile \?\? data\.profile \},/)
+  assert.match(nutrition, /waterTargetResolver\(\{ \.\.\.data, profile: measured \?\? data\.profile \},/)
 
 })
 

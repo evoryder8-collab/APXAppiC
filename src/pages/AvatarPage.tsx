@@ -21,6 +21,7 @@ import { nameText } from '../components/PersonName'
 import { AccentChip, EASE, GlassCard, GradientButton, SectionHeader } from '../components/ui'
 import { assessBodyState, baselineForProfile, overallOf, whatYourBodyNeeds } from '../lib/rpg'
 import type { SynergyEvent, SynergyKind } from '../lib/rpg'
+import { weighedProfile } from '../lib/strengthProgress'
 import type { Profile, RpgSnapshot } from '../lib/types'
 import { format as fmtDate } from 'date-fns'
 import { ageFrom } from '../lib/nutrition'
@@ -470,7 +471,7 @@ export function AvatarPage() {
                   ? <><strong>{t('Self-selected starting points')}</strong><dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
                     {avatarStatKeys.map(key => <div key={key}><dt className="inline">{t(avatarStatLabels[key])}</dt>{' '}<dd className="inline font-bold">{baseline[key]}</dd></div>)}
                   </dl></> : profile
-                  ? t(`Calibrated for ${nameText(profile.display_name, t)}: age ${ageFrom(profile.birthdate)}, ${weightText(profile.weight_kg, weightUnitFromSettings(data.settings))}${bodyFatBaselineClause(profile)} and ${profile.height_cm} cm. ${profile.profile_note}`)
+                  ? t(`Calibrated for ${nameText(profile.display_name, t)}: age ${ageFrom(profile.birthdate)}, ${weightText((weighedProfile(data, today) ?? profile).weight_kg, weightUnitFromSettings(data.settings))}${bodyFatBaselineClause(profile)} and ${profile.height_cm} cm. ${profile.profile_note}`)
                   : 'Calibrated from the current body profile and available performance history.'}
               </li>
               {notes.map((note) => (

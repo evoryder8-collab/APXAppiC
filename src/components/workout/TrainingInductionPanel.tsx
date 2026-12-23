@@ -418,7 +418,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
     setOpen(true)
   }
   const briefingFor = (input: TrainingInductionInput, plannedMinutes: number[]): PlanBriefing => {
-    const profile = data.profile
+    const profile = weighedProfile(data, accountDay(data))
     const hydration = data.hydration_preferences
     const usableMinutes = plannedMinutes.filter((minutes) => Number.isFinite(minutes) && minutes > 0)
     const plannedExerciseMinutes = usableMinutes.length > 0

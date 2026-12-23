@@ -6,6 +6,7 @@ import { dayLabel } from '../../lib/dayLabel'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { nameText } from '../PersonName'
 import { accountDay } from '../../lib/mealTiming'
+import { weightUnitFromSettings } from '../../lib/simpleMode'
 import { buildExerciseFamilies } from '../../lib/strengthProgress'
 import { downloadableAvatarReport, reportAwards, reportBodyweight, reportExerciseRecords, reportSessionBodyweights } from '../../lib/avatarReport'
 import { avatarReportRange, earliestReportDate, reportHabits, reportPeriods, type ReportPeriod } from '../../lib/avatarReportRange'
@@ -33,7 +34,7 @@ export function AvatarReportButton() {
     setExporting(true)
     try {
       const html = await downloadableAvatarReport({
-        name: nameText(profile.display_name, t), locale: language, today, range, currentBodyweight: reportBodyweight(data, today),
+        name: nameText(profile.display_name, t), locale: language, today, range, currentBodyweight: reportBodyweight(data, today), weightUnit: weightUnitFromSettings(data.settings),
         joined: joined && joined <= range.to ? joined : undefined, exerciseRecords: reportExerciseRecords(data, range),
         sessionBodyweights: reportSessionBodyweights(data, range.to), families: buildExerciseFamilies(data, range),
         training: trainingProfile(data, runs, range.to, range.allTime ? undefined : range.from, accountCreatedAt),

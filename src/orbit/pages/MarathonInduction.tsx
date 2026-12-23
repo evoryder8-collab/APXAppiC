@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { todayIso } from '../../lib/plan.ts'
+import { accountDay } from '../../lib/mealTiming.ts'
 import { weightText, weightUnitFromSettings } from '../../lib/simpleMode.ts'
+import { weighedProfile } from '../../lib/strengthProgress.ts'
 import { activeTrainingProgramDays } from '../../lib/trainingInduction.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { assessInduction, coordinateCampaignWithEvents, createCampaign, EMPTY_INDUCTION_ANSWERS, generateCampaignSessions } from '../domain/campaign.ts'
@@ -169,7 +171,8 @@ export function MarathonInductionPage() {
   }
 
   const currentValue = question.key === 'current_status' || question.key === 'constraints' || question.key === 'unavailable_days' ? '' : String(answers[question.key as AnswerKey] ?? '')
-  const knownProfile = `FITR MAX already knows: ${age == null ? 'age unavailable' : `age ${age}`} · ${app.data.profile?.weight_kg == null ? 'weight unavailable' : weightText(app.data.profile.weight_kg, weightUnitFromSettings(app.data.settings))} · ${strengthDays} strength days in the Main Phase.`
+  const bodyweight = weighedProfile(app.data, accountDay(app.data))?.weight_kg
+  const knownProfile = `FITR MAX already knows: ${age == null ? 'age unavailable' : `age ${age}`} · ${bodyweight == null ? 'weight unavailable' : weightText(bodyweight, weightUnitFromSettings(app.data.settings))} · ${strengthDays} strength days in the Main Phase.`
   return (
     <OrbitFrame title="Fitness-readiness check" subtitle="One clear question at a time. FITR MAX reuses what it already knows." backTo="/orbit/campaign" action={<OrbitPill tone="ice">{progress}%</OrbitPill>}>
       <div className="mx-auto max-w-2xl space-y-4">

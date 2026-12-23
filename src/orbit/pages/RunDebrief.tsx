@@ -5,6 +5,8 @@ import { GlassCard, GhostButton, GradientButton } from '../../components/ui.tsx'
 import { readableError } from '../../lib/i18n.tsx'
 import { ACCENTS } from '../../lib/theme.ts'
 import { dailyLogId } from '../../lib/ids.ts'
+import { accountDay } from '../../lib/mealTiming.ts'
+import { weighedProfile } from '../../lib/strengthProgress.ts'
 import { useStore } from '../../store/AppStore.tsx'
 import { useFoodStore } from '../../store/FoodStore.tsx'
 import { calculatePortion, isFoodNutritionComplete, type FoodRecord } from '../../lib/food.ts'
@@ -94,7 +96,7 @@ export function RunDebrief() {
   const analysis = useMemo(() => run ? analyzeRun({ ...run, check_in: checkIn }) : null, [checkIn, run])
   const route = run ? orbit.state.routes.find((item) => item.id === run.route_id) ?? null : null
   const dna = useMemo(() => route ? buildRouteDna(route, orbit.state.runs) : null, [orbit.state.runs, route])
-  const nutrition = run ? nutritionAdjustmentForRun(run, app.data.profile?.weight_kg ?? 70) : null
+  const nutrition = run ? nutritionAdjustmentForRun(run, weighedProfile(app.data, accountDay(app.data))?.weight_kg ?? 70) : null
   const foodMemory = useMemo(() => {
     if (!nutrition || nutrition.carbs_g <= 0) return null
     const preference = new Map(foodStore.preferences.map((item) => [item.food_id, item]))

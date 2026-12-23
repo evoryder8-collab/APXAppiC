@@ -1,7 +1,7 @@
 // A standalone document: the downloaded report needs neither a login nor a network connection.
 import { athleteTitle, type TrainingProfile } from './trainingProfile.ts'
 import { datedChartAxis, distinctSessionPositions } from './datedChartAxis.ts'
-import { buildExerciseFamilies, dumbbellsMoved, exerciseChartTitle, finishedWorkouts, performedWorkoutObservations, recordIndex, totalRecordedWork, workingLoads, type ExerciseFrequencyFamily, type RecordedWork, type RankedExerciseHistory, type PushUpSetup } from './strengthProgress.ts'
+import { buildExerciseFamilies, dumbbellsMoved, exerciseChartTitle, finishedWorkouts, performedWorkoutObservations, recordIndex, totalRecordedWork, weighedProfile, workingLoads, type ExerciseFrequencyFamily, type RecordedWork, type RankedExerciseHistory, type PushUpSetup } from './strengthProgress.ts'
 import { formattedMass, heroLiftCaption, liftedMassCaption } from './liftedMassComparison.ts'
 import guide from '../../shared/unilateral-load-guide.json' with { type: 'json' }
 import pushUpGuide from '../../shared/push-up-load-guide.json' with { type: 'json' }
@@ -9,6 +9,7 @@ import { oneDumbbellBase } from '../data/exerciseCatalog.ts'
 import { MOVEMENT_ALIASES, MOVEMENTS } from '../data/movements.ts'
 import { bespokeProtocolFor } from './profilePolicy.ts'
 import { isIsoDate } from './activeDate.ts'
+import { weightFromKg, type WeightUnit } from './simpleMode.ts'
 import type { AppData, RpgSnapshot } from './types'
 import type { AvatarReportRange } from './avatarReportRange'
 import type { StatBlock } from './rpg'
@@ -58,7 +59,8 @@ type ExerciseRecord = { before?: WorkingSet; sets: WorkingSet[]; bestSingle?: Wo
 type ReportInput = {
   awards?: ReturnType<typeof reportAwards>
   habits?: {label: string; count: number}[]
-  name: string; locale: string; today: string; snapshots: RpgSnapshot[]; currentBodyweight?: number | null; range?: AvatarReportRange
+  name: string; locale: string; today: string; snapshots: RpgSnapshot[]; weightUnit?: WeightUnit
+  currentBodyweight?: number | null; range?: AvatarReportRange
   sessionBodyweights?: ReadonlyMap<string, number>; exerciseRecords?: ReadonlyMap<string, ExerciseRecord>; joined?: string
   observed: Partial<StatBlock>; training: TrainingProfile; families: ReportFamily[]; translate: (text: string) => string
 }
@@ -177,7 +179,7 @@ export function reportExerciseRecords(data: AppData, range: { from: string; to: 
 }
 
 export function reportBodyweight(data: AppData, today: string): number | null {
-  const profile = data.profile
+  const profile = weighedProfile(data, today)
   if (!profile || !validMass(profile.weight_kg)) return null
   if (profile.weight_kg !== 70 || bespokeProtocolFor(profile)) return profile.weight_kg
   // A new database profile defaults to 70 kg even when nobody has entered a weight.
@@ -204,6 +206,7 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
   const { name, locale, snapshots, observed, families, training, today, translate } = options
   const t = (s: string) => escape(translate(s))
   const fmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
+  const bodyMass = (kg: number) => `${fmt.format(weightFromKg(kg, options.weightUnit ?? 'kg'))} ${options.weightUnit ?? 'kg'}`
   const dates = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC', calendar: 'gregory' })
   const stamp = (d: string) => dates.format(new Date(d + 'T12:00:00Z'))
   const repCount = (n: number) => fmt.format(n) + ' ' + t(n === 1 ? 'rep' : 'reps')
@@ -334,7 +337,7 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
       const detail = [e.currentMass ? t('At current bodyweight') : '', e.floorReference ? t('Level-floor reference') : '',
         e.added == null ? t('Added weight not recorded') : ''].filter(Boolean).join(' · ')
       return `<div><b>${t(label)}${isRecord ? ' · ' + t('Personal record') : ''}</b><time datetime="${escape(e.set.date)}">${stamp(e.set.date)}</time>
-        <span>${t('Bodyweight')} ${fmt.format(e.body)} kg</span><b>${t('Without backpack')}</b><strong>≈ ${fmt.format(Math.round(e.fromBody))} kg</strong>
+        <span>${t('Bodyweight')} ${bodyMass(e.body)}</span><b>${t('Without backpack')}</b><strong>≈ ${fmt.format(Math.round(e.fromBody))} kg</strong>
         ${e.added == null ? '' : e.added === 0 ? `<span>${t('Bodyweight only')}</span>` : `<b>${t('With backpack')}</b><strong>≈ ${fmt.format(Math.round(e.kg))} kg</strong><span>${t('Added weight')} ${fmt.format(e.added)} kg</span>`}
         ${detail ? `<small>${detail}</small>` : ''}</div>`
     }
@@ -357,7 +360,7 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
     const date = dated ? stamp(dated.date) : t('At current bodyweight')
     const last = sets[sets.length - 1]
     const unknown = last.pushUp?.added == null ? `<small>${t('Latest')} · ${stamp(last.date)} · ${t('Added weight not recorded')}</small>` : ''
-    const details = `<p>${t('Bodyweight')} ${fmt.format(body)} kg · ${t('Without backpack')} · ${date}</p>${unknown}`
+    const details = `<p>${t('Bodyweight')} ${bodyMass(body)} · ${t('Without backpack')} · ${date}</p>${unknown}`
     const narrow = (dated ?? sets[0]).pushUp?.setup === 'narrow'
     function heights(body: number, added?: number) {
       const levels = added == null ? pushUpGuide.feetElevatedReferences : pushUpGuide.feetElevatedStaticReferences
@@ -386,7 +389,7 @@ export function avatarReportHTML(options: ReportInput, illustration?: Illustrati
         ? `<strong>≈ ${fmt.format(Math.round(mass * pushUpGuide.narrowGripBodyweightFraction + added * pushUpGuide.addedWeightFraction))} kg</strong>`
         : `<div class="height-models">${heights(mass, added)}</div>`
       return `<div><b>${t(i === 0 && endpoints.length > 1 ? 'First' : 'Latest')} · ${stamp(set.date)}</b>
-        <span>${t('Bodyweight')} ${fmt.format(mass)} kg · ${t('Added weight')} ${fmt.format(added)} kg</span>
+        <span>${t('Bodyweight')} ${bodyMass(mass)} · ${t('Added weight')} ${fmt.format(added)} kg</span>
         ${fallback ? `<small>${t('At current bodyweight')}</small>` : ''}${figure}</div>`
     })
     return unweighted + `<aside class="push-load setup-model"><h4>${t('With backpack')}</h4>

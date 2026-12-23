@@ -323,7 +323,8 @@ enum ProgressPosterRenderer {
     }
 
     static func weightLine(before: Double, after: Double, unit: WeightUnit, words: Words) -> String {
-        let (before, after) = (unit.shownValue(fromKilograms: before), unit.shownValue(fromKilograms: after))
+        let shown = { (kg: Double) in (unit.shownValue(fromKilograms: kg) * 10).rounded() / 10 }
+        let (before, after) = (shown(before), shown(after))
         let delta = ((after - before) * 10).rounded() / 10
         let change = (delta > 0 ? "+" : "") + formatted(delta, words.locale)
         let name = unit == .pounds ? "LB" : words.kilograms

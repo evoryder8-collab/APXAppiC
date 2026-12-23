@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { parseDecimalInput } from '../lib/food'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
+import { accountDay } from '../lib/mealTiming'
 import { shownWeight, weightRefusal, weightToKg, type WeightUnit } from '../lib/simpleMode'
+import { weighedProfile } from '../lib/strengthProgress'
 import { useStore } from '../store/AppStore'
 
 const shown = (kg: number | null | undefined, unit: WeightUnit): string =>
@@ -45,7 +47,7 @@ export function MorningWeightInput({ kg, unit, onSave, className }: {
       type="text"
       inputMode="decimal"
       value={text}
-      placeholder={shown(data.profile?.weight_kg, unit)}
+      placeholder={shown(weighedProfile(data, accountDay(data))?.weight_kg, unit)}
       onChange={(event) => setText(event.target.value)}
       onClick={(event) => event.stopPropagation()}
       onBlur={commit}

@@ -1,5 +1,5 @@
 import type { DailyLog } from './types'
-import { WEIGHT_LIMITS_KG } from './simpleMode.ts'
+import { shownWeight, WEIGHT_LIMITS_KG, type WeightUnit } from './simpleMode.ts'
 
 export type WeightTrendRange = 7 | 30 | 90 | 365
 
@@ -34,7 +34,7 @@ export function buildWeightTrend(
     const weight = Number(log.weight_kg)
     if (!Number.isFinite(dateTime) || dateTime < start || dateTime > anchor) continue
     if (!Number.isFinite(weight) || weight < WEIGHT_LIMITS_KG.min || weight > WEIGHT_LIMITS_KG.max) continue
-    byDate.set(log.date, Math.round(weight * 10) / 10)
+    byDate.set(log.date, weight)
   }
 
   return [...byDate.entries()]
@@ -42,7 +42,8 @@ export function buildWeightTrend(
     .map(([date, weightKg]) => ({ date, weightKg }))
 }
 
-export function weightTrendChange(points: WeightTrendPoint[]): number | null {
+/** The change between the two weights as shown, so it always adds up on screen. */
+export function weightTrendChange(points: WeightTrendPoint[], unit: WeightUnit): number | null {
   if (points.length < 2) return null
-  return Math.round((points.at(-1)!.weightKg - points[0].weightKg) * 10) / 10
+  return Number((shownWeight(points.at(-1)!.weightKg, unit) - shownWeight(points[0].weightKg, unit)).toFixed(1))
 }

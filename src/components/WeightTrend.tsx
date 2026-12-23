@@ -67,8 +67,7 @@ export function WeightTrend({ logs, anchorDate, unit }: { logs: DailyLog[]; anch
   const displayPoints = useMemo(() => points.map((point) => ({ date: point.date, value: shownWeight(point.weightKg, unit) })), [points, unit])
   const graph = graphGeometry(displayPoints)
   const id = useId().replace(/:/g, '')
-  const changeKg = weightTrendChange(points)
-  const change = changeKg == null ? null : shownWeight(changeKg, unit)
+  const change = weightTrendChange(points, unit)
   const latest = displayPoints.at(-1)?.value ?? null
 
   return (

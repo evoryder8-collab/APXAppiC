@@ -11,7 +11,9 @@ import {
   photoWeight,
   type ProgressPose,
 } from '../lib/progressPhoto'
+import { accountDay } from '../lib/mealTiming'
 import { weightText, weightUnitFromSettings } from '../lib/simpleMode'
+import { weighedProfile } from '../lib/strengthProgress'
 import { localDay } from '../lib/wearableWorkoutLinking'
 import { useProgressPhotoStore } from '../store/ProgressPhotoStore'
 import { useStore } from '../store/AppStore'
@@ -115,7 +117,7 @@ export function VisualProgress() {
     setSelecting(false)
   }
   const weightUnit = weightUnitFromSettings(data.settings)
-  const weight = photoWeight(typedWeight, data.profile?.weight_kg, weightUnit)
+  const weight = photoWeight(typedWeight, weighedProfile(data, accountDay(data))?.weight_kg, weightUnit)
   const saveCapture = async (blob: Blob, capturedPose: ProgressPose, capturedFramingMode: ProgressFramingMode, processed?: ProcessedProgressPhoto) => {
     await store.savePhoto({
       raw: blob,

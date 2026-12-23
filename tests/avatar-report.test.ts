@@ -155,6 +155,7 @@ test('push-up hand estimates separate body contribution, recorded added load and
   assert.match(panel(report()), /First.*?Jan 1, 2026[\s\S]*?Bodyweight 41 kg[\s\S]*?Without backpack[\s\S]*?≈ 26 kg[\s\S]*?Bodyweight only/)
   assert.match(panel(report()), /Personal record.*?Nov 1, 2026[\s\S]*?Without backpack[\s\S]*?≈ 26 kg[\s\S]*?With backpack[\s\S]*?≈ 33 kg[\s\S]*?Added weight 10 kg/)
   assert.match(report(), /<h3>Lifted volume<\/h3><b class="score">140 kg</)
+  assert.match(avatarReportHTML({...input,weightUnit:'lb',families:buildExerciseFamilies(data,range),exerciseRecords:reportExerciseRecords(data,range),sessionBodyweights:new Map([['s0',82.1]])}), /Bodyweight 181 lb/)
   assert.match(panel(report(new Map(),41)), /At current bodyweight/)
   assert.doesNotMatch(panel(report(new Map(),41)), /Personal record/)
   assert.equal(panel(report(new Map())),undefined)
@@ -290,6 +291,13 @@ test('an unconfirmed default profile mass cannot supply bodyweight in a report',
   assert.equal(reportBodyweight(data, input.today),null)
   data.health_metrics.push({ ...data.health_metrics[0], id:'known', date:'2026-11-07' })
   assert.equal(reportBodyweight(data, input.today),70)
+})
+
+test('the report takes the newest weigh-in and prints it in the chosen unit', () => {
+  const profile = { ...seedProfile('user'), weight_kg: 82 }
+  const day = '2026-11-20'
+  const weighIn = { id: 'today', user_id: 'user', date: day, weight_kg: 78.5 } as (typeof EMPTY_DATA)['daily_logs'][number]
+  assert.equal(reportBodyweight({ ...EMPTY_DATA, profile, daily_logs: [weighIn] }, day), 78.5)
 })
 
 function recordedHistory() {

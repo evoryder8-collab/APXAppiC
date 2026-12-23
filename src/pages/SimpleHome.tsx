@@ -388,8 +388,8 @@ export function SimpleHome() {
     }, 0)
   }, [dateFoodMeals, foodStore.entries])
   const hydration = hydrationBreakdown(ledger.drinkML / 1_000, Math.max(ledger.foodML, foodWaterMl))
-  const waterGoal = useMemo(() => waterTargetResolver(data, coachPolicy.can_follow_coach_plan || sponsoredOnlyAccess, canCreateManualWorkouts, goalHistory),
-    [data, coachPolicy.can_follow_coach_plan, sponsoredOnlyAccess, canCreateManualWorkouts, goalHistory])
+  const waterGoal = useMemo(() => waterTargetResolver({ ...data, profile: nutrition?.profile ?? data.profile }, coachPolicy.can_follow_coach_plan || sponsoredOnlyAccess, canCreateManualWorkouts, goalHistory),
+    [data, nutrition, coachPolicy.can_follow_coach_plan, sponsoredOnlyAccess, canCreateManualWorkouts, goalHistory])
   const hydrationTarget = waterGoal(selectedDate, today, Math.floor(clockToMinute(zonedClock(new Date(), mealTimeZone).time) / 60))
   const waterTargetL = hydrationTarget.targetML / 1_000
   const waterDone = simpleWaterTargetComplete(hydration.totalL, waterTargetL)
