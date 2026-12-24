@@ -2839,7 +2839,7 @@ private struct WearableActivityEditor: View {
         }.padding(22) }.scrollBounceBehavior(.basedOnSize).onAppear { steps = existing.map { String($0.steps) } ?? ""; calories = existing.map { String($0.activeCalories) } ?? ""; minutes = existing.map { String($0.exerciseMinutes) } ?? "" }
     }
     private func field(_ label: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading) { Text(language.text(label)).font(APEXFont.body(9, weight: .bold)); TextField("0", text: text).accessibilityLabel(language.text(label)).keyboardType(.numberPad).font(APEXFont.mono(14)).frame(idealWidth: 0, maxWidth: .infinity).padding(11).background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 13)) }
+        VStack(alignment: .leading) { Text(language.text(label)).font(APEXFont.body(9, weight: .bold)); TextField("0", text: text).accessibilityLabel(language.text(label)).keyboardType(.numberPad).font(APEXFont.mono(14)).frame(idealWidth: 0, maxWidth: .infinity).padding(11).background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 13)).tapFocusesField() }
     }
 }
 
