@@ -61,8 +61,8 @@ struct ExerciseCatalogItem: Codable, Identifiable, Hashable, Sendable {
     fileprivate func searchText(_ language: AppLanguage) -> String {
         let table = LanguageState.table(language)
         let shown = table?.localizedString(forKey: name, value: names[language.rawValue] ?? name, table: "Localizable") ?? name
-        // "Push" would become "Drücken", and "Rücken" would find every push-up.
-        let words = name.split { !$0.isLetter }.filter { $0 != "Push" }.map(String.init).map { table?.localizedString(forKey: $0, value: $0, table: "Localizable") ?? $0 }
+        // In German "Push" would become "Drücken", and "Rücken" would find every push-up.
+        let words = name.split { !$0.isLetter }.filter { language != .german || $0 != "Push" }.map(String.init).map { table?.localizedString(forKey: $0, value: $0, table: "Localizable") ?? $0 }
         let others = [id, movementID, equipment] + names.values + aliases.values.flatMap { $0 } + muscles + categories
         let lines = ([name, shown, words.joined(separator: " ")] + Set(others)).map(MealMemory.normalizedSearchText)
         return (lines.map { " \($0) " } + lines.map { $0.replacing(" ", with: "") }).joined(separator: "\n")

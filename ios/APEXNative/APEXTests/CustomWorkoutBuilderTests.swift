@@ -846,6 +846,7 @@ final class CustomWorkoutBuilderTests: XCTestCase {
             ("Ausfallschritte", .german, "walking_lunge"), ("Kreuzheben", .german, "trap_bar_deadlift"),
             ("affondi", .italian, "walking_lunge"), ("sentadillas", .spanish, "hack_squat"), ("zancadas", .spanish, "low_lunge"),
             ("agachamentos", .portuguese, "goblet_squat"), ("flotări", .romanian, "push_up"),
+            ("empuje", .spanish, "push_up"), ("empurrar", .portuguese, "push_up"), ("împins", .romanian, "push_up"),
         ] {
             XCTAssertTrue(found(typed, language).contains(id), "\(typed) found \(found(typed, language).prefix(5))")
         }

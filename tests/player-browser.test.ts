@@ -99,12 +99,12 @@ test('guided player in local mode', async t => {
     const caption = page.getByText(/^\d\/5 · /)
     const shows = async (step: number, name: string, dose: string) => {
       assert.equal(await caption.textContent(), `${step}/5 · ${name}`)
-      assert.equal(await page.getByText(dose, { exact: true }).isVisible(), true, dose)
+      assert.equal((await page.locator('[aria-live="polite"]').last().innerText()).replace(/\s+/g, ' '), dose)
     }
     await caption.waitFor()
     // June's report: every movement was gone after five seconds, whatever the athlete did.
     await run(60000)
-    await shows(1, 'Bird-Dog', '6 reps · per side')
+    await shows(1, 'Bird-Dog', '6 reps per side')
     assert.equal((await snap()).idx, 0)
     assert.ok(await clip.evaluate(video => video.currentTime < 5))
     assert.equal(await page.getByRole('button', { name: 'Previous' }).count(), 0)
@@ -120,12 +120,12 @@ test('guided player in local mode', async t => {
     await shows(2, 'Wall Slide', '10 reps')
     await click('Next')
     await click('Next')
-    await shows(4, 'Side Plank', '20–30 seconds · per side')
+    await shows(4, 'Side Plank', '20–30 seconds per side')
     assert.equal(await page.getByRole('button', { name: 'Done', exact: true }).count(), 0)
     assert.deepEqual((await snap()).countedReps, {})
     await click('Next')
     await run(30000)
-    await shows(5, 'Wrist Extensor Isometric', '20 seconds · per side')
+    await shows(5, 'Wrist Extensor Isometric', '20 seconds per side')
     assert.equal(await page.getByRole('button', { name: 'Next', exact: true }).count(), 0)
     await click('Done')
     await run(100)
@@ -134,7 +134,7 @@ test('guided player in local mode', async t => {
     // The second round begins with the first movement again.
     await click('Checkpoint 3')
     await run(2000)
-    await shows(1, 'Bird-Dog', '6 reps · per side')
+    await shows(1, 'Bird-Dog', '6 reps per side')
   })
 
   await t.test('an introduction that ends late keeps the movement the athlete moved on to', async () => {

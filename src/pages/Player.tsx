@@ -1201,7 +1201,8 @@ function BlockView(props: {
             <RestRing accent={accent} remaining={Math.max(0, timed - props.elapsed)} total={timed} label={t('Remaining')} />
           ) : movement ? (
             <p aria-live="polite" className="mt-2 font-mono text-2xl font-bold" style={{ color: accent.deep }}>
-              {t(`${movement.amount} ${movement.unit}`)}{movement.perSide ? ` · ${t('per side')}` : ''}
+              {t(`${movement.amount} ${movement.unit}`)}
+              {movement.perSide && <span className="block text-sm font-semibold text-ink-faint">{t('per side')}</span>}
             </p>
           ) : (
             <p className="mt-4 font-mono text-2xl font-bold" style={{ color: accent.deep }}>
