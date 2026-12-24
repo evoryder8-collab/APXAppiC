@@ -998,7 +998,7 @@ final class LocalisationCoverageTests: XCTestCase {
         XCTAssertEqual(state.format("Skip %@", state.text(boxJump.setNoun)), "Saltar ronda")
         XCTAssertEqual(state.format("Skip %@", state.text("hold")), "Saltar aguante")
         state.language = .japanese
-        XCTAssertEqual(state.format("Skip %@", state.text(boxJump.setNoun)), "ラウンド をスキップ")
+        XCTAssertEqual(state.format("Skip %@", state.text(boxJump.setNoun)), "ラウンドをスキップ")
     }
 
     @MainActor

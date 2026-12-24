@@ -348,7 +348,7 @@
 "Progress" = "進捗";
 "Notes" = "メモ";
 "Minutes" = "分";
-"Weight" = "重量";
+"Weight" = "体重";
 "Height" = "身長";
 "Age" = "年齢";
 "Advanced" = "上級";
@@ -653,7 +653,7 @@
 "EXAMPLE DAYS" = "1日の例";
 "EXTRA ACTIVE" = "非常に活動的";
 "LIGHTLY ACTIVE" = "やや活動的";
-"FAST STARTS" = "速い入り";
+"FAST STARTS" = "クイックスタート";
 "FOUNDATION FIRST" = "まず土台から";
 "FULL PRESCRIPTION" = "フル処方";
 "LIGHT PRESCRIPTION" = "軽い処方";
@@ -1468,7 +1468,7 @@
 "Today · %@" = "今日・%@";
 "Training at %@" = "%@ にトレーニング";
 "Training completed with %d recorded sets." = "%d セットを記録してトレーニングを完了しました。";
-"Skip %@" = "%@ をスキップ";
+"Skip %@" = "%@をスキップ";
 "Quick add %@" = "%@ をすばやく追加";
 "Start Full · %d min" = "フルで開始・%d 分";
 "Start Light · %d min" = "軽めで開始・%d 分";
@@ -1530,11 +1530,11 @@
 "%@. %@ %d of %d." = "%@。%@ %d / %d。";
 "%@ · %@ %@ / SIDE" = "%@・%@ %@ / 片側";
 "%@ Health sleep: %.1f h" = "%@ Health の睡眠: %.1f 時間";
-"%@ is your strongest current signal at %d." = "現在いちばん強い指標は %@ で、%d です。";
-"%@ is your current opportunity (%d)" = "今のばしどころは %@ です（%d）";
-"%@ has retained the stronger base at %d." = "%@ のほうが土台を保っています（%d）。";
-"%@ currently leads at %d. %@ is the clearest limiter at %d." = "現在は %@ が %d で先行し、%@ が %d でいちばんの制約です。";
-"Your strongest signal is %@ at %d." = "いちばん強い指標は %@ で、%d です。";
+"%@ is your strongest current signal at %d." = "現在いちばん強い指標は%@で、%dです。";
+"%@ is your current opportunity (%d)" = "今のばしどころは%@です（%d）";
+"%@ has retained the stronger base at %d." = "%@のほうが土台を保っています（%d）。";
+"%@ currently leads at %d. %@ is the clearest limiter at %d." = "現在は%@が%dで先行し、%@が%dでいちばんの制約です。";
+"Your strongest signal is %@ at %d." = "いちばん強い指標は%@で、%dです。";
 "Protein coverage is on track for %@." = "%@ に向けて、タンパク質は計画どおりです。";
 "Recovery cost computes as %@." = "回復コストは %@ と算出されます。";
 "Today's energy model places you at %@ with a %d kcal target." = "今日のエネルギー収支では %@ に位置し、目標は %d kcal です。";
@@ -2036,7 +2036,7 @@
 "Clear search" = "検索をクリア";
 "Close plan briefing" = "プラン説明を閉じる";
 "Close plan builder" = "プランビルダーを閉じる";
-"Close the strength gap by protecting both weekly %@ exposures." = "週2回の %@ の刺激をどちらも確保して、筋力の差を縮めましょう。";
+"Close the strength gap by protecting both weekly %@ exposures." = "週2回の%@の刺激をどちらも確保して、筋力の差を縮めましょう。";
 "Closed-day meal completion was  %. Training adaptation credit was tempered until the missing intake is corrected" = "確定した日の食事達成率は  %でした。不足分の摂取が修正されるまで、トレーニング適応のポイントを抑えています";
 "Coffee" = "コーヒー";
 "Colour" = "カラー";
@@ -2170,7 +2170,7 @@
 "Full selected: complete prescribed sets. Choose Light for the opening-week ramp" = "フルを選択: 指定セットをすべて行います。最初の週の慣らしには「軽め」を選んでください";
 "Gentle cut" = "ゆるやか減量";
 "Gentle reminders" = "控えめなリマインダー";
-"Give %@ two focused exposures this week, separated by enough recovery." = "今週は %@ を2回、十分な回復を挟んで集中的に鍛えましょう。";
+"Give %@ two focused exposures this week, separated by enough recovery." = "今週は%@を2回、十分な回復を挟んで集中的に鍛えましょう。";
 "Give the plan an honest starting point" = "正直な現状からプランを始める";
 "Glass" = "コップ";
 "Greek yoghurt, plain" = "ギリシャヨーグルト（無糖）";
@@ -2275,7 +2275,7 @@
 "Lower body, single leg" = "下半身・片脚トレーニング";
 
 /* Translation coverage closure 491-525 · 2026-08-27 */
-"MISS" = "未達";
+"MISS" = "未実施";
 "MONTHS" = "か月";
 "Machines, cables and free weights available" = "マシン、ケーブル、フリーウェイトが使える";
 "Maintenance energy for repeatable heavy practice and recovery." = "高重量の練習と回復を続けるための維持カロリー。";
@@ -2577,7 +2577,7 @@
 "T25 holds until week 2. Swap in mobility instead" = "T25は2週目まで保留。代わりにモビリティを行いましょう";
 "TIME SEC" = "時間 秒";
 "TIMING" = "タイミング";
-"TRACKED SESSION" = "記録したセッション";
+"TRACKED SESSION" = "記録セッション";
 "TRACKED WORKOUT COMPLETE" = "記録したワークアウト完了";
 "TRAIN SMART" = "賢くトレーニング";
 "TRAINING ENVIRONMENT" = "トレーニング環境";
@@ -2640,7 +2640,7 @@
 "Tofu, firm" = "豆腐（木綿）";
 "Tomatoes" = "トマト";
 "Top of rep range on all sets last time. +  kg earned" = "前回はすべてのセットでレップ範囲の上限を達成。+  kg に増量";
-"Tracked" = "記録済み";
+"Tracked" = "記録モード";
 "TraditionalStrengthTraining" = "伝統的な筋力トレーニング";
 "Training days per week" = "週のトレーニング日数";
 "Training effort is normal. Stop for sharp pain, chest pressure, fainting, or sudden breathlessness." = "トレーニングのきつさは正常なものです。鋭い痛み、胸の圧迫感、失神、突然の息切れがある場合は中止してください。";
@@ -3377,7 +3377,7 @@
 "Face Pulls (5s hold)" = "フェイスプル（5秒キープ）";
 "Familiar" = "慣れている";
 "Familiarity" = "慣れ";
-"Fast starts" = "早いスタート";
+"Fast starts" = "クイックスタート";
 "Fast, repeatable morning sessions that establish the cut without draining the day." = "一日を消耗させずに減量を軌道に乗せる、短く繰り返しやすい朝のセッション。";
 "Fast, repeatable morning training" = "短く繰り返しやすい朝のトレーニング";
 "Fat-soluble and stored, so excess accumulates. Retinol is teratogenic at high doses in pregnancy." = "脂溶性で体内に蓄積されるため、過剰分がたまります。レチノールは妊娠中の高用量で催奇形性があります。";
