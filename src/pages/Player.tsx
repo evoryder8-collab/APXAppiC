@@ -262,6 +262,7 @@ export function Player() {
   // Set once the finished workout is saved: its draft is gone and must not be written back.
   const savedRef = useRef(false)
   const movementShownAt = useRef(-Infinity) // when the circuit last changed its movement
+  const cardShownAt = useRef(-Infinity) // when one card last made way for the next
 
   /* persist on change so backgrounding mid-session loses nothing */
   useEffect(() => {
@@ -303,6 +304,7 @@ export function Player() {
 
   const advance = useCallback(() => {
     lastRep.current = 0
+    cardShownAt.current = performance.now()
     const { block: current, state: active } = runtimeRef.current
     const warmupSeconds = current?.kind === 'warmup' ? Math.max(0, Math.floor(Math.min(current.duration, active.elapsed))) : undefined
     dispatch({ type: 'jump', idx: Math.min(state.idx + 1, blocks.length - 1), warmupSeconds })
@@ -808,6 +810,10 @@ export function Player() {
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
             transition={{ duration: 0.25, ease: EASE }}
             className="w-full"
+            onClickCapture={(event) => {
+              // Pause or Done of a set lies where Skip of the rest was: a double tap must press only the first.
+              if (performance.now() - cardShownAt.current < 600) event.stopPropagation()
+            }}
           >
             {block && (
               <BlockView
