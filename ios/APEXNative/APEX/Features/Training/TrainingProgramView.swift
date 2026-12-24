@@ -3416,7 +3416,7 @@ struct WorkoutPlayerView: View {
             Text(language.text(title))
                 .font(APEXFont.body(12, weight: .bold))
             Spacer()
-            Button { adjust(-step) } label: { Image(systemName: "minus") }
+            Button { adjust(-step) } label: { MinusSymbol() }
                 .buttonStyle(.bordered)
                 .accessibilityLabel(language.stepLabel(title, up: false))
             Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")

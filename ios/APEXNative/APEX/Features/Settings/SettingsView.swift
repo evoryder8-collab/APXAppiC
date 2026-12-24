@@ -441,7 +441,7 @@ struct SettingsView: View {
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 HStack(spacing: 10) {
-                                    Button { moveMealBlock(block.id, minutes: -15) } label: { Image(systemName: "minus") }.buttonStyle(.bordered)
+                                    Button { moveMealBlock(block.id, minutes: -15) } label: { MinusSymbol() }.buttonStyle(.bordered)
                                         .accessibilityLabel(language.stepLabel(block.label, up: false))
                                     Text(block.time).font(APEXFont.mono(12)).fixedSize().frame(minWidth: 52)
                                     Button { moveMealBlock(block.id, minutes: 15) } label: { Image(systemName: "plus") }.buttonStyle(.bordered)
@@ -886,7 +886,7 @@ struct SettingsView: View {
         StackingRow {
             Text(language.text(title)).font(APEXFont.display(17)).frame(maxWidth: .infinity, alignment: .leading)
             HStack {
-                Button { adjust(-step) } label: { Image(systemName: "minus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
+                Button { adjust(-step) } label: { MinusSymbol() }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
                     .accessibilityLabel(language.stepLabel(title, up: false))
                 Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")
                     .font(APEXFont.mono(16)).fixedSize().frame(minWidth: 82)

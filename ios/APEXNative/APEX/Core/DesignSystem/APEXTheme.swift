@@ -411,3 +411,11 @@ extension View {
         padding(.horizontal, 18)
     }
 }
+
+/// The minus of a step control, as high as the plus beside it. The bare glyph is flat, and a system button
+/// around it came out half as high as its neighbour.
+struct MinusSymbol: View {
+    var body: some View {
+        Image(systemName: "plus").hidden().overlay { Image(systemName: "minus") }
+    }
+}
