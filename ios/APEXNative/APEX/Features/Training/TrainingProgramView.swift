@@ -2258,7 +2258,7 @@ struct WorkoutPlayerView: View {
                 .font(APEXFont.body(11, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 13)
-                .padding(.vertical, 6)
+                .padding(.vertical, 3) // more would cover the name of the exercise at the largest text
                 .frame(minHeight: 44)
                 .background(accent.gradient, in: Capsule())
                 .shadow(color: accent.opacity(0.24), radius: 10, y: 5)
