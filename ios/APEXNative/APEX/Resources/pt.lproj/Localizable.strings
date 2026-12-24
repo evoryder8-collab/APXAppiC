@@ -3201,7 +3201,7 @@
 "Creatine" = "Creatina";
 "Creatine Monohydrate" = "Creatina monohidratada";
 "Creatine monohydrate" = "Creatina monohidratada";
-"Creating PNG…" = "Criando PNG...";
+"Creating PNG…" = "A criar PNG...";
 "Crisp submaximal reps; no grinding" = "Repetições submáximas e explosivas; sem arrastar";
 "Critical before and during early pregnancy. Outside that, only worth supplementing for a diagnosed shortfall." = "Crucial antes e durante o início da gravidez. Fora disso, só compensa suplementar perante uma carência diagnosticada.";
 "Crosses the blood-brain barrier poorly, so whatever effect people report is unlikely to work the way the label implies." = "Atravessa mal a barreira hematoencefálica, por isso é improvável que qualquer efeito relatado funcione da forma que o rótulo sugere.";
@@ -3247,7 +3247,7 @@
 "Describe the preferred road or section" = "Descreve a estrada ou o troço preferido";
 "Describe the road or section to avoid" = "Descreve a estrada ou o troço a evitar";
 "Deselect" = "Desmarcar";
-"Desired distance in kilometres" = "Distância desejada em quilômetros";
+"Desired distance in kilometres" = "Distância desejada em quilómetros";
 "Desired duration in minutes" = "Duração desejada em minutos";
 "Desk or editing work" = "Trabalho de mesa ou edição";
 "Desk work" = "Trabalho de mesa";
@@ -3276,9 +3276,9 @@
 "Draw manually" = "Desenhe manualmente";
 "Draw manually or import GPX" = "Desenhe manualmente ou importe GPX";
 "Dry" = "Seco";
-"Dumbbell Hip Thrust" = "Hip thrust com halter";
+"Dumbbell Hip Thrust" = "Hip thrust com haltere";
 "Dumbbell Overhead Press" = "Press de ombros com halteres";
-"Dumbbell Tricep Kickback" = "Kickback de tríceps com halter";
+"Dumbbell Tricep Kickback" = "Kickback de tríceps com haltere";
 "Dumbbell and bench" = "Halter e banco";
 "Dumbbell or kettlebell" = "Halter ou kettlebell";
 "Dumbbells" = "Halteres";
@@ -4038,7 +4038,7 @@
 "One purpose, one clear action." = "Um propósito, uma ação clara.";
 "One tap logs the plan. Change anything you actually ate." = "Um toque regista o plano. Altera o que comeste de facto.";
 "One useful decision now. Everything deeper stays one tap away." = "Uma decisão útil agora. Tudo o resto fica a um toque.";
-"One-Arm Supported Dumbbell Row" = "Remada unilateral com halter apoiada";
+"One-Arm Supported Dumbbell Row" = "Remada unilateral com haltere apoiada";
 "Only as needed to close the daily protein gap" = "Apenas quando necessário para fechar a lacuna diária de proteínas";
 "Only for heat, high sweat or unusually long sessions" = "Apenas com calor, muita transpiração ou sessões invulgarmente longas";
 "Only the Health categories you allow are copied to your private FITR MAX account so iPhone and web stay aligned. FITR MAX never sells them or uses them for advertising." = "Só as categorias da Saúde que autorizares são copiadas para a tua conta privada FITR MAX, para que o iPhone e a web fiquem alinhados. A FITR MAX nunca as vende nem as usa para publicidade.";
@@ -4137,7 +4137,7 @@
 "Plan meals in advance. Saved presets can be added to this date in one tap." = "Planeia as refeições com antecedência. As predefinições guardadas podem ser adicionadas a esta data com um toque.";
 "Plan new route" = "Planear nova rota";
 "Plan now. Use + or − tonight if reality changed." = "Planeia agora. Usa + ou − esta noite se a realidade tiver mudado.";
-"Plan this meal" = "Planeje esta refeição";
+"Plan this meal" = "Planeia esta refeição";
 "Planned" = "Planeado";
 "Planned day details" = "Detalhes do dia planeado";
 "Planned meal" = "Refeição planeada";
@@ -4730,8 +4730,8 @@
 "Use time when distance is not known." = "Usa o tempo quando não souberes a distância.";
 "Useful for restricted diets or diagnosed shortfalls. Bright yellow urine afterwards is excess riboflavin, not absorption." = "Útil para dietas restritivas ou défices diagnosticados. A urina amarelo-vivo depois é riboflavina em excesso, não sinal de absorção.";
 "Useful mission" = "Missão útil";
-"Uses 0.5 kcal per kilogram per kilometre." = "Utiliza 0,5 kcal por quilograma por quilômetro.";
-"Uses 1 kcal per kilogram per kilometre, independent of pace." = "Usa 1 kcal por quilograma por quilômetro, independentemente do ritmo.";
+"Uses 0.5 kcal per kilogram per kilometre." = "Utiliza 0,5 kcal por quilograma por quilómetro.";
+"Uses 1 kcal per kilogram per kilometre, independent of pace." = "Usa 1 kcal por quilograma por quilómetro, independentemente do ritmo.";
 "VIEW ALL" = "VER TODOS";
 "VOICE" = "VOZ";
 "Valerian Root" = "Raiz de valeriana";
@@ -6052,7 +6052,7 @@
 "Stay" = "Ficar";
 "THE WHEEL" = "A ROLETA";
 "The wheel" = "A roleta";
-"Spinning…" = "Girando…";
+"Spinning…" = "A girar…";
 "Spin the wheel" = "Girar a roleta";
 "Waiting for %@ to spin" = "À espera de que %@ gire a roleta";
 "%@ · about %d min" = "%@ · cerca de %d min";
@@ -6070,9 +6070,9 @@
 "Update FITR MAX to see this challenge." = "Atualiza o FITR MAX para veres este desafio.";
 "View and edit sets" = "Ver e editar séries";
 "Some planned sets have no record." = "Algumas séries planeadas não têm registo.";
-"They start from the plan. Change any set to what was really done." = "Começam com os valores do plano. Altere cada série para o que foi realmente feito.";
+"They start from the plan. Change any set to what was really done." = "Começam com os valores do plano. Altera cada série para o que foi realmente feito.";
 "Add the planned sets" = "Adicionar as séries planeadas";
-"These sets come from the plan. Change any set to what was really done." = "Estas séries vêm do plano. Altere cada série para o que foi realmente feito.";
+"These sets come from the plan. Change any set to what was really done." = "Estas séries vêm do plano. Altera cada série para o que foi realmente feito.";
 "KG / DUMBBELL" = "KG / HALTERE";
 "Enter the weight of one dumbbell, not both together." = "Introduz o peso de um haltere, não dos dois juntos.";
 "Bodyweight work" = "Trabalho com peso corporal";
@@ -6205,8 +6205,8 @@
 "Weekly trophy" = "Troféu semanal";
 "Weekly trophy earned" = "Troféu semanal conquistado";
 "Counted this week" = "Esta semana contaram";
-"Try 2 other medal or rank exercises." = "Experimente mais 2 exercícios de medalha ou de nível.";
-"Try 1 more medal or rank exercise to win." = "Experimente mais um exercício de medalha ou nível para ganhar.";
+"Try 2 other medal or rank exercises." = "Experimenta mais 2 exercícios de medalha ou de nível.";
+"Try 1 more medal or rank exercise to win." = "Experimenta mais um exercício de medalha ou nível para ganhar.";
 "Enter the total weight of the bar and plates." = "Introduz o peso total da barra e das anilhas.";
 "Enter the weight selected on the machine." = "Introduz o peso selecionado na máquina.";
 "Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Introduz 0 para o peso corporal ou apenas o peso extra. Usa um valor negativo para assistência.";
