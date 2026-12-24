@@ -830,6 +830,29 @@ final class CustomWorkoutBuilderTests: XCTestCase {
         XCTAssertEqual(found(" ").count, ExerciseCatalog.choices.count)
     }
 
+    /// The website test "people find a movement the way they type it" reads the same words.
+    func testSearchFindsAMovementTheWayPeopleTypeIt() {
+        for (typed, id) in [
+            ("crunches", "cable_crunch"), ("sit ups", "decline_sit_up"), ("situps", "decline_sit_up"), ("burpees", "burpee"),
+            ("dips", "dip"), ("squats", "goblet_squat"), ("planks", "plank"), ("lunges", "reverse_lunge"), ("rows", "barbell_row"),
+            ("calf raises", "standing_calf_raise"), ("push ups", "push_up"), ("pushups", "push_up"), ("pull ups", "pull_up"),
+            ("pullups", "pull_up"), ("pull downs", "lat_pulldown"), ("bicep curl", "hammer_curl"), ("curl hammer", "hammer_curl"),
+            ("dumbell press", "dumbbell_bench_press"), ("chest flies", "machine_chest_fly"),
+        ] {
+            XCTAssertTrue(found(typed).contains(id), "\(typed) found \(found(typed).prefix(5))")
+        }
+        for (typed, language, id) in [
+            ("Kniebeugen", AppLanguage.german, "barbell_front_squat"), ("Liegestütze", .german, "push_up"),
+            ("Ausfallschritte", .german, "walking_lunge"), ("Kreuzheben", .german, "trap_bar_deadlift"),
+            ("affondi", .italian, "walking_lunge"), ("sentadillas", .spanish, "hack_squat"), ("zancadas", .spanish, "low_lunge"),
+            ("agachamentos", .portuguese, "goblet_squat"), ("flotări", .romanian, "push_up"),
+        ] {
+            XCTAssertTrue(found(typed, language).contains(id), "\(typed) found \(found(typed, language).prefix(5))")
+        }
+        XCTAssertLessThan(found("pushups").count, 40, "a plural must not open the whole library")
+        XCTAssertTrue(found("bicep zzz").isEmpty)
+    }
+
     func testEveryLanguageFindsTheNameItShows() {
         let state = LanguageState.shared
         let previous = state.language

@@ -287,7 +287,7 @@ enum MealMemory {
         return normalized
     }
 
-    private static func fuzzySearchMatch(_ query: String, _ candidate: String) -> Bool {
+    static func fuzzySearchMatch(_ query: String, _ candidate: String) -> Bool {
         let queryTokens = query.split(separator: " ").map(String.init)
         let candidateTokens = candidate.split(separator: " ").map(String.init)
         guard queryTokens.isEmpty == false, candidateTokens.isEmpty == false else { return false }

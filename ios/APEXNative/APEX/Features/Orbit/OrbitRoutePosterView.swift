@@ -51,6 +51,8 @@ struct OrbitRoutePosterSheet: View {
                         }
                         Slider(value: $trimM, in: 0...maximumTrim, step: 50)
                             .tint(APEXColor.cyan)
+                            .accessibilityLabel(language.text("Privacy trim"))
+                            .accessibilityValue(language.format("%d m from both ends", Int(trimM)))
                         Text(language.text("The precise start and finish are hidden by default."))
                             .font(APEXFont.body(9, weight: .medium))
                             .foregroundStyle(APEXColor.secondaryInk)

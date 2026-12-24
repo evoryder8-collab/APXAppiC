@@ -841,6 +841,7 @@ struct AvatarView: View {
                 Text(language.text(subtitle)).font(APEXFont.body(9, weight: .medium)).foregroundStyle(.white.opacity(0.43))
                 Slider(value: value, in: 0...10, step: 1).tint(APEXColor.cyan)
                     .accessibilityLabel(language.text(title))
+                    .accessibilityValue("\(Int(value.wrappedValue)) / 10")
             }
             Text("\(Int(value.wrappedValue))").font(APEXFont.mono(18, cap: 36)).foregroundStyle(APEXColor.ink)
                 .frame(width: 53, height: 53).background(APEXColor.green, in: Circle())

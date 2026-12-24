@@ -253,6 +253,8 @@ struct RunDebriefView: View {
                                 set: { perceivedEffort = Int($0.rounded()) }
                             ), in: 1...10, step: 1)
                             .tint(APEXColor.cyan)
+                            .accessibilityLabel(language.text("PERCEIVED EFFORT"))
+                            .accessibilityValue("\(perceivedEffort) / 10")
 
                             MenuChoice(title: language.text("Legs"), selection: $legs) {
                                 Text(language.text("Fresh")).tag("fresh")

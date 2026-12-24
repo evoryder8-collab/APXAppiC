@@ -316,10 +316,14 @@ private struct SegmentEditorSheet: View {
                 TextField(language.text("Segment name"), text: $name)
                 Section(language.text("Start")) {
                     Slider(value: $startM, in: 0...Double(max(1, route.distanceM - 100)), step: 50)
+                        .accessibilityLabel(language.text("Start"))
+                        .accessibilityValue(language.format("%.2f km", startM / 1_000))
                     Text(language.format("%.2f km", startM / 1_000))
                 }
                 Section(language.text("End")) {
                     Slider(value: $endM, in: 100...Double(max(100, route.distanceM)), step: 50)
+                        .accessibilityLabel(language.text("End"))
+                        .accessibilityValue(language.format("%.2f km", endM / 1_000))
                     Text(language.format("%.2f km", endM / 1_000))
                 }
                 Text(language.text("Personal segments remain private. There are no public leaderboards."))

@@ -632,6 +632,7 @@ private struct CoachExerciseEditor: View {
                 Text(language.text(exercise.name)).font(APEXFont.body(13, weight: .bold, cap: 29)).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button(role: .destructive, action: remove) { Image(systemName: "trash") }
+                    .accessibilityLabel(language.format("Remove %@", language.text(exercise.name)))
             }
             StackingRow(from: .xxxLarge) {
                 Stepper("\(exercise.sets) \(language.text("sets"))", value: $exercise.sets, in: 1...12)

@@ -55,12 +55,16 @@ struct ExerciseCatalogItem: Codable, Identifiable, Hashable, Sendable {
 
     /// What a search reads of this movement, a name a line: the one shown in this language and every name and alias in
     /// every language, so "flotari" finds push-ups whichever language the app is set to. In plain words, so "push up"
-    /// finds "Push-Up" and "flexion" finds "Flexión".
+    /// finds "Push-Up" and "flexion" finds "Flexión". Every name is there once more without spaces, for "pushup".
+    /// Most names stay English, so the third line has the app's own word for each of theirs: "Kniebeuge" finds squats.
     @MainActor
     fileprivate func searchText(_ language: AppLanguage) -> String {
-        let shown = LanguageState.table(language)?.localizedString(forKey: name, value: name, table: "Localizable") ?? name
-        let texts = [id, movementID, name, equipment, shown] + names.values + aliases.values.flatMap { $0 } + muscles + categories
-        return Set(texts).map(MealMemory.normalizedSearchText).joined(separator: "\n")
+        let table = LanguageState.table(language)
+        let shown = table?.localizedString(forKey: name, value: names[language.rawValue] ?? name, table: "Localizable") ?? name
+        let words = name.split { !$0.isLetter }.map(String.init).map { table?.localizedString(forKey: $0, value: $0, table: "Localizable") ?? $0 }
+        let others = [id, movementID, equipment] + names.values + aliases.values.flatMap { $0 } + muscles + categories
+        let lines = ([name, shown, words.joined(separator: " ")] + Set(others)).map(MealMemory.normalizedSearchText)
+        return (lines + lines.map { $0.replacing(" ", with: "") }).joined(separator: "\n")
     }
 }
 
@@ -252,6 +256,13 @@ enum ExerciseCatalog {
     /// Prepared at the first letter: every further one would otherwise read thousands of names again.
     @MainActor private static var searchTexts: [AppLanguage: [String: String]] = [:]
 
+    /// "lunges", "push ups" and "flies" are how people type "lunge", "push up" and "fly". Mirrors the website's search.
+    private static func singular(_ word: Substring) -> String {
+        if word.count > 4, word.hasSuffix("ies") { return word.dropLast(3) + "y" }
+        let plural = word == "ups" || (word.count > 3 && word.hasSuffix("s") && !word.hasSuffix("ss"))
+        return String(plural ? word.dropLast() : word)
+    }
+
     @MainActor
     static func search(_ query: String, category: String, language: AppLanguage) -> [ExerciseCatalogItem] {
         let needle = MealMemory.normalizedSearchText(query)
@@ -259,9 +270,21 @@ enum ExerciseCatalog {
             searchTexts[language] = Dictionary(uniqueKeysWithValues: choices.map { ($0.id, $0.searchText(language)) })
         }
         let texts = searchTexts[language] ?? [:]
-        let matches = choices.filter { item in
-            (category == "all" || item.categories.contains(category))
-                && (needle.isEmpty || texts[item.id, default: ""].contains(needle))
+        let offered = choices.filter { category == "all" || $0.categories.contains(category) }
+        let words = needle.split(separator: " ").map(singular)
+        let phrase = words.joined(separator: " "), joined = words.joined()
+        var matches = offered.filter { item in
+            let text = texts[item.id, default: ""]
+            return needle.isEmpty || text.contains(needle) || text.contains(phrase) || (joined.count > 4 && text.contains(joined))
+        }
+        if matches.count < 5 {
+            // "bicep curl" names a muscle and a movement. "dumbell press" has a typing error, "Kniebeugen" another ending.
+            let found = Set(matches.map(\.id))
+            matches += offered.filter { item in
+                let text = texts[item.id, default: ""]
+                return !found.contains(item.id) && (found.isEmpty && words.allSatisfy { text.contains($0) }
+                    || words.count < 5 && text.split(separator: "\n").prefix(3).contains { MealMemory.fuzzySearchMatch(needle, String($0)) })
+            }
         }
         guard let order = payload.categoryOrders[category] else { return matches }
         let ranks = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })

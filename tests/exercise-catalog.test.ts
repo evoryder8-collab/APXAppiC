@@ -152,6 +152,18 @@ test('exercise discovery tolerates common spelling errors', () => {
   assert.ok(searchExerciseCatalog('chset', 'all', 'en').some((exercise) => exercise.muscles.includes('chest')))
 })
 
+// The iPhone test testSearchFindsAMovementTheWayPeopleTypeIt reads the same words.
+test('people find a movement the way they type it', () => {
+  for (const [typed, id] of [
+    ['crunches', 'cable_crunch'], ['sit ups', 'decline_sit_up'], ['situps', 'decline_sit_up'], ['burpees', 'burpee'],
+    ['dips', 'dip'], ['squats', 'goblet_squat'], ['planks', 'plank'], ['lunges', 'reverse_lunge'], ['rows', 'barbell_row'],
+    ['calf raises', 'standing_calf_raise'], ['push ups', 'push_up'], ['pushups', 'push_up'], ['pull ups', 'pull_up'],
+    ['pullups', 'pull_up'], ['pull downs', 'lat_pulldown'], ['bicep curl', 'hammer_curl'], ['curl hammer', 'hammer_curl'],
+    ['dumbell press', 'dumbbell_bench_press'], ['chest flies', 'machine_chest_fly'],
+  ]) assert.ok(searchExerciseCatalog(typed, 'all').some((exercise) => exercise.id === id), typed)
+  assert.deepEqual(searchExerciseCatalog('bicep zzz', 'all'), [])
+})
+
 test('Thai search and native names resolve to canonical exercises', () => {
   assert.ok(searchExerciseCatalog('ลู่วิ่ง', 'all', 'th').some((exercise) => exercise.id === 'treadmill'))
   assert.equal(catalogExerciseByName('เดินบนลู่วิ่ง')?.id, 'treadmill')

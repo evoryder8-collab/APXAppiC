@@ -245,6 +245,8 @@ struct RoutePlannerView: View {
                     Text(language.format("%.1f km", distanceKM)).font(APEXFont.display(19))
                 }
                 Slider(value: $distanceKM, in: 1...42.2, step: 0.5).tint(APEXColor.cyan)
+                    .accessibilityLabel(language.text("DISTANCE"))
+                    .accessibilityValue(language.format("%.1f km", distanceKM))
                 MenuChoice(title: language.text("Shape"), selection: $shape) {
                     Text(language.text("Loop")).tag("loop")
                     Text(language.text("Out & back")).tag("out_back")

@@ -621,7 +621,11 @@ function termScore(term: string, tokens: string[], joined: string): number | nul
     const distance = editDistance(term, token)
     if (distance <= allowed) best = Math.max(best ?? 0, 38 - distance * 8)
   }
-  return best ?? (joined.includes(term) ? 45 : null)
+  if (best != null || joined.includes(term)) return best ?? 45
+  // "lunges", "push ups" and "flies" are how people type "lunge", "push up" and "fly". Mirrors the iPhone search.
+  const single = term.length > 4 && term.endsWith('ies') ? `${term.slice(0, -3)}y`
+    : term === 'ups' || (term.length > 3 && /[^s]s$/.test(term)) ? term.slice(0, -1) : null
+  return single ? termScore(single, tokens, joined) : null
 }
 
 // The weight field holds one dumbbell's load. These movements move two of them each rep; the rest move one.
@@ -666,6 +670,9 @@ export function shownExerciseName(name: string, language: IntroLanguage): string
   return item && Object.values(item.names).some((own) => searchable(own) === searchable(name)) ? displayExerciseName(item, language) : null
 }
 
+// So "pushup" finds "push up".
+const withoutSpaces = (names: string[]) => names.map((name) => name.replaceAll(' ', '')).join(' ')
+
 export function searchExerciseCatalog(
   query: string,
   category: 'all' | ExerciseCategory,
@@ -684,11 +691,11 @@ export function searchExerciseCatalog(
       const muscleTerms = item.muscles.flatMap((muscle) => MUSCLE_SEARCH_TERMS[language][muscle] ?? []).map(searchable)
       const haystack = searchable(`${allNames.join(' ')} ${allAliases.join(' ')} ${muscleTerms.join(' ')} ${item.equipment} ${item.muscles.join(' ')}`)
       const tokens = haystack.split(/\s+/).filter(Boolean)
-      const scores = terms.map((term) => termScore(term, tokens, haystack))
+      const scores = terms.map((term) => termScore(term, tokens, withoutSpaces([...allNames, ...allAliases])))
       if (scores.some((score) => score == null)) return null
       const directHaystack = searchable(`${nativeName} ${nativeAliases.join(' ')}`)
       const directTokens = directHaystack.split(/\s+/).filter(Boolean)
-      const directScores = terms.map((term) => termScore(term, directTokens, directHaystack))
+      const directScores = terms.map((term) => termScore(term, directTokens, withoutSpaces([nativeName, ...nativeAliases])))
       const directMatchBonus = directScores.every((score) => score != null)
         ? 120 + directScores.reduce<number>((sum, score) => sum + (score ?? 0), 0)
         : 0
