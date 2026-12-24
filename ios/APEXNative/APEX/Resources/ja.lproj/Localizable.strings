@@ -1524,7 +1524,7 @@
 "Plan version %@ · review date 15 January 2027" = "プラン版 %@・見直し日 2027年1月15日";
 "GPX imported into your private Orbit library." = "GPXを非公開のOrbitライブラリに読み込みました。";
 "The right run,\nfor this body, today." = "この身体に、今日、\nちょうどいいラン。";
-"%@ settling" = "%@ が落ち着いてきています";
+"%@ settling" = "%@ を消化中";
 "%@ · %d items" = "%@・%d 件";
 "%@ %d OF %d" = "%@ %d / %d";
 "%@. %@ %d of %d." = "%@。%@ %d / %d。";
@@ -1564,8 +1564,8 @@
 "… %d more sets" = "…あと %d セット";
 "of %d · counted for you" = "%d のうち・自動で数えます";
 "rest %ds" = "休憩 %d 秒";
-"ready at %@" = "%@ に完了";
-"trade-off at %@" = "%@ の折り合い";
+"ready at %@" = "%@ から快適";
+"trade-off at %@" = "%@ から運動可能";
 "to failure · tap done when you stop" = "限界まで・やめたら完了をタップ";
 "knees · ankles · feet" = "膝・足首・足";
 "shoulders · elbows · wrists" = "肩・肘・手首";

@@ -67,6 +67,7 @@ struct ActivityGuideSheet: View {
     private func personaRow(icon: String, title: String, copy: String) -> some View {
         HStack(spacing: 13) {
             Image(systemName: icon)
+                .font(.system(size: 17))
                 .foregroundStyle(.white)
                 .frame(width: 42, height: 42)
                 .background(APEXColor.violet.gradient, in: Circle())

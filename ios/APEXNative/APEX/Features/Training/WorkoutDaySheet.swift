@@ -410,15 +410,8 @@ struct WorkoutDaySheet: View {
 
     private func prescription(_ planned: PlannedExercise) -> String {
         let exercise = planned.exercise
-        let reps: String
-        switch exercise.repUnit {
-        case "check": return language.text("Check")
-        case "max": reps = "max"
-        case "seconds": reps = "\(exercise.repMin)-\(exercise.repMax)s"
-        case "minutes": reps = language.format("%d-%d min", exercise.repMin, exercise.repMax)
-        default: reps = exercise.repMin == exercise.repMax ? "\(exercise.repMin)" : "\(exercise.repMin)-\(exercise.repMax)"
-        }
-        return "\(planned.plannedSets)x\(reps)"
+        if exercise.repUnit == "check" { return language.text("Check") }
+        return "\(planned.plannedSets)x\(WorkoutDayView.shortReps(exercise, language: language))"
     }
 
     private func recordedCard(_ workout: WorkoutSession) -> some View {

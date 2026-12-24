@@ -2524,14 +2524,7 @@ private struct TrainingQuickSheet: View {
     }
 
     private func prescription(_ exercise: Exercise) -> String {
-        let reps: String
-        switch exercise.repUnit {
-        case "max": reps = language.text("MAX")
-        case "seconds": reps = exercise.repMin == exercise.repMax ? "\(exercise.repMax)s" : "\(exercise.repMin)–\(exercise.repMax)s"
-        case "minutes": reps = "\(exercise.repMax) min"
-        case "check": reps = language.text("DONE")
-        default: reps = exercise.repRange
-        }
+        let reps = exercise.repUnit == "check" ? language.text("DONE") : WorkoutDayView.shortReps(exercise, language: language)
         let base = "\(exercise.sets) × \(reps)"
         return exercise.perSide ? base + " / " + language.text("side") : base
     }

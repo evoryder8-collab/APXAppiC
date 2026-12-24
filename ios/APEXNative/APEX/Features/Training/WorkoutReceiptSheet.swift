@@ -1197,7 +1197,7 @@ struct CompletedWorkoutHistoryCards: View {
                             summary.movements == 1
                                 ? language.text("1 movement") : language.format("%d movements", summary.movements),
                             item.linkedWearable == nil ? nil : language.shortText("Wearable linked"),
-                        ].compactMap { $0?.unbroken }.joined(separator: " · "))
+                        ].compactMap { $0?.split(separator: " ", maxSplits: 1).joined(separator: "\u{00A0}") }.joined(separator: " · "))
                             .font(APEXFont.mono(8, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }

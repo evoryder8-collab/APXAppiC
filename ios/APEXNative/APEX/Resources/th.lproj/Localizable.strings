@@ -3188,8 +3188,8 @@
 "This removes today's precise activity blocks so the selected activity level becomes active." = "การทำเช่นนี้จะลบบล็อกกิจกรรมแบบละเอียดของวันนี้ เพื่อให้ระดับกิจกรรมที่เลือกมีผล";
 "Computed from your day. Tap a level to switch back to Quick Mode." = "คำนวณจากวันของคุณ แตะระดับเพื่อกลับไปโหมดด่วน";
 "%@ settling" = "%@ กำลังย่อย";
-"trade-off at %@" = "จุดแลกเปลี่ยนที่ %@";
-"ready at %@" = "พร้อมเวลา %@";
+"trade-off at %@" = "ฝึกได้ตั้งแต่ %@";
+"ready at %@" = "สบายตัวตั้งแต่ %@";
 
 /* Supplement picker interface */
 "Add supplement" = "เพิ่มอาหารเสริม";

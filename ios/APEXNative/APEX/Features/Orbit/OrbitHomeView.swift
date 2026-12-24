@@ -426,7 +426,7 @@ private struct OrbitContextCard: View {
 
     private var lastRun: String {
         guard let day = session.data.orbitRuns.first?.localDate else { return language.text("None") }
-        return language.daysAgo(day, today: session.data.accountDay())
+        return language.daysAgo(day, today: Date.now.apexDateKey) // a run keeps the day of the phone
     }
 
     private var strengthCount: Int {
@@ -467,6 +467,7 @@ struct RunHistoryRow: View {
         GlassCard(radius: 25, padding: 16) {
             HStack {
                 Image(systemName: "figure.run")
+                    .font(.system(size: 17))
                     .foregroundStyle(.white)
                     .frame(width: 48, height: 48)
                     .background(APEXColor.cyan.gradient, in: Circle())

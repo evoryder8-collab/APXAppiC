@@ -197,7 +197,7 @@ struct RoutePlannerView: View {
             select(candidates[(index + (previous ? count - 1 : 1)) % count])
         } label: {
             Image(systemName: previous ? "chevron.backward" : "chevron.forward")
-                .font(.body.weight(.semibold))
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(APEXColor.ink)
                 .frame(width: 44, height: 44)
                 .background(.thinMaterial, in: Circle())

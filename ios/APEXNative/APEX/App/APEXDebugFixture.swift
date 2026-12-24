@@ -305,6 +305,16 @@ enum APEXDebugFixture {
            ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-progress-photos") {
             addProgressJourney(to: &dashboard, userID: userID, currentDate: currentDate)
         }
+        // As in every loaded account, the foods and the logged breakfast know their water.
+        if ProcessInfo.processInfo.arguments.contains("-apex-ui-test") {
+            dashboard.foods = dashboard.foods.map(FoodHydration.resolved)
+            for index in dashboard.loggedFoodEntries.indices {
+                let name = dashboard.loggedFoodEntries[index].snapshotName
+                guard let food = dashboard.foods.first(where: { $0.name == name }) else { continue }
+                dashboard.loggedFoodEntries[index].snapshotWaterML100 = food.waterML100
+                dashboard.loggedFoodEntries[index].snapshotWaterBasis = food.waterBasis
+            }
+        }
         return dashboard
     }
 

@@ -7538,10 +7538,9 @@ final class AppSession {
             nutritionAdjustmentAppliedAt: Date().ISO8601Format(), status: run.status,
             createdAt: run.createdAt, updatedAt: Date().ISO8601Format()
         )
-        data.orbitRuns.removeAll {
-            $0.id == run.id && $0.userID == operation.ownerID
+        if let index = data.orbitRuns.firstIndex(where: { $0.id == run.id && $0.userID == operation.ownerID }) {
+            data.orbitRuns[index] = updated
         }
-        data.orbitRuns.insert(updated, at: 0)
         await persistUpsert(
             updated,
             table: "orbit_runs",

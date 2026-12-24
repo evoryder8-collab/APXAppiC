@@ -1033,7 +1033,7 @@ enum TrackedWorkout {
             let range = plannedRange(for: exercise)
             return range.lowerBound == range.upperBound
                 ? "\(range.lowerBound)"
-                : "\(range.lowerBound)–\(range.upperBound)"
+                : "\(range.lowerBound)–\u{2060}\(range.upperBound)"
         }
     }
 
@@ -1791,6 +1791,19 @@ struct WorkoutDayView: View {
     /// Reads the planned set count, which a taper or deload may have reduced.
     private func prescription(_ planned: PlannedExercise) -> String {
         Self.prescription(planned.exercise, sets: planned.plannedSets, language: language)
+    }
+
+    /// "8–12", "45s", "10 min" or "MAX", for the short lists of a day.
+    static func shortReps(_ exercise: Exercise, language: LanguageState) -> String {
+        switch exercise.repUnit {
+        case "max": language.text("MAX")
+        case "seconds": "\(exercise.repRange)s"
+        case "minutes":
+            exercise.repMin == exercise.repMax
+                ? language.format("%d min", exercise.repMax)
+                : language.format("%d-%d min", exercise.repMin, exercise.repMax)
+        default: exercise.repRange
+        }
     }
 
     static func prescription(_ exercise: Exercise, sets: Int, language: LanguageState) -> String {

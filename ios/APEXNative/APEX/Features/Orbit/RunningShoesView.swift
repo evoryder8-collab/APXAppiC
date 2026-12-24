@@ -52,6 +52,7 @@ struct RunningShoesView: View {
                         VStack(alignment: .leading, spacing: 11) {
                             StackingRow {
                                 Image(systemName: "shoe.2.fill")
+                                    .font(.system(size: 17))
                                     .foregroundStyle(.white)
                                     .frame(width: 48, height: 48)
                                     .background(APEXColor.cyan.gradient, in: Circle())

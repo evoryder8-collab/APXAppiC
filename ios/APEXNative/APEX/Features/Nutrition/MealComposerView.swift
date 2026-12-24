@@ -1234,7 +1234,7 @@ private struct MealComposerItemCard: View {
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
-                        if item.waterML100 != nil || item.waterML > 0 { waterBadge } // an unknown amount is not "0 ml"
+                        if item.waterML100 != nil { waterBadge } // an unknown amount is not "0 ml"
                     }
                     .padding(.top, 3)
                 }
@@ -1264,7 +1264,7 @@ private struct MealComposerItemCard: View {
                         Text(nutrientLine)
                         .font(APEXFont.mono(9))
                         .foregroundStyle(APEXColor.secondaryInk)
-                        if item.waterML100 != nil || item.waterML > 0 { waterBadge }
+                        if item.waterML100 != nil { waterBadge }
                     }
                     Spacer(minLength: 3)
                     if !selecting {

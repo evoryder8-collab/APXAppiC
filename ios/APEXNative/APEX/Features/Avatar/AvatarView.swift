@@ -254,7 +254,7 @@ struct AvatarView: View {
             }
             Divider().overlay(.white.opacity(0.14))
             TileRow(spacing: 8) {
-                darkMetric(changeTitle(comparison?.days ?? trendDays), delta.map(signed) ?? "—", delta.map { $0 >= 0 ? APEXColor.green : APEXColor.amber } ?? .white)
+                darkMetric(changeTitle(comparison?.days ?? trendDays), delta.map(signed) ?? "—", delta.map { abs($0) < 0.05 ? .white : $0 > 0 ? APEXColor.green : APEXColor.amber } ?? .white)
                 darkMetric("PERSONAL BEST", "\(Int(best.rounded()))", APEXColor.amber)
                 darkMetric("NEXT UNLOCK", "\(nextUnlock)", APEXColor.green)
             }
@@ -350,7 +350,7 @@ struct AvatarView: View {
                     VStack(alignment: .leading, spacing: 9) {
                         darkDataRow("Recorded meals", "\(rhythm.mealCount)")
                         darkDataRow("Days with meal evidence", "\(rhythm.daysWithMeals)")
-                        darkDataRow("Typical timing variation", rhythm.timingVariation.map { "\(Int($0.rounded())) min" } ?? "—")
+                        darkDataRow("Typical timing variation", rhythm.timingVariation.map { language.format("%d min", Int($0.rounded())) } ?? "—")
                     }
                 }
                 Text(language.text("Logging on more days raises it. Eating at wildly different times lowers it. Change your timezone in Settings if the hours look wrong."))
@@ -882,7 +882,7 @@ struct AvatarView: View {
         return date.formatted(.dateTime.day().month(.abbreviated).gregorian(language.language.locale))
     }
 
-    private func signed(_ value: Double) -> String { language.decimal(String(format: "%@%.1f", value >= 0 ? "+" : "", value)) }
+    private func signed(_ value: Double) -> String { language.decimal(abs(value) < 0.05 ? "0.0" : String(format: "%+.1f", value)) }
 }
 
 private struct AvatarStat: Identifiable {
@@ -1536,6 +1536,7 @@ private struct AvatarReportExportControl: View {
         } label: {
             Label(language.text("Share Avatar report"), systemImage: "square.and.arrow.up")
                 .labelStyle(.iconOnly)
+                .font(.system(size: 17))
                 .frame(width: 44, height: 44)
                 .background(APEXColor.green.opacity(0.1), in: Circle())
         }

@@ -210,18 +210,17 @@ export function DaySheet({ open, onClose, dateIso, slug, accent, initialLite = f
           </div>}
           {plan.exercises.map((e) => {
             const rec = e.increment_kg > 0 ? recommendLoad(data, e) : null
+            const range = e.rep_min === e.rep_max ? `${e.rep_min}` : `${e.rep_min}-${e.rep_max}`
             const reps =
               e.rep_unit === 'check'
                 ? t('Check')
                 : e.rep_unit === 'max'
-                ? 'max'
-                : e.rep_unit === 'seconds'
-                  ? `${e.rep_min}-${e.rep_max}s`
-                  : e.rep_unit === 'minutes'
-                    ? `${e.rep_min}-${e.rep_max} min`
-                    : e.rep_min === e.rep_max
-                      ? `${e.rep_min}`
-                      : `${e.rep_min}-${e.rep_max}`
+                  ? t('Max')
+                  : e.rep_unit === 'seconds'
+                    ? `${range}s`
+                    : e.rep_unit === 'minutes'
+                      ? t(`${range} min`)
+                      : range
             return (
               <div key={e.id} className="glass flow-root rounded-2xl p-3.5">
                 <ExercisePreviewPhoto exercise={e} className="mb-2 h-[150px] w-full" />

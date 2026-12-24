@@ -323,6 +323,7 @@ private struct TodaysActivitiesPanel: View {
                         ForEach(logs) { log in
                             StackingRow(spacing: 11, from: .xxxLarge) {
                                 Image(systemName: systemIcon(catalog[log.typeID]?.icon ?? "figure.walk"))
+                                    .font(.system(size: 17))
                                     .foregroundStyle(APEXColor.amberDeep)
                                     .frame(width: 32, height: 32)
                                     .background(APEXColor.amber.opacity(0.12), in: Circle())
