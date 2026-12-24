@@ -1098,9 +1098,11 @@ final class APEXSmokeUITests: XCTestCase {
 
         app.textFields["calibration.result.dexa-body-fat"].tap()
         app.textFields["calibration.result.dexa-body-fat"].typeText("١٨٫٤")
+        let keyboardDone = app.buttons["Done"].firstMatch
+        // On a small phone the keyboard covers the next field.
+        keyboardDone.tap()
         app.textFields["calibration.result.dexa-resting-energy"].tap()
         app.textFields["calibration.result.dexa-resting-energy"].typeText("1683")
-        let keyboardDone = app.buttons["Done"].firstMatch
         XCTAssertTrue(keyboardDone.waitForExistence(timeout: 2))
         keyboardDone.tap()
         let source = app.textFields["calibration.result.source"]
