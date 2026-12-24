@@ -610,9 +610,12 @@ function editDistance(left: string, right: string): number {
 }
 
 function termScore(term: string, tokens: string[], joined: string): number | null {
+  // "lunges", "push ups" and "flies" are how people type "lunge", "push up" and "fly". Mirrors the iPhone search.
+  const single = term.length > 4 && term.endsWith('ies') ? `${term.slice(0, -3)}y`
+    : term === 'ups' || (term.length > 3 && /[^s]s$/.test(term)) ? term.slice(0, -1) : term
   let best: number | null = null
   for (const token of tokens) {
-    if (token === term) return 90
+    if (token === term || token === single) return 90
     if (token.startsWith(term)) best = Math.max(best ?? 0, 70)
     else if (token.includes(term)) best = Math.max(best ?? 0, 55)
     if (term.length < 4) continue
@@ -621,11 +624,8 @@ function termScore(term: string, tokens: string[], joined: string): number | nul
     const distance = editDistance(term, token)
     if (distance <= allowed) best = Math.max(best ?? 0, 38 - distance * 8)
   }
-  if (best != null || joined.includes(term)) return best ?? 45
-  // "lunges", "push ups" and "flies" are how people type "lunge", "push up" and "fly". Mirrors the iPhone search.
-  const single = term.length > 4 && term.endsWith('ies') ? `${term.slice(0, -3)}y`
-    : term === 'ups' || (term.length > 3 && /[^s]s$/.test(term)) ? term.slice(0, -1) : null
-  return single ? termScore(single, tokens, joined) : null
+  if (best != null) return best
+  return joined.includes(term) || (single.length > 3 && joined.includes(single)) ? 45 : null
 }
 
 // The weight field holds one dumbbell's load. These movements move two of them each rep; the rest move one.

@@ -168,6 +168,10 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(request.shownName("Breakfast", in: state), "Frühstück")
         XCTAssertEqual(request.storedName("Frühstück", in: state), "Breakfast")
         XCTAssertEqual(request.storedName("Frühstück bei Oma", in: state), "Frühstück bei Oma")
+        for (typed, name) in [("Chicken with rice\n", "Chicken with rice"), ("Chicken with \n", "Chicken with rice"),
+                              ("Chicken \nwith rice", "Chicken with rice"), ("Chicken\nRice", "Chicken Rice"), ("Soup", "Soup")] {
+            XCTAssertEqual(MealComposerRequest.oneLine(typed, after: "Chicken with rice"), name, typed)
+        }
         XCTAssertEqual(request.shownName("Frühstück bei Oma", in: state), "Frühstück bei Oma")
     }
 

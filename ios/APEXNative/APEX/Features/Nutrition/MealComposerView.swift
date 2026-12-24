@@ -81,6 +81,13 @@ struct MealComposerRequest: Identifiable, Hashable {
     func storedName(_ shown: String, in language: LanguageState) -> String {
         shown == language.text(displayName) ? displayName : shown
     }
+
+    /// The Return key types a line into the name, also over a marked word. It keeps the name. Pasted lines become one.
+    static func oneLine(_ typed: String, after name: String) -> String {
+        let lines = typed.split(separator: "\n", omittingEmptySubsequences: false)
+        let isReturn = lines.count == 2 && name.hasPrefix(lines[0]) && name.hasSuffix(lines[1])
+        return isReturn ? name : lines.joined(separator: " ")
+    }
 }
 
 private enum MealComposerDensity: String, CaseIterable {
@@ -399,7 +406,8 @@ struct MealComposerView: View {
                         TextField(language.text("Meal name"), text: Binding(
                             get: { request.shownName(draft.displayName, in: language) },
                             set: { typed in
-                                draft.displayName = request.storedName(typed.replacingOccurrences(of: "\n", with: ""), in: language)
+                                let name = MealComposerRequest.oneLine(typed, after: request.shownName(draft.displayName, in: language))
+                                draft.displayName = request.storedName(name, in: language)
                                 // A field of several lines types the Return key instead of closing the keyboard.
                                 if typed.contains("\n") { nameFocused = false }
                             }

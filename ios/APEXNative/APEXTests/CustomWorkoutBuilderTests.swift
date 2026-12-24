@@ -851,6 +851,10 @@ final class CustomWorkoutBuilderTests: XCTestCase {
         }
         XCTAssertLessThan(found("pushups").count, 40, "a plural must not open the whole library")
         XCTAssertTrue(found("bicep zzz").isEmpty)
+        XCTAssertTrue(found("lats").contains("lat_pulldown"))
+        XCTAssertFalse(found("lats").contains("barbell_romanian_deadlift"), "lat is a word here, not a part of plates")
+        XCTAssertEqual(found("Barbell Row"), ["barbell_row"], "a name typed in full brings no neighbours")
+        XCTAssertFalse(found("Rücken", .german).contains("push_up"))
     }
 
     func testEveryLanguageFindsTheNameItShows() {

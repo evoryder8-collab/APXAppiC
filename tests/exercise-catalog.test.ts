@@ -162,6 +162,8 @@ test('people find a movement the way they type it', () => {
     ['dumbell press', 'dumbbell_bench_press'], ['chest flies', 'machine_chest_fly'],
   ]) assert.ok(searchExerciseCatalog(typed, 'all').some((exercise) => exercise.id === id), typed)
   assert.deepEqual(searchExerciseCatalog('bicep zzz', 'all'), [])
+  // The coach's picker shows eight. A plural must not put the lateral raises first.
+  assert.ok(searchExerciseCatalog('lats', 'all').slice(0, 8).some((exercise) => exercise.id === 'lat_pulldown'), 'lats')
 })
 
 test('Thai search and native names resolve to canonical exercises', () => {

@@ -61,10 +61,11 @@ struct ExerciseCatalogItem: Codable, Identifiable, Hashable, Sendable {
     fileprivate func searchText(_ language: AppLanguage) -> String {
         let table = LanguageState.table(language)
         let shown = table?.localizedString(forKey: name, value: names[language.rawValue] ?? name, table: "Localizable") ?? name
-        let words = name.split { !$0.isLetter }.map(String.init).map { table?.localizedString(forKey: $0, value: $0, table: "Localizable") ?? $0 }
+        // "Push" would become "Drücken", and "Rücken" would find every push-up.
+        let words = name.split { !$0.isLetter }.filter { $0 != "Push" }.map(String.init).map { table?.localizedString(forKey: $0, value: $0, table: "Localizable") ?? $0 }
         let others = [id, movementID, equipment] + names.values + aliases.values.flatMap { $0 } + muscles + categories
         let lines = ([name, shown, words.joined(separator: " ")] + Set(others)).map(MealMemory.normalizedSearchText)
-        return (lines + lines.map { $0.replacing(" ", with: "") }).joined(separator: "\n")
+        return (lines.map { " \($0) " } + lines.map { $0.replacing(" ", with: "") }).joined(separator: "\n")
     }
 }
 
@@ -275,15 +276,16 @@ enum ExerciseCatalog {
         let phrase = words.joined(separator: " "), joined = words.joined()
         var matches = offered.filter { item in
             let text = texts[item.id, default: ""]
-            return needle.isEmpty || text.contains(needle) || text.contains(phrase) || (joined.count > 4 && text.contains(joined))
+            return needle.isEmpty || text.contains(needle) || text.contains(" \(phrase) ") || (joined.count > 4 && text.contains(joined))
         }
-        if matches.count < 5 {
+        // A name typed in full needs no neighbours.
+        if matches.count < 5, !matches.contains(where: { "\n\(texts[$0.id, default: ""])".contains("\n \(needle) \n") }) {
             // "bicep curl" names a muscle and a movement. "dumbell press" has a typing error, "Kniebeugen" another ending.
             let found = Set(matches.map(\.id))
             matches += offered.filter { item in
                 let text = texts[item.id, default: ""]
                 return !found.contains(item.id) && (found.isEmpty && words.allSatisfy { text.contains($0) }
-                    || words.count < 5 && text.split(separator: "\n").prefix(3).contains { MealMemory.fuzzySearchMatch(needle, String($0)) })
+                    || words.count < 5 && Set(text.split(separator: "\n", maxSplits: 3).prefix(3)).contains { MealMemory.fuzzySearchMatch(needle, String($0)) })
             }
         }
         guard let order = payload.categoryOrders[category] else { return matches }
