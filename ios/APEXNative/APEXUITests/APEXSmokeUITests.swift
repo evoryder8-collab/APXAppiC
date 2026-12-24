@@ -3352,7 +3352,9 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(back.exists)
         for (index, movement) in movements.enumerated() {
             XCTAssertTrue(becomes(image, "value == %@", "\(index + 1)/5 · \(movement.0)"), "\(movement.0): \(image.value ?? "")")
-            XCTAssertTrue(card.staticTexts[movement.1].exists && card.staticTexts[movement.2].exists, movement.0)
+            let dose = card.staticTexts[movement.2]
+            XCTAssertTrue(card.staticTexts[movement.1].exists && dose.exists, movement.0)
+            XCTAssertLessThan(dose.frame.maxY, (index < 4 ? next : done).frame.minY - 8, "\(movement.0): the amount must stay above the buttons")
             // June's report: the picture moved on every five seconds, long before the athlete was done.
             if index == 0 || index == 3 { sleep(7) }
             XCTAssertEqual(image.value as? String, "\(index + 1)/5 · \(movement.0)")

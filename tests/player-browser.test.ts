@@ -133,7 +133,7 @@ test('guided player in local mode', async t => {
     assert.deepEqual([rest.idx, rest.countedReps], [1, { '0-1': 1 }])
     // The second round begins with the first movement again.
     await click('Checkpoint 3')
-    await run(2000)
+    await page.getByText('1/5 · Bird-Dog').waitFor() // the finished set fades out first
     await shows(1, 'Bird-Dog', '6 reps per side')
   })
 

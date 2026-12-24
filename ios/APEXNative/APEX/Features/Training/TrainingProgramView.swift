@@ -2199,7 +2199,7 @@ struct WorkoutPlayerView: View {
     @ViewBuilder
     private var previousMovementButton: some View {
         if let circuitStep, circuitStep > 0 {
-            Button { showCircuitStep(circuitStep - 1) } label: { Image(systemName: "chevron.left") }
+            Button { showCircuitStep(circuitStep - 1) } label: { Image(systemName: "chevron.left").frame(minWidth: 24) }
                 .buttonStyle(.bordered)
                 .accessibilityLabel(language.text("Previous"))
                 .accessibilityIdentifier("workout-previous-movement")
@@ -3065,13 +3065,16 @@ struct WorkoutPlayerView: View {
                             .font(APEXFont.mono(13))
                             .foregroundStyle(APEXColor.secondaryInk)
                     } else if let circuit, let circuitStep {
-                        Text(circuit.steps[circuitStep].amount)
-                            .font(APEXFont.mono(72, cap: 72))
-                            .foregroundStyle(accent)
-                        Text(circuit.dose(at: circuitStep, language: language))
-                            .font(APEXFont.mono(13))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                            .multilineTextAlignment(.center)
+                        // Close together, so "per side" stays above the buttons on the smallest phone.
+                        VStack(spacing: 2) {
+                            Text(circuit.steps[circuitStep].amount)
+                                .font(APEXFont.mono(56, cap: 72))
+                                .foregroundStyle(accent)
+                            Text(circuit.dose(at: circuitStep, language: language))
+                                .font(APEXFont.mono(15))
+                                .foregroundStyle(APEXColor.secondaryInk)
+                                .multilineTextAlignment(.center)
+                        }
                     } else if !PlayerTimeline.usesAutomaticCadence(for: current) {
                         Text("\(actualReps)")
                             .font(APEXFont.mono(72))
