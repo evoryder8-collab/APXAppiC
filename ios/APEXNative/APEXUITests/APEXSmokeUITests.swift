@@ -85,9 +85,10 @@ final class APEXSmokeUITests: XCTestCase {
         load.typeText("٤٢٫٥")
 
         // A RIR choice closes the keyboard of the load field too, and the field then shows the load that was stored.
+        // On a 375 point phone the middle of the choices lies at the edge of that keyboard: tap their upper half.
         let zero = app.buttons["exercise-fact-rir-option-0"]
-        XCTAssertTrue(scrollUntilVisible(zero, in: app, attempts: 5))
-        zero.tap()
+        XCTAssertTrue(zero.exists)
+        tapClearOfDock(zero)
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 2))
         XCTAssertEqual(rir.value as? String, "0")
         XCTAssertEqual(load.value as? String, "42.5")
@@ -1050,7 +1051,7 @@ final class APEXSmokeUITests: XCTestCase {
         let visualProgress = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Private Visual Progress")).firstMatch
         XCTAssertTrue(scrollUntilVisible(visualProgress, in: app))
         let bodyIndex = app.staticTexts["FITR MAX BODY INDEX"]
-        XCTAssertTrue(bodyIndex.waitForExistence(timeout: 2))
+        XCTAssertTrue(scrollUntilVisible(bodyIndex, in: app))
         XCTAssertLessThan(visualProgress.frame.maxY, bodyIndex.frame.minY)
         capture("avatar-visual-progress-first")
 
@@ -1200,7 +1201,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(scrollUntilVisible(app.buttons["portal.orbit"], in: app))
         app.buttons["portal.orbit"].tap()
         XCTAssertTrue(app.staticTexts["FITR MAX ORBIT · RUN INTELLIGENCE"].waitForExistence(timeout: 3))
-        XCTAssertTrue(scrollUntilVisible(app.staticTexts["Recent runs"], in: app))
+        scrollPastMap(to: app.staticTexts["Recent runs"], in: app)
         tapBack(in: app)
 
         XCTAssertTrue(scrollUntilVisible(app.buttons["portal.avatar"], in: app))
