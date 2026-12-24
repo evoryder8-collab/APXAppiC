@@ -60,7 +60,7 @@ enum MealBlocks {
     @MainActor
     static func intakeHeading(_ kind: String, language: LanguageState) -> String {
         let label = defaults.first { $0.kind == kind }?.label ?? kind.capitalized
-        return "\(language.text("Actual intake")) · \(language.text(label))"
+        return "\(language.shortText("Actual intake")) · \(language.text(label))"
             .uppercased(with: language.language.locale)
     }
 

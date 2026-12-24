@@ -83,6 +83,7 @@ struct LiveRunView: View {
                     }
                     .accessibilityLabel(language.text("Show my location"))
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1) // the two symbols stay inside their circles
                 .foregroundStyle(.white)
                 .padding(.horizontal, 18)
                 .padding(.top, 8)

@@ -1530,7 +1530,8 @@ struct WholeWordText: View {
     private struct LongestWordLayout: Layout {
         func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
             let word = subviews.dropFirst().map { $0.sizeThatFits(.unspecified).width.rounded(.up) }.max()
-            return subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width ?? word, height: proposal.height))
+            // `ViewThatFits` asks without a width but with a height. Text cut at that height is narrower, and too large a size would fit.
+            return subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width ?? word, height: proposal.width == nil ? nil : proposal.height))
         }
 
         func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

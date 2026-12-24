@@ -1196,7 +1196,7 @@
 "Hip machine" = "Aparat pentru șolduri";
 "Hip Thrust" = "Împins de șold";
 "Hip Thrusts" = "Hip thrust";
-"hold" = "ținere";
+"hold" = "menținere";
 "Hold for 1 second to reorder" = "Ține mânerul apăsat 1 secundă pentru reordonare";
 "Hold the barcode inside the amber frame. FITR MAX only sends the number, never your camera image." = "Ține codul în chenarul portocaliu. FITR MAX trimite doar numărul, niciodată imaginea camerei.";
 "Hold the barcode inside the frame" = "Ține codul de bare în interiorul cadrului";
@@ -1709,7 +1709,7 @@
 "NUTRITION" = "NUTRIȚIE";
 "NUTRITION · FOOD MEMORY" = "NUTRIȚIE · MEMORIE ALIMENTARĂ";
 "NUTRITION × TRAINING × RECOVERY" = "NUTRIȚIE × ANTRENAMENT × RECUPERARE";
-"Nutrition at a glance" = "Nutriția dintr-o privire";
+"Nutrition at a glance" = "Nutriția dintr‑o privire";
 "Nutrition calendar" = "Calendar nutrițional";
 "Nutrition is calculated from logged meals. Enter only water and morning weight here." = "Nutriția este calculată din mesele înregistrate. Introdu aici doar apa și greutatea de dimineață.";
 "Nutrition is incomplete. Review it manually before logging." = "Valorile nutriționale sunt incomplete. Verifică-le manual înainte de înregistrare.";
@@ -2899,7 +2899,7 @@
 "Water added" = "Apa a fost adăugată";
 "Water in litres" = "Apă în litri";
 "Water is shared with the workout calendars. Log it wherever you are." = "Apa este comună cu calendarele de antrenament. Înregistreaz-o de oriunde.";
-"Water quick add" = "Adăugare rapidă apă";
+"Water quick add" = "Adaugă apă rapid";
 "Water remains available from the quick action even when this reminder is hidden." = "Apa rămâne disponibilă din acțiunea rapidă chiar și când acest card este ascuns.";
 "water target" = "obiectiv apă";
 "Waypoint" = "Punct intermediar";
@@ -3187,9 +3187,9 @@
 "Clear precise activities and switch" = "Șterge activitățile precise și comută";
 "This removes today's precise activity blocks so the selected activity level becomes active." = "Aceasta elimină blocurile de activitate precisă de azi, astfel încât nivelul de activitate selectat devine activ.";
 "Computed from your day. Tap a level to switch back to Quick Mode." = "Calculat din ziua ta. Atinge un nivel pentru a reveni la Modul rapid.";
-"%@ settling" = "%@ se așază";
-"trade-off at %@" = "compromis la %@";
-"ready at %@" = "gata la %@";
+"%@ settling" = "%@ în digestie";
+"trade-off at %@" = "efort posibil de la %@";
+"ready at %@" = "confortabil de la %@";
 
 /* Supplement picker interface */
 "Add supplement" = "Adaugă supliment";
@@ -3754,7 +3754,7 @@
 /* Recovery source */
 "Your device" = "Dispozitivul tău";
 "Recovery score" = "Scor de recuperare";
-"Apple Health context is imported automatically. Choose Other to enter a 0 to 100 recovery score from any watch or app that does not publish one to HealthKit." = "Contextul din Apple Health este importat automat. Alege Altul pentru a introduce un scor de recuperare de la 0 la 100 din orice ceas sau aplicație care nu îl publică în HealthKit.";
+"Apple Health context is imported automatically. Choose Other to enter a 0 to 100 recovery score from any watch or app that does not publish one to HealthKit." = "Contextul din Apple Health este importat automat. Alege Altele pentru a introduce un scor de recuperare de la 0 la 100 din orice ceas sau aplicație care nu îl publică în HealthKit.";
 "Enter the 0 to 100 score your own watch or app gives you. Apple Health context is still imported automatically." = "Introdu scorul de la 0 la 100 pe care ți-l dă ceasul sau aplicația ta. Contextul din Apple Health este importat în continuare automat.";
 "Apple Health sleep context imports automatically. Add the 0 to 100 score when your watch does not expose one." = "Contextul de somn din Apple Health se importă automat. Adaugă scorul de la 0 la 100 când ceasul tău nu îl oferă.";
 "Watch Sleep Score" = "Scor de somn de pe ceas";
@@ -3934,8 +3934,8 @@
 "Medium" = "Mediu";
 "Strong" = "Puternic";
 "Steady" = "Constant";
-"Lower-body strength" = "Forța trenului inferior";
-"Upper-body strength" = "Forța trenului superior";
+"Lower-body strength" = "Forța părții inferioare";
+"Upper-body strength" = "Forța părții superioare";
 "MANUAL" = "MANUAL";
 "MOBILITY" = "MOBILITATE";
 "Meal Dayline" = "Axa zilei pentru mese";
@@ -6218,7 +6218,7 @@
 "Turn on Precise Location for FITR MAX in Settings. An approximate location cannot record distance or pace." = "Activează „Localizare precisă” pentru FITR MAX în Configurări. Cu o localizare aproximativă nu se pot înregistra distanța și ritmul.";
 "round" = "rundă";
 "rounds" = "runde";
-"holds" = "țineri";
+"holds" = "mențineri";
 "second" = "secundă";
 "minute" = "minut";
 "metre" = "metru";

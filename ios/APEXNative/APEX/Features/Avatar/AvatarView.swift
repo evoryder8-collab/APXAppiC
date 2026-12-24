@@ -387,7 +387,15 @@ struct AvatarView: View {
                         PointMark(x: .value("Date", language.dateKey(item.date)), y: .value("Resting heart rate", resting)).foregroundStyle(APEXColor.cyan)
                     }
                 }
-                .chartXAxis(.hidden).chartYAxis { AxisMarks(position: .leading) }.foregroundStyle(.white.opacity(0.55)).frame(height: 150)
+                .chartXAxis(.hidden)
+                .chartYAxis {
+                    AxisMarks(position: .leading) { _ in
+                        AxisGridLine().foregroundStyle(.white.opacity(0.18))
+                        AxisValueLabel().foregroundStyle(.white.opacity(0.62))
+                    }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(height: 150)
                 let pills = Group {
                     if let latest = metrics.last?.restingHeartRate { darkPill(language.format("Resting HR %.0f bpm", latest), APEXColor.cyan) }
                     if let latest = metrics.last?.vo2Max { darkPill(language.format("VO₂ max %.1f", latest), APEXColor.violet) }
@@ -563,6 +571,7 @@ struct AvatarView: View {
                         }
                     }
                     .chartYAxis(.hidden)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(height: 155)
                 }
             }
@@ -993,7 +1002,7 @@ private struct AvatarStatRow: View {
                 if !textSize.isAccessibilitySize { Spacer() }
                 HStack {
                     Text("\(Int(stat.value.rounded()))").font(APEXFont.mono(13)).foregroundStyle(stat.color)
-                    if let delta = stat.delta {
+                    if let delta = stat.delta, abs(delta) >= 0.05 {
                         Text(language.decimal(String(format: "%@ %.1f", delta >= 0 ? "▲" : "▼", abs(delta))))
                             .font(APEXFont.mono(9)).foregroundStyle(delta >= 0 ? APEXColor.green : APEXColor.danger)
                     }
@@ -1095,9 +1104,9 @@ private struct AvatarRadarChart: View {
             ForEach(Array(stats.enumerated()), id: \.element.id) { index, stat in
                 let point = radarPoint(index: index, count: stats.count, radius: radius + 34, center: center)
                 VStack(spacing: 2) {
-                    // The names keep their place around the shape, so a long one takes a smaller size.
+                    // The names keep their place around the shape, so a long one takes a smaller size. 76 points stay inside a 375 point phone's card.
                     ViewThatFits(in: .horizontal) {
-                        ForEach([CGFloat(22), 16, 12, 9], id: \.self) { cap in
+                        ForEach([CGFloat(16), 12, 8], id: \.self) { cap in
                             WholeWordText(text: language.text(shortName(stat.name)))
                                 .font(APEXFont.mono(8, weight: .semibold, cap: cap))
                         }
@@ -1109,9 +1118,9 @@ private struct AvatarRadarChart: View {
                     /* The number is the point of the chart, so it is the size
                        of something meant to be read at arm's length. */
                     Text("\(Int(stat.value.rounded()))")
-                        .font(APEXFont.mono(14, weight: .bold, cap: 44))
+                        .font(APEXFont.mono(14, weight: .bold, cap: 40))
                         .foregroundStyle(APEXColor.ink)
-                }.frame(width: 84).position(point)
+                }.frame(width: 76).position(point)
             }
         }
     }

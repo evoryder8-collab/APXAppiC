@@ -372,7 +372,7 @@ private struct NumericFactField: View {
                 .accessibilityIdentifier(identifier)
                 .keyboardType(allowsNegative ? .numbersAndPunctuation : .decimalPad)
                 .focused($focused)
-                .font(APEXFont.mono(13, weight: .bold))
+                .font(APEXFont.mono(13, weight: .bold, cap: guided ? 26 : nil))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 7)
                 .frame(minHeight: 36, maxHeight: guided ? 36 : nil)

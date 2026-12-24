@@ -946,6 +946,7 @@ struct WorkoutSessionModeButtons: View {
                                 .font(APEXFont.body(13, weight: .bold))
                             WholeWordText(text: language.text(mode == .guided ? "Follow along" : "Log each set"))
                                 .font(APEXFont.body(10, weight: .medium))
+                                .multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity, minHeight: 92)
                         .foregroundStyle(mode == preferred ? .white : APEXColor.ink)
@@ -1714,6 +1715,7 @@ struct WorkoutDayView: View {
                                     .background(accent.opacity(0.1), in: Capsule())
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading) // without a photo the card is as wide as the others
                     }
                 }
 
@@ -1792,7 +1794,7 @@ struct WorkoutDayView: View {
     }
 
     static func prescription(_ exercise: Exercise, sets: Int, language: LanguageState) -> String {
-        let reps = exercise.repUnit == "max" ? language.text("MAX") : exercise.repMin == exercise.repMax ? "\(exercise.repMax)" : "\(exercise.repMin)–\(exercise.repMax)"
+        let reps = exercise.repUnit == "max" ? language.text("MAX") : exercise.repRange
         let unit = language.language.locale.noun(
             language.text(MovementTiming.unit(exercise.repUnit, for: max(exercise.repMin, exercise.repMax))), after: reps
         ).uppercased(with: language.language.locale)
@@ -2713,7 +2715,7 @@ struct WorkoutPlayerView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     progressPill(
-                        label: "W",
+                        label: String(language.text("Warm-up").prefix(1)),
                         selected: phase == .warmup,
                         complete: phase != .warmup,
                         accessibilityName: language.text("Warm-up")

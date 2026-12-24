@@ -651,7 +651,7 @@ struct SimpleHomeView: View {
                         ? language.text("Done")
                         : dailyTrainingSessions.count > 1
                             ? "\(dailyTrainingSessions.filter { $0.completedSessionID != nil }.count)/\(dailyTrainingSessions.count)"
-                            : todayProgramDay.map { "\($0.estimatedMinutes)m" } ?? language.text("Rest"),
+                            : todayProgramDay.map { language.format("%d min", $0.estimatedMinutes) } ?? language.text("Rest"),
             label: "Training",
             done: workoutDone,
             color: APEXColor.teal,
@@ -2530,7 +2530,7 @@ private struct TrainingQuickSheet: View {
         case "seconds": reps = exercise.repMin == exercise.repMax ? "\(exercise.repMax)s" : "\(exercise.repMin)–\(exercise.repMax)s"
         case "minutes": reps = "\(exercise.repMax) min"
         case "check": reps = language.text("DONE")
-        default: reps = exercise.repMin == exercise.repMax ? "\(exercise.repMax)" : "\(exercise.repMin)–\(exercise.repMax)"
+        default: reps = exercise.repRange
         }
         let base = "\(exercise.sets) × \(reps)"
         return exercise.perSide ? base + " / " + language.text("side") : base
@@ -3507,7 +3507,7 @@ private struct DailyTrainingSessionPreviewCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                     // A finished workout has its real duration on its receipt, so the estimate leaves.
                     Text("\(language.count(exercises.count, one: "1 exercise", many: "%d exercises")) · \(language.text("Sets")): \(exercises.reduce(0) { $0 + $1.sets })"
-                         + (completed || exercises.isEmpty ? "" : " · " + language.format("~%d min", minutes)))
+                         + (completed || exercises.isEmpty ? "" : " · " + language.format("~%d min", minutes).unbroken))
                         .accessibilityIdentifier("simple-training-summary-\(identifier)")
                         .font(APEXFont.body(12, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
@@ -3577,7 +3577,7 @@ private struct DailyTrainingSessionPreviewCard: View {
     }
 
     private func prescription(_ exercise: Exercise) -> String {
-        let range = exercise.repMin == exercise.repMax ? "\(exercise.repMax)" : "\(exercise.repMin)–\(exercise.repMax)"
+        let range = exercise.repRange
         let target: String
         switch exercise.repUnit {
         case "check": target = language.text("DONE")

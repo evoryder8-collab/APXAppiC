@@ -118,7 +118,7 @@ const rows: Array<[string, string, string]> = [
   ['Quick supplements', 'Suplimente rapide', 'อาหารเสริมด่วน'],
   ['Tap any supplement to check or reopen it.', 'Atinge orice supliment pentru a-l bifa sau redeschide.', 'แตะอาหารเสริมเพื่อทำเครื่องหมายหรือเปิดอีกครั้ง'],
   ['Open full supplement stack', 'Deschide schema completă de suplimente', 'เปิดรายการอาหารเสริมทั้งหมด'],
-  ['Water quick add', 'Adăugare rapidă apă', 'เพิ่มน้ำด่วน'],
+  ['Water quick add', 'Adaugă apă rapid', 'เพิ่มน้ำด่วน'],
   ['Automatic total-water target', 'Obiectiv automat de apă totală', 'เป้าหมายน้ำรวมอัตโนมัติ'],
   ['Custom total-water target', 'Obiectiv personalizat de apă totală', 'เป้าหมายน้ำรวมกำหนดเอง'],
   ['Automatic target', 'Obiectiv automat', 'เป้าหมายอัตโนมัติ'],

@@ -968,6 +968,15 @@ final class NutritionDayTests: XCTestCase {
         XCTAssertGreaterThan(WholeWordText.pieces("บัลแกเรียนสปลิตสควอต").count, 1)
     }
 
+    /// Cut at the height of the row, a name looked narrow enough for a size at which its longest word does not fit.
+    func testALimitedHeightDoesNotChooseATextSizeThatCutsTheName() {
+        let name = ViewThatFits(in: .horizontal) {
+            WholeWordText(text: "Circuit pentru postură și încheieturi").font(.system(size: 30, weight: .bold, design: .rounded))
+            Color.clear.frame(width: 10, height: 10)
+        }
+        XCTAssertEqual(UIHostingController(rootView: name).sizeThatFits(in: CGSize(width: 140, height: 105)).width, 10)
+    }
+
     /// "ENTRENAMIENTOS" and "ANTRENAMENTE" broke beside the symbol of a Home tile on a 375 point phone.
     func testAHomeTileKeepsEveryWordOfItsTitleWhole() {
         func height(_ title: String, _ width: CGFloat) -> CGFloat {

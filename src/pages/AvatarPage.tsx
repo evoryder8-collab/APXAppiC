@@ -340,9 +340,11 @@ export function AvatarPage() {
                       <p className="text-sm font-bold text-ink">{t(s.label)}</p>
                       <p className="font-mono text-lg font-bold" style={{ color: s.color }}>
                         {value.toFixed(0)}
-                        <span className={`ml-1.5 text-[11px] ${delta >= 0 ? 'text-emerald' : 'text-crimson'}`}>
-                          {delta >= 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(1)}
-                        </span>
+                        {Math.abs(delta) >= 0.05 && (
+                          <span className={`ml-1.5 text-[11px] ${delta >= 0 ? 'text-emerald' : 'text-crimson'}`}>
+                            {delta >= 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(1)}
+                          </span>
+                        )}
                       </p>
                     </div>
                     <div

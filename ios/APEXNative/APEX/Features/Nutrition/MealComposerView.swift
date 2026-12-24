@@ -316,7 +316,7 @@ struct MealComposerView: View {
                             .font(APEXFont.mono(9, cap: 13))
                             .tracking(1.4)
                             .foregroundStyle(APEXColor.secondaryInk)
-                        Text(language.text("Build this meal"))
+                        Text(language.shortText("Build this meal"))
                             .font(APEXFont.display(18, cap: 18)) // the bar stays 44 points high at every text size
                     }
                 }
@@ -1234,7 +1234,7 @@ private struct MealComposerItemCard: View {
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
-                        waterBadge
+                        if item.waterML100 != nil || item.waterML > 0 { waterBadge } // an unknown amount is not "0 ml"
                     }
                     .padding(.top, 3)
                 }
@@ -1264,7 +1264,7 @@ private struct MealComposerItemCard: View {
                         Text(nutrientLine)
                         .font(APEXFont.mono(9))
                         .foregroundStyle(APEXColor.secondaryInk)
-                        waterBadge
+                        if item.waterML100 != nil || item.waterML > 0 { waterBadge }
                     }
                     Spacer(minLength: 3)
                     if !selecting {

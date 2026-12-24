@@ -623,7 +623,7 @@ final class LocalisationCoverageTests: XCTestCase {
             }
             let data = try Data(contentsOf: url)
             let table = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String]
-            XCTAssertEqual(table?.count, 106, "Unexpected compact-label count for \(language)")
+            XCTAssertEqual(table?.count, 108, "Unexpected compact-label count for \(language)")
             for key in ["Manage water access", "Enable water sharing", "Open Health"] {
                 XCTAssertNotNil(table?[key], "Missing water-access label: \(key) / \(language)")
             }
@@ -1016,7 +1016,23 @@ final class LocalisationCoverageTests: XCTestCase {
             }
         }
         state.language = .german
-        XCTAssertEqual(MealBlocks.intakeHeading("breakfast", language: state), "TATSÄCHLICHE ZUFUHR · FRÜHSTÜCK")
+        XCTAssertEqual(MealBlocks.intakeHeading("breakfast", language: state), "ZUFUHR · FRÜHSTÜCK")
+    }
+
+    @MainActor
+    func testARunOfTodayIsTodayAtAnyHour() {
+        let state = LanguageState.shared
+        let original = state.language
+        defer { state.language = original }
+        state.language = .english
+        XCTAssertEqual(state.daysAgo("2026-12-24", today: "2026-12-24"), "Today")
+        XCTAssertEqual(state.daysAgo("2026-12-23", today: "2026-12-24"), "Yesterday")
+        XCTAssertEqual(state.daysAgo("2026-11-30", today: "2026-12-24"), "24 days ago")
+        // A run logged further east can carry the next day already.
+        XCTAssertEqual(state.daysAgo("2026-12-25", today: "2026-12-24"), "Today")
+        state.language = .german
+        XCTAssertEqual(state.daysAgo("2026-12-24", today: "2026-12-24"), "Heute")
+        XCTAssertEqual(state.daysAgo("2026-12-21", today: "2026-12-24"), "Vor 3 Tagen")
     }
 
     @MainActor

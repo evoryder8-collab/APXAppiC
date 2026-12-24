@@ -1178,7 +1178,7 @@ export function SimpleHome() {
                     onClick={() => navigate('/avatar')}
                     ariaLabel={t('Open body stats')}
                   />
-                  <SimpleMetric icon={<DumbbellIcon className="h-4 w-4" />} value={workoutDone ? t('Done') : dailyTrainingSessions.length > 1 ? `${dailyTrainingSessions.filter((item) => item.completedSessionID).length}/${dailyTrainingSessions.length}` : hasWorkout ? `${fullWorkoutMinutes}m` : t('Rest')} label={t('Training')} done={workoutDone} onClick={() => setQuickPanel('training')} ariaLabel={t('Preview training')} />
+                  <SimpleMetric icon={<DumbbellIcon className="h-4 w-4" />} value={workoutDone ? t('Done') : dailyTrainingSessions.length > 1 ? `${dailyTrainingSessions.filter((item) => item.completedSessionID).length}/${dailyTrainingSessions.length}` : hasWorkout ? t(`${fullWorkoutMinutes} min`) : t('Rest')} label={t('Training')} done={workoutDone} onClick={() => setQuickPanel('training')} ariaLabel={t('Preview training')} />
                 </div>
                 {/* A finished session leaves the page; the Training tile above still opens it. */}
                 {unfinishedTraining.length > 0 && dailyTrainingList(unfinishedTraining)}

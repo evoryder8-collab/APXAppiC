@@ -44,7 +44,7 @@ struct OrbitHomeView: View {
                     VStack(alignment: .leading, spacing: 15) {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
-                                Text(language.format("Today · %@", language.text(recommendedMission).uppercased(with: language.language.locale)))
+                                Text(language.format("Today · %@", language.text(recommendedMission)).uppercased(with: language.language.locale))
                                     .font(APEXFont.mono(10))
                                     .tracking(1.4)
                                 Spacer()
@@ -425,9 +425,8 @@ private struct OrbitContextCard: View {
     }
 
     private var lastRun: String {
-        guard let date = session.data.orbitRuns.first?.localDate,
-              let parsed = ISO8601DateFormatter.apexDateOnly.date(from: date) else { return language.text("None") }
-        return parsed.formatted(.relative(presentation: .named).locale(language.language.locale))
+        guard let day = session.data.orbitRuns.first?.localDate else { return language.text("None") }
+        return language.daysAgo(day, today: session.data.accountDay())
     }
 
     private var strengthCount: Int {

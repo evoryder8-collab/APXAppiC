@@ -1,6 +1,11 @@
 import Foundation
 import SwiftUI
 
+extension String {
+    /// The same words on one line: a number never ends a line without its unit.
+    var unbroken: String { replacingOccurrences(of: " ", with: "\u{00A0}") }
+}
+
 extension Calendar {
     /// Dates read the way the stored day keys count them, also on a phone set to the Buddhist or Islamic calendar.
     static var apexGregorian: Calendar {
@@ -29,7 +34,7 @@ extension Locale {
         "alergări", "alimente", "ani", "antrenamente", "categorii", "clienți", "contacte", "elemente", "exerciții",
         "finalizări", "fotografii", "luni", "lucruri", "mese", "metri", "miliarde", "mililitri", "minute", "mișcări",
         "note", "notițe", "ore", "pași", "puncte", "repetări", "runde", "săptămâni", "secunde", "serii", "sesiuni", "seturi", "suplimente",
-        "țineri", "unități", "verificări", "zile",
+        "mențineri", "unități", "verificări", "zile",
     ]
     private static let placeholder = try! NSRegularExpression(
         pattern: #"%(?:%|(?:([0-9]+)\$)?([-+0-9.]*(?:ll?)?[dfu@])(?: (\p{L}+))?)"#
@@ -271,6 +276,15 @@ final class LanguageState {
         guard let date = APEXDateMath.date(from: value) else { return value }
         return date.formatted(Date.FormatStyle(locale: language.locale, calendar: APEXDateMath.calendar, timeZone: .gmt)
             .day().month(.abbreviated).year())
+    }
+
+    /// "Today", "Yesterday" or "3 days ago". A stored day has no time, so only whole days count.
+    func daysAgo(_ value: String, today: String) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = language.locale
+        formatter.dateTimeStyle = .named
+        formatter.formattingContext = .beginningOfSentence
+        return formatter.localizedString(from: DateComponents(day: -max(0, APEXDateMath.calendarDaysBetween(from: value, to: today))))
     }
 
     /// Campaigns and debriefs intentionally persist canonical English copy so

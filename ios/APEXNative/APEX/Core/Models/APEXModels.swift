@@ -686,6 +686,11 @@ struct ProgramDay: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+extension Exercise {
+    /// "8" or "8–12". The word joiner keeps the range on one line.
+    var repRange: String { repMin == repMax ? "\(repMax)" : "\(repMin)–\u{2060}\(repMax)" }
+}
+
 struct Exercise: Codable, Identifiable, Hashable, Sendable {
     let id: UUID
     let userID: UUID

@@ -241,7 +241,7 @@ struct SettingsView: View {
     private var targetMetrics: [(title: String, value: String?)] {
         let targets = session.data.nutritionTargets(on: session.data.accountDay()).flatMap { $0.isPublishable ? $0 : nil }
         return [
-            ("KCAL", targets.map { String($0.targetCalories) }),
+            ("KCAL", targets.map { language.format("%d", $0.targetCalories) }),
             ("PROTEIN", targets.map { language.format("%d g", $0.proteinG) }),
             ("FAT", targets.map { language.format("%d g", $0.fatG) }),
             ("CARBS", targets.map { language.format("%d g", $0.carbsG) }),
@@ -847,6 +847,7 @@ struct SettingsView: View {
                 Button { onSelect(option.1) } label: {
                     Text(language.text(option.0)).font(APEXFont.body(11, weight: .bold))
                         .foregroundStyle(selected == option.1 ? APEXColor.violet : APEXColor.secondaryInk)
+                        .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity).frame(minHeight: 45)
                         .background(selected == option.1 ? .white : .clear, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                         .shadow(color: selected == option.1 ? .black.opacity(0.07) : .clear, radius: 7, y: 3)

@@ -4639,6 +4639,7 @@ final class APEXSmokeUITests: XCTestCase {
 
         app = open()
         portal("portal.nutrition", app)
+        XCTAssertTrue(app.otherElements["nutrition-glance-card"].waitForExistence(timeout: 5))
         keep("nutrition", app)
         // At the largest text the day is a list of buttons.
         let breakfast = size == "L" ? app.staticTexts["meal-dayline-title-breakfast"] : app.buttons["meal-dayline-breakfast"]

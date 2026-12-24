@@ -1524,7 +1524,7 @@
 "Plan version %@ · review date 15 January 2027" = "Planversion %@ · Überprüfung am 15. Januar 2027";
 "GPX imported into your private Orbit library." = "GPX in deine private Orbit-Bibliothek importiert.";
 "The right run,\nfor this body, today." = "Der richtige Lauf,\nfür diesen Körper, heute.";
-"%@ settling" = "%@ setzt sich";
+"%@ settling" = "%@ wird verdaut";
 "%@ · %d items" = "%@ · %d Positionen";
 "%@ %d OF %d" = "%@ %d VON %d";
 "%@. %@ %d of %d." = "%@. %@ %d von %d.";
@@ -1564,8 +1564,8 @@
 "… %d more sets" = "… %d weitere Sätze";
 "of %d · counted for you" = "von %d · für dich gezählt";
 "rest %ds" = "%d s Pause";
-"ready at %@" = "fertig um %@";
-"trade-off at %@" = "Kompromiss um %@";
+"ready at %@" = "angenehm ab %@";
+"trade-off at %@" = "Training möglich ab %@";
 "to failure · tap done when you stop" = "bis zum Muskelversagen · tippe auf Fertig, wenn du aufhörst";
 "knees · ankles · feet" = "Knie · Sprunggelenke · Füße";
 "shoulders · elbows · wrists" = "Schultern · Ellbogen · Handgelenke";

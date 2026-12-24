@@ -869,7 +869,7 @@ export function Player() {
               block.kind === 'rest' ? state.results[block.exIdx]?.finalized : undefined,
             )
             let label = ''
-            if (b.kind === 'warmup') label = 'W'
+            if (b.kind === 'warmup') label = voiceText('Warm-up')[0]
             else if (b.kind === 'set') label = `${b.groupLabel ? `${b.groupLabel}·` : ''}${b.setNo}${b.side ? (b.side === 'left' ? 'L' : 'R') : ''}`
             else if (b.kind === 'side_switch') label = '↔'
             else if (b.kind === 'check') label = '✓'
