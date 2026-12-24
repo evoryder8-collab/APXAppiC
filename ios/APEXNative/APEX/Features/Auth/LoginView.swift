@@ -105,6 +105,7 @@ struct LoginView: View {
         .padding(.horizontal, 16)
         .frame(height: 56)
         .background(.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .tapFocusesField()
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.9)))
     }
 }

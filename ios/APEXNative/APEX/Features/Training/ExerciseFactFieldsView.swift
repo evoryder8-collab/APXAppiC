@@ -139,6 +139,7 @@ struct ExerciseFactFieldsView: View {
                     .padding(.horizontal, 7)
                     .frame(minHeight: 36)
                     .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 10))
+                    .contentShape(Rectangle()).onTapGesture { rirFocused = true }
             }
         case .duration:
             integerField("TIME SEC", identifier: "exercise-fact-duration", value: $values.durationSeconds)
@@ -376,6 +377,7 @@ private struct NumericFactField: View {
                 .padding(.horizontal, 7)
                 .frame(minHeight: 36, maxHeight: guided ? 36 : nil)
                 .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle()).onTapGesture { focused = true }
         }
         .onAppear { text = shown(value) }
         .onChange(of: value) { _, next in

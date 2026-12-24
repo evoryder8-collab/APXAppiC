@@ -135,6 +135,7 @@ private struct TrainTogetherJoinSheet: View {
                             .autocorrectionDisabled()
                             .padding(14)
                             .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .tapFocusesField()
                             .accessibilityIdentifier("train-together-code")
                         PasteButton(payloadType: String.self) { strings in
                             if let found = strings.lazy.compactMap(TrainTogether.code(in:)).first {

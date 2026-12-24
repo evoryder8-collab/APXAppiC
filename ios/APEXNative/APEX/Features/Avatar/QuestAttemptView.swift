@@ -55,6 +55,7 @@ struct QuestAttemptView: View {
                                 .font(.largeTitle.bold()).monospacedDigit().keyboardType(.numberPad)
                                 .multilineTextAlignment(.center).focused($editing)
                                 .padding(10).background(.white.opacity(0.10), in: .rect(cornerRadius: 18))
+                                .contentShape(Rectangle()).onTapGesture { editing = true }
                                 .accessibilityLabel(label).accessibilityIdentifier("quest.value")
                             if !raw.isEmpty && !valid {
                                 Text(language.text("Enter a whole number from 1 to 9,999.")).foregroundStyle(.orange)

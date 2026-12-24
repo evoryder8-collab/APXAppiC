@@ -105,6 +105,7 @@ struct ProgressCaptureBriefing: View {
                 .font(APEXFont.mono(14, cap: 32))
                 .padding(11)
                 .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 14))
+                .tapFocusesField()
 
             if !intent.typedWeight.isEmpty, intent.resolvedWeightKG == nil {
                 Text(language.text(MorningCheckLogic.weightRefusal(intent.weightUnit)))
@@ -117,6 +118,7 @@ struct ProgressCaptureBriefing: View {
                 .font(APEXFont.body(13, cap: 29))
                 .padding(11)
                 .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 14))
+                .tapFocusesField()
 
             Text(language.text("Camera access begins only after you confirm below. Nothing is uploaded until you review and save."))
                 .font(APEXFont.body(9))

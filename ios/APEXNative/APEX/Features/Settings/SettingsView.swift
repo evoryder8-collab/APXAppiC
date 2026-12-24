@@ -265,6 +265,7 @@ struct SettingsView: View {
                 .font(APEXFont.body(15, weight: .semibold))
                 .padding(13)
                 .background(.white.opacity(0.65), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .contentShape(Rectangle()).onTapGesture { nameFocused = true }
                 .accessibilityLabel(language.text("Name"))
                 .accessibilityIdentifier("settings-name")
                 .onChange(of: nameFocused) { _, editing in if !editing { saveName() } }
@@ -339,6 +340,7 @@ struct SettingsView: View {
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .font(APEXFont.mono(13, cap: 24)).padding(13)
                             .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            .tapFocusesField()
                         StackingRow(from: .xxxLarge) {
                             Button(language.text("Use device timezone")) {
                                 timeZoneDraft = TimeZone.current.identifier
@@ -609,6 +611,7 @@ struct SettingsView: View {
                             TextField("1559", text: $measuredBMRDraft)
                                 .keyboardType(.numberPad).font(APEXFont.mono(16)).multilineTextAlignment(.trailing)
                                 .padding(13).background(.white.opacity(0.65), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                .tapFocusesField()
                             Text("kcal").font(APEXFont.mono(11)).fixedSize()
                         }
                         StackingRow {

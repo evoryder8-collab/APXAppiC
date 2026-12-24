@@ -1151,6 +1151,7 @@ private struct DailyLogCard: View {
                                 .frame(minHeight: 52)
                                 .background(.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(APEXColor.ink.opacity(0.08)))
+                                .tapFocusesField()
                                 .onSubmit(saveMorningWeight)
                             Text(weightUnit == .kilograms ? language.text("kg") : weightUnit.suffix)
                                 .font(APEXFont.mono(12))

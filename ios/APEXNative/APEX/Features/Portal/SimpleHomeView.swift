@@ -3039,6 +3039,7 @@ private struct RecoveryMorningCard: View {
                 }
                 .padding(11)
                 .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
+                .tapFocusesField()
                 .overlay { refusedOutline(.weight) }
                 if refused.contains(.weight) { refusal(MorningCheckLogic.weightRefusal(weightUnit)) }
             }
@@ -3074,6 +3075,7 @@ private struct RecoveryMorningCard: View {
                 .multilineTextAlignment(.center)
                 .padding(11)
                 .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
+                .tapFocusesField()
                 .overlay { refusedOutline(field) }
         }
     }
@@ -3422,6 +3424,7 @@ private struct SupplementPickerRow: View {
                 .font(textSize >= .xxxLarge ? APEXFont.body(11, cap: 20) : APEXFont.mono(13))
                 .padding(10)
                 .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle()).onTapGesture { customFocused = true }
             Button(language.text("Clear")) {
                 custom = ""
                 typingCustom = false

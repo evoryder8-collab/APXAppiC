@@ -306,6 +306,7 @@ struct CoachInvitationAcceptanceCard: View {
                     .font(APEXFont.mono(11))
                     .padding(13)
                     .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .tapFocusesField()
 
                 if let invitationPreview {
                     Text("\(language.text("Provided by")) \(PersonName.given(invitationPreview.coachDisplayName) ?? AppBrand.name)")

@@ -108,6 +108,7 @@ struct MarathonInductionView: View {
                 .textInputAutocapitalization(.words)
                 .padding(15)
                 .background(.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 19))
+                .tapFocusesField()
 
         case .date:
             DatePicker(

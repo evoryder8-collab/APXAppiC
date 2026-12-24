@@ -620,6 +620,7 @@ struct InductionView: View {
         }
         .padding(15)
         .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 18))
+        .contentShape(Rectangle()).onTapGesture { baselineField = field }
     }
 
     private var hasStartedBodyEntry: Bool {

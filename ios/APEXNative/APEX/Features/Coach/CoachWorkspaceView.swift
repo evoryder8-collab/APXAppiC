@@ -55,6 +55,7 @@ struct CoachWorkspaceView: View {
                             .font(APEXFont.body(15, weight: .semibold))
                             .padding(13)
                             .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .tapFocusesField()
                             .onSubmit {
                                 guard let operation = session.accountOperationLease() else { return }
                                 Task { await reload(operation: operation) }
@@ -257,6 +258,7 @@ private struct CoachInvitationSheet: View {
                         .disabled(busy)
                         .padding(14)
                         .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                        .contentShape(Rectangle()).onTapGesture { emailFocused = true }
 
                     CoachScopeSelector(
                         scopes: $scopes,
@@ -552,6 +554,7 @@ private struct CoachTextField: View {
                 .font(APEXFont.body(14, weight: .semibold))
                 .padding(12)
                 .background(.white.opacity(0.84), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .tapFocusesField()
         }
     }
 }

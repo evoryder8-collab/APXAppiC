@@ -662,6 +662,7 @@ struct CustomWorkoutBuilder: View {
                             .padding(.horizontal, 13)
                             .frame(minHeight: 44)
                             .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 13))
+                            .contentShape(Rectangle()).onTapGesture { searchFocused = true }
                             .autocorrectionDisabled()
                             .accessibilityIdentifier("custom-workout-search")
 

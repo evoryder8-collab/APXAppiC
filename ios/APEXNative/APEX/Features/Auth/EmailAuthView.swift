@@ -189,6 +189,7 @@ struct EmailAuthView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 14)
         .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 15))
+        .tapFocusesField()
     }
 }
 

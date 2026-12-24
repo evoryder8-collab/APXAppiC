@@ -555,6 +555,7 @@ struct MealComposerView: View {
                             .padding(.horizontal, 12)
                             .padding(.vertical, 9)
                             .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 16))
+                            .tapFocusesField()
                         }
 
                         StackingRow(spacing: 10) {
@@ -1287,6 +1288,7 @@ private struct MealComposerItemCard: View {
                         .frame(minWidth: 65)
                         .padding(.vertical, 11)
                         .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .tapFocusesField()
 
                     unitMenu(width: 84, height: 48, fontSize: 13, radius: 14)
 
@@ -1381,6 +1383,7 @@ private struct MealComposerItemCard: View {
             .frame(width: amountWidth)
             .padding(.vertical, 7)
             .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .tapFocusesField()
 
         unitMenu(
             width: MealComposerCompactLayout.unitControlWidth,

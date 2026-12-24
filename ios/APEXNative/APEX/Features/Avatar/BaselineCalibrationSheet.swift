@@ -513,6 +513,7 @@ struct BaselineCalibrationSheet: View {
                     .padding(.horizontal, 14)
                     .frame(minHeight: 52)
                     .background(.white.opacity(0.86), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                    .contentShape(Rectangle()).onTapGesture { focusedField = .source }
                     .accessibilityIdentifier("calibration.result.source")
             }
             DatePicker(
@@ -775,6 +776,7 @@ struct BaselineCalibrationSheet: View {
             .padding(.horizontal, 14)
             .frame(minHeight: 52)
             .background(.white.opacity(0.86), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .contentShape(Rectangle()).onTapGesture { focusedField = focus }
         }
     }
 

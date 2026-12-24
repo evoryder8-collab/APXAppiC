@@ -271,6 +271,7 @@ struct RunDebriefView: View {
                                 .lineLimit(2...5)
                                 .padding(13)
                                 .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 18))
+                                .tapFocusesField()
 
                             if discomfort == "changed_movement" {
                                 Text(language.text("Orbit records what you report and can reduce training load. It does not diagnose an injury. Consider professional advice if symptoms persist or concern you."))

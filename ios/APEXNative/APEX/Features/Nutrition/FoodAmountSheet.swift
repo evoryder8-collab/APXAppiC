@@ -351,6 +351,7 @@ struct FoodAmountSheet: View {
                     .padding(.horizontal, 14)
                     .frame(minHeight: 46)
                     .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .contentShape(Rectangle()).onTapGesture { quantityFocused = true }
                     .onChange(of: quantityText) { _, value in
                         // The text is rounded for reading; only what is typed changes the amount.
                         guard value != shownQuantity(quantity) else { return }

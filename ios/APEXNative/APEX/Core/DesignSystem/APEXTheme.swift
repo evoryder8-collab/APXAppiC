@@ -412,6 +412,19 @@ extension View {
     func apexPageMargins() -> some View {
         padding(.horizontal, 18)
     }
+
+    /// The box drawn around a text field takes the tap too. By itself only the line of text does.
+    func tapFocusesField() -> some View {
+        modifier(TapFocusesField())
+    }
+}
+
+private struct TapFocusesField: ViewModifier {
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content.focused($focused).contentShape(Rectangle()).onTapGesture { focused = true }
+    }
 }
 
 /// The minus of a step control, as high as the plus beside it. The bare glyph is flat, and a system button

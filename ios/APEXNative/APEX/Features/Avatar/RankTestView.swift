@@ -56,6 +56,7 @@ struct RankTestView: View {
                                 .monospacedDigit().multilineTextAlignment(.center)
                                 .keyboardType(.numberPad).focused($entering)
                                 .padding(12).background(.white.opacity(0.08), in: .rect(cornerRadius: 18))
+                                .contentShape(Rectangle()).onTapGesture { entering = true }
                                 .accessibilityLabel(language.text("Reps completed"))
                                 .accessibilityIdentifier("ranks.reps")
                                 .disabled(saving)
