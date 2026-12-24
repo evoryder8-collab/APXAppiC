@@ -94,10 +94,27 @@ final class ProgressCameraTests: XCTestCase {
         return Layout(frames: frames.value, safe: host.view.bounds.inset(by: host.view.safeAreaInsets))
     }
 
+    /// The iOS 27 simulator of a slow Mac hands back a black picture at times. It is asked again for five seconds,
+    /// and then the layers are drawn without it.
     private func picture(of window: UIWindow) -> UIImage {
-        UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
+        for _ in 0..<20 {
+            let image = renderer.image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+            if !isBlack(image) { return image }
+            RunLoop.current.run(until: .now + 0.25)
         }
+        return renderer.image { window.layer.render(in: $0.cgContext) }
+    }
+
+    private func isBlack(_ image: UIImage) -> Bool {
+        var pixels = [UInt8](repeating: 0, count: 40 * 80 * 4)
+        let context = CGContext(
+            data: &pixels, width: 40, height: 80, bitsPerComponent: 8, bytesPerRow: 40 * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        )
+        guard let context, let drawn = image.cgImage else { return true }
+        context.draw(drawn, in: CGRect(x: 0, y: 0, width: 40, height: 80))
+        return !pixels.enumerated().contains { $0.offset % 4 != 3 && $0.element > 8 }
     }
 
     /// A layout is a visual thing. Run with TEST_RUNNER_APEX_LAYOUT_SHOTS set
