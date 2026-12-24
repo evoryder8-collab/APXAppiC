@@ -155,17 +155,19 @@ struct APEXTopBar: View {
                beside the logo, which reads as a rendering fault rather than as
                a name that did not fit. */
             if let name = PersonName.given(profile?.displayName), !dynamicTypeSize.isAccessibilitySize {
-                Text(name.uppercased())
-                    .font(APEXFont.mono(10))
-                    .tracking(2)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    /* The name yields first when the bar is crowded: it is the
-                       one thing here the user already knows. */
-                    .layoutPriority(-1)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 9)
-                    .background(.white.opacity(0.55), in: Capsule())
+                ViewThatFits(in: .horizontal) {
+                    Text(name.uppercased())
+                        .font(APEXFont.mono(10))
+                        .tracking(2)
+                        .lineLimit(1)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 9)
+                        .background(.white.opacity(0.55), in: Capsule())
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                /* The name yields first when the bar is crowded: it is the one thing here
+                   the user already knows. It shows whole or not at all, never as "CONS…". */
+                .layoutPriority(-1)
             }
             if let nudges, !nudges.pending.isEmpty {
                 Button(action: { onOpenNudges?() }) {

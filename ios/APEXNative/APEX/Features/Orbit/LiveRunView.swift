@@ -75,8 +75,13 @@ struct LiveRunView: View {
                             Text(language.text("PLANNED") + " · " + language.format("%d min", targetMinutes).replacingOccurrences(of: " ", with: "\u{00A0}"))
                                 .font(APEXFont.mono(10))
                         }
-                        if location.weakGPS { Text(language.text("WEAK GPS")).font(APEXFont.mono(8)).foregroundStyle(APEXColor.amber) }
+                        if location.weakGPS { Text(language.text("WEAK GPS")).font(APEXFont.mono(10)).foregroundStyle(APEXColor.amber) }
                     }
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    // The map can be any color behind these words.
+                    .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     Spacer()
                     Button { position = .userLocation(followsHeading: true, fallback: .automatic) } label: {
                         Image(systemName: "location.fill").frame(width: 45, height: 45).background(.black.opacity(0.5), in: Circle())

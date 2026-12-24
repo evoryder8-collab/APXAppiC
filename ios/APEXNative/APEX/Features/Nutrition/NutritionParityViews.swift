@@ -1922,7 +1922,7 @@ private struct DaylineEntryRow: View {
                             Text(language.text(entry.title))
                                 .font(APEXFont.display(16))
                                 .foregroundStyle(.white)
-                                .lineLimit(1)
+                                .lineLimit(2)
                                 .accessibilityIdentifier("meal-dayline-title-\(entry.slot)")
                             if let meal = entry.loggedMeal, entry.recorded {
                                 Text(language.format("%d kcal · finish recorded", Int(meal.totalKcal.rounded())))

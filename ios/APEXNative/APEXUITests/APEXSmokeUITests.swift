@@ -4636,6 +4636,7 @@ final class APEXSmokeUITests: XCTestCase {
 
         var app = open(["-apex-ui-test-open-water"])
         XCTAssertTrue(app.buttons["hydration-done"].firstMatch.waitForExistence(timeout: 8))
+        Thread.sleep(forTimeInterval: 8)  // the body figure is a web page that draws after the screen is there
         pages("water", app, 3)
         app.buttons["hydration-done"].firstMatch.tap()
         pages("today", app, limit)
@@ -4653,6 +4654,7 @@ final class APEXSmokeUITests: XCTestCase {
         app = open()
         openFirstTrainingDay(app)
         XCTAssertTrue(app.buttons["workout-start-session"].firstMatch.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 12)
         pages("day", app, 4)
         app = open()
         openTrackedDay(app)

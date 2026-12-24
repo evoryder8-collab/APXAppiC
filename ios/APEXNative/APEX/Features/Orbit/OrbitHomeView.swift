@@ -186,6 +186,7 @@ struct OrbitHomeView: View {
                                 .font(APEXFont.body(11, weight: .medium))
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
+                        .multilineTextAlignment(.leading)
                     }
                     .tint(APEXColor.cyan)
                 }

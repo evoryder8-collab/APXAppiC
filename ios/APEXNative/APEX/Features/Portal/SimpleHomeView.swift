@@ -1076,8 +1076,8 @@ private struct SimpleMetric: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 3)
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: 84)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 84, maxHeight: .infinity)
         .background(.ultraThinMaterial.opacity(0.84), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(done ? APEXColor.green.opacity(0.26) : .white.opacity(0.82)))
         }

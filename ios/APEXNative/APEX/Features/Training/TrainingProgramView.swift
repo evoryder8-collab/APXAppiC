@@ -948,7 +948,9 @@ struct WorkoutSessionModeButtons: View {
                                 .font(APEXFont.body(10, weight: .medium))
                                 .multilineTextAlignment(.center)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 92)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, minHeight: 92, maxHeight: .infinity)
                         .foregroundStyle(mode == preferred ? .white : APEXColor.ink)
                         .background(
                             mode == preferred ? AnyShapeStyle(accent.gradient) : AnyShapeStyle(.white.opacity(0.7)),
