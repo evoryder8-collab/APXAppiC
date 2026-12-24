@@ -4558,6 +4558,10 @@ final class APEXSmokeUITests: XCTestCase {
     func testPicturesOfTheMainScreensInGerman() { photographMainScreens("de") }
     func testPicturesOfTheMainScreensInThai() { photographMainScreens("th") }
     func testPicturesOfTheMainScreensInRomanian() { photographMainScreens("ro") }
+    func testPicturesOfTheMainScreensInSpanish() { photographMainScreens("es") }
+    func testPicturesOfTheMainScreensInPortuguese() { photographMainScreens("pt") }
+    func testPicturesOfTheMainScreensInItalian() { photographMainScreens("it") }
+    func testPicturesOfTheMainScreensInJapanese() { photographMainScreens("ja") }
     func testPicturesOfTheMainScreensInGermanAtTheLargestText() { photographMainScreens("de", size: "AccessibilityXXXL", limit: 14) }
     func testPicturesOfTheMainScreensInRomanianAtTheLargestText() { photographMainScreens("ro", size: "AccessibilityXXXL", limit: 14) }
 
@@ -4566,9 +4570,13 @@ final class APEXSmokeUITests: XCTestCase {
     private func photographMainScreens(_ language: String, size: String = "L", limit: Int = 7) {
         continueAfterFailure = true
         let words = [
-            "de": (done: "Fertig", plan: "Plan", run: "Freier Lauf", start: "Lauf starten", close: "Schließen", discard: "Lauf verwerfen"),
-            "th": (done: "เสร็จ", plan: "วางแผน", run: "วิ่งอิสระ", start: "เริ่มวิ่ง", close: "ปิด", discard: "ทิ้งการวิ่ง"),
-            "ro": (done: "Gata", plan: "Plan", run: "Alergare liberă", start: "Începe alergarea", close: "Închide", discard: "Șterge alergarea"),
+            "de": (plan: "Plan", run: "Freier Lauf", start: "Lauf starten", close: "Schließen", discard: "Lauf verwerfen"),
+            "th": (plan: "วางแผน", run: "วิ่งอิสระ", start: "เริ่มวิ่ง", close: "ปิด", discard: "ทิ้งการวิ่ง"),
+            "ro": (plan: "Plan", run: "Alergare liberă", start: "Începe alergarea", close: "Închide", discard: "Șterge alergarea"),
+            "es": (plan: "Plan", run: "Carrera libre", start: "Iniciar carrera", close: "Cerrar", discard: "Descartar la carrera"),
+            "pt": (plan: "Plano", run: "Corrida livre", start: "Iniciar corrida", close: "Fechar", discard: "Descartar corrida"),
+            "it": (plan: "Piano", run: "Corsa libera", start: "Avvia corsa", close: "Chiudi", discard: "Scarta la corsa"),
+            "ja": (plan: "プラン", run: "フリーラン", start: "ランを開始", close: "閉じる", discard: "ランを破棄"),
         ][language]!
         // Phones that count and write otherwise than the app's language: numbers, dates and years must follow the app.
         let phone = ["-AppleLocale", language == "th" ? "th_TH@calendar=buddhist" : "en_US"]
