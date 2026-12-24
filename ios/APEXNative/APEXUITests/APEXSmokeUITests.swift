@@ -202,7 +202,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["induction-next"].isEnabled, "Continue must guide the user to the missing question, not silently disable itself")
         app.buttons["induction-next"].tap()
         let recency = app.buttons["induction-choice-six_to_twelve_months"]
-        XCTAssertTrue(recency.isHittable)
+        XCTAssertTrue(becomes(recency, "hittable == true"))
         XCTAssertLessThan(recency.frame.maxY, app.buttons["induction-next"].frame.minY)
         capture("normal-week-training-recency-guidance")
         app.buttons["induction-choice-six_to_twelve_months"].tap()
@@ -210,7 +210,7 @@ final class APEXSmokeUITests: XCTestCase {
 
         app.buttons["induction-movement-cardiorespiratory-capable"].tap()
         app.buttons["induction-next"].tap()
-        XCTAssertTrue(app.buttons["induction-movement-upper_strength-developing"].isHittable)
+        XCTAssertTrue(becomes(app.buttons["induction-movement-upper_strength-developing"], "hittable == true"))
         app.buttons["induction-movement-upper_strength-developing"].tap()
         app.buttons["induction-next"].tap()
         app.buttons["induction-movement-lower_strength-strong"].tap()
@@ -221,17 +221,17 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["induction-choice-home"].tap()
         app.buttons["induction-next"].tap()
         let sessions = app.buttons["induction-sessions-3"]
-        XCTAssertTrue(sessions.isHittable)
+        XCTAssertTrue(becomes(sessions, "hittable == true"))
         sessions.tap()
         app.buttons["induction-next"].tap()
         let timeChoice = app.buttons["induction-time-45"]
-        XCTAssertTrue(timeChoice.isHittable)
+        XCTAssertTrue(becomes(timeChoice, "hittable == true"))
         timeChoice.tap()
         app.buttons["induction-next"].tap()
 
         app.buttons["induction-next"].tap()
         let noConcerns = app.buttons["induction-health-none"]
-        XCTAssertTrue(noConcerns.isHittable)
+        XCTAssertTrue(becomes(noConcerns, "hittable == true"))
         tapClearOfDock(noConcerns)
         app.buttons["induction-next"].tap()
 
@@ -282,7 +282,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(savePoints.waitForExistence(timeout: 3))
         savePoints.tap()
         XCTAssertTrue(skip.waitForExistence(timeout: 3), "optional workout questions may be skipped after the baseline")
-        XCTAssertTrue(skip.isHittable)
+        XCTAssertTrue(becomes(skip, "hittable == true"))
         skip.tap()
 
         let finishConsent = app.buttons["consent-finish"]
@@ -510,7 +510,7 @@ final class APEXSmokeUITests: XCTestCase {
 
         let info = app.buttons["nutrition-goal-info-recomp"]
         XCTAssertTrue(info.waitForExistence(timeout: 3))
-        XCTAssertTrue(info.isHittable)
+        XCTAssertTrue(becomes(info, "hittable == true"))
         XCTAssertTrue(app.buttons["nutrition-goal-info-maintain"].exists)
         XCTAssertTrue(app.buttons["nutrition-goal-info-bulk"].exists)
         info.tap()
@@ -601,7 +601,7 @@ final class APEXSmokeUITests: XCTestCase {
             }
             app.swipeUp()
         }
-        XCTAssertTrue(app.buttons["portal-logout"].isHittable, "log out stays at the end of the page")
+        XCTAssertTrue(becomes(app.buttons["portal-logout"], "hittable == true"), "log out stays at the end of the page")
         capture("settings-end")
     }
 
@@ -777,12 +777,12 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(scrollUntilVisible(create, in: app, attempts: 8))
         create.tap()
         XCTAssertTrue(app.staticTexts["Invitation ready"].waitForExistence(timeout: 4))
-        XCTAssertTrue(app.buttons["Share private invite"].isHittable)
+        XCTAssertTrue(becomes(app.buttons["Share private invite"], "hittable == true"))
         XCTAssertFalse(app.buttons["Create private invite"].exists, "success must not leave a second create action that revokes the first token")
         let reachable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: back)
         XCTAssertEqual(XCTWaiter.wait(for: [reachable], timeout: 5), .completed, "return must remain reachable above the invitation sheet")
         let close = app.buttons["Close"].firstMatch
-        XCTAssertTrue(close.isHittable)
+        XCTAssertTrue(becomes(close, "hittable == true"))
         XCTAssertGreaterThanOrEqual(close.frame.minY, back.frame.maxY)
         capture("developer-preview-coach-sheet-return")
         back.tap()
@@ -1226,7 +1226,7 @@ final class APEXSmokeUITests: XCTestCase {
             let notice = app.staticTexts["Location permission was denied. You can still plan manually or import GPX."]
             XCTAssertTrue(notice.waitForExistence(timeout: 5), size)
             let settings = app.descendants(matching: .any)["Open Settings"].firstMatch
-            XCTAssertTrue(settings.isHittable, size)
+            XCTAssertTrue(becomes(settings, "hittable == true"), size)
             XCTAssertGreaterThanOrEqual(settings.frame.height, 44, size)
             XCTAssertTrue(app.frame.contains(notice.frame), "\(size) \(notice.frame)")
             XCTAssertTrue(app.frame.contains(settings.frame), "\(size) \(settings.frame)")
@@ -1246,7 +1246,7 @@ final class APEXSmokeUITests: XCTestCase {
         func choose(_ text: String) {
             let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
             for _ in 0..<12 where !(row.waitForExistence(timeout: 1) && row.isHittable) { settings.swipeUp() }
-            XCTAssertTrue(row.isHittable, settings.debugDescription)
+            XCTAssertTrue(becomes(row, "hittable == true"), settings.debugDescription)
             row.tap()
         }
         // A simulator stops at the first page of Settings, a phone goes straight to the page of the app.
@@ -1382,7 +1382,7 @@ final class APEXSmokeUITests: XCTestCase {
             if tile.exists && tile.isHittable && tile.frame.minY > 90 { break }
             app.swipeDown()
         }
-        XCTAssertTrue(tile.isHittable)
+        XCTAssertTrue(becomes(tile, "hittable == true"))
         tapClearOfDock(tile)
         let chooser = app.descendants(matching: .any)["simple-training-chooser"].firstMatch
         XCTAssertTrue(chooser.waitForExistence(timeout: 3))
@@ -1501,7 +1501,7 @@ final class APEXSmokeUITests: XCTestCase {
             )
         ).firstMatch
         XCTAssertTrue(scrollUntilVisible(card, in: app))
-        XCTAssertTrue(card.isHittable)
+        XCTAssertTrue(becomes(card, "hittable == true"))
 
         card.swipeLeft()
         let collapsedDelete = app.buttons.matching(
@@ -1510,7 +1510,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(collapsedDelete.waitForExistence(timeout: 2))
         Thread.sleep(forTimeInterval: 0.75)
         XCTAssertTrue(collapsedDelete.exists, "the revealed delete tray must remain open after the finger lifts")
-        XCTAssertTrue(collapsedDelete.isHittable)
+        XCTAssertTrue(becomes(collapsedDelete, "hittable == true"))
     }
 
     func testMorningCheckAcceptsWeightWithoutForcingASleepScore() {
@@ -1563,7 +1563,7 @@ final class APEXSmokeUITests: XCTestCase {
             let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 8), name)
             for _ in 0..<12 where !app.frame.contains(button.frame) { app.swipeUp(velocity: .slow) }
-            XCTAssertTrue(button.isHittable, name)
+            XCTAssertTrue(becomes(button, "hittable == true"), name)
             XCTAssertTrue(app.frame.contains(button.frame), "\(name) is cut off: \(button.frame)")
         }
     }
@@ -1935,7 +1935,7 @@ final class APEXSmokeUITests: XCTestCase {
             )
         ).firstMatch
         XCTAssertTrue(scrollUntilVisible(compactDelete, in: app))
-        XCTAssertTrue(compactDelete.isHittable)
+        XCTAssertTrue(becomes(compactDelete, "hittable == true"))
         XCTAssertTrue(compactItemWater.exists)
         deleteAndUndo(compactDelete, in: app)
         capture("meal-composer-compact")
@@ -1961,7 +1961,7 @@ final class APEXSmokeUITests: XCTestCase {
             )
         ).firstMatch
         XCTAssertTrue(scrollUntilVisible(expandedDelete, in: app, attempts: 6))
-        XCTAssertTrue(expandedDelete.isHittable)
+        XCTAssertTrue(becomes(expandedDelete, "hittable == true"))
         deleteAndUndo(expandedDelete, in: app)
         capture("meal-composer-expanded")
 
@@ -2251,7 +2251,7 @@ final class APEXSmokeUITests: XCTestCase {
             if alert.waitForExistence(timeout: 2) { alert.buttons.firstMatch.tap() }
             let done = app.buttons["hydration-done"]
             XCTAssertTrue(done.waitForExistence(timeout: 6), size)
-            XCTAssertTrue(done.isHittable, size)
+            XCTAssertTrue(becomes(done, "hittable == true"), size)
             capture("water-\(size)-top")
 
             // The digits all have one width, so a cut amount is narrower than its characters.
@@ -2279,7 +2279,7 @@ final class APEXSmokeUITests: XCTestCase {
             for name in ["250 ml entfernen", "300 ml entfernen", "500 ml entfernen", "hydration-settings-bottom"] {
                 let button = app.buttons[name]
                 XCTAssertTrue(scrollUntilVisible(button, in: app, attempts: 20), "\(size): \(name)")
-                XCTAssertTrue(button.isHittable, "\(size): \(name)")
+                XCTAssertTrue(becomes(button, "hittable == true"), "\(size): \(name)")
                 XCTAssertGreaterThanOrEqual(button.frame.minX, app.frame.minX, "\(size): \(name)")
                 XCTAssertLessThanOrEqual(button.frame.maxX, app.frame.maxX, "\(size): \(name)")
                 // Five characters at the largest text need more than a quarter of the sheet.
@@ -2336,7 +2336,7 @@ final class APEXSmokeUITests: XCTestCase {
         ]
         func check(_ element: XCUIElement, _ name: String) {
             XCTAssertTrue(scrollUntilVisible(element, in: app), name)
-            XCTAssertTrue(element.isHittable, name)
+            XCTAssertTrue(becomes(element, "hittable == true"), name)
             XCTAssertGreaterThanOrEqual(element.frame.minX, app.frame.minX, name)
             XCTAssertLessThanOrEqual(element.frame.maxX, app.frame.maxX, name)
         }
@@ -2444,13 +2444,13 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertTrue(scrollUntilVisible(choice, in: app), card)
             XCTAssertGreaterThan(choice.frame.width, app.frame.width * 0.7, card)
             guard next.exists else { continue }
-            XCTAssertTrue(next.isHittable, card)
+            XCTAssertTrue(becomes(next, "hittable == true"), card)
             let back = app.buttons["Zurück"]
             if back.exists { XCTAssertGreaterThanOrEqual(back.frame.minY, next.frame.maxY, card) }
             next.tap()
         }
         let install = app.buttons["induction-install"]
-        XCTAssertTrue(install.isHittable)
+        XCTAssertTrue(becomes(install, "hittable == true"))
         XCTAssertLessThanOrEqual(install.frame.maxY, app.frame.maxY)
         capture("largest-builder-install")
     }
@@ -2576,7 +2576,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
 
         let confirm = app.buttons["food-amount-confirm"]
-        XCTAssertTrue(confirm.isHittable)
+        XCTAssertTrue(becomes(confirm, "hittable == true"))
         XCTAssertGreaterThanOrEqual(confirm.frame.minX, app.frame.minX + 16)
         XCTAssertLessThanOrEqual(confirm.frame.maxX, app.frame.maxX - 16)
         confirm.tap()
@@ -4470,7 +4470,10 @@ final class APEXSmokeUITests: XCTestCase {
 
     /// A slow Mac shows what a tap did seconds later: wait for the new state, never read it once.
     private func becomes(_ element: XCUIElement, _ state: String, _ arguments: Any...) -> Bool {
-        let reached = XCTNSPredicateExpectation(predicate: NSPredicate(format: state, argumentArray: arguments), object: element)
+        let predicate = NSPredicate(format: state, argumentArray: arguments)
+        // A wait looks for the first time after a full second.
+        if element.exists && predicate.evaluate(with: element) { return true }
+        let reached = XCTNSPredicateExpectation(predicate: predicate, object: element)
         return XCTWaiter().wait(for: [reached], timeout: 4) == .completed
     }
 

@@ -774,8 +774,12 @@ struct NutritionGoalPresetPicker: View {
                 Text(language.text(preset.label))
                     .font(APEXFont.body(10, weight: .bold))
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 4)
+                    // Below the information circle, which would cover the end of the word.
+                    .padding(.top, 36)
+                    .padding(.bottom, 8)
+                    .frame(minHeight: 58)
                     .foregroundStyle(active ? Color.white : Color.primary)
                     .background {
                         RoundedRectangle(cornerRadius: 15)
