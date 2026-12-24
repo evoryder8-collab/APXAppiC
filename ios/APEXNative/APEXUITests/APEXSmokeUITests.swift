@@ -745,7 +745,8 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(guest.staticTexts["Following along"].exists)
         // A guest follows the host's rounds, but goes through the movements of each at their own pace.
         let next = guest.buttons["workout-next-movement"]
-        for _ in 0..<4 { next.tap() }
+        tapOnceSettled(next)
+        for _ in 0..<3 { next.tap() }
         XCTAssertTrue(becomes(guest.descendants(matching: .any)["workout-movement-artwork"], "value BEGINSWITH '5/5'"))
         XCTAssertFalse(next.exists || guest.buttons["workout-end-set"].exists || guest.buttons["workout-pause-set"].exists)
         XCTAssertTrue(guest.buttons["workout-previous-movement"].isEnabled)
@@ -2812,7 +2813,7 @@ final class APEXSmokeUITests: XCTestCase {
 
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-side-switch"].waitForExistence(timeout: 2))
         XCTAssertFalse(app.descendants(matching: .any)["workout-phase-rest"].exists)
-        app.buttons["workout-continue-right-side"].tap()
+        tapOnceSettled(app.buttons["workout-continue-right-side"])
         XCTAssertTrue(pause.waitForExistence(timeout: 2))
         pause.tap()
         XCTAssertEqual(app.staticTexts["workout-current-side"].label, "Right side")
@@ -2890,7 +2891,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["workout-phase-side-switch"].exists)
 
         // Switched off, the next set is one leg, the switch pause, then the other leg.
-        app.buttons["workout-skip-rest"].tap()
+        tapOnceSettled(app.buttons["workout-skip-rest"])
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 2))
         order.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
         pause.tap()
@@ -2946,7 +2947,7 @@ final class APEXSmokeUITests: XCTestCase {
         app.launch()
         openGuidedSet(app)
 
-        app.buttons["workout-end-set"].tap()
+        tapOnceSettled(app.buttons["workout-end-set"])
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 3))
         let held = app.textFields["exercise-fact-duration"]
         XCTAssertTrue(held.waitForExistence(timeout: 2))
@@ -3263,7 +3264,7 @@ final class APEXSmokeUITests: XCTestCase {
         let field = app.textFields["exercise-fact-reps"]
         let next = app.buttons["workout-skip-rest"]
         func record(_ reps: String) {
-            app.buttons["workout-end-set"].tap()
+            tapOnceSettled(app.buttons["workout-end-set"])
             XCTAssertTrue(rest.waitForExistence(timeout: 4))
             XCTAssertTrue(scrollUntilVisible(field, in: app))
             // Two taps select the number that is there, so typing replaces it.
@@ -3372,10 +3373,17 @@ final class APEXSmokeUITests: XCTestCase {
             if index == 3 { next.doubleTap() } else { next.tap() }
         }
         XCTAssertFalse(next.exists)
-        done.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
-        app.buttons["workout-skip-rest"].tap()
+        // Continue lies where Done was, and Next where Continue was. A double tap presses only the first.
+        sleep(1)
+        done.doubleTap()
+        let rest = app.descendants(matching: .any)["workout-phase-rest"]
+        XCTAssertTrue(rest.waitForExistence(timeout: 4))
+        sleep(1)
+        XCTAssertTrue(rest.exists, "A double tap on Done must not skip the rest")
+        app.buttons["workout-skip-rest"].doubleTap()
         XCTAssertTrue(becomes(image, "value == '1/5 · Bird-Dog'"), "The second round begins with the first movement")
+        sleep(1)
+        XCTAssertEqual(image.value as? String, "1/5 · Bird-Dog", "A double tap on Continue must not skip a movement")
     }
 
     func testACircuitOpensAgainOnTheMovementItWasClosedOn() {
@@ -3637,16 +3645,21 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["workout-rest-logged-set"].exists)
     }
 
+    /// Done, Next and Continue take no tap in the first moment after they appear, so a double tap presses only one.
+    private func tapOnceSettled(_ button: XCUIElement) {
+        sleep(1)
+        button.tap()
+    }
+
     private func finishCircuitRound(in app: XCUIApplication) {
         let next = app.buttons["workout-next-movement"], done = app.buttons["workout-end-set"]
         for step in 2...5 {
-            next.tap()
+            if step == 2 { tapOnceSettled(next) } else { next.tap() }
             let image = app.descendants(matching: .any)["workout-movement-artwork"]
             XCTAssertTrue(becomes(image, "value BEGINSWITH %@", "\(step)/5"))
         }
         XCTAssertTrue(done.isHittable)
-        sleep(1) // Done takes no tap in the first moment after Next.
-        done.tap()
+        tapOnceSettled(done)
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
     }
 
@@ -4213,7 +4226,7 @@ final class APEXSmokeUITests: XCTestCase {
                 continue
             }
             if app.buttons["workout-skip-rest"].exists {
-                app.buttons["workout-skip-rest"].tap()
+                tapOnceSettled(app.buttons["workout-skip-rest"])
                 continue
             }
             // Between two phases none of them is there, on a slow Mac for seconds.

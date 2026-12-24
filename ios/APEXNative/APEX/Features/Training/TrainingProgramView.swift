@@ -1917,8 +1917,8 @@ struct WorkoutPlayerView: View {
     @State private var performedFinish: Date?
     @State private var reviewedCompletionRows: Set<Int> = []
     @State private var lastClockTick = Date()
-    /// When the circuit last changed its movement, in seconds since the phone was started.
-    @State private var movementShownAt: TimeInterval = 0
+    /// When the buttons at the bottom last changed their meaning, in seconds since the phone was started.
+    @State private var controlsChangedAt: TimeInterval = 0
     @State private var suspendedAt: Date?
     @State private var lastDraftSave = Date.distantPast
     @State private var showAlreadyFinished = false
@@ -2191,9 +2191,9 @@ struct WorkoutPlayerView: View {
         if canPress || next != nil {
             Button {
                 if let next {
-                    showCircuitStep(next)
-                } else if ProcessInfo.processInfo.systemUptime - movementShownAt > 0.6 {
-                    // Done takes the place of Next: a double tap on Next must not end the round.
+                    // Between the movements a fast tap counts, but the first Next lies where Continue was.
+                    if next > 1 || controlsSettled { showCircuitStep(next) }
+                } else {
                     press(.advance) { endCurrentSet(skipped: false) }
                 }
             } label: {
@@ -2235,7 +2235,7 @@ struct WorkoutPlayerView: View {
         guard let circuit else { return }
         cancelAnnouncement()
         setExecution.circuitStep = step
-        movementShownAt = ProcessInfo.processInfo.systemUptime
+        controlsChangedAt = ProcessInfo.processInfo.systemUptime
         if room == nil {
             // A shared workout keeps the room's clock and its pause.
             repElapsed = 0
@@ -2361,6 +2361,10 @@ struct WorkoutPlayerView: View {
         }
         .onChange(of: scenePhase) { _, next in
             handleScenePhase(next)
+        }
+        // Within a group without a rest, one set follows the other in the same phase.
+        .onChange(of: [phase.rawValue, String(currentIndex), String(currentSet)]) { _, _ in
+            controlsChangedAt = ProcessInfo.processInfo.systemUptime
         }
         .onChange(of: phase) { _, next in
             syncScreenLock()
@@ -3008,7 +3012,8 @@ struct WorkoutPlayerView: View {
         return GlassCard(radius: 34, padding: compact ? 16 : 22) {
             VStack(spacing: compact ? 10 : 17) {
                 if let current {
-                    let name = wholeWords(language.text(current.name), size: 32, smallest: 24)
+                    // In a circuit the movement and its amount matter more than the name of the circuit.
+                    let name = wholeWords(language.text(current.name), size: circuit == nil ? 32 : 24, smallest: 24)
                         .multilineTextAlignment(.center)
                     setHeader {
                         if let counter = setCounterLine(current) {
@@ -3077,49 +3082,52 @@ struct WorkoutPlayerView: View {
                         .frame(height: compact ? nil : 174)
                     }
 
-                    if let hold = timedSeconds(current) {
-                        holdCountdown(hold)
-                        Text(language.text("Remaining"))
-                            .font(APEXFont.mono(13))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                    } else if let circuit, let circuitStep {
-                        // Close together, so "per side" stays above the buttons on the smallest phone.
-                        VStack(spacing: 2) {
-                            Text(circuit.steps[circuitStep].amount)
-                                .font(APEXFont.mono(56, cap: 72))
+                    VStack(spacing: compact ? 10 : 17) {
+                        if let hold = timedSeconds(current) {
+                            holdCountdown(hold)
+                            Text(language.text("Remaining"))
+                                .font(APEXFont.mono(13))
+                                .foregroundStyle(APEXColor.secondaryInk)
+                        } else if let circuit, let circuitStep {
+                            // Close together, so "per side" stays above the buttons on the smallest phone.
+                            VStack(spacing: 2) {
+                                Text(circuit.steps[circuitStep].amount)
+                                    .font(APEXFont.mono(56, cap: 72))
+                                    .foregroundStyle(accent)
+                                Text(circuit.dose(at: circuitStep, language: language))
+                                    .font(APEXFont.mono(15, cap: 44))
+                                    .foregroundStyle(APEXColor.secondaryInk)
+                                    .multilineTextAlignment(.center)
+                            }
+                        } else if !PlayerTimeline.usesAutomaticCadence(for: current) {
+                            Text("\(actualReps)")
+                                .font(APEXFont.mono(72))
                                 .foregroundStyle(accent)
-                            Text(circuit.dose(at: circuitStep, language: language))
-                                .font(APEXFont.mono(15, cap: 44))
+                            Text(language.format(
+                                "%@ target · tap Done when completed",
+                                language.text(CustomWorkoutBuilder.workLabel(for: current.repUnit))
+                            ))
+                                .font(APEXFont.mono(13))
                                 .foregroundStyle(APEXColor.secondaryInk)
                                 .multilineTextAlignment(.center)
-                        }
-                    } else if !PlayerTimeline.usesAutomaticCadence(for: current) {
-                        Text("\(actualReps)")
-                            .font(APEXFont.mono(72))
-                            .foregroundStyle(accent)
-                        Text(language.format(
-                            "%@ target · tap Done when completed",
-                            language.text(CustomWorkoutBuilder.workLabel(for: current.repUnit))
-                        ))
-                            .font(APEXFont.mono(13))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                            .multilineTextAlignment(.center)
-                    } else {
-                        /* Auto-paced rep counter */
-                        Text("\(alternatingLeg?.rep ?? actualReps)")
-                            .font(APEXFont.mono(84))
-                            .foregroundStyle(accent)
-                            .contentTransition(.numericText())
-                        if let target = targetReps(current) {
-                            Text(language.format("of %d · counted for you", target))
-                                .font(APEXFont.mono(13))
-                                .foregroundStyle(APEXColor.secondaryInk)
                         } else {
-                            Text(language.text("to failure · tap done when you stop"))
-                                .font(APEXFont.mono(13))
-                                .foregroundStyle(APEXColor.secondaryInk)
+                            /* Auto-paced rep counter */
+                            Text("\(alternatingLeg?.rep ?? actualReps)")
+                                .font(APEXFont.mono(84))
+                                .foregroundStyle(accent)
+                                .contentTransition(.numericText())
+                            if let target = targetReps(current) {
+                                Text(language.format("of %d · counted for you", target))
+                                    .font(APEXFont.mono(13))
+                                    .foregroundStyle(APEXColor.secondaryInk)
+                            } else {
+                                Text(language.text("to failure · tap done when you stop"))
+                                    .font(APEXFont.mono(13))
+                                    .foregroundStyle(APEXColor.secondaryInk)
+                            }
                         }
                     }
+                    .id("set-number")
 
                     if let line = tempoLine(current) {
                         Text(line)
@@ -3130,6 +3138,11 @@ struct WorkoutPlayerView: View {
                 }
             }
             .frame(maxWidth: .infinity)
+        }
+        .onChange(of: [currentIndex, currentSet, circuitStep ?? 0], initial: true) { _, _ in
+            // On a small phone the number would lie behind the buttons. Where it is in sight nothing moves.
+            guard !compact else { return }
+            Task { proxy.scrollTo("set-number", anchor: .bottom) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("workout-phase-active")
@@ -4146,7 +4159,11 @@ struct WorkoutPlayerView: View {
 
     private var canPress: Bool { room?.canControl ?? true }
 
+    private var controlsSettled: Bool { ProcessInfo.processInfo.systemUptime - controlsChangedAt > 0.6 }
+
     private func press(_ action: TrainTogether.Action, otherwise solo: () -> Void) {
+        // Done, Next and Continue share one place: a double tap on one must not press the one that follows.
+        if action == .advance, !controlsSettled { return }
         if let room { room.send(action) } else { solo() }
     }
 
