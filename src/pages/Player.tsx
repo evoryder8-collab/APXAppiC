@@ -812,7 +812,10 @@ export function Player() {
             className="w-full"
             onClickCapture={(event) => {
               // Pause or Done of a set lies where Skip of the rest was: a double tap must press only the first.
-              if (performance.now() - cardShownAt.current < 600) event.stopPropagation()
+              if (performance.now() - cardShownAt.current < 600) {
+                event.stopPropagation()
+                event.preventDefault() // a checkbox would change without the player hearing of it
+              }
             }}
           >
             {block && (

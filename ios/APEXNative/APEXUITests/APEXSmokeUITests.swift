@@ -3279,7 +3279,7 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["workout-skip-active-set"].waitForExistence(timeout: 4))
         }
         func skip() {
-            app.buttons["workout-skip-active-set"].tap()
+            tapOnceSettled(app.buttons["workout-skip-active-set"])
             XCTAssertTrue(rest.waitForExistence(timeout: 4))
         }
         record("12")
@@ -3642,7 +3642,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(skip.waitForExistence(timeout: 5))
         XCTAssertTrue(skip.isHittable)
         XCTAssertLessThanOrEqual(skip.frame.maxY, app.descendants(matching: .any)["workout-movement-artwork"].frame.minY)
-        skip.tap()
+        tapOnceSettled(skip)
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any)["workout-rest-logged-set"].exists)
     }
@@ -4224,7 +4224,7 @@ final class APEXSmokeUITests: XCTestCase {
                 continue
             }
             if app.buttons["workout-skip-active-set"].exists {
-                app.buttons["workout-skip-active-set"].tap()
+                tapOnceSettled(app.buttons["workout-skip-active-set"])
                 continue
             }
             if app.buttons["workout-skip-rest"].exists {

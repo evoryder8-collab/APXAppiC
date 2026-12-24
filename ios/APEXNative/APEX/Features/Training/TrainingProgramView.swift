@@ -2235,7 +2235,7 @@ struct WorkoutPlayerView: View {
         guard let circuit else { return }
         cancelAnnouncement()
         setExecution.circuitStep = step
-        controlsChangedAt = ProcessInfo.processInfo.systemUptime
+        if step > 0 { controlsChangedAt = ProcessInfo.processInfo.systemUptime }
         if room == nil {
             // A shared workout keeps the room's clock and its pause.
             repElapsed = 0
@@ -2362,8 +2362,8 @@ struct WorkoutPlayerView: View {
         .onChange(of: scenePhase) { _, next in
             handleScenePhase(next)
         }
-        // Within a group without a rest, one set follows the other in the same phase.
-        .onChange(of: [phase.rawValue, String(currentIndex), String(currentSet)]) { _, _ in
+        // Without a rest one set follows the other in the same phase, and a lobby can lead straight into the first.
+        .onChange(of: [phase.rawValue, String(currentIndex), String(currentSet), String(showingActiveSet)]) { _, _ in
             controlsChangedAt = ProcessInfo.processInfo.systemUptime
         }
         .onChange(of: phase) { _, next in
@@ -3031,7 +3031,7 @@ struct WorkoutPlayerView: View {
                            and on a carry you walk once. The movement says what
                            its unit of work is called. */
                         SetSkipButton(title: language.format("Skip %@", setNoun(current)), proxy: proxy) {
-                            if room != nil { skipMyRoomSet() } else { endCurrentSet(skipped: true) }
+                            if room != nil { skipMyRoomSet() } else if controlsSettled { endCurrentSet(skipped: true) }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -4163,11 +4163,13 @@ struct WorkoutPlayerView: View {
     private var controlsSettled: Bool { ProcessInfo.processInfo.systemUptime - controlsChangedAt > 0.6 }
 
     private func press(_ action: TrainTogether.Action, otherwise solo: () -> Void) {
-        // Done, Next and Continue share one place: a double tap on one must not press the one that follows.
-        if action == .advance {
+        switch action {
+        case .advance, .addTime:
+            // Done, Next and the buttons of the rest share one place: a double tap must not press the one that follows.
             guard controlsSettled else { return }
-            // In a shared workout the screen follows the press only with the next tick.
-            controlsChangedAt = ProcessInfo.processInfo.systemUptime
+            // The screen follows a shared workout with the next tick. A tap is meant for the step it shows.
+            if let room, let shown = lastRoomStep, !room.step().isSameStep(as: shown) { return }
+        default: break
         }
         if let room { room.send(action) } else { solo() }
     }
