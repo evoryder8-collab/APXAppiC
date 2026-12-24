@@ -114,9 +114,9 @@ struct TrainingCalendarView: View {
                     monthArrow("chevron.left", edge: .leading)
                 }
                 .buttonStyle(.plain)
-                .padding(.vertical, -14)
                 .accessibilityLabel(language.text("Previous month"))
                 .accessibilityIdentifier("calendar-previous-month")
+                .padding(.vertical, -14)
                 Spacer()
                 Text(TrainingCalendarDay.monthTitle(month, locale: language.language.locale).uppercased(with: language.language.locale))
                     .font(APEXFont.mono(11, weight: .bold))
@@ -128,9 +128,9 @@ struct TrainingCalendarView: View {
                     monthArrow("chevron.right", edge: .trailing)
                 }
                 .buttonStyle(.plain)
-                .padding(.vertical, -14)
                 .accessibilityLabel(language.text("Next month"))
                 .accessibilityIdentifier("calendar-next-month")
+                .padding(.vertical, -14)
             }
             .foregroundStyle(APEXColor.secondaryInk)
 

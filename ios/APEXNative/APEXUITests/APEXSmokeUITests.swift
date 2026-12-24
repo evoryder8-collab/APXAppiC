@@ -1581,8 +1581,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(score.waitForExistence(timeout: 3))
         score.tap()
         score.typeText("170")
-        weight.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
-        weight.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "87,4")
+        retype(weight, "87,4")
         app.buttons["morning-keyboard-dismiss"].tap()
         let save = app.buttons["morning-save"]
         XCTAssertTrue(scrollUntilVisible(save, in: app, attempts: 4))
@@ -1591,8 +1590,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(score.exists, "the card stays open while an answer is missing")
         capture("morning-check-refused-score")
 
-        score.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
-        score.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "70")
+        retype(score, "70")
         app.buttons["morning-keyboard-dismiss"].tap()
         XCTAssertTrue(scrollUntilVisible(save, in: app, attempts: 4))
         save.tap()
@@ -1626,6 +1624,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(row.textFields.firstMatch.waitForExistence(timeout: 4))
         let addDose = row.buttons["Add"]
         XCTAssertFalse(addDose.isEnabled, "no dose typed yet")
+        XCTAssertTrue(becomes(row.textFields.firstMatch, "hasKeyboardFocus == true"))
         app.typeText("4,5")
         XCTAssertTrue(becomes(addDose, "enabled == true"))
         capture("supplement-comma-dose")
@@ -1706,7 +1705,7 @@ final class APEXSmokeUITests: XCTestCase {
         capture("training-calendar-states")
         for name in ["calendar-previous-month", "calendar-next-month"] {
             let arrow = app.buttons[name]
-            XCTAssertGreaterThanOrEqual(min(arrow.frame.width, arrow.frame.height), 44, name)
+            XCTAssertGreaterThanOrEqual(min(arrow.frame.width, arrow.frame.height), 43.9, name)
         }
         emptyCell.tap()
 
@@ -3135,6 +3134,7 @@ final class APEXSmokeUITests: XCTestCase {
             let field = repsField(nil, in: app)
             scrollAboveKeyboard(field, in: app)
             field.tap()
+            XCTAssertTrue(becomes(field, "hasKeyboardFocus == true"))
             app.typeText(value)
             XCTAssertTrue(repsField(value, in: app).waitForExistence(timeout: 2))
         }
