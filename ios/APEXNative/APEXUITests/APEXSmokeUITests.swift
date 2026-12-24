@@ -2359,6 +2359,8 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(picker.waitForExistence(timeout: 4))
         capture("largest-composer")
         check(picker, "food picker")
+        // The page shows through in the strip below the save bar, and a tap there opens nothing.
+        scrollAboveKeyboard(picker, in: app)
         tapClearOfDock(picker)
         let search = app.textFields["food-memory-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 4))
@@ -3116,7 +3118,8 @@ final class APEXSmokeUITests: XCTestCase {
             func edge(_ y: CGFloat) -> XCUICoordinate {
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: y * bottom / app.frame.height))
             }
-            edge(0.85).press(forDuration: 0.05, thenDragTo: edge(0.6), withVelocity: 300, thenHoldForDuration: 0.2)
+            // The lowest part belongs to the bar with the save button, which does not scroll.
+            edge(0.7).press(forDuration: 0.05, thenDragTo: edge(0.45), withVelocity: 300, thenHoldForDuration: 0.2)
         }
         XCTFail("\(field) stays out of reach")
     }
