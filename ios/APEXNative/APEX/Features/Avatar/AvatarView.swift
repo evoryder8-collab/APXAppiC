@@ -383,8 +383,8 @@ struct AvatarView: View {
             } else {
                 Chart(metrics) { item in
                     if let resting = item.restingHeartRate {
-                        LineMark(x: .value("Date", item.date), y: .value("Resting heart rate", resting)).foregroundStyle(APEXColor.cyan).interpolationMethod(.catmullRom)
-                        PointMark(x: .value("Date", item.date), y: .value("Resting heart rate", resting)).foregroundStyle(APEXColor.cyan)
+                        LineMark(x: .value("Date", language.dateKey(item.date)), y: .value("Resting heart rate", resting)).foregroundStyle(APEXColor.cyan).interpolationMethod(.catmullRom)
+                        PointMark(x: .value("Date", language.dateKey(item.date)), y: .value("Resting heart rate", resting)).foregroundStyle(APEXColor.cyan)
                     }
                 }
                 .chartXAxis(.hidden).chartYAxis { AxisMarks(position: .leading) }.foregroundStyle(.white.opacity(0.55)).frame(height: 150)
@@ -1329,8 +1329,6 @@ private struct StrengthHistoryCard: View {
                               y: .value(loadAxisTitle, unit.value(fromKilograms: point.kg)))
                         .symbolSize(point.sessionID == last.sessionID ? 42 : 16)
                         .foregroundStyle(APEXColor.violet)
-                        .accessibilityLabel(language.dateKey(point.date))
-                        .accessibilityValue(formattedLoad(point.kg))
                 }
             }
             .chartXScale(domain: 0...1)
@@ -1345,6 +1343,16 @@ private struct StrengthHistoryCard: View {
             .chartYAxisLabel(loadAxisTitle)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(height: 180)
+            // iOS 27 merges the marks of a point and speaks its place on the axis, "0.5 to 0.6", instead of its day.
+            .accessibilityRepresentation {
+                HStack(spacing: 0) {
+                    ForEach(points, id: \.sessionID) { point in
+                        Text(language.dateKey(point.date))
+                            .accessibilityValue(formattedLoad(point.kg))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+            }
         }
     }
 
