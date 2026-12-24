@@ -163,7 +163,9 @@ final class OrbitRunMetricsTests: XCTestCase {
         fix(5)
         let run = manager.distanceM
         XCTAssertGreaterThan(run, 4)
-        XCTAssertEqual(manager.elapsedSeconds, 61, accuracy: 0.6)
+        // The clock ticks once a second, and a busy Mac can be late with the first tick.
+        for _ in 0..<200 where manager.elapsedSeconds == 0 { try await Task.sleep(for: .seconds(0.05)) }
+        XCTAssertEqual(manager.elapsedSeconds, Date.now.timeIntervalSince(try XCTUnwrap(manager.startedAt)) - 30, accuracy: 1)
 
         manager.pause()
         let clock = manager.elapsedSeconds

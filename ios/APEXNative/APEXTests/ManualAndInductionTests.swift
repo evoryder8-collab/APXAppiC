@@ -3068,7 +3068,7 @@ final class TrainingInductionTests: XCTestCase {
         let signal = try XCTUnwrap(source.range(of: "MuscleMapCard(")?.lowerBound)
         let today = try XCTUnwrap(source.range(of: "training-today-card")?.lowerBound)
         let mode = try XCTUnwrap(source.range(of: "training-session-mode")?.lowerBound)
-        let calendar = try XCTUnwrap(source.range(of: "training-calendar")?.lowerBound)
+        let calendar = try XCTUnwrap(source.range(of: "TrainingCalendarView(")?.lowerBound)
         let rebuild = try XCTUnwrap(source.range(of: "training-plan-rebuild-bottom")?.lowerBound)
 
         XCTAssertLessThan(signal, today)
