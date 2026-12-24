@@ -50,7 +50,7 @@ struct RunningShoesView: View {
                 ForEach(activeShoes) { shoe in
                     GlassCard(radius: 28, padding: 18) {
                         VStack(alignment: .leading, spacing: 11) {
-                            HStack {
+                            StackingRow {
                                 Image(systemName: "shoe.2.fill")
                                     .foregroundStyle(.white)
                                     .frame(width: 48, height: 48)
@@ -62,7 +62,7 @@ struct RunningShoesView: View {
                                         .font(APEXFont.body(10, weight: .medium))
                                         .foregroundStyle(APEXColor.secondaryInk)
                                 }
-                                Spacer()
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 Text(language.format("%.1f km", distance(for: shoe) / 1_000))
                                     .font(APEXFont.mono(10))
                             }
@@ -76,7 +76,7 @@ struct RunningShoesView: View {
                                     .font(APEXFont.body(11, weight: .medium))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }
-                            HStack {
+                            StackingRow {
                                 Button(language.text("Edit")) {
                                     editing = shoe
                                     showEditor = true

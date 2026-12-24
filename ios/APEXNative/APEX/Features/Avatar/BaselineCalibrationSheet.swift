@@ -9,6 +9,7 @@ struct BaselineCalibrationSheet: View {
 
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @State private var route: Route = .home
     @State private var resultRoute: ResultRoute = .chooser
@@ -156,7 +157,7 @@ struct BaselineCalibrationSheet: View {
                     ? "Your bespoke plan stays protected. Calibration only refines your evidence."
                     : "Calibration refines your evidence. It never rewrites your training or nutrition plan."
             ))
-            .font(APEXFont.body(12, weight: .semibold))
+            .font(APEXFont.body(12, weight: .semibold, cap: 27))
             .foregroundStyle(APEXColor.secondaryInk)
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -178,12 +179,15 @@ struct BaselineCalibrationSheet: View {
         let question = currentQuestion
         return VStack(alignment: .leading, spacing: 18) {
             VStack(spacing: 9) {
-                HStack {
+                StackingRow(from: .xxxLarge) {
                     Text(language.text(question.sectionTitle))
-                    Spacer()
-                    Text(language.text("Question"))
-                    Text("\(draft.step) / \(BaselineCalibrationQuestionBank.all.count)")
+                    if textSize < .xxxLarge { Spacer() }
+                    HStack {
+                        Text(language.text("Question"))
+                        Text("\(draft.step) / \(BaselineCalibrationQuestionBank.all.count)")
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .font(APEXFont.mono(10, weight: .bold))
                 .foregroundStyle(APEXColor.secondaryInk)
                 .textCase(.uppercase)
@@ -199,7 +203,7 @@ struct BaselineCalibrationSheet: View {
 
             VStack(alignment: .leading, spacing: 9) {
                 Text(language.text(question.prompt))
-                    .font(APEXFont.display(28))
+                    .font(APEXFont.display(28, cap: 37))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("calibration.question.prompt")
                 Text(language.text("Choose what has felt true recently. Never test through pain."))
@@ -226,7 +230,7 @@ struct BaselineCalibrationSheet: View {
                 )
             }
 
-            HStack(spacing: 12) {
+            StackingRow(spacing: 12) {
                 Button(language.text("Back")) {
                     if draft.step > 1 {
                         draft.step -= 1
@@ -252,6 +256,7 @@ struct BaselineCalibrationSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(APEXColor.green)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility4)
                 .frame(minHeight: 48)
                 .disabled(!questionIsAnswered)
                 .accessibilityHint(
@@ -282,11 +287,11 @@ struct BaselineCalibrationSheet: View {
 
             if case .accepted(let result) = evaluation {
                 VStack(spacing: 10) {
-                    HStack(spacing: 10) {
+                    TileRow(spacing: 10) {
                         bandTile("Stamina", result.bands.cardiorespiratory)
                         bandTile("Upper body", result.bands.upperStrength)
                     }
-                    HStack(spacing: 10) {
+                    TileRow(spacing: 10) {
                         bandTile("Lower body", result.bands.lowerStrength)
                         bandTile("Mobility", result.bands.mobility)
                     }
@@ -313,6 +318,7 @@ struct BaselineCalibrationSheet: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(APEXColor.green)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility4)
                     .frame(minHeight: 48)
                     .disabled(saveState == .saving)
                     .accessibilityIdentifier("calibration.save")
@@ -391,7 +397,7 @@ struct BaselineCalibrationSheet: View {
                 savedResultPanel
             } else {
                 Text(language.text("DEXA measures body composition. Some reports also print an estimated BMR or RMR; FITR MAX stores that number as report-supplied, not as a direct metabolic measurement."))
-                    .font(APEXFont.body(12, weight: .semibold))
+                    .font(APEXFont.body(12, weight: .semibold, cap: 25))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -543,7 +549,7 @@ struct BaselineCalibrationSheet: View {
                 .font(APEXFont.body(12, weight: .medium))
                 .foregroundStyle(APEXColor.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
+            StackingRow(spacing: 10) {
                 Button(language.text("Add another")) { resetResultFlow() }
                     .buttonStyle(.bordered)
                     .frame(maxWidth: .infinity, minHeight: 46)
@@ -562,7 +568,7 @@ struct BaselineCalibrationSheet: View {
     private var savedEvidencePanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(language.text("Saved to your evidence"), systemImage: "checkmark.seal.fill")
-                .font(APEXFont.body(15, weight: .bold))
+                .font(APEXFont.body(15, weight: .bold, cap: 45))
                 .foregroundStyle(APEXColor.green)
             Button(language.text("Done")) { dismiss() }
                 .buttonStyle(.borderedProminent)
@@ -615,6 +621,7 @@ struct BaselineCalibrationSheet: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(APEXColor.cyan)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility4)
             .frame(minHeight: 48)
             .disabled(session.isDeveloperSandbox || saveState == .saving || !HealthKitManager.shared.isAvailable)
             .accessibilityIdentifier("calibration.connect-health")
@@ -630,24 +637,34 @@ struct BaselineCalibrationSheet: View {
         identifier: String,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: icon)
-                    .font(.system(size: 21, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
-                    .background(tint.gradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(language.text(title))
-                        .font(APEXFont.body(15, weight: .bold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(language.text(detail))
-                        .font(APEXFont.body(11, weight: .medium))
-                        .foregroundStyle(APEXColor.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
+        let symbol = Image(systemName: icon)
+            .font(.system(size: 21, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 48, height: 48)
+            .background(tint.gradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        let chevron = Image(systemName: "chevron.right").foregroundStyle(APEXColor.secondaryInk)
+        func words(_ cap: CGFloat = .infinity) -> some View {
+            VStack(alignment: .leading, spacing: 4) {
+                WholeWordText(text: language.text(title))
+                    .font(APEXFont.body(15, weight: .bold, cap: cap))
+                    .fixedSize(horizontal: false, vertical: true)
+                WholeWordText(text: language.text(detail))
+                    .font(APEXFont.body(11, weight: .medium, cap: 33))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        return Button(action: action) {
+            // The words take the whole width where one of them would break beside the symbol. Only
+            // "Körperzusammensetzungsbericht" needs the smallest size.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { symbol; words(); Spacer(minLength: 6); chevron }
+                ForEach([CGFloat.infinity, 41, 19], id: \.self) { cap in
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack { symbol; Spacer(); chevron }
+                        words(cap)
+                    }
                 }
-                Spacer(minLength: 6)
-                Image(systemName: "chevron.right").foregroundStyle(APEXColor.secondaryInk)
             }
             .foregroundStyle(APEXColor.ink)
             .padding(14)
@@ -674,9 +691,13 @@ struct BaselineCalibrationSheet: View {
             HStack(spacing: 12) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 22, weight: .semibold))
-                Text(language.text(title))
-                    .font(APEXFont.body(14, weight: .bold))
-                    .fixedSize(horizontal: false, vertical: true)
+                // "Sprunggelenkswinkel" takes a smaller size instead of breaking.
+                ViewThatFits(in: .horizontal) {
+                    ForEach([CGFloat.infinity, 38, 30, 25], id: \.self) { cap in
+                        WholeWordText(text: language.text(title)).font(APEXFont.body(14, weight: .bold, cap: cap))
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(selected ? Color.white : (muted ? APEXColor.secondaryInk : APEXColor.ink))
@@ -699,11 +720,11 @@ struct BaselineCalibrationSheet: View {
 
     private func bandTile(_ title: String, _ band: OnboardingBaselineBand) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(language.text(title))
+            WholeWordText(text: language.text(title))
                 .font(APEXFont.body(12, weight: .bold))
                 .foregroundStyle(APEXColor.secondaryInk)
-            Text(language.text(band.title))
-                .font(APEXFont.body(14, weight: .bold))
+            WholeWordText(text: language.text(band.title))
+                .font(APEXFont.body(14, weight: .bold, cap: 38))
                 .foregroundStyle(band == .buildingBaseline ? APEXColor.secondaryInk : APEXColor.green)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -749,6 +770,7 @@ struct BaselineCalibrationSheet: View {
                 Text(language.text(unit))
                     .font(APEXFont.mono(11, weight: .bold))
                     .foregroundStyle(APEXColor.secondaryInk)
+                    .fixedSize()
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 52)

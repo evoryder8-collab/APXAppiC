@@ -57,13 +57,17 @@ struct RunDebriefView: View {
                     .overlay(RoundedRectangle(cornerRadius: 35).stroke(.white.opacity(0.82)))
 
                     GlassCard(radius: 30, padding: 20) {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 15) {
-                            metric("DISTANCE", distanceLabel)
-                            metric("MOVING", durationLabel(movingSeconds))
-                            metric("AVG PACE", paceLabel(averagePace))
-                            metric("ELAPSED", durationLabel(elapsedSeconds))
-                            metric("BEST KM", paceLabel(bestPace))
-                            metric("ELEVATION", elevationLabel)
+                        VStack(spacing: 15) {
+                            TileRow(spacing: 8) {
+                                metric("DISTANCE", distanceLabel)
+                                metric("MOVING", durationLabel(movingSeconds))
+                                metric("AVG PACE", paceLabel(averagePace))
+                            }
+                            TileRow(spacing: 8) {
+                                metric("ELAPSED", durationLabel(elapsedSeconds))
+                                metric("BEST KM", paceLabel(bestPace))
+                                metric("ELEVATION", elevationLabel)
+                            }
                         }
                     }
 
@@ -76,10 +80,10 @@ struct RunDebriefView: View {
                                     .font(APEXFont.display(22))
                             }
                             Text(language.text(missionAssessment))
-                                .font(APEXFont.body(14, weight: .bold))
+                                .font(APEXFont.body(14, weight: .bold, cap: 39))
                             ForEach(analysisFacts, id: \.self) { fact in
                                 Label(language.text(fact), systemImage: "sparkle")
-                                    .font(APEXFont.body(12, weight: .medium))
+                                    .font(APEXFont.body(12, weight: .medium, cap: 29))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }
                         }
@@ -90,14 +94,14 @@ struct RunDebriefView: View {
                             Text(language.text("Kilometre splits"))
                                 .font(APEXFont.display(24))
                             ForEach(splits, id: \.index) { split in
-                                HStack {
+                                StackingRow {
                                     Text(split.distanceM >= 900 ? language.format("KM %d", split.index) : language.text("FINAL"))
                                         .font(APEXFont.mono(9))
                                         .foregroundStyle(APEXColor.cyan)
-                                        .frame(width: 52, alignment: .leading)
+                                        .frame(minWidth: 52, alignment: .leading)
                                     Text(paceLabel(split.paceSecondsPerKM))
                                         .font(APEXFont.display(18))
-                                    Spacer()
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                     if let elevation = split.elevationDeltaM {
                                         Text(language.format("%@%d m", elevation >= 0 ? "+" : "", Int(elevation)))
                                             .font(APEXFont.mono(9))
@@ -113,17 +117,17 @@ struct RunDebriefView: View {
                     if let routeDNA {
                         GlassCard(radius: 30, padding: 20) {
                             VStack(alignment: .leading, spacing: 11) {
-                                HStack {
+                                StackingRow {
                                     Text(language.text("Route DNA"))
                                         .font(APEXFont.display(23))
-                                    Spacer()
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                     Text(language.count(routeDNA.completions, one: "1 completion", many: "%d completions").uppercased(with: language.language.locale))
                                         .font(APEXFont.mono(8))
                                         .foregroundStyle(APEXColor.cyan)
                                 }
                                 Text(language.text(routeDNA.interpretation))
                                     .font(APEXFont.body(13, weight: .bold))
-                                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
+                                TileRow(spacing: 8) {
                                     metric("TYPICAL", language.format("%.2f km", routeDNA.typicalDistanceM / 1_000))
                                     metric("TIME", durationLabel(routeDNA.typicalDurationSeconds))
                                     metric("PACE", paceLabel(routeDNA.typicalPaceSecondsPerKM))
@@ -150,12 +154,12 @@ struct RunDebriefView: View {
                                     Int(suggestion.nutrients.proteinG.rounded()),
                                     Int(suggestion.nutrients.carbsG.rounded()),
                                     Int(suggestion.nutrients.fatG.rounded())
-                                ))
+                                ).replacingOccurrences(of: #"(\p{L}) (\d)"#, with: "$1\u{00A0}$2", options: .regularExpression))
                                     .font(APEXFont.mono(9))
                                     .foregroundStyle(APEXColor.amberDeep)
                             }
                             Text(language.text(nutritionExplanation))
-                                .font(APEXFont.body(11, weight: .medium))
+                                .font(APEXFont.body(11, weight: .medium, cap: 29))
                                 .foregroundStyle(APEXColor.secondaryInk)
                             if nutritionAdjustment.kcal > 0 {
                                 Button {
@@ -168,6 +172,7 @@ struct RunDebriefView: View {
                                             language.text(nutritionApplied ? "Adjustment applied" : "Review and apply exact adjustment"),
                                             systemImage: nutritionApplied ? "checkmark.circle.fill" : "plus.circle.fill"
                                         )
+                                        .font(APEXFont.body(17, weight: .bold, cap: 36))
                                     }
                                 }
                                 .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.amberDeep))
@@ -183,9 +188,9 @@ struct RunDebriefView: View {
                                 .tracking(1.2)
                                 .foregroundStyle(APEXColor.green)
                             Label(language.text("Training and Avatar remain coordinated"), systemImage: "point.3.connected.trianglepath.dotted")
-                                .font(APEXFont.display(20))
+                                .font(APEXFont.display(20, cap: 35))
                             Text(language.text(trainingAdjustment.explanation))
-                                .font(APEXFont.body(12, weight: .bold))
+                                .font(APEXFont.body(12, weight: .bold, cap: 36))
                             Text(language.format(
                                 "Avatar · %d endurance minutes · pacing discipline %d%%",
                                 avatarContribution.enduranceMinutes,
@@ -203,7 +208,7 @@ struct RunDebriefView: View {
                     }
 
                     GlassCard(radius: 30, padding: 20) {
-                        HStack(spacing: 15) {
+                        StackingRow(spacing: 15, from: .xxxLarge) {
                             ZStack {
                                 Circle()
                                     .fill(APEXColor.cyan.opacity(0.13))
@@ -229,16 +234,17 @@ struct RunDebriefView: View {
                             .buttonStyle(.borderedProminent)
                             .tint(APEXColor.cyan)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
                     GlassCard(radius: 30, padding: 20) {
                         VStack(alignment: .leading, spacing: 17) {
                             Text(language.text("How did it feel?"))
                                 .font(APEXFont.display(24))
-                            HStack {
+                            StackingRow {
                                 Text(language.text("PERCEIVED EFFORT"))
                                     .font(APEXFont.mono(9))
-                                Spacer()
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 Text("\(perceivedEffort) / 10")
                                     .font(APEXFont.display(18))
                             }
@@ -248,20 +254,18 @@ struct RunDebriefView: View {
                             ), in: 1...10, step: 1)
                             .tint(APEXColor.cyan)
 
-                            Picker(language.text("Legs"), selection: $legs) {
+                            MenuChoice(title: language.text("Legs"), selection: $legs) {
                                 Text(language.text("Fresh")).tag("fresh")
                                 Text(language.text("Normal")).tag("normal")
                                 Text(language.text("Heavy")).tag("heavy")
                                 Text(language.text("Very heavy")).tag("very_heavy")
                             }
-                            .pickerStyle(.segmented)
 
-                            Picker(language.text("Discomfort"), selection: $discomfort) {
+                            MenuChoice(title: language.text("Discomfort"), selection: $discomfort) {
                                 Text(language.text("None")).tag("none")
                                 Text(language.text("Noticeable")).tag("noticeable")
                                 Text(language.text("Changed movement")).tag("changed_movement")
                             }
-                            .pickerStyle(.menu)
 
                             TextField(language.text("Optional private note"), text: $note, axis: .vertical)
                                 .lineLimit(2...5)
@@ -279,7 +283,10 @@ struct RunDebriefView: View {
                                 Task { await saveAndFinish(operation: operation) }
                             } label: {
                                 if isSaving { ProgressView().tint(.white) }
-                                else { Label(language.text("Save debrief"), systemImage: "checkmark") }
+                                else {
+                                    Label(language.text("Save debrief"), systemImage: "checkmark")
+                                        .font(APEXFont.body(17, weight: .bold, cap: 27))
+                                }
                             }
                             .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.cyan))
                             .disabled(isSaving)
@@ -354,7 +361,7 @@ struct RunDebriefView: View {
             nutritionAdjustment.kcal,
             nutritionAdjustment.carbsG,
             nutritionAdjustment.proteinG
-        )
+        ).replacingOccurrences(of: #"(\d) "#, with: "$1\u{00A0}", options: .regularExpression)
     }
 
     private var nutritionExplanation: String {
@@ -469,7 +476,7 @@ struct RunDebriefView: View {
 
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(language.text(title))
+            WholeWordText(text: language.text(title))
                 .font(APEXFont.mono(8))
                 .foregroundStyle(APEXColor.secondaryInk)
             Text(value)

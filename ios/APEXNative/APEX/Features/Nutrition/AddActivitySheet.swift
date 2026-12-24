@@ -18,6 +18,7 @@ enum ActivityCategoryPresentation {
 
 struct AddActivitySheet: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.dismiss) private var dismiss
     @State private var language = LanguageState.shared
     let date: Date
@@ -54,7 +55,7 @@ struct AddActivitySheet: View {
                                 Button {
                                     selectedType = type
                                 } label: {
-                                    HStack(spacing: 13) {
+                                    StackingRow(spacing: 13) {
                                         Image(systemName: systemIcon(type.icon))
                                             .font(.system(size: 18, weight: .semibold))
                                             .foregroundStyle(APEXColor.amberDeep)
@@ -62,18 +63,19 @@ struct AddActivitySheet: View {
                                             .background(APEXColor.amber.opacity(0.12), in: Circle())
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(language.text(type.name))
-                                                .font(APEXFont.body(15, weight: .bold))
+                                                .font(APEXFont.body(15, weight: .bold, cap: 34))
                                                 .foregroundStyle(APEXColor.ink)
                                             Text(language.text(type.notes))
-                                                .font(APEXFont.body(11, weight: .medium))
+                                                .font(APEXFont.body(11, weight: .medium, cap: 29))
                                                 .foregroundStyle(APEXColor.secondaryInk)
-                                                .lineLimit(2)
+                                                .lineLimit(textSize >= .xxxLarge ? nil : 2)
                                                 .multilineTextAlignment(.leading)
                                         }
-                                        Spacer()
+                                        if !textSize.isAccessibilitySize { Spacer() }
                                         Image(systemName: "chevron.right")
                                             .foregroundStyle(APEXColor.secondaryInk)
                                     }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(13)
                                     .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                                 }
@@ -138,7 +140,7 @@ private struct ActivityEntryForm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 21) {
-                HStack(spacing: 14) {
+                StackingRow(spacing: 14, from: .xxxLarge) {
                     Image(systemName: systemIcon(type.icon))
                         .font(.system(size: 27, weight: .semibold))
                         .foregroundStyle(.white)
@@ -146,9 +148,9 @@ private struct ActivityEntryForm: View {
                         .background(APEXColor.amber.gradient, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(language.text(type.name))
-                            .font(APEXFont.display(23))
+                            .font(APEXFont.display(23, cap: 36))
                         Text(language.text(type.notes))
-                            .font(APEXFont.body(12, weight: .medium))
+                            .font(APEXFont.body(12, weight: .medium, cap: 32))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
                 }
@@ -159,7 +161,7 @@ private struct ActivityEntryForm: View {
                         .foregroundStyle(APEXColor.amberDeep)
                         .contentTransition(.numericText())
                     Text(language.text("kcal net"))
-                        .font(APEXFont.mono(12))
+                        .font(APEXFont.mono(12, cap: 22))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
                 .animation(.snappy, value: preview)
@@ -247,7 +249,7 @@ private struct ActivityEntryForm: View {
                     .tracking(1.1)
                 Stepper(value: $steps, in: 0...50_000, step: 500) {
                     Text(language.format("%d steps", Int(steps)))
-                        .font(APEXFont.display(21))
+                        .font(APEXFont.display(21, cap: 30))
                 }
             }
         case .watchKcal:

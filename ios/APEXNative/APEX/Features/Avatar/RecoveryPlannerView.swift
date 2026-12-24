@@ -3,6 +3,7 @@ import SwiftUI
 struct RecoveryPlannerView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @State private var source = RecoveryPlanner.Source.guided
     @State private var installing = false
@@ -103,7 +104,7 @@ struct RecoveryPlannerView: View {
                     Text(language.text(title))
                         .font(APEXFont.display(18))
                     Text(language.text(detail))
-                        .font(APEXFont.body(12, weight: .medium))
+                        .font(APEXFont.body(12, weight: .medium, cap: 30))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -124,10 +125,10 @@ struct RecoveryPlannerView: View {
     private var datePreview: some View {
         GlassCard(radius: 24, padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
+                StackingRow(alignment: .firstTextBaseline, from: .xxxLarge) {
                     Text(language.text("Your proposed dates"))
-                        .font(APEXFont.display(20))
-                    Spacer()
+                        .font(APEXFont.display(20, cap: 37))
+                    if textSize < .xxxLarge { Spacer() }
                     Text(language.count(proposal?.days.count ?? 0, one: "1 session", many: "%d sessions"))
                         .font(APEXFont.mono(9, weight: .bold))
                         .foregroundStyle(APEXColor.violet)
@@ -148,7 +149,7 @@ struct RecoveryPlannerView: View {
 
     private var safetyNote: some View {
         Text(language.text("General movement support, not diagnosis or injury treatment. Use a comfortable range, stop if pain worsens, and seek qualified care for persistent or new symptoms."))
-            .font(APEXFont.body(12, weight: .medium))
+            .font(APEXFont.body(12, weight: .medium, cap: 26))
             .foregroundStyle(APEXColor.secondaryInk)
             .lineSpacing(3)
             .padding(14)
@@ -158,7 +159,7 @@ struct RecoveryPlannerView: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 10) {
+        StackingRow(spacing: 10) {
             Button(language.text("Cancel")) { dismiss() }
                 .font(APEXFont.body(14, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 50)

@@ -9,6 +9,7 @@ import SwiftUI
  */
 struct ManualWorkoutLoggerView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.dismiss) private var dismiss
     @State private var language = LanguageState.shared
 
@@ -99,7 +100,7 @@ struct ManualWorkoutLoggerView: View {
                                 .tracking(1.6)
                                 .foregroundStyle(APEXColor.cyan)
                             TextField(language.text("Workout name"), text: $title)
-                                .font(APEXFont.display(19))
+                                .font(APEXFont.display(19, cap: 24))
                                 .textInputAutocapitalization(.words)
                                 .accessibilityIdentifier("manual-workout-title")
                             DatePicker(
@@ -254,7 +255,7 @@ struct ManualWorkoutLoggerView: View {
     private func watchSummary(_ recording: ImportedActivity, prominent: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(language.workoutName(of: recording))
-                .font(prominent ? APEXFont.display(18) : APEXFont.body(14, weight: .bold))
+                .font(prominent ? APEXFont.display(18, cap: 31) : APEXFont.body(14, weight: .bold, cap: 32))
                 .foregroundStyle(APEXColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let span = language.timeSpan(of: recording, timeZone: session.settingsTimeZone) {
@@ -279,10 +280,10 @@ struct ManualWorkoutLoggerView: View {
     private func exerciseCard(_ draft: Binding<ManualWorkout.ExerciseDraft>) -> some View {
         GlassCard(radius: 20, padding: 14) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
+                StackingRow {
                     Text(language.text(draft.wrappedValue.name))
-                        .font(APEXFont.body(15, weight: .bold))
-                    Spacer(minLength: 6)
+                        .font(APEXFont.body(15, weight: .bold, cap: 26))
+                    if !textSize.isAccessibilitySize { Spacer(minLength: 6) }
                     Button {
                         exercises.removeAll { $0.id == draft.wrappedValue.id }
                     } label: {
@@ -424,6 +425,7 @@ struct ManualWorkoutLoggerView: View {
 
 /// The same movement library the studio searches, in a picker.
 struct MovementPicker: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @Binding var query: String
     let recentIDs: [String]
     @State private var language = LanguageState.shared
@@ -439,16 +441,16 @@ struct MovementPicker: View {
                     Button {
                         onPick(item)
                     } label: {
-                        HStack(spacing: 12) {
+                        StackingRow(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(language.text(item.name))
-                                    .font(APEXFont.body(14, weight: .bold))
+                                    .font(APEXFont.body(14, weight: .bold, cap: 25))
                                     .foregroundStyle(APEXColor.ink)
                                 Text(item.detail(in: language))
                                     .font(APEXFont.mono(8))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }
-                            Spacer(minLength: 0)
+                            if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
                             Image(systemName: "plus.circle.fill")
                                 .font(.title2)
                                 .foregroundStyle(APEXColor.violet)

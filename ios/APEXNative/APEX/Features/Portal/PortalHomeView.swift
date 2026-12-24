@@ -36,7 +36,7 @@ struct PortalHomeView: View {
                     onOpenNudges: { showNudges = true }
                 )
 
-                StackingRow {
+                StackingRow(from: .xxxLarge) {
                     PortalModeSwitcher()
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(language.text("Full control"))
@@ -431,6 +431,7 @@ private struct GleamingPhaseInfoButton: View {
             .popover(isPresented: isPresented, attachmentAnchor: .rect(.bounds), arrowEdge: .trailing) {
                 Text(information)
                     .font(.body)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1) // a popover is narrow and does not scroll
                     .foregroundStyle(APEXColor.ink)
                     .padding()
                     .frame(idealWidth: 270, alignment: .leading)
@@ -454,16 +455,20 @@ private struct GleamingPhaseInfoButton: View {
 }
 
 /// The symbol of a tile beside its words. Where the longest word of the title would break, the title gives up its
-/// letter spacing and then the symbol moves above it.
+/// letter spacing and then the symbol moves above it. At the accessibility text sizes it is always above, so that the
+/// words of the detail stay whole too.
 struct PortalTileRow<Symbol: View, Detail: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let title: String
     @ViewBuilder let symbol: Symbol
     @ViewBuilder let detail: Detail
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 17) { symbol; words(tracking: 2.3) }
-            HStack(spacing: 17) { symbol; words(tracking: 0) }
+            if !textSize.isAccessibilitySize {
+                HStack(spacing: 17) { symbol; words(tracking: 2.3) }
+                HStack(spacing: 17) { symbol; words(tracking: 0) }
+            }
             VStack(alignment: .leading, spacing: 12) { symbol; words(tracking: 0) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

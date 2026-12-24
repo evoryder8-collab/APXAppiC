@@ -56,15 +56,15 @@ struct SkillMedalsCard: View {
             QuestTrail(count: week.count, names: history.currentNames)
             if !history.trophies.isEmpty { TrophyShelf(trophies: history.trophies) }
             Divider().overlay(.white.opacity(0.2))
-            HStack {
+            StackingRow(from: .xxxLarge) {
                 Text(language.text("Medals")).font(APEXFont.display(21))
-                Spacer(minLength: 8)
+                if typeSize < .xxxLarge { Spacer(minLength: 8) }
                 total(lifetime)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("quest.medal-total")
             if unlocked {
-                HStack(spacing: 4) {
+                TileRow(spacing: 4) {
                     chapterButton(1)
                     chapterButton(2)
                 }
@@ -103,7 +103,7 @@ struct SkillMedalsCard: View {
                 presented = true
             } label: {
                 HStack {
-                    Text(language.text("View all medals")).font(APEXFont.body(16, weight: .bold))
+                    Text(language.text("View all medals")).font(APEXFont.body(16, weight: .bold, cap: 45))
                     Image(systemName: "arrow.up.right").font(.body.bold())
                 }
                 .frame(maxWidth: .infinity)
@@ -178,7 +178,7 @@ struct SkillMedalsCard: View {
 
     private func total(_ count: Int) -> some View {
         Text(language.format("%d of %d", count, standings.count * SkillMedals.Level.allCases.count).replacingOccurrences(of: " ", with: "\u{00A0}"))
-            .font(APEXFont.mono(14, weight: .bold)).padding(.horizontal, 12).padding(.vertical, 7)
+            .font(APEXFont.mono(14, weight: .bold, cap: 40)).padding(.horizontal, 12).padding(.vertical, 7)
             .background(.white.opacity(0.11), in: .capsule)
     }
 }
@@ -188,6 +188,7 @@ private let galleryBase = Color(red: 0.055, green: 0.047, blue: 0.11)
 private struct MedalCollection: View {
     let standings: [SkillMedals.Standing]
     @State private var language = LanguageState.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let first = SkillMedals.next(in: standings)?.drill.movementID
@@ -205,6 +206,8 @@ private struct MedalCollection: View {
 
     @ViewBuilder private func group(_ title: String, _ items: [SkillMedals.Standing]) -> some View {
         if !items.isEmpty {
+            let stacked = typeSize.isAccessibilitySize
+            let chevron = Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline) {
                 Text(language.text(title)).font(APEXFont.display(24))
                 Text("\(items.count)").font(APEXFont.mono(15)).foregroundStyle(.secondary)
@@ -213,9 +216,12 @@ private struct MedalCollection: View {
             .padding(.top, 16).padding(.bottom, 4)
             ForEach(items, id: \.drill.movementID) { item in
                 NavigationLink(value: item.drill.movementID) {
-                    HStack(spacing: 14) {
-                        MedalDisc(level: item.level ?? .bronze, size: 56, movementID: item.drill.movementID)
-                            .saturation(item.level == nil ? 0 : 1).opacity(item.level == nil ? 0.55 : 1)
+                    StackingRow(spacing: 14) {
+                        HStack {
+                            MedalDisc(level: item.level ?? .bronze, size: 56, movementID: item.drill.movementID)
+                                .saturation(item.level == nil ? 0 : 1).opacity(item.level == nil ? 0.55 : 1)
+                            if stacked { Spacer(); chevron }
+                        }
                         VStack(alignment: .leading, spacing: 6) {
                             Text(language.text(item.drill.name)).font(APEXFont.display(18))
                             if let next = item.next {
@@ -229,7 +235,7 @@ private struct MedalCollection: View {
                         }
                         .font(APEXFont.body(14, weight: .semibold))
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.secondary)
+                        if !stacked { chevron }
                     }
                     .padding(14)
                     .background(.white.opacity(0.065), in: .rect(cornerRadius: 23))
@@ -306,7 +312,7 @@ private struct MedalDetail: View {
     private func milestone(_ tier: SkillMedals.Level) -> some View {
         let date = item.earned(tier)
         let next = item.next?.level == tier || (tier == .bronze && item.level == nil)
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 12))
+        let layout = typeSize >= .xxxLarge ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 12))
         return VStack(spacing: 12) {
             layout {
                 MedalDisc(level: tier, size: 42)

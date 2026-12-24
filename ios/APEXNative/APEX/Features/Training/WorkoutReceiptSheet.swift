@@ -17,6 +17,7 @@ struct FinishedSession: Identifiable, Hashable, Sendable {
  */
 struct WorkoutReceiptSheet: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let sessionID: UUID
     /// Shown straight after the workout was finished, the one moment a new medal is announced.
@@ -118,20 +119,21 @@ struct WorkoutReceiptSheet: View {
                         timingSaved = false
                         showTimingEditor = true
                     } label: {
-                        HStack(spacing: 12) {
+                        StackingRow(spacing: 12, from: .xxxLarge) {
                             Image(systemName: "calendar.badge.clock")
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(language.text("Workout date and time"))
-                                    .font(APEXFont.body(14, weight: .bold))
+                                    .font(APEXFont.body(14, weight: .bold, cap: 39))
                                 Text(WorkoutReceipt.externalDateText(receipt.date, locale: language.language.locale, timeZone: timeZone))
                                     .font(APEXFont.body(12))
                                 appTiming(receipt, linked: !watch.linked.isEmpty)
                                     .font(APEXFont.body(12, weight: .semibold))
                             }
-                            Spacer(minLength: 8)
+                            if textSize < .xxxLarge { Spacer(minLength: 8) }
                             Text(language.text("Edit"))
                                 .font(APEXFont.body(13, weight: .semibold))
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .foregroundStyle(APEXColor.violet)
                         .padding(16)
                         .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
@@ -232,7 +234,7 @@ struct WorkoutReceiptSheet: View {
 
     private var metrics: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 9) {
+            TileRow(spacing: 9) {
                 metric(language.text("Loaded volume"), value: volumeText)
                 metric(language.text("Working sets"), value: String(summary.workingSets))
                 metric(language.text("Movements"), value: String(summary.movements))
@@ -252,12 +254,12 @@ struct WorkoutReceiptSheet: View {
             // Push-ups carry no added weight, so their work is shown beside the loaded volume and never inside it.
             if let work = summary.bodyweightWorkKG {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline) {
+                    StackingRow(alignment: .firstTextBaseline) {
                         Text(language.text("Bodyweight work").uppercased())
                             .font(APEXFont.mono(8))
                             .tracking(0.9)
                             .foregroundStyle(APEXColor.secondaryInk)
-                        Spacer(minLength: 8)
+                        if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
                         Text("≈ " + kilograms(work))
                             .font(APEXFont.display(19))
                             .foregroundStyle(APEXColor.ink)
@@ -291,11 +293,11 @@ struct WorkoutReceiptSheet: View {
 
     private func metric(_ label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(label.uppercased())
+            WholeWordText(text: label.uppercased())
                 .font(APEXFont.mono(8))
                 .tracking(0.9)
                 .foregroundStyle(APEXColor.secondaryInk)
-                .lineLimit(2, reservesSpace: true)
+                .lineLimit(2...)
             Text(value)
                 .font(APEXFont.display(19))
                 .foregroundStyle(APEXColor.ink)
@@ -338,17 +340,17 @@ struct WorkoutReceiptSheet: View {
             ForEach(WorkoutReceipt.grouped(logs), id: \.name) { group in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(language.text(group.name))
-                        .font(APEXFont.body(13, weight: .bold))
+                        .font(APEXFont.body(13, weight: .bold, cap: 26))
                         .foregroundStyle(APEXColor.ink)
                     ForEach(group.logs) { log in
                         VStack(alignment: .leading, spacing: 7) {
-                            HStack {
+                            StackingRow {
                                 Text(language.format("SET %d", log.setNumber))
                                     .font(APEXFont.mono(9, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
-                                Spacer()
+                                if !textSize.isAccessibilitySize { Spacer() }
                                 Toggle(language.text("Completed"), isOn: completed(log))
-                                    .font(APEXFont.body(13, weight: .semibold))
+                                    .font(APEXFont.body(13, weight: .semibold, cap: 31))
                                     .tint(APEXColor.teal)
                                     .fixedSize()
                             }
@@ -374,7 +376,7 @@ struct WorkoutReceiptSheet: View {
                     }
                     // A new set starts from the last one that was done, so only what differed needs typing.
                     if let template = group.logs.last(where: { !(currentLog($0.id)?.skipped ?? $0.skipped) }) ?? group.logs.last {
-                        HStack(spacing: 8) {
+                        StackingRow(spacing: 8) {
                             Button {
                                 // A second tap before the first set is saved would take the same set number.
                                 guard !isAddingSet, let operation = session.accountOperationLease() else { return }
@@ -730,7 +732,7 @@ private struct WorkoutTimingEditor: View {
                 }
                 if receipt.completedAt == nil {
                     Text(language.text("Finish time was not recorded. Enter it to correct this receipt."))
-                        .font(APEXFont.body(13))
+                        .font(APEXFont.body(13, cap: 36))
                 }
                 if let errorKey {
                     Text(language.text(errorKey))
@@ -739,6 +741,8 @@ private struct WorkoutTimingEditor: View {
                 }
             }
             .disabled(isSaving)
+            // Past this size "Trainingsdatum" and "entrenamiento" are wider than a row.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             .navigationTitle(language.text("Workout"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -891,7 +895,7 @@ private struct ReceiptWatchSummary: View {
                 HStack(spacing: 6) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(language.workoutName(of: item))
-                            .font(APEXFont.body(13, weight: .bold))
+                            .font(APEXFont.body(13, weight: .bold, cap: 30))
                         Text(details(item))
                             .font(APEXFont.mono(11, weight: .semibold))
                         Text(item.source)
@@ -972,6 +976,7 @@ private struct ReceiptWatchSummary: View {
 
 struct CompletedWorkoutHistoryCards: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @State private var expanded: Set<UUID> = []
     @State private var receipt: FinishedSession?
@@ -1005,12 +1010,12 @@ struct CompletedWorkoutHistoryCards: View {
     var body: some View {
         if !history.isEmpty {
             VStack(alignment: .leading, spacing: 9) {
-                HStack {
+                StackingRow {
                     Text(language.text("FINISHED WORKOUTS"))
                         .font(APEXFont.mono(9, weight: .bold))
                         .tracking(1.4)
                         .foregroundStyle(APEXColor.green)
-                    Spacer()
+                    if !textSize.isAccessibilitySize { Spacer() }
                     Text(history.count == 1 ? language.text("1 session") : language.format("%d sessions", history.count))
                         .font(APEXFont.mono(8, weight: .bold))
                         .foregroundStyle(APEXColor.secondaryInk)
@@ -1145,7 +1150,7 @@ struct CompletedWorkoutHistoryCards: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 15, weight: .black))
                         Text(language.text("DELETE"))
-                            .font(APEXFont.mono(7, weight: .bold))
+                            .font(APEXFont.mono(7, weight: .bold, cap: 16))
                     }
                     .foregroundStyle(.white)
                     .frame(width: revealWidth)
@@ -1168,7 +1173,7 @@ struct CompletedWorkoutHistoryCards: View {
                     }
                 }
             } label: {
-                HStack(alignment: .top, spacing: 12) {
+                StackingRow(alignment: .top, spacing: 12) {
                     Image(systemName: "checkmark")
                         .font(.system(size: 14, weight: .black))
                         .foregroundStyle(.white)
@@ -1180,9 +1185,9 @@ struct CompletedWorkoutHistoryCards: View {
                             .tracking(1.1)
                             .foregroundStyle(APEXColor.green)
                         Text(language.text(item.title))
-                            .font(APEXFont.display(17))
+                            .font(APEXFont.display(17, cap: 37))
                             .foregroundStyle(APEXColor.ink)
-                            .lineLimit(2)
+                            .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                         Text([
                             item.session.date,
                             time,
@@ -1195,7 +1200,7 @@ struct CompletedWorkoutHistoryCards: View {
                             .font(APEXFont.mono(8, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
-                    Spacer(minLength: 4)
+                    if !textSize.isAccessibilitySize { Spacer(minLength: 4) }
                     Image(systemName: "chevron.down")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(APEXColor.green)
@@ -1214,7 +1219,7 @@ struct CompletedWorkoutHistoryCards: View {
             if isExpanded {
                 Divider().overlay(.white.opacity(0.9))
                 HStack(alignment: .top, spacing: 8) {
-                    HStack(spacing: 8) {
+                    TileRow(spacing: 8) {
                         historyMetric("Loaded volume", value: summary.volumeUnknown ? "—" : language.format("%.0f kg", summary.loadedVolumeKG.rounded()) + summary.volumeMarker)
                         historyMetric("Working sets", value: String(summary.workingSets))
                         historyMetric("Movements", value: String(summary.movements))
@@ -1260,14 +1265,18 @@ struct CompletedWorkoutHistoryCards: View {
                     ForEach(WorkoutReceipt.grouped(logs), id: \.name) { group in
                         VStack(alignment: .leading, spacing: 7) {
                             Text(language.text(group.name))
-                                .font(APEXFont.body(13, weight: .bold))
+                                .font(APEXFont.body(13, weight: .bold, cap: 23))
                                 .foregroundStyle(APEXColor.ink)
                             ForEach(group.logs) { log in
-                                HStack(alignment: .top, spacing: 10) {
+                                StackingRow(alignment: .top, spacing: 10) {
                                     Text(language.format("SET %d", log.setNumber))
                                         .font(APEXFont.mono(8, weight: .bold))
                                         .foregroundStyle(APEXColor.secondaryInk)
-                                    Text(ExerciseLogging.factSummary(log).map { ExerciseLogging.localized($0, language: language) }.joined(separator: " · "))
+                                    // A figure and its unit stay on one line at the large sizes.
+                                    Text(ExerciseLogging.factSummary(log).map {
+                                        ExerciseLogging.localized($0, language: language).split(separator: " ", maxSplits: 1)
+                                            .joined(separator: textSize >= .xxxLarge ? "\u{00A0}" : " ")
+                                    }.joined(separator: " · "))
                                         .font(APEXFont.mono(9, weight: .semibold))
                                         .foregroundStyle(APEXColor.ink)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1358,7 +1367,7 @@ struct CompletedWorkoutHistoryCards: View {
                         Image(systemName: "eye.slash.fill")
                             .font(.system(size: 14, weight: .black))
                         Text(language.shortText("Hide from FITR MAX"))
-                            .font(APEXFont.mono(6, weight: .bold))
+                            .font(APEXFont.mono(6, weight: .bold, cap: 13))
                             .multilineTextAlignment(.center)
                     }
                     .foregroundStyle(.white)
@@ -1379,7 +1388,7 @@ struct CompletedWorkoutHistoryCards: View {
                     else { expanded.insert(item.id) }
                 }
             } label: {
-                HStack(alignment: .top, spacing: 12) {
+                StackingRow(alignment: .top, spacing: 12) {
                     Image(systemName: "heart.text.square.fill")
                         .font(.system(size: 15, weight: .black))
                         .foregroundStyle(.white)
@@ -1391,7 +1400,7 @@ struct CompletedWorkoutHistoryCards: View {
                             .tracking(1.1)
                             .foregroundStyle(APEXColor.cyan)
                         Text(title)
-                            .font(APEXFont.display(17))
+                            .font(APEXFont.display(17, cap: 36))
                             .foregroundStyle(APEXColor.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(metadata)
@@ -1399,7 +1408,7 @@ struct CompletedWorkoutHistoryCards: View {
                             .foregroundStyle(APEXColor.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer(minLength: 4)
+                    if !textSize.isAccessibilitySize { Spacer(minLength: 4) }
                     Image(systemName: "chevron.down")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(APEXColor.cyan)
@@ -1419,7 +1428,7 @@ struct CompletedWorkoutHistoryCards: View {
             if isExpanded {
                 Divider().overlay(.white.opacity(0.9))
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 92), spacing: 8)],
+                    columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 200 : 92), spacing: 8)],
                     alignment: .leading,
                     spacing: 8
                 ) {
@@ -1495,10 +1504,10 @@ struct CompletedWorkoutHistoryCards: View {
 
     private func historyMetric(_ label: String, value: String) -> some View {
         VStack(spacing: 3) {
-            Text(language.text(label).uppercased())
+            WholeWordText(text: language.text(label).uppercased())
                 .font(APEXFont.mono(7, weight: .bold))
                 .foregroundStyle(APEXColor.secondaryInk)
-                .lineLimit(2, reservesSpace: true)
+                .lineLimit(2...)
             Text(value)
                 .font(APEXFont.mono(12, weight: .bold))
                 .foregroundStyle(APEXColor.ink)

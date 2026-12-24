@@ -4,6 +4,7 @@ import SwiftUI
 struct LiveRunView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var location = OrbitLocationManager.shared
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var showFinish = false
@@ -71,7 +72,7 @@ struct LiveRunView: View {
                     VStack(spacing: 2) {
                         Text(language.text(effectiveMission).uppercased(with: language.language.locale)).font(APEXFont.mono(11)).tracking(1.4)
                         if let targetMinutes {
-                            Text(language.text("PLANNED") + " · " + language.format("%d min", targetMinutes))
+                            Text(language.text("PLANNED") + " · " + language.format("%d min", targetMinutes).replacingOccurrences(of: " ", with: "\u{00A0}"))
                                 .font(APEXFont.mono(10))
                         }
                         if location.weakGPS { Text(language.text("WEAK GPS")).font(APEXFont.mono(8)).foregroundStyle(APEXColor.amber) }
@@ -86,7 +87,7 @@ struct LiveRunView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 8)
 
-                Spacer()
+                Spacer().layoutPriority(-1)
 
                 if case .countdown(let number) = location.state {
                     Text("\(number)")
@@ -95,31 +96,19 @@ struct LiveRunView: View {
                         .shadow(color: APEXColor.cyan, radius: 25)
                 }
 
+                // The run controls keep their place: a tip or a notice too tall for the rest of the screen scrolls.
                 if let guidanceMessage {
-                    HStack(spacing: 9) {
-                        Image(systemName: offRouteDistance == nil ? "sparkles" : "arrow.triangle.turn.up.right.diamond.fill")
-                        Text(language.text(guidanceMessage))
-                            .font(APEXFont.body(12, weight: .bold))
-                            .lineLimit(2)
+                    ViewThatFits(in: .vertical) {
+                        guidance(guidanceMessage)
+                        ScrollView { guidance(guidanceMessage) }
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 15)
-                    .frame(minHeight: 46)
-                    .background(.black.opacity(0.67), in: Capsule())
-                    .padding(.horizontal, 18)
                 }
 
                 VStack(spacing: 20) {
                     if let notice = location.accessProblem ?? location.errorMessage {
-                        VStack(spacing: 8) {
-                            Text(language.text(notice))
-                                .font(APEXFont.body(13, weight: .semibold))
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                            if location.accessProblem != nil {
-                                // Without the run controls below it, the link would lie beside the floating log out button.
-                                OrbitLocationSettingsLink().padding(.bottom, canRecord ? 0 : 28)
-                            }
+                        ViewThatFits(in: .vertical) {
+                            noticeText(notice)
+                            ScrollView { noticeText(notice) }
                         }
                     }
                     if canRecord {
@@ -145,7 +134,7 @@ struct LiveRunView: View {
                             }
                         }
 
-                        HStack(spacing: 0) {
+                        StackingRow(spacing: 0) {
                             liveMetric(formatTime(location.elapsedSeconds), "TIME")
                             liveMetric(formatPace(location.paceSecondsPerKM), "PACE /KM")
                             liveMetric((location.distanceM / 1_000).formatted(.number.precision(.fractionLength(2)).locale(language.language.locale)), "DISTANCE KM")
@@ -202,6 +191,7 @@ struct LiveRunView: View {
                 .padding(.vertical, 22)
                 .background(.black.opacity(0.76), in: RoundedRectangle(cornerRadius: 34, style: .continuous))
                 .padding(14)
+                .layoutPriority(1)
             }
         }
         .navigationBarBackButtonHidden(true)
@@ -318,15 +308,54 @@ struct LiveRunView: View {
         return shoe.name
     }
 
-    private func liveMetric(_ value: String, _ title: String) -> some View {
-        VStack(spacing: 5) {
-            Text(value)
-                .font(APEXFont.display(24, cap: .infinity))
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-            Text(language.text(title)).font(APEXFont.mono(8)).tracking(1).foregroundStyle(.white.opacity(0.68))
+    private func guidance(_ message: String) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: offRouteDistance == nil ? "sparkles" : "arrow.triangle.turn.up.right.diamond.fill")
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            Text(language.text(message))
+                .font(APEXFont.body(12, weight: .bold, cap: 24))
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 15)
+        .padding(.vertical, 6)
+        .frame(minHeight: 46)
+        .background(.black.opacity(0.67), in: RoundedRectangle(cornerRadius: 23, style: .continuous))
+        .padding(.horizontal, 18)
+    }
+
+    private func noticeText(_ notice: String) -> some View {
+        VStack(spacing: 8) {
+            Text(language.text(notice))
+                .font(APEXFont.body(13, weight: .semibold, cap: 26))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if location.accessProblem != nil {
+                // Without the run controls below it, the link would lie beside the floating log out button.
+                OrbitLocationSettingsLink().padding(.bottom, canRecord ? 0 : 28)
+            }
+        }
+    }
+
+    /// Three numbers side by side. At the accessibility sizes one is as wide as two of these columns, so each gets a line.
+    @ViewBuilder private func liveMetric(_ value: String, _ title: String) -> some View {
+        let number = Text(value)
+            .font(APEXFont.display(24, cap: .infinity))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+        let name = Text(language.text(title)).font(APEXFont.mono(8)).tracking(1).foregroundStyle(.white.opacity(0.68))
+        if textSize.isAccessibilitySize {
+            HStack(spacing: 8) {
+                name.frame(maxWidth: .infinity, alignment: .leading)
+                number
+            }
+        } else {
+            VStack(spacing: 5) {
+                number
+                name
+            }
+            .frame(maxWidth: .infinity)
+        }
     }
 
     private func formatTime(_ seconds: TimeInterval) -> String {

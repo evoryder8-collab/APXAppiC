@@ -45,6 +45,7 @@ struct RoutePlannerView: View {
                                 LiveRunView(mission: mission, campaignSessionID: campaignSessionID)
                             } label: {
                                 Label(language.text("Start a free run instead"), systemImage: "figure.run")
+                                    .font(APEXFont.body(17, weight: .bold, cap: 45))
                             }
                             .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.cyan))
                         }
@@ -103,16 +104,16 @@ struct RoutePlannerView: View {
             if let selected {
                 VStack(alignment: .leading, spacing: 12) {
                     if let index = candidates.firstIndex(where: { $0.id == selected.id }) {
-                        HStack {
+                        StackingRow {
                             Text(language.text("Route options"))
                                 .font(APEXFont.display(20))
-                            Spacer()
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             Text("\(index + 1) / \(candidates.count)")
                                 .font(APEXFont.mono(12))
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
 
-                        HStack(spacing: 8) {
+                        StackingRow(spacing: 8, from: .xxxLarge) {
                             if candidates.count > 1 {
                                 routeArrow(previous: true)
                                 Menu {
@@ -141,7 +142,7 @@ struct RoutePlannerView: View {
                     }
 
                     Text(language.text(selected.explanation))
-                        .font(APEXFont.body(13, weight: .medium))
+                        .font(APEXFont.body(13, weight: .medium, cap: 38))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                     routeActions(selected)
@@ -160,7 +161,7 @@ struct RoutePlannerView: View {
     }
 
     private func distance(_ option: OrbitRouteCandidate) -> String {
-        language.format("%.1f km", Double(option.distanceM) / 1_000)
+        language.format("%.1f km", Double(option.distanceM) / 1_000).replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 
     private func elevation(_ option: OrbitRouteCandidate) -> String {
@@ -170,7 +171,7 @@ struct RoutePlannerView: View {
     private func optionLabel(_ option: OrbitRouteCandidate, index: Int, opensMenu: Bool) -> some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(optionTitle(option, at: index)).font(APEXFont.body(16, weight: .bold))
+                Text(optionTitle(option, at: index)).font(APEXFont.body(16, weight: .bold, cap: 27))
                 Text(elevation(option) + " · " + language.format("MISSION FIT %d", option.score))
                     .font(APEXFont.mono(10))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -213,7 +214,7 @@ struct RoutePlannerView: View {
     }
 
     private func routeActions(_ selected: OrbitRouteCandidate) -> some View {
-        HStack(spacing: 10) {
+        StackingRow(spacing: 10) {
             Button(language.text("Save route")) {
                 guard let operation = session.accountOperationLease() else { return }
                 Task { _ = await save(selected, operation: operation) }
@@ -237,40 +238,44 @@ struct RoutePlannerView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(language.text("Build a route"))
                     .font(APEXFont.display(27))
-                HStack {
+                StackingRow {
                     Text(language.text("DISTANCE")).font(APEXFont.mono(10)).tracking(1.2)
-                    Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(language.format("%.1f km", distanceKM)).font(APEXFont.display(19))
                 }
                 Slider(value: $distanceKM, in: 1...42.2, step: 0.5).tint(APEXColor.cyan)
-                Picker(language.text("Shape"), selection: $shape) {
+                MenuChoice(title: language.text("Shape"), selection: $shape) {
                     Text(language.text("Loop")).tag("loop")
                     Text(language.text("Out & back")).tag("out_back")
                     Text(language.text("Point to point")).tag("point_to_point")
-                }.pickerStyle(.segmented)
-                Picker(language.text("Terrain"), selection: $terrain) {
+                }
+                MenuChoice(title: language.text("Terrain"), selection: $terrain) {
                     Text(language.text("Flat")).tag("flat")
                     Text(language.text("Rolling")).tag("rolling")
                     Text(language.text("Hilly")).tag("hilly")
-                }.pickerStyle(.segmented)
-                Picker(language.text("Surface"), selection: $surface) {
+                }
+                MenuChoice(title: language.text("Surface"), selection: $surface) {
                     Text(language.text("Road")).tag("road")
                     Text(language.text("Path")).tag("path")
                     Text(language.text("Trail")).tag("trail")
                     Text(language.text("Mixed")).tag("mixed")
-                }.pickerStyle(.menu)
-                Picker(language.text("Mission"), selection: $mission) {
+                }
+                MenuChoice(title: language.text("Mission"), selection: $mission) {
                     ForEach(["Recovery", "Easy", "Tempo", "Hills", "Long run"], id: \.self) { Text(language.text($0)).tag($0) }
-                }.pickerStyle(.menu)
+                }
                 Toggle(language.text("Prefer simpler navigation"), isOn: $simpleNavigation)
                     .tint(APEXColor.cyan)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
 
                 Button {
                     guard let operation = session.accountOperationLease() else { return }
                     Task { await generate(operation: operation) }
                 } label: {
                     if isGenerating { ProgressView().tint(.white) }
-                    else { Label(language.text("Generate route options"), systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
+                    else {
+                        Label(language.text("Generate route options"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                            .font(APEXFont.body(17, weight: .bold, cap: 27))
+                    }
                 }
                 .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.cyan))
                 .disabled(isGenerating || location.currentLocation == nil)
@@ -286,7 +291,7 @@ struct RoutePlannerView: View {
                         language.text(location.accessProblem ?? "Waiting for location permission and a usable GPS fix"),
                         systemImage: "location.circle"
                     )
-                    .font(APEXFont.body(11, weight: .semibold))
+                    .font(APEXFont.body(11, weight: .semibold, cap: 25))
                     .foregroundStyle(APEXColor.secondaryInk)
                     if location.accessProblem != nil {
                         OrbitLocationSettingsLink()

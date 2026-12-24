@@ -6451,3 +6451,7 @@
 "For your body weight. Loads in workouts stay in kilograms." = "ใช้กับน้ำหนักตัว ส่วนน้ำหนักที่ใช้ฝึกยังเป็นกิโลกรัม";
 "Weight (lb)" = "น้ำหนัก (ปอนด์)";
 "You increased %@ by %@ kg across %@." = "น้ำหนักฝึก %1$@ เพิ่มขึ้น %2$@ กก. ใน %3$@";
+"On Track" = "ตามแผน";
+"Needs Attention" = "ต้องตรวจสอบ";
+"upper-body" = "ร่างกายส่วนบน";
+"lower-body" = "ร่างกายส่วนล่าง";

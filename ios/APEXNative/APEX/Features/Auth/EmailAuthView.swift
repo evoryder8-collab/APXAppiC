@@ -108,6 +108,7 @@ struct EmailAuthView: View {
                                     Text(isSignUp ? language.text("Create account") : language.text(.signIn))
                                     Image(systemName: "arrow.right")
                                 }
+                                .font(APEXFont.body(17, weight: .bold, cap: 36))
                             }
                         }
                         .buttonStyle(APEXPrimaryButtonStyle())
@@ -133,7 +134,7 @@ struct EmailAuthView: View {
                     clearConfirmationNotice()
                     withAnimation(.snappy) { isSignUp.toggle() }
                 } label: {
-                    HStack(spacing: 5) {
+                    StackingRow(spacing: 5) {
                         Text(language.text(isSignUp ? "Already have an account?" : "New here?"))
                             .foregroundStyle(APEXColor.secondaryInk)
                         Text(isSignUp ? language.text(.signIn) : language.text("Sign Up"))
@@ -183,7 +184,7 @@ struct EmailAuthView: View {
                     TextField(title, text: text)
                 }
             }
-            .font(APEXFont.body(15))
+            .font(APEXFont.body(15, cap: 28))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 14)
@@ -197,19 +198,27 @@ struct PasswordResetCompletionView: View {
     @State private var busy = false
     @State private var language = LanguageState.shared
     var body: some View {
-        VStack(spacing: 18) {
-            Text(language.text("Choose a new password")).font(.title)
-            SecureField(language.text("New password"), text: $password)
-                .textContentType(.newPassword).textFieldStyle(.roundedBorder)
-            Button(language.text("Save password")) {
-                busy = true
-                Task {
-                    defer { busy = false }
-                    do { try await session.finishPasswordReset(password) }
-                    catch { session.showAlert(for: error) }
+        // Centred, and scrolling where the keyboard leaves too little room for large text.
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 18) {
+                    Text(language.text("Choose a new password")).font(.title)
+                    SecureField(language.text("New password"), text: $password)
+                        .textContentType(.newPassword).textFieldStyle(.roundedBorder)
+                    Button(language.text("Save password")) {
+                        busy = true
+                        Task {
+                            defer { busy = false }
+                            do { try await session.finishPasswordReset(password) }
+                            catch { session.showAlert(for: error) }
+                        }
+                    }.buttonStyle(APEXPrimaryButtonStyle()).disabled(password.count < 6 || busy)
+                    Button(language.text("Cancel")) { Task { await session.signOut() } }.disabled(busy)
                 }
-            }.buttonStyle(APEXPrimaryButtonStyle()).disabled(password.count < 6 || busy)
-            Button(language.text("Cancel")) { Task { await session.signOut() } }.disabled(busy)
-        }.padding(24)
+                .padding(24)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
     }
 }

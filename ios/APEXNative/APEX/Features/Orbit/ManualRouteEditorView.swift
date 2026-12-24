@@ -44,7 +44,7 @@ struct ManualRouteEditorView: View {
             }
             .overlay(alignment: .top) {
                 Text(language.text("Tap the map to place route points"))
-                    .font(APEXFont.body(11, weight: .bold))
+                    .font(APEXFont.body(11, weight: .bold, cap: 22))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 38)
@@ -53,43 +53,63 @@ struct ManualRouteEditorView: View {
             }
 
             VStack(spacing: 12) {
-                HStack {
-                    Button(language.text("Undo")) { if points.isEmpty == false { points.removeLast() } }
-                        .buttonStyle(.bordered)
-                    Button(language.text("Clear"), role: .destructive) { points.removeAll() }
-                        .buttonStyle(.bordered)
-                    Spacer()
-                    Text(distanceLabel)
-                        .font(APEXFont.mono(10))
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        editButtons
+                        Spacer()
+                        Text(distanceLabel).font(APEXFont.mono(10))
+                    }
+                    VStack(alignment: .leading) {
+                        HStack { editButtons }
+                        Text(distanceLabel).font(APEXFont.mono(10))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 TextField(language.text("Route name"), text: $name)
                     .textFieldStyle(.roundedBorder)
-                HStack {
-                    Picker(language.text("Mission"), selection: $mission) {
-                        ForEach(["recovery", "easy", "tempo", "hills", "long_run", "exploration"], id: \.self) {
-                            Text(language.text($0.replacingOccurrences(of: "_", with: " ").capitalized)).tag($0)
-                        }
-                    }
-                    Picker(language.text("Surface"), selection: $surface) {
-                        ForEach(["road", "path", "trail", "mixed"], id: \.self) { Text(language.text($0.capitalized)).tag($0) }
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack { routePickers }
+                    VStack { routePickers }
                 }
                 Button {
                     guard let operation = session.accountOperationLease() else { return }
                     Task { await save(operation: operation) }
                 } label: {
                     if saving { ProgressView().tint(.white) }
-                    else { Label(language.text("Save drawn route"), systemImage: "checkmark") }
+                    else {
+                        Label(language.text("Save drawn route"), systemImage: "checkmark")
+                            .font(APEXFont.body(17, weight: .bold, cap: 28))
+                    }
                 }
                 .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.cyan))
                 .disabled(points.count < 2 || saving)
             }
             .padding(16)
             .background(.ultraThinMaterial)
+            // The panel does not scroll. Larger text would leave no map to draw on.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .ignoresSafeArea(edges: .bottom)
         .navigationTitle(language.text("Draw route"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private var editButtons: some View {
+        Button(language.text("Undo")) { if points.isEmpty == false { points.removeLast() } }
+            .buttonStyle(.bordered)
+        Button(language.text("Clear"), role: .destructive) { points.removeAll() }
+            .buttonStyle(.bordered)
+    }
+
+    @ViewBuilder private var routePickers: some View {
+        Picker(language.text("Mission"), selection: $mission) {
+            ForEach(["recovery", "easy", "tempo", "hills", "long_run", "exploration"], id: \.self) {
+                Text(language.text($0.replacingOccurrences(of: "_", with: " ").capitalized)).tag($0)
+            }
+        }
+        Picker(language.text("Surface"), selection: $surface) {
+            ForEach(["road", "path", "trail", "mixed"], id: \.self) { Text(language.text($0.capitalized)).tag($0) }
+        }
     }
 
     private var candidate: OrbitRouteCandidate { OrbitGPXService.candidate(points: points) }

@@ -441,12 +441,12 @@ struct GuidedExerciseLineup: View {
         VStack(alignment: .leading, spacing: 18) {
             ForEach(Array(exercises.enumerated()), id: \.element.id) { index, exercise in
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 9) {
+                    StackingRow(alignment: .firstTextBaseline, spacing: 9) {
                         Text((index + 1).formatted(.number.precision(.integerLength(2...))))
                             .font(APEXFont.mono(12, weight: .bold))
                             .foregroundStyle(accent)
                         Text(language.text(exercise.name))
-                            .font(APEXFont.body(16, weight: .bold))
+                            .font(APEXFont.body(16, weight: .bold, cap: 25))
                             .foregroundStyle(APEXColor.ink)
                             .accessibilityIdentifier("simple-training-exercise-\(exercise.id.uuidString.lowercased())")
                     }

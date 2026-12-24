@@ -6473,3 +6473,7 @@
 "For your body weight. Loads in workouts stay in kilograms." = "Para tu peso corporal. Las cargas de los entrenamientos siguen en kilogramos.";
 "Weight (lb)" = "Peso (lb)";
 "You increased %@ by %@ kg across %@." = "Aumentaste %1$@ %2$@ kg en %3$@.";
+"On Track" = "En camino";
+"Needs Attention" = "Requiere atención";
+"upper-body" = "tren superior";
+"lower-body" = "tren inferior";

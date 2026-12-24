@@ -186,7 +186,7 @@ struct APEXPopoverHeader: View {
                     .foregroundStyle(APEXColor.ink)
                 if let subtitle {
                     Text(subtitle)
-                        .font(APEXFont.body(12, weight: .semibold))
+                        .font(APEXFont.body(12, weight: .semibold, cap: 32))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
             }

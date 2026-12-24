@@ -220,6 +220,8 @@ struct InductionView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(APEXColor.amberDeep)
                     .fixedSize(horizontal: false, vertical: true)
+                    // 27 points, where "Bewegungsumfang?" still fits beside the symbol.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .accessibilityFocused($validationFocused)
                     .accessibilityIdentifier("induction-required-answer")
             }
@@ -235,6 +237,7 @@ struct InductionView: View {
                     .accessibilityIdentifier("induction-baseline-keyboard-next")
                 }
                 .font(.body.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .frame(minHeight: 44)
             }
             if textSize.isAccessibilitySize {
@@ -437,10 +440,10 @@ struct InductionView: View {
             GlassCard(radius: 24, padding: 18) {
                 VStack(alignment: .leading, spacing: 14) {
                     Label(language.text("Swiss-first privacy"), systemImage: "lock.shield.fill")
-                        .font(APEXFont.body(17, weight: .bold))
+                        .font(APEXFont.body(17, weight: .bold, cap: 32))
                         .foregroundStyle(APEXColor.violet)
                     Text(language.text("FITR MAX uses the account, body, nutrition and training data you provide to calculate, save and sync your experience. Health data is treated as sensitive data. FITR MAX does not sell it."))
-                        .font(APEXFont.body(13))
+                        .font(APEXFont.body(13, cap: 36))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
 
@@ -455,11 +458,11 @@ struct InductionView: View {
                         identifier: "induction-privacy-consent"
                     )
 
-                    HStack(spacing: 18) {
-                        Button(language.text("Read Terms")) { legalDocument = .terms }
-                        Button(language.text("Read Privacy Policy")) { legalDocument = .privacy }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 18) { legalLinks }
+                        VStack(alignment: .leading, spacing: 18) { legalLinks }
                     }
-                    .font(APEXFont.body(13, weight: .bold))
+                    .font(APEXFont.body(13, weight: .bold, cap: 27))
                     .foregroundStyle(APEXColor.violet)
                 }
             }
@@ -484,6 +487,12 @@ struct InductionView: View {
         }
     }
 
+    @ViewBuilder
+    private var legalLinks: some View {
+        Button { legalDocument = .terms } label: { WholeWordText(text: language.text("Read Terms")) }
+        Button { legalDocument = .privacy } label: { WholeWordText(text: language.text("Read Privacy Policy")) }
+    }
+
     private func consentRow(
         title: String,
         isAccepted: Binding<Bool>,
@@ -492,15 +501,20 @@ struct InductionView: View {
         Button {
             isAccepted.wrappedValue.toggle()
         } label: {
-            HStack(alignment: .top, spacing: 12) {
+            StackingRow(alignment: .top, spacing: 12) {
                 Image(systemName: isAccepted.wrappedValue ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(isAccepted.wrappedValue ? APEXColor.green : APEXColor.secondaryInk)
-                Text(title)
-                    .font(APEXFont.body(14, weight: .semibold))
-                    .foregroundStyle(APEXColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                // "Datenschutzerklärung" takes a smaller size instead of breaking.
+                ViewThatFits(in: .horizontal) {
+                    ForEach([CGFloat.infinity, 36, 25], id: \.self) { cap in
+                        WholeWordText(text: title).font(APEXFont.body(14, weight: .semibold, cap: cap))
+                    }
+                }
+                .foregroundStyle(APEXColor.ink)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
@@ -513,9 +527,9 @@ struct InductionView: View {
     private var bodyDetails: some View {
         VStack(alignment: .leading, spacing: 13) {
             Text(language.text("Metabolic equation"))
-                .font(APEXFont.body(13, weight: .bold))
+                .font(APEXFont.body(13, weight: .bold, cap: 35))
                 .foregroundStyle(APEXColor.secondaryInk)
-            HStack(spacing: 10) {
+            TileRow(spacing: 10) {
                 baselineSexChoice(value: "female", label: language.text("Female"))
                 baselineSexChoice(value: "male", label: language.text("Male"))
             }
@@ -662,7 +676,7 @@ struct InductionView: View {
 
     private var movementPulse: some View {
         VStack(spacing: 14) {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: textSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
                 ForEach(Array(OnboardingBaselineAssessment.movementDomains.enumerated()), id: \.offset) { index, domain in
                     Button {
                         withAnimation(reduceMotion ? nil : .snappy) { pulsePage = index }
@@ -681,16 +695,21 @@ struct InductionView: View {
                 }
             }
 
-            TabView(selection: $pulsePage) {
-                ForEach(Array(OnboardingBaselineAssessment.movementDomains.enumerated()), id: \.offset) { index, domain in
-                    movementQuestion(domain)
-                        .tag(index)
-                        .padding(.horizontal, 2)
+            if textSize.isAccessibilitySize {
+                // As high as its words: the last answers lay below the edge of a page of a fixed height.
+                movementQuestion(OnboardingBaselineAssessment.movementDomains[pulsePage])
+            } else {
+                TabView(selection: $pulsePage) {
+                    ForEach(Array(OnboardingBaselineAssessment.movementDomains.enumerated()), id: \.offset) { index, domain in
+                        movementQuestion(domain)
+                            .tag(index)
+                            .padding(.horizontal, 2)
+                    }
                 }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .frame(height: pulseHeight)
+                .accessibilityHint(language.text("Swipe between the four movement questions."))
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: pulseHeight)
-            .accessibilityHint(language.text("Swipe between the four movement questions."))
         }
     }
 
@@ -700,7 +719,7 @@ struct InductionView: View {
 
         return VStack(alignment: .leading, spacing: 10) {
             Text(movementQuestionTitle(domain))
-                .font(APEXFont.body(17, weight: .bold))
+                .font(APEXFont.body(17, weight: .bold, cap: 34))
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 9) {
                 ForEach(Array(options.enumerated()), id: \.element.0) { position, option in
@@ -833,7 +852,7 @@ struct InductionView: View {
                 equipment.padding(.top, 8)
             } label: {
                 Text(language.text("Choose equipment (optional)"))
-                    .font(APEXFont.body(15, weight: .semibold))
+                    .font(APEXFont.body(15, weight: .semibold, cap: 40))
             }
             .padding(16)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -842,7 +861,7 @@ struct InductionView: View {
                 duration.padding(.top, 8)
             } label: {
                 Text(language.text("Plan horizon") + " · " + planHorizonLabel)
-                    .font(APEXFont.body(15, weight: .semibold))
+                    .font(APEXFont.body(15, weight: .semibold, cap: 40))
             }
             .padding(16)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -875,6 +894,7 @@ struct InductionView: View {
                 ForEach(AvatarStartingPoints.domains, id: \.0) { key, title in
                     LabeledContent(language.text(title), value: String(points[key, default: 0]))
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             } else {
                 startingMapRow("Stamina", band: startingBands.cardiorespiratory)
                 startingMapRow("Upper body strength", band: startingBands.upperStrength)
@@ -889,7 +909,7 @@ struct InductionView: View {
                     language.text("Your plan will stay in clearance mode until a qualified clinician says loaded training is appropriate."),
                     systemImage: "cross.case.fill"
                 )
-                .font(APEXFont.body(13, weight: .semibold))
+                .font(APEXFont.body(13, weight: .semibold, cap: 34))
                 .foregroundStyle(.red)
                 .padding(14)
                 .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -906,7 +926,7 @@ struct InductionView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 8)
                 }
-                .font(APEXFont.body(15, weight: .semibold))
+                .font(APEXFont.body(15, weight: .semibold, cap: 40))
                 .padding(16)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
@@ -936,19 +956,20 @@ struct InductionView: View {
     }
 
     private func startingMapRow(_ title: String, band: OnboardingBaselineBand) -> some View {
-        HStack(spacing: 12) {
+        StackingRow(spacing: 12) {
             Text(language.text(title))
-                .font(APEXFont.body(15, weight: .semibold))
+                .font(APEXFont.body(15, weight: .semibold, cap: 38))
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
+            if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
             Text(language.text(bandTitle(band)))
-                .font(APEXFont.body(12, weight: .bold))
-                .multilineTextAlignment(.trailing)
+                .font(APEXFont.body(12, weight: .bold, cap: 34))
+                .multilineTextAlignment(textSize.isAccessibilitySize ? .leading : .trailing)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
                 .background(APEXColor.violet.opacity(0.12), in: Capsule())
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
@@ -1092,10 +1113,15 @@ struct InductionView: View {
             action()
         } label: {
             HStack {
-                Text(label)
-                    .font(APEXFont.body(15, weight: selected ? .bold : .regular))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                // A long word takes a smaller size instead of breaking.
+                ViewThatFits(in: .horizontal) {
+                    ForEach([CGFloat.infinity, 40, 32, 23], id: \.self) { cap in
+                        WholeWordText(text: label)
+                            .font(APEXFont.body(15, weight: selected ? .bold : .regular, cap: cap))
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 19))
@@ -1138,7 +1164,7 @@ struct InductionView: View {
     ) -> some View {
         Toggle(isOn: isOn) {
             Text(label)
-                .font(APEXFont.body(15))
+                .font(APEXFont.body(15, cap: 31))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .tint(APEXColor.violet)
@@ -1167,11 +1193,12 @@ private struct OnboardingLegalDocumentView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Label(
-                        language.text(document == .terms ? "Terms of Use" : "Privacy Policy"),
-                        systemImage: document == .terms ? "doc.text.fill" : "lock.shield.fill"
-                    )
-                    .font(APEXFont.display(27))
+                    ViewThatFits(in: .horizontal) {
+                        Label { name } icon: { symbol }
+                            .font(APEXFont.display(27))
+                        VStack(alignment: .leading, spacing: 8) { symbol; name }
+                            .font(APEXFont.display(27, cap: 30))
+                    }
                     .foregroundStyle(APEXColor.ink)
 
                     Text(language.text("Effective 27 August 2026 · Beta edition"))
@@ -1182,7 +1209,7 @@ private struct OnboardingLegalDocumentView: View {
                         GlassCard(radius: 22, padding: 17) {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(language.text(section.title))
-                                    .font(APEXFont.body(16, weight: .bold))
+                                    .font(APEXFont.body(16, weight: .bold, cap: 38))
                                 Text(language.text(section.body))
                                     .font(APEXFont.body(13))
                                     .foregroundStyle(APEXColor.secondaryInk)
@@ -1210,6 +1237,14 @@ private struct OnboardingLegalDocumentView: View {
                 }
             }
         }
+    }
+
+    private var symbol: Image {
+        Image(systemName: document == .terms ? "doc.text.fill" : "lock.shield.fill")
+    }
+
+    private var name: some View {
+        WholeWordText(text: language.text(document == .terms ? "Terms of Use" : "Privacy Policy"))
     }
 
     private var sections: [(title: String, body: String)] {

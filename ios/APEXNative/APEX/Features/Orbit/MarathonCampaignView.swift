@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MarathonCampaignView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var missedCandidate: OrbitCampaignSession?
     @State private var language = LanguageState.shared
 
@@ -71,12 +72,13 @@ struct MarathonCampaignView: View {
                     Text(language.text("Build the credible path to 42.195 km."))
                         .font(APEXFont.display(33))
                     Text(language.text("Orbit reuses your FITR MAX profile, strength week, activity history and calendar. It asks only what it does not already know, then assigns a readiness outcome before creating a campaign."))
-                        .font(APEXFont.body(13, weight: .medium))
+                        .font(APEXFont.body(13, weight: .medium, cap: 39))
                         .foregroundStyle(.white.opacity(0.72))
                     NavigationLink {
                         MarathonInductionView()
                     } label: {
                         Label(language.text("Begin induction"), systemImage: "arrow.right")
+                            .font(APEXFont.body(17, weight: .bold, cap: 37))
                     }
                     .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.cyan))
                 }
@@ -90,7 +92,7 @@ struct MarathonCampaignView: View {
                     Text(language.text("Not every runner receives a twelve-week plan."))
                         .font(APEXFont.display(19))
                     Text(language.text("A credible recent base may enter marathon-specific training. A newer or returning runner receives Foundation first. A timeline that is too close is explained instead of compressed."))
-                        .font(APEXFont.body(12, weight: .medium))
+                        .font(APEXFont.body(12, weight: .medium, cap: 32))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
             }
@@ -125,19 +127,19 @@ struct MarathonCampaignView: View {
                     .font(APEXFont.mono(9))
                     .tracking(1.3)
                     .foregroundStyle(APEXColor.amber)
-                Text(language.text(title))
-                    .font(APEXFont.display(27))
+                headline(title)
                 Text(language.text(body))
-                    .font(APEXFont.body(13, weight: .medium))
+                    .font(APEXFont.body(13, weight: .medium, cap: 29))
                     .foregroundStyle(APEXColor.secondaryInk)
                 if warning.isEmpty == false {
                     Text(language.text(warning))
-                        .font(APEXFont.body(11, weight: .semibold))
+                        .font(APEXFont.body(11, weight: .semibold, cap: 26))
                         .padding(13)
                         .background(APEXColor.amber.opacity(0.11), in: RoundedRectangle(cornerRadius: 17))
                 }
                 NavigationLink(language.text("Review induction")) { MarathonInductionView() }
                     .buttonStyle(.bordered)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility4)
             }
         }
     }
@@ -192,9 +194,9 @@ struct MarathonCampaignView: View {
                         .font(APEXFont.mono(9))
                         .foregroundStyle(APEXColor.violet)
                     Text(language.text(OrbitCampaignEngine.phaseLabel(currentPhase)))
-                        .font(APEXFont.display(24))
+                        .font(APEXFont.display(24, cap: 32))
                     Text(language.text(campaign.assignmentReason))
-                        .font(APEXFont.body(12, weight: .medium))
+                        .font(APEXFont.body(12, weight: .medium, cap: 29))
                         .foregroundStyle(APEXColor.secondaryInk)
                     Text(campaign.planVersion)
                         .font(APEXFont.mono(8))
@@ -206,7 +208,7 @@ struct MarathonCampaignView: View {
 
             VStack(alignment: .leading, spacing: 11) {
                 Text(language.text("Marathon readiness"))
-                    .font(APEXFont.display(24))
+                    .font(APEXFont.display(24, cap: 33))
                 Text(language.text("No mysterious score. Every conclusion keeps its reason visible."))
                     .font(APEXFont.body(11, weight: .medium))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -220,15 +222,15 @@ struct MarathonCampaignView: View {
             DisclosureGroup(language.text("View remaining campaign")) {
                 VStack(spacing: 7) {
                     ForEach(sessions.filter { $0.date >= Date().apexDateKey }.prefix(80)) { item in
-                        HStack {
+                        StackingRow {
                             Text(language.format(
                                 "%@ · %@",
                                 language.dateKey(item.date),
                                 language.text(item.adapted["title"]?.stringValue ?? "Run")
                             ))
-                                .font(APEXFont.body(10, weight: .semibold))
-                                .lineLimit(1)
-                            Spacer()
+                                .font(APEXFont.body(10, weight: .semibold, cap: 27))
+                                .lineLimit(textSize >= .xxxLarge ? nil : 1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             Text(language.format("%d min", Int(item.adapted["duration_min"]?.numberValue ?? 0)))
                                 .font(APEXFont.mono(8))
                         }
@@ -251,10 +253,11 @@ struct MarathonCampaignView: View {
                     Text(language.text("Why this plan is built this way"))
                         .font(APEXFont.display(19))
                     Text(language.text("Predominantly controlled running, progressive exposure, purposeful quality, long-run development, recovery, strength coordination, fueling rehearsal and tapering. The rules are versioned and their limitations remain visible."))
-                        .font(APEXFont.body(11, weight: .medium))
+                        .font(APEXFont.body(11, weight: .medium, cap: 33))
                         .foregroundStyle(APEXColor.secondaryInk)
                     NavigationLink(language.text("Open Science Ledger")) { OrbitScienceView() }
                         .buttonStyle(.bordered)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
             }
         }
@@ -266,7 +269,7 @@ struct MarathonCampaignView: View {
         let minimum = Int(item.adapted["minimum_version_min"]?.numberValue ?? 0)
         return GlassCard(radius: 32, padding: 21) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
+                StackingRow {
                     Text(item.date == Date().apexDateKey ? language.text("TODAY") : language.dateKey(item.date))
                         .font(APEXFont.mono(9))
                         .tracking(1.2)
@@ -276,8 +279,7 @@ struct MarathonCampaignView: View {
                         .font(APEXFont.mono(8))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
-                Text(language.text(item.adapted["title"]?.stringValue ?? "Campaign run"))
-                    .font(APEXFont.display(27))
+                headline(item.adapted["title"]?.stringValue ?? "Campaign run")
                 Text(language.format("%d minutes · %@", duration, language.text(item.adapted["intensity"]?.stringValue ?? "Controlled effort")))
                     .font(APEXFont.body(12, weight: .bold))
                     .foregroundStyle(APEXColor.cyan)
@@ -295,7 +297,7 @@ struct MarathonCampaignView: View {
                     }
                     .padding(.top, 8)
                 }
-                .font(APEXFont.body(12, weight: .bold))
+                .font(APEXFont.body(12, weight: .bold, cap: 28))
 
                 if item.adaptationReason.isEmpty == false {
                     VStack(alignment: .leading, spacing: 8) {
@@ -303,7 +305,7 @@ struct MarathonCampaignView: View {
                             .font(APEXFont.mono(8))
                             .foregroundStyle(APEXColor.violet)
                         Text(language.text(item.adaptationReason))
-                            .font(APEXFont.body(11, weight: .semibold))
+                            .font(APEXFont.body(11, weight: .semibold, cap: 26))
                         Text(language.format(
                             "Original: %@ · %d min. Adapted: %@ · %d min.",
                             missionLabel(item.original),
@@ -313,7 +315,7 @@ struct MarathonCampaignView: View {
                         ))
                             .font(APEXFont.body(9, weight: .medium))
                             .foregroundStyle(APEXColor.secondaryInk)
-                        HStack {
+                        StackingRow(from: .xxxLarge) {
                             Button(language.text("Use adapted")) {
                                 guard let operation = session.accountOperationLease() else { return }
                                 Task { await chooseVersion(item, useOriginal: false, operation: operation) }
@@ -326,6 +328,7 @@ struct MarathonCampaignView: View {
                             }
                                 .buttonStyle(.bordered)
                         }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility4)
                     }
                     .padding(13)
                     .background(APEXColor.violet.opacity(0.09), in: RoundedRectangle(cornerRadius: 19))
@@ -335,10 +338,11 @@ struct MarathonCampaignView: View {
                     RoutePlannerView(initialMission: mission, campaignSessionID: item.id)
                 } label: {
                     Label(language.text("Choose route"), systemImage: "map")
+                        .font(APEXFont.body(17, weight: .bold, cap: 50))
                 }
                 .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.cyan))
 
-                HStack {
+                StackingRow {
                     NavigationLink {
                         LiveRunView(mission: mission.replacingOccurrences(of: "_", with: " ").capitalized, campaignSessionID: item.id)
                     } label: {
@@ -364,10 +368,18 @@ struct MarathonCampaignView: View {
         }
     }
 
+    /// The title at its full size, or no larger than 27 points where a word of it would break.
+    private func headline(_ title: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            WholeWordText(text: language.text(title)).font(APEXFont.display(27))
+            Text(language.text(title)).font(APEXFont.display(27, cap: 27))
+        }
+    }
+
     private func detail(_ title: String, _ body: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(language.text(title)).font(APEXFont.mono(8)).foregroundStyle(APEXColor.secondaryInk)
-            Text(language.text(body)).font(APEXFont.body(11, weight: .medium))
+            Text(language.text(body)).font(APEXFont.body(11, weight: .medium, cap: 27))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -431,11 +443,37 @@ struct MarathonCampaignView: View {
 }
 
 private struct OrbitalJourneyView: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let phase: String
     let sessions: [OrbitCampaignSession]
 
+    /// From here on a phase name is wider than its column, and the note covers the names it lies on.
+    private var isLarge: Bool { textSize >= .xxxLarge }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            journey
+            if isLarge { note }
+        }
+        .background(
+            LinearGradient(colors: [.black, Color(red: 0.07, green: 0.04, blue: 0.18)], startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 31)
+        )
+        .overlay(alignment: .bottomLeading) {
+            if !isLarge { note }
+        }
+        .padding(.bottom, 28)
+    }
+
+    private var note: some View {
+        Text(language.text("Missed sessions reorganise the path. They do not break it."))
+            .font(APEXFont.body(9, weight: .medium))
+            .foregroundStyle(.white.opacity(0.45))
+            .padding(15)
+    }
+
+    private var journey: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
                 ForEach(Array(OrbitCampaignEngine.phaseOrder.enumerated()), id: \.element) { index, item in
@@ -453,11 +491,11 @@ private struct OrbitalJourneyView: View {
                                     .font(APEXFont.mono(10))
                                     .foregroundStyle(active ? .black : .white)
                             }
-                            Text(language.text(OrbitCampaignEngine.phaseLabel(item)).uppercased(with: language.language.locale))
+                            WholeWordText(text: language.text(OrbitCampaignEngine.phaseLabel(item)).uppercased(with: language.language.locale))
                                 .font(APEXFont.mono(7))
                                 .foregroundStyle(active ? APEXColor.amber : .white.opacity(0.42))
-                                .frame(width: 82)
-                                .lineLimit(2)
+                                .frame(width: isLarge ? nil : 82)
+                                .lineLimit(isLarge ? nil : 2)
                                 .multilineTextAlignment(.center)
                         }
                         if index < OrbitCampaignEngine.phaseOrder.count - 1 {
@@ -471,17 +509,6 @@ private struct OrbitalJourneyView: View {
             }
             .padding(20)
         }
-        .background(
-            LinearGradient(colors: [.black, Color(red: 0.07, green: 0.04, blue: 0.18)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 31)
-        )
-        .overlay(alignment: .bottomLeading) {
-            Text(language.text("Missed sessions reorganise the path. They do not break it."))
-                .font(APEXFont.body(9, weight: .medium))
-                .foregroundStyle(.white.opacity(0.45))
-                .padding(15)
-        }
-        .padding(.bottom, 28)
     }
 }
 
@@ -492,13 +519,13 @@ private struct ReadinessRow: View {
     var body: some View {
         GlassCard(radius: 23, padding: 15) {
             VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    Text(language.text(component.label)).font(APEXFont.display(17))
-                    Spacer()
+                StackingRow {
+                    Text(language.text(component.label)).font(APEXFont.display(17, cap: 37))
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(language.text(component.state.replacingOccurrences(of: "_", with: " ").capitalized).uppercased(with: language.language.locale))
                         .font(APEXFont.mono(7))
                         .padding(.horizontal, 9)
-                        .frame(height: 25)
+                        .frame(minHeight: 25)
                         .background(color.opacity(0.12), in: Capsule())
                         .foregroundStyle(color)
                 }
@@ -541,7 +568,7 @@ private struct CampaignWeekView: View {
                             language.dateKey(item.date),
                             language.text(item.adapted["title"]?.stringValue ?? "Run")
                         ))
-                            .font(APEXFont.body(12, weight: .bold))
+                            .font(APEXFont.body(12, weight: .bold, cap: 25))
                         Text(language.format(
                             "%d min · %@",
                             Int(item.adapted["duration_min"]?.numberValue ?? 0),
@@ -553,6 +580,7 @@ private struct CampaignWeekView: View {
                     Spacer()
                     Image(systemName: item.status == "completed" ? "checkmark.circle.fill" : item.adapted["demanding"]?.boolValue == true ? "bolt.circle.fill" : "leaf.circle.fill")
                         .foregroundStyle(item.status == "completed" ? .green : item.adapted["demanding"]?.boolValue == true ? APEXColor.amber : APEXColor.cyan)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
                 .padding(13)
                 .background(.white.opacity(0.56), in: RoundedRectangle(cornerRadius: 18))
@@ -574,7 +602,7 @@ private struct RecentAdaptationsView: View {
                     if case .object(let object) = value {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(language.text(object["reason"]?.stringValue ?? "Campaign adjusted"))
-                                .font(APEXFont.body(10, weight: .semibold))
+                                .font(APEXFont.body(10, weight: .semibold, cap: 26))
                             Text(language.text(object["accepted"]?.boolValue == nil ? "AWAITING YOUR CHOICE" : object["accepted"]?.boolValue == true ? "ADAPTED VERSION ACCEPTED" : "ORIGINAL KEPT"))
                                 .font(APEXFont.mono(7))
                                 .foregroundStyle(APEXColor.secondaryInk)
@@ -613,7 +641,7 @@ private struct RaceWeekCommandCentre: View {
                     .font(APEXFont.display(25))
                 ForEach(items, id: \.0) { item in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(language.text(item.0)).font(APEXFont.body(11, weight: .bold))
+                        Text(language.text(item.0)).font(APEXFont.body(11, weight: .bold, cap: 28))
                         Text(language.text(item.1)).font(APEXFont.body(10, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
                     }
                     .padding(11)
@@ -644,8 +672,8 @@ struct OrbitScienceView: View {
                 ForEach(Array(ledger.enumerated()), id: \.offset) { _, item in
                     GlassCard(radius: 27, padding: 18) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(language.text(item.0)).font(APEXFont.display(20))
-                            Text(language.text(item.1)).font(APEXFont.body(11, weight: .semibold))
+                            Text(language.text(item.0)).font(APEXFont.display(20, cap: 33))
+                            Text(language.text(item.1)).font(APEXFont.body(11, weight: .semibold, cap: 31))
                             ledgerLine("INTENDED FOR", item.2)
                             ledgerLine("CONFIDENCE", item.3)
                             ledgerLine("LIMITATION", item.4)

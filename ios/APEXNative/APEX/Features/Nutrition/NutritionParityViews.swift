@@ -323,7 +323,7 @@ struct NutritionGlanceCard: View {
                 .animation(.snappy, value: calorieProgress)
             VStack(spacing: 2) {
                 Text(language.text(calorieBalance.label))
-                    .font(APEXFont.body(10, weight: .semibold))
+                    .font(APEXFont.body(10, weight: .semibold, cap: 24))
                     .foregroundStyle(calorieBalance.isOverTarget ? Color.red : APEXColor.secondaryInk)
                 Text("\(calorieBalance.amount)")
                     .font(APEXFont.display(34))
@@ -543,15 +543,15 @@ struct NutritionTargetSheet: View {
         VStack(alignment: .leading, spacing: 12) {
                     APEXPopoverHeader(title: language.text("Daily calorie target"), onClose: onClose)
                     if let targets, targets.isPublishable {
-                        StackingRow(alignment: .firstTextBaseline) {
+                        StackingRow(alignment: .firstTextBaseline, from: .xxxLarge) {
                             Text("\(targets.targetCalories)")
                                 .font(APEXFont.display(32))
                                 .contentTransition(.numericText())
                             Text("kcal")
                                 .font(APEXFont.body(15, weight: .bold))
                                 .foregroundStyle(APEXColor.secondaryInk)
-                            if !textSize.isAccessibilitySize { Spacer() }
-                            VStack(alignment: textSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
+                            if textSize < .xxxLarge { Spacer() }
+                            VStack(alignment: textSize >= .xxxLarge ? .leading : .trailing, spacing: 3) {
                                 Text(language.text(activeGoalLabel))
                                 Text(language.text(targets.level.title))
                             }
@@ -590,7 +590,7 @@ struct NutritionTargetSheet: View {
 
                     targetGroup(title: "ACTIVITY LEVEL") {
                         VStack(alignment: .leading, spacing: 8) {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: levelWidth))], spacing: 7) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: min(levelWidth, 274)))], spacing: 7) {
                                 ForEach(ActivityLevel.allCases, id: \.self) { level in
                                     Button(language.text(level.title)) {
                                         if logs.isEmpty {
@@ -713,6 +713,7 @@ struct NutritionTargetSheet: View {
 }
 
 struct NutritionGoalPresetPicker: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @State private var explainedGoal: Goal?
 
@@ -723,7 +724,7 @@ struct NutritionGoalPresetPicker: View {
     @ScaledMetric(relativeTo: .body) private var choiceWidth: CGFloat = 88
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: choiceWidth), spacing: 7)], spacing: 7) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize >= .xxxLarge ? 200 : choiceWidth), spacing: 7)], spacing: 7) {
             ForEach(presets, id: \.goal) { preset in
                 goalChoice(preset)
             }
@@ -747,14 +748,14 @@ struct NutritionGoalPresetPicker: View {
         let percent = Int(((preset.factor - 1) * 100).rounded())
         return VStack(alignment: .leading, spacing: 7) {
             Text("\(language.text(preset.label)) · \(percent > 0 ? "+" : "")\(percent)%")
-                .font(APEXFont.body(13, weight: .bold))
+                .font(APEXFont.body(13, weight: .bold, cap: 24))
                 .foregroundStyle(APEXColor.ink)
             Text(language.text(preset.explanation))
-                .font(APEXFont.body(12, weight: .semibold))
+                .font(APEXFont.body(12, weight: .semibold, cap: 24))
                 .foregroundStyle(APEXColor.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             Text(language.text(preset.caution))
-                .font(APEXFont.body(11, weight: .bold))
+                .font(APEXFont.body(11, weight: .bold, cap: 23))
                 .foregroundStyle(APEXColor.amberDeep)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -772,7 +773,7 @@ struct NutritionGoalPresetPicker: View {
                 onSelect(preset.goal)
             } label: {
                 Text(language.text(preset.label))
-                    .font(APEXFont.body(10, weight: .bold))
+                    .font(APEXFont.body(10, weight: .bold, cap: 27))
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 4)
@@ -1136,7 +1137,7 @@ struct APEXDaylineView: View {
                         .tracking(1.4)
                         .foregroundStyle(APEXColor.green.opacity(0.72))
                     Text(language.text(card.isOpen ? "Protein opportunity is open" : "Recovery meal logged"))
-                        .font(APEXFont.display(15))
+                        .font(APEXFont.display(15, cap: 31))
                         .foregroundStyle(.white)
                     if case .open(let minutesLeft) = card {
                         Text(language.text("Aim for 20 to 40 g of high-quality protein within two hours. Add carbohydrate based on session load and today’s target."))
@@ -1222,7 +1223,7 @@ struct APEXDaylineView: View {
 
     private func daylineBody(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            StackingRow(alignment: .top) {
+            StackingRow(alignment: .top, from: .xxxLarge) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(language.text("LIVE METABOLIC DAYLINE"))
                         .font(APEXFont.mono(9))
@@ -1232,7 +1233,7 @@ struct APEXDaylineView: View {
                         .font(APEXFont.display(27))
                         .foregroundStyle(.white)
                 }
-                if !textSize.isAccessibilitySize { Spacer() }
+                if textSize < .xxxLarge { Spacer() }
                 VStack(spacing: 2) {
                     Text(clockText(now))
                         .font(APEXFont.mono(15))
@@ -1240,7 +1241,7 @@ struct APEXDaylineView: View {
                     Text(daylineTimeZone.identifier)
                         .font(APEXFont.mono(7))
                         .foregroundStyle(.white.opacity(0.42))
-                        .lineLimit(1)
+                        .lineLimit(textSize.isAccessibilitySize ? nil : 1)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
@@ -1250,17 +1251,17 @@ struct APEXDaylineView: View {
             if let context = activeComfortContext(at: now) {
                 let window = context.anchor.window
                 let label = comfortLabel(window.load)
-                StackingRow(spacing: 7) {
-                    if !textSize.isAccessibilitySize { Circle().fill(Color.red.opacity(0.9)).frame(width: 7, height: 7) }
+                StackingRow(spacing: 7, from: .xxxLarge) {
+                    if textSize < .xxxLarge { Circle().fill(Color.red.opacity(0.9)).frame(width: 7, height: 7) }
                     Text(language.format("%@ settling", label))
-                    if !textSize.isAccessibilitySize { Image(systemName: "arrow.right") }
+                    if textSize < .xxxLarge { Image(systemName: "arrow.right") }
                     Text(language.format("trade-off at %@", clock(lineClockMinute(context.anchor.startMinute + window.transitionAfterMinutes))))
-                    if !textSize.isAccessibilitySize { Image(systemName: "arrow.right") }
+                    if textSize < .xxxLarge { Image(systemName: "arrow.right") }
                     Text(language.format("ready at %@", clock(lineClockMinute(context.anchor.startMinute + window.readyAfterMinutes))))
                 }
                 .font(APEXFont.mono(7))
                 .foregroundStyle(.white.opacity(0.72))
-                .lineLimit(textSize.isAccessibilitySize ? nil : 2)
+                .lineLimit(textSize >= .xxxLarge ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 8)
@@ -1280,7 +1281,7 @@ struct APEXDaylineView: View {
                         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 20))
                 }
                 .buttonStyle(.plain)
-            } else if textSize.isAccessibilitySize {
+            } else if textSize >= .xxxLarge {
                 largeTextDay
             } else {
                 GeometryReader { proxy in
@@ -1504,7 +1505,7 @@ struct APEXDaylineView: View {
         }
     }
 
-    /// The rail draws every row 72 points high. At the accessibility text sizes the same day is a list that grows
+    /// The rail draws every row 72 points high. From the largest ordinary text size the same day is a list that grows
     /// with its words; a finish time is changed inside the meal, a planned one in Settings.
     private var largeTextDay: some View {
         let meals = visibleEntries.map { entry in
@@ -2213,7 +2214,7 @@ struct NutritionCalendarSheet: View {
                         }
 
                         if let copiedSource {
-                            HStack(spacing: 8) {
+                            StackingRow(spacing: 8) {
                                 Image(systemName: "doc.on.doc.fill")
                                 Text(language.format(
                                     "Copied %@. Tap a different day to continue.",
@@ -2225,6 +2226,7 @@ struct NutritionCalendarSheet: View {
                             }
                             .font(APEXFont.body(10, weight: .semibold))
                             .foregroundStyle(APEXColor.cyan)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
                             .background(APEXColor.cyan.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
                         } else {
@@ -2580,7 +2582,7 @@ private struct CalendarWorkflowButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(APEXFont.body(15, weight: .bold))
+            .font(APEXFont.body(15, weight: .bold, cap: 38))
             .foregroundStyle(filled ? Color.white : color)
             .padding(.horizontal, 17)
             .frame(minHeight: 58)

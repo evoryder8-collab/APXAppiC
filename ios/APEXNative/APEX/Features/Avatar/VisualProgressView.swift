@@ -117,7 +117,7 @@ struct VisualProgressView: View {
                             .pickerStyle(.segmented)
                             TextField(language.text("Optional note"), text: $note, axis: .vertical)
                                 .textFieldStyle(.roundedBorder)
-                            HStack(spacing: 10) {
+                            StackingRow(spacing: 10, from: .xxxLarge) {
                                 Button(language.text("Retake")) { self.selectedImage = nil }
                                     .buttonStyle(.bordered)
                                     .layoutFrame("retake")
@@ -139,6 +139,7 @@ struct VisualProgressView: View {
                                 .disabled(isSaving)
                                 .layoutFrame("save")
                             }
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                         }
                     }
                 } else {
@@ -153,7 +154,7 @@ struct VisualProgressView: View {
                                 .font(APEXFont.body(13, weight: .medium))
                                 .foregroundStyle(APEXColor.secondaryInk)
                                 .multilineTextAlignment(.center)
-                            HStack {
+                            StackingRow(from: .xxxLarge) {
                                 Button {
                                     guard let operation = session.accountOperationLease() else { return }
                                     captureRequestID = UUID()
@@ -170,6 +171,7 @@ struct VisualProgressView: View {
                                 }
                                 .buttonStyle(.bordered)
                             }
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -181,7 +183,7 @@ struct VisualProgressView: View {
                             Text(language.text("Totals on photos"))
                                 .font(APEXFont.display(18))
                             Text(language.text("Weight lifted, distance, sets, reps, water and strength gained up to each photo"))
-                                .font(APEXFont.body(11, weight: .medium))
+                                .font(APEXFont.body(11, weight: .medium, cap: 31))
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
                     }
@@ -190,10 +192,10 @@ struct VisualProgressView: View {
 
                 if let pair = comparisonPair {
                     VStack(alignment: .leading, spacing: 12) {
-                        HStack {
+                        StackingRow {
                             Text(language.text("Before and after"))
                                 .font(APEXFont.display(25))
-                            Spacer()
+                            if !textSize.isAccessibilitySize { Spacer() }
                             Button(language.text("Compare")) { comparing = pair }
                                 .font(APEXFont.body(12, weight: .bold))
                                 .foregroundStyle(APEXColor.violet)
@@ -229,7 +231,7 @@ struct VisualProgressView: View {
                     GlassCard(radius: 29, padding: 20) {
                         VStack(spacing: 9) {
                             Text(language.text("No synced checkpoints yet"))
-                                .font(APEXFont.display(20))
+                                .font(APEXFont.display(20, cap: 38))
                             Text(language.text("Your existing web progress photos will appear here as soon as their private signed previews are loaded."))
                                 .font(APEXFont.body(12, weight: .medium))
                                 .foregroundStyle(APEXColor.secondaryInk)
@@ -712,12 +714,21 @@ private struct DottedFlow: Layout {
 }
 
 private struct ProgressImageCard: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let image: UIImage
     let title: String
     let figures: [ProgressPhotoEngine.Journey.Figure]
 
     var body: some View {
+        VStack(spacing: 12) {
+            card
+            // Under the photo where the text is so large that the totals would be taller than it.
+            if textSize.isAccessibilitySize { ProgressJourneyStrip(figures: figures) }
+        }
+    }
+
+    private var card: some View {
         ZStack(alignment: .bottomLeading) {
             /* Over a layer the width of the page, so a square or landscape
                photo is cropped by the card rather than widening the page. */
@@ -734,7 +745,7 @@ private struct ProgressImageCard: View {
                     .font(APEXFont.mono(11))
                     .tracking(1.5)
                     .foregroundStyle(.white)
-                ProgressJourneyStrip(figures: figures)
+                if !textSize.isAccessibilitySize { ProgressJourneyStrip(figures: figures) }
             }
             .padding(12)
         }
@@ -746,6 +757,7 @@ private struct ProgressImageCard: View {
 
 private struct ProgressTimelineRow: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let photo: ProgressPhoto
     let selected: Bool
@@ -759,7 +771,7 @@ private struct ProgressTimelineRow: View {
         GlassCard(radius: 23, padding: 12) {
             HStack(spacing: 6) {
                 Button(action: open) {
-                    HStack(spacing: 13) {
+                    StackingRow(spacing: 13) {
                         AsyncImage(url: thumbnail?.url) { phase in
                             if let image = phase.image {
                                 image.resizable().scaledToFill()
@@ -779,10 +791,11 @@ private struct ProgressTimelineRow: View {
                             Text("\(ProgressPhotoEngine.poseName(photo.pose, language: language)) · \(photo.note.isEmpty ? language.text("Private checkpoint") : photo.note)")
                                 .font(APEXFont.body(12, weight: .medium))
                                 .foregroundStyle(APEXColor.secondaryInk)
-                                .lineLimit(2)
+                                .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                         }
-                        Spacer(minLength: 0)
+                        if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -866,7 +879,7 @@ struct ProgressPhotoViewer: View {
                 Button(action: toggle) {
                     Label(language.text(selected ? "Remove from comparison" : "Add to comparison"),
                           systemImage: selected ? "checkmark.circle.fill" : "circle")
-                        .font(APEXFont.body(14, weight: .bold))
+                        .font(APEXFont.body(14, weight: .bold, cap: 38))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 18)
                         .frame(maxWidth: .infinity, minHeight: 48)
@@ -889,6 +902,7 @@ struct ProgressPhotoViewer: View {
 
 private struct RemoteProgressImageCard: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let photo: ProgressPhoto
     let title: String
@@ -898,30 +912,36 @@ private struct RemoteProgressImageCard: View {
     var fitsPhoto = false
     @State private var imageURL: URL?
 
+    /// The totals sit under the photo where the text is so large that they would be taller than it.
+    private var figuresBelow: Bool { textSize.isAccessibilitySize && !figures.isEmpty }
+
     var body: some View {
-        sized
-            .clipShape(RoundedRectangle(cornerRadius: compact ? 24 : 34, style: .continuous))
-            .layoutFrame("photoCard")
-            .task(id: photo.storagePath) {
-                guard let operation = session.accountOperationLease() else {
-                    imageURL = nil
-                    return
-                }
-                do {
-                    let url = try await session.signedProgressURL(
-                        for: photo,
-                        thumbnail: false,
-                        operation: operation
-                    )
-                    guard session.accountOperationIsCurrent(operation) else { return }
-                    imageURL = url
-                } catch is CancellationError {
-                    return
-                } catch {
-                    guard session.accountOperationIsCurrent(operation) else { return }
-                    imageURL = nil
-                }
+        VStack(spacing: 12) {
+            sized
+                .clipShape(RoundedRectangle(cornerRadius: compact ? 24 : 34, style: .continuous))
+                .layoutFrame("photoCard")
+            if figuresBelow { ProgressJourneyStrip(figures: figures) }
+        }
+        .task(id: photo.storagePath) {
+            guard let operation = session.accountOperationLease() else {
+                imageURL = nil
+                return
             }
+            do {
+                let url = try await session.signedProgressURL(
+                    for: photo,
+                    thumbnail: false,
+                    operation: operation
+                )
+                guard session.accountOperationIsCurrent(operation) else { return }
+                imageURL = url
+            } catch is CancellationError {
+                return
+            } catch {
+                guard session.accountOperationIsCurrent(operation) else { return }
+                imageURL = nil
+            }
+        }
     }
 
     @ViewBuilder private var sized: some View {
@@ -964,7 +984,7 @@ private struct RemoteProgressImageCard: View {
                 }
                 .foregroundStyle(.white)
                 .accessibilityElement(children: .combine)
-                if !figures.isEmpty { ProgressJourneyStrip(figures: figures) }
+                if !figures.isEmpty, !figuresBelow { ProgressJourneyStrip(figures: figures) }
             }
             .padding(compact ? 10 : 12)
         }

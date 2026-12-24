@@ -26,7 +26,7 @@ struct TrainTogetherHostSheet: View {
             Form {
                 Section {
                     Text(language.text(title))
-                        .font(APEXFont.display(22))
+                        .font(APEXFont.display(22, cap: 37))
                     Text(plan.exercises.isEmpty
                          ? language.text("Everyone ticks the kit they have, then you spin the wheel for the workout.")
                          : plan.exercises.count == 1
@@ -57,6 +57,8 @@ struct TrainTogetherHostSheet: View {
                     Section { Text(language.text(message)).foregroundStyle(.orange) }
                 }
             }
+            // Past this size "entrenamientos" in a message is wider than a row.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             .navigationTitle(language.text(plan.exercises.isEmpty ? "Group workout" : "Train together"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -120,41 +122,44 @@ private struct TrainTogetherJoinSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(language.text("Enter the code from the person you're training with, or paste their link."))
-                    .font(APEXFont.body(15, weight: .medium))
-                    .foregroundStyle(APEXColor.secondaryInk)
-                HStack(spacing: 12) {
-                    TextField(language.text("Code"), text: $code)
-                        .font(APEXFont.mono(26))
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .padding(14)
-                        .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .accessibilityIdentifier("train-together-code")
-                    PasteButton(payloadType: String.self) { strings in
-                        if let found = strings.lazy.compactMap(TrainTogether.code(in:)).first {
-                            code = found
+            // Large text is taller than half a screen, and "Join" is the last thing on it.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(language.text("Enter the code from the person you're training with, or paste their link."))
+                        .font(APEXFont.body(15, weight: .medium))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                    HStack(spacing: 12) {
+                        TextField(language.text("Code"), text: $code)
+                            .font(APEXFont.mono(26, cap: 48))
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .padding(14)
+                            .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .accessibilityIdentifier("train-together-code")
+                        PasteButton(payloadType: String.self) { strings in
+                            if let found = strings.lazy.compactMap(TrainTogether.code(in:)).first {
+                                code = found
+                            }
                         }
+                        .labelStyle(.iconOnly)
                     }
-                    .labelStyle(.iconOnly)
+                    if let message {
+                        Text(language.text(message))
+                            .font(APEXFont.body(13, weight: .semibold))
+                            .foregroundStyle(.orange)
+                    }
+                    Button {
+                        join()
+                    } label: {
+                        if working { ProgressView().tint(.white) } else { Text(language.text("Join")) }
+                    }
+                    .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.violet))
+                    .disabled(working || TrainTogether.code(in: code) == nil)
+                    .accessibilityIdentifier("train-together-join-confirm")
                 }
-                if let message {
-                    Text(language.text(message))
-                        .font(APEXFont.body(13, weight: .semibold))
-                        .foregroundStyle(.orange)
-                }
-                Button {
-                    join()
-                } label: {
-                    if working { ProgressView().tint(.white) } else { Text(language.text("Join")) }
-                }
-                .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.violet))
-                .disabled(working || TrainTogether.code(in: code) == nil)
-                .accessibilityIdentifier("train-together-join-confirm")
-                Spacer()
+                .padding(20)
             }
-            .padding(20)
+            .scrollBounceBehavior(.basedOnSize)
             .navigationTitle(language.text("Join a workout"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -285,6 +290,8 @@ struct TrainTogetherHostButton: View {
         Button(action: action) {
             Label(language.text("Train together"), systemImage: "person.2.fill")
                 .frame(maxWidth: .infinity)
+                // Past this size "Antrenament" is wider than the button.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         .buttonStyle(.bordered)
         .tint(accent)
@@ -367,7 +374,7 @@ struct TrainTogetherInviteCard: View {
                     .tracking(1.5)
                     .foregroundStyle(accent)
                 Text(language.text(room.title))
-                    .font(APEXFont.display(26))
+                    .font(APEXFont.display(26, cap: 37))
                 Text(startLine)
                     .font(APEXFont.body(13, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -420,7 +427,7 @@ struct TrainTogetherInviteCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Text(room.info.code)
-                    .font(APEXFont.mono(30, weight: .bold))
+                    .font(APEXFont.mono(30, weight: .bold, cap: 40))
                     .tracking(3)
                     .foregroundStyle(accent)
                     .textSelection(.enabled)
@@ -444,6 +451,8 @@ struct TrainTogetherInviteCard: View {
                     .accessibilityLabel(language.text("Share the invitation"))
                 }
             }
+            // The circles stay 42 points, so their symbols stop where they fill them.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             if showQR, let appURL = TrainTogether.appURL(code: room.info.code), let image = TrainTogetherQRCode.image(for: appURL.absoluteString) {
                 Image(uiImage: image)
                     .interpolation(.none)
@@ -460,6 +469,7 @@ struct TrainTogetherInviteCard: View {
 /// The room before Start: who is hosting, how to invite, and the exercises,
 /// which a class follows card by card as the host swipes.
 struct TrainTogetherLobby: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let room: TrainTogetherRoom
     let exercises: [Exercise]
@@ -486,7 +496,8 @@ struct TrainTogetherLobby: View {
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $page)
             .scrollDisabled(synced && !room.isHost)
-            .frame(height: 300)
+            // Large text needs three lines for a name and two for its sets.
+            .frame(height: textSize >= .xxxLarge ? 390 : 300)
             .onChange(of: page) { _, index in
                 if let index, synced, room.isHost { room.show(card: index) }
             }
@@ -532,8 +543,8 @@ struct TrainTogetherLobby: View {
                     GuidedPreviewPhoto(exercise: exercise, height: 190)
                 }
                 Text(language.text(exercise.name))
-                    .font(APEXFont.display(19))
-                    .lineLimit(2)
+                    .font(APEXFont.display(19, cap: 26))
+                    .lineLimit(textSize >= .xxxLarge ? nil : 2)
                 Text(WorkoutDayView.prescription(exercise, sets: exercise.sets, language: language))
                     .font(APEXFont.mono(11))
                     .foregroundStyle(accent)
@@ -596,7 +607,7 @@ private struct TrainTogetherRestReminder: View {
 
     var body: some View {
         Label(language.text("Older versions of FITR MAX may use different rest times."), systemImage: "timer")
-            .font(APEXFont.body(12, weight: .semibold))
+            .font(APEXFont.body(12, weight: .semibold, cap: 34))
             .foregroundStyle(APEXColor.amberDeep)
     }
 }

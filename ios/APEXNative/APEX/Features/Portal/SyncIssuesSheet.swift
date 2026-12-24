@@ -93,7 +93,7 @@ struct SyncIssuesSheet: View {
                     let obsolete = session.failedSyncOperations.contains { ids.contains($0.id) && $0.superseded == true }
                     VStack(alignment: .leading, spacing: 4) {
                         SyncIssueRow(failure: failure, language: language, obsolete: obsolete)
-                        HStack {
+                        StackingRow {
                             if !obsolete {
                                 Button(language.text(grouped ? "Retry together" : "Try again")) {
                                     resolve(failure, retry: true)
@@ -153,16 +153,17 @@ struct SyncIssuesSheet: View {
 }
 
 private struct SyncIssueRow: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let failure: FailedOfflineOperation
     let language: LanguageState
     let obsolete: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+            StackingRow(alignment: .firstTextBaseline, from: .xxxLarge) {
                 Text(language.text(subjectKey))
-                    .font(APEXFont.body(15, weight: .bold))
-                Spacer(minLength: 12)
+                    .font(APEXFont.body(15, weight: .bold, cap: 33))
+                if textSize < .xxxLarge { Spacer(minLength: 12) }
                 Text(failure.failedAt.formatted(
                     .dateTime
                         .gregorian(language.language.locale)

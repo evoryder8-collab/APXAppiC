@@ -216,7 +216,7 @@ struct ProgressComparisonView: View {
                     Image(systemName: "photo.badge.exclamationmark")
                         .font(.system(size: 26, weight: .light))
                     Text(language.text("Preview unavailable"))
-                        .font(APEXFont.body(10, weight: .semibold))
+                        .font(APEXFont.body(10, weight: .semibold, cap: 26))
                 }
                 .foregroundStyle(.white.opacity(0.4))
             } else {
@@ -371,7 +371,7 @@ struct ProgressComparisonView: View {
             Spacer(minLength: 0)
             Button(action: export) {
                 Text(language.text(isExporting ? "Exporting…" : "Export PNG"))
-                    .font(APEXFont.body(13, weight: .bold))
+                    .font(APEXFont.body(13, weight: .bold, cap: 39))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 20)
                     .frame(minHeight: 48)

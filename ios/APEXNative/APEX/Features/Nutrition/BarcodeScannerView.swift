@@ -160,7 +160,7 @@ struct BarcodeScannerView: View {
                                 Int((food.protein100 ?? 0).rounded()),
                                 Int((food.carbs100 ?? 0).rounded()),
                                 Int((food.fat100 ?? 0).rounded())
-                            ))
+                            ).replacingOccurrences(of: " ", with: "\u{00A0}").replacingOccurrences(of: "·\u{00A0}", with: "· "))
                                 .font(APEXFont.mono(11, weight: .bold))
                                 .multilineTextAlignment(.center)
                                 .foregroundStyle(BarcodeFoundFoodPalette.statsForeground.color)
@@ -195,6 +195,7 @@ struct BarcodeScannerView: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2) // the page is the camera and does not scroll
                 .padding(18)
                 .padding(.bottom, 8)
             }

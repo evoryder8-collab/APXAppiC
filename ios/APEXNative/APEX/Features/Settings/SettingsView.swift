@@ -17,6 +17,7 @@ enum ProfileIdentityPresentation {
 
 struct SettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var showsWaterAccessHelp = false
     @State private var isRequestingWaterAccess = false
     @State private var previewRole: DeveloperSandboxRole?
@@ -135,7 +136,7 @@ struct SettingsView: View {
         GlassCard(radius: 31, padding: 20) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(language.text("Membership"))
-                    .font(APEXFont.body(17, weight: .bold))
+                    .font(APEXFont.body(17, weight: .bold, cap: 44))
                 Text(membershipStatus)
                     .font(APEXFont.body(13))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -191,7 +192,7 @@ struct SettingsView: View {
         let metrics = targetMetrics
         return GlassCard(radius: 31, padding: 21) {
             VStack(alignment: .leading, spacing: 17) {
-                HStack(alignment: .top, spacing: 14) {
+                StackingRow(alignment: .top, spacing: 14) {
                     ProfileAvatarPicker().id(profile?.userID)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(language.text("ACTIVE IDENTITY"))
@@ -224,7 +225,7 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Text(language.text(profile?.profileNote ?? "Your private performance system."))
-                    .font(APEXFont.body(14, weight: .medium))
+                    .font(APEXFont.body(14, weight: .medium, cap: 38))
                     .foregroundStyle(APEXColor.secondaryInk).lineSpacing(4)
                 nameField
                 ViewThatFits(in: .horizontal) {
@@ -338,7 +339,7 @@ struct SettingsView: View {
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .font(APEXFont.mono(13)).padding(13)
                             .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                        HStack {
+                        StackingRow(from: .xxxLarge) {
                             Button(language.text("Use device timezone")) {
                                 timeZoneDraft = TimeZone.current.identifier
                                 setAddon("time_zone", .string(timeZoneDraft))
@@ -349,6 +350,7 @@ struct SettingsView: View {
                                 setAddon("time_zone", .string(valid))
                             }.buttonStyle(.borderedProminent).tint(APEXColor.teal)
                         }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     }
                 }
                 settingGroup(title: "Dayline spacing", subtitle: "Choose the vertical space between hours.", tint: APEXColor.cyan) {
@@ -371,12 +373,13 @@ struct SettingsView: View {
                         if let guide = URL(string: "https://evoryder8-collab.github.io/APXAppiC/report-guide.html") {
                             Link(destination: guide) {
                                 Label(language.text("Avatar report FAQ"), systemImage: "questionmark.circle")
+                                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                             }
                         }
                         if session.coachClientPolicy.canViewVisualProgress {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(language.text("Comparison export stats"))
-                                    .font(APEXFont.body(12, weight: .bold))
+                                    .font(APEXFont.body(12, weight: .bold, cap: 33))
                                     .foregroundStyle(APEXColor.ink)
                                 choiceRow(
                                     options: [("Minimal", "minimal"), ("Detailed", "detailed")],
@@ -429,7 +432,7 @@ struct SettingsView: View {
                 settingGroup(title: "Meal blocks", subtitle: "Choose the meals that define daily completion and their usual times.", tint: APEXColor.amber) {
                     VStack(spacing: 9) {
                         ForEach(mealBlocks, id: \.id) { block in
-                            StackingRow(spacing: 10) {
+                            StackingRow(spacing: 10, from: .xxxLarge) {
                                 HStack(spacing: 10) {
                                     Button { updateMealBlock(block.id, enabled: !block.enabled) } label: {
                                         Image(systemName: block.enabled ? "checkmark.square.fill" : "square")
@@ -437,7 +440,7 @@ struct SettingsView: View {
                                     }.buttonStyle(.plain)
                                     .accessibilityLabel(language.text(block.label))
                                     .accessibilityAddTraits(block.enabled ? .isSelected : [])
-                                    Text(language.text(block.label)).font(APEXFont.body(13, weight: .bold))
+                                    Text(language.text(block.label)).font(APEXFont.body(13, weight: .bold, cap: 29))
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 HStack(spacing: 10) {
@@ -447,6 +450,7 @@ struct SettingsView: View {
                                     Button { moveMealBlock(block.id, minutes: 15) } label: { Image(systemName: "plus") }.buttonStyle(.bordered)
                                         .accessibilityLabel(language.stepLabel(block.label, up: true))
                                 }
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility2) // the time keeps one line between its buttons
                             }
                             .padding(11)
                             .background(.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
@@ -467,7 +471,7 @@ struct SettingsView: View {
                 )) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(language.text("I usually train to failure"))
-                            .font(APEXFont.body(14, weight: .bold))
+                            .font(APEXFont.body(14, weight: .bold, cap: 29))
                         Text(language.text("Use 0 when I leave reps in reserve blank."))
                             .font(APEXFont.body(11, weight: .medium))
                             .foregroundStyle(APEXColor.secondaryInk)
@@ -511,7 +515,7 @@ struct SettingsView: View {
                             confirmRestorePlan = true
                         } label: {
                             Text(language.text("Restore my original programme"))
-                                .font(APEXFont.body(14, weight: .bold))
+                                .font(APEXFont.body(14, weight: .bold, cap: 38))
                                 .foregroundStyle(APEXColor.green)
                                 .frame(maxWidth: .infinity, minHeight: 46)
                                 .background(APEXColor.green.opacity(0.1), in: RoundedRectangle(cornerRadius: 15))
@@ -599,20 +603,24 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Text(language.text("Measured BMR (optional)")).font(APEXFont.display(17))
                     Text(language.text("Use resting energy measured by indirect calorimetry. DEXA body-fat data already informs the estimate. Clear it to return to the calculated formula."))
-                        .font(APEXFont.body(11, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
-                    HStack {
-                        TextField("1559", text: $measuredBMRDraft)
-                            .keyboardType(.numberPad).font(APEXFont.mono(16)).multilineTextAlignment(.trailing)
-                            .padding(13).background(.white.opacity(0.65), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                        Text("kcal").font(APEXFont.mono(11))
-                        Button(language.text("Save")) {
-                            saveMeasuredBMR()
-                        }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
-                        if hasStoredRestingEnergy {
-                            Button(language.text("Clear"), role: .destructive) {
-                                clearMeasuredBMR()
+                        .font(APEXFont.body(11, weight: .medium, cap: 28)).foregroundStyle(APEXColor.secondaryInk)
+                    StackingRow(from: .xxxLarge) {
+                        HStack {
+                            TextField("1559", text: $measuredBMRDraft)
+                                .keyboardType(.numberPad).font(APEXFont.mono(16)).multilineTextAlignment(.trailing)
+                                .padding(13).background(.white.opacity(0.65), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            Text("kcal").font(APEXFont.mono(11)).fixedSize()
+                        }
+                        StackingRow {
+                            Button(language.text("Save")) {
+                                saveMeasuredBMR()
+                            }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
+                            if hasStoredRestingEnergy {
+                                Button(language.text("Clear"), role: .destructive) {
+                                    clearMeasuredBMR()
+                                }
+                                .buttonStyle(.bordered)
                             }
-                            .buttonStyle(.bordered)
                         }
                     }
                     if measuredBMRStatus.isEmpty == false {
@@ -698,8 +706,9 @@ struct SettingsView: View {
                     }
                 }
                 .buttonStyle(APEXPrimaryButtonStyle(color: .red))
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 if let snapshot = health.lastSnapshot {
-                    HStack(spacing: 12) {
+                    TileRow(spacing: 12) {
                         healthMetric("WATER", snapshot.dietaryWaterL, language.language.locale.litre)
                         healthMetric("STEPS", snapshot.steps, "")
                         healthMetric("ACTIVE", snapshot.activeEnergyKcal, "kcal")
@@ -721,9 +730,9 @@ struct SettingsView: View {
                 .foregroundStyle(health.waterWriteState == .authorized ? APEXColor.teal : .orange)
             VStack(alignment: .leading, spacing: 4) {
                 Text(language.text("Apple Health water sharing"))
-                    .font(APEXFont.body(12, weight: .bold))
+                    .font(APEXFont.body(12, weight: .bold, cap: 30))
                 Text(language.text(health.waterWriteState.explanation))
-                    .font(APEXFont.body(11, weight: .medium))
+                    .font(APEXFont.body(11, weight: .medium, cap: 24))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -751,6 +760,7 @@ struct SettingsView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(APEXColor.teal)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .disabled(isRequestingWaterAccess || health.isSyncing)
         }
     }
@@ -764,7 +774,7 @@ struct SettingsView: View {
                     .font(APEXFont.body(12, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
                 Button(role: .destructive) { showLogout = true } label: {
                     Label(language.text("Log out"), systemImage: "rectangle.portrait.and.arrow.right").frame(maxWidth: .infinity)
-                }.buttonStyle(.borderedProminent).tint(APEXColor.danger)
+                }.buttonStyle(.borderedProminent).tint(APEXColor.danger).dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 DeleteAccountButton()
             }
         }
@@ -780,18 +790,18 @@ struct SettingsView: View {
                 Button {
                     showFoodDataAcknowledgements = true
                 } label: {
-                    HStack(spacing: 12) {
+                    StackingRow(spacing: 12) {
                         Image(systemName: "checkmark.seal.fill")
                             .foregroundStyle(APEXColor.violet)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(language.text("Food data acknowledgements"))
-                                .font(APEXFont.body(14, weight: .bold))
+                                .font(APEXFont.body(14, weight: .bold, cap: 32))
                             Text(language.text("See where FITR MAX food data comes from and how it is adapted."))
                                 .font(APEXFont.body(11))
                                 .foregroundStyle(APEXColor.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Spacer(minLength: 8)
+                        if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
                         Image(systemName: "chevron.right")
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
@@ -806,9 +816,9 @@ struct SettingsView: View {
 
     private func sectionTitle(_ title: String, subtitle: String?) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(language.text(title)).font(APEXFont.display(24))
+            Text(language.text(title)).font(APEXFont.display(24, cap: 37))
             if let subtitle {
-                Text(language.text(subtitle)).font(APEXFont.body(12, weight: .medium))
+                Text(language.text(subtitle)).font(APEXFont.body(12, weight: .medium, cap: 29))
                     .foregroundStyle(APEXColor.secondaryInk).lineSpacing(3)
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -816,9 +826,9 @@ struct SettingsView: View {
 
     private func settingGroup<Content: View>(title: String, subtitle: String?, tint: Color, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(language.text(title)).font(APEXFont.display(17))
+            Text(language.text(title)).font(APEXFont.display(17, cap: 29))
             if let subtitle {
-                Text(language.text(subtitle)).font(APEXFont.body(11, weight: .medium))
+                Text(language.text(subtitle)).font(APEXFont.body(11, weight: .medium, cap: 28))
                     .foregroundStyle(APEXColor.secondaryInk).lineSpacing(3)
             }
             content()
@@ -829,7 +839,7 @@ struct SettingsView: View {
     }
 
     private func choiceRow(options: [(String, String)], selected: String, onSelect: @escaping (String) -> Void) -> some View {
-        StackingRow(spacing: 3) {
+        StackingRow(spacing: 3, from: options.count > 2 ? .xxxLarge : .accessibility1) {
             ForEach(options, id: \.1) { option in
                 Button { onSelect(option.1) } label: {
                     Text(language.text(option.0)).font(APEXFont.body(11, weight: .bold))
@@ -849,24 +859,26 @@ struct SettingsView: View {
     }
 
     private func settingToggle(_ title: String, subtitle: String?, value: Bool, onChange: @escaping @MainActor @Sendable (Bool) -> Void) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        StackingRow(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(language.text(title)).font(APEXFont.body(14, weight: .bold))
+                Text(language.text(title)).font(APEXFont.body(14, weight: .bold, cap: 33))
                 if let subtitle {
                     Text(language.text(subtitle)).font(APEXFont.body(10, weight: .medium))
-                        .foregroundStyle(APEXColor.secondaryInk).lineLimit(3)
+                        .foregroundStyle(APEXColor.secondaryInk).lineLimit(textSize >= .xxxLarge ? nil : 3)
                 }
             }
-            Spacer(minLength: 8)
+            if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
             Toggle(language.text(title), isOn: Binding(get: { value }, set: onChange)).labelsHidden().tint(APEXColor.teal)
-        }.padding(.vertical, 10)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
     }
 
     private func settingsToggle(_ title: String, icon: String, value: Bool, onChange: @escaping @MainActor @Sendable (Bool) -> Void) -> some View {
-        HStack {
-            Image(systemName: icon).foregroundStyle(APEXColor.violet).frame(width: 34)
-            Text(language.text(title)).font(APEXFont.body(14, weight: .semibold))
-            Spacer()
+        StackingRow {
+            HStack {
+                Image(systemName: icon).foregroundStyle(APEXColor.violet).frame(width: 34)
+                Text(language.text(title)).font(APEXFont.body(14, weight: .semibold, cap: 35))
+            }
+            if !textSize.isAccessibilitySize { Spacer() }
             Toggle(language.text(title), isOn: Binding(get: { value }, set: onChange)).labelsHidden().tint(APEXColor.violet)
         }.frame(minHeight: 56)
     }
@@ -883,7 +895,7 @@ struct SettingsView: View {
     }
 
     private func profileStepper(_ title: String, value: Double, unit: String, step: Double, adjust: @escaping (Double) -> Void) -> some View {
-        StackingRow {
+        StackingRow(from: .xxxLarge) {
             Text(language.text(title)).font(APEXFont.display(17)).frame(maxWidth: .infinity, alignment: .leading)
             HStack {
                 Button { adjust(-step) } label: { MinusSymbol() }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
@@ -894,6 +906,7 @@ struct SettingsView: View {
                 Button { adjust(step) } label: { Image(systemName: "plus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
                     .accessibilityLabel(language.stepLabel(title, up: true))
             }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2) // the value keeps one line between its buttons
         }
     }
 

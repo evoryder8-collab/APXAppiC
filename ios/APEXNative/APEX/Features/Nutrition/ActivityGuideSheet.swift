@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ActivityGuideSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
 
     private let levels: [(String, String, String)] = [
@@ -15,21 +16,21 @@ struct ActivityGuideSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                HStack {
+                StackingRow(from: .xxxLarge) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(language.text("Activity guide"))
-                            .font(APEXFont.display(31))
+                            .font(APEXFont.display(31, cap: 38))
                         Text(language.text("Quick Mode's brain"))
                             .font(APEXFont.mono(11))
                             .tracking(1.4)
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
-                    Spacer()
+                    if textSize < .xxxLarge { Spacer() }
                     Button(language.text("Done")) { dismiss() }
                 }
 
                 Text(language.text("The labels are weekly averages. Use steps and hours on your feet when you need a fast choice, or log real blocks for a computed day."))
-                    .font(APEXFont.body(15, weight: .medium))
+                    .font(APEXFont.body(15, weight: .medium, cap: 40))
                     .foregroundStyle(APEXColor.secondaryInk)
 
                 ForEach(levels, id: \.0) { level in
@@ -42,7 +43,7 @@ struct ActivityGuideSheet: View {
                             Text(language.text(level.1))
                                 .font(APEXFont.display(17))
                             Text(language.text(level.2))
-                                .font(APEXFont.body(13, weight: .medium))
+                                .font(APEXFont.body(13, weight: .medium, cap: 34))
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -70,7 +71,7 @@ struct ActivityGuideSheet: View {
                 .frame(width: 42, height: 42)
                 .background(APEXColor.violet.gradient, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
-                Text(language.text(title)).font(APEXFont.body(14, weight: .bold))
+                Text(language.text(title)).font(APEXFont.body(14, weight: .bold, cap: 31))
                 Text(language.text(copy)).font(APEXFont.body(12, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
             }
         }

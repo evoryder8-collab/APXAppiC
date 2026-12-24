@@ -313,16 +313,16 @@ struct MealComposerView: View {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 1) {
                         Text(MealBlocks.intakeHeading(draft.mealSlot, language: language))
-                            .font(APEXFont.mono(9))
+                            .font(APEXFont.mono(9, cap: 13))
                             .tracking(1.4)
                             .foregroundStyle(APEXColor.secondaryInk)
                         Text(language.text("Build this meal"))
-                            .font(APEXFont.display(18))
+                            .font(APEXFont.display(18, cap: 18)) // the bar stays 44 points high at every text size
                     }
                 }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(language.text("Close")) { close() }
-                        .font(APEXFont.body(14, weight: .bold))
+                        .font(APEXFont.body(14, weight: .bold, cap: 19))
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -390,7 +390,7 @@ struct MealComposerView: View {
     private var mealSummary: some View {
         GlassCard(radius: 30, padding: 20) {
             VStack(alignment: .leading, spacing: 17) {
-                StackingRow(alignment: .top, spacing: 14) {
+                StackingRow(alignment: .top, spacing: 14, from: .xxxLarge) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(language.text("Meal name"))
                             .font(APEXFont.body(12, weight: .bold))
@@ -418,14 +418,14 @@ struct MealComposerView: View {
 
                 Divider()
 
-                StackingRow(alignment: .firstTextBaseline) {
+                StackingRow(alignment: .firstTextBaseline, from: .xxxLarge) {
                     Text("\(Int(exactly: draft.totals.kcal.rounded()) ?? 0)")
                         .font(APEXFont.display(38))
                         .contentTransition(.numericText())
                     Text("kcal")
                         .font(APEXFont.body(14, weight: .bold))
                         .foregroundStyle(APEXColor.secondaryInk)
-                    if !textSize.isAccessibilitySize { Spacer() }
+                    if textSize < .xxxLarge { Spacer() }
                     if !guideLines.isEmpty {
                         Button {
                             withAnimation(.snappy(duration: 0.26)) { guideOpen.toggle() }
@@ -591,6 +591,7 @@ struct MealComposerView: View {
                                         .font(APEXFont.mono(9, weight: .bold))
                                         .tracking(1.1)
                                         .foregroundStyle(APEXColor.amberDeep)
+                                        .layoutPriority(1) // the line takes what the words leave
                                     Rectangle()
                                         .fill(APEXColor.amber.opacity(0.16))
                                         .frame(height: 1)
@@ -600,7 +601,7 @@ struct MealComposerView: View {
                                 HStack(spacing: 10) {
                                     indexBadge(index + 1)
                                     Text(language.text(line))
-                                        .font(APEXFont.body(14, weight: .bold))
+                                        .font(APEXFont.body(14, weight: .bold, cap: 25))
                                         .foregroundStyle(APEXColor.ink)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 6)
@@ -630,7 +631,7 @@ struct MealComposerView: View {
 
     private func indexBadge(_ number: Int) -> some View {
         Text("\(number)")
-            .font(APEXFont.mono(10, weight: .bold))
+            .font(APEXFont.mono(10, weight: .bold, cap: 20))
             .foregroundStyle(APEXColor.amberDeep)
             .frame(width: 26, height: 26)
             .background(APEXColor.amber.opacity(0.2), in: Circle())
@@ -746,6 +747,30 @@ struct MealComposerView: View {
         }
     }
 
+    @ViewBuilder
+    private var itemTotals: some View {
+        Text(
+            draft.items.count == 1
+                ? language.text("1 food")
+                : language.format("%d foods", draft.items.count)
+        )
+        .font(APEXFont.display(20, cap: 40))
+        if draft.items.isEmpty == false {
+            Label(
+                displayedWaterLabel,
+                systemImage: "drop.fill"
+            )
+            .font(APEXFont.mono(10, weight: .bold))
+            .foregroundStyle(APEXColor.cyan)
+            .accessibilityLabel(
+                MealComposerHydration.totalWaterIsEstimated(in: draft.items)
+                    ? language.format("Approximately %d millilitres water in this meal", displayedWaterML)
+                    : language.format("%d millilitres water in this meal", displayedWaterML)
+            )
+            .accessibilityIdentifier("meal-total-water")
+        }
+    }
+
     private var itemsHeader: some View {
         VStack(spacing: 12) {
             StackingRow(alignment: .bottom) {
@@ -754,27 +779,9 @@ struct MealComposerView: View {
                         .font(APEXFont.mono(10))
                         .tracking(1.5)
                         .foregroundStyle(APEXColor.amberDeep)
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(
-                            draft.items.count == 1
-                                ? language.text("1 food")
-                                : language.format("%d foods", draft.items.count)
-                        )
-                            .font(APEXFont.display(20, cap: 40))
-                        if draft.items.isEmpty == false {
-                            Label(
-                                displayedWaterLabel,
-                                systemImage: "drop.fill"
-                            )
-                            .font(APEXFont.mono(10, weight: .bold))
-                            .foregroundStyle(APEXColor.cyan)
-                            .accessibilityLabel(
-                                MealComposerHydration.totalWaterIsEstimated(in: draft.items)
-                                    ? language.format("Approximately %d millilitres water in this meal", displayedWaterML)
-                                    : language.format("%d millilitres water in this meal", displayedWaterML)
-                            )
-                            .accessibilityIdentifier("meal-total-water")
-                        }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) { itemTotals }
+                        VStack(alignment: .leading, spacing: 3) { itemTotals }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -789,14 +796,14 @@ struct MealComposerView: View {
                and a clipped view is no longer readable or reachable. Selection
                gets its own line. */
             if selectionMode {
-                StackingRow(spacing: 10) {
+                StackingRow(spacing: 10, from: .xxxLarge) {
                     Text(language.format("%d selected", selectedItemIDs.count))
                         .font(APEXFont.body(13, weight: .bold))
                         .foregroundStyle(APEXColor.amberDeep)
                         .fixedSize()
                         .accessibilityIdentifier("meal-selection-count")
-                        .frame(maxWidth: textSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
-                    if !textSize.isAccessibilitySize { Spacer(minLength: 6) }
+                        .frame(maxWidth: textSize >= .xxxLarge ? .infinity : nil, alignment: .leading)
+                    if textSize < .xxxLarge { Spacer(minLength: 6) }
                     Button(language.text("Cancel")) {
                         selectionMode = false
                         selectedItemIDs.removeAll()
@@ -829,13 +836,15 @@ struct MealComposerView: View {
             if let removedName = undoBuffer.removedName {
                 TimelineView(.periodic(from: .now, by: 0.25)) { context in
                     let seconds = undoBuffer.secondsRemaining(at: context.date)
-                    HStack(spacing: 10) {
-                        Image(systemName: "fork.knife")
-                            .foregroundStyle(APEXColor.danger)
-                        Text(language.format("%@ removed", removedName))
-                            .font(APEXFont.body(12, weight: .semibold))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                        Spacer(minLength: 4)
+                    StackingRow(spacing: 10) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "fork.knife")
+                                .foregroundStyle(APEXColor.danger)
+                            Text(language.format("%@ removed", removedName))
+                                .font(APEXFont.body(12, weight: .semibold))
+                                .foregroundStyle(APEXColor.secondaryInk)
+                        }
+                        if !textSize.isAccessibilitySize { Spacer(minLength: 4) }
                         Button { undoRemoval() } label: {
                             Text("\(language.text("Undo")) · \(seconds)s")
                         }
@@ -848,6 +857,7 @@ struct MealComposerView: View {
                         .disabled(seconds == 0)
                         .accessibilityIdentifier("meal-item-undo")
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 9)
@@ -872,7 +882,7 @@ struct MealComposerView: View {
                 } else if commitIntent == .unavailable {
                     Text(language.text("Save changes & close"))
                 } else {
-                    Text(language.format("Save changes & close · %d kcal", Int(exactly: draft.totals.kcal.rounded()) ?? 0))
+                    Text(language.format("Save changes & close · %d kcal", Int(exactly: draft.totals.kcal.rounded()) ?? 0).replacingOccurrences(of: " kcal", with: "\u{00A0}kcal"))
                 }
             }
             .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.amber))
@@ -1159,6 +1169,17 @@ private struct MealComposerItemCard: View {
         return units
     }
 
+    /// Breaks only after a dot, so no letter or unit stands apart from its number.
+    private var nutrientLine: String {
+        language.format(
+            "%d kcal · P %.1f · C %.1f · F %.1f",
+            Int(item.nutrients.kcal.rounded()), item.nutrients.proteinG,
+            item.nutrients.carbsG, item.nutrients.fatG
+        )
+        .replacingOccurrences(of: " ", with: "\u{00A0}")
+        .replacingOccurrences(of: "·\u{00A0}", with: "· ")
+    }
+
     private func unitMenu(width: CGFloat, height: CGFloat, fontSize: CGFloat, radius: CGFloat) -> some View {
         Menu {
             ForEach(availableUnits, id: \.self) { unit in
@@ -1207,11 +1228,7 @@ private struct MealComposerItemCard: View {
                         }
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(language.format(
-                            "%d kcal · P %.1f · C %.1f · F %.1f",
-                            Int(item.nutrients.kcal.rounded()), item.nutrients.proteinG,
-                            item.nutrients.carbsG, item.nutrients.fatG
-                        ))
+                        Text(nutrientLine)
                         .font(APEXFont.mono(8))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1222,7 +1239,7 @@ private struct MealComposerItemCard: View {
                 }
 
                 if density == .expanded {
-                HStack(spacing: 11) {
+                StackingRow(spacing: 11, from: .xxxLarge) {
                     if selecting {
                         Button(action: onToggleSelection) {
                             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
@@ -1236,18 +1253,14 @@ private struct MealComposerItemCard: View {
                     }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.personalLabel.isEmpty ? language.text(item.name) : item.personalLabel)
-                            .font(APEXFont.display(density == .compact ? 16 : 21, cap: 40))
+                            .font(APEXFont.display(density == .compact ? 16 : 21, cap: 29))
                             .fixedSize(horizontal: false, vertical: true)
                         if density == .expanded, let brand = item.brand, !brand.isEmpty {
                             Text(brand)
                                 .font(APEXFont.body(11, weight: .medium))
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
-                        Text(language.format(
-                            "%d kcal · P %.1f · C %.1f · F %.1f",
-                            Int(item.nutrients.kcal.rounded()), item.nutrients.proteinG,
-                            item.nutrients.carbsG, item.nutrients.fatG
-                        ))
+                        Text(nutrientLine)
                         .font(APEXFont.mono(9))
                         .foregroundStyle(APEXColor.secondaryInk)
                         waterBadge
@@ -1314,6 +1327,7 @@ private struct MealComposerItemCard: View {
                         Text(language.text("Fat")).tag("fat")
                     }
                     .pickerStyle(.menu)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
 
                     TextField(language.text("Personal label"), text: $item.personalLabel)
                         .textFieldStyle(.roundedBorder)
@@ -1341,7 +1355,7 @@ private struct MealComposerItemCard: View {
 
     private var compactName: some View {
         WholeWordText(text: item.personalLabel.isEmpty ? language.text(item.name) : item.personalLabel)
-            .font(APEXFont.display(15))
+            .font(APEXFont.display(15, cap: 28))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1533,7 +1547,7 @@ private struct MealFoodPicker: View {
                             Label(language.text("Scan barcode"), systemImage: "barcode.viewfinder")
                                 .font(APEXFont.body(14, weight: .bold))
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 56)
+                                .frame(minHeight: 56)
                                 .foregroundStyle(.white)
                                 .background(APEXColor.amber.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
@@ -1543,7 +1557,7 @@ private struct MealFoodPicker: View {
                     if isSearching { ProgressView(language.text("Searching FITR MAX Food Memory")).padding(.vertical, 18) }
                     if let message {
                         Text(language.text(message))
-                            .font(APEXFont.body(12, weight: .medium))
+                            .font(APEXFont.body(12, weight: .medium, cap: 31))
                             .foregroundStyle(APEXColor.secondaryInk)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(14)
@@ -1551,7 +1565,7 @@ private struct MealFoodPicker: View {
                     }
 
                     ForEach(displayedFoods(history)) { food in
-                        HStack(spacing: 12) {
+                        StackingRow(spacing: 12, from: .xxxLarge) {
                             /* Tapping the food opens the amount configurator,
                                matching the web composer. Only + quick-adds. */
                             Button {
@@ -1559,7 +1573,7 @@ private struct MealFoodPicker: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(food.localizedName(language.language))
-                                        .font(APEXFont.body(15, weight: .bold))
+                                        .font(APEXFont.body(15, weight: .bold, cap: 30))
                                         .foregroundStyle(APEXColor.ink)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Text(foodSubtitle(food, remembered: remembered[food.id.lowercased()]))
@@ -1806,14 +1820,16 @@ private struct PresetCreationSheet: View {
 
     var body: some View {
         NavigationStack {
+            ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(language.text("Keep this combination"))
                     .font(APEXFont.display(24))
                 TextField(language.text("Preset title"), text: $title)
                     .textFieldStyle(.roundedBorder)
-                    .font(APEXFont.display(18))
+                    .font(APEXFont.display(18, cap: 31))
                 TextField(language.text("Subtitle (optional)"), text: $subtitle)
                     .textFieldStyle(.roundedBorder)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the example text of a field is one line
                 Button {
                     if kept.count < items.count { confirmsOmission = true } else { save() }
                 } label: {
@@ -1825,9 +1841,10 @@ private struct PresetCreationSheet: View {
                 Text(language.text("Presets are reusable food groups. Add several presets to one meal without renaming the meal itself."))
                     .font(APEXFont.body(12, weight: .medium))
                     .foregroundStyle(APEXColor.secondaryInk)
-                Spacer()
             }
             .padding(20)
+            }
+            .scrollBounceBehavior(.basedOnSize)
             .background(APEXBackground())
             .navigationTitle(language.text("Create preset"))
             .navigationBarTitleDisplayMode(.inline)

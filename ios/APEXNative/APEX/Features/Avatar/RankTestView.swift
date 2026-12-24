@@ -68,6 +68,7 @@ struct RankTestView: View {
                         }
                     }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .padding(22)
             }
             .scrollDismissesKeyboard(.interactively)

@@ -86,7 +86,8 @@ struct SessionBriefingSheet: View {
             FlowLayout(spacing: 7) {
                 ForEach(muscles, id: \.self) { muscle in
                     Text(language.text(muscle))
-                        .font(APEXFont.body(12, weight: strong ? .bold : .regular))
+                        // A chip never wraps: past this size "Schräge Bauchmuskeln" leaves the sheet.
+                        .font(APEXFont.body(12, weight: strong ? .bold : .regular, cap: 28))
                         .padding(.horizontal, 11)
                         .padding(.vertical, 7)
                         .background(
@@ -107,7 +108,7 @@ struct SessionBriefingSheet: View {
                 .tracking(1.2)
                 .foregroundStyle(APEXColor.secondaryInk)
             Text(body)
-                .font(APEXFont.body(13))
+                .font(APEXFont.body(13, cap: 33))
                 .foregroundStyle(highlighted ? APEXColor.ink : APEXColor.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -27,6 +27,7 @@ private struct WorkoutInsightMetric: Identifiable {
 struct WorkoutInsightsCard: View {
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @State private var mode: WorkoutInsightRangeMode = .week
     @State private var customFrom = Calendar.apexGregorian.date(byAdding: .year, value: -1, to: .now) ?? .now
@@ -111,7 +112,7 @@ struct WorkoutInsightsCard: View {
                                 .tracking(1.5)
                                 .foregroundStyle(accent)
                             Text(language.text("Workout insights"))
-                                .font(APEXFont.display(20))
+                                .font(APEXFont.display(20, cap: 33))
                                 .foregroundStyle(APEXColor.ink)
                         }
                         Spacer()
@@ -129,14 +130,14 @@ struct WorkoutInsightsCard: View {
 
                 if expanded {
                 let summary = self.summary
-                HStack(alignment: .top, spacing: 12) {
+                StackingRow(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(summary.localizedRange(locale: language.language.locale))
                             .font(APEXFont.body(11, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer(minLength: 4)
+                    if !textSize.isAccessibilitySize { Spacer(minLength: 4) }
                     if let rendered, rendered.summary == summary {
                         ShareLink(item: rendered.url) {
                             Label(language.shortText("Share PNG"), systemImage: "square.and.arrow.up")
@@ -165,7 +166,7 @@ struct WorkoutInsightsCard: View {
                     }
                 }
 
-                HStack(spacing: 4) {
+                TileRow(spacing: 4) {
                     ForEach(WorkoutInsightRangeMode.allCases) { option in
                         rangeButton(option)
                     }
@@ -191,7 +192,7 @@ struct WorkoutInsightsCard: View {
                         .accessibilityIdentifier("workout-insights-anniversary")
                 }
 
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: textSize >= .xxxLarge ? 1 : 2), spacing: 9) {
                     ForEach(metrics(summary)) { metric in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(metric.label.uppercased(with: language.language.locale))

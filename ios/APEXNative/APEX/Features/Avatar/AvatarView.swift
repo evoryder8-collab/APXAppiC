@@ -8,6 +8,7 @@ struct AvatarView: View {
     @State private var engineExpanded = false
     @State private var showEvolutionInfo = false
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @State private var trendDays = 30
     @State private var jointArms = 3.0
@@ -169,20 +170,25 @@ struct AvatarView: View {
     }
 
     private var visualProgressLink: some View {
-        NavigationLink(value: PortalDestination.visualProgress) {
-            HStack(spacing: 15) {
-                Image(systemName: "camera.fill")
-                    .font(.system(size: 25, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 64, height: 64)
-                    .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(language.text("Private Visual Progress")).font(APEXFont.display(20))
-                    Text(language.text("Before, after and the stats behind the change"))
-                        .font(APEXFont.body(12, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
-                        .multilineTextAlignment(.leading)
+        let symbol = Image(systemName: "camera.fill")
+            .font(.system(size: 25, weight: .semibold)).foregroundStyle(.white)
+            .frame(width: 64, height: 64)
+            .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+        let words = VStack(alignment: .leading, spacing: 4) {
+            WholeWordText(text: language.text("Private Visual Progress")).font(APEXFont.display(20))
+            WholeWordText(text: language.text("Before, after and the stats behind the change"))
+                .font(APEXFont.body(12, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
+                .multilineTextAlignment(.leading)
+        }
+        let chevron = Image(systemName: "chevron.right")
+        return NavigationLink(value: PortalDestination.visualProgress) {
+            // The words take the whole width where one of them would break beside the symbol.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 15) { symbol; words; Spacer(); chevron }
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack { symbol; Spacer(); chevron }
+                    words
                 }
-                Spacer()
-                Image(systemName: "chevron.right")
             }
             .foregroundStyle(APEXColor.ink).padding(17)
             .background(.ultraThinMaterial.opacity(0.92), in: RoundedRectangle(cornerRadius: 29, style: .continuous))
@@ -196,9 +202,9 @@ struct AvatarView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(language.text("Building your baseline")).font(APEXFont.display(24))
                 ForEach(bodySignals) { stat in
-                    HStack {
+                    StackingRow {
                         Text(language.text(stat.name))
-                        Spacer()
+                        if !textSize.isAccessibilitySize { Spacer() }
                         if let value = session.avatarDomainScores[stat.key] {
                             Text(value.formatted(.number.precision(.fractionLength(0))))
                                 .monospacedDigit()
@@ -206,6 +212,7 @@ struct AvatarView: View {
                             Text("—").accessibilityLabel(language.text("Building your baseline"))
                         }
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .accessibilityElement(children: .combine)
                 }
             }
@@ -218,23 +225,19 @@ struct AvatarView: View {
         let nextUnlock = AvatarIndex.nextUnlock(after: overall)
         let delta = comparison.map { overall - $0.snapshot.overall }
         return VStack(alignment: .leading, spacing: 18) {
-            HStack {
+            StackingRow(from: .xxxLarge) {
                 Text(language.text("FITR MAX BODY INDEX")).font(APEXFont.mono(10)).tracking(2.6)
-                Spacer()
+                if textSize < .xxxLarge { Spacer() }
                 Text(language.text("TRAINING ESTIMATE")).font(APEXFont.mono(9)).tracking(1.1)
                     .lineLimit(2).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
                     .padding(.horizontal, 12).padding(.vertical, 8).overlay(Capsule().stroke(APEXColor.green.opacity(0.55)))
             }
-            HStack(alignment: .center, spacing: 18) {
-                Text("\(AvatarIndex.shown(overall))").font(APEXFont.mono(66, weight: .bold))
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(language.text(bodyIndexTitle(overall))).font(APEXFont.display(23)).lineLimit(2)
-                    if let strongest {
-                        Text(language.format("Your strongest signal is %@ at %d.", language.text(strongest.name), Int(strongest.value.rounded())))
-                            .font(APEXFont.body(11, weight: .medium)).foregroundStyle(.white.opacity(0.63))
-                    }
-                }
+            // The score moves above its words where one of them would break; only "Hochleistungssystem" needs the smaller size.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 18) { indexScore(overall); indexWords(overall) }
+                VStack(alignment: .leading, spacing: 8) { indexScore(overall); indexWords(overall) }
+                VStack(alignment: .leading, spacing: 8) { indexScore(overall); indexWords(overall, cap: 28) }
             }
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
@@ -250,7 +253,7 @@ struct AvatarView: View {
                 }.frame(height: 8)
             }
             Divider().overlay(.white.opacity(0.14))
-            HStack(spacing: 8) {
+            TileRow(spacing: 8) {
                 darkMetric(changeTitle(comparison?.days ?? trendDays), delta.map(signed) ?? "—", delta.map { $0 >= 0 ? APEXColor.green : APEXColor.amber } ?? .white)
                 darkMetric("PERSONAL BEST", "\(Int(best.rounded()))", APEXColor.amber)
                 darkMetric("NEXT UNLOCK", "\(nextUnlock)", APEXColor.green)
@@ -268,7 +271,7 @@ struct AvatarView: View {
     private var radarCard: some View {
         GlassCard(radius: 34, padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
-                Text(language.text("Your performance body")).font(APEXFont.display(25))
+                Text(language.text("Your performance body")).font(APEXFont.display(25, cap: 39))
                 Text(language.text("Seven visible signals. No hidden mystery score."))
                     .font(APEXFont.body(12, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
                 AvatarRadarChart(stats: bodySignals).frame(height: 330).padding(.vertical, 4)
@@ -322,28 +325,28 @@ struct AvatarView: View {
     private var metabolicRhythmCard: some View {
         let rhythm = MetabolicRhythm(data: session.data, days: trendDays)
         return VStack(alignment: .leading, spacing: 17) {
-            HStack {
+            periodHeader(dark: true) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(language.text("EATING PATTERN")).font(APEXFont.mono(9)).tracking(2)
+                    WholeWordText(text: language.text("EATING PATTERN")).font(APEXFont.mono(9)).tracking(2)
                     /* "Metabolic rhythm" under "avatar input signal" told
                        nobody what this measures. It measures how regularly you
                        eat, so it says that. */
-                    Text(language.text("How regularly you eat")).font(APEXFont.display(26))
+                    WholeWordText(text: language.text("How regularly you eat")).font(APEXFont.display(26))
                 }
-                Spacer(); periodPicker(dark: true)
             }
             Text(language.text("Based on how many days you logged meals and how close to the same times. It is about the pattern of your eating, not what was in the food."))
                 .font(APEXFont.body(12, weight: .medium)).foregroundStyle(.white.opacity(0.66)).lineSpacing(4)
             if let score = rhythm.score {
-                HStack(spacing: 18) {
+                let ring: CGFloat = textSize.isAccessibilitySize ? 220 : 142
+                StackingRow(spacing: 18) {
                     ZStack {
                         Circle().stroke(.white.opacity(0.1), lineWidth: 15)
                         Circle().trim(from: 0, to: score / 100).stroke(APEXColor.green.gradient, style: StrokeStyle(lineWidth: 15, lineCap: .round)).rotationEffect(.degrees(-90))
                         VStack(spacing: 1) {
-                            Text("\(Int(score.rounded()))").font(APEXFont.mono(34, weight: .bold))
-                            Text(language.text("OUT OF 100")).font(APEXFont.mono(7)).tracking(1)
+                            Text("\(Int(score.rounded()))").font(APEXFont.mono(34, weight: .bold, cap: 80))
+                            Text(language.text("OUT OF 100")).font(APEXFont.mono(7, cap: 16)).tracking(1)
                         }
-                    }.frame(width: 142, height: 142)
+                    }.frame(width: ring, height: ring)
                     VStack(alignment: .leading, spacing: 9) {
                         darkDataRow("Recorded meals", "\(rhythm.mealCount)")
                         darkDataRow("Days with meal evidence", "\(rhythm.daysWithMeals)")
@@ -354,7 +357,7 @@ struct AvatarView: View {
                     .font(APEXFont.body(10, weight: .medium)).foregroundStyle(.white.opacity(0.55))
             } else {
                 Label(language.text("Log the same meal on two different days to compare timing."), systemImage: "waveform.path.ecg")
-                    .font(APEXFont.body(13, weight: .semibold)).foregroundStyle(.white.opacity(0.72)).padding(.vertical, 22)
+                    .font(APEXFont.body(13, weight: .semibold, cap: 35)).foregroundStyle(.white.opacity(0.72)).padding(.vertical, 22)
             }
         }
         .foregroundStyle(.white).padding(22)
@@ -366,16 +369,17 @@ struct AvatarView: View {
         return VStack(alignment: .leading, spacing: 15) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(language.text("SOURCE-AWARE AVATAR SIGNAL")).font(APEXFont.mono(9)).tracking(1.7).foregroundStyle(APEXColor.cyan)
-                    Text(language.text("Cardio & recovery evidence")).font(APEXFont.display(26)).foregroundStyle(.white)
+                    Text(language.text("SOURCE-AWARE AVATAR SIGNAL")).font(APEXFont.mono(9, cap: 20)).tracking(1.7).foregroundStyle(APEXColor.cyan)
+                    Text(language.text("Cardio & recovery evidence")).font(APEXFont.display(26, cap: 38)).foregroundStyle(.white)
                 }
                 Spacer(); Image(systemName: "heart.text.square.fill").font(.system(size: 27)).foregroundStyle(APEXColor.cyan)
             }
             if metrics.isEmpty {
                 Text(language.text("No supported Health data is available yet. Connect Apple Health in Settings to add VO₂ max and resting-heart-rate evidence. FITR MAX will not invent missing recovery values."))
-                    .font(APEXFont.body(13, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineSpacing(4)
+                    .font(APEXFont.body(13, weight: .medium, cap: 36)).foregroundStyle(.white.opacity(0.62)).lineSpacing(4)
                 Button(language.text("Open Settings")) { session.openPortalDestination(.settings) }
                     .buttonStyle(.borderedProminent).tint(APEXColor.violet)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             } else {
                 Chart(metrics) { item in
                     if let resting = item.restingHeartRate {
@@ -384,9 +388,13 @@ struct AvatarView: View {
                     }
                 }
                 .chartXAxis(.hidden).chartYAxis { AxisMarks(position: .leading) }.foregroundStyle(.white.opacity(0.55)).frame(height: 150)
-                HStack(spacing: 8) {
+                let pills = Group {
                     if let latest = metrics.last?.restingHeartRate { darkPill(language.format("Resting HR %.0f bpm", latest), APEXColor.cyan) }
                     if let latest = metrics.last?.vo2Max { darkPill(language.format("VO₂ max %.1f", latest), APEXColor.violet) }
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { pills }
+                    VStack(alignment: .leading, spacing: 8) { pills }
                 }
                 Text(language.text("Values retain their original Health source. Missing days do not count as decline."))
                     .font(APEXFont.body(10, weight: .medium)).foregroundStyle(.white.opacity(0.42))
@@ -402,14 +410,25 @@ struct AvatarView: View {
                 Text(language.text("What your body needs")).font(APEXFont.display(27))
                 ForEach(Array(bodySignals.sorted(by: { $0.value < $1.value }).prefix(2))) { stat in
                     VStack(alignment: .leading, spacing: 9) {
-                        HStack {
-                            Text(language.text(stat.name.uppercased())).font(APEXFont.mono(9)).tracking(1.2).foregroundStyle(APEXColor.green)
-                            Spacer()
+                        StackingRow {
+                            Text(language.text(stat.name).uppercased(with: language.language.locale)).font(APEXFont.mono(9)).tracking(1.2).foregroundStyle(APEXColor.green)
+                            if !textSize.isAccessibilitySize { Spacer() }
                             Button(language.text("Plan it")) { navigate(for: stat) }.buttonStyle(.borderedProminent).tint(APEXColor.green)
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility4)
                         }
-                        Text(needHeadline(for: stat)).font(APEXFont.display(20))
-                        Text(language.text(needExplanation(for: stat)))
-                            .font(APEXFont.body(13, weight: .medium)).foregroundStyle(APEXColor.secondaryInk).lineSpacing(3)
+                        // "Gelenkgesundheit" and "Wiederholungsbereichs" take a smaller size instead of breaking.
+                        ViewThatFits(in: .horizontal) {
+                            ForEach([CGFloat(40), 31], id: \.self) { cap in
+                                WholeWordText(text: needHeadline(for: stat)).font(APEXFont.display(20, cap: cap))
+                            }
+                        }
+                        ViewThatFits(in: .horizontal) {
+                            ForEach([CGFloat.infinity, 36, 25], id: \.self) { cap in
+                                WholeWordText(text: language.text(needExplanation(for: stat)))
+                                    .font(APEXFont.body(13, weight: .medium, cap: cap))
+                            }
+                        }
+                        .foregroundStyle(APEXColor.secondaryInk).lineSpacing(3)
                         if stat.key == "health", let line = healthWeekLine {
                             // Health's amber measured 1.85:1 on this pale card; ink keeps the line readable.
                             Text(line).font(APEXFont.body(13, weight: .semibold)).foregroundStyle(APEXColor.ink)
@@ -427,7 +446,7 @@ struct AvatarView: View {
     private var statsCard: some View {
         GlassCard(radius: 32, padding: 20) {
             VStack(alignment: .leading, spacing: 16) {
-                HStack { Text(language.text("Stats")).font(APEXFont.display(27)); Spacer(); periodPicker(dark: false) }
+                periodHeader(dark: false) { WholeWordText(text: language.text("Stats")).font(APEXFont.display(27)) }
                 Text(language.text("Legacy game scores. Not medical measurements."))
                     .font(APEXFont.body(11, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
@@ -460,8 +479,13 @@ struct AvatarView: View {
         GlassCard(radius: 32, padding: 20) {
             VStack(alignment: .leading, spacing: 15) {
                 Text(language.text("FITR MAX ASSESSMENT")).font(APEXFont.mono(10)).tracking(2).foregroundStyle(APEXColor.secondaryInk)
-                Text(language.text(assessmentHeadline)).font(APEXFont.display(25))
-                Text(assessment).font(APEXFont.body(14, weight: .medium)).foregroundStyle(APEXColor.secondaryInk).lineSpacing(4)
+                // "Hochleistungsphase" takes a smaller size instead of breaking.
+                ViewThatFits(in: .horizontal) {
+                    ForEach([CGFloat(40), 30], id: \.self) { cap in
+                        WholeWordText(text: language.text(assessmentHeadline)).font(APEXFont.display(25, cap: cap))
+                    }
+                }
+                Text(assessment).font(APEXFont.body(14, weight: .medium, cap: 35)).foregroundStyle(APEXColor.secondaryInk).lineSpacing(4)
                 assessmentBlock("WHAT IS WORKING", lines: workingLines, tint: APEXColor.green)
                 assessmentBlock("HIGHEST-RETURN IMPROVEMENTS", lines: improvementLines, tint: APEXColor.amber)
                 Text(language.text("Performance guidance generated from your FITR MAX logs and trends. It is not a medical diagnosis."))
@@ -472,12 +496,12 @@ struct AvatarView: View {
 
     private var jointCheckCard: some View {
         VStack(alignment: .leading, spacing: 17) {
-            HStack {
+            StackingRow(from: .xxxLarge) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(language.text("WEEKLY LOAD-TOLERANCE CHECK")).font(APEXFont.mono(9)).tracking(1.7).foregroundStyle(APEXColor.cyan)
                     Text(language.text("How are your joints this week?")).font(APEXFont.display(25)).foregroundStyle(.white)
                 }
-                Spacer()
+                if textSize < .xxxLarge { Spacer() }
                 Text(language.text(jointSaved ? "Saved" : "Due now")).font(APEXFont.mono(8)).foregroundStyle(APEXColor.ink)
                     .padding(.horizontal, 11).padding(.vertical, 8).background(APEXColor.amber, in: Capsule())
             }
@@ -486,7 +510,10 @@ struct AvatarView: View {
             jointSlider("Arms", subtitle: "shoulders · elbows · wrists", value: $jointArms)
             jointSlider("Core", subtitle: "lower/middle back · hips", value: $jointCore)
             jointSlider("Legs", subtitle: "knees · ankles · feet", value: $jointLegs)
-            Button(language.text("Save weekly check-in")) { saveJointCheck() }.buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.teal))
+            Button { saveJointCheck() } label: {
+                Text(language.text("Save weekly check-in")).font(APEXFont.body(17, weight: .bold, cap: 39))
+            }
+            .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.teal))
         }
         .padding(22).background(Color(red: 0.015, green: 0.035, blue: 0.08), in: RoundedRectangle(cornerRadius: 34, style: .continuous))
     }
@@ -714,6 +741,30 @@ struct AvatarView: View {
         return date >= cutoff
     }
 
+    private func indexScore(_ overall: Double) -> some View {
+        Text("\(AvatarIndex.shown(overall))").font(APEXFont.mono(66, weight: .bold, cap: 150)).fixedSize()
+    }
+
+    private func indexWords(_ overall: Double, cap: CGFloat = 40) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            WholeWordText(text: language.text(bodyIndexTitle(overall))).font(APEXFont.display(23, cap: cap))
+                .lineLimit(textSize < .xxxLarge ? 2 : nil)
+            if let strongest {
+                WholeWordText(text: language.format("Your strongest signal is %@ at %d.", language.text(strongest.name), Int(strongest.value.rounded())))
+                    .font(APEXFont.body(11, weight: .medium)).foregroundStyle(.white.opacity(0.63))
+            }
+        }
+    }
+
+    /// The choice of days beside a heading, or below it where a word of the heading would break.
+    private func periodHeader(dark: Bool, @ViewBuilder title: () -> some View) -> some View {
+        let heading = title()
+        return ViewThatFits(in: .horizontal) {
+            HStack { heading; Spacer(); periodPicker(dark: dark) }
+            VStack(alignment: .leading, spacing: 10) { heading; periodPicker(dark: dark) }
+        }
+    }
+
     private func periodPicker(dark: Bool) -> some View {
         HStack(spacing: 2) {
             ForEach([30, 90], id: \.self) { days in
@@ -725,6 +776,7 @@ struct AvatarView: View {
                 }.buttonStyle(.plain)
             }
         }.padding(3).background(dark ? .white.opacity(0.08) : APEXColor.ink.opacity(0.05), in: Capsule())
+            .fixedSize()
     }
 
     private func changeTitle(_ days: Int) -> String {
@@ -733,7 +785,7 @@ struct AvatarView: View {
 
     private func darkMetric(_ title: String, _ value: String, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(language.text(title)).font(APEXFont.mono(7)).tracking(1).foregroundStyle(.white.opacity(0.45))
+            WholeWordText(text: language.text(title)).font(APEXFont.mono(7)).tracking(1).foregroundStyle(.white.opacity(0.45))
             Text(value).font(APEXFont.mono(16)).foregroundStyle(color)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -746,15 +798,17 @@ struct AvatarView: View {
     }
 
     private func darkPill(_ text: String, _ color: Color) -> some View {
-        Text(text).font(APEXFont.body(10, weight: .bold)).foregroundStyle(.white)
+        Text(text).font(APEXFont.body(10, weight: .bold, cap: 23)).foregroundStyle(.white)
             .padding(.horizontal, 11).padding(.vertical, 8).background(color.opacity(0.18), in: Capsule())
     }
 
     private func evidenceRow(_ text: String, date: String?, color: Color) -> some View {
         HStack(alignment: .top, spacing: 11) {
             Circle().fill(color.gradient).frame(width: 10, height: 10).padding(.top, 5)
-            Text(text).font(APEXFont.body(13, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
-            if let date { Text(shortDate(date)).font(APEXFont.mono(9)).foregroundStyle(APEXColor.secondaryInk) }
+            StackingRow(alignment: .top, spacing: 11) {
+                Text(text).font(APEXFont.body(13, weight: .semibold, cap: 30)).frame(maxWidth: .infinity, alignment: .leading)
+                if let date { Text(shortDate(date)).font(APEXFont.mono(9)).foregroundStyle(APEXColor.secondaryInk) }
+            }
         }.padding(13).background(.white.opacity(0.48), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
@@ -765,7 +819,7 @@ struct AvatarView: View {
                 HStack(alignment: .top, spacing: 8) {
                     Text(title == "WHAT IS WORKING" ? "✓" : "\(index + 1).")
                     Text(line).frame(maxWidth: .infinity, alignment: .leading)
-                }.font(APEXFont.body(12, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
+                }.font(APEXFont.body(12, weight: .medium, cap: 27)).foregroundStyle(APEXColor.secondaryInk)
             }
         }.padding(16).background(tint.opacity(0.055), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
@@ -778,7 +832,7 @@ struct AvatarView: View {
                 Slider(value: value, in: 0...10, step: 1).tint(APEXColor.cyan)
                     .accessibilityLabel(language.text(title))
             }
-            Text("\(Int(value.wrappedValue))").font(APEXFont.mono(18)).foregroundStyle(APEXColor.ink)
+            Text("\(Int(value.wrappedValue))").font(APEXFont.mono(18, cap: 36)).foregroundStyle(APEXColor.ink)
                 .frame(width: 53, height: 53).background(APEXColor.green, in: Circle())
         }.padding(14).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
@@ -925,6 +979,7 @@ private struct AvatarStatRow: View {
     @State private var language = LanguageState.shared
     @State private var fillFraction: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
     let stat: AvatarStat
 
     private var targetFillFraction: CGFloat {
@@ -932,14 +987,16 @@ private struct AvatarStatRow: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Label(language.text(stat.name), systemImage: stat.icon).font(APEXFont.body(13, weight: .bold))
-                Spacer()
-                Text("\(Int(stat.value.rounded()))").font(APEXFont.mono(13)).foregroundStyle(stat.color)
-                if let delta = stat.delta {
-                    Text(language.decimal(String(format: "%@ %.1f", delta >= 0 ? "▲" : "▼", abs(delta))))
-                        .font(APEXFont.mono(9)).foregroundStyle(delta >= 0 ? APEXColor.green : APEXColor.danger)
+        VStack(alignment: .leading, spacing: 8) {
+            StackingRow {
+                Label(language.text(stat.name), systemImage: stat.icon).font(APEXFont.body(13, weight: .bold, cap: 29))
+                if !textSize.isAccessibilitySize { Spacer() }
+                HStack {
+                    Text("\(Int(stat.value.rounded()))").font(APEXFont.mono(13)).foregroundStyle(stat.color)
+                    if let delta = stat.delta {
+                        Text(language.decimal(String(format: "%@ %.1f", delta >= 0 ? "▲" : "▼", abs(delta))))
+                            .font(APEXFont.mono(9)).foregroundStyle(delta >= 0 ? APEXColor.green : APEXColor.danger)
+                    }
                 }
             }
             GeometryReader { proxy in
@@ -1038,16 +1095,21 @@ private struct AvatarRadarChart: View {
             ForEach(Array(stats.enumerated()), id: \.element.id) { index, stat in
                 let point = radarPoint(index: index, count: stats.count, radius: radius + 34, center: center)
                 VStack(spacing: 2) {
-                    Text(language.text(shortName(stat.name)))
-                        .font(APEXFont.mono(8, weight: .semibold))
-                        .tracking(0.4)
-                        .foregroundStyle(APEXColor.secondaryInk)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
+                    // The names keep their place around the shape, so a long one takes a smaller size.
+                    ViewThatFits(in: .horizontal) {
+                        ForEach([CGFloat(22), 16, 12, 9], id: \.self) { cap in
+                            WholeWordText(text: language.text(shortName(stat.name)))
+                                .font(APEXFont.mono(8, weight: .semibold, cap: cap))
+                        }
+                    }
+                    .tracking(0.4)
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
                     /* The number is the point of the chart, so it is the size
                        of something meant to be read at arm's length. */
                     Text("\(Int(stat.value.rounded()))")
-                        .font(APEXFont.mono(14, weight: .bold))
+                        .font(APEXFont.mono(14, weight: .bold, cap: 44))
                         .foregroundStyle(APEXColor.ink)
                 }.frame(width: 84).position(point)
             }
@@ -1076,34 +1138,48 @@ private struct TrainingProfileCard: View {
     let profile: TrainingProfile90
     let unit: WeightUnit
     @State private var language = LanguageState.shared
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         GlassCard(radius: 32, padding: 20) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(language.text("90-day training profile")).font(APEXFont.body(14, weight: .bold))
-                Text(language.text(profile.category)).font(APEXFont.display(25))
+                Text(language.text("90-day training profile")).font(APEXFont.body(14, weight: .bold, cap: 38))
+                Text(language.text(profile.category)).font(APEXFont.display(25, cap: 37))
                 Text(language.dateKey(profile.from) + " – " + language.dateKey(profile.to))
                     .font(APEXFont.mono(11)).foregroundStyle(APEXColor.secondaryInk)
                 ForEach(profile.metrics(language: language), id: \.key) { metric in
-                    LabeledContent(language.text(metric.key), value: metric.value)
-                        .font(APEXFont.body(14, weight: .medium))
+                    fact(metric.key, metric.value)
+                        .font(APEXFont.body(14, weight: .medium, cap: 36))
                 }
                 if let note = profile.note {
                     Text(language.text(note)).font(APEXFont.body(12)).foregroundStyle(APEXColor.secondaryInk)
                 }
                 if let comparison = profile.matchedLoad {
                     Divider()
-                    Text(language.text("Matched working load")).font(APEXFont.body(15, weight: .bold))
+                    Text(language.text("Matched working load")).font(APEXFont.body(15, weight: .bold, cap: 42))
                     Text(language.text(comparison.exercise) + " · " + language.count(comparison.reps, one: "1 rep", many: "%d reps"))
-                        .font(APEXFont.body(14, weight: .semibold))
-                    LabeledContent(language.text("Previous 45 days"), value: language.decimal(unit.format(kilograms: comparison.earlierKG)))
-                    LabeledContent(language.text("Last 45 days"), value: language.decimal(unit.format(kilograms: comparison.recentKG)))
+                        .font(APEXFont.body(14, weight: .semibold, cap: 38))
+                    fact("Previous 45 days", language.decimal(unit.format(kilograms: comparison.earlierKG)))
+                    fact("Last 45 days", language.decimal(unit.format(kilograms: comparison.recentKG)))
                     Text(language.text("Median session-best load at the same rep count."))
-                        .font(APEXFont.body(12)).foregroundStyle(APEXColor.secondaryInk)
+                        .font(APEXFont.body(12, cap: 35)).foregroundStyle(APEXColor.secondaryInk)
                 }
             }
         }
         .accessibilityIdentifier("avatar.training-profile")
+    }
+
+    /// The value below its name at the accessibility sizes, where the two leave no room for a whole word side by side.
+    @ViewBuilder private func fact(_ name: String, _ value: String) -> some View {
+        if textSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(language.text(name))
+                Text(value).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            LabeledContent(language.text(name), value: value)
+        }
     }
 }
 
@@ -1122,7 +1198,12 @@ private struct StrengthHistoryCard: View {
         GlassCard(radius: 32, padding: 20) {
             VStack(alignment: .leading, spacing: 15) {
                 Text(language.text("STRENGTH HISTORY")).font(APEXFont.mono(10)).tracking(2).foregroundStyle(APEXColor.violet)
-                Text(language.text("Progressive overload")).font(APEXFont.display(25))
+                // "Belastungssteigerung" takes a smaller size instead of breaking.
+                ViewThatFits(in: .horizontal) {
+                    ForEach([CGFloat(40), 29], id: \.self) { cap in
+                        WholeWordText(text: language.text("Progressive overload")).font(APEXFont.display(25, cap: cap))
+                    }
+                }
                 if let active {
                     Text(language.text("Heaviest recorded working load in each completed session."))
                         .font(APEXFont.body(12, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
@@ -1144,7 +1225,7 @@ private struct StrengthHistoryCard: View {
                     .pickerStyle(.menu).tint(APEXColor.ink)
                     .accessibilityIdentifier("avatar.load-picker")
                     let loads = active.workingLoads
-                    HStack(spacing: 10) {
+                    TileRow(spacing: 10) {
                         historyMetric("First load", formattedLoad(loads.first?.kg))
                         historyMetric("Latest load", formattedLoad(loads.last?.kg))
                         historyMetric("Best working load", formattedLoad(
@@ -1153,7 +1234,7 @@ private struct StrengthHistoryCard: View {
                     loadChart(loads)
                 } else {
                     Text(language.text("Record a working load in a completed workout to see your progress."))
-                        .font(APEXFont.body(13, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
+                        .font(APEXFont.body(13, weight: .medium, cap: 38)).foregroundStyle(APEXColor.secondaryInk)
                 }
                 Divider()
                 Text(language.text("Most performed exercises")).font(APEXFont.display(20))
@@ -1165,7 +1246,7 @@ private struct StrengthHistoryCard: View {
                         Text(language.text("Lower body")).tag(Optional(StrengthProgress.BodyRegion.lower))
                         Text(language.text("Upper body")).tag(Optional(StrengthProgress.BodyRegion.upper))
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu).tint(APEXColor.ink)
                     .onChange(of: regionFilter) { _, _ in showAll = false }
                 }
                 if visible.isEmpty {
@@ -1205,7 +1286,7 @@ private struct StrengthHistoryCard: View {
             Spacer()
             Text(sessions.formatted()).monospacedDigit()
         }
-        .font(APEXFont.body(13, weight: .medium))
+        .font(APEXFont.body(13, weight: .medium, cap: 27))
         .accessibilityElement(children: .combine)
     }
 
@@ -1255,7 +1336,7 @@ private struct StrengthHistoryCard: View {
 
     private func historyMetric(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(language.text(title)).font(APEXFont.body(8, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
+            WholeWordText(text: language.text(title)).font(APEXFont.body(8, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
             Text(value)
                 .font(APEXFont.mono(11))
                 .lineLimit(2)
@@ -1306,6 +1387,7 @@ private struct AvatarHero: View {
 
 struct AvatarStartingPointsEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @State private var entries: [String: String]
     @FocusState private var editing: String?
@@ -1338,9 +1420,9 @@ struct AvatarStartingPointsEditor: View {
                 }
                 ForEach(AvatarStartingPoints.domains, id: \.0) { key, title in
                     VStack(alignment: .leading) {
-                        HStack {
-                            Text(language.text(title))
-                            Spacer()
+                        StackingRow {
+                            Text(language.text(title)).dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                            if !textSize.isAccessibilitySize { Spacer() }
                             TextField("0–100", text: Binding(
                                 get: { entries[key] ?? "" }, set: { entries[key] = $0 }
                             ))
@@ -1348,7 +1430,7 @@ struct AvatarStartingPointsEditor: View {
                             .textFieldStyle(.roundedBorder)
                             .multilineTextAlignment(.trailing)
                             .monospacedDigit()
-                            .frame(width: 76)
+                            .frame(width: textSize.isAccessibilitySize ? 190 : 76)
                             .focused($editing, equals: key)
                             .accessibilityLabel(language.text(title))
                             .accessibilityIdentifier("avatar.points." + key)
@@ -1363,7 +1445,7 @@ struct AvatarStartingPointsEditor: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(saving)
             .safeAreaInset(edge: .bottom) {
-                Button(language.text("Save starting points")) {
+                Button {
                     saving = true
                     Task {
                         defer { saving = false }
@@ -1373,6 +1455,8 @@ struct AvatarStartingPointsEditor: View {
                         } catch is CancellationError { dismiss() }
                         catch { errorMessage = AuthFailureCopy.key(for: error) }
                     }
+                } label: {
+                    Text(language.text("Save starting points")).font(APEXFont.body(17, weight: .bold, cap: 48))
                 }
                 .buttonStyle(APEXPrimaryButtonStyle())
                 .padding(.horizontal)
@@ -1434,6 +1518,7 @@ private struct AvatarReportExportControl: View {
                         }
                     }
                     .pickerStyle(.menu)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                     .accessibilityIdentifier("avatar.report-period")
                     if period == .custom {
                         let end = session.data.accountCalendarDate()
@@ -1448,6 +1533,7 @@ private struct AvatarReportExportControl: View {
                             Text(language.dateKey(dates.lowerBound) + " – " + language.dateKey(dates.upperBound))
                             Toggle(language.text("Include awards and quests"), isOn: $includeAwards)
                                 .tint(APEXColor.green)
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                                 .accessibilityIdentifier("avatar.report-awards")
                             let report = AvatarReport.scoped(ownerID: account.ownerID, data: session.data,
                                 partialScores: session.avatarDomainScores, period: period, dates: dates, today: today,

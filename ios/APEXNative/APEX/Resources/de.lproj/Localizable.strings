@@ -3600,7 +3600,7 @@
 "Licensing, attribution and provenance stay here instead of cluttering individual nutrient rows." = "Lizenzen, Quellenangaben und Herkunft bleiben hier gebündelt, statt einzelne Nährstoffzeilen zu überladen.";
 "See where FITR MAX food data comes from and how it is adapted." = "Erfahre, woher die Lebensmitteldaten in FITR MAX stammen und wie sie angepasst werden.";
 "FITR MAX uses adapted data from:" = "FITR MAX verwendet angepasste Daten aus:";
-"Marija Langwagen, Jette Jakobsen and Anders Poulsen: The Danish Food Composition Database, version 6.1, May 2026, National Food Institute, Technical University of Denmark." = "Marija Langwagen, Jette Jakobsen und Anders Poulsen: Die dänische Lebensmittelzusammensetzungsdatenbank, Version 6.1, Mai 2026, Nationales Lebensmittelinstitut, Technische Universität Dänemark.";
+"Marija Langwagen, Jette Jakobsen and Anders Poulsen: The Danish Food Composition Database, version 6.1, May 2026, National Food Institute, Technical University of Denmark." = "Marija Langwagen, Jette Jakobsen und Anders Poulsen: Die dänische Lebensmittel­zusammensetzungs­datenbank, Version 6.1, Mai 2026, Nationales Lebensmittelinstitut, Technische Universität Dänemark.";
 "Source dataset" = "Quelldatensatz";
 "DTU disclaimer" = "DTU-Haftungsausschluss";
 "FITR MAX extracted, normalized and mapped selected source records to reviewed FITR MAX food entries. These changes are by FITR MAX; DTU does not endorse FITR MAX." = "FITR MAX hat ausgewählte Quelldatensätze extrahiert, normalisiert und geprüften FITR MAX-Lebensmitteleinträgen zugeordnet. Diese Änderungen stammen von FITR MAX; DTU unterstützt FITR MAX nicht.";
@@ -6472,3 +6472,7 @@
 "For your body weight. Loads in workouts stay in kilograms." = "Für dein Körpergewicht. Gewichte im Training bleiben in Kilogramm.";
 "Weight (lb)" = "Gewicht (lb)";
 "You increased %@ by %@ kg across %@." = "Du hast %1$@ über %3$@ um %2$@ kg gesteigert.";
+"On Track" = "Auf Kurs";
+"Needs Attention" = "Handlungsbedarf";
+"upper-body" = "Oberkörper";
+"lower-body" = "Unterkörper";

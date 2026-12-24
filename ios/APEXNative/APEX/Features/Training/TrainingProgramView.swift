@@ -165,10 +165,10 @@ struct TrainingProgramView: View {
                             .padding(.top, 5)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(language.text(readiness.title))
-                                .font(APEXFont.body(12, weight: .bold))
+                                .font(APEXFont.body(12, weight: .bold, cap: 26))
                                 .foregroundStyle(readinessTint(readiness.state))
                             Text(language.text(readiness.guidance))
-                                .font(APEXFont.body(11, weight: .medium))
+                                .font(APEXFont.body(11, weight: .medium, cap: 26))
                                 .foregroundStyle(APEXColor.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
                             if !readiness.reasons.isEmpty {
@@ -176,7 +176,7 @@ struct TrainingProgramView: View {
                                     "Also counted today: %@",
                                     readiness.reasons.map { language.text($0) }.joined(separator: " · ")
                                 ))
-                                .font(APEXFont.body(10, weight: .semibold))
+                                .font(APEXFont.body(10, weight: .semibold, cap: 26))
                                 .foregroundStyle(APEXColor.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
                             }
@@ -188,7 +188,7 @@ struct TrainingProgramView: View {
                     .accessibilityIdentifier("training-readiness")
                 }
                 Text(language.text(schedule.hasPrescription ? dayTitle(plan) : "No workout prescribed"))
-                .font(APEXFont.display(21))
+                .font(APEXFont.display(21, cap: 38))
                 .accessibilityIdentifier(schedule.hasPrescription ? "training-today-title" : "training-no-plan")
                 if !schedule.hasPrescription {
                     Text(language.text("Build your plan above before FITR MAX labels any day as training or rest."))
@@ -209,7 +209,7 @@ struct TrainingProgramView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             ForEach(plan.badges.prefix(3), id: \.self) { badge in
                                 Text(language.text(badge))
-                                    .font(APEXFont.body(10, weight: .bold))
+                                    .font(APEXFont.body(10, weight: .bold, cap: 26))
                                     .foregroundStyle(badgeTint(badge))
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 4)
@@ -249,7 +249,7 @@ struct TrainingProgramView: View {
                         .tracking(1.4)
                         .foregroundStyle(APEXColor.secondaryInk)
                     Text(language.text(dayTitle(plan)))
-                        .font(APEXFont.display(21))
+                        .font(APEXFont.display(21, cap: 38))
                         .fixedSize(horizontal: false, vertical: true)
                     if let day = plan.programDay {
                         Text(Self.dayLength(minutes: day.estimatedMinutes, exercises: plan.exercises.count, language: language))
@@ -355,7 +355,7 @@ struct TrainingProgramView: View {
                     Text(language.text(headline))
                         .font(APEXFont.display(36))
                     Text(language.text(program?.description ?? fallbackDescription))
-                        .font(APEXFont.body(15, weight: .medium))
+                        .font(APEXFont.body(15, weight: .medium, cap: 41))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -461,7 +461,7 @@ struct TrainingProgramView: View {
                                     Image(systemName: "plus.circle.fill")
                                         .font(.system(size: 16, weight: .semibold))
                                     Text(language.text("Build a workout"))
-                                        .font(APEXFont.body(15, weight: .bold))
+                                        .font(APEXFont.body(15, weight: .bold, cap: 39))
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 50)
                                 .foregroundStyle(.white)
@@ -475,13 +475,13 @@ struct TrainingProgramView: View {
                     }
                 }
 
-                HStack(spacing: 10) {
+                TileRow(spacing: 10) {
                     if session.coachClientPolicy.canCreateCustomWorkouts {
                         Button {
                             showManualLogger = true
                         } label: {
                             Label(language.text("Quick log"), systemImage: "square.and.pencil")
-                                .font(APEXFont.body(13, weight: .bold))
+                                .font(APEXFont.body(13, weight: .bold, cap: 33))
                                 .frame(maxWidth: .infinity, minHeight: 46)
                                 .foregroundStyle(APEXColor.cyan)
                                 .background(APEXColor.cyan.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
@@ -494,7 +494,7 @@ struct TrainingProgramView: View {
                         exportReport()
                     } label: {
                         Label(language.text("Export"), systemImage: "square.and.arrow.up")
-                            .font(APEXFont.body(13, weight: .bold))
+                            .font(APEXFont.body(13, weight: .bold, cap: 33))
                             .frame(maxWidth: .infinity, minHeight: 46)
                             .foregroundStyle(APEXColor.secondaryInk)
                             .background(.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 15))
@@ -512,7 +512,7 @@ struct TrainingProgramView: View {
 
                 if isToday && todayIsDeload {
                     GlassCard(radius: 22, padding: 14) {
-                        HStack(spacing: 12) {
+                        StackingRow(spacing: 12) {
                             Image(systemName: "gauge.with.dots.needle.33percent")
                                 .font(.system(size: 21, weight: .semibold))
                                 .foregroundStyle(APEXColor.teal)
@@ -541,7 +541,7 @@ struct TrainingProgramView: View {
 
                 if isAlternatePhase {
                     Text(language.text("Training preview") + " · " + language.text(program?.name ?? fallbackTitle))
-                        .font(APEXFont.body(15, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(APEXFont.body(15, weight: .semibold, cap: 40)).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 let activeDayIDs = isToday ? Set(todayPlans.compactMap { $0.programDay?.id }) : []
                 ForEach(days) { day in
@@ -594,26 +594,11 @@ struct TrainingProgramView: View {
                         }
                     }
                     if slug == "custom", session.coachClientPolicy.canCreateCustomWorkouts {
-                        HStack(spacing: 10) {
-                            Button {
-                                builderRequest = CustomWorkoutBuilderRequest(editingDay: day)
-                            } label: {
-                                Label(language.shortText("Edit workout"), systemImage: "pencil")
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                            }
-                            .buttonStyle(.bordered)
-                            .disabled(session.customWorkoutMutationIsActive)
-                            .accessibilityIdentifier("custom-workout-edit-\(day.id.uuidString.lowercased())")
-                            Button(role: .destructive) {
-                                pendingWorkoutDeletion = day
-                            } label: {
-                                Label(language.text("Delete workout"), systemImage: "trash")
-                                    .frame(minWidth: 44, minHeight: 44)
-                            }
-                            .buttonStyle(.bordered)
-                            .disabled(session.customWorkoutMutationIsActive)
-                            .accessibilityIdentifier("custom-workout-delete-\(day.id.uuidString.lowercased())")
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 10) { customWorkoutActions(day) }
+                            VStack(spacing: 10) { customWorkoutActions(day) }
                         }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     }
                 }
 
@@ -726,6 +711,28 @@ struct TrainingProgramView: View {
         }
     }
 
+    @ViewBuilder
+    private func customWorkoutActions(_ day: ProgramDay) -> some View {
+        Button {
+            builderRequest = CustomWorkoutBuilderRequest(editingDay: day)
+        } label: {
+            Label(language.shortText("Edit workout"), systemImage: "pencil")
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .disabled(session.customWorkoutMutationIsActive)
+        .accessibilityIdentifier("custom-workout-edit-\(day.id.uuidString.lowercased())")
+        Button(role: .destructive) {
+            pendingWorkoutDeletion = day
+        } label: {
+            Label { WholeWordText(text: language.text("Delete workout")) } icon: { Image(systemName: "trash") }
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .disabled(session.customWorkoutMutationIsActive)
+        .accessibilityIdentifier("custom-workout-delete-\(day.id.uuidString.lowercased())")
+    }
+
     private func toggleDeload() {
         guard let operation = session.accountOperationLease() else { return }
         Task {
@@ -770,6 +777,7 @@ struct TrainingProgramView: View {
 }
 
 private struct DayCard: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let day: ProgramDay
     let accent: Color
@@ -777,23 +785,32 @@ private struct DayCard: View {
     let isDeload: Bool
 
     var body: some View {
+        let stacked = textSize >= .xxxLarge
+        let row = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(spacing: 14))
+        let titleRow = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
+            : AnyLayout(HStackLayout())
         GlassCard(radius: 27, padding: 17) {
-            HStack(spacing: 14) {
+            row {
                 VStack(spacing: 2) {
                     Text(shortWeekday(day.weekday))
                         .font(APEXFont.mono(9))
                         .tracking(1)
+                        .fixedSize()
                     Image(systemName: icon)
                         .font(.system(size: 23, weight: .semibold))
                 }
                 .foregroundStyle(isToday ? .white : accent)
-                .frame(width: 58, height: 62)
+                .padding(.horizontal, 3)
+                .frame(minWidth: 58, minHeight: 62)
                 .background(isToday ? accent : accent.opacity(0.11), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 5) {
-                    HStack {
+                    titleRow {
                         Text(language.text(day.name))
-                            .font(APEXFont.display(18))
+                            .font(APEXFont.display(18, cap: 38))
                         if isToday {
                             Text(language.text("TODAY"))
                                 .font(APEXFont.mono(8))
@@ -808,14 +825,17 @@ private struct DayCard: View {
                         }
                     }
                     Text(language.format("%d min · %@", day.estimatedMinutes, language.text(day.warmupNote)))
-                        .font(APEXFont.body(12, weight: .medium))
+                        .font(APEXFont.body(12, weight: .medium, cap: 33))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .lineLimit(2)
                 }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(APEXColor.secondaryInk)
+                if !stacked {
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .foregroundStyle(APEXColor.secondaryInk)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -917,7 +937,7 @@ struct WorkoutSessionModeButtons: View {
                 .font(APEXFont.mono(9, weight: .bold))
                 .tracking(1.2)
                 .foregroundStyle(APEXColor.secondaryInk)
-            HStack(spacing: 9) {
+            TileRow(spacing: 9) {
                 ForEach(WorkoutSessionMode.allCases, id: \.self) { mode in
                     Button {
                         choose(mode)
@@ -927,7 +947,7 @@ struct WorkoutSessionModeButtons: View {
                                 .font(.system(size: 17, weight: .bold))
                             Text(language.text(mode == .guided ? "Guided" : "Tracked"))
                                 .font(APEXFont.body(13, weight: .bold))
-                            Text(language.text(mode == .guided ? "Follow along" : "Log each set"))
+                            WholeWordText(text: language.text(mode == .guided ? "Follow along" : "Log each set"))
                                 .font(APEXFont.body(10, weight: .medium))
                         }
                         .frame(maxWidth: .infinity, minHeight: 92)
@@ -1177,6 +1197,7 @@ enum GuidedWorkout {
 struct TrackedWorkoutView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let day: ProgramDay
     let exercises: [Exercise]
@@ -1255,6 +1276,7 @@ struct TrackedWorkoutView: View {
                             ProgressView().tint(.white)
                         } else {
                             Label(language.text("Finish workout"), systemImage: "checkmark.circle.fill")
+                                .font(APEXFont.body(17, weight: .bold, cap: 35))
                         }
                     }
                     .buttonStyle(APEXPrimaryButtonStyle(color: accent))
@@ -1370,9 +1392,11 @@ struct TrackedWorkoutView: View {
         let current = input.wrappedValue
         let exercise = current.exerciseID.flatMap { exerciseByID[$0] }
         let groupLabel = exercise.flatMap { workGroupLabels[$0.id] }
+        let stacked = textSize >= .xxxLarge
+        let titleRow = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         return GlassCard(radius: 19, padding: 13) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
+                titleRow {
                     if let groupLabel {
                         Text(groupLabel)
                             .font(APEXFont.mono(10, weight: .bold))
@@ -1382,8 +1406,8 @@ struct TrackedWorkoutView: View {
                             .background(accent.opacity(0.1), in: Capsule())
                     }
                     Text(language.text(current.exerciseName))
-                        .font(APEXFont.body(14, weight: .bold))
-                    Spacer()
+                        .font(APEXFont.body(14, weight: .bold, cap: 26))
+                    if !stacked { Spacer() }
                     Text(language.format(groupLabel == nil ? "SET %d" : "ROUND %d", current.setNumber))
                         .font(APEXFont.mono(10, weight: .bold))
                         .foregroundStyle(accent)
@@ -1406,6 +1430,7 @@ struct TrackedWorkoutView: View {
                         }
                     ))
                     .tint(accent)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
 
                     if !input.wrappedValue.skipped, let exercise {
                         ExerciseFactFieldsView(
@@ -1466,23 +1491,30 @@ struct TrackedWorkoutView: View {
     }
 
     private func checkDecisionControl(_ input: Binding<WorkoutSetInput>) -> some View {
-        let key = TrackedWorkout.setKey(for: input.wrappedValue)
-        return HStack(spacing: 8) {
-            Button(language.text("Completed")) {
-                checkDecisions[key] = .completed
-                input.wrappedValue = TrackedWorkout.applying(.completed, to: input.wrappedValue)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(checkDecisions[key] == .completed ? accent : APEXColor.secondaryInk)
-
-            Button(language.text("Skipped")) {
-                checkDecisions[key] = .skipped
-                input.wrappedValue = TrackedWorkout.applying(.skipped, to: input.wrappedValue)
-            }
-            .buttonStyle(.bordered)
-            .tint(checkDecisions[key] == .skipped ? accent : APEXColor.secondaryInk)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { checkDecisionButtons(input) }
+            VStack(alignment: .leading, spacing: 8) { checkDecisionButtons(input) }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .accessibilityIdentifier("tracked-workout-check-decision")
+    }
+
+    @ViewBuilder
+    private func checkDecisionButtons(_ input: Binding<WorkoutSetInput>) -> some View {
+        let key = TrackedWorkout.setKey(for: input.wrappedValue)
+        Button(language.text("Completed")) {
+            checkDecisions[key] = .completed
+            input.wrappedValue = TrackedWorkout.applying(.completed, to: input.wrappedValue)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(checkDecisions[key] == .completed ? accent : APEXColor.secondaryInk)
+
+        Button(language.text("Skipped")) {
+            checkDecisions[key] = .skipped
+            input.wrappedValue = TrackedWorkout.applying(.skipped, to: input.wrappedValue)
+        }
+        .buttonStyle(.bordered)
+        .tint(checkDecisions[key] == .skipped ? accent : APEXColor.secondaryInk)
     }
 
     private func finishWorkout() {
@@ -1529,6 +1561,7 @@ struct TrackedWorkoutView: View {
 
 struct WorkoutDayView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let day: ProgramDay
     let accent: Color
@@ -1599,7 +1632,7 @@ struct WorkoutDayView: View {
                     Text(language.text(day.name))
                         .font(APEXFont.display(31))
                     Text(language.text(day.warmupNote))
-                        .font(APEXFont.body(14, weight: .medium))
+                        .font(APEXFont.body(14, weight: .medium, cap: 37))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1615,7 +1648,7 @@ struct WorkoutDayView: View {
                                     .frame(width: 6, height: 6)
                                     .padding(.top, 5)
                                 Text(language.text(badge))
-                                    .font(APEXFont.body(12, weight: .semibold))
+                                    .font(APEXFont.body(12, weight: .semibold, cap: 28))
                                     .foregroundStyle(APEXColor.ink)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -1632,7 +1665,7 @@ struct WorkoutDayView: View {
                         language.text("Deload prescription: one fewer set, lighter load, 3 to 4 reps in reserve."),
                         systemImage: "gauge.with.dots.needle.33percent"
                     )
-                    .font(APEXFont.body(12, weight: .semibold))
+                    .font(APEXFont.body(12, weight: .semibold, cap: 33))
                     .foregroundStyle(APEXColor.teal)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
@@ -1641,12 +1674,19 @@ struct WorkoutDayView: View {
 
                 ForEach(exercises) { planned in
                     let exercise = planned.exercise
+                    let stacked = textSize >= .xxxLarge
+                    let row = stacked
+                        ? AnyLayout(VStackLayout(alignment: .leading))
+                        : AnyLayout(HStackLayout(alignment: .top))
+                    let titleRow = stacked
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
+                        : AnyLayout(HStackLayout(spacing: 7))
                     GlassCard(radius: 24, padding: 16) {
                         VStack(alignment: .leading, spacing: 12) {
                             GuidedPreviewPhoto(exercise: exercise, height: 150)
-                            HStack(alignment: .top) {
+                            row {
                                 VStack(alignment: .leading, spacing: 6) {
-                                    HStack(spacing: 7) {
+                                    titleRow {
                                         if let groupLabel = workGroupLabels[exercise.id] {
                                             Text(groupLabel)
                                                 .font(APEXFont.mono(9, weight: .bold))
@@ -1656,7 +1696,7 @@ struct WorkoutDayView: View {
                                                 .background(accent.opacity(0.1), in: Capsule())
                                         }
                                         Text(language.text(exercise.name))
-                                            .font(APEXFont.display(18))
+                                            .font(APEXFont.display(18, cap: 25))
                                         if planned.swapped {
                                             Text(language.text("SWAP"))
                                                 .font(APEXFont.mono(8, weight: .bold))
@@ -1677,7 +1717,7 @@ struct WorkoutDayView: View {
                                             .foregroundStyle(APEXColor.secondaryInk)
                                     }
                                 }
-                                Spacer()
+                                if !stacked { Spacer() }
                                 Text(language.format("%d s", exercise.restSeconds))
                                     .font(APEXFont.mono(10))
                                     .padding(8)
@@ -1708,6 +1748,7 @@ struct WorkoutDayView: View {
                         showGuidedPlayer = true
                     } label: {
                         Label(language.text("Walking"), systemImage: "figure.walk")
+                            .font(APEXFont.body(17, weight: .bold, cap: 45))
                     }
                     .buttonStyle(APEXPrimaryButtonStyle(color: accent))
                     .accessibilityIdentifier("workout-start-walk")
@@ -2088,6 +2129,10 @@ struct WorkoutPlayerView: View {
     private var showsActiveSetControls: Bool {
         showingActiveSet && canPress && current != nil && !keyboardUp
     }
+    /// Continue stays in sight on a small phone. While typing and at accessibility sizes it follows the fields instead.
+    private var pinsRestActions: Bool {
+        phase == .rest && canPress && !keyboardUp && !dynamicTypeSize.isAccessibilitySize
+    }
 
     @ViewBuilder
     private var activeSetControls: some View {
@@ -2176,10 +2221,13 @@ struct WorkoutPlayerView: View {
                     proxy.scrollTo("rest-controls", anchor: .bottom)
                 }
             }
-            if showsActiveSetControls || showsFinishAction {
+            if showsActiveSetControls || pinsRestActions || showsFinishAction {
                 VStack(spacing: 8) {
                     if showsActiveSetControls {
                         activeSetControls
+                    }
+                    if pinsRestActions {
+                        restActions
                     }
                     if showsFinishAction {
                         finishAction
@@ -2309,7 +2357,7 @@ struct WorkoutPlayerView: View {
                         .tracking(1.5)
                         .foregroundStyle(accent)
                     Text(language.text("Did you finish this planned workout on your own?"))
-                        .font(APEXFont.display(24, cap: .infinity))
+                        .font(APEXFont.display(24, cap: 36))
                     Text(language.text("FITR MAX has paused the follow-along. Keep only the facts you already recorded here, then optionally attach the wearable effort that belongs to this session."))
                         .font(APEXFont.body(13, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
@@ -2758,7 +2806,7 @@ struct WorkoutPlayerView: View {
         case .rest:
             VStack(spacing: 10) {
                 restCard
-                if canPress { restActions.padding(.bottom, 4).id("rest-controls") }
+                if canPress && !pinsRestActions { restActions.padding(.bottom, 4).id("rest-controls") }
             }
         case .review:
             finalSetReviewCard
@@ -2775,7 +2823,7 @@ struct WorkoutPlayerView: View {
                     .tracking(2)
                     .foregroundStyle(APEXColor.secondaryInk)
                 Text(language.text(warmupText))
-                    .font(APEXFont.display(23, cap: .infinity))
+                    .font(APEXFont.display(23, cap: 29))
                     .multilineTextAlignment(.center)
                     .lineSpacing(4)
                 Text(clock(timerRemaining))
@@ -2863,14 +2911,23 @@ struct WorkoutPlayerView: View {
         }
     }
 
+    /// As large as its longest word allows, so that no exercise name breaks inside a word.
+    private func wholeWords(_ text: String, size: CGFloat, smallest: CGFloat) -> some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach([CGFloat.infinity, 54, 40, 30], id: \.self) { cap in
+                WholeWordText(text: text).font(APEXFont.display(size, cap: cap))
+            }
+            WholeWordText(text: text).font(APEXFont.display(smallest, cap: smallest))
+        }
+    }
+
     private func activeSetCard(_ proxy: ScrollViewProxy) -> some View {
         let compact = dynamicTypeSize.isAccessibilitySize
         let setHeader = compact ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout())
         return GlassCard(radius: 34, padding: compact ? 16 : 22) {
             VStack(spacing: compact ? 10 : 17) {
                 if let current {
-                    let name = Text(language.text(current.name))
-                        .font(APEXFont.display(32, cap: .infinity))
+                    let name = wholeWords(language.text(current.name), size: 32, smallest: 24)
                         .multilineTextAlignment(.center)
                     setHeader {
                         if let counter = setCounterLine(current) {
@@ -2997,7 +3054,7 @@ struct WorkoutPlayerView: View {
                     .multilineTextAlignment(.center)
                 if let current {
                     Text(language.text(current.name))
-                        .font(APEXFont.body(16, weight: .semibold))
+                        .font(APEXFont.body(16, weight: .semibold, cap: 25))
                         .multilineTextAlignment(.center)
                 }
                 Text("\(timerRemaining)")
@@ -3149,8 +3206,7 @@ struct WorkoutPlayerView: View {
                                     .frame(width: 64, height: 64)
                             }
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(language.text(last.exerciseName))
-                                    .font(APEXFont.display(23, cap: .infinity))
+                                wholeWords(language.text(last.exerciseName), size: 23, smallest: 15)
                                 Text("\(language.text(noun).capitalized) \(last.setNumber)")
                                     .font(APEXFont.body(14, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
@@ -3193,12 +3249,11 @@ struct WorkoutPlayerView: View {
                     .foregroundStyle(APEXColor.violet)
                 if let lastIndex = setInputs.indices.last {
                     let last = setInputs[lastIndex]
-                    Text(language.format(
+                    wholeWords(language.format(
                         "%@ · SET %d",
                         language.text(last.exerciseName),
                         last.setNumber
-                    ))
-                        .font(APEXFont.display(21, cap: .infinity))
+                    ), size: 21, smallest: 21)
                     if last.skipped {
                         Text(language.text("This set is explicitly skipped and will store no measurements."))
                             .font(APEXFont.body(11, weight: .semibold))
@@ -3235,7 +3290,7 @@ struct WorkoutPlayerView: View {
                     .font(.system(size: 58))
                     .foregroundStyle(accent)
                 Text(language.text(exercises.isEmpty ? (warmupOnly?.title ?? "Rest") : "Session complete"))
-                    .font(APEXFont.display(31, cap: .infinity))
+                    .font(APEXFont.display(31))
                 if !exercises.isEmpty || warmupOnly != nil {
                     Text(completionSummary)
                         .font(APEXFont.body(13, weight: .semibold))

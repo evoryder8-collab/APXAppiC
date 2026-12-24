@@ -1,6 +1,7 @@
 import SwiftUI
 
 private struct CoachSimpleShortcut: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let title: String
     let subtitle: String
     let icon: String
@@ -14,13 +15,13 @@ private struct CoachSimpleShortcut: View {
                 .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(APEXFont.body(15, weight: .bold))
+                    .font(APEXFont.body(15, weight: .bold, cap: 22))
                     .foregroundStyle(APEXColor.ink)
-                    .lineLimit(1)
+                    .lineLimit(textSize >= .xxxLarge ? nil : 1)
                 Text(subtitle)
-                    .font(APEXFont.body(10, weight: .semibold))
+                    .font(APEXFont.body(10, weight: .semibold, cap: 18)) // above the page, so it leaves the page its room
                     .foregroundStyle(APEXColor.secondaryInk)
-                    .lineLimit(2)
+                    .lineLimit(textSize >= .xxxLarge ? nil : 2)
             }
             Spacer()
             Image(systemName: "chevron.right")
@@ -385,7 +386,7 @@ struct SimpleHomeView: View {
                     if session.coachClientPolicy.canCreateCustomWorkouts {
                         Button { showManualLogger = true } label: {
                             Label(language.text("Quick log"), systemImage: "square.and.pencil")
-                                .font(APEXFont.body(14, weight: .semibold))
+                                .font(APEXFont.body(14, weight: .semibold, cap: 32))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.bordered)
@@ -711,7 +712,7 @@ struct SimpleHomeView: View {
 
     private func workoutShortcut(day: ProgramDay) -> some View {
         GlassCard(radius: 27, padding: 17) {
-            HStack(spacing: 13) {
+            StackingRow(spacing: 13, from: .xxxLarge) {
                 Image(systemName: "figure.strengthtraining.traditional")
                     .font(.system(size: 23, weight: .semibold))
                     .foregroundStyle(.white)
@@ -719,7 +720,7 @@ struct SimpleHomeView: View {
                     .background(APEXColor.teal.gradient, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(language.text(day.name))
-                        .font(APEXFont.display(17))
+                        .font(APEXFont.display(17, cap: 38))
                     /* Guidance, which Clean mode hides. The card is a button
                        with a name on it: what it does is not a mystery that
                        needs a sentence under it every day. */
@@ -729,7 +730,7 @@ struct SimpleHomeView: View {
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
                 }
-                Spacer(minLength: 2)
+                if textSize < .xxxLarge { Spacer(minLength: 2) }
                 VStack(spacing: 6) {
                     Button(language.text("Quick")) { startFromShortcut(day, lite: true) }
                     .buttonStyle(.bordered)
@@ -742,6 +743,7 @@ struct SimpleHomeView: View {
                     .controlSize(.small)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -998,6 +1000,7 @@ private struct SimpleAction {
 }
 
 private struct NextActionCard: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let action: SimpleAction
     let perform: () -> Void
@@ -1009,16 +1012,16 @@ private struct NextActionCard: View {
                     .font(APEXFont.mono(9))
                     .tracking(1.7)
                     .foregroundStyle(action.color)
-                HStack(alignment: .bottom, spacing: 13) {
+                StackingRow(alignment: .bottom, spacing: 13, from: .xxxLarge) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(language.text(action.title))
-                            .font(APEXFont.display(23))
-                            .lineLimit(2)
+                            .font(APEXFont.display(23, cap: 37))
+                            .lineLimit(textSize >= .xxxLarge ? nil : 2)
                         Text(language.text(action.meta))
                             .font(APEXFont.body(11, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
-                    Spacer(minLength: 4)
+                    if textSize < .xxxLarge { Spacer(minLength: 4) }
                     Button(language.text(action.button), action: perform)
                         .font(APEXFont.body(12, weight: .bold))
                         .foregroundStyle(.white)
@@ -1026,6 +1029,7 @@ private struct NextActionCard: View {
                         .frame(minHeight: 42)
                         .background(action.color.gradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .shadow(color: action.color.opacity(0.12), radius: 23, y: 12)
@@ -1101,7 +1105,7 @@ private struct SimpleShortcutCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 13) {
+            StackingRow(spacing: 13) {
                 Image(systemName: icon)
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(.white)
@@ -1114,15 +1118,16 @@ private struct SimpleShortcutCard: View {
                         Text(language.text(subtitle))
                             .font(APEXFont.body(10, weight: .medium))
                             .foregroundStyle(APEXColor.secondaryInk)
-                            .lineLimit(2)
+                            .lineLimit(dynamicTypeSize >= .xxxLarge ? nil : 2)
                             .multilineTextAlignment(.leading)
                     }
                 }
-                Spacer(minLength: 4)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 4) }
                 Text(language.text(trailing))
                     .font(APEXFont.mono(trailing.count <= 3 ? 19 : 9))
                     .foregroundStyle(color)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             // Under the heading, across the card, so a figure keeps to the line of its unit; large text puts the disc above.
             if let medal {
                 let row = dynamicTypeSize.isAccessibilitySize
@@ -1391,7 +1396,7 @@ private struct WaterQuickAddSheet: View {
         StackingRow(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(language.text("Water quick add")).font(APEXFont.display(24, cap: 55))
-                Text(language.format("Drinks %.2f L · Food %.2f L", drinkLiters, foodLiters))
+                Text(language.format("Drinks %.2f L · Food %.2f L", drinkLiters, foodLiters).replacingOccurrences(of: #"(\d) "#, with: "$1\u{00A0}", options: .regularExpression))
                     .font(APEXFont.body(10, weight: .medium))
                     .foregroundStyle(APEXColor.secondaryInk)
             }
@@ -1478,7 +1483,7 @@ private struct WaterQuickAddSheet: View {
     private var bands: some View {
         ForEach(Array(composition.enumerated()), id: \.offset) { _, band in
             Label {
-                Text("\(hydrationBandName(band.kind)) · \(band.milliliters) \(language.language.locale.millilitre)")
+                Text("\(hydrationBandName(band.kind)) · \(band.milliliters)\u{00A0}\(language.language.locale.millilitre)")
             } icon: {
                 Image(systemName: band.iconToken)
             }
@@ -1838,11 +1843,7 @@ private struct HydrationManagementSheet: View {
                                 VStack(alignment: .leading) {
                                     Text(language.hydrationPresetName(preset.name))
                                         .font(APEXFont.body(14, weight: .bold))
-                                    HStack(spacing: 0) {
-                                        Text("\(preset.amountML) \(language.language.locale.millilitre)")
-                                        Text(" · ")
-                                        Text(language.text(preset.kind.rawValue.capitalized))
-                                    }
+                                    Text("\(preset.amountML)\u{00A0}\(language.language.locale.millilitre) · \(language.text(preset.kind.rawValue.capitalized))")
                                         .font(APEXFont.mono(10))
                                         .foregroundStyle(APEXColor.secondaryInk)
                                 }
@@ -1892,12 +1893,8 @@ private struct HydrationManagementSheet: View {
                             Image(systemName: event.iconToken)
                                 .foregroundStyle(hydrationColor(event.paletteToken))
                             VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 0) {
-                                    Text("\(event.amountML) \(language.language.locale.millilitre)")
-                                    Text(" · ")
-                                    Text(language.text(event.kind.rawValue.capitalized))
-                                }
-                                    .font(APEXFont.body(13, weight: .bold))
+                                Text("\(event.amountML)\u{00A0}\(language.language.locale.millilitre) · \(language.text(event.kind.rawValue.capitalized))")
+                                    .font(APEXFont.body(13, weight: .bold, cap: 34))
                                 Text(language.text(event.source.label))
                                     .font(APEXFont.mono(9))
                                     .foregroundStyle(APEXColor.secondaryInk)
@@ -1934,6 +1931,7 @@ private struct HydrationManagementSheet: View {
                     Text(language.text(validationMessage)).foregroundStyle(APEXColor.danger)
                 }
             }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2) // the switches leave their words 240 points
             .navigationTitle("Hydration")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -2306,7 +2304,7 @@ struct SupplementStackEditor: View {
                     let done = session.data.supplementLogs.contains {
                         $0.date == date.apexDateKey && $0.supplementID == supplement.id
                     }
-                    StackingRow(spacing: 8) {
+                    StackingRow(spacing: 8, from: .xxxLarge) {
                     Button {
                         guard let operation = session.accountOperationLease() else { return }
                         Task {
@@ -2329,8 +2327,11 @@ struct SupplementStackEditor: View {
                                 .font(.system(size: 19))
                                 .foregroundStyle(done ? APEXColor.green : APEXColor.secondaryInk)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(language.text(supplement.name))
-                                    .font(APEXFont.body(14, weight: .bold))
+                                // A name with a long word is smaller rather than broken.
+                                ViewThatFits(in: .horizontal) {
+                                    WholeWordText(text: language.text(supplement.name)).font(APEXFont.body(14, weight: .bold))
+                                    Text(language.text(supplement.name)).font(APEXFont.body(14, weight: .bold, cap: 21))
+                                }
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text("\(SupplementCatalogue.localizedDose(supplement.dose, language: language)) · \(language.text(supplement.groupLabel))")
                                     .font(APEXFont.body(10))
@@ -2460,7 +2461,7 @@ private struct StatsQuickSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            APEXPopoverHeader(title: "Body signals", onClose: onClose)
+            APEXPopoverHeader(title: language.text("Body signals"), onClose: onClose)
             if let snapshot {
                 VStack(spacing: 3) {
                     Text(String(Int(snapshot.overall.rounded())))
@@ -2540,7 +2541,7 @@ private struct TrainingQuickSheet: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(language.text(completed ? "Completed training" : "Training preview"))
-                        .font(APEXFont.display(20, cap: 33))
+                        .font(APEXFont.display(20, cap: 29))
                     if !shown.isEmpty {
                         Text("\(shownExercises) · \(language.format("%d min", shownMinutes))")
                             .font(APEXFont.body(12, weight: .semibold))
@@ -2631,7 +2632,7 @@ private struct TrainingQuickSheet: View {
                     Button {
                         dismiss(); start(false)
                     } label: {
-                        Text(language.format("Start Full · %d min", fullMinutes))
+                        Text(language.format("Start Full · %d min", fullMinutes).replacingOccurrences(of: #"(\d) "#, with: "$1\u{00A0}", options: .regularExpression))
                             .font(APEXFont.body(15, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity, minHeight: 52)
@@ -2643,7 +2644,7 @@ private struct TrainingQuickSheet: View {
                     Button {
                         dismiss(); start(true)
                     } label: {
-                        Text(language.format("Start Light · %d min", liteMinutes))
+                        Text(language.format("Start Light · %d min", liteMinutes).replacingOccurrences(of: #"(\d) "#, with: "$1\u{00A0}", options: .regularExpression))
                             .font(APEXFont.body(12, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity, minHeight: 46)
@@ -2658,7 +2659,7 @@ private struct TrainingQuickSheet: View {
                         .font(.system(size: 38))
                         .foregroundStyle(APEXColor.teal.opacity(0.75))
                     Text(language.text(day?.name ?? "Recovery day"))
-                        .font(APEXFont.display(21))
+                        .font(APEXFont.display(21, cap: 39))
                     Text(language.text(warmup.isEmpty ? "No planned strength session today. Rest is part of the plan." : warmup))
                         .font(APEXFont.body(12))
                         .multilineTextAlignment(.center)
@@ -2738,7 +2739,8 @@ private struct WearableActivityCard: View {
                                 let locale = language.language.locale
                                 Text(language.format("%@ steps · %@", record.steps.formatted(.number.locale(locale)),
                                                      "\(record.activeCalories.formatted(.number.locale(locale))) \(language.text("Active kcal")) · "
-                                                         + language.format("%d min", record.exerciseMinutes)))
+                                                         + language.format("%d min", record.exerciseMinutes))
+                                    .replacingOccurrences(of: #"(\d) "#, with: "$1\u{00A0}", options: .regularExpression))
                                 .font(APEXFont.body(9, weight: .semibold))
                                 .foregroundStyle(APEXColor.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -2762,7 +2764,7 @@ private struct WearableActivityCard: View {
                         Text(record.map {
                             language.format("%@ steps · %@", $0.steps.formatted(.number.locale(language.language.locale)), language.text(level.title))
                         } ?? language.text("No wearable data for this day"))
-                            .font(APEXFont.body(10, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
+                            .font(APEXFont.body(10, weight: .medium, cap: 25)).foregroundStyle(APEXColor.secondaryInk)
                     }
                     Spacer()
                     Button { showEditor = true } label: { Image(systemName: record == nil ? "plus" : "pencil") }.buttonStyle(.bordered)
@@ -2787,6 +2789,7 @@ private struct WearableActivityCard: View {
                         }
                     }
                         .buttonStyle(.borderedProminent).tint(APEXColor.cyan)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 } else if session.isDeveloperSandbox {
                     DeveloperSandboxNotice()
                 } else if date.apexDateKey == session.data.accountDay() {
@@ -2796,7 +2799,7 @@ private struct WearableActivityCard: View {
                     )) {
                         guard let operation = session.accountOperationLease() else { return }
                         Task { _ = await session.connectHealth(operation: operation) }
-                    }.buttonStyle(.borderedProminent).tint(APEXColor.cyan)
+                    }.buttonStyle(.borderedProminent).tint(APEXColor.cyan).dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
                 } // end expanded
             }
@@ -2832,7 +2835,7 @@ private struct WearableActivityEditor: View {
                     guard session.accountOperationIsCurrent(operation) else { return }
                     dismiss()
                 }
-            }.buttonStyle(.borderedProminent).tint(APEXColor.cyan).frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).tint(APEXColor.cyan).dynamicTypeSize(...DynamicTypeSize.accessibility2).frame(maxWidth: .infinity)
         }.padding(22) }.scrollBounceBehavior(.basedOnSize).onAppear { steps = existing.map { String($0.steps) } ?? ""; calories = existing.map { String($0.activeCalories) } ?? ""; minutes = existing.map { String($0.exerciseMinutes) } ?? "" }
     }
     private func field(_ label: String, text: Binding<String>) -> some View {
@@ -2900,10 +2903,11 @@ private struct RecoveryMorningCard: View {
     }
 
     private var summary: some View {
-        Button {
+        let stacksFrom: DynamicTypeSize = expanded ? .xxxLarge : .accessibility1
+        return Button {
             expanded.toggle()
         } label: {
-            StackingRow(spacing: 9) {
+            StackingRow(spacing: 9, from: stacksFrom) {
                 Text(language.text("Morning check"))
                     .font(APEXFont.display(expanded ? 17 : 14))
                     .foregroundStyle(APEXColor.ink)
@@ -2920,7 +2924,7 @@ private struct RecoveryMorningCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if !textSize.isAccessibilitySize { Spacer(minLength: 6) }
+                if textSize < stacksFrom { Spacer(minLength: 6) }
 
                 if let headlineScore {
                     Text("\(headlineScore)")
@@ -3283,8 +3287,10 @@ private struct SupplementPickerRow: View {
     private var header: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(language.text(entry.name))
-                    .font(APEXFont.body(15, weight: .bold))
+                ViewThatFits(in: .horizontal) {
+                    WholeWordText(text: language.text(entry.name)).font(APEXFont.body(15, weight: .bold))
+                    Text(language.text(entry.name)).font(APEXFont.body(15, weight: .bold, cap: 23))
+                }
                     .fixedSize(horizontal: false, vertical: true)
                 Text(language.text(entry.category))
                     .font(APEXFont.body(10))
@@ -3325,7 +3331,7 @@ private struct SupplementPickerRow: View {
                 .tracking(1.1)
                 .foregroundStyle(evidenceColor)
             Text(language.text(entry.summary))
-                .font(APEXFont.body(12))
+                .font(APEXFont.body(12, cap: 27))
                 .foregroundStyle(APEXColor.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             if let note = entry.youthNote, isUnderEighteen {
@@ -3347,7 +3353,7 @@ private struct SupplementPickerRow: View {
                 .tracking(1.1)
                 .foregroundStyle(.orange)
             Text(language.text(text))
-                .font(APEXFont.body(12))
+                .font(APEXFont.body(12, cap: 31))
                 .foregroundStyle(APEXColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -3413,7 +3419,7 @@ private struct SupplementPickerRow: View {
             TextField(language.format("Amount in %@", language.text(entry.unit)), text: $custom)
                 .keyboardType(.decimalPad)
                 .focused($customFocused)
-                .font(textSize.isAccessibilitySize ? APEXFont.body(11) : APEXFont.mono(13))
+                .font(textSize >= .xxxLarge ? APEXFont.body(11, cap: 20) : APEXFont.mono(13))
                 .padding(10)
                 .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 12))
             Button(language.text("Clear")) {
@@ -3493,7 +3499,7 @@ private struct DailyTrainingSessionPreviewCard: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(language.text(item.day.name))
-                        .font(APEXFont.body(17, weight: .bold))
+                        .font(APEXFont.body(17, weight: .bold, cap: 33))
                         .foregroundStyle(APEXColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     // A finished workout has its real duration on its receipt, so the estimate leaves.
@@ -3508,7 +3514,7 @@ private struct DailyTrainingSessionPreviewCard: View {
             }
 
             if fixedLite == nil && !lightExercises.isEmpty {
-                HStack(spacing: 4) {
+                StackingRow(spacing: 4) {
                     ForEach([false, true], id: \.self) { mode in
                         Button { selectedLite = mode } label: {
                             Text(language.text(mode ? "Minimum effective" : "Full session"))

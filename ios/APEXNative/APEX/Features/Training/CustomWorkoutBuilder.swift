@@ -400,6 +400,7 @@ enum CustomWorkoutLifecycle {
 struct CustomWorkoutBuilder: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
 
     @State private var name: String
@@ -598,7 +599,7 @@ struct CustomWorkoutBuilder: View {
                     GlassCard(radius: 24, padding: 16) {
                         VStack(alignment: .leading, spacing: 12) {
                             TextField(language.text("Workout name"), text: $name)
-                                .font(APEXFont.display(19))
+                                .font(APEXFont.display(19, cap: 24))
                                 .textInputAutocapitalization(.words)
                                 .accessibilityIdentifier("custom-workout-name")
 
@@ -611,7 +612,7 @@ struct CustomWorkoutBuilder: View {
                                         weekday = day
                                     } label: {
                                         Text(language.text(Self.weekdayNames[day - 1]))
-                                            .font(APEXFont.mono(10, weight: .bold))
+                                            .font(APEXFont.mono(10, weight: .bold, cap: 20))
                                             .frame(maxWidth: .infinity, minHeight: 36)
                                             .foregroundStyle(weekday == day ? .white : APEXColor.secondaryInk)
                                             .background(
@@ -657,9 +658,9 @@ struct CustomWorkoutBuilder: View {
                     VStack(alignment: .leading, spacing: 9) {
                         TextField(language.text("Search movements"), text: $query)
                             .focused($searchFocused)
-                            .font(APEXFont.body(14, weight: .semibold))
+                            .font(APEXFont.body(14, weight: .semibold, cap: 33))
                             .padding(.horizontal, 13)
-                            .frame(height: 44)
+                            .frame(minHeight: 44)
                             .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 13))
                             .autocorrectionDisabled()
                             .accessibilityIdentifier("custom-workout-search")
@@ -709,24 +710,25 @@ struct CustomWorkoutBuilder: View {
                                     }
                                     searchFocused = false
                                 } label: {
-                                    HStack(spacing: 11) {
+                                    StackingRow(spacing: 11) {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(language.text(item.name))
-                                                .font(APEXFont.body(14, weight: .bold))
+                                                .font(APEXFont.body(14, weight: .bold, cap: 26))
                                                 .foregroundStyle(APEXColor.ink)
                                                 .fixedSize(horizontal: false, vertical: true)
                                             Text(item.detail(in: language))
                                                 .font(APEXFont.mono(8))
                                                 .foregroundStyle(APEXColor.secondaryInk)
-                                                .lineLimit(1)
+                                                .lineLimit(textSize >= .xxxLarge ? nil : 1)
                                         }
-                                        Spacer(minLength: 6)
+                                        if !textSize.isAccessibilitySize { Spacer(minLength: 6) }
                                         Image(systemName: "plus")
                                             .font(.system(size: 13, weight: .bold))
                                             .foregroundStyle(APEXColor.violet)
                                             .frame(width: 30, height: 30)
                                             .background(APEXColor.violet.opacity(0.12), in: Circle())
                                     }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, 13)
                                     .padding(.vertical, 10)
                                     .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 14))
@@ -780,7 +782,7 @@ struct CustomWorkoutBuilder: View {
         let groupLabel = Self.groupLabels(for: picks)[index]
         return GlassCard(radius: 16, padding: 11) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                let chip = Group {
                     if let groupLabel {
                         Text(groupLabel)
                             .font(APEXFont.mono(9, weight: .bold))
@@ -789,10 +791,11 @@ struct CustomWorkoutBuilder: View {
                             .frame(height: 24)
                             .background(APEXColor.violet, in: Capsule())
                     }
-                    Text(language.text(pick.wrappedValue.item.name))
-                        .font(APEXFont.body(14, weight: .bold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 6)
+                }
+                let name = WholeWordText(text: language.text(pick.wrappedValue.item.name))
+                    .font(APEXFont.body(14, weight: .bold, cap: 26))
+                    .fixedSize(horizontal: false, vertical: true)
+                let buttons = HStack {
                     Button {
                         withAnimation(.snappy(duration: 0.2)) {
                             picks = Self.moving(picks, at: index, by: -1)
@@ -834,7 +837,12 @@ struct CustomWorkoutBuilder: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(language.format("Remove %@", language.text(pick.wrappedValue.item.name)))
                 }
-                HStack(spacing: 8) {
+                // The buttons go below where a word of the name would break beside them.
+                ViewThatFits(in: .horizontal) {
+                    if !textSize.isAccessibilitySize { HStack { chip; name; Spacer(minLength: 6); buttons } }
+                    VStack(alignment: .leading) { chip; name; buttons }
+                }
+                TileRow(spacing: 8) {
                     counter(language.text("SETS"), value: pick.sets, range: 1...12)
                     counter(
                         language.text(Self.workLabel(for: pick.wrappedValue.item.unit)),
@@ -874,7 +882,7 @@ struct CustomWorkoutBuilder: View {
 
     private func counter(_ label: String, value: Binding<Int>, range: ClosedRange<Int>, step: Int = 1) -> some View {
         VStack(spacing: 3) {
-            Text(label)
+            WholeWordText(text: label)
                 .font(APEXFont.mono(8, weight: .bold))
                 .foregroundStyle(APEXColor.secondaryInk)
             HStack(spacing: 4) {

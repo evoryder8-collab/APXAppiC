@@ -201,7 +201,8 @@ struct APEXPrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(APEXFont.body(17, weight: .bold))
+            // As large as a title, where the longest words still keep to one line of a narrow phone.
+            .font(APEXFont.body(17, weight: .bold, cap: 40))
             .foregroundStyle(color == APEXColor.amber || color == APEXColor.teal || color == APEXColor.green || color == APEXColor.cyan ? APEXColor.ink : .white)
             .multilineTextAlignment(.center)
             .padding(.vertical, 6)

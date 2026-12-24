@@ -447,8 +447,7 @@ struct PortalModeSwitcher: View {
                         Text(language.shortText(mode == .simple ? "Simple" : "Advanced").uppercased(with: language.language.locale))
                             .font(APEXFont.mono(9))
                             .tracking(0.7)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(session.interfaceMode == mode ? .white : APEXColor.secondaryInk)
                     .padding(.horizontal, 13)

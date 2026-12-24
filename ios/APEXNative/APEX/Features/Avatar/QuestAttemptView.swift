@@ -63,6 +63,7 @@ struct QuestAttemptView: View {
                         if failed { Text(language.text("Couldn’t save the set. Try again.")).foregroundStyle(.orange) }
                     }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .disabled(saving)
                 .padding(22)
             }
@@ -195,7 +196,7 @@ private struct QuestVictory: View {
             if score.earned.isEmpty {
                 Image(systemName: "checkmark.seal.fill").font(.system(size: 58)).foregroundStyle(rankMint)
             } else {
-                HStack(alignment: .top, spacing: 6) {
+                TileRow(spacing: 6) {
                     ForEach(score.earned, id: \.self) { level in
                         VStack {
                             MedalDisc(level: level, size: score.earned.count == 3 ? 76 : 104, movementID: score.row.drill.movementID)

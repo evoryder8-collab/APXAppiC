@@ -4,6 +4,7 @@ struct QuestTrail: View {
     let count: Int
     var names: [String] = []
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.dynamicTypeSize) private var type
     @State private var language = LanguageState.shared
 
     var body: some View {
@@ -17,11 +18,11 @@ struct QuestTrail: View {
         default: "Three different exercises this week."
         }
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            StackingRow {
                 Label(language.text(done ? "Weekly trophy earned" : "Weekly trophy"), systemImage: "trophy.fill")
-                    .font(APEXFont.display(18))
+                    .font(APEXFont.display(18, cap: 37))
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 6)
+                if !type.isAccessibilitySize { Spacer(minLength: 6) }
                 Text("\(completed) / 3").font(APEXFont.mono(15, weight: .bold)).fixedSize()
             }
             .foregroundStyle(accent)
@@ -40,7 +41,7 @@ struct QuestTrail: View {
             }
             if !done || names.isEmpty {
                 Text(language.text(prompt))
-                    .font(APEXFont.body(15, weight: .bold))
+                    .font(APEXFont.body(15, weight: .bold, cap: 45))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -60,10 +61,10 @@ struct QuestSpotlight: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack {
+            StackingRow {
                 Text(language.text(item == nil ? "Every medal earned." : "Next medal"))
-                    .font(APEXFont.body(16, weight: .bold))
-                Spacer()
+                    .font(APEXFont.body(16, weight: .bold, cap: 41))
+                if !type.isAccessibilitySize { Spacer() }
                 if canSwap {
                     Button(action: swap) {
                         Label(language.text("Swap"), systemImage: "shuffle")
@@ -73,8 +74,10 @@ struct QuestSpotlight: View {
                     .buttonStyle(.plain).accessibilityIdentifier("quest.swap")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: open) {
-                let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 12))
+                // A long exercise name no longer fits beside the picture at the largest ordinary size.
+                let layout = type >= .xxxLarge ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 12))
                 layout {
                     if let item {
                         let target = item.next?.level ?? .bronze
@@ -90,14 +93,14 @@ struct QuestSpotlight: View {
                         }
                         .frame(width: 100, height: 120).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(language.text(item.drill.name)).font(APEXFont.display(21))
+                            Text(language.text(item.drill.name)).font(APEXFont.display(21, cap: 39))
                                 .accessibilityLabel(item.next.map { SkillMedals.nextStep($0, language: language) } ?? language.text(item.drill.name))
                             Text(item.next.map { item.progressLabel($0, language) }
                                  ?? (language.text("Bronze") + " · " + item.requirement(.bronze, language)))
-                                .font(APEXFont.body(15, weight: .bold)).foregroundStyle(target.metal.light)
+                                .font(APEXFont.body(15, weight: .bold, cap: 38)).foregroundStyle(target.metal.light)
                             if let next = item.next { MedalMeter(next: next) }
                             Label(language.text("View quest"), systemImage: "play.fill")
-                                .font(APEXFont.body(15, weight: .bold)).foregroundStyle(rankBase)
+                                .font(APEXFont.body(15, weight: .bold, cap: 40)).foregroundStyle(rankBase)
                                 .padding(.horizontal, 12).padding(.vertical, 10).background(rankMint, in: .capsule)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,16 +127,26 @@ struct TrophyShelf: View {
     let trophies: [MedalQuest.Trophy]
     @State private var language = LanguageState.shared
     @State private var show = false
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
+        let stacked = type.isAccessibilitySize
+        let total = Group {
+            Spacer()
+            Text("\(trophies.count)").font(.headline.monospacedDigit())
+            Image(systemName: "chevron.right").font(.footnote.bold())
+        }
         Button { show = true } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "trophy.fill").foregroundStyle(.yellow)
+            StackingRow(spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: "trophy.fill").foregroundStyle(.yellow)
+                    if stacked { total }
+                }
                 Text(language.text("Weekly trophies")).font(.headline)
-                Spacer()
-                Text("\(trophies.count)").font(.headline.monospacedDigit())
-                Image(systemName: "chevron.right").font(.footnote.bold())
+                if !stacked { total }
             }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .padding(.vertical, stacked ? 10 : 0)
             .padding(.horizontal, 16).frame(minHeight: 46)
             .background(.yellow.opacity(0.11), in: .rect(cornerRadius: 16))
         }
@@ -144,7 +157,7 @@ struct TrophyShelf: View {
                 ScrollView {
                     LazyVStack(spacing: 12) {
                         ForEach(trophies) { trophy in
-                            HStack(spacing: 16) {
+                            StackingRow(spacing: 16) {
                                 Image(systemName: "trophy.fill").font(.largeTitle)
                                     .foregroundStyle(.yellow.gradient)
                                     .shadow(color: .yellow.opacity(0.3), radius: 14)
@@ -154,6 +167,7 @@ struct TrophyShelf: View {
                                     Text(trophy.names.map { language.text($0) }.joined(separator: " · "))
                                         .font(.body.weight(.medium))
                                 }
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility4)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .padding(18).background(MedalGlass(glow: .orange, cornerRadius: 22))

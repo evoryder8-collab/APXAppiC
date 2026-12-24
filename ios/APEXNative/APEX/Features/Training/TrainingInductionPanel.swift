@@ -386,7 +386,7 @@ struct TrainingInductionPanel: View {
                 Text(language.text("Training days per week"))
                     .font(APEXFont.display(21, cap: 33))
                 Text(language.text("These are training days, not an unexplained score. Six and seven stay available with a recovery-aware structure."))
-                    .font(APEXFont.body(12, weight: .medium))
+                    .font(APEXFont.body(12, weight: .medium, cap: 35))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -478,7 +478,7 @@ struct TrainingInductionPanel: View {
             }
 
             Text(language.text("Current joint discomfort"))
-                .font(APEXFont.body(13, weight: .bold))
+                .font(APEXFont.body(13, weight: .bold, cap: 34))
             Text(language.format(TrainingInduction.soreJointSetupNote, TrainingInduction.cautiousSessionCap))
                 .font(APEXFont.body(10, weight: .medium))
                 .foregroundStyle(APEXColor.secondaryInk)
@@ -789,17 +789,17 @@ struct TrainingInductionPanel: View {
                     : language.format("%d-week plan", draft.planWeeks),
                 systemImage: "calendar.badge.clock"
             )
-            .font(APEXFont.body(11, weight: .semibold))
+            .font(APEXFont.body(11, weight: .semibold, cap: 24))
             .foregroundStyle(APEXColor.secondaryInk)
             ForEach(assessment.reasons, id: \.self) { reason in
                 Label(language.text(reason), systemImage: "shield.lefthalf.filled")
-                    .font(APEXFont.body(11, weight: .semibold))
+                    .font(APEXFont.body(11, weight: .semibold, cap: 24))
                     .foregroundStyle(APEXColor.secondaryInk)
             }
             if let advisory = TrainingInduction.highFrequencyAdvisory(for: assessment.sessionsPerWeek) {
                 ForEach(advisory.adaptations, id: \.self) { adaptation in
                     Label(language.text(adaptation), systemImage: "checkmark.circle.fill")
-                        .font(APEXFont.body(11, weight: .semibold))
+                        .font(APEXFont.body(11, weight: .semibold, cap: 24))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
             }
@@ -839,7 +839,7 @@ struct TrainingInductionPanel: View {
                         advisoryGroup("RECOVERY ANCHORS", items: advisory.recoveryTips, icon: "heart.text.square.fill")
 
                         Text(language.text(advisory.disclaimer))
-                            .font(APEXFont.body(10, weight: .semibold))
+                            .font(APEXFont.body(10, weight: .semibold, cap: 28))
                             .foregroundStyle(APEXColor.secondaryInk)
                             .padding(12)
                             .background(APEXColor.amberDeep.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
@@ -849,7 +849,7 @@ struct TrainingInductionPanel: View {
                             pendingHighFrequencyDays = nil
                         } label: {
                             Text(language.format("Use %d training days", days))
-                                .font(APEXFont.body(14, weight: .bold))
+                                .font(APEXFont.body(14, weight: .bold, cap: 42))
                                 .frame(maxWidth: .infinity, minHeight: 50)
                                 .foregroundStyle(.white)
                                 .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 17))
@@ -887,7 +887,7 @@ struct TrainingInductionPanel: View {
                 .foregroundStyle(APEXColor.violet)
             ForEach(items, id: \.self) { item in
                 Label(language.text(item), systemImage: icon)
-                    .font(APEXFont.body(11, weight: .semibold))
+                    .font(APEXFont.body(11, weight: .semibold, cap: 24))
                     .foregroundStyle(APEXColor.secondaryInk)
             }
         }
@@ -1011,7 +1011,7 @@ struct PlanBriefingDeck: View {
                         Text(language.text(page == briefing.slides.count - 1 ? "Open my plan" : "Next tip"))
                         Image(systemName: "arrow.right")
                     }
-                    .font(APEXFont.body(15, weight: .bold))
+                    .font(APEXFont.body(15, weight: .bold, cap: 41))
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .foregroundStyle(.white)
                     .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 18))
@@ -1074,7 +1074,7 @@ struct PlanBriefingDeck: View {
                 .font(APEXFont.display(27, cap: 33))
                 .fixedSize(horizontal: false, vertical: true)
             Text(language.text(slide.body))
-                .font(APEXFont.body(14, weight: .medium))
+                .font(APEXFont.body(14, weight: .medium, cap: 31))
                 .foregroundStyle(APEXColor.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -1136,18 +1136,22 @@ struct PlanBriefingDeck: View {
 
             VStack(spacing: 9) {
                 ForEach(slide.bullets, id: \.text) { bullet in
-                    HStack(alignment: .top, spacing: 10) {
+                    StackingRow(alignment: .top, spacing: 10) {
                         Image(systemName: bullet.icon.rawValue)
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(APEXColor.violet)
                             .frame(width: 32, height: 32)
                             .background(APEXColor.violet.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
-                        Text(language.text(bullet.text))
-                            .font(APEXFont.body(14, weight: .semibold))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
+                        // The full size while its words stay whole, else the largest one that keeps them whole.
+                        ViewThatFits(in: .horizontal) {
+                            WholeWordText(text: language.text(bullet.text)).font(APEXFont.body(14, weight: .semibold))
+                            Text(language.text(bullet.text)).font(APEXFont.body(14, weight: .semibold, cap: 29))
+                        }
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.trailing, 10)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
                     .background(APEXColor.violet.opacity(0.065), in: RoundedRectangle(cornerRadius: 16))
                 }

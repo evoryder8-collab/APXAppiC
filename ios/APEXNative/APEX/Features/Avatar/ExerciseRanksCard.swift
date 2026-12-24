@@ -59,14 +59,19 @@ struct ExerciseRanksCard: View {
     @State private var language = LanguageState.shared
     @State private var selection: String?
     @State private var showMix = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
+        let stacked = textSize.isAccessibilitySize
         VStack(alignment: .leading, spacing: 18) {
             Text(language.text("Exercise ranks")).font(APEXFont.display(27))
             ForEach(summary.ranks) { row in
                 Button { selection = row.id } label: {
-                    HStack(spacing: 14) {
-                        RankBadge(tier: row.tier)
+                    StackingRow(spacing: 14) {
+                        HStack {
+                            RankBadge(tier: row.tier)
+                            if stacked { Spacer(); rankChevron }
+                        }
                         VStack(alignment: .leading, spacing: 7) {
                             Text(language.text(row.track.name)).font(APEXFont.display(20))
                             ViewThatFits(in: .horizontal) {
@@ -80,7 +85,7 @@ struct ExerciseRanksCard: View {
                                 }
                             }
                         }
-                        Image(systemName: "chevron.right").foregroundStyle(.white.opacity(0.65))
+                        if !stacked { rankChevron }
                     }
                     .contentShape(.rect)
                 }
@@ -88,21 +93,28 @@ struct ExerciseRanksCard: View {
             }
             if let focus = summary.mix.first {
                 Divider().overlay(.white.opacity(0.2))
+                let pose = Group {
+                    if let image = GuidedArtwork.challengePose(focus.id) {
+                        Image(uiImage: image).resizable().scaledToFit().padding(3)
+                            .frame(width: 60, height: 78)
+                            .background(rankMint.opacity(0.88), in: .rect(cornerRadius: 16))
+                            .accessibilityHidden(true)
+                    }
+                }
+                let words = VStack(alignment: .leading, spacing: 5) {
+                    WholeWordText(text: language.text("Training mix")).font(APEXFont.body(14, weight: .bold, cap: 38)).foregroundStyle(rankMint)
+                    WholeWordText(text: language.text(focus.area.name)).font(APEXFont.display(20, cap: 36))
+                    WholeWordText(text: rankMovementName(focus.id, language)).font(APEXFont.body(15, weight: .semibold, cap: 44))
+                }
+                let arrow = Image(systemName: "arrow.up.right").foregroundStyle(rankMint)
                 Button { showMix = true } label: {
-                    HStack(spacing: 14) {
-                        if let image = GuidedArtwork.challengePose(focus.id) {
-                            Image(uiImage: image).resizable().scaledToFit().padding(3)
-                                .frame(width: 60, height: 78)
-                                .background(rankMint.opacity(0.88), in: .rect(cornerRadius: 16))
-                                .accessibilityHidden(true)
+                    // The words take the whole width where one of them would break beside the picture.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 14) { pose; words; Spacer(minLength: 0); arrow }
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack { pose; Spacer(); arrow }
+                            words
                         }
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(language.text("Training mix")).font(APEXFont.body(14, weight: .bold)).foregroundStyle(rankMint)
-                            Text(language.text(focus.area.name)).font(APEXFont.display(20))
-                            Text(rankMovementName(focus.id, language)).font(APEXFont.body(15, weight: .semibold))
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "arrow.up.right").foregroundStyle(rankMint)
                     }
                     .contentShape(.rect)
                 }
@@ -123,13 +135,17 @@ struct ExerciseRanksCard: View {
         }
     }
 
+    private var rankChevron: some View {
+        Image(systemName: "chevron.right").foregroundStyle(.white.opacity(0.65))
+    }
+
     private func rank(_ row: ExerciseRanks.Standing) -> some View {
-        Text(language.text(row.title)).font(APEXFont.body(17, weight: .bold))
+        Text(language.text(row.title)).font(APEXFont.body(17, weight: .bold, cap: 48))
             .foregroundStyle(row.tier == 0 ? .white.opacity(0.72) : RankBadge.tint(row.tier))
     }
 
     private func progress(_ row: ExerciseRanks.Standing) -> some View {
-        Text(row.progress(language)).font(APEXFont.body(15, weight: .semibold)).monospacedDigit()
+        Text(row.progress(language)).font(APEXFont.body(15, weight: .semibold, cap: 41)).monospacedDigit()
     }
 }
 
@@ -169,23 +185,27 @@ private struct RankDetail: View {
     @Environment(AppSession.self) private var session
     @State private var test: ChallengeAttempt?
     @State private var score: RankTestView.Score?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let id = row.id == "push_up" ? variant : row.id
-        HStack(spacing: 16) {
+        // A rank name no longer fits beside the amount at the largest ordinary size.
+        let stacked = textSize >= .xxxLarge
+        StackingRow(spacing: 16) {
             RankBadge(tier: row.tier, size: 70)
             VStack(alignment: .leading, spacing: 4) {
                 Text(language.text(row.title)).font(APEXFont.display(28))
-                Text(row.progress(language)).font(APEXFont.body(17, weight: .bold))
+                Text(row.progress(language)).font(APEXFont.body(17, weight: .bold, cap: 46))
                 if row.tier < ExerciseRanks.rankNames.count {
                     Text(language.text("Next rank") + " · " + language.text(ExerciseRanks.rankNames[row.tier]))
                         .font(APEXFont.body(15, weight: .bold)).foregroundStyle(rankMint)
                 }
             }
-            Spacer(minLength: 0)
+            if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         if row.id == "push_up" {
-            HStack(spacing: 4) {
+            TileRow(spacing: 4) {
                 variantButton("push_up", "Standard")
                 variantButton("feet_elevated_push_up", "Feet elevated")
                 variantButton("diamond_push_up", "Diamond")
@@ -214,8 +234,11 @@ private struct RankDetail: View {
                           : "Your best unassisted set counts. Added weight is optional."))
             .font(APEXFont.body(16, weight: .medium)).multilineTextAlignment(.center)
         ForEach(ExerciseRanks.rankNames.indices, id: \.self) { i in
-            HStack(spacing: 12) {
-                RankBadge(tier: i + 1, size: 38).opacity(i <= row.tier ? 1 : 0.55)
+            StackingRow(spacing: 12, from: .xxxLarge) {
+                HStack {
+                    RankBadge(tier: i + 1, size: 38).opacity(i <= row.tier ? 1 : 0.55)
+                    if stacked { Spacer(); if i < row.tier { check } }
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(language.text(ExerciseRanks.rankNames[i])).font(APEXFont.display(18))
                     if i < row.tier {
@@ -224,19 +247,24 @@ private struct RankDetail: View {
                         Text(language.text("Next rank")).font(APEXFont.body(14, weight: .bold)).foregroundStyle(rankMint)
                     }
                 }
-                Spacer(minLength: 2)
+                if !stacked { Spacer(minLength: 2) }
                 Text(row.amount(row.track.goals[i], language)).font(APEXFont.body(16, weight: .bold))
-                if i < row.tier { Image(systemName: "checkmark.circle.fill").foregroundStyle(rankMint) }
+                if !stacked && i < row.tier { check }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
             .background(i == row.tier ? rankMint.opacity(0.13) : .white.opacity(0.06), in: .rect(cornerRadius: 18))
             .accessibilityElement(children: .combine)
         }
     }
 
+    private var check: some View {
+        Image(systemName: "checkmark.circle.fill").foregroundStyle(rankMint)
+    }
+
     private func variantButton(_ id: String, _ label: String) -> some View {
         Button { variant = id } label: {
-            Text(language.text(label)).font(APEXFont.body(14, weight: .bold))
+            WholeWordText(text: language.text(label)).font(APEXFont.body(14, weight: .bold))
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 46).padding(.horizontal, 2)
                 .foregroundStyle(variant == id ? rankBase : .white)
                 .background(variant == id ? rankMint : .clear, in: .rect(cornerRadius: 15))
@@ -250,6 +278,7 @@ private struct MixDetail: View {
     let mix: [ExerciseRanks.Practice]
     @State private var language = LanguageState.shared
     @State private var selected: String?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         ScrollViewReader { reader in
@@ -268,16 +297,20 @@ private struct MixDetail: View {
                         selected = row.id
                         reader.scrollTo("demo", anchor: .top)
                     } label: {
-                        HStack(spacing: 12) {
+                        // "Schulterkontrolle" no longer fits beside the days at the largest ordinary size.
+                        StackingRow(spacing: 12, from: .xxxLarge) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(language.text(row.area.name)).font(APEXFont.display(17))
+                                Text(language.text(row.area.name)).font(APEXFont.display(17, cap: 38))
                                 Text(rankMovementName(row.id, language)).font(APEXFont.body(14)).foregroundStyle(.white.opacity(0.8))
                             }
-                            Spacer(minLength: 4)
-                            Text(row.days == 1 ? language.text("1 day") : language.format("%d days", row.days))
-                                .font(APEXFont.body(16, weight: .bold)).foregroundStyle(rankMint)
-                            Image(systemName: active ? "play.circle.fill" : "play.circle")
+                            if textSize < .xxxLarge { Spacer(minLength: 4) }
+                            HStack(spacing: 12) {
+                                Text(row.days == 1 ? language.text("1 day") : language.format("%d days", row.days))
+                                    .font(APEXFont.body(16, weight: .bold)).foregroundStyle(rankMint)
+                                Image(systemName: active ? "play.circle.fill" : "play.circle")
+                            }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(13)
                         .background(active ? rankMint.opacity(0.16) : .white.opacity(0.065), in: .rect(cornerRadius: 16))
                     }
@@ -305,6 +338,7 @@ struct RankPromotion: View {
                 RankReveal(tier: tier, index: tier - row.previousTier - 1, highest: tier == row.tier)
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20).foregroundStyle(.white)
         .background(MedalGlass(glow: RankBadge.tint(row.tier), cornerRadius: 28))
@@ -319,11 +353,12 @@ private struct RankReveal: View {
     let highest: Bool
     @State private var language = LanguageState.shared
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var shown = false
 
     var body: some View {
         let tint = RankBadge.tint(tier)
-        HStack(spacing: 16) {
+        StackingRow(spacing: 16, from: .xxxLarge) {
             ZStack {
                 if !reduced {
                     ForEach(0..<10, id: \.self) { ray in
@@ -349,7 +384,7 @@ private struct RankReveal: View {
                 .font(highest ? .title.bold() : .headline)
                 .foregroundStyle(tint)
                 .accessibilityIdentifier("ranks.promoted.\(tier)")
-            Spacer(minLength: 0)
+            if textSize < .xxxLarge { Spacer(minLength: 0) }
             Image(systemName: "checkmark").foregroundStyle(tint)
         }
         .opacity(shown ? 1 : 0)

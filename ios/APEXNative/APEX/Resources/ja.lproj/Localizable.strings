@@ -6472,3 +6472,7 @@
 "For your body weight. Loads in workouts stay in kilograms." = "体重に使います。トレーニングの重量はキログラムのままです。";
 "Weight (lb)" = "体重 (lb)";
 "You increased %@ by %@ kg across %@." = "%1$@の重量が%3$@で%2$@ kg増えました。";
+"On Track" = "順調";
+"Needs Attention" = "確認が必要";
+"upper-body" = "上半身";
+"lower-body" = "下半身";

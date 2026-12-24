@@ -14,7 +14,7 @@ struct GroupWorkoutCard: View {
     private var card: some View {
         GlassCard(radius: 26, padding: 16) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 14) {
+                StackingRow(spacing: 14) {
                     Image(systemName: "person.3.fill")
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(.white)
@@ -33,7 +33,7 @@ struct GroupWorkoutCard: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                HStack(spacing: 10) {
+                StackingRow(spacing: 10) {
                     Button {
                         session.trainTogetherStartRequested = true
                     } label: {
@@ -140,6 +140,7 @@ struct TrainTogetherRoomScreen: View {
 /// a focus and spins, and everyone watches the wheel land.
 struct TrainTogetherWheelLobby: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let room: TrainTogetherRoom
     @State private var ticked: Set<TrainTogether.Kit> = []
@@ -215,6 +216,8 @@ struct TrainTogetherWheelLobby: View {
                 }
             } label: {
                 Label(language.text("Exit"), systemImage: "arrow.left")
+                    // Past this size "Beenden" leaves the people count no room.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             .buttonStyle(.plain)
             Spacer()
@@ -331,15 +334,15 @@ struct TrainTogetherWheelLobby: View {
     private func result(_ challenge: TrainTogether.Challenge) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(language.text(challenge.name))
-                .font(APEXFont.display(24))
+                .font(APEXFont.display(24, cap: 36))
             Text(language.format("%@ · about %d min", language.text(challenge.focus.label), challenge.estimatedMinutes))
                 .font(APEXFont.mono(11))
                 .foregroundStyle(accent)
             ForEach(Array(challenge.exercises().enumerated()), id: \.offset) { _, exercise in
-                HStack(alignment: .firstTextBaseline) {
+                StackingRow(alignment: .firstTextBaseline) {
                     Text(language.text(exercise.name))
-                        .font(APEXFont.body(14, weight: .semibold))
-                    Spacer(minLength: 8)
+                        .font(APEXFont.body(14, weight: .semibold, cap: 26))
+                    if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
                     Text(WorkoutDayView.prescription(exercise, sets: exercise.sets, language: language))
                         .font(APEXFont.mono(11))
                         .foregroundStyle(APEXColor.secondaryInk)
@@ -351,7 +354,7 @@ struct TrainTogetherWheelLobby: View {
                     .foregroundStyle(APEXColor.secondaryInk)
             }
             if room.isHost {
-                HStack(spacing: 10) {
+                StackingRow(spacing: 10) {
                     Button(language.text("Spin again")) { spin() }
                         .buttonStyle(.bordered)
                         .tint(accent)
@@ -393,7 +396,7 @@ struct TrainTogetherWheelLobby: View {
                     .font(APEXFont.mono(10, weight: .bold))
                     .tracking(1.5)
                     .foregroundStyle(accent)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 200 : 100), spacing: 8)], spacing: 8) {
                     ForEach(TrainTogether.Focus.allCases, id: \.self) { option in
                         Button {
                             room.send(.wheelFocus(option))
@@ -423,7 +426,7 @@ struct TrainTogetherWheelLobby: View {
                     .font(APEXFont.mono(10, weight: .bold))
                     .tracking(1.5)
                     .foregroundStyle(accent)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize >= .xxxLarge ? 200 : 140), spacing: 8)], spacing: 8) {
                     ForEach(TrainTogether.Kit.allCases, id: \.self) { item in
                         Button {
                             if ticked.contains(item) { ticked.remove(item) } else { ticked.insert(item) }
@@ -466,7 +469,7 @@ struct TrainTogetherWheelLobby: View {
             if let symbol { Image(systemName: symbol) }
             Text(title).lineLimit(2)
         }
-        .font(APEXFont.body(13, weight: .bold))
+        .font(APEXFont.body(13, weight: .bold, cap: symbol == nil ? .infinity : 23))
         .foregroundStyle(selected ? .white : APEXColor.ink)
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: 42)

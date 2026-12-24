@@ -4592,15 +4592,26 @@ final class APEXSmokeUITests: XCTestCase {
         }
         func pages(_ name: String, _ app: XCUIApplication, _ count: Int) {
             var last = ""
+            // Beside the cards first. A screen that does not move there is swiped further in before it counts as its end.
+            var swipes: [CGFloat] = [0.03, 0.14]
+            func swipe() {
+                app.coordinate(withNormalizedOffset: CGVector(dx: swipes[0], dy: 0.8)).press(
+                    forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: swipes[0], dy: 0.2)),
+                    withVelocity: 1_000, thenHoldForDuration: 0.15
+                )
+            }
             for page in 1...count {
-                let now = texts(app)
+                var now = texts(app)
+                if now == last, swipes.count == 2 {
+                    swipes.removeFirst()
+                    swipe()
+                    now = texts(app)
+                    if now != last { print("PAGES \(name)-\(page) moved only when swiped further in") }
+                }
                 if now == last { return }
                 last = now
                 keep("\(name)-\(page)", app, now)
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.8)).press(
-                    forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.2)),
-                    withVelocity: 1_000, thenHoldForDuration: 0.15
-                )
+                swipe()
             }
         }
         func portal(_ identifier: String, _ app: XCUIApplication) {
@@ -4618,9 +4629,9 @@ final class APEXSmokeUITests: XCTestCase {
         }
 
         var app = open(["-apex-ui-test-open-water"])
-        XCTAssertTrue(app.buttons["hydration-settings-bottom"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["hydration-done"].firstMatch.waitForExistence(timeout: 8))
         pages("water", app, 3)
-        app.buttons[words.done].firstMatch.tap()
+        app.buttons["hydration-done"].firstMatch.tap()
         pages("today", app, limit)
 
         app = open()

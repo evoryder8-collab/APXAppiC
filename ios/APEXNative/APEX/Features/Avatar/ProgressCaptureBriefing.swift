@@ -102,7 +102,7 @@ struct ProgressCaptureBriefing: View {
 
             TextField(language.text(intent.weightUnit == .pounds ? "Weight (lb)" : "Weight (kg)"), text: $intent.typedWeight)
                 .keyboardType(.decimalPad)
-                .font(APEXFont.mono(14))
+                .font(APEXFont.mono(14, cap: 32))
                 .padding(11)
                 .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 14))
 
@@ -114,7 +114,7 @@ struct ProgressCaptureBriefing: View {
             }
 
             TextField(language.text("Short note (optional)"), text: $intent.note)
-                .font(APEXFont.body(13))
+                .font(APEXFont.body(13, cap: 29))
                 .padding(11)
                 .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 14))
 
@@ -123,19 +123,17 @@ struct ProgressCaptureBriefing: View {
                 .foregroundStyle(APEXColor.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack(spacing: 9) {
+            StackingRow(spacing: 9) {
                 Button(language.text("Cancel"), action: onCancel)
                     .font(APEXFont.body(13, weight: .bold))
                     .foregroundStyle(APEXColor.secondaryInk)
-                    .frame(height: 46)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: 46)
                     .background(.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 15))
                 Button { onConfirm(intent) } label: {
                     Text(language.text("Got it, open camera"))
                         .font(APEXFont.body(13, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(height: 46)
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 46)
                         .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 15))
                 }
                 .accessibilityIdentifier("progress-briefing-confirm")
@@ -149,15 +147,14 @@ struct ProgressCaptureBriefing: View {
         selected: String,
         onSelect: @escaping (String) -> Void
     ) -> some View {
-        HStack(spacing: 6) {
+        TileRow(spacing: 6) {
             ForEach(options, id: \.1) { label, value in
                 Button { onSelect(value) } label: {
-                    Text(language.text(label))
+                    WholeWordText(text: language.text(label))
                         .font(APEXFont.mono(9, weight: .bold))
                         .tracking(0.6)
                         .foregroundStyle(selected == value ? .white : APEXColor.secondaryInk)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 38)
+                        .frame(maxWidth: .infinity, minHeight: 38)
                         .background(
                             selected == value ? AnyShapeStyle(APEXColor.violet.gradient) : AnyShapeStyle(.white.opacity(0.8)),
                             in: RoundedRectangle(cornerRadius: 13, style: .continuous)

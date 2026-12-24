@@ -153,7 +153,7 @@ struct WorkoutDaySheet: View {
 
                         if !plan.warmup.isEmpty {
                             Text("\(language.text("Warm-up")): \(language.text(plan.warmup))")
-                                .font(APEXFont.body(13, weight: .semibold))
+                                .font(APEXFont.body(13, weight: .semibold, cap: 33))
                                 .foregroundStyle(accent)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 13)
@@ -194,6 +194,7 @@ struct WorkoutDaySheet: View {
                             showGuidedPlayer = true
                         } label: {
                             Label(language.text("Walking"), systemImage: "figure.walk")
+                                .font(APEXFont.body(17, weight: .bold, cap: 45))
                         }
                         .buttonStyle(APEXPrimaryButtonStyle(color: accent))
                     }
@@ -281,10 +282,10 @@ struct WorkoutDaySheet: View {
                 Button {
                     selectedProgramDayID = candidate.programDay?.id
                 } label: {
-                    HStack(spacing: 12) {
+                    StackingRow(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(language.text(candidate.programDay?.name ?? "Rest day"))
-                                .font(APEXFont.body(14, weight: .black))
+                                .font(APEXFont.body(14, weight: .black, cap: 36))
                                 .foregroundStyle(APEXColor.ink)
                                 .multilineTextAlignment(.leading)
                             Text(TrainingProgramView.dayLength(
@@ -295,7 +296,7 @@ struct WorkoutDaySheet: View {
                             .font(APEXFont.body(10, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
                         }
-                        Spacer(minLength: 8)
+                        if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                         Image(systemName: active ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(active ? accent : APEXColor.secondaryInk.opacity(0.45))
                     }
@@ -312,7 +313,7 @@ struct WorkoutDaySheet: View {
         VStack(alignment: .leading, spacing: 7) {
             ForEach(plan.badges, id: \.self) { badge in
                 Text(language.text(badge))
-                    .font(APEXFont.body(11, weight: .bold))
+                    .font(APEXFont.body(11, weight: .bold, cap: 29))
                     .foregroundStyle(tint(badge))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -337,7 +338,7 @@ struct WorkoutDaySheet: View {
         let recommendation = exercise.incrementKG > 0
             ? ProgressionEngine.recommend(session.data, exercise: exercise)
             : nil
-        let stacked = dynamicTypeSize.isAccessibilitySize
+        let stacked = dynamicTypeSize >= .xxxLarge
         let titleRow = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
@@ -349,7 +350,7 @@ struct WorkoutDaySheet: View {
                 GuidedPreviewPhoto(exercise: exercise, height: 150)
                 titleRow {
                     Text(language.text(exercise.name))
-                        .font(APEXFont.body(14, weight: .bold))
+                        .font(APEXFont.body(14, weight: .bold, cap: 25))
                         .fixedSize(horizontal: false, vertical: true)
                     if exercise.optional {
                         Text(language.text("OPTIONAL"))
@@ -423,10 +424,10 @@ struct WorkoutDaySheet: View {
     private func recordedCard(_ workout: WorkoutSession) -> some View {
         GlassCard(radius: 20, padding: 15) {
             VStack(alignment: .leading, spacing: 9) {
-                HStack {
+                StackingRow {
                     Text(language.text(calendarDay.state.label))
                         .font(APEXFont.display(16))
-                    Spacer()
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                     Text(workout.completed
                          ? language.format("QUALITY %d%%", Int((workout.qualityScore * 100).rounded()))
                          : language.text("IN PROGRESS"))
@@ -455,14 +456,17 @@ struct WorkoutDaySheet: View {
     private func logLine(_ log: WorkoutLog) -> String {
         let prefix = "\(language.text(log.exerciseName)) · \(language.text("set")) \(log.setNumber): "
         if log.skipped { return prefix + language.text("skipped") }
+        // A figure and its unit stay on one line at the large sizes.
+        let gap = dynamicTypeSize >= .xxxLarge ? "\u{00A0}" : " "
         guard let reps = log.reps else {
-            return prefix + ExerciseLogging.factSummary(log)
-                .map { ExerciseLogging.localized($0, language: language) }.joined(separator: " · ")
+            return prefix + ExerciseLogging.factSummary(log).map {
+                ExerciseLogging.localized($0, language: language).split(separator: " ", maxSplits: 1).joined(separator: gap)
+            }.joined(separator: " · ")
         }
         var body = ""
-        if let weight = log.weightKG { body += "\(number(weight)) kg × " }
-        body += "\(reps) \(language.language.locale.noun(language.text(MovementTiming.unit("reps", for: reps)), after: "\(reps)"))"
-        if let rir = log.rir { body += ", RIR \(rir)" }
+        if let weight = log.weightKG { body += "\(number(weight))\(gap)kg × " }
+        body += "\(reps)\(gap)\(language.language.locale.noun(language.text(MovementTiming.unit("reps", for: reps)), after: "\(reps)"))"
+        if let rir = log.rir { body += ", RIR\(gap)\(rir)" }
         return prefix + body
     }
 

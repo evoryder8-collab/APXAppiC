@@ -108,7 +108,7 @@ struct CoachWorkspaceView: View {
     private var coachHeader: some View {
         let coach = session.coachContext.coach
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
+            StackingRow(alignment: .top, from: .xxxLarge) {
                 VStack(alignment: .leading, spacing: 5) {
                     (Text(verbatim: "FITR MAX") + Text(verbatim: " · ") + Text(language.text("Development access")))
                         .font(APEXFont.mono(9, weight: .bold))
@@ -133,6 +133,7 @@ struct CoachWorkspaceView: View {
                 .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(22)
         .background(
             LinearGradient(colors: [APEXColor.violet, Color.purple, APEXColor.amber], startPoint: .topLeading, endPoint: .bottomTrailing),
@@ -168,6 +169,7 @@ struct CoachWorkspaceView: View {
 }
 
 private struct CoachRosterRow: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let client: CoachRosterEntry
 
@@ -178,13 +180,13 @@ private struct CoachRosterRow: View {
                 .frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 3) {
                 Text(PersonName.shown(client.displayName))
-                    .font(APEXFont.body(15, weight: .bold))
+                    .font(APEXFont.body(15, weight: .bold, cap: 35))
                     .foregroundStyle(APEXColor.ink)
-                    .lineLimit(1)
+                    .lineLimit(textSize >= .xxxLarge ? nil : 1)
                 Text(client.planTitle ?? language.text("Nothing has been published yet."))
                     .font(APEXFont.body(11, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
-                    .lineLimit(2)
+                    .lineLimit(textSize >= .xxxLarge ? nil : 2)
                 Text(language.text(client.attention.isEmpty ? "Up to date" : "Needs attention"))
                     .font(APEXFont.mono(8, weight: .bold))
                     .tracking(1)
@@ -231,7 +233,7 @@ private struct CoachInvitationSheet: View {
                             .font(APEXFont.body(17, weight: .semibold))
                             .textSelection(.enabled)
                         Text(language.text("Share this private link with your client. No email has been sent automatically."))
-                            .font(APEXFont.body(16))
+                            .font(APEXFont.body(16, cap: 43))
                             .foregroundStyle(APEXColor.secondaryInk)
                         ShareLink(item: inviteLink) {
                             Label(language.text("Share private invite"), systemImage: "square.and.arrow.up")
@@ -322,6 +324,7 @@ private struct CoachInvitationSheet: View {
 
 private struct CoachClientStudioView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     let client: CoachRosterEntry
     @State private var overview: CoachClientOverview?
@@ -376,7 +379,7 @@ private struct CoachClientStudioView: View {
                 Text(language.text("Only categories this client consented to are visible."))
                     .font(APEXFont.body(12, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
-                LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: textSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
                     if let workouts = overview.workouts {
                         CoachOverviewMetric(title: language.text("Workouts in 30 days"), value: "\(workouts.completed30Days)")
                     }
@@ -418,6 +421,7 @@ private struct CoachClientStudioView: View {
                         let id = workout.id
                         plan.sessions.removeAll { $0.id == id }
                     } label: { Label(language.text("Remove session"), systemImage: "minus.circle") }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
 
                 Button {
@@ -444,7 +448,7 @@ private struct CoachClientStudioView: View {
                         .foregroundStyle(APEXColor.amberDeep)
                 }
 
-                HStack(spacing: 10) {
+                StackingRow(spacing: 10, from: .xxxLarge) {
                     Button(language.text("Save draft")) {
                         guard let operation = session.accountOperationLease() else { return }
                         Task { await save(publish: false, operation: operation) }
@@ -458,7 +462,7 @@ private struct CoachClientStudioView: View {
                         .tint(APEXColor.violet)
                         .disabled(!validation.publishable)
                 }
-                .font(APEXFont.body(13, weight: .bold))
+                .font(APEXFont.body(13, weight: .bold, cap: 38))
                 .disabled(saving)
             }
         }
@@ -559,7 +563,7 @@ private struct CoachSessionEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            StackingRow {
                 Text(language.text("Session"))
                     .font(APEXFont.mono(9, weight: .bold))
                     .foregroundStyle(APEXColor.violet)
@@ -574,7 +578,7 @@ private struct CoachSessionEditor: View {
             }
             .pickerStyle(.segmented)
             Stepper("\(session.estimatedMinutes) \(language.language.locale.noun(language.text("minutes"), after: "\(session.estimatedMinutes)"))", value: $session.estimatedMinutes, in: 5...360, step: 5)
-                .font(APEXFont.body(12, weight: .bold))
+                .font(APEXFont.body(12, weight: .bold, cap: 24))
             CoachTextField(title: language.text("Warm-up note"), text: $session.warmupNote, axis: .vertical)
 
             ForEach($session.exercises) { $exercise in
@@ -616,22 +620,26 @@ private struct CoachSessionEditor: View {
 }
 
 private struct CoachExerciseEditor: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @Binding var exercise: CoachExerciseTemplate
     let remove: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
-                Text(language.text(exercise.name)).font(APEXFont.body(13, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+            StackingRow(alignment: .top) {
+                Text(language.text(exercise.name)).font(APEXFont.body(13, weight: .bold, cap: 29)).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button(role: .destructive, action: remove) { Image(systemName: "trash") }
             }
-            HStack {
+            StackingRow(from: .xxxLarge) {
                 Stepper("\(exercise.sets) \(language.text("sets"))", value: $exercise.sets, in: 1...12)
                 Spacer()
-                TextField(language.text("Min."), value: $exercise.targetMin, format: .number).frame(width: 45).textFieldStyle(.roundedBorder)
-                Text("–")
-                TextField(language.text("Max."), value: $exercise.targetMax, format: .number).frame(width: 45).textFieldStyle(.roundedBorder)
+                HStack {
+                    let width: CGFloat = textSize.isAccessibilitySize ? 90 : 45
+                    TextField(language.text("Min."), value: $exercise.targetMin, format: .number).frame(width: width).textFieldStyle(.roundedBorder)
+                    Text("–")
+                    TextField(language.text("Max."), value: $exercise.targetMax, format: .number).frame(width: width).textFieldStyle(.roundedBorder)
+                }
             }
             .font(APEXFont.body(11, weight: .semibold))
             Toggle(language.text("Per side"), isOn: $exercise.perSide)
@@ -656,7 +664,7 @@ private struct CoachMovementPicker: View {
                     select(item)
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(language.text(item.name)).font(APEXFont.body(14, weight: .bold))
+                        Text(language.text(item.name)).font(APEXFont.body(14, weight: .bold, cap: 36))
                         Text(item.equipment(in: language)).font(APEXFont.body(10, weight: .semibold)).foregroundStyle(APEXColor.secondaryInk)
                     }
                 }
@@ -683,7 +691,7 @@ private struct CoachChecklist: View {
             Toggle(language.text("Schedule reviewed"), isOn: $checklist.schedule)
             Toggle(language.text("Review date set"), isOn: $checklist.reviewDate)
         }
-        .font(APEXFont.body(12, weight: .semibold))
+        .font(APEXFont.body(12, weight: .semibold, cap: 28))
         .padding(13)
         .background(.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
@@ -709,18 +717,18 @@ struct CoachScopeSelector: View {
                         if enabled { scopes.insert(scope) } else { scopes.remove(scope) }
                     }
                 ))
-                .font(APEXFont.body(13, weight: .semibold))
+                .font(APEXFont.body(13, weight: .semibold, cap: 27))
             }
             if visualProgressOffered && offered.contains(.visualProgress) {
                 Toggle(isOn: $visualProgress) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(language.text("Visual progress photos"))
                         Text(language.text("Visual progress is always a separate opt-in."))
-                            .font(APEXFont.body(10, weight: .semibold))
+                            .font(APEXFont.body(10, weight: .semibold, cap: 26))
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
                 }
-                .font(APEXFont.body(13, weight: .bold))
+                .font(APEXFont.body(13, weight: .bold, cap: 25))
                 .padding(12)
                 .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
             }

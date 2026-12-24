@@ -137,7 +137,7 @@ struct TrainingCalendarView: View {
             HStack(spacing: 5) {
                 ForEach(Self.weekdayCodes, id: \.self) { code in
                     Text(language.text(code))
-                        .font(APEXFont.mono(9, weight: .bold))
+                        .font(APEXFont.mono(9, weight: .bold, cap: 20))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .frame(maxWidth: .infinity)
                 }

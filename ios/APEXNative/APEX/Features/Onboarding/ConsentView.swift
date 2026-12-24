@@ -95,7 +95,7 @@ struct ConsentView: View {
                     Image(systemName: icon)
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(APEXColor.violet)
-                    Text(title).font(APEXFont.body(17, weight: .bold))
+                    Text(title).font(APEXFont.body(17, weight: .bold, cap: 38))
                 }
                 Text(body)
                     .font(APEXFont.body(13))

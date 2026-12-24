@@ -13,7 +13,7 @@ struct FoodDataAcknowledgementsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Label(language.text("Food data acknowledgements"), systemImage: "checkmark.seal.fill")
-                        .font(APEXFont.display(29))
+                        .font(APEXFont.display(29, cap: 30))
                         .foregroundStyle(APEXColor.ink)
 
                     Text(language.text("See where FITR MAX food data comes from and how it is adapted."))
@@ -27,7 +27,7 @@ struct FoodDataAcknowledgementsView: View {
                                 .font(APEXFont.body(16, weight: .bold))
 
                             Text(language.text("Marija Langwagen, Jette Jakobsen and Anders Poulsen: The Danish Food Composition Database, version 6.1, May 2026, National Food Institute, Technical University of Denmark."))
-                                .font(APEXFont.body(13))
+                                .font(APEXFont.body(13, cap: 32))
                                 .foregroundStyle(APEXColor.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
 
@@ -58,7 +58,7 @@ struct FoodDataAcknowledgementsView: View {
                     GlassCard(radius: 25, padding: 18) {
                         VStack(alignment: .leading, spacing: 12) {
                             Text(language.text("FITR MAX extracted, normalized and mapped selected source records to reviewed FITR MAX food entries. These changes are by FITR MAX; DTU does not endorse FITR MAX."))
-                                .font(APEXFont.body(13, weight: .medium))
+                                .font(APEXFont.body(13, weight: .medium, cap: 29))
                                 .fixedSize(horizontal: false, vertical: true)
 
                             Text(language.text("DTU does not guarantee that the database is error-free or suitable for a particular purpose. Check the current package label when exact product values matter."))
@@ -95,6 +95,7 @@ struct FoodDataAcknowledgementsView: View {
             } icon: {
                 Image(systemName: systemImage)
             }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         }
         .accessibilityIdentifier(identifier)

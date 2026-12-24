@@ -142,14 +142,13 @@ struct NutritionView: View {
 
                         GlassCard(radius: 32, padding: 22) {
                             VStack(alignment: .leading, spacing: 14) {
-                                HStack(alignment: .firstTextBaseline) {
-                                    Text(language.text("Supplements"))
-                                        .font(APEXFont.display(24))
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Spacer(minLength: 8)
-                                    Text(supplementSummary)
-                                        .font(APEXFont.mono(11))
-                                        .foregroundStyle(APEXColor.secondaryInk)
+                                let title = Text(language.text("Supplements")).font(APEXFont.display(24))
+                                let summary = Text(supplementSummary)
+                                    .font(APEXFont.mono(11))
+                                    .foregroundStyle(APEXColor.secondaryInk)
+                                ViewThatFits(in: .horizontal) {
+                                    HStack(alignment: .firstTextBaseline) { title; Spacer(minLength: 8); summary }
+                                    VStack(alignment: .leading) { title; summary }
                                 }
                                 SupplementStackEditor(date: selectedDate, showsHeader: false)
                             }
@@ -293,7 +292,7 @@ private struct TodaysActivitiesPanel: View {
                 }
 
                 if let targets, targets.isPublishable {
-                    StackingRow(alignment: .firstTextBaseline) {
+                    StackingRow(alignment: .firstTextBaseline, from: .xxxLarge) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(resolvedActivity.activeCalories)")
                                 .font(APEXFont.display(44))
@@ -303,9 +302,9 @@ private struct TodaysActivitiesPanel: View {
                                 .tracking(1.4)
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
-                        .frame(maxWidth: textSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
-                        if !textSize.isAccessibilitySize { Spacer() }
-                        VStack(alignment: textSize.isAccessibilitySize ? .leading : .trailing, spacing: 5) {
+                        .frame(maxWidth: textSize >= .xxxLarge ? .infinity : nil, alignment: .leading)
+                        if textSize < .xxxLarge { Spacer() }
+                        VStack(alignment: textSize >= .xxxLarge ? .leading : .trailing, spacing: 5) {
                             Text(language.text(targets.estimatedLevel.title).uppercased(with: language.language.locale))
                                 .font(APEXFont.mono(11))
                                 .tracking(1.1)
@@ -322,14 +321,14 @@ private struct TodaysActivitiesPanel: View {
                 if !logs.isEmpty {
                     VStack(spacing: 9) {
                         ForEach(logs) { log in
-                            StackingRow(spacing: 11) {
+                            StackingRow(spacing: 11, from: .xxxLarge) {
                                 Image(systemName: systemIcon(catalog[log.typeID]?.icon ?? "figure.walk"))
                                     .foregroundStyle(APEXColor.amberDeep)
                                     .frame(width: 32, height: 32)
                                     .background(APEXColor.amber.opacity(0.12), in: Circle())
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(language.text(catalog[log.typeID]?.name ?? "Activity"))
-                                        .font(APEXFont.body(14, weight: .bold))
+                                        .font(APEXFont.body(14, weight: .bold, cap: 30))
                                     Text(detail(log))
                                         .font(APEXFont.body(11, weight: .medium))
                                         .foregroundStyle(APEXColor.secondaryInk)
@@ -403,6 +402,7 @@ private struct TodaysActivitiesPanel: View {
 
                 Button(action: onAdd) {
                     Label(language.text("Add activity block"), systemImage: "plus")
+                        .font(APEXFont.body(17, weight: .bold, cap: 30))
                 }
                 .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.amber))
 
@@ -450,6 +450,7 @@ private struct TodaysActivitiesPanel: View {
                         .buttonStyle(.bordered)
                     }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
         }
     }
@@ -500,13 +501,13 @@ private struct DailyTargetsCard: View {
     var body: some View {
         GlassCard(radius: 32, padding: 20) {
             VStack(alignment: .leading, spacing: 20) {
-                StackingRow {
+                StackingRow(from: .xxxLarge) {
                     Text(language.text("Daily targets"))
                         .font(APEXFont.display(27, cap: 44))
-                    if !textSize.isAccessibilitySize { Spacer() }
+                    if textSize < .xxxLarge { Spacer() }
                     if namesGoal {
                         Text(language.text(activeGoalLabel).uppercased(with: language.language.locale))
-                            .font(APEXFont.mono(10))
+                            .font(APEXFont.mono(10, cap: 19))
                             .tracking(1.2)
                             .foregroundStyle(APEXColor.amberDeep)
                             .padding(.horizontal, 13)
@@ -540,11 +541,11 @@ private struct DailyTargetsCard: View {
                     .foregroundStyle(APEXColor.secondaryInk)
 
                     Label(language.text(restingEnergyLabel), systemImage: "function")
-                        .font(APEXFont.body(12, weight: .semibold))
+                        .font(APEXFont.body(12, weight: .semibold, cap: 21))
                         .foregroundStyle(APEXColor.secondaryInk)
 
                     Label(language.text(targetProvenanceLabel), systemImage: "checkmark.seal")
-                        .font(APEXFont.body(12, weight: .semibold))
+                        .font(APEXFont.body(12, weight: .semibold, cap: 21))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
 
@@ -554,7 +555,7 @@ private struct DailyTargetsCard: View {
                             .font(APEXFont.body(13, weight: .bold))
                         ForEach(targets.reviewReasons.sorted { $0.rawValue < $1.rawValue }, id: \.self) { reason in
                             Text("• \(language.text(reason.message))")
-                                .font(APEXFont.body(12, weight: .medium))
+                                .font(APEXFont.body(12, weight: .medium, cap: 27))
                         }
                     }
                     .foregroundStyle(APEXColor.amberDeep)
@@ -593,7 +594,7 @@ private struct DailyTargetsCard: View {
                     }
                 } else {
                     Label(language.text("Activity energy is tracked separately and never raises your food target automatically."), systemImage: "shield.lefthalf.filled")
-                        .font(APEXFont.body(12, weight: .semibold))
+                        .font(APEXFont.body(12, weight: .semibold, cap: 30))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
 
@@ -788,7 +789,7 @@ private struct NutrientPatternsCard: View {
                         .tracking(1.7)
                         .foregroundStyle(APEXColor.violet)
                     Text(language.text("Nutrient patterns"))
-                        .font(APEXFont.display(25))
+                        .font(APEXFont.display(25, cap: 38))
                     Text(language.text("Your recorded vitamins, minerals and nutrient details—without diagnosing deficiency or excess."))
                         .font(APEXFont.body(12, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
@@ -856,11 +857,11 @@ private struct NutrientPatternsCard: View {
                 }
 
                 Text(language.text("Each average uses only days when that nutrient had a reportable value. Coverage counts foods with at least one detailed fact beyond calories and core macros; missing values are excluded, never counted as zero."))
-                    .font(APEXFont.body(10, weight: .semibold))
+                    .font(APEXFont.body(10, weight: .semibold, cap: 27))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(language.text("Bars compare your recorded pattern, not a health target. Food-database coverage and personal needs vary."))
-                    .font(APEXFont.body(10, weight: .semibold))
+                    .font(APEXFont.body(10, weight: .semibold, cap: 27))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1064,7 +1065,7 @@ private struct DailyLogCard: View {
         GlassCard(radius: 32, padding: 21) {
             VStack(alignment: .leading, spacing: 19) {
                 Text(language.text("Daily log"))
-                    .font(APEXFont.display(27, cap: 44))
+                    .font(APEXFont.display(27, cap: 42))
                 Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().gregorian(language.language.locale)))
                     .font(APEXFont.mono(12))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -1079,10 +1080,10 @@ private struct DailyLogCard: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(language.text(allReconciled ? "Day reconciled" : "Did the day go as planned?"))
-                                    .font(APEXFont.display(19))
+                                    .font(APEXFont.display(19, cap: 36))
                                 // Wraps in long languages; the no-break space keeps the figure with its unit. Text is never scaled down.
                                 Text(language.format("This day's estimate %d kcal · PAL %.2f · %@", targets.tdee, targets.pal, language.text(targets.estimatedLevel.title)).replacingOccurrences(of: " kcal", with: "\u{00A0}kcal"))
-                                    .font(APEXFont.body(11, weight: .semibold))
+                                    .font(APEXFont.body(11, weight: .semibold, cap: 27))
                                     .foregroundStyle(APEXColor.secondaryInk)
                             }
                             Spacer()
@@ -1092,7 +1093,7 @@ private struct DailyLogCard: View {
                                     .foregroundStyle(APEXColor.green)
                             }
                         }
-                        StackingRow(spacing: 10) {
+                        StackingRow(spacing: 10, from: .xxxLarge) {
                             Button(language.text("Adjust blocks"), action: onAdjustActivities)
                                 .buttonStyle(.bordered)
                             if allReconciled == false {
@@ -1117,6 +1118,7 @@ private struct DailyLogCard: View {
                                 .tint(APEXColor.amber)
                             }
                         }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     }
                     .padding(16)
                     .background(APEXColor.amber.opacity(0.09), in: RoundedRectangle(cornerRadius: 21, style: .continuous))
@@ -1257,6 +1259,7 @@ private struct DailyLogCard: View {
  * opens their supplements keeps them open.
  */
 struct CollapsibleSection<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let id: String
     let title: String
     let subtitle: String
@@ -1281,13 +1284,13 @@ struct CollapsibleSection<Content: View>: View {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(title)
-                                .font(APEXFont.display(19))
+                                .font(APEXFont.display(19, cap: 36))
                                 .foregroundStyle(APEXColor.ink)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Text(subtitle)
-                                .font(APEXFont.body(11, weight: .medium))
+                                .font(APEXFont.body(11, weight: .medium, cap: 27))
                                 .foregroundStyle(APEXColor.secondaryInk)
-                                .lineLimit(2)
+                                .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                                 .multilineTextAlignment(.leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -1325,7 +1328,7 @@ private struct BodyAssessmentCard: View {
                 Label(language.text("FITR MAX assessment"), systemImage: "sparkles")
                     .font(APEXFont.display(24))
                 Text(assessment)
-                    .font(APEXFont.body(15, weight: .medium))
+                    .font(APEXFont.body(15, weight: .medium, cap: 31))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .lineSpacing(4)
                 Text(language.text("This is performance guidance, not medical advice."))
@@ -1388,7 +1391,8 @@ struct ChoicePillStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(APEXFont.body(12, weight: .bold))
+            // The row of pills never wraps one, so its longest name has to fit the card whole.
+            .font(APEXFont.body(12, weight: .bold, cap: 24))
             .foregroundStyle(selected ? .white : APEXColor.secondaryInk)
             .padding(.horizontal, 14)
             .frame(minHeight: 39)
@@ -1409,18 +1413,38 @@ private struct LogStepperButtonStyle: ButtonStyle {
     }
 }
 
-/// Side by side, and one below the other at the accessibility text sizes.
+/// Side by side, and one below the other at the accessibility text sizes. A row whose words already break at the
+/// largest ordinary size stacks `from` there.
 struct StackingRow<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var textSize
     var alignment: VerticalAlignment = .center
     var spacing: CGFloat? = nil
+    var from: DynamicTypeSize = .accessibility1
     @ViewBuilder var content: Content
 
     var body: some View {
-        let layout = textSize.isAccessibilitySize
+        let layout = textSize >= from
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
             : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
         layout { content }
+    }
+}
+
+/// A choice with its name in front. Segments cut longer words, and a menu alone shows only the answer.
+struct MenuChoice<Value: Hashable, Options: View>: View {
+    let title: String
+    @Binding var selection: Value
+    @ViewBuilder var options: Options
+
+    var body: some View {
+        StackingRow {
+            Text(title).font(APEXFont.body(14, weight: .semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
+            Picker(title, selection: $selection) { options }
+                .pickerStyle(.menu)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        }
     }
 }
 

@@ -9,7 +9,7 @@ struct OrbitLibraryView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                HStack(spacing: 11) {
+                StackingRow(spacing: 11) {
                     NavigationLink {
                         RunningShoesView()
                     } label: {
@@ -73,13 +73,13 @@ struct OrbitLibraryView: View {
                 .foregroundStyle(APEXColor.ink)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 112)
+        .frame(minHeight: 112)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 25))
     }
 
     private func empty(_ icon: String, _ title: String, _ body: String) -> some View {
         GlassCard(radius: 26, padding: 18) {
-            HStack(spacing: 13) {
+            StackingRow(spacing: 13) {
                 Image(systemName: icon).font(.system(size: 32)).foregroundStyle(APEXColor.cyan)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(language.text(title)).font(APEXFont.display(17))
@@ -254,19 +254,18 @@ private struct SegmentPerformanceRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            StackingRow(from: .xxxLarge) {
                 Image(systemName: "scope").foregroundStyle(APEXColor.violet)
                 Text(segment.name).font(APEXFont.body(10, weight: .bold))
-                Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(language.format("%.2f km", Double(segment.endDistanceM - segment.startDistanceM) / 1_000))
                     .font(APEXFont.mono(8))
             }
             if let summary {
-                HStack(spacing: 13) {
+                StackingRow(spacing: 13) {
                     segmentMetric("BEST", duration(summary.best.durationSeconds))
                     segmentMetric("RECENT", duration(summary.recent.durationSeconds))
                     segmentMetric("TYPICAL", duration(summary.typicalDurationSeconds))
-                    Spacer(minLength: 0)
                 }
                 Text(language.text(summary.interpretation))
                     .font(APEXFont.body(8, weight: .medium))
@@ -397,6 +396,7 @@ private struct RouteEditorSheet: View {
                     get: { route.rating ?? 0 },
                     set: { route.rating = $0 == 0 ? nil : $0 }
                 ), in: 0...5)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 TextField(language.text("Preferred sections, separated by commas"), text: Binding(
                     get: { route.preferredSections.joined(separator: ", ") },
                     set: { route.preferredSections = split($0) }

@@ -20,12 +20,12 @@ struct MarathonInductionView: View {
         ScrollView {
             VStack(spacing: 20) {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack {
+                    StackingRow {
                         Text(language.text("FITNESS-READINESS CHECK"))
                             .font(APEXFont.mono(10))
                             .tracking(1.5)
                             .foregroundStyle(APEXColor.cyan)
-                        Spacer()
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Text("\(step + 1) / \(questions.count)")
                             .font(APEXFont.mono(10))
                     }
@@ -44,10 +44,10 @@ struct MarathonInductionView: View {
                             .frame(width: 56, height: 56)
                             .background(APEXColor.cyan.opacity(0.1), in: Circle())
                         Text(language.text(question.title))
-                            .font(APEXFont.display(29))
+                            .font(APEXFont.display(29, cap: 39))
                         if question.helper.isEmpty == false {
                             Text(language.text(question.helper))
-                                .font(APEXFont.body(13, weight: .medium))
+                                .font(APEXFont.body(13, weight: .medium, cap: 30))
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
                         answerControl
@@ -61,7 +61,7 @@ struct MarathonInductionView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                HStack(spacing: 12) {
+                StackingRow(spacing: 12, from: .xxxLarge) {
                     Button {
                         if step == 0 { dismiss() }
                         else { withAnimation(.snappy) { step -= 1 } }
@@ -78,6 +78,7 @@ struct MarathonInductionView: View {
                         if isSaving { ProgressView().tint(.white) }
                         else {
                             Label(language.text(step == questions.count - 1 ? "Complete induction" : "Next"), systemImage: "arrow.right")
+                                .font(APEXFont.body(17, weight: .bold, cap: 45))
                         }
                     }
                     .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.cyan))
@@ -140,7 +141,7 @@ struct MarathonInductionView: View {
                 ForEach(choices) { choice in
                     Toggle(isOn: boolBinding(choice.value)) {
                         Text(language.text(choice.label))
-                            .font(APEXFont.body(13, weight: .semibold))
+                            .font(APEXFont.body(13, weight: .semibold, cap: 27))
                     }
                     .tint(APEXColor.amber)
                     .padding(13)
@@ -158,8 +159,9 @@ struct MarathonInductionView: View {
             HStack(spacing: 12) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(selected ? APEXColor.cyan : APEXColor.secondaryInk)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 Text(language.text(choice.label))
-                    .font(APEXFont.body(13, weight: .semibold))
+                    .font(APEXFont.body(13, weight: .semibold, cap: 23))
                     .foregroundStyle(APEXColor.ink)
                     .multilineTextAlignment(.leading)
                 Spacer()

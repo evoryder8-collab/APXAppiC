@@ -34,7 +34,7 @@ struct NudgeSheet: View {
                         }
                     }
                 }
-                .frame(height: min(CGFloat(nudges.pending.count) * 168, 420))
+                .frame(maxHeight: min(CGFloat(nudges.pending.count) * 168, 420))
 
                 if nudges.canAskForPermission {
                     Button {
@@ -50,6 +50,7 @@ struct NudgeSheet: View {
                             systemImage: "bell.badge"
                         )
                         .font(APEXFont.body(13, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(APEXColor.amber)

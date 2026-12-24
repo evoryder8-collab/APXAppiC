@@ -374,7 +374,7 @@ struct ProgressCameraView: View {
 
             if captureFailed {
                 Text(language.text("The camera missed that shot. Tap the shutter to try again."))
-                    .font(APEXFont.body(13, weight: .bold))
+                    .font(APEXFont.body(13, weight: .bold, cap: 35))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -456,16 +456,17 @@ struct ProgressCameraView: View {
         let reading = controller.reading
         return VStack {
             Spacer().frame(height: 108)
-            HStack(spacing: 8) {
+            // Two capsules side by side, or one below the other where their words are too wide for the screen.
+            let capsules = Group {
                 if let distance = reading.distanceText.map(language.decimal) {
                     HStack(spacing: 6) {
                         Image(systemName: "ruler")
                             .font(.system(size: 10, weight: .bold))
                         Text(distance)
-                            .font(APEXFont.mono(12, weight: .bold))
+                            .font(APEXFont.mono(12, weight: .bold, cap: 18))
                         if let hint = reading.placementHint {
                             Text(language.text(hint).uppercased())
-                                .font(APEXFont.mono(8, weight: .bold))
+                                .font(APEXFont.mono(8, weight: .bold, cap: 12))
                                 .tracking(0.8)
                         }
                     }
@@ -479,7 +480,7 @@ struct ProgressCameraView: View {
                         Image(systemName: reading.subject.systemImage)
                             .font(.system(size: 10, weight: .bold))
                         Text(language.text(reading.subject.label).uppercased())
-                            .font(APEXFont.mono(8, weight: .bold))
+                            .font(APEXFont.mono(8, weight: .bold, cap: 12))
                             .tracking(0.8)
                     }
                     .foregroundStyle(.white.opacity(0.85))
@@ -487,6 +488,10 @@ struct ProgressCameraView: View {
                     .frame(height: 30)
                     .background(.black.opacity(0.45), in: Capsule())
                 }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { capsules }
+                VStack(spacing: 8) { capsules }
             }
             Spacer()
         }
@@ -539,9 +544,9 @@ struct ProgressCameraView: View {
     private var accessNotice: some View {
         VStack(spacing: 10) {
             Text(language.text("Camera access is off"))
-                .font(APEXFont.display(20))
+                .font(APEXFont.display(20, cap: 36))
             Text(language.text("Enable Camera for FITR MAX in Settings to take progress photos."))
-                .font(APEXFont.body(13, weight: .medium))
+                .font(APEXFont.body(13, weight: .medium, cap: 25))
                 .foregroundStyle(.white.opacity(0.75))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -550,7 +555,7 @@ struct ProgressCameraView: View {
                     UIApplication.shared.open(url)
                 }
             }
-            .font(APEXFont.body(14, weight: .bold))
+            .font(APEXFont.body(14, weight: .bold, cap: 24))
             .foregroundStyle(.black)
             .padding(.horizontal, 18)
             .frame(height: 42)
@@ -580,12 +585,14 @@ struct ProgressCameraView: View {
             .allowsHitTesting(false)
     }
 
+    /// The controls lie over a live picture of the whole body, in rows of a set height, so their words grow only as
+    /// far as those rows hold them.
     private var chrome: some View {
         VStack {
             VStack(spacing: 10) {
                 HStack {
                     Button(language.text("Close"), action: closeCamera)
-                        .font(APEXFont.body(14, weight: .bold))
+                        .font(APEXFont.body(14, weight: .bold, cap: 18))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
                         .frame(height: 38)
@@ -617,22 +624,24 @@ struct ProgressCameraView: View {
             Spacer()
 
             VStack(spacing: 14) {
-                HStack(spacing: 12) {
-                    timerPicker
-                    if referenceImage != nil { ghostSlider }
-                    Button(language.text("Flip camera")) { controller.flip() }
-                        .font(APEXFont.body(11, weight: .bold))
-                        .foregroundStyle(.white)
+                // Beside the slider "Kamera wechseln" has no room for a whole word on a narrow phone: the symbol then.
+                ViewThatFits(in: .horizontal) {
+                    timerRow(cap: 16) { WholeWordText(text: language.text("Flip camera")) }
+                    ForEach([16, 13.5, 11] as [CGFloat], id: \.self) { cap in
+                        timerRow(cap: cap) {
+                            Image(systemName: "arrow.triangle.2.circlepath.camera").frame(width: 24, height: 38)
+                        }
+                    }
                 }
                 .layoutFrame("timerRow")
                 Text(language.text("CAMERA ONLY · MICROPHONE OFF").uppercased())
-                    .font(APEXFont.mono(8, weight: .bold))
+                    .font(APEXFont.mono(8, weight: .bold, cap: 12))
                     .tracking(1.3)
                     .foregroundStyle(APEXColor.green)
 
                 HStack {
                     Button(language.text("Library")) { showLibrary = true }
-                        .font(APEXFont.body(12, weight: .bold))
+                        .font(APEXFont.body(12, weight: .bold, cap: 24))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 15)
                         .frame(height: 38)
@@ -652,8 +661,9 @@ struct ProgressCameraView: View {
                     Spacer()
                     if allowsFrontCamera {
                         Text(language.text(controller.lensName))
-                            .font(APEXFont.mono(10, weight: .bold))
+                            .font(APEXFont.mono(10, weight: .bold, cap: 15))
                             .foregroundStyle(.white.opacity(0.6))
+                            .fixedSize()
                             .frame(width: 74, alignment: .trailing)
                     } else {
                         /* A height as well as a width. A bare colour takes all
@@ -677,12 +687,23 @@ struct ProgressCameraView: View {
         onClose()
     }
 
+    private func timerRow(cap: CGFloat, @ViewBuilder flip: () -> some View) -> some View {
+        HStack(spacing: 12) {
+            timerPicker
+            if referenceImage != nil { ghostSlider(cap: cap) }
+            Button { controller.flip() } label: { flip() }
+                .font(APEXFont.body(11, weight: .bold, cap: cap))
+                .foregroundStyle(.white)
+                .accessibilityLabel(language.text("Flip camera"))
+        }
+    }
+
     private var timerPicker: some View {
         HStack(spacing: 4) {
             ForEach([3, 5, 10], id: \.self) { value in
                 Button { timerSeconds = value } label: {
                     Text("\(value)s")
-                        .font(APEXFont.mono(11, weight: .bold))
+                        .font(APEXFont.mono(11, weight: .bold, cap: 18))
                         .foregroundStyle(timerSeconds == value ? .black : .white.opacity(0.75))
                         .frame(width: 38, height: 32)
                         .background(timerSeconds == value ? AnyShapeStyle(.white) : AnyShapeStyle(.clear), in: Capsule())
@@ -693,10 +714,10 @@ struct ProgressCameraView: View {
         .background(.black.opacity(0.4), in: Capsule())
     }
 
-    private var ghostSlider: some View {
+    private func ghostSlider(cap: CGFloat) -> some View {
         HStack(spacing: 8) {
             Text(language.text("Ghost"))
-                .font(APEXFont.body(11, weight: .bold))
+                .font(APEXFont.body(11, weight: .bold, cap: cap))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .layoutFrame("ghostLabel")
@@ -706,7 +727,7 @@ struct ProgressCameraView: View {
                letters stacked into a capsule tall enough to cover the hint. */
             Slider(value: $ghost, in: 0...0.55, step: 0.05)
                 .tint(.white)
-                .frame(minWidth: 44, maxWidth: 96)
+                .frame(minWidth: 44, idealWidth: 44, maxWidth: 96)
                 .accessibilityLabel(language.text("Ghost opacity"))
         }
         .padding(.horizontal, 12)
@@ -725,7 +746,7 @@ struct ProgressCameraView: View {
             ForEach(options, id: \.1) { label, value in
                 Button { onSelect(value) } label: {
                     Text(language.text(label))
-                        .font(APEXFont.mono(10, weight: .bold))
+                        .font(APEXFont.mono(10, weight: .bold, cap: 13.5))
                         .foregroundStyle(selected == value ? .black : .white.opacity(0.72))
                         .padding(.horizontal, 13)
                         .frame(height: 34)

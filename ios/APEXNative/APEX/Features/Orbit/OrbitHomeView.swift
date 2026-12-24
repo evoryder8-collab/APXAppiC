@@ -32,7 +32,7 @@ struct OrbitHomeView: View {
                     Text(language.text("The right run,\nfor this body, today."))
                         .font(APEXFont.display(36))
                     Text(language.text(recommendationReason))
-                        .font(APEXFont.body(14, weight: .medium))
+                        .font(APEXFont.body(14, weight: .medium, cap: 36))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -62,7 +62,7 @@ struct OrbitHomeView: View {
                         }
 
                         Text(language.text(recommendationReason))
-                            .font(APEXFont.body(13, weight: .medium))
+                            .font(APEXFont.body(13, weight: .medium, cap: 32))
                             .foregroundStyle(APEXColor.secondaryInk)
 
                         NavigationLink {
@@ -76,6 +76,7 @@ struct OrbitHomeView: View {
                                 language.text(hasRecoverableRun ? "Continue interrupted run" : "Start today's run"),
                                 systemImage: hasRecoverableRun ? "arrow.clockwise.circle.fill" : "play.fill"
                             )
+                            .font(APEXFont.body(17, weight: .bold, cap: 30))
                         }
                         .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.cyan))
                     }
@@ -97,16 +98,16 @@ struct OrbitHomeView: View {
                 OrbitContextCard()
 
                 VStack(alignment: .leading, spacing: 13) {
-                    HStack {
+                    StackingRow {
                         Text(language.text("Recent runs"))
                             .font(APEXFont.display(25))
-                        Spacer()
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         NavigationLink(language.text("Library")) { OrbitLibraryView() }
                             .font(APEXFont.body(13, weight: .bold))
                     }
                     if session.data.orbitRuns.isEmpty {
                         GlassCard(radius: 26, padding: 19) {
-                            HStack(spacing: 13) {
+                            StackingRow(spacing: 13) {
                                 Image(systemName: "figure.run.circle")
                                     .font(.system(size: 34))
                                     .foregroundStyle(APEXColor.cyan)
@@ -134,7 +135,7 @@ struct OrbitHomeView: View {
                 GlassCard(radius: 29, padding: 17) {
                     DisclosureGroup(isExpanded: $moreExpanded) {
                         VStack(spacing: 12) {
-                            HStack(spacing: 10) {
+                            TileRow(spacing: 10) {
                                 NavigationLink {
                                     OrbitLibraryView()
                                 } label: {
@@ -149,13 +150,13 @@ struct OrbitHomeView: View {
 
                             VStack(alignment: .leading, spacing: 8) {
                                 Label(language.text("Private by design"), systemImage: "lock.shield.fill")
-                                    .font(APEXFont.display(17))
+                                    .font(APEXFont.display(17, cap: 33))
                                     .foregroundStyle(APEXColor.ink)
                                 Text(language.text("Routes, tracks, readiness answers and campaign notes remain user-scoped. There is no public feed, leaderboard or follower graph."))
-                                    .font(APEXFont.body(11, weight: .medium))
+                                    .font(APEXFont.body(11, weight: .medium, cap: 26))
                                     .foregroundStyle(APEXColor.secondaryInk)
 
-                                HStack(spacing: 10) {
+                                StackingRow(spacing: 10) {
                                     Button {
                                         do { shareURL = try session.exportOrbitData() }
                                         catch { session.showAlert(for: error) }
@@ -299,8 +300,8 @@ private struct OrbitMoreLink: View {
             Image(systemName: icon)
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(APEXColor.cyan)
-            Text(language.text(title))
-                .font(APEXFont.body(11, weight: .bold))
+            WholeWordText(text: language.text(title))
+                .font(APEXFont.body(11, weight: .bold, cap: 26))
                 .foregroundStyle(APEXColor.ink)
                 .multilineTextAlignment(.leading)
         }
@@ -419,10 +420,10 @@ private struct OrbitContextCard: View {
             VStack(alignment: .leading, spacing: 13) {
                 Text(language.text("FITR MAX context"))
                     .font(APEXFont.display(21))
-                HStack(spacing: 14) {
+                TileRow(spacing: 14) {
                     context(
                         "WEEK",
-                        language.format("%.1f km", weekDistance),
+                        language.format("%.1f km", weekDistance).replacingOccurrences(of: " ", with: "\u{00A0}"),
                         "calendar"
                     )
                     context("LAST RUN", lastRun, "clock")
@@ -456,8 +457,8 @@ private struct OrbitContextCard: View {
     private func context(_ title: String, _ value: String, _ icon: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Image(systemName: icon).foregroundStyle(APEXColor.cyan)
-            Text(language.text(title)).font(APEXFont.mono(8)).foregroundStyle(APEXColor.secondaryInk)
-            Text(value).font(APEXFont.display(15))
+            WholeWordText(text: language.text(title)).font(APEXFont.mono(8)).foregroundStyle(APEXColor.secondaryInk)
+            WholeWordText(text: value).font(APEXFont.display(15))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -490,7 +491,7 @@ struct RunHistoryRow: View {
                     .background(APEXColor.cyan.gradient, in: Circle())
                 VStack(alignment: .leading, spacing: 4) {
                     Text(language.text(run.mission.replacingOccurrences(of: "_", with: " ").capitalized))
-                        .font(APEXFont.display(17))
+                        .font(APEXFont.display(17, cap: 28))
                     Text(language.format("%.2f km · %@", (run.metrics["distance_m"]?.numberValue ?? 0) / 1_000, language.dateKey(run.localDate)))
                         .font(APEXFont.mono(10))
                         .foregroundStyle(APEXColor.secondaryInk)

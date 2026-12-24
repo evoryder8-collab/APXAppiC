@@ -56,7 +56,7 @@ struct CoachPlanView: View {
                 .foregroundStyle(.white)
             if session.coachClientPolicy.coachPlanReadOnly {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(language.text("Read-only grace period")).font(APEXFont.body(14, weight: .bold))
+                    Text(language.text("Read-only grace period")).font(APEXFont.body(14, weight: .bold, cap: 38))
                     Text(language.text("Your last valid plan stays visible, but it cannot be changed or activated."))
                         .font(APEXFont.body(11, weight: .semibold))
                 }
@@ -79,7 +79,7 @@ struct CoachPlanView: View {
         GlassCard {
             if let plan = session.coachContext.currentPlan {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .top) {
+                    StackingRow(alignment: .top, from: .xxxLarge) {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(language.format("VERSION %d", plan.version))
                                 .font(APEXFont.mono(8, weight: .bold))
@@ -117,7 +117,7 @@ struct CoachPlanView: View {
                     }
 
                     if !session.coachClientPolicy.coachPlanReadOnly {
-                        HStack(spacing: 9) {
+                        StackingRow(spacing: 9, from: .xxxLarge) {
                             Button {
                                 guard let operation = session.accountOperationLease() else { return }
                                 Task { await acknowledgeCoachPlan(plan.id, operation: operation) }
@@ -147,7 +147,7 @@ struct CoachPlanView: View {
                             session.navigationPath.append(.coachWorkouts)
                         } label: {
                             Label(language.text("Open coach workouts"), systemImage: "figure.strengthtraining.traditional")
-                                .font(APEXFont.body(14, weight: .bold))
+                                .font(APEXFont.body(14, weight: .bold, cap: 33))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                         }
@@ -175,7 +175,7 @@ struct CoachPlanView: View {
         GlassCard {
             VStack(alignment: .leading, spacing: 13) {
                 Text(language.text("Privacy controls"))
-                    .font(APEXFont.display(24))
+                    .font(APEXFont.display(24, cap: 38))
                     .foregroundStyle(APEXColor.ink)
                 Text(language.text("You decide what your coach can see."))
                     .font(APEXFont.body(12, weight: .semibold))
@@ -400,17 +400,17 @@ private struct CoachPublishedSessionCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
+            StackingRow(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(weekday.uppercased(with: language.language.locale))
                         .font(APEXFont.mono(8, weight: .bold))
                         .tracking(1.3)
                         .foregroundStyle(APEXColor.violet)
                     Text(language.text(session.name))
-                        .font(APEXFont.body(17, weight: .bold))
+                        .font(APEXFont.body(17, weight: .bold, cap: 40))
                         .foregroundStyle(APEXColor.ink)
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Text(language.format("%d min", session.estimatedMinutes))
                     .font(APEXFont.mono(9, weight: .bold))
                     .padding(.horizontal, 9)
@@ -421,17 +421,18 @@ private struct CoachPublishedSessionCard: View {
                 Text(language.text(session.warmupNote)).font(APEXFont.body(11, weight: .semibold)).foregroundStyle(APEXColor.secondaryInk)
             }
             ForEach(session.exercises) { exercise in
-                HStack(alignment: .top, spacing: 8) {
+                StackingRow(alignment: .top, spacing: 8, from: .xxxLarge) {
                     Text(language.text(exercise.name))
-                        .font(APEXFont.body(12, weight: .bold))
+                        .font(APEXFont.body(12, weight: .bold, cap: 30))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     let target = exercise.targetMin == exercise.targetMax ? "\(exercise.targetMin)" : "\(exercise.targetMin)–\(exercise.targetMax)"
                     let unit = language.text(MovementTiming.unit(exercise.unit, for: exercise.targetMax))
                     Text("\(exercise.sets) × \(target) \(language.language.locale.noun(unit, after: target))")
-                        .font(APEXFont.mono(9, weight: .bold))
+                        .font(APEXFont.mono(9, weight: .bold, cap: 19))
                         .foregroundStyle(APEXColor.violet)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
                 .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             }

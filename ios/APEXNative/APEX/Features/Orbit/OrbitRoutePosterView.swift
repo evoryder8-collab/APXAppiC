@@ -42,8 +42,9 @@ struct OrbitRoutePosterSheet: View {
                     .pickerStyle(.segmented)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack {
+                        StackingRow {
                             Text(language.text("Privacy trim"))
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility4)
                             Spacer()
                             Text(language.format("%d m from both ends", Int(trimM)))
                                 .font(APEXFont.mono(8))
@@ -58,6 +59,7 @@ struct OrbitRoutePosterSheet: View {
                     Toggle(language.text("Include recorded heart rate"), isOn: $includeHeartRate)
                         .disabled(run.metrics["heart_rate_avg"]?.numberValue == nil)
                         .tint(APEXColor.cyan)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     TextField(language.text("Optional poster note"), text: $note)
                         .textFieldStyle(.roundedBorder)
 
@@ -67,7 +69,7 @@ struct OrbitRoutePosterSheet: View {
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
 
-                    HStack(spacing: 10) {
+                    StackingRow(spacing: 10, from: .xxxLarge) {
                         Button {
                             guard let operation = session.accountOperationLease() else { return }
                             Task { await saveToPhotos(operation: operation) }
@@ -88,6 +90,7 @@ struct OrbitRoutePosterSheet: View {
                                 .buttonStyle(.bordered)
                         }
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility4)
                 }
                 .padding(18)
                 .padding(.bottom, 30)

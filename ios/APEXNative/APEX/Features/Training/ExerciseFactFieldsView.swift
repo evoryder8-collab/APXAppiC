@@ -86,7 +86,7 @@ struct ExerciseFactFieldsView: View {
                     rirPicker.padding(6)
                 } else {
                     Label(language.text(descriptor.loadTip.message), systemImage: "info.circle.fill")
-                        .font(APEXFont.body(13, weight: .semibold))
+                        .font(APEXFont.body(13, weight: .semibold, cap: guided ? .infinity : 30))
                         .foregroundStyle(APEXColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(12)
@@ -200,7 +200,7 @@ struct ExerciseFactFieldsView: View {
                         Text(language.text("RIR set by your training preference."))
                     }
                 }
-                .font(APEXFont.body(11, weight: .semibold))
+                .font(APEXFont.body(11, weight: .semibold, cap: guided ? .infinity : 31))
                 .foregroundStyle(APEXColor.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
