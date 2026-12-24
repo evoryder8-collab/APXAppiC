@@ -472,12 +472,9 @@ struct WorkoutDaySheet: View {
 
     private var dayControls: some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
-        let row = stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
         return VStack(alignment: .leading, spacing: 12) {
             Divider()
-            row {
+            StackingRow(spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
                     Label(language.text("Water · one record with Nutrition"), systemImage: "drop.fill")
                         .font(APEXFont.body(11, weight: .bold))

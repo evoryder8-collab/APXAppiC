@@ -107,14 +107,14 @@ final class ProgressCameraTests: XCTestCase {
     }
 
     private func isBlack(_ image: UIImage) -> Bool {
-        var pixels = [UInt8](repeating: 0, count: 40 * 80 * 4)
         let context = CGContext(
-            data: &pixels, width: 40, height: 80, bitsPerComponent: 8, bytesPerRow: 40 * 4,
+            data: nil, width: 40, height: 80, bitsPerComponent: 8, bytesPerRow: 40 * 4,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
         )
         guard let context, let drawn = image.cgImage else { return true }
         context.draw(drawn, in: CGRect(x: 0, y: 0, width: 40, height: 80))
-        return !pixels.enumerated().contains { $0.offset % 4 != 3 && $0.element > 8 }
+        guard let pixels = context.data?.bindMemory(to: UInt8.self, capacity: 40 * 80 * 4) else { return true }
+        return !(0..<40 * 80 * 4).contains { $0 % 4 != 3 && pixels[$0] > 8 }
     }
 
     /// A layout is a visual thing. Run with TEST_RUNNER_APEX_LAYOUT_SHOTS set

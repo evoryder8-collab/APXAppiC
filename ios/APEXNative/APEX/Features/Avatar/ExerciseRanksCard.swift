@@ -189,8 +189,6 @@ private struct RankDetail: View {
 
     var body: some View {
         let id = row.id == "push_up" ? variant : row.id
-        // A rank name no longer fits beside the amount at the largest ordinary size.
-        let stacked = textSize >= .xxxLarge
         StackingRow(spacing: 16) {
             RankBadge(tier: row.tier, size: 70)
             VStack(alignment: .leading, spacing: 4) {
@@ -233,6 +231,8 @@ private struct RankDetail: View {
         Text(language.text(row.track.days ? "Each practice day counts once, even with several sets."
                           : "Your best unassisted set counts. Added weight is optional."))
             .font(APEXFont.body(16, weight: .medium)).multilineTextAlignment(.center)
+        // A rank name no longer fits beside the amount at the largest ordinary size.
+        let stacked = textSize >= .xxxLarge
         ForEach(ExerciseRanks.rankNames.indices, id: \.self) { i in
             StackingRow(spacing: 12, from: .xxxLarge) {
                 HStack {

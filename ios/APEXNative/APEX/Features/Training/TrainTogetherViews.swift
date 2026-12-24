@@ -31,7 +31,7 @@ struct TrainTogetherHostSheet: View {
                          ? language.text("Everyone ticks the kit they have, then you spin the wheel for the workout.")
                          : plan.exercises.count == 1
                          ? language.text("1 exercise") : language.format("%d exercises", plan.exercises.count))
-                        .font(plan.exercises.isEmpty ? APEXFont.body(13, weight: .medium) : APEXFont.mono(11))
+                        .font(plan.exercises.isEmpty ? APEXFont.body(13, weight: .medium, cap: 31) : APEXFont.mono(11))
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
                 if canHostClass {

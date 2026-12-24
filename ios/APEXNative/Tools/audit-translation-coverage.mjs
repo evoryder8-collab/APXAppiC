@@ -128,7 +128,7 @@ function isProse(text) {
   if (/\\\\b|\.\*|\[\^[a-z]/.test(candidate)) return false
   if (/^_*[A-Z0-9]+(?:_[A-Z0-9]+)+_*$/.test(candidate)) return false
   if (/^[A-Z0-9_]+$/.test(candidate) && !candidate.includes(' ')) return true
-  if (!/[a-zA-Z]/.test(candidate.replace(/\\[nrt]/g, ''))) return false
+  if (!/[a-zA-Z]/.test(candidate.replace(/\\(?:[nrt]|u\{[0-9A-Fa-f]+\})/g, ''))) return false
   return /\s/.test(candidate) || /^[A-Z]/.test(candidate)
 }
 

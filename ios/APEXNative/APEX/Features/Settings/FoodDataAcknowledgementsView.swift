@@ -91,7 +91,7 @@ struct FoodDataAcknowledgementsView: View {
     ) -> some View {
         Link(destination: destination) {
             Label {
-                title.font(APEXFont.body(14, weight: .bold))
+                title.font(APEXFont.body(14, weight: .bold, cap: 27))
             } icon: {
                 Image(systemName: systemImage)
             }

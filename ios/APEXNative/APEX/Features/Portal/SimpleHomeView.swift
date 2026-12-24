@@ -1842,7 +1842,7 @@ private struct HydrationManagementSheet: View {
                                     .frame(width: 28)
                                 VStack(alignment: .leading) {
                                     Text(language.hydrationPresetName(preset.name))
-                                        .font(APEXFont.body(14, weight: .bold))
+                                        .font(APEXFont.body(14, weight: .bold, cap: 34))
                                     Text("\(preset.amountML)\u{00A0}\(language.language.locale.millilitre) · \(language.text(preset.kind.rawValue.capitalized))")
                                         .font(APEXFont.mono(10))
                                         .foregroundStyle(APEXColor.secondaryInk)

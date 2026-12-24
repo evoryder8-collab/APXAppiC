@@ -786,14 +786,11 @@ private struct DayCard: View {
 
     var body: some View {
         let stacked = textSize >= .xxxLarge
-        let row = stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
-            : AnyLayout(HStackLayout(spacing: 14))
         let titleRow = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
             : AnyLayout(HStackLayout())
         GlassCard(radius: 27, padding: 17) {
-            row {
+            StackingRow(spacing: 14, from: .xxxLarge) {
                 VStack(spacing: 2) {
                     Text(shortWeekday(day.weekday))
                         .font(APEXFont.mono(9))
@@ -1393,10 +1390,9 @@ struct TrackedWorkoutView: View {
         let exercise = current.exerciseID.flatMap { exerciseByID[$0] }
         let groupLabel = exercise.flatMap { workGroupLabels[$0.id] }
         let stacked = textSize >= .xxxLarge
-        let titleRow = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         return GlassCard(radius: 19, padding: 13) {
             VStack(alignment: .leading, spacing: 10) {
-                titleRow {
+                StackingRow(from: .xxxLarge) {
                     if let groupLabel {
                         Text(groupLabel)
                             .font(APEXFont.mono(10, weight: .bold))
@@ -1675,18 +1671,12 @@ struct WorkoutDayView: View {
                 ForEach(exercises) { planned in
                     let exercise = planned.exercise
                     let stacked = textSize >= .xxxLarge
-                    let row = stacked
-                        ? AnyLayout(VStackLayout(alignment: .leading))
-                        : AnyLayout(HStackLayout(alignment: .top))
-                    let titleRow = stacked
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
-                        : AnyLayout(HStackLayout(spacing: 7))
                     GlassCard(radius: 24, padding: 16) {
                         VStack(alignment: .leading, spacing: 12) {
                             GuidedPreviewPhoto(exercise: exercise, height: 150)
-                            row {
+                            StackingRow(alignment: .top, from: .xxxLarge) {
                                 VStack(alignment: .leading, spacing: 6) {
-                                    titleRow {
+                                    StackingRow(spacing: 7, from: .xxxLarge) {
                                         if let groupLabel = workGroupLabels[exercise.id] {
                                             Text(groupLabel)
                                                 .font(APEXFont.mono(9, weight: .bold))
@@ -2914,8 +2904,8 @@ struct WorkoutPlayerView: View {
     /// As large as its longest word allows, so that no exercise name breaks inside a word.
     private func wholeWords(_ text: String, size: CGFloat, smallest: CGFloat) -> some View {
         ViewThatFits(in: .horizontal) {
-            ForEach([CGFloat.infinity, 54, 40, 30], id: \.self) { cap in
-                WholeWordText(text: text).font(APEXFont.display(size, cap: cap))
+            ForEach([CGFloat.infinity, 54, 40, 30, 26, 20, 17].filter { $0 > smallest }, id: \.self) { cap in
+                WholeWordText(text: text).font(APEXFont.display(min(size, cap), cap: cap))
             }
             WholeWordText(text: text).font(APEXFont.display(smallest, cap: smallest))
         }

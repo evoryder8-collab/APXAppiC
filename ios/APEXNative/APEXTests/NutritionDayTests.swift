@@ -957,6 +957,15 @@ final class NutritionDayTests: XCTestCase {
         XCTAssertEqual(TileRow.widths(ideal: [], available: 318, spacing: 9), [])
     }
 
+    /// Japanese and Thai names have no spaces. Taken as one word, they were shown smaller than an English name.
+    func testANameWithoutSpacesMayStillWrap() {
+        XCTAssertEqual(WholeWordText.pieces("Rückenstreckermaschine am Kabel"), ["Rückenstreckermaschine", "am", "Kabel"])
+        XCTAssertEqual(WholeWordText.pieces("Pendel-Squat-Maschine"), ["Pendel-", "Squat-", "Maschine"])
+        XCTAssertEqual(WholeWordText.pieces("60\u{00A0}kg"), ["60\u{00A0}kg"])
+        XCTAssertGreaterThan(WholeWordText.pieces("スプリットスクワット").count, 1)
+        XCTAssertGreaterThan(WholeWordText.pieces("บัลแกเรียนสปลิตสควอต").count, 1)
+    }
+
     /// "ENTRENAMIENTOS" and "ANTRENAMENTE" broke beside the symbol of a Home tile on a 375 point phone.
     func testAHomeTileKeepsEveryWordOfItsTitleWhole() {
         func height(_ title: String, _ width: CGFloat) -> CGFloat {

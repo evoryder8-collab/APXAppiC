@@ -1505,8 +1505,20 @@ struct WholeWordText: View {
     var body: some View {
         LongestWordLayout {
             Text(text)
-            ForEach(Array(text.split(separator: " ").enumerated()), id: \.offset) { Text($0.element).hidden() }
+            ForEach(Array(Self.pieces(text).enumerated()), id: \.offset) { Text($0.element).hidden() }
         }
+    }
+
+    /// What a line must not break. Japanese and Thai have no spaces, and a hyphen ends a piece.
+    static func pieces(_ text: String) -> [String] {
+        let whole = text as NSString
+        let breaks = CFStringTokenizerCreate(nil, whole, CFRange(location: 0, length: whole.length), kCFStringTokenizerUnitLineBreak, nil)
+        var pieces: [String] = []
+        while !CFStringTokenizerAdvanceToNextToken(breaks).isEmpty {
+            let range = CFStringTokenizerGetCurrentTokenRange(breaks)
+            pieces.append(whole.substring(with: NSRange(location: range.location, length: range.length)).trimmingCharacters(in: .whitespaces))
+        }
+        return pieces
     }
 
     private struct LongestWordLayout: Layout {

@@ -140,20 +140,20 @@ struct BarcodeScannerView: View {
                     VStack(spacing: 8) {
                         if permissionDenied {
                             Text(language.text("Camera access is off"))
-                                .font(APEXFont.display(20))
+                                .font(APEXFont.display(20, cap: 35))
                             Text(language.text("Enable Camera for FITR MAX in Settings to scan food labels."))
-                                .font(APEXFont.body(13, weight: .medium))
+                                .font(APEXFont.body(13, weight: .medium, cap: 25))
                                 .multilineTextAlignment(.center)
                         } else if isLookingUp {
                             ProgressView()
                             Text(language.text("Reading nutrition data"))
-                                .font(APEXFont.display(20))
+                                .font(APEXFont.display(20, cap: 35))
                             Text(language.text("Checking FITR MAX Food Memory and Open Food Facts"))
-                                .font(APEXFont.body(12, weight: .medium))
+                                .font(APEXFont.body(12, weight: .medium, cap: 23))
                                 .foregroundStyle(APEXColor.secondaryInk)
                         } else if let food {
                             Text(food.localizedName(language.language))
-                                .font(APEXFont.display(20))
+                                .font(APEXFont.display(20, cap: 35))
                             Text(language.format(
                                 "%d kcal · P %d · C %d · F %d per 100",
                                 Int((food.kcal100 ?? 0).rounded()),
@@ -175,9 +175,9 @@ struct BarcodeScannerView: View {
                                 .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.amber))
                         } else if let lookupMessage {
                             Text(language.text("Barcode read"))
-                                .font(APEXFont.display(20))
+                                .font(APEXFont.display(20, cap: 35))
                             Text(language.text(lookupMessage))
-                                .font(APEXFont.body(12, weight: .medium))
+                                .font(APEXFont.body(12, weight: .medium, cap: 23))
                                 .multilineTextAlignment(.center)
                                 .foregroundStyle(APEXColor.secondaryInk)
                             Button(language.text("Scan another")) {
@@ -187,9 +187,9 @@ struct BarcodeScannerView: View {
                             .buttonStyle(.bordered)
                         } else {
                             Text(language.text("Hold the barcode inside the frame"))
-                                .font(APEXFont.display(18))
+                                .font(APEXFont.display(18, cap: 32))
                             Text(language.text("FITR MAX detects EAN-8, EAN-13 and UPC labels automatically."))
-                                .font(APEXFont.body(12, weight: .medium))
+                                .font(APEXFont.body(12, weight: .medium, cap: 23))
                                 .foregroundStyle(APEXColor.secondaryInk)
                         }
                     }

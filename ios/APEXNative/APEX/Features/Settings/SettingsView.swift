@@ -446,7 +446,7 @@ struct SettingsView: View {
                                 HStack(spacing: 10) {
                                     Button { moveMealBlock(block.id, minutes: -15) } label: { MinusSymbol() }.buttonStyle(.bordered)
                                         .accessibilityLabel(language.stepLabel(block.label, up: false))
-                                    Text(block.time).font(APEXFont.mono(12)).fixedSize().frame(minWidth: 52)
+                                    Text(block.time).font(APEXFont.mono(12, cap: 28)).fixedSize().frame(minWidth: 52)
                                     Button { moveMealBlock(block.id, minutes: 15) } label: { Image(systemName: "plus") }.buttonStyle(.bordered)
                                         .accessibilityLabel(language.stepLabel(block.label, up: true))
                                 }
@@ -901,7 +901,7 @@ struct SettingsView: View {
                 Button { adjust(-step) } label: { MinusSymbol() }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
                     .accessibilityLabel(language.stepLabel(title, up: false))
                 Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")
-                    .font(APEXFont.mono(16)).fixedSize().frame(minWidth: 82)
+                    .font(APEXFont.mono(16, cap: 32)).fixedSize().frame(minWidth: 82)
                     .accessibilityIdentifier("settings-value-\(title)")
                 Button { adjust(step) } label: { Image(systemName: "plus") }.buttonStyle(.borderedProminent).tint(APEXColor.violet)
                     .accessibilityLabel(language.stepLabel(title, up: true))
