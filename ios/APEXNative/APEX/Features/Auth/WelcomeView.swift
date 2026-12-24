@@ -202,6 +202,7 @@ struct WelcomeView: View {
                     .foregroundStyle(APEXColor.ink)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(.ultraThinMaterial.opacity(0.97), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(

@@ -73,6 +73,7 @@ struct OrbitLibraryView: View {
                 .foregroundStyle(APEXColor.ink)
         }
         .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
         .frame(minHeight: 112)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 25))
     }

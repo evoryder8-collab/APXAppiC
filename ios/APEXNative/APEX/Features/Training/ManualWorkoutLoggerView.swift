@@ -127,6 +127,7 @@ struct ManualWorkoutLoggerView: View {
                     } label: {
                         Label(language.text("Add exercise"), systemImage: "plus.circle.fill")
                             .font(APEXFont.body(15, weight: .bold))
+                            .padding(.vertical, 6)
                             .frame(maxWidth: .infinity, minHeight: 50)
                             .foregroundStyle(.white)
                             .background(APEXColor.cyan.gradient, in: RoundedRectangle(cornerRadius: 17, style: .continuous))

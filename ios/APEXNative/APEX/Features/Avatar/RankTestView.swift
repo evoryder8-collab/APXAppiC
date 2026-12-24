@@ -82,6 +82,7 @@ struct RankTestView: View {
                         else { Text(language.text(result == nil ? "Save result" : "Done")) }
                     }
                     .font(.headline).foregroundStyle(rankBase)
+                    .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(rankMint, in: .capsule)
                 }

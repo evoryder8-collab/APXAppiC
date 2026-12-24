@@ -129,12 +129,14 @@ struct ProgressCaptureBriefing: View {
                 Button(language.text("Cancel"), action: onCancel)
                     .font(APEXFont.body(13, weight: .bold))
                     .foregroundStyle(APEXColor.secondaryInk)
+                    .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background(.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 15))
                 Button { onConfirm(intent) } label: {
                     Text(language.text("Got it, open camera"))
                         .font(APEXFont.body(13, weight: .bold))
                         .foregroundStyle(.white)
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 46)
                         .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 15))
                 }
@@ -156,6 +158,7 @@ struct ProgressCaptureBriefing: View {
                         .font(APEXFont.mono(9, weight: .bold))
                         .tracking(0.6)
                         .foregroundStyle(selected == value ? .white : APEXColor.secondaryInk)
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .background(
                             selected == value ? AnyShapeStyle(APEXColor.violet.gradient) : AnyShapeStyle(.white.opacity(0.8)),

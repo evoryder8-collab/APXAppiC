@@ -186,6 +186,7 @@ struct WorkoutInsightsCard: View {
                     Text("\(years) \(language.text(years == 1 ? "YEAR ANNIVERSARY" : "YEARS ANNIVERSARY"))")
                         .font(APEXFont.mono(11, weight: .bold))
                         .tracking(1.1)
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 42)
                         .foregroundStyle(.white)
                         .background(accent.gradient, in: RoundedRectangle(cornerRadius: 15))

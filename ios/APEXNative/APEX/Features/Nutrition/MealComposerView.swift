@@ -566,6 +566,7 @@ struct MealComposerView: View {
                                     .font(APEXFont.body(13, weight: .bold))
                                     .foregroundStyle(APEXColor.ink)
                                     .padding(.horizontal, 15)
+                                    .padding(.vertical, 6)
                                     .frame(minHeight: 44)
                                     .background(.white.opacity(0.78), in: RoundedRectangle(cornerRadius: 14))
                             }
@@ -578,6 +579,7 @@ struct MealComposerView: View {
                                 Text(language.text("Save configuration"))
                                     .font(APEXFont.body(13, weight: .bold))
                                     .foregroundStyle(.white)
+                                    .padding(.vertical, 6)
                                     .frame(maxWidth: .infinity, minHeight: 44)
                                     .background(APEXColor.amber.gradient, in: RoundedRectangle(cornerRadius: 14))
                             }
@@ -718,6 +720,7 @@ struct MealComposerView: View {
                                         .font(APEXFont.body(12, weight: .bold))
                                         .foregroundStyle(APEXColor.ink)
                                         .padding(.horizontal, 14)
+                                        .padding(.vertical, 6)
                                         .frame(minHeight: 42)
                                         .background(.white.opacity(0.72), in: Capsule())
                                 }
@@ -852,6 +855,7 @@ struct MealComposerView: View {
                         .font(APEXFont.body(13, weight: .bold))
                         .foregroundStyle(APEXColor.amberDeep)
                         .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
                         .frame(minHeight: 44)
                         .background(APEXColor.amber.opacity(0.13), in: Capsule())
                         .buttonStyle(.plain)
@@ -1550,6 +1554,7 @@ private struct MealFoodPicker: View {
                             Label(language.text("Scan barcode"), systemImage: "barcode.viewfinder")
                                 .font(APEXFont.body(14, weight: .bold))
                                 .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
                                 .frame(minHeight: 56)
                                 .foregroundStyle(.white)
                                 .background(APEXColor.amber.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))

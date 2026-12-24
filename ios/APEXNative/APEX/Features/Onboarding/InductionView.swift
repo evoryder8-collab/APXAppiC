@@ -685,6 +685,7 @@ struct InductionView: View {
                         Text(movementDomainTitle(domain))
                             .font(APEXFont.body(12, weight: pulsePage == index ? .bold : .semibold))
                             .lineLimit(2)
+                            .padding(.vertical, 6)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .background(
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)

@@ -79,6 +79,7 @@ struct QuestAttemptView: View {
                             else { Text(language.text(result != nil ? "Done" : input == .practice ? "Complete practice" : "Save result")) }
                         }
                         .font(.headline).foregroundStyle(rankBase)
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 56)
                         .background(rankMint, in: .capsule)
                     }

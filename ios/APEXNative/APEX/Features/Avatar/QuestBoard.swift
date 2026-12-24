@@ -99,9 +99,13 @@ struct QuestSpotlight: View {
                                  ?? (language.text("Bronze") + " · " + item.requirement(.bronze, language)))
                                 .font(APEXFont.body(15, weight: .bold, cap: 38)).foregroundStyle(target.metal.light)
                             if let next = item.next { MedalMeter(next: next) }
-                            Label(language.text("View quest"), systemImage: "play.fill")
-                                .font(APEXFont.body(15, weight: .bold, cap: 40)).foregroundStyle(rankBase)
-                                .padding(.horizontal, 12).padding(.vertical, 10).background(rankMint, in: .rect(cornerRadius: 20))
+                            // Beside the picture the words matter more than the symbol.
+                            ViewThatFits(in: .horizontal) {
+                                Label(language.text("View quest"), systemImage: "play.fill")
+                                Text(language.text("View quest")).fixedSize(horizontal: false, vertical: true)
+                            }
+                            .font(APEXFont.body(15, weight: .bold, cap: 40)).foregroundStyle(rankBase)
+                            .padding(.horizontal, 12).padding(.vertical, 10).background(rankMint, in: .rect(cornerRadius: 20))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     } else {

@@ -95,6 +95,7 @@ struct TrainingInductionPanel: View {
                 } label: {
                     Text(language.text(hasActiveGeneratedPlan ? "Build a new plan" : "Build my plan"))
                         .font(APEXFont.body(14, weight: .bold))
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .foregroundStyle(.white)
                         .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 16))
@@ -514,6 +515,7 @@ struct TrainingInductionPanel: View {
             } label: {
                 Text(language.text("Back"))
                     .font(APEXFont.body(14, weight: .bold))
+                    .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 17))
             }
@@ -536,6 +538,7 @@ struct TrainingInductionPanel: View {
             }
             .font(APEXFont.body(14, weight: .bold))
             .multilineTextAlignment(.center)
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(.white)
             .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 17))
@@ -622,6 +625,7 @@ struct TrainingInductionPanel: View {
                 }
             }
             .foregroundStyle(selected ? APEXColor.violet : .primary)
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 82)
             .background(selected ? APEXColor.violet.opacity(0.13) : Color.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 18))
             .overlay {
@@ -654,6 +658,7 @@ struct TrainingInductionPanel: View {
                     .multilineTextAlignment(.center)
             }
             .foregroundStyle(selected ? APEXColor.violet : .primary)
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 126)
             .background(selected ? APEXColor.violet.opacity(0.13) : Color.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 21))
             .overlay {
@@ -749,6 +754,7 @@ struct TrainingInductionPanel: View {
         } label: {
             Text(language.text(area.capitalized))
                 .font(APEXFont.body(10, weight: .bold))
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: 42)
                 .foregroundStyle(selected ? APEXColor.violet : .primary)
                 .background(selected ? APEXColor.violet.opacity(0.12) : Color.white.opacity(0.54), in: Capsule())
@@ -850,6 +856,7 @@ struct TrainingInductionPanel: View {
                         } label: {
                             Text(language.format("Use %d training days", days))
                                 .font(APEXFont.body(14, weight: .bold, cap: 42))
+                                .padding(.vertical, 6)
                                 .frame(maxWidth: .infinity, minHeight: 50)
                                 .foregroundStyle(.white)
                                 .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 17))
@@ -1012,6 +1019,7 @@ struct PlanBriefingDeck: View {
                         Image(systemName: "arrow.right")
                     }
                     .font(APEXFont.body(15, weight: .bold, cap: 41))
+                    .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .foregroundStyle(.white)
                     .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 18))
@@ -1112,6 +1120,7 @@ struct PlanBriefingDeck: View {
                                         .font(APEXFont.mono(6, weight: .bold))
                                         .foregroundStyle(selected ? Color.white : APEXColor.violet)
                                 }
+                                .padding(.vertical, 6)
                                 .frame(maxWidth: .infinity, minHeight: 64)
                                 .padding(.horizontal, 3)
                                 .foregroundStyle(selected ? Color.white : Color.primary)

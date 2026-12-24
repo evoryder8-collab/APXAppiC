@@ -1026,6 +1026,7 @@ private struct NextActionCard: View {
                         .font(APEXFont.body(12, weight: .bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
                         .frame(minHeight: 42)
                         .background(action.color.gradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
@@ -1407,6 +1408,7 @@ private struct WaterQuickAddSheet: View {
                     .fixedSize()
                     .foregroundStyle(APEXColor.cyan)
                     .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
                     .frame(minHeight: 40)
                     .background(.thinMaterial, in: Capsule())
                     .overlay(Capsule().stroke(APEXColor.cyan.opacity(0.20), lineWidth: 1))
@@ -1610,6 +1612,7 @@ private struct WaterQuickAddSheet: View {
                             Text(language.shortText("Settings"))
                                 .font(APEXFont.body(10, weight: .bold))
                         }
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .foregroundStyle(APEXColor.cyan)
                         .background(APEXColor.cyan.opacity(0.09), in: RoundedRectangle(cornerRadius: 15))
@@ -1709,6 +1712,7 @@ private struct WaterQuickAddSheet: View {
         Button(title, action: action)
             .font(APEXFont.mono(13, weight: .bold))
             .lineLimit(1)
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(tint)
             .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 15))
@@ -2628,6 +2632,7 @@ private struct TrainingQuickSheet: View {
                         Text(language.format("Start Full · %d min", fullMinutes).replacingOccurrences(of: #"(\d) "#, with: "$1\u{00A0}", options: .regularExpression))
                             .font(APEXFont.body(15, weight: .bold))
                             .foregroundStyle(.white)
+                            .padding(.vertical, 6)
                             .frame(maxWidth: .infinity, minHeight: 52)
                             .background(APEXColor.green.gradient, in: RoundedRectangle(cornerRadius: 17))
                     }
@@ -2640,6 +2645,7 @@ private struct TrainingQuickSheet: View {
                         Text(language.format("Start Light · %d min", liteMinutes).replacingOccurrences(of: #"(\d) "#, with: "$1\u{00A0}", options: .regularExpression))
                             .font(APEXFont.body(12, weight: .bold))
                             .foregroundStyle(.white)
+                            .padding(.vertical, 6)
                             .frame(maxWidth: .infinity, minHeight: 46)
                             .background(APEXColor.cyan.gradient, in: RoundedRectangle(cornerRadius: 16))
                     }
@@ -2661,6 +2667,7 @@ private struct TrainingQuickSheet: View {
                         Text(language.text(hasWalk ? "Walking" : "Open plan"))
                             .font(APEXFont.body(12, weight: .bold))
                             .foregroundStyle(.white)
+                            .padding(.vertical, 6)
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .background(APEXColor.teal.gradient, in: RoundedRectangle(cornerRadius: 16))
                     }
@@ -2682,6 +2689,7 @@ private struct TrainingQuickSheet: View {
                         Text(language.text("Build plan"))
                             .font(APEXFont.body(12, weight: .bold))
                             .foregroundStyle(.white)
+                            .padding(.vertical, 6)
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .background(APEXColor.teal.gradient, in: RoundedRectangle(cornerRadius: 16))
                     }
@@ -3155,6 +3163,7 @@ private struct SimpleTextButtonStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(APEXColor.secondaryInk)
             .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
             .frame(minHeight: 48)
             .background(.white.opacity(configuration.isPressed ? 0.42 : 0.62), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(.white.opacity(0.85)))

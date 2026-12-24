@@ -226,6 +226,7 @@ struct TrainingProgramView: View {
                         } label: {
                             Label(language.text(plan.hasWalkOnly ? "Walking" : isToday ? "Open today" : "Open"), systemImage: "arrow.right")
                                 .font(APEXFont.body(13, weight: .bold))
+                                .padding(.vertical, 6)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .foregroundStyle(.white)
                                 .background(accent.gradient, in: RoundedRectangle(cornerRadius: 14))
@@ -265,6 +266,7 @@ struct TrainingProgramView: View {
                         } label: {
                             Label(language.text(plan.hasWalkOnly ? "Walking" : isToday ? "Open today" : "Open"), systemImage: "arrow.right")
                                 .font(APEXFont.body(13, weight: .bold))
+                                .padding(.vertical, 6)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .foregroundStyle(.white)
                                 .background(accent.gradient, in: RoundedRectangle(cornerRadius: 14))
@@ -463,6 +465,7 @@ struct TrainingProgramView: View {
                                     Text(language.text("Build a workout"))
                                         .font(APEXFont.body(15, weight: .bold, cap: 39))
                                 }
+                                .padding(.vertical, 6)
                                 .frame(maxWidth: .infinity, minHeight: 50)
                                 .foregroundStyle(.white)
                                 .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
@@ -482,6 +485,7 @@ struct TrainingProgramView: View {
                         } label: {
                             Label(language.text("Quick log"), systemImage: "square.and.pencil")
                                 .font(APEXFont.body(13, weight: .bold, cap: 33))
+                                .padding(.vertical, 6)
                                 .frame(maxWidth: .infinity, minHeight: 46)
                                 .foregroundStyle(APEXColor.cyan)
                                 .background(APEXColor.cyan.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
@@ -495,6 +499,7 @@ struct TrainingProgramView: View {
                     } label: {
                         Label(language.text("Export"), systemImage: "square.and.arrow.up")
                             .font(APEXFont.body(13, weight: .bold, cap: 33))
+                            .padding(.vertical, 6)
                             .frame(maxWidth: .infinity, minHeight: 46)
                             .foregroundStyle(APEXColor.secondaryInk)
                             .background(.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 15))
@@ -801,6 +806,7 @@ private struct DayCard: View {
                 }
                 .foregroundStyle(isToday ? .white : accent)
                 .padding(.horizontal, 3)
+                .padding(.vertical, 6)
                 .frame(minWidth: 58, minHeight: 62)
                 .background(isToday ? accent : accent.opacity(0.11), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
 

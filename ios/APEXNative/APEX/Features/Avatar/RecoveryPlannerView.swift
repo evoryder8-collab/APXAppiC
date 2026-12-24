@@ -138,6 +138,7 @@ struct RecoveryPlannerView: View {
                         Text(formatted(day.scheduledDate ?? ""))
                             .font(APEXFont.mono(10, weight: .bold))
                             .foregroundStyle(APEXColor.secondaryInk)
+                            .padding(.vertical, 6)
                             .frame(maxWidth: .infinity, minHeight: 38)
                             .background(APEXColor.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .fixedSize(horizontal: false, vertical: true)
@@ -162,6 +163,7 @@ struct RecoveryPlannerView: View {
         StackingRow(spacing: 10) {
             Button(language.text("Cancel")) { dismiss() }
                 .font(APEXFont.body(14, weight: .bold))
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(.white.opacity(0.78), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             Button {
@@ -196,6 +198,7 @@ struct RecoveryPlannerView: View {
             }
             .font(APEXFont.body(14, weight: .bold))
             .foregroundStyle(.white)
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 50)
             .background(APEXColor.green.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .disabled(installing || proposal?.days.isEmpty != false || !session.coachClientPolicy.canCreateCustomWorkouts)

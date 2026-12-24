@@ -389,6 +389,7 @@ struct FoodAmountSheet: View {
                             .foregroundStyle(APEXColor.secondaryInk)
                     }
                     .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
                     .frame(minHeight: 46)
                     .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
@@ -532,6 +533,7 @@ struct FoodAmountSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
                     .frame(minHeight: 46)
                     .background(APEXColor.amber.gradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }

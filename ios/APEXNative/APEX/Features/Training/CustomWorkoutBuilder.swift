@@ -865,6 +865,7 @@ struct CustomWorkoutBuilder: View {
                         )
                         .font(APEXFont.mono(9, weight: .bold))
                         .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
                         .frame(minHeight: 44)
                         .foregroundStyle(pick.wrappedValue.linkedToNext ? .white : APEXColor.violet)
                         .background(

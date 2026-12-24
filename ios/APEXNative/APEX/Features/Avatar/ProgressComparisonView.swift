@@ -159,6 +159,7 @@ struct ProgressComparisonView: View {
                 .font(APEXFont.body(14, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 18)
+                .padding(.vertical, 6)
                 .frame(minHeight: 42)
                 .background(.white.opacity(0.12), in: Capsule())
                 .buttonStyle(.plain)
@@ -374,6 +375,7 @@ struct ProgressComparisonView: View {
                     .font(APEXFont.body(13, weight: .bold, cap: 39))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 20)
+                    .padding(.vertical, 6)
                     .frame(minHeight: 48)
                     .background(
                         LinearGradient(

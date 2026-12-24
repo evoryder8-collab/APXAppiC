@@ -432,33 +432,41 @@ struct SettingsView: View {
                     setAddon("adaptive_post_workout_dinner", .bool($0))
                 }
                 settingGroup(title: "Meal blocks", subtitle: "Choose the meals that define daily completion and their usual times.", tint: APEXColor.amber) {
-                    VStack(spacing: 9) {
-                        ForEach(mealBlocks, id: \.id) { block in
-                            StackingRow(spacing: 10, from: .xxxLarge) {
-                                HStack(spacing: 10) {
-                                    Button { updateMealBlock(block.id, enabled: !block.enabled) } label: {
-                                        Image(systemName: block.enabled ? "checkmark.square.fill" : "square")
-                                            .foregroundStyle(block.enabled ? APEXColor.amber : APEXColor.secondaryInk)
-                                    }.buttonStyle(.plain)
-                                    .accessibilityLabel(language.text(block.label))
-                                    .accessibilityAddTraits(block.enabled ? .isSelected : [])
-                                    Text(language.text(block.label)).font(APEXFont.body(13, weight: .bold, cap: 29))
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                HStack(spacing: 10) {
-                                    Button { moveMealBlock(block.id, minutes: -15) } label: { MinusSymbol() }.buttonStyle(.bordered)
-                                        .accessibilityLabel(language.stepLabel(block.label, up: false))
-                                    Text(block.time).font(APEXFont.mono(12, cap: 28)).fixedSize().frame(minWidth: 52)
-                                    Button { moveMealBlock(block.id, minutes: 15) } label: { Image(systemName: "plus") }.buttonStyle(.bordered)
-                                        .accessibilityLabel(language.stepLabel(block.label, up: true))
-                                }
-                                .dynamicTypeSize(...DynamicTypeSize.accessibility2) // the time keeps one line between its buttons
-                            }
-                            .padding(11)
-                            .background(.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-                        }
+                    // All rows alike: "Mittagessen" has no room beside its buttons, "Snack" has.
+                    ViewThatFits(in: .horizontal) {
+                        mealBlockRows(AnyLayout(HStackLayout(spacing: 10)))
+                        mealBlockRows(AnyLayout(VStackLayout(alignment: .leading, spacing: 10)))
                     }
                 }
+            }
+        }
+    }
+
+    private func mealBlockRows(_ layout: AnyLayout) -> some View {
+        VStack(spacing: 9) {
+            ForEach(mealBlocks, id: \.id) { block in
+                layout {
+                    HStack(spacing: 10) {
+                        Button { updateMealBlock(block.id, enabled: !block.enabled) } label: {
+                            Image(systemName: block.enabled ? "checkmark.square.fill" : "square")
+                                .foregroundStyle(block.enabled ? APEXColor.amber : APEXColor.secondaryInk)
+                        }.buttonStyle(.plain)
+                        .accessibilityLabel(language.text(block.label))
+                        .accessibilityAddTraits(block.enabled ? .isSelected : [])
+                        WholeWordText(text: language.text(block.label)).font(APEXFont.body(13, weight: .bold, cap: 29))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 10) {
+                        Button { moveMealBlock(block.id, minutes: -15) } label: { MinusSymbol() }.buttonStyle(.bordered)
+                            .accessibilityLabel(language.stepLabel(block.label, up: false))
+                        Text(block.time).font(APEXFont.mono(12, cap: 28)).fixedSize().frame(minWidth: 52)
+                        Button { moveMealBlock(block.id, minutes: 15) } label: { Image(systemName: "plus") }.buttonStyle(.bordered)
+                            .accessibilityLabel(language.stepLabel(block.label, up: true))
+                    }
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2) // the time keeps one line between its buttons
+                }
+                .padding(11)
+                .background(.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
             }
         }
     }
@@ -519,6 +527,7 @@ struct SettingsView: View {
                             Text(language.text("Restore my original programme"))
                                 .font(APEXFont.body(14, weight: .bold, cap: 38))
                                 .foregroundStyle(APEXColor.green)
+                                .padding(.vertical, 6)
                                 .frame(maxWidth: .infinity, minHeight: 46)
                                 .background(APEXColor.green.opacity(0.1), in: RoundedRectangle(cornerRadius: 15))
                         }

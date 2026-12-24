@@ -833,6 +833,7 @@ private struct TargetChoiceStyle: ButtonStyle {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
             .frame(minHeight: 44)
             .background(selected ? color.gradient : Color.white.opacity(0.56).gradient, in: RoundedRectangle(cornerRadius: 17))
             .opacity(configuration.isPressed ? 0.76 : 1)
@@ -1183,6 +1184,7 @@ struct APEXDaylineView: View {
                         .font(APEXFont.body(10, weight: .bold))
                         .foregroundStyle(Color.cyan.opacity(0.9))
                         .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
                         .frame(minHeight: 34)
                         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                 }
@@ -1277,6 +1279,7 @@ struct APEXDaylineView: View {
                     Label(language.text("Add your first meal moment"), systemImage: "plus")
                         .font(APEXFont.body(14, weight: .bold))
                         .foregroundStyle(.white)
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 64)
                         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 20))
                 }
@@ -1481,6 +1484,7 @@ struct APEXDaylineView: View {
                     .font(APEXFont.body(13, weight: .bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 16))
             }
@@ -2585,6 +2589,7 @@ private struct CalendarWorkflowButtonStyle: ButtonStyle {
             .font(APEXFont.body(15, weight: .bold, cap: 38))
             .foregroundStyle(filled ? Color.white : color)
             .padding(.horizontal, 17)
+            .padding(.vertical, 6)
             .frame(minHeight: 58)
             .background(
                 filled ? color.opacity(configuration.isPressed ? 0.72 : 1) : color.opacity(configuration.isPressed ? 0.13 : 0.075),

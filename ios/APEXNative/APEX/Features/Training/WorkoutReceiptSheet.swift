@@ -395,6 +395,7 @@ struct WorkoutReceiptSheet: View {
                             } label: {
                                 Label(language.text("Add set"), systemImage: "plus")
                                     .font(APEXFont.body(13, weight: .bold))
+                                    .padding(.vertical, 6)
                                     .frame(maxWidth: .infinity, minHeight: 44)
                                     .foregroundStyle(APEXColor.violet)
                                     .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -406,6 +407,7 @@ struct WorkoutReceiptSheet: View {
                                 Button { pendingSetRemoval = last } label: {
                                     Label(language.text("Remove set"), systemImage: "minus")
                                         .font(APEXFont.body(13, weight: .bold))
+                                        .padding(.vertical, 6)
                                         .frame(maxWidth: .infinity, minHeight: 44)
                                         .foregroundStyle(APEXColor.danger)
                                         .background(APEXColor.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -425,6 +427,7 @@ struct WorkoutReceiptSheet: View {
             Button { showMovementPicker = true } label: {
                 Label(language.text("Add exercise"), systemImage: "plus.circle.fill")
                     .font(APEXFont.body(14, weight: .bold))
+                    .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(APEXColor.violet)
                     .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -492,6 +495,7 @@ struct WorkoutReceiptSheet: View {
                 } label: {
                     Label(language.text("Add the planned sets"), systemImage: "plus.circle.fill")
                         .font(APEXFont.body(14, weight: .bold))
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(.white)
                         .background(APEXColor.violet, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -1298,6 +1302,7 @@ struct CompletedWorkoutHistoryCards: View {
                 } label: {
                     Text(language.text("View and edit sets"))
                         .font(APEXFont.body(12, weight: .bold))
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 42)
                         .foregroundStyle(.white)
                         .background(accent.gradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -1463,6 +1468,7 @@ struct CompletedWorkoutHistoryCards: View {
                 } label: {
                     Text(language.shortText("Hide from FITR MAX"))
                         .font(APEXFont.body(12, weight: .bold))
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 42)
                         .foregroundStyle(APEXColor.danger)
                         .background(

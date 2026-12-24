@@ -491,6 +491,7 @@ struct WorkoutDaySheet: View {
                     Text(language.text(isDeloadMarked ? "Deload day ✓" : "Mark deload"))
                         .font(APEXFont.body(12, weight: .bold))
                         .padding(.horizontal, 13)
+                        .padding(.vertical, 6)
                         .frame(minHeight: 40)
                         .foregroundStyle(isDeloadMarked ? .white : APEXColor.cyan)
                         .background(

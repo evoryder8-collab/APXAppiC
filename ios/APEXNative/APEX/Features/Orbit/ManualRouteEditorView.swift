@@ -47,6 +47,7 @@ struct ManualRouteEditorView: View {
                     .font(APEXFont.body(11, weight: .bold, cap: 22))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
                     .frame(minHeight: 38)
                     .background(.black.opacity(0.66), in: Capsule())
                     .padding(12)

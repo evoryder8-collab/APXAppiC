@@ -863,6 +863,7 @@ struct ProgressPhotoViewer: View {
                         .font(APEXFont.body(14, weight: .bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 18)
+                        .padding(.vertical, 6)
                         .frame(minHeight: 44)
                         .background(.white.opacity(0.12), in: Capsule())
                         .buttonStyle(.plain)
@@ -882,6 +883,7 @@ struct ProgressPhotoViewer: View {
                         .font(APEXFont.body(14, weight: .bold, cap: 38))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 18)
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .background(
                             selected ? AnyShapeStyle(APEXColor.violet.gradient) : AnyShapeStyle(.white.opacity(0.1)),

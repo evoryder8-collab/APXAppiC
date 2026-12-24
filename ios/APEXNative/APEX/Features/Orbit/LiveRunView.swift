@@ -135,6 +135,7 @@ struct LiveRunView: View {
                                     .font(APEXFont.body(11, weight: .bold))
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 14)
+                                    .padding(.vertical, 6)
                                     .frame(minHeight: 38)
                                     .background(.white.opacity(0.12), in: Capsule())
                             }

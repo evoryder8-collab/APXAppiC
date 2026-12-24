@@ -438,23 +438,22 @@ private struct FlowLegend: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            row
-            ScrollView(.horizontal, showsIndicators: false) { row }
+            HStack(spacing: 10) { chips }
+            FlowLayout(spacing: 10) { chips }
         }
     }
 
-    private var row: some View {
-        HStack(spacing: 10) {
-            ForEach(items, id: \.code) { meta in
-                chip(colors: meta.gradient, text: "\(meta.code) \(language.text(meta.label))")
-            }
-            ForEach(states, id: \.self) { state in
-                Label(language.text(state.label), systemImage: state.symbolName)
-                    .font(APEXFont.mono(9, weight: .bold))
-                    .foregroundStyle(APEXColor.secondaryInk)
-            }
-            chip(colors: [Color(hex: 0x38bdf8), Color(hex: 0x38bdf8)], text: language.text("Water 2.5L+"))
+    @ViewBuilder
+    private var chips: some View {
+        ForEach(items, id: \.code) { meta in
+            chip(colors: meta.gradient, text: "\(meta.code) \(language.text(meta.label))")
         }
+        ForEach(states, id: \.self) { state in
+            Label(language.text(state.label), systemImage: state.symbolName)
+                .font(APEXFont.mono(9, weight: .bold))
+                .foregroundStyle(APEXColor.secondaryInk)
+        }
+        chip(colors: [Color(hex: 0x38bdf8), Color(hex: 0x38bdf8)], text: language.text("Water 2.5L+"))
     }
 
     private func chip(colors: [Color], text: String) -> some View {

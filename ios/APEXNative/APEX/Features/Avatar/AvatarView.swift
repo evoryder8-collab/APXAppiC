@@ -158,6 +158,7 @@ struct AvatarView: View {
                 Label(language.text("Edit"), systemImage: "slider.horizontal.3")
                     .font(APEXFont.body(13, weight: .bold))
                     .padding(.horizontal, 15)
+                    .padding(.vertical, 6)
                     .frame(minHeight: 44)
                     .background(APEXColor.green.opacity(0.1), in: Capsule())
             }
@@ -1045,7 +1046,7 @@ private struct AvatarRadarChart: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let size = min(proxy.size.width, proxy.size.height) * 0.68
+            let size = min(proxy.size.width, proxy.size.height) * 0.64
             let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
             let radius = size / 2
             Canvas { context, _ in
@@ -1120,7 +1121,10 @@ private struct AvatarRadarChart: View {
                     Text("\(Int(stat.value.rounded()))")
                         .font(APEXFont.mono(14, weight: .bold, cap: 40))
                         .foregroundStyle(APEXColor.ink)
-                }.frame(width: 76).position(point)
+                }
+                .frame(width: 76)
+                // At the sides a long name stands below its corner, not on it.
+                .position(x: point.x, y: point.y + (abs(point.y - center.y) < radius / 2 ? 12 : 0))
             }
         }
     }

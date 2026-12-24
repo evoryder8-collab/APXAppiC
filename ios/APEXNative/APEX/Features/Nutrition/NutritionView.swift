@@ -392,6 +392,7 @@ private struct TodaysActivitiesPanel: View {
                                     .font(APEXFont.body(12, weight: .semibold))
                                     .lineLimit(1)
                                     .padding(.horizontal, 13)
+                                    .padding(.vertical, 6)
                                     .frame(minHeight: 40)
                                     .background(.white.opacity(0.66), in: Capsule())
                                     .overlay(Capsule().stroke(.white.opacity(0.9)))
@@ -849,6 +850,7 @@ private struct NutrientPatternsCard: View {
                     } label: {
                         Text(language.text(showAllRows ? "Show fewer nutrients" : "Show all nutrients"))
                             .font(APEXFont.body(12, weight: .bold))
+                            .padding(.vertical, 6)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.plain)
@@ -1397,6 +1399,7 @@ struct ChoicePillStyle: ButtonStyle {
             .font(APEXFont.body(12, weight: .bold, cap: 24))
             .foregroundStyle(selected ? .white : APEXColor.secondaryInk)
             .padding(.horizontal, 14)
+            .padding(.vertical, 6)
             .frame(minHeight: 39)
             .background(selected ? APEXColor.amber : .white.opacity(0.62), in: Capsule())
             .overlay(Capsule().stroke(selected ? APEXColor.amber : .white.opacity(0.92)))
