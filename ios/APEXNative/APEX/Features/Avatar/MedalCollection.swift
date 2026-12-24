@@ -110,7 +110,7 @@ struct SkillMedalsCard: View {
                 .foregroundStyle(Color(red: 0.10, green: 0.06, blue: 0.18))
                 .padding(.horizontal, 18)
                 .padding(.vertical, 14)
-                .background(LinearGradient(colors: [.white, Color(red: 0.86, green: 0.81, blue: 1)], startPoint: .leading, endPoint: .trailing), in: .capsule)
+                .background(LinearGradient(colors: [.white, Color(red: 0.86, green: 0.81, blue: 1)], startPoint: .leading, endPoint: .trailing), in: .rect(cornerRadius: 24))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("medals.collection")

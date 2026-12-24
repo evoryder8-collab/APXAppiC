@@ -3053,7 +3053,7 @@ struct WorkoutPlayerView: View {
                     .contentTransition(.numericText())
                     .accessibilityIdentifier("workout-side-switch-countdown")
                 if canPress {
-                    HStack(spacing: 12) {
+                    StackingRow(spacing: 12) {
                         Button(language.text(paused ? "Resume" : "Pause")) { press(paused ? .resume : .pause) { paused.toggle() } }
                             .buttonStyle(.bordered)
                         Button(language.text("Continue")) { press(.advance) { beginActiveSet(continuingRightSide: true) } }
@@ -3070,7 +3070,7 @@ struct WorkoutPlayerView: View {
     }
 
     private var restActions: some View {
-        HStack(spacing: 12) {
+        StackingRow(spacing: 12) {
             if room != nil {
                 Button(language.text(paused ? "Resume" : "Pause")) { press(paused ? .resume : .pause) {} }
                     .buttonStyle(.bordered)

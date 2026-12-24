@@ -769,7 +769,7 @@ struct AvatarView: View {
         HStack(spacing: 2) {
             ForEach([30, 90], id: \.self) { days in
                 Button { trendDays = days } label: {
-                    Text("\(days)D").font(APEXFont.mono(9))
+                    Text(language.text("\(days)D")).font(APEXFont.mono(9))
                         .foregroundStyle(trendDays == days ? (dark ? APEXColor.ink : .white) : (dark ? .white.opacity(0.48) : APEXColor.secondaryInk))
                         .padding(.horizontal, 12).padding(.vertical, 9)
                         .background(trendDays == days ? APEXColor.green : .clear, in: Capsule())
@@ -1207,22 +1207,30 @@ private struct StrengthHistoryCard: View {
                 if let active {
                     Text(language.text("Heaviest recorded working load in each completed session."))
                         .font(APEXFont.body(12, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
-                    Picker(language.text("Exercise"), selection: Binding(
-                        get: { active.key }, set: { selectedExercise = $0 }
-                    )) {
-                        ForEach(StrengthProgress.BodyRegion.allCases, id: \.self) { region in
-                            let options = loaded.filter { $0.region == region }
-                            if !options.isEmpty {
-                                Section(language.text(region.rawValue)) {
-                                    ForEach(options, id: \.key) { item in
-                                        let title = item.titleParts(language)
-                                        Text(([title.main, title.variation, String(item.sessionCount)].compactMap { $0 }).joined(separator: " · ")).tag(item.key)
+                    Menu {
+                        Picker(language.text("Exercise"), selection: Binding(
+                            get: { active.key }, set: { selectedExercise = $0 }
+                        )) {
+                            ForEach(StrengthProgress.BodyRegion.allCases, id: \.self) { region in
+                                let options = loaded.filter { $0.region == region }
+                                if !options.isEmpty {
+                                    Section(language.text(region.rawValue)) {
+                                        ForEach(options, id: \.key) { Text(loadTitle($0)).tag($0.key) }
                                     }
                                 }
                             }
                         }
+                    } label: {
+                        // A label of its own: the one of a menu picker cuts a name of several lines.
+                        HStack(spacing: 8) {
+                            Text(loadTitle(active)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                        }
+                        .font(APEXFont.body(16, cap: 32)).frame(minHeight: 44)
                     }
-                    .pickerStyle(.menu).tint(APEXColor.ink)
+                    .tint(APEXColor.ink)
+                    .accessibilityLabel(language.text("Exercise"))
+                    .accessibilityValue(loadTitle(active))
                     .accessibilityIdentifier("avatar.load-picker")
                     let loads = active.workingLoads
                     TileRow(spacing: 10) {
@@ -1294,6 +1302,11 @@ private struct StrengthHistoryCard: View {
         value.map { language.decimal(unit.format(kilograms: $0)) } ?? "—"
     }
 
+    private func loadTitle(_ item: StrengthProgress.ExerciseHistory) -> String {
+        let title = item.titleParts(language)
+        return [title.main, title.variation, String(item.sessionCount)].compactMap { $0 }.joined(separator: " · ")
+    }
+
     private var loadAxisTitle: String {
         language.text(unit == .kilograms ? "Working load (kg)" : "Working load (lb)")
     }
@@ -1330,6 +1343,7 @@ private struct StrengthHistoryCard: View {
                 }
             }
             .chartYAxisLabel(loadAxisTitle)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(height: 180)
         }
     }

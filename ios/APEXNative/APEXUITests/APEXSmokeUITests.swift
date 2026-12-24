@@ -4595,7 +4595,8 @@ final class APEXSmokeUITests: XCTestCase {
             // Beside the cards first. A screen that does not move there is swiped further in before it counts as its end.
             var swipes: [CGFloat] = [0.03, 0.14]
             func swipe() {
-                app.coordinate(withNormalizedOffset: CGVector(dx: swipes[0], dy: 0.8)).press(
+                // Above the button that a sheet pins to its lower edge.
+                app.coordinate(withNormalizedOffset: CGVector(dx: swipes[0], dy: 0.7)).press(
                     forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: swipes[0], dy: 0.2)),
                     withVelocity: 1_000, thenHoldForDuration: 0.15
                 )
@@ -4616,7 +4617,8 @@ final class APEXSmokeUITests: XCTestCase {
         }
         func portal(_ identifier: String, _ app: XCUIApplication) {
             let tile = app.buttons[identifier].firstMatch
-            XCTAssertTrue(tile.waitForExistence(timeout: 8), identifier)
+            // The home builds a tile only near the screen, so a tile far down exists after the scroll and not before.
+            XCTAssertTrue(app.buttons["portal.nutrition"].firstMatch.waitForExistence(timeout: 8))
             XCTAssertTrue(scrollUntilVisible(tile, in: app), identifier)
             tapClearOfDock(tile)
         }

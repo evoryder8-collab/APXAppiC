@@ -50,7 +50,7 @@ struct ExerciseFactFieldsView: View {
                 }
                 if guided {
                     // Keep the focused field mounted while the keyboard changes the scroll viewport.
-                    HStack(alignment: .bottom, spacing: 8) {
+                    StackingRow(alignment: .bottom, spacing: 8) {
                         ForEach(editableFields, id: \.self) { field in
                             fieldEditor(field).frame(maxWidth: .infinity)
                         }

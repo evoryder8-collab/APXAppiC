@@ -406,8 +406,8 @@
 "%d kcal · %@ · %@" = "%d kcal · %@ · %@";
 "%d-%d min" = "%d-%d分";
 "~%d min" = "約%d分";
-"15 min" = "15 min";
-"5 min" = "5 min";
+"15 min" = "15分";
+"5 min" = "5分";
 
 /* Chrome: onboarding copy, capture, assessment */
 "ACTIVE" = "アクティブ";
@@ -1515,7 +1515,6 @@
 "FITR MAX WORKOUT STUDIO" = "FITR MAX ワークアウト スタジオ";
 "FITR MAX ORBIT · RUN INTELLIGENCE" = "FITR MAX ORBIT・ランの分析";
 "PRIVATE PROGRESS" = "非公開の記録";
-"NATIVE MAPKIT" = "ネイティブ MapKit";
 "NUTRITION PER 100 %@" = "100 %@ あたりの栄養";
 "FITR MAX users maintaining strength" = "筋力を維持しているFITR MAXユーザー";
 "FITR MAX paces you: %@s up, %@s down" = "FITR MAXがテンポを刻みます: 上げ %@ 秒、下げ %@ 秒";

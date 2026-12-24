@@ -406,8 +406,8 @@
 "%d kcal · %@ · %@" = "%d kcal · %@ · %@";
 "%d-%d min" = "%d-%d min";
 "~%d min" = "~%d min";
-"15 min" = "15 min";
-"5 min" = "5 min";
+"15 min" = "15 Min";
+"5 min" = "5 Min";
 
 /* Chrome: onboarding copy, capture, assessment */
 "ACTIVE" = "AKTIV";
@@ -1515,13 +1515,12 @@
 "FITR MAX WORKOUT STUDIO" = "FITR MAX WORKOUT STUDIO";
 "FITR MAX ORBIT · RUN INTELLIGENCE" = "FITR MAX ORBIT · LAUFINTELLIGENZ";
 "PRIVATE PROGRESS" = "PRIVATER FORTSCHRITT";
-"NATIVE MAPKIT" = "NATIVES MAPKIT";
 "NUTRITION PER 100 %@" = "NÄHRWERTE PRO 100 %@";
 "FITR MAX users maintaining strength" = "FITR MAX-Nutzende, die ihre Kraft halten";
 "FITR MAX paces you: %@s up, %@s down" = "FITR MAX gibt das Tempo vor: %@ s hoch, %@ s runter";
 "Activity levels are computed from today's blocks" = "Aktivitätsniveaus werden aus den heutigen Blöcken berechnet";
 "Avoided sections, separated by commas" = "Gemiedene Abschnitte, mit Komma getrennt";
-"Optional · feeds the 7-day calibration EMA" = "Optional · fliesst in den 7-Tage-Abgleich ein";
+"Optional · feeds the 7-day calibration EMA" = "Optional · fließt in den 7-Tage-Abgleich ein";
 "Plan version %@ · review date 15 January 2027" = "Planversion %@ · Überprüfung am 15. Januar 2027";
 "GPX imported into your private Orbit library." = "GPX in deine private Orbit-Bibliothek importiert.";
 "The right run,\nfor this body, today." = "Der richtige Lauf,\nfür diesen Körper, heute.";
@@ -1559,7 +1558,7 @@
 "%d clients included, then CHF %@ each per month" = "%d Klienten inbegriffen, danach CHF %@ pro Person und Monat";
 "Avatar · %d endurance minutes · pacing discipline %d%%" = "Avatar · %d Ausdauerminuten · Tempodisziplin %d%%";
 "START AND FINISH PRIVACY TRIM · %d M" = "PRIVATZONE AN START UND ZIEL · %d M";
-"Save changes & close · %d kcal" = "Sichern und schliessen · %d kcal";
+"Save changes & close · %d kcal" = "Sichern und schließen · %d kcal";
 "Paste %d selected" = "%d ausgewählte einfügen";
 "~%d min · %d exercises" = "~%d Min · %d Übungen";
 "… %d more sets" = "… %d weitere Sätze";
@@ -1568,7 +1567,7 @@
 "ready at %@" = "fertig um %@";
 "trade-off at %@" = "Kompromiss um %@";
 "to failure · tap done when you stop" = "bis zum Muskelversagen · tippe auf Fertig, wenn du aufhörst";
-"knees · ankles · feet" = "Knie · Sprunggelenke · Füsse";
+"knees · ankles · feet" = "Knie · Sprunggelenke · Füße";
 "shoulders · elbows · wrists" = "Schultern · Ellbogen · Handgelenke";
 "lower/middle back · hips" = "unterer/mittlerer Rücken · Hüften";
 "good morning" = "Good Morning";
@@ -1695,7 +1694,7 @@
 "Automatic routing is unavailable. You can still start a free run." = "Automatische Routenführung ist nicht verfügbar. Du kannst trotzdem einen freien Lauf starten.";
 "Begin normally fueled and carry water when conditions or personal experience justify it." = "Normal verpflegt starten und Wasser mitnehmen, wenn Bedingungen oder Erfahrung dafür sprechen.";
 "Begin with 5 minutes very easy and let rhythm arrive naturally." = "Mit 5 sehr lockeren Minuten beginnen und den Rhythmus von selbst kommen lassen.";
-"Best quality option: longer uninterrupted sections with fewer major turns." = "Beste Qualitätswahl: längere ununterbrochene Abschnitte mit weniger grossen Kurven.";
+"Best quality option: longer uninterrupted sections with fewer major turns." = "Beste Qualitätswahl: längere ununterbrochene Abschnitte mit weniger großen Kurven.";
 "Best recovery option: mostly flat with lower navigation complexity." = "Beste Erholungswahl: überwiegend flach mit einfacher Streckenführung.";
 "Build aerobic volume without compromising the surrounding strength and recovery work." = "Aerobes Volumen aufbauen, ohne die umliegende Kraft- und Erholungsarbeit zu gefährden.";
 "Build controlled climbing strength while protecting running form." = "Kontrollierte Bergkraft aufbauen und dabei die Lauftechnik schützen.";
@@ -2260,7 +2259,7 @@
 "Loaded movements are capped at two hard sets per exercise." = "Übungen mit Gewicht sind auf zwei harte Sätze pro Übung begrenzt.";
 "Loaded training waits for clinician clearance" = "Training mit Gewicht wartet auf ärztliche Freigabe";
 "Loaded work waits for clinician clearance" = "Übungen mit Gewicht warten auf ärztliche Freigabe";
-"Log at least five of the next seven days. You currently have meal evidence on %d." = "Erfasse an mindestens fünf der nächsten sieben Tage deine Mahlzeiten. Aktuell hast du an %d Tagen Mahlzeiten erfasst.";
+"Log at least five of the next seven days. You currently have meal evidence on %d." = "Erfasse an mindestens fünf der nächsten sieben Tage deine Mahlzeiten. Tage mit Mahlzeiten bis jetzt: %d.";
 "Log completed work; FITR MAX adapts from measured training." = "Trag abgeschlossenes Training ein; FITR MAX passt sich an dein gemessenes Training an.";
 "Log each set" = "Jeden Satz eintragen";
 "Log the weight you used. Next week's session is built from it." = "Trag dein verwendetes Gewicht ein. Darauf baut die Einheit nächste Woche auf.";
@@ -2662,7 +2661,7 @@
 "Use a controlled, pain-free range with stable alignment. Follow the prescribed tempo, stop on sharp pain and leave the planned repetitions in reserve." = "Bewege dich kontrolliert und schmerzfrei in stabiler Ausrichtung. Halte das vorgegebene Tempo ein, brich bei stechendem Schmerz ab und behalte die geplanten Wiederholungen in Reserve.";
 "Use a familiar saved breakfast. Do not introduce a new race-day product." = "Nimm ein vertrautes gespeichertes Frühstück. Probier am Wettkampftag kein neues Produkt aus.";
 "Use a small surplus to support muscle gain and harder sessions." = "Nutze einen kleinen Überschuss für Muskelaufbau und härtere Einheiten.";
-"Use resting energy measured by indirect calorimetry. DEXA body-fat data already informs the estimate. Clear it to return to the calculated formula." = "Verwende den mit indirekter Kalorimetrie gemessenen Ruheenergieverbrauch. DEXA-Körperfettdaten fliessen bereits in die Schätzung ein. Lösche den Wert, um wieder die berechnete Formel zu verwenden.";
+"Use resting energy measured by indirect calorimetry. DEXA body-fat data already informs the estimate. Clear it to return to the calculated formula." = "Verwende den mit indirekter Kalorimetrie gemessenen Ruheenergieverbrauch. DEXA-Körperfettdaten fließen bereits in die Schätzung ein. Lösche den Wert, um wieder die berechnete Formel zu verwenden.";
 "Use controlled perceived effort if weather or course conditions differ." = "Lauf nach kontrollierter gefühlter Anstrengung, wenn Wetter oder Strecke abweichen.";
 "Use for real workload, then return to Balanced fuel as volume falls." = "Für echte hohe Belastung nutzen, dann zu Ausgewogene Energie zurückkehren, wenn das Volumen sinkt.";
 "Use honest inputs, follow exercise setup and stop rules, and stop immediately for sharp, escalating or unusual symptoms. Contact emergency services when symptoms may be urgent." = "Mach ehrliche Angaben, beachte Aufbau- und Abbruchhinweise und höre bei stechenden, zunehmenden oder ungewöhnlichen Symptomen sofort auf. Kontaktiere den Notruf, wenn die Symptome dringend sein könnten.";

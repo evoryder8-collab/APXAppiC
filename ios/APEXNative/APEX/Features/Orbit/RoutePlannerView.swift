@@ -87,9 +87,9 @@ struct RoutePlannerView: View {
             }
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted))
             .mapControls { MapCompass(); MapUserLocationButton(); MapScaleView() }
-            .frame(height: mapHeight)
             .accessibilityIdentifier("orbit.route.map")
-            .overlay(alignment: .bottomLeading) {
+            // An inset and no overlay: the legal notice of the map has to stay visible above it.
+            .safeAreaInset(edge: .bottom, alignment: .leading, spacing: 0) {
                 if selected == nil {
                     Label(language.text("START FROM CURRENT LOCATION"), systemImage: "location.fill")
                         .font(APEXFont.mono(10))
@@ -100,6 +100,7 @@ struct RoutePlannerView: View {
                         .allowsHitTesting(false)
                 }
             }
+            .frame(height: mapHeight)
 
             if let selected {
                 VStack(alignment: .leading, spacing: 12) {
@@ -285,6 +286,7 @@ struct RoutePlannerView: View {
                     VStack(alignment: .leading, spacing: 10) { ownRouteButtons }
                     VStack(alignment: .leading, spacing: 10) { ownRouteButtons }.labelStyle(.titleOnly)
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
 
                 if location.currentLocation == nil {
                     Label(

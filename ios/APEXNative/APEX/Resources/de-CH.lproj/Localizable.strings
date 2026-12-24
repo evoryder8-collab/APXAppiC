@@ -406,8 +406,8 @@
 "%d kcal · %@ · %@" = "%d kcal · %@ · %@";
 "%d-%d min" = "%d-%d min";
 "~%d min" = "~%d min";
-"15 min" = "15 min";
-"5 min" = "5 min";
+"15 min" = "15 Min";
+"5 min" = "5 Min";
 
 /* Chrome: onboarding copy, capture, assessment */
 "ACTIVE" = "AKTIV";
@@ -1515,7 +1515,6 @@
 "FITR MAX WORKOUT STUDIO" = "FITR MAX WORKOUT STUDIO";
 "FITR MAX ORBIT · RUN INTELLIGENCE" = "FITR MAX ORBIT · LAUFINTELLIGENZ";
 "PRIVATE PROGRESS" = "PRIVATE FORTSCHRITT";
-"NATIVE MAPKIT" = "NATIVS MAPKIT";
 "NUTRITION PER 100 %@" = "NÄHRWÄRT PRO 100 %@";
 "FITR MAX users maintaining strength" = "FITR MAX-Nutzendi, wo ihri Chraft haltet";
 "FITR MAX paces you: %@s up, %@s down" = "FITR MAX git s Tempo vor: %@ s ufe, %@ s abe";
@@ -2260,7 +2259,7 @@
 "Loaded movements are capped at two hard sets per exercise." = "Übungen mit Gewicht sind auf zwei harte Sätze pro Übung begrenzt.";
 "Loaded training waits for clinician clearance" = "Training mit Gewicht wartet auf ärztliche Freigabe";
 "Loaded work waits for clinician clearance" = "Übungen mit Gewicht warten auf ärztliche Freigabe";
-"Log at least five of the next seven days. You currently have meal evidence on %d." = "Erfasse an mindestens fünf der nächsten sieben Tage deine Mahlzeiten. Aktuell hast du an %d Tagen Mahlzeiten erfasst.";
+"Log at least five of the next seven days. You currently have meal evidence on %d." = "Erfasse an mindestens fünf der nächsten sieben Tage deine Mahlzeiten. Tage mit Mahlzeiten bis jetzt: %d.";
 "Log completed work; FITR MAX adapts from measured training." = "Trag abgeschlossenes Training ein; FITR MAX passt sich an dein gemessenes Training an.";
 "Log each set" = "Jeden Satz eintragen";
 "Log the weight you used. Next week's session is built from it." = "Trag dein verwendetes Gewicht ein. Darauf baut die Einheit nächste Woche auf.";

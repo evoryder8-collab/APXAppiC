@@ -1597,7 +1597,6 @@
 "MY WATCH SAYS" = "CEASUL MEU ARATĂ";
 "Name" = "Nume";
 "Name and all four per-100 g nutrition values are required." = "Sunt necesare numele și toate cele patru valori nutriționale per 100 g.";
-"NATIVE MAPKIT" = "MAPKIT NATIV";
 "Nattokinase" = "Nattokinază";
 "Natural Bodybuilding" = "Bodybuilding natural";
 "Natural Performance" = "Performanță naturală";
@@ -3070,7 +3069,7 @@
 "LOG THIS SET DURING THE BREAK" = "ÎNREGISTREAZĂ SETUL ÎN PAUZĂ";
 "Leave this workout?" = "Ieși din acest antrenament?";
 "Leave workout" = "Ieși din antrenament";
-"Log at least five of the next seven days. You currently have meal evidence on %d." = "Înregistrează cel puțin cinci din următoarele șapte zile. Momentan ai date despre mese în %d zile.";
+"Log at least five of the next seven days. You currently have meal evidence on %d." = "Înregistrează cel puțin cinci din următoarele șapte zile. Zile cu mese înregistrate până acum: %d.";
 "Meal completion and recorded finish times shape this signal. The score describes logging rhythm, not digestion." = "Mesele finalizate și orele înregistrate formează acest semnal. Scorul descrie ritmul înregistrărilor, nu digestia.";
 "Meals and training" = "Mese și antrenament";
 "Metabolic rhythm" = "Ritm metabolic";

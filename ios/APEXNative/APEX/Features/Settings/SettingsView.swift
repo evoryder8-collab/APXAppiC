@@ -337,7 +337,7 @@ struct SettingsView: View {
                     VStack(spacing: 10) {
                         TextField("Europe/Zurich", text: $timeZoneDraft)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .font(APEXFont.mono(13)).padding(13)
+                            .font(APEXFont.mono(13, cap: 24)).padding(13)
                             .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                         StackingRow(from: .xxxLarge) {
                             Button(language.text("Use device timezone")) {

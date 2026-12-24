@@ -101,7 +101,7 @@ struct QuestSpotlight: View {
                             if let next = item.next { MedalMeter(next: next) }
                             Label(language.text("View quest"), systemImage: "play.fill")
                                 .font(APEXFont.body(15, weight: .bold, cap: 40)).foregroundStyle(rankBase)
-                                .padding(.horizontal, 12).padding(.vertical, 10).background(rankMint, in: .capsule)
+                                .padding(.horizontal, 12).padding(.vertical, 10).background(rankMint, in: .rect(cornerRadius: 20))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     } else {

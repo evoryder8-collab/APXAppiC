@@ -328,48 +328,30 @@ private struct OrbitMapHero: View {
     let gpsReady: Bool
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Map(position: $position, interactionModes: [.pan, .zoom, .rotate]) {
-                UserAnnotation()
-                OrbitTrackLine(legs: legs, style: APEXColor.cyan.gradient, width: 6)
-            }
-            .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
-            .mapControls {
-                MapCompass()
-                MapUserLocationButton()
-                MapScaleView()
-            }
-
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    mapLabel
-                    Spacer()
-                    gpsLabel
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    mapLabel
-                    gpsLabel
-                }
+        Map(position: $position, interactionModes: [.pan, .zoom, .rotate]) {
+            UserAnnotation()
+            OrbitTrackLine(legs: legs, style: APEXColor.cyan.gradient, width: 6)
+        }
+        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapControls {
+            MapCompass()
+            MapUserLocationButton()
+            MapScaleView()
+        }
+        // An inset and no overlay: the legal notice of the map has to stay visible above it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Label(language.text(gpsReady ? "GPS READY" : "Location is unavailable."), systemImage: "location.fill")
+                .font(APEXFont.mono(9))
+                .tracking(1.2)
+                .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .font(APEXFont.mono(9))
-            .tracking(1.2)
-            .foregroundStyle(.white)
-            .padding(14)
-            .background(.black.opacity(0.52))
+                .padding(14)
+                .background(.black.opacity(0.52))
         }
         .frame(height: 330)
         .clipShape(RoundedRectangle(cornerRadius: 35, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 35, style: .continuous).stroke(.white.opacity(0.72)))
         .shadow(color: APEXColor.cyan.opacity(0.18), radius: 24, y: 12)
-    }
-
-    private var mapLabel: some View {
-        Label(language.text("NATIVE MAPKIT"), systemImage: "location.fill")
-    }
-
-    private var gpsLabel: some View {
-        Text(language.text(gpsReady ? "GPS READY" : "Location is unavailable."))
     }
 }
 
