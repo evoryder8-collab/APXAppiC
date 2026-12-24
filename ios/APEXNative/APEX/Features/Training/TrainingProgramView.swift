@@ -4164,7 +4164,11 @@ struct WorkoutPlayerView: View {
 
     private func press(_ action: TrainTogether.Action, otherwise solo: () -> Void) {
         // Done, Next and Continue share one place: a double tap on one must not press the one that follows.
-        if action == .advance, !controlsSettled { return }
+        if action == .advance {
+            guard controlsSettled else { return }
+            // In a shared workout the screen follows the press only with the next tick.
+            controlsChangedAt = ProcessInfo.processInfo.systemUptime
+        }
         if let room { room.send(action) } else { solo() }
     }
 
