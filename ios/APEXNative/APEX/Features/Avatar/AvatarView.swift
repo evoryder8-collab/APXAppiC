@@ -1226,9 +1226,10 @@ private struct StrengthHistoryCard: View {
                             Text(loadTitle(active)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                         }
-                        .font(APEXFont.body(16, cap: 32)).frame(minHeight: 44)
+                        .padding(.horizontal, 12).frame(minHeight: 44)
                     }
                     .tint(APEXColor.ink)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .accessibilityLabel(language.text("Exercise"))
                     .accessibilityValue(loadTitle(active))
                     .accessibilityIdentifier("avatar.load-picker")

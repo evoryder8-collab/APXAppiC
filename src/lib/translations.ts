@@ -1131,6 +1131,7 @@ const rows: Array<[string, string, string]> = [
   ['Two 10-minute sessions this week restore the trend.', 'Două sesiuni de 10 minute în această săptămână refac direcția.', 'ฝึก 10 นาที 2 ครั้งในสัปดาห์นี้เพื่อกลับมาในทิศทางที่ดี'],
   ['Joint health', 'Sănătatea articulațiilor', 'สุขภาพข้อต่อ'],
   ['30D', '30Z', '30ว'],
+  ['60D', '60Z', '60ว'],
   ['90D', '90Z', '90ว'],
   ['VOICE', 'VOCE', 'เสียง'],
   ['TICKS', 'RITM', 'จังหวะ'],

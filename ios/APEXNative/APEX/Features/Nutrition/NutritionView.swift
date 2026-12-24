@@ -1510,13 +1510,18 @@ struct WholeWordText: View {
     }
 
     /// What a line must not break. Japanese and Thai have no spaces, and a hyphen ends a piece.
+    /// One Japanese character fits beside anything, so there five of them count as a word.
     static func pieces(_ text: String) -> [String] {
         let whole = text as NSString
         let breaks = CFStringTokenizerCreate(nil, whole, CFRange(location: 0, length: whole.length), kCFStringTokenizerUnitLineBreak, nil)
         var pieces: [String] = []
+        var joins = false
         while !CFStringTokenizerAdvanceToNextToken(breaks).isEmpty {
             let range = CFStringTokenizerGetCurrentTokenRange(breaks)
-            pieces.append(whole.substring(with: NSRange(location: range.location, length: range.length)).trimmingCharacters(in: .whitespaces))
+            let part = whole.substring(with: NSRange(location: range.location, length: range.length))
+            let piece = part.trimmingCharacters(in: .whitespaces)
+            if joins, let last = pieces.last, last.count < 5 { pieces[pieces.count - 1] = last + piece } else { pieces.append(piece) }
+            joins = piece == part && !part.hasSuffix("-")
         }
         return pieces
     }

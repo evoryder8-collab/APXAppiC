@@ -315,7 +315,7 @@ export function AvatarPage() {
                       : { background: 'rgba(255,255,255,0.6)', color: '#55555f', border: '1px solid rgba(26,26,34,0.08)' }
                   }
                 >
-                  {r}D
+                  {`${r}D`}
                 </button>
               ))}
             </div>

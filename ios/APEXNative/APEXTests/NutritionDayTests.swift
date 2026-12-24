@@ -963,6 +963,8 @@ final class NutritionDayTests: XCTestCase {
         XCTAssertEqual(WholeWordText.pieces("Pendel-Squat-Maschine"), ["Pendel-", "Squat-", "Maschine"])
         XCTAssertEqual(WholeWordText.pieces("60\u{00A0}kg"), ["60\u{00A0}kg"])
         XCTAssertGreaterThan(WholeWordText.pieces("スプリットスクワット").count, 1)
+        XCTAssertEqual(WholeWordText.pieces("バナナ"), ["バナナ"])
+        XCTAssertTrue(WholeWordText.pieces("鶏むね肉（加熱済み）").dropLast().allSatisfy { $0.count >= 5 })
         XCTAssertGreaterThan(WholeWordText.pieces("บัลแกเรียนสปลิตสควอต").count, 1)
     }
 

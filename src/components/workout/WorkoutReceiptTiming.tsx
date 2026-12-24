@@ -5,6 +5,7 @@ import { validDurationMinutes } from '../../lib/workoutInsights'
 import { useStore } from '../../store/AppStore'
 import { useLanguage, translateInterfaceText } from '../../lib/i18n'
 import { timeZoneFromSettings } from '../../lib/mealTiming'
+import { dayLabel } from '../../lib/dayLabel'
 import { isWorkoutDate } from '../../lib/workoutTimingMetadata'
 import {
   shiftWorkoutTimingDraftDate, stageWorkoutTimingEdit, workoutLocalDateTime,
@@ -106,7 +107,7 @@ export function WorkoutReceiptTiming({ session }: { session: WorkoutSession }) {
       ) : (
         <dl className="mt-2 space-y-2 text-xs">
           {[
-            [t('Workout date'), session.date],
+            [t('Workout date'), dayLabel(session.date, language)],
             ...(minutes == null ? [] : [[t('Duration'), receiptDuration(minutes, t)]]),
             [t('Started'), dateTime(session.started_at)],
             [t('Finished'), dateTime(session.completed_at)],

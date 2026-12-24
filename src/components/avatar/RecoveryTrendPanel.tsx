@@ -90,7 +90,7 @@ export function RecoveryTrendPanel() {
           <div className="flex shrink-0 rounded-full bg-white/8 p-1">
             {([30, 90] as const).map((days) => (
               <button key={days} type="button" onClick={() => setRange(days)} className={`rounded-full px-2.5 py-1.5 font-mono text-[8px] font-black transition ${range === days ? 'bg-violet-300 text-violet-950' : 'text-white/45'}`}>
-                {days}D
+                {`${days}D`}
               </button>
             ))}
           </div>

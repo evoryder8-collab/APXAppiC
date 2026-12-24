@@ -222,7 +222,6 @@ const nativeRows = [
   ['Mode', 'Mod', 'โหมด'],
   ['MY WATCH SAYS', 'CEASUL MEU ARATĂ', 'ค่าจากนาฬิกา'],
   ['Name', 'Nume', 'ชื่อ'],
-  ['NATIVE MAPKIT', 'MAPKIT NATIV', 'MAPKIT แบบเนทีฟ'],
   ['NET ACTIVITY KCAL', 'KCAL NETE DIN ACTIVITATE', 'แคลอรีสุทธิจากกิจกรรม'],
   ['No exercises found', 'Nu s-au găsit exerciții', 'ไม่พบท่าออกกำลังกาย'],
   ['No shoe assigned', 'Niciun pantof atribuit', 'ยังไม่ได้เลือกรองเท้า'],

@@ -2207,7 +2207,8 @@ struct WorkoutPlayerView: View {
                 .scrollDismissesKeyboard(.interactively)
                 .clipped()
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)) { _ in
-                    guard phase == .rest, canPress else { return }
+                    // At the accessibility sizes the buttons are so far below the fields that this would hide the field in use.
+                    guard phase == .rest, canPress, !dynamicTypeSize.isAccessibilitySize else { return }
                     proxy.scrollTo("rest-controls", anchor: .bottom)
                 }
             }
@@ -3069,26 +3070,35 @@ struct WorkoutPlayerView: View {
         .accessibilityIdentifier("workout-phase-side-switch")
     }
 
+    /// One row while its words fit, and one below the other where a word would break.
     private var restActions: some View {
-        StackingRow(spacing: 12) {
-            if room != nil {
-                Button(language.text(paused ? "Resume" : "Pause")) { press(paused ? .resume : .pause) {} }
-                    .buttonStyle(.bordered)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { restButtons }
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 12) { restButtons }
             }
-            Button(language.text("+30s")) {
-                press(.addTime(30)) {
-                    timerRemaining += 30
-                    timerTotal += 30
-                }
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("workout-extend-rest")
-            Button(language.text(room == nil ? "Continue" : "Next set")) { press(.advance) { advanceAfterRest() } }
-                .buttonStyle(.borderedProminent)
-                .tint(accent)
-                .disabled(room == nil && !lastSetResolved)
-                .accessibilityIdentifier("workout-skip-rest")
         }
+    }
+
+    @ViewBuilder
+    private var restButtons: some View {
+        if room != nil {
+            Button(language.text(paused ? "Resume" : "Pause")) { press(paused ? .resume : .pause) {} }
+                .buttonStyle(.bordered)
+        }
+        Button(language.text("+30s")) {
+            press(.addTime(30)) {
+                timerRemaining += 30
+                timerTotal += 30
+            }
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("workout-extend-rest")
+        Button(language.text(room == nil ? "Continue" : "Next set")) { press(.advance) { advanceAfterRest() } }
+            .buttonStyle(.borderedProminent)
+            .tint(accent)
+            .disabled(room == nil && !lastSetResolved)
+            .accessibilityIdentifier("workout-skip-rest")
     }
 
     private var setHelp: some View {

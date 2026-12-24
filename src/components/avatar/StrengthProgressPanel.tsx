@@ -30,7 +30,7 @@ const COPY = {
     eyebrow: 'STRENGTH HISTORY',
     lower: 'Lower body', upper: 'Upper body', other: 'Other', noPoints: 'No working load recorded in this period.',
     exercise: 'Exercise', bestLoad: 'Best working load', change: 'Range change', sessions: 'Sessions',
-    months: 'Months', window: 'History window', weekly: 'WEEKLY LOAD-TOLERANCE CHECK', weeklyTitle: 'How are your joints this week?', weeklyBody: 'Rate fatigue or pain, not normal muscle soreness. One minute now can prevent a bad load decision later.',
+    months: 'Months', monthMark: 'M', window: 'History window', weekly: 'WEEKLY LOAD-TOLERANCE CHECK', weeklyTitle: 'How are your joints this week?', weeklyBody: 'Rate fatigue or pain, not normal muscle soreness. One minute now can prevent a bad load decision later.',
     arms: 'Arms', armsDetail: 'shoulders · elbows · wrists', core: 'Core', coreDetail: 'lower/middle back · hips', legs: 'Legs', legsDetail: 'knees · ankles',
     save: 'Save weekly check-in', due: 'Due now', current: 'Current guidance', update: 'Update now', nextWeek: 'Recorded this week', method: 'FITR MAX combines your trend with the actual training load. This is training guidance, not a diagnosis.',
   },
@@ -38,7 +38,7 @@ const COPY = {
     eyebrow: 'ISTORICUL FORȚEI',
     lower: 'Partea inferioară a corpului', upper: 'Partea superioară a corpului', other: 'Altele', noPoints: 'Nicio greutate de lucru înregistrată în acest interval.',
     exercise: 'Exercițiu', bestLoad: 'Cea mai bună greutate de lucru', change: 'Schimbare în interval', sessions: 'Sesiuni',
-    months: 'Luni', window: 'Interval istoric', weekly: 'VERIFICARE SĂPTĂMÂNALĂ A TOLERANȚEI', weeklyTitle: 'Cum se simt articulațiile săptămâna aceasta?', weeklyBody: 'Evaluează oboseala sau durerea, nu febra musculară normală. Un minut acum poate preveni o decizie proastă de încărcare.',
+    months: 'Luni', monthMark: 'L', window: 'Interval istoric', weekly: 'VERIFICARE SĂPTĂMÂNALĂ A TOLERANȚEI', weeklyTitle: 'Cum se simt articulațiile săptămâna aceasta?', weeklyBody: 'Evaluează oboseala sau durerea, nu febra musculară normală. Un minut acum poate preveni o decizie proastă de încărcare.',
     arms: 'Brațe', armsDetail: 'umeri · coate · încheieturi', core: 'Trunchi', coreDetail: 'spate inferior/mediu · șolduri', legs: 'Picioare', legsDetail: 'genunchi · glezne',
     save: 'Salvează verificarea săptămânală', due: 'De completat acum', current: 'Recomandarea actuală', update: 'Actualizează acum', nextWeek: 'Înregistrat săptămâna aceasta', method: 'FITR MAX combină tendința ta cu încărcarea reală. Este ghidaj de antrenament, nu un diagnostic.',
   },
@@ -46,7 +46,7 @@ const COPY = {
     eyebrow: 'ประวัติความแข็งแรง',
     lower: 'ร่างกายส่วนล่าง', upper: 'ร่างกายส่วนบน', other: 'อื่น ๆ', noPoints: 'ไม่มีการบันทึกน้ำหนักฝึกในช่วงนี้',
     exercise: 'ท่าออกกำลังกาย', bestLoad: 'น้ำหนักฝึกที่ดีที่สุด', change: 'การเปลี่ยนแปลงในช่วง', sessions: 'เซสชัน',
-    months: 'เดือน', window: 'ช่วงประวัติ', weekly: 'ตรวจความทนต่อโหลดประจำสัปดาห์', weeklyTitle: 'สัปดาห์นี้ข้อต่อเป็นอย่างไร?', weeklyBody: 'ให้คะแนนความล้าหรือความเจ็บ ไม่ใช่อาการปวดกล้ามเนื้อปกติ ใช้เวลาเพียงหนึ่งนาทีเพื่อช่วยเลี่ยงการเพิ่มโหลดที่ไม่เหมาะสม',
+    months: 'เดือน', monthMark: 'ด', window: 'ช่วงประวัติ', weekly: 'ตรวจความทนต่อโหลดประจำสัปดาห์', weeklyTitle: 'สัปดาห์นี้ข้อต่อเป็นอย่างไร?', weeklyBody: 'ให้คะแนนความล้าหรือความเจ็บ ไม่ใช่อาการปวดกล้ามเนื้อปกติ ใช้เวลาเพียงหนึ่งนาทีเพื่อช่วยเลี่ยงการเพิ่มโหลดที่ไม่เหมาะสม',
     arms: 'แขน', armsDetail: 'ไหล่ · ศอก · ข้อมือ', core: 'แกนกลาง', coreDetail: 'หลังล่าง/กลาง · สะโพก', legs: 'ขา', legsDetail: 'เข่า · ข้อเท้า',
     save: 'บันทึกการตรวจประจำสัปดาห์', due: 'ถึงเวลาตรวจ', current: 'คำแนะนำปัจจุบัน', update: 'อัปเดตตอนนี้', nextWeek: 'บันทึกแล้วในสัปดาห์นี้', method: 'FITR MAX ใช้ทั้งแนวโน้มของคุณและโหลดการฝึกจริง นี่คือคำแนะนำการฝึก ไม่ใช่การวินิจฉัยโรค',
   },
@@ -229,8 +229,8 @@ export function StrengthProgressPanel() {
           <div className="mt-3 rounded-[1.75rem] border border-white/85 bg-white/58 px-2 pt-4 pb-1 shadow-[inset_0_1px_0_rgba(255,255,255,.9)]"><StrengthCurve points={visible} /></div>
           </> : <p className="mt-4 rounded-2xl bg-white/55 px-4 py-5 text-center text-sm font-bold text-ink-soft">{copy.noPoints}</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap rounded-2xl bg-white/65 p-1 shadow-sm"><button type="button" onClick={() => setRange('all')} className={`rounded-full px-3 py-1.5 font-mono text-[9px] font-black transition ${range === 'all' ? 'bg-violet-600 text-white shadow' : 'text-ink-soft'}`}>{t('All time')}</button>{([30, 60, 90] as const).map((days) => <button key={days} type="button" onClick={() => setRange(days)} className={`rounded-full px-3 py-1.5 font-mono text-[9px] font-black transition ${range === days ? 'bg-violet-600 text-white shadow' : 'text-ink-soft'}`}>{days}D</button>)}<button type="button" onClick={() => setRange('months')} className={`rounded-full px-3 py-1.5 font-mono text-[9px] font-black transition ${range === 'months' ? 'bg-violet-600 text-white shadow' : 'text-ink-soft'}`}>{copy.months}</button></div>
-            {range === 'months' && <label className="flex min-w-[180px] flex-1 items-center gap-3 sm:max-w-xs"><span className="whitespace-nowrap font-mono text-[9px] font-black text-ink-soft">{copy.window}</span><input type="range" min="3" max="12" step="1" value={months} onChange={(event) => setMonths(Number(event.target.value))} className="min-w-0 flex-1 accent-violet-600" /><span className="w-10 rounded-full bg-white/75 px-2 py-1 text-center font-mono text-[9px] font-black text-violet-700">{months}M</span></label>}
+            <div className="flex flex-wrap rounded-2xl bg-white/65 p-1 shadow-sm"><button type="button" onClick={() => setRange('all')} className={`rounded-full px-3 py-1.5 font-mono text-[9px] font-black transition ${range === 'all' ? 'bg-violet-600 text-white shadow' : 'text-ink-soft'}`}>{t('All time')}</button>{([30, 60, 90] as const).map((days) => <button key={days} type="button" onClick={() => setRange(days)} className={`rounded-full px-3 py-1.5 font-mono text-[9px] font-black transition ${range === days ? 'bg-violet-600 text-white shadow' : 'text-ink-soft'}`}>{`${days}D`}</button>)}<button type="button" onClick={() => setRange('months')} className={`rounded-full px-3 py-1.5 font-mono text-[9px] font-black transition ${range === 'months' ? 'bg-violet-600 text-white shadow' : 'text-ink-soft'}`}>{copy.months}</button></div>
+            {range === 'months' && <label className="flex min-w-[180px] flex-1 items-center gap-3 sm:max-w-xs"><span className="whitespace-nowrap font-mono text-[9px] font-black text-ink-soft">{copy.window}</span><input type="range" min="3" max="12" step="1" value={months} onChange={(event) => setMonths(Number(event.target.value))} className="min-w-0 flex-1 accent-violet-600" /><span className="w-10 rounded-full bg-white/75 px-2 py-1 text-center font-mono text-[9px] font-black text-violet-700">{months}{copy.monthMark}</span></label>}
           </div>
         </> : <div className="mt-4 rounded-[1.75rem] border border-dashed border-violet-200 bg-white/55 px-5 py-9 text-center"><p className="text-sm font-bold text-ink">{t('Record a working load in a completed workout to see your progress.')}</p></div>}
 
