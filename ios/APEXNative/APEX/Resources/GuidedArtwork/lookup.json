@@ -3,7 +3,14 @@
     "name": "Posture and Wrist Circuit",
     "stem": "posture_wrist_circuit",
     "secondsPerExample": 5,
-    "steps": ["Bird-Dog", "Wall Slide", "Band Pull-Apart", "Side Plank", "Wrist Extensor Isometric"]
+    "loopSeconds": 4.6,
+    "steps": [
+      { "name": "Bird-Dog", "amount": "6", "unit": "reps", "perSide": true },
+      { "name": "Wall Slide", "amount": "10", "unit": "reps", "perSide": false },
+      { "name": "Band Pull-Apart", "amount": "15", "unit": "reps", "perSide": false },
+      { "name": "Side Plank", "amount": "20–30", "unit": "seconds", "perSide": true },
+      { "name": "Wrist Extensor Isometric", "amount": "20", "unit": "seconds", "perSide": true }
+    ]
   },
   "aliases": {
     "Weighted backpack push-up": "weighted_push_up",

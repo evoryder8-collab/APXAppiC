@@ -28,10 +28,22 @@ final class PlayerTimelineTests: XCTestCase {
         var birdDog = exercise("Bird-Dog")
         birdDog.movementID = "bird_dog"
         XCTAssertTrue(PlayerTimeline.usesSides(birdDog))
-        XCTAssertEqual(circuit.steps, ["Bird-Dog", "Wall Slide", "Band Pull-Apart", "Side Plank", "Wrist Extensor Isometric"])
+        XCTAssertEqual(circuit.steps.map(\.name), ["Bird-Dog", "Wall Slide", "Band Pull-Apart", "Side Plank", "Wrist Extensor Isometric"])
+        // The preview before a shared workout plays the whole reel.
         for (second, index) in [(0.0, 0), (4.99, 0), (5, 1), (10, 2), (15, 3), (20, 4), (24.99, 4), (25, 0), (55, 1)] {
             XCTAssertEqual(circuit.position(at: second).index, index)
         }
+        // June's report: in the workout every movement was gone after five seconds, whatever the athlete did.
+        for step in circuit.steps.indices {
+            let opening = Double(step) * circuit.secondsPerExample
+            for second in [0, 4.5, 4.6, 5, 24.9, 60, 239, .infinity, .nan, -1] as [Double] {
+                let position = circuit.position(at: second, step: step)
+                XCTAssertEqual(position.index, step, "at \(second)")
+                XCTAssertGreaterThanOrEqual(position.seconds, opening)
+                XCTAssertLessThan(position.seconds, opening + circuit.loopSeconds)
+            }
+        }
+        XCTAssertLessThan(circuit.loopSeconds, circuit.secondsPerExample)
         let url = try XCTUnwrap(circuit.url)
         let duration = try await AVURLAsset(url: url).load(.duration)
         XCTAssertEqual(duration.seconds, circuit.duration, accuracy: 0.01)
@@ -1252,6 +1264,33 @@ final class PlayerTimelineTests: XCTestCase {
     }
 
     @MainActor
+    func testTheCircuitNamesTheAthletesMovementAndItsAmountInEveryLanguage() throws {
+        let row = exercise("Posture and Wrist Circuit", repUnit: "rounds")
+        let artwork = try XCTUnwrap(GuidedArtwork.movement(row))
+        let circuit = try XCTUnwrap(ExerciseCatalog.postureCircuit)
+        let language = LanguageState.shared
+        let previous = language.language
+        defer { language.language = previous }
+        for current in AppLanguage.allCases {
+            language.language = current
+            for step in circuit.steps.indices {
+                // Named from the first moment, while the coach is still talking and long after.
+                for (elapsed, running) in [(0.0, false), (90, true), (90, false)] {
+                    let view = GuidedArtworkView(artwork: artwork, exercise: row, elapsed: elapsed, advancing: running, circuitStep: step)
+                    XCTAssertEqual(view.accessibilityValueText(reduceMotion: false),
+                                   "\(step + 1)/5 · \(language.text(circuit.steps[step].name))")
+                }
+                XCTAssertEqual(circuit.dose(at: step, language: language).contains(language.text("per side")), circuit.steps[step].perSide)
+            }
+        }
+        language.language = .english
+        XCTAssertEqual(circuit.steps.indices.map { "\(circuit.steps[$0].amount) \(circuit.dose(at: $0, language: language))" },
+                       ["6 reps · per side", "10 reps", "15 reps", "20–30 seconds · per side", "20 seconds · per side"])
+        language.language = .romanian
+        XCTAssertEqual(circuit.dose(at: 3, language: language), "de secunde · pe fiecare parte")
+    }
+
+    @MainActor
     func testReducedMotionStillShowsAndAnnouncesTheCurrentCircuitStep() throws {
         let exercise = exercise("Posture and Wrist Circuit", repUnit: "rounds")
         let artwork = try XCTUnwrap(GuidedArtwork.movement(exercise))
@@ -1260,7 +1299,7 @@ final class PlayerTimelineTests: XCTestCase {
         let token = try XCTUnwrap(gate.begin(voiceEnabled: true))
         func sample(_ second: Double, running: Bool, index: Int?) throws {
             let view = GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: second, advancing: running)
-            let expected = index.map { "\($0 + 1)/5 · \(LanguageState.shared.text(circuit.steps[$0]))" } ?? ""
+            let expected = index.map { "\($0 + 1)/5 · \(LanguageState.shared.text(circuit.steps[$0].name))" } ?? ""
             XCTAssertEqual(view.accessibilityValueText(reduceMotion: true), expected)
             let rendered = ImageRenderer(content: view.content(reduceMotion: true)
                 .frame(width: 320, height: 174).background(.white))
@@ -1272,7 +1311,7 @@ final class PlayerTimelineTests: XCTestCase {
             try VNImageRequestHandler(cgImage: picture).perform([request])
             let words = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
             if let index {
-                XCTAssertTrue(words.contains(LanguageState.shared.text(circuit.steps[index])), "At \(second) s the still read \(words)")
+                XCTAssertTrue(words.contains(LanguageState.shared.text(circuit.steps[index].name)), "At \(second) s the still read \(words)")
             } else {
                 XCTAssertTrue(words.isEmpty, "During the spoken intro the still read \(words)")
             }
@@ -1312,7 +1351,7 @@ final class PlayerTimelineTests: XCTestCase {
 
         for lang in AppLanguage.allCases {
             LanguageState.shared.language = lang
-            let expected = "5/\(circuit.steps.count) · \(LanguageState.shared.text(circuit.steps[4]))"
+            let expected = "5/\(circuit.steps.count) · \(LanguageState.shared.text(circuit.steps[4].name))"
             var viewHeight: CGFloat = 0
             var fullTextHeight: CGFloat = 0
             ax5.performAsCurrent {
@@ -1326,7 +1365,7 @@ final class PlayerTimelineTests: XCTestCase {
 
                 let textHost = UIHostingController(
                     rootView: Text(expected)
-                        .font(APEXFont.body(13, weight: .semibold))
+                        .font(APEXFont.body(17, weight: .bold, cap: 40))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .environment(\.dynamicTypeSize, .accessibility5)

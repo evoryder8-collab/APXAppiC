@@ -743,6 +743,12 @@ final class APEXSmokeUITests: XCTestCase {
 
         let guest = openPlayer(["-fitr-ui-test-posture", "-fitr-ui-test-no-name"], role: "guest")
         XCTAssertTrue(guest.staticTexts["Following along"].exists)
+        // A guest follows the host's rounds, but goes through the movements of each at their own pace.
+        let next = guest.buttons["workout-next-movement"]
+        for _ in 0..<4 { next.tap() }
+        XCTAssertTrue(becomes(guest.descendants(matching: .any)["workout-movement-artwork"], "value BEGINSWITH '5/5'"))
+        XCTAssertFalse(next.exists || guest.buttons["workout-end-set"].exists || guest.buttons["workout-pause-set"].exists)
+        XCTAssertTrue(guest.buttons["workout-previous-movement"].exists)
         capture("guest-of-a-host-without-a-name")
     }
 
@@ -3339,26 +3345,33 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(image.waitForExistence(timeout: 5))
         XCTAssertTrue(image.label.contains("Posture and Wrist Circuit"))
         XCTAssertFalse(app.staticTexts["Left side"].exists)
-        for (step, name) in [(1, "bird"), (2, "wall"), (5, "wrist"), (1, "loop")] {
-            let matchesStep = NSPredicate(format: "value BEGINSWITH %@", "\(step)/5")
-            let reached = XCTNSPredicateExpectation(predicate: matchesStep, object: image)
-            // Up to one whole round of the circuit: a slow launch may miss the first five seconds.
-            guard XCTWaiter.wait(for: [reached], timeout: 32) == .completed else {
-                capture("circuit-missing-" + name)
-                return XCTFail("Expected example \(step)/5, found \(String(describing: image.value))")
+        let next = app.buttons["workout-next-movement"], back = app.buttons["workout-previous-movement"]
+        let done = app.buttons["workout-end-set"], card = app.descendants(matching: .any)["workout-phase-active"]
+        let movements = [("Bird-Dog", "6", "reps · per side"), ("Wall Slide", "10", "reps"), ("Band Pull-Apart", "15", "reps"),
+                         ("Side Plank", "20–30", "seconds · per side"), ("Wrist Extensor Isometric", "20", "seconds · per side")]
+        XCTAssertFalse(back.exists)
+        for (index, movement) in movements.enumerated() {
+            XCTAssertTrue(becomes(image, "value == %@", "\(index + 1)/5 · \(movement.0)"), "\(movement.0): \(image.value ?? "")")
+            XCTAssertTrue(card.staticTexts[movement.1].exists && card.staticTexts[movement.2].exists, movement.0)
+            // June's report: the picture moved on every five seconds, long before the athlete was done.
+            if index == 0 || index == 3 { sleep(7) }
+            XCTAssertEqual(image.value as? String, "\(index + 1)/5 · \(movement.0)")
+            capture("circuit-\(index + 1)")
+            XCTAssertEqual(done.exists, index == 4)
+            guard index < 4 else { break }
+            if index == 2 {
+                back.tap()
+                XCTAssertTrue(becomes(image, "value == '2/5 · Wall Slide'"))
+                next.tap()
+                XCTAssertTrue(becomes(image, "value == '3/5 · Band Pull-Apart'"))
             }
-            capture("circuit-" + name)
-            if step == 2 {
-                let pause = app.buttons["workout-pause-set"]
-                pause.tap()
-                let frozen = image.value as? String
-                sleep(6)
-                XCTAssertEqual(image.value as? String, frozen)
-                pause.tap()
-            }
+            next.tap()
         }
-        app.buttons["workout-end-set"].tap()
+        XCTAssertFalse(next.exists)
+        done.tap()
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
+        app.buttons["workout-skip-rest"].tap()
+        XCTAssertTrue(becomes(image, "value == '1/5 · Bird-Dog'"), "The second round begins with the first movement")
     }
 
     private func openPlayer(_ flags: [String] = ["-fitr-ui-test-posture"], role: String = "solo",
@@ -3439,7 +3452,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertLessThanOrEqual(exit.frame.height, 70, "Beenden must stay on one line")
         XCTAssertLessThanOrEqual(exit.frame.maxY, voice.frame.minY)
         XCTAssertFalse(voice.frame.intersects(sounds.frame))
-        XCTAssertTrue(app.buttons["workout-end-set"].isHittable)
+        XCTAssertTrue(app.buttons["workout-next-movement"].isHittable)
     }
 
     private let skipExamples = [
@@ -3476,7 +3489,7 @@ final class APEXSmokeUITests: XCTestCase {
         if !host { app.buttons["workout-pause-set"].tap() }
         let scroll = app.scrollViews.firstMatch
         let viewport = scroll.frame
-        let done = app.buttons["workout-end-set"]
+        let done = app.buttons[flags.contains("-fitr-ui-test-posture") ? "workout-next-movement" : "workout-end-set"]
         let skip = app.buttons["workout-skip-active-set"]
         let active = app.descendants(matching: .any)["workout-phase-active"]
         let recorded = app.buttons["workout-position-recorded"]
@@ -3578,7 +3591,7 @@ final class APEXSmokeUITests: XCTestCase {
                 let oldDone = CGRect(x: 122, y: row, width: 240, height: 34)
                 let card = try app.descendants(matching: .any)["workout-phase-active"].snapshot()
                 let labels = card.children.filter { $0.elementType == .staticText }
-                let done = app.buttons["workout-end-set"]
+                let done = app.buttons[flags == ["-fitr-ui-test-posture"] ? "workout-next-movement" : "workout-end-set"]
                 let counter = labels.first?.frame ?? .zero
                 let title = labels.dropFirst().first?.frame ?? .zero
                 print("PLAYER \(language) L \(flags) counter=\(counter) name=\(title) skip=\(frame) done=\(done.frame)")
@@ -3609,22 +3622,26 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["workout-rest-logged-set"].exists)
     }
 
+    private func finishCircuitRound(in app: XCUIApplication) {
+        let next = app.buttons["workout-next-movement"], done = app.buttons["workout-end-set"]
+        for step in 2...5 {
+            next.tap()
+            let image = app.descendants(matching: .any)["workout-movement-artwork"]
+            XCTAssertTrue(becomes(image, "value BEGINSWITH %@", "\(step)/5"))
+        }
+        XCTAssertTrue(done.isHittable)
+        done.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
+    }
+
     func testPostureCircuitKeepsCaptionAndDoneVisibleAtLargestTextSize() throws {
         let app = openPlayer(size: "AccessibilityXXXL")
         let image = app.descendants(matching: .any)["workout-movement-artwork"]
-        let done = app.buttons["workout-end-set"]
+        let done = app.buttons["workout-next-movement"]
         XCTAssertTrue(image.waitForExistence(timeout: 5))
-        XCTAssertTrue(done.isHittable, "Done must be reachable without scrolling")
+        XCTAssertTrue(done.isHittable, "Next must be reachable without scrolling")
         XCTAssertTrue(app.frame.contains(done.frame))
-        // Stop the clock on step 1. On a slow Mac the tap lands a step or two later, so later tries set out earlier.
-        let pause = app.buttons["workout-pause-set"]
-        for step in ["1/5", "5/5", "4/5", "1/5", "5/5"] {
-            let reached = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", step), object: image)
-            XCTAssertEqual(XCTWaiter.wait(for: [reached], timeout: 32), .completed)
-            pause.tap()
-            if (image.value as? String)?.hasPrefix("1/5") == true { break }
-            pause.tap()
-        }
+        app.buttons["workout-pause-set"].tap()
         XCTAssertLessThanOrEqual(image.frame.height, 175, "108 pt clip plus a single-line AX5 caption")
         if image.frame.maxY > done.frame.minY { app.scrollViews.firstMatch.swipeUp() }
         XCTAssertLessThanOrEqual(image.frame.maxY, done.frame.minY)
@@ -3639,6 +3656,7 @@ final class APEXSmokeUITests: XCTestCase {
         let caption = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined()
         print("Circuit \(image.frame), Done \(done.frame), drawn caption \(caption)")
         XCTAssertTrue(caption.contains("1/5") && caption.contains("Bird-Dog"), caption)
+        finishCircuitRound(in: app)
     }
 
     func testCircuitBreakOnlyAnnouncesTheFinishedSet() {
@@ -3646,13 +3664,13 @@ final class APEXSmokeUITests: XCTestCase {
         let active = app.descendants(matching: .any)["workout-movement-artwork"]
         XCTAssertTrue(active.waitForExistence(timeout: 5))
         XCTAssertTrue(becomes(active, "value CONTAINS '/5 · '"))
-        app.buttons["workout-end-set"].tap()
+        finishCircuitRound(in: app)
         let logged = app.descendants(matching: .any)["workout-rest-logged-set"]
         XCTAssertTrue(logged.waitForExistence(timeout: 5))
         let announcement = logged.label + " " + (logged.value as? String ?? "")
         print("Finished set: \(announcement)")
         XCTAssertTrue(announcement.contains("Posture and Wrist Circuit"))
-        // Whichever step was on screen when the set ended.
+        // The step on screen when the set ended.
         let steps = ["/5", "Bird-Dog", "Wall Slide", "Band Pull-Apart", "Side Plank", "Wrist Extensor"]
         XCTAssertFalse(steps.contains(where: announcement.contains), announcement)
     }
@@ -4684,8 +4702,7 @@ final class APEXSmokeUITests: XCTestCase {
                 XCTAssertLessThan(app.buttons["workout-skip-active-set"].frame.height, 30, language)
             }
         }
-        app.buttons["workout-end-set"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
+        finishCircuitRound(in: app)
         pages("player-rest", app, 2)
 
         app = openFinishedLSitReceipt(flags)

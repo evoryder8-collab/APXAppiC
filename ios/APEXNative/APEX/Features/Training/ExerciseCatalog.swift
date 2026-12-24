@@ -177,15 +177,40 @@ enum ExerciseCatalog {
     }
 
     struct CircuitExample: Decodable {
+        struct Step: Decodable {
+            let name, amount, unit: String
+            let perSide: Bool
+        }
+
         let name, stem: String
-        let secondsPerExample: Double
-        let steps: [String]
+        /// Each movement's clip ends back in its opening pose. Repeating it a little early leaves a late seek
+        /// room, so the next movement never flashes up.
+        let secondsPerExample, loopSeconds: Double
+        let steps: [Step]
 
         var duration: Double { Double(steps.count) * secondsPerExample }
+
+        @MainActor func caption(at index: Int, language: LanguageState) -> String {
+            "\(index + 1)/\(steps.count) · \(language.text(steps[index].name))"
+        }
+
+        /// "seconds · per side", as it stands behind the amount.
+        @MainActor func dose(at index: Int, language: LanguageState) -> String {
+            let step = steps[index]
+            let unit = language.language.locale.noun(language.text(step.unit), after: step.amount)
+            return step.perSide ? unit + " · " + language.text("per side") : unit
+        }
+
         var url: URL? { Bundle.main.url(forResource: stem, withExtension: "mp4", subdirectory: GuidedArtwork.directory) }
 
-        func position(at elapsed: Double) -> (seconds: Double, index: Int) {
-            let seconds = (elapsed.isFinite ? max(0, elapsed) : 0).truncatingRemainder(dividingBy: duration)
+        /// In a workout the athlete is on one step, and only that movement repeats. Without a step the whole
+        /// reel plays, as the preview in the shared lobby does.
+        func position(at elapsed: Double, step: Int? = nil) -> (seconds: Double, index: Int) {
+            let clock = elapsed.isFinite ? max(0, elapsed) : 0
+            if let step {
+                return (Double(step) * secondsPerExample + clock.truncatingRemainder(dividingBy: loopSeconds), step)
+            }
+            let seconds = clock.truncatingRemainder(dividingBy: duration)
             return (seconds, Int(seconds / secondsPerExample))
         }
     }

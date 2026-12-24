@@ -42,7 +42,9 @@ import { activityCatalogMap, activityLogFromBlock, emptyActivityBlock } from '..
 import { activityLogId } from '../lib/ids'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { WorkoutStatsSheet } from '../components/workout/WorkoutStatsSheet'
+import { ChevronLeftIcon } from '../components/Icons'
 import { GuidedMotion } from '../components/workout/GuidedMotion'
+import { isPostureCircuit, postureCircuit } from '../lib/guidedPreviewPhoto'
 import { externalWorkoutReceiptPresentation } from '../lib/completedWorkoutHistory'
 import { ExerciseFactFields, GuidedRirInput, useLoadTip } from '../components/workout/ExerciseFactFields'
 import { shownExerciseName } from '../data/exerciseCatalog'
@@ -87,6 +89,7 @@ interface PlayerState {
   completedAt?: string | null
   completionTimeUnknown?: boolean
   warmupSeconds?: number
+  circuitStep?: number // the movement of a circuit round the athlete is on
 }
 
 type ExternalCompletionRequest =
@@ -96,6 +99,7 @@ type ExternalCompletionRequest =
 type Action =
   | { type: 'tick'; dt: number }
   | { type: 'jump'; idx: number; warmupSeconds?: number }
+  | { type: 'circuitStep'; step: number }
   | { type: 'pause'; paused: boolean }
   | { type: 'extend'; seconds: number }
   | { type: 'endSet'; key: string; reps: number }
@@ -111,7 +115,14 @@ function reducer(state: PlayerState, action: Action): PlayerState {
     case 'tick':
       return state.paused ? state : { ...state, elapsed: state.elapsed + action.dt }
     case 'jump':
-      return { ...state, idx: action.idx, elapsed: 0, paused: false, completedAt: null, completionTimeUnknown: false, warmupSeconds: action.warmupSeconds ?? state.warmupSeconds }
+      return {
+        ...state, idx: action.idx, elapsed: 0, paused: false, completedAt: null, completionTimeUnknown: false,
+        warmupSeconds: action.warmupSeconds ?? state.warmupSeconds,
+        // The end of a spoken introduction restarts its own set, which must not lose the movement.
+        circuitStep: action.idx === state.idx ? state.circuitStep : undefined,
+      }
+    case 'circuitStep':
+      return { ...state, circuitStep: action.step, elapsed: 0, paused: false }
     case 'recordCompletion':
       return { ...state, completedAt: action.completedAt, completionTimeUnknown: false }
     case 'pause':
@@ -237,6 +248,7 @@ export function Player() {
           results: restoredResults,
           warmupSeconds: Number.isSafeInteger(saved.warmupSeconds) && (saved.warmupSeconds ?? 0) > 0 ? saved.warmupSeconds : undefined,
           countedReps: saved.countedReps ?? {},
+          circuitStep: postureCircuit.steps[saved.circuitStep ?? 0] ? saved.circuitStep : undefined,
           startedAt: saved.startedAt ?? new Date().toISOString(),
           completedAt,
           completionTimeUnknown: restoredFinished && completedAt == null,
@@ -366,7 +378,8 @@ export function Player() {
       const work = block.groupLabel
         ? `${block.groupLabel}. ${voiceText('Round')} ${block.setNo} ${voiceText('of')} ${block.totalSets}.`
         : `${voiceText('Set')} ${block.setNo} ${voiceText('of')} ${block.totalSets}.`
-      const announcement = `${voiceText(block.exercise.name)}.${side} ${work}`
+      const movement = isPostureCircuit(block.exercise) ? ` ${voiceText(postureCircuit.steps[0].name)}.` : ''
+      const announcement = `${voiceText(block.exercise.name)}.${side} ${work}${movement}`
       announcementGate.begin(announcement, language, speechAnnouncementFallbackMs(announcement), () => {
         if (stateIdxRef.current !== entryIndex) return
         if (!runtimeRef.current.state.paused) dispatch({ type: 'jump', idx: entryIndex })
@@ -812,6 +825,13 @@ export function Player() {
                   dispatch({ type: 'endSet', key: block.kind === 'set' ? block.resultKey : '', reps })
                   advance()
                 }}
+                circuitStep={state.circuitStep ?? 0}
+                onCircuitStep={(step) => {
+                  announcementGate.cancel()
+                  setSetAnnouncementReady(true)
+                  dispatch({ type: 'circuitStep', step })
+                  if (voice) speak(voiceText(postureCircuit.steps[step].name), language)
+                }}
                 alternateLunges={alternateLunges}
                 onAlternateLunges={(value) => {
                   if (block.kind !== 'set') return
@@ -1085,6 +1105,8 @@ function BlockView(props: {
   onSkipRest: () => void
   onExtendRest: () => void
   onEndSet: (amount: number) => void
+  circuitStep: number
+  onCircuitStep: (step: number) => void
   alternateLunges: boolean
   onAlternateLunges: (value: boolean) => void
   onConfirmCheck: (exIdx: number, completed: boolean, usedModifier: boolean) => void
@@ -1166,15 +1188,21 @@ function BlockView(props: {
     if (!usesAutomaticCadence(e)) {
       const timed = block.timed
       const amount = timed != null ? Math.min(timed, Math.max(0, Math.floor(props.elapsed))) : block.targetReps ?? 0
+      const step = props.circuitStep
+      const movement = timed == null && isPostureCircuit(e) ? postureCircuit.steps[step] : null
       return (
         <CenterCard accent={accent}>
           <p className="font-mono text-[11px] font-bold tracking-widest text-ink-faint uppercase">
             {block.groupLabel ? `${block.groupLabel} · ` : ''}{t(e.name)} · {block.groupLabel ? `${t('Round')} ` : ''}{block.setNo}/{block.totalSets}
             {block.side ? ` · ${t(block.side === 'left' ? 'Left side' : 'Right side')}` : ''}
           </p>
-          <GuidedMotion block={block} elapsed={props.elapsed} paused={props.motionPaused} />
+          <GuidedMotion block={block} elapsed={props.elapsed} paused={props.motionPaused} circuitStep={step} />
           {timed != null ? (
             <RestRing accent={accent} remaining={Math.max(0, timed - props.elapsed)} total={timed} label={t('Remaining')} />
+          ) : movement ? (
+            <p aria-live="polite" className="mt-2 font-mono text-2xl font-bold" style={{ color: accent.deep }}>
+              {t(`${movement.amount} ${movement.unit}`)}{movement.perSide ? ` · ${t('per side')}` : ''}
+            </p>
           ) : (
             <p className="mt-4 font-mono text-2xl font-bold" style={{ color: accent.deep }}>
               {t('Target')} · {amount} {e.rep_unit === 'metres' ? 'm' : t(e.rep_unit === 'steps' ? 'Steps' : 'Rounds')}
@@ -1182,7 +1210,14 @@ function BlockView(props: {
           )}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2 max-[360px]:gap-1 max-[360px]:*:px-2">
             <PauseButton paused={props.paused} onPause={props.onPause} accent={accent} />
-            <GhostButton onClick={() => props.onEndSet(amount)}>{t('Done')}</GhostButton>
+            {movement && step > 0 && (
+              <GhostButton onClick={() => props.onCircuitStep(step - 1)}>
+                <ChevronLeftIcon className="h-5 w-4" /><span className="sr-only">{t('Previous')}</span>
+              </GhostButton>
+            )}
+            {movement && step + 1 < postureCircuit.steps.length
+              ? <GhostButton onClick={() => props.onCircuitStep(step + 1)}>{t('Next')}</GhostButton>
+              : <GhostButton onClick={() => props.onEndSet(amount)}>{t('Done')}</GhostButton>}
             {props.alreadyFinished}
           </div>
         </CenterCard>

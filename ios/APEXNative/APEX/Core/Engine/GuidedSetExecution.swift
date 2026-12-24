@@ -11,6 +11,8 @@ struct GuidedSetExecution: Codable, Equatable, Sendable {
 
     private(set) var side: Side?
     private var firstSideWork: Int?
+    /// The movement of a circuit round the athlete is on. Optional so drafts of older builds stay readable.
+    var circuitStep: Int?
 
     init(perSide: Bool) {
         side = perSide ? .left : nil
@@ -19,6 +21,7 @@ struct GuidedSetExecution: Codable, Equatable, Sendable {
     mutating func beginRightSide() {
         guard side == .left, firstSideWork != nil else { return }
         side = .right
+        circuitStep = nil
     }
 
     mutating func finish(work: Int, skipped: Bool) -> Completion {

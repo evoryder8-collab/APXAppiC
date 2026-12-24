@@ -53,4 +53,20 @@ final class GuidedSetExecutionTests: XCTestCase {
         XCTAssertNil(gate.begin(voiceEnabled: false))
         XCTAssertTrue(gate.allowsTick(paused: false, foreground: true))
     }
+
+    func testCircuitStepSurvivesARestartAndEachRoundBeginsWithTheFirstMovement() throws {
+        var execution = GuidedSetExecution(perSide: true)
+        XCTAssertNil(execution.circuitStep)
+        execution.circuitStep = 3
+        let restored = try JSONDecoder().decode(GuidedSetExecution.self, from: JSONEncoder().encode(execution))
+        XCTAssertEqual(restored.circuitStep, 3)
+        // A workout left open in an older build has no step.
+        let older = try JSONDecoder().decode(GuidedSetExecution.self, from: Data(#"{"side":"left"}"#.utf8))
+        XCTAssertNil(older.circuitStep)
+        XCTAssertEqual(older.side, .left)
+        _ = execution.finish(work: 1, skipped: false)
+        execution.beginRightSide()
+        XCTAssertEqual(execution.side, .right)
+        XCTAssertNil(execution.circuitStep)
+    }
 }

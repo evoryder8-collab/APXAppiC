@@ -105,7 +105,9 @@ function GuidedVideo({ clip, poster, running, rate, seconds, loopSeconds, fallba
   </>
 }
 
-export function GuidedMotion({ block, elapsed, paused }: { block: Extract<Block, { kind: 'set' }>; elapsed: number; paused: boolean }) {
+export function GuidedMotion({ block, elapsed, paused, circuitStep = 0 }: {
+  block: Extract<Block, { kind: 'set' }>; elapsed: number; paused: boolean; circuitStep?: number
+}) {
   const [reduced, setReduced] = useState(() => motionPreference?.matches ?? false)
   useEffect(() => {
     const sync = () => setReduced(motionPreference?.matches ?? false)
@@ -122,15 +124,14 @@ export function GuidedMotion({ block, elapsed, paused }: { block: Extract<Block,
   const caption = id && showsExamplePace(id, block) ? translateInterfaceText('Example pace', language) : null
   const pose = frame == null ? still : <Pose key={src} src={src} frame={frame} still={still} caption={caption} />
   if (id === postureCircuit.stem) {
-    const { steps, secondsPerExample } = postureCircuit
-    // Fifty 100 ms ticks can add up to just under five seconds.
-    const clock = reduced ? Math.round(elapsed * 1000) / 1000 : elapsed
-    const seconds = (Number.isFinite(clock) ? Math.max(0, clock) : 0) % (steps.length * secondsPerExample)
-    const index = Math.floor(seconds / secondsPerExample)
-    const step = <p className="mt-1 text-sm font-semibold text-ink-soft">{index + 1}/{steps.length} · {translateInterfaceText(steps[index], language)}</p>
-    if (reduced) return <>{still}{step}</>
-    return <GuidedVideo key={id} clip={postureClip} poster={poster} seconds={seconds} loopSeconds={steps.length * secondsPerExample} rate={1} running={!paused}
-      name={block.exercise.name} fallback={still} caption={step} />
+    // The athlete moves the circuit on. The clock only repeats the clip of the movement they are on.
+    const { steps, secondsPerExample, loopSeconds } = postureCircuit
+    const seconds = circuitStep * secondsPerExample + (Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0) % loopSeconds
+    return <>
+      {reduced ? still : <GuidedVideo key={id} clip={postureClip} poster={poster} seconds={seconds} loopSeconds={loopSeconds} rate={1}
+        running={!paused} name={block.exercise.name} fallback={still} />}
+      <p aria-live="polite" className="mt-1 text-base font-bold text-ink">{circuitStep + 1}/{steps.length} · {translateInterfaceText(steps[circuitStep].name, language)}</p>
+    </>
   }
   if (id !== 'flying_lunge' || reduced || frame == null) return pose
   const playback = caption ? { rate: 1, seconds: elapsed % 3.4 } : flyingLungePlayback(block, elapsed)

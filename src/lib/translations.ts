@@ -69,6 +69,8 @@ const rows: Array<[string, string, string]> = [
   ['+ Add', '+ Adaugă', '+ เพิ่ม'],
   ['Open', 'Deschide', 'เปิด'],
   ['Return', 'Revino', 'กลับ'],
+  ['Next', 'Înainte', 'ถัดไป'],
+  ['Previous', 'Precedent', 'ก่อนหน้า'],
   ['Resume', 'Continuă', 'ทำต่อ'],
   ['Pause', 'Pauză', 'พัก'],
   ['Skip', 'Sari', 'ข้าม'],
