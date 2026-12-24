@@ -278,6 +278,11 @@ final class LanguageState {
             .day().month(.abbreviated).year())
     }
 
+    /// One day shows once, and a line never breaks inside a date.
+    func dateRange(_ from: String, _ to: String) -> String {
+        from == to ? dateKey(to) : dateKey(from).unbroken + " – " + dateKey(to).unbroken
+    }
+
     /// "Today", "Yesterday" or "3 days ago". A stored day has no time, so only whole days count.
     func daysAgo(_ value: String, today: String) -> String {
         let formatter = RelativeDateTimeFormatter()

@@ -528,6 +528,7 @@ struct MealComposerView: View {
                                 .font(APEXFont.body(11, weight: .bold))
                                 .foregroundStyle(APEXColor.ink)
                                 .padding(.horizontal, 11)
+                                .padding(.vertical, 6)
                                 .frame(minHeight: 32)
                                 .background(.white.opacity(0.78), in: Capsule())
                         }

@@ -948,7 +948,7 @@ export function SimpleHome() {
 
   const current = snapshots.filter(row => row.date <= selectedDate).at(-1)
   const previous = snapshots.filter(row => row.date <= format(addDays(selectedDateObject, -14), 'yyyy-MM-dd')).at(-1)
-  const momentum = current && previous ? current.overall - previous.overall : 0
+  const momentum = current && previous ? Math.round((current.overall - previous.overall) * 10) / 10 : 0
   const orbitSession = orbit.state.sessions.find((session) => session.date === selectedDate && session.status === 'planned')
   const dateLocale = language === 'ro' ? 'ro-RO' : language === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB'
   const selectedDateLabel = new Intl.DateTimeFormat(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(selectedDateObject)
@@ -1249,7 +1249,7 @@ export function SimpleHome() {
             ) : blockId === 'body-index' ? (
               !adhdMode && showBodyIndexShortcut ? <Link to="/avatar" className="block">
                 <GlassCard accent={emerald} className="p-4">
-                  <div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl text-white" style={{ background: emerald.gradient }}><AvatarIcon className="h-5 w-5" /></div><div className="min-w-0 flex-1"><p className="font-display text-base font-bold text-ink">Your body index</p><p className="text-[11px] font-medium text-ink-soft">{(current && previous ? t(`${momentum >= 0 ? '+' : ''}${momentum.toFixed(1)} over 14 days · tap for the full story`) : t('Building your baseline'))}</p></div><span className="font-mono text-2xl font-bold text-emerald">{current?.overall.toFixed(0) ?? 'N/A'}</span></div>
+                  <div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl text-white" style={{ background: emerald.gradient }}><AvatarIcon className="h-5 w-5" /></div><div className="min-w-0 flex-1"><p className="font-display text-base font-bold text-ink">Your body index</p><p className="text-[11px] font-medium text-ink-soft">{(current && previous ? t(`${momentum > 0 ? '+' : ''}${momentum.toFixed(1)} over 14 days · tap for the full story`) : t('Building your baseline'))}</p></div><span className="font-mono text-2xl font-bold text-emerald">{current?.overall.toFixed(0) ?? 'N/A'}</span></div>
                   {/* Under the heading, across the card, so a figure keeps to the line of its unit. */}
                   {closestMedal && <div data-no-translate className="mt-3 flex items-start gap-[7px]"><MedalDisc level={closestMedal.level} size={18} /><p className="min-w-0 flex-1 text-[13px] font-semibold text-ink">{nextMedalStep(closestMedal, t)}</p></div>}
                 </GlassCard>

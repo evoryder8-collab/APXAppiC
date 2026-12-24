@@ -219,7 +219,7 @@ private struct RankDetail: View {
                 }
             } label: {
                 Label(language.text("Start Challenge Test"), systemImage: "play.fill")
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 54)
+                    .font(.headline).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 54)
                     .foregroundStyle(rankBase).background(rankMint, in: .capsule)
             }
             .buttonStyle(.plain)
@@ -265,7 +265,7 @@ private struct RankDetail: View {
     private func variantButton(_ id: String, _ label: String) -> some View {
         Button { variant = id } label: {
             WholeWordText(text: language.text(label)).font(APEXFont.body(14, weight: .bold))
-                .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 46).padding(.horizontal, 2)
+                .multilineTextAlignment(.center).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 46).padding(.horizontal, 2)
                 .foregroundStyle(variant == id ? rankBase : .white)
                 .background(variant == id ? rankMint : .clear, in: .rect(cornerRadius: 15))
         }

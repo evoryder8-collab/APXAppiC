@@ -76,7 +76,7 @@ export function AvatarReportButton() {
             onChange={event => setCustomFrom(event.target.value)} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-ink/25 px-2" /></label>
           <label className="text-sm font-semibold">{t('To')}<input type="date" required min={customFrom} max={today} value={customTo}
             onChange={event => setCustomTo(event.target.value)} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-ink/25 px-2" /></label>
-        </div> : range && <p className="text-sm text-ink-soft">{dayLabel(range.from, language)} – {dayLabel(range.to, language)}</p>}
+        </div> : range && <p className="text-sm text-ink-soft">{range.from !== range.to && <>{dayLabel(range.from, language)} – </>}{dayLabel(range.to, language)}</p>}
         <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-violet-50 px-3 text-sm font-semibold">
           <input type="checkbox" className="size-5 accent-violet-800" checked={includeAwards}
             onChange={event => setIncludeAwards(event.target.checked)} />

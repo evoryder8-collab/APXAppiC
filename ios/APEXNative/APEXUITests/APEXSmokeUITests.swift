@@ -80,7 +80,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2))
         // The digits of an Arabic keyboard.
         rir.typeText("٣")
-        XCTAssertEqual(rir.value as? String, "3")
+        XCTAssertTrue(becomes(rir, "value == '3'"))
         load.tap()
         load.typeText("٤٢٫٥")
 

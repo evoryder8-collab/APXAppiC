@@ -334,7 +334,7 @@ struct AvatarReport: Transferable {
         private var footerText: String {
             report.reportDates.map {
                 language.text("Avatar report") + "   ·   " + language.text(report.period.rawValue) + "   ·   "
-                    + language.dateKey($0.lowerBound) + " – " + language.dateKey($0.upperBound)
+                    + language.dateRange($0.lowerBound, $0.upperBound)
             } ?? language.text("Avatar report")
         }
 
@@ -506,8 +506,7 @@ struct AvatarReport: Transferable {
             }
             var lines: [String] = []
             if let dates = report.reportDates {
-                lines.append(language.text(report.period.rawValue) + "  ·  " + language.dateKey(dates.lowerBound) + " – "
-                               + language.dateKey(dates.upperBound))
+                lines.append(language.text(report.period.rawValue) + "  ·  " + language.dateRange(dates.lowerBound, dates.upperBound))
             }
             if let joined = report.joinedDate { lines.append(language.text("Joined FITR MAX") + " · " + language.dateKey(joined)) }
             for (index, line) in lines.enumerated() {
@@ -591,7 +590,7 @@ struct AvatarReport: Transferable {
                 label(part, left + pad, cursor, inner, size: titleSize, weight: .heavy, color: .white)
                 cursor += 35
             }
-            label(language.dateKey(profile.from) + " – " + language.dateKey(profile.to), left + pad, cursor, inner, size: 10.5, color: faint)
+            label(language.dateRange(profile.from, profile.to), left + pad, cursor, inner, size: 10.5, color: faint)
             cursor += 18
             let values = Dictionary(profile.metrics(language: language).map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
             let headline = ["Classified workouts", "Workouts per week"].compactMap { key in
@@ -1747,7 +1746,7 @@ struct AvatarReport: Transferable {
         private typealias Copy = (title: String, line: String)
 
         func drawNutrition(_ nutrition: NutritionReport) {
-            begin("Nutrition", subtitle: language.dateKey(nutrition.from) + " – " + language.dateKey(nutrition.to) + "   ·   "
+            begin("Nutrition", subtitle: language.dateRange(nutrition.from, nutrition.to) + "   ·   "
                   + language.format("%d of %d days logged", nutrition.loggedDays, nutrition.periodDays)
                   + (nutrition.partialDays > 0 ? "   ·   " + language.format("%d partly logged", nutrition.partialDays) : ""))
             let gap: CGFloat = 10

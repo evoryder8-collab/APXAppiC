@@ -1852,9 +1852,6 @@ private struct DaylineEntryRow: View {
        recognises both: the tap arrived a frame after the reveal opened and
        closed it again, which read as the card refusing to stay open. */
     @State private var swipeConsumedTap = false
-    /* Which axis this touch committed to, decided once per gesture so a
-       sideways swipe can never also nudge the meal's time. */
-    @State private var axisLock: Axis?
     let entry: DaylineEntry
     let displayedMinute: Int
     let isDragging: Bool

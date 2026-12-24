@@ -383,13 +383,14 @@ export function supplementCatalogueForAge(age: number): SupplementEntry[] {
   return orderedSupplementCatalogue(visible)
 }
 
+// "omega 3" and "vitamind" are how people type "Omega-3" and "Vitamin D". Same rule as SupplementCatalogue.swift.
+const plain = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+
 export function searchSupplementCatalogue(query: string, age = 0): SupplementEntry[] {
   const ordered = supplementCatalogueForAge(age)
-  const needle = query.trim().toLocaleLowerCase()
+  const needle = plain(query)
   if (!needle) return ordered
-  return ordered.filter((entry) =>
-    [entry.name, ...entry.aliases].some((candidate) => candidate.toLocaleLowerCase().includes(needle)),
-  )
+  return ordered.filter((entry) => [entry.name, ...entry.aliases].some((candidate) => plain(candidate).includes(needle)))
 }
 
 export function formatSupplementDose(entry: SupplementEntry, dose: number): string {

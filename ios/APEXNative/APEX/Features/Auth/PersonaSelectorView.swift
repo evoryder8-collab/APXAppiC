@@ -6,7 +6,6 @@ struct PersonaSelectorView: View {
     @State private var selectedIndex = 2
     @State private var dragOffset: CGFloat = 0
     @State private var summoned = false
-    @State private var rotatingLine = 0
 
     // Matthew remains the initial centre. June and Constantine retain the
     // immediate left/right positions, while Iulian occupies the far orbit.

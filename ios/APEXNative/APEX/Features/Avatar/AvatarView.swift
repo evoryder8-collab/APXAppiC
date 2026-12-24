@@ -1159,7 +1159,7 @@ private struct TrainingProfileCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(language.text("90-day training profile")).font(APEXFont.body(14, weight: .bold, cap: 38))
                 Text(language.text(profile.category)).font(APEXFont.display(25, cap: 37))
-                Text(profile.from == profile.to ? language.dateKey(profile.to) : language.dateKey(profile.from).unbroken + " – " + language.dateKey(profile.to).unbroken)
+                Text(language.dateRange(profile.from, profile.to))
                     .font(APEXFont.mono(11)).foregroundStyle(APEXColor.secondaryInk)
                 ForEach(profile.metrics(language: language), id: \.key) { metric in
                     fact(metric.key, metric.value)
@@ -1568,7 +1568,7 @@ private struct AvatarReportExportControl: View {
                         let earliest = period == .allTime ? AvatarReport.earliestDate(in: session.data, owner: account.ownerID, today: today) : today
                         if let dates = period.resolve(today: today, earliest: earliest, customFrom: customFrom.apexDateKey,
                                                       customTo: customTo.apexDateKey) {
-                            Text(language.dateKey(dates.lowerBound) + " – " + language.dateKey(dates.upperBound))
+                            Text(language.dateRange(dates.lowerBound, dates.upperBound))
                             Toggle(language.text("Include awards and quests"), isOn: $includeAwards)
                                 .tint(APEXColor.green)
                                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)

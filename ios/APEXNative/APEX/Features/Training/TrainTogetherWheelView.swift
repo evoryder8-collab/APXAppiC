@@ -474,6 +474,7 @@ struct TrainTogetherWheelLobby: View {
         .font(APEXFont.body(13, weight: .bold, cap: symbol == nil ? .infinity : 23))
         .foregroundStyle(selected ? .white : APEXColor.ink)
         .padding(.horizontal, 12)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, minHeight: 42)
         .background {
             Capsule().fill(selected ? AnyShapeStyle(accent.gradient) : AnyShapeStyle(Color.white.opacity(0.72)))

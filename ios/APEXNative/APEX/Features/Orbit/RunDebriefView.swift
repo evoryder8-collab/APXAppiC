@@ -103,7 +103,7 @@ struct RunDebriefView: View {
                                         .font(APEXFont.display(18))
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                     if let elevation = split.elevationDeltaM {
-                                        Text(language.format("%@%d m", elevation >= 0 ? "+" : "", Int(elevation)))
+                                        Text(language.format("%@%d m", Int(elevation) > 0 ? "+" : "", Int(elevation)))
                                             .font(APEXFont.mono(9))
                                             .foregroundStyle(APEXColor.secondaryInk)
                                     }

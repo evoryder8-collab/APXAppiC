@@ -52,7 +52,6 @@ struct SimpleHomeView: View {
     @State private var showCalendar = false
     @State private var showMealSlotPicker = false
     @State private var composerRequest: MealComposerRequest?
-    @State private var health = HealthKitManager.shared
     @State private var quickPanel: SimpleQuickPanel?
     @State private var showingSyncIssues = false
 
@@ -789,9 +788,10 @@ struct SimpleHomeView: View {
             return language.text("Complete your first logs to give the Avatar reliable signals.")
         }
         let delta = current.overall - earlier.snapshot.overall
-        return earlier.days == 14
+        let change = earlier.days == 14
             ? language.format("%+.1f over 14 days · tap for the full story", delta)
             : language.format("%+.1f over %d days · tap for the full story", delta, earlier.days)
+        return change.replacing(#/[+\-](0[.,]0)(?!\d)/#) { $0.output.1 } // an unchanged score has no sign
     }
 
     private var orbitSubtitle: String {
@@ -2701,7 +2701,6 @@ private struct TrainingQuickSheet: View {
 private struct WearableActivityCard: View {
     @State private var language = LanguageState.shared
     @Environment(AppSession.self) private var session
-    @State private var health = HealthKitManager.shared
     @State private var showEditor = false
     @AppStorage("apex.section.expanded.wearable") private var expanded = false
     let date: Date

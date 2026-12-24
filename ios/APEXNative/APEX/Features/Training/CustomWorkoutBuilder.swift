@@ -720,7 +720,6 @@ struct CustomWorkoutBuilder: View {
                                             Text(item.detail(in: language))
                                                 .font(APEXFont.mono(8))
                                                 .foregroundStyle(APEXColor.secondaryInk)
-                                                .lineLimit(textSize >= .xxxLarge ? nil : 1)
                                         }
                                         if !textSize.isAccessibilitySize { Spacer(minLength: 6) }
                                         Image(systemName: "plus")

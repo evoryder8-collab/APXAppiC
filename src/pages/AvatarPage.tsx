@@ -152,7 +152,7 @@ export function AvatarPage() {
   const baseline = baselineForProfile(profile)
   const notes = profile && bespokeProtocolFor(profile) ? baselineNotes(profile) : []
   const score = Math.floor(now.overall)
-  const overallDelta = now.overall - before.overall
+  const overallDelta = Math.round((now.overall - before.overall) * 10) / 10
   const personalBest = Math.max(...snapshots.map((snapshot) => snapshot.overall))
   const nextMilestone = Math.min(100, Math.max(5, (Math.floor(now.overall / 5) + 1) * 5))
   const milestoneStart = Math.max(0, nextMilestone - 5)
@@ -211,7 +211,7 @@ export function AvatarPage() {
               <div className="mt-3 flex items-end gap-3"><p className="font-mono text-7xl leading-none font-bold tracking-[-0.08em] text-white" style={{ textShadow: '0 0 28px rgba(52,211,153,0.42)' }}>{score}</p><div className="pb-1"><p className="font-display text-base font-bold text-emerald-100">{t(identityTitle)}</p><p className="mt-0.5 text-[10px] font-medium text-white/55">{t(`Your strongest signal is ${strongestStat.label} at ${now[strongestStat.key].toFixed(0)}.`)}</p></div></div>
               <div className="mt-5"><div className="flex items-center justify-between font-mono text-[8px] font-bold tracking-wide text-white/45 uppercase"><span>{t('Progress to next unlock')}</span><span className="text-emerald-200">{nextMilestone}</span></div><div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10"><motion.div initial={{ width: 0 }} animate={{ width: `${milestoneProgress}%` }} transition={{ duration: 1, ease: EASE }} className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 shadow-[0_0_12px_rgba(52,211,153,0.7)]" /></div></div>
               <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/8 pt-3">
-                <IdentityMetric label="14-day change" value={`${overallDelta >= 0.05 ? '+' : ''}${overallDelta.toFixed(1)}`} positive={overallDelta >= 0} />
+                <IdentityMetric label="14-day change" value={`${overallDelta > 0 ? '+' : ''}${overallDelta.toFixed(1)}`} positive={overallDelta === 0 ? undefined : overallDelta > 0} />
                 <IdentityMetric label="Personal best" value={personalBest.toFixed(0)} positive={now.overall >= personalBest} />
                 <IdentityMetric label="Next unlock" value={String(nextMilestone)} positive />
               </div>
@@ -498,11 +498,11 @@ export function AvatarPage() {
   )
 }
 
-function IdentityMetric({ label, value, positive }: { label: string; value: string; positive: boolean }) {
+function IdentityMetric({ label, value, positive }: { label: string; value: string; positive?: boolean }) {
   return (
     <div className="min-w-0">
       <p className="truncate font-mono text-[7px] font-bold tracking-[0.1em] text-white/38 uppercase">{label}</p>
-      <p className={`mt-1 font-mono text-sm font-bold ${positive ? 'text-emerald-200' : 'text-amber-200'}`}>{value}</p>
+      <p className={`mt-1 font-mono text-sm font-bold ${positive == null ? 'text-white' : positive ? 'text-emerald-200' : 'text-amber-200'}`}>{value}</p>
     </div>
   )
 }

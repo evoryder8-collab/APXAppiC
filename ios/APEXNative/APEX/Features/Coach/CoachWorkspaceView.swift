@@ -391,7 +391,8 @@ private struct CoachClientStudioView: View {
                         CoachOverviewMetric(title: language.text("Average daily water"), value: hydration.averageLitres.map { language.format("%.2f L", $0) } ?? "—")
                     }
                     if let measurements = overview.measurements {
-                        CoachOverviewMetric(title: language.text("Current weight"), value: language.format("%.1f kg", measurements.weightKG))
+                        CoachOverviewMetric(title: language.text("Current weight"), value: WeightUnit.current(session.data.settings) == .pounds
+                            ? WeightUnit.pounds.format(kilograms: measurements.weightKG) : language.format("%.1f kg", measurements.weightKG))
                     }
                 }
             }

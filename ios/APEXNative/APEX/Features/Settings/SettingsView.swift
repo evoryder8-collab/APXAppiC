@@ -857,7 +857,7 @@ struct SettingsView: View {
                     Text(language.text(option.0)).font(APEXFont.body(11, weight: .bold))
                         .foregroundStyle(selected == option.1 ? APEXColor.violet : APEXColor.secondaryInk)
                         .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity).frame(minHeight: 45)
+                        .padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 45)
                         .background(selected == option.1 ? .white : .clear, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                         .shadow(color: selected == option.1 ? .black.opacity(0.07) : .clear, radius: 7, y: 3)
                 }.buttonStyle(.plain)

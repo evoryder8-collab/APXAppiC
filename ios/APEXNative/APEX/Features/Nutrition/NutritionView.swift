@@ -1263,7 +1263,6 @@ private struct DailyLogCard: View {
  * opens their supplements keeps them open.
  */
 struct CollapsibleSection<Content: View>: View {
-    @Environment(\.dynamicTypeSize) private var textSize
     let id: String
     let title: String
     let subtitle: String

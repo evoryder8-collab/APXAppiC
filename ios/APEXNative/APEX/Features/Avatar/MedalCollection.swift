@@ -284,7 +284,7 @@ private struct MedalDetail: View {
                         }
                     } label: {
                         Label(language.text(item.level == .gold ? "Practice again" : "Start quest"), systemImage: "play.fill")
-                            .font(.headline).frame(maxWidth: .infinity, minHeight: 54)
+                            .font(.headline).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 54)
                             .foregroundStyle(rankBase).background(rankMint, in: .capsule)
                     }
                     .buttonStyle(.plain)

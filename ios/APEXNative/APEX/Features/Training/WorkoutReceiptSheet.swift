@@ -166,8 +166,8 @@ struct WorkoutReceiptSheet: View {
                 Button(action: onClose) {
                     Text(language.text("Done"))
                         .font(APEXFont.body(15, weight: .bold))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 52)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, minHeight: 52)
                         .foregroundStyle(.white)
                         .background(APEXColor.violet.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }

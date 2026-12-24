@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { orderedSupplementCatalogue } from '../src/data/supplementCatalogue.ts'
+import { orderedSupplementCatalogue, searchSupplementCatalogue } from '../src/data/supplementCatalogue.ts'
 
 test('supplement browse order leads with protein and creatine, then stays alphabetical', () => {
   const entries = orderedSupplementCatalogue()
@@ -10,6 +10,12 @@ test('supplement browse order leads with protein and creatine, then stays alphab
   const remainder = entries.slice(2).map((entry) => entry.name)
   assert.deepEqual(remainder, [...remainder].sort((left, right) => left.localeCompare(right)))
   assert.equal(new Set(entries.map((entry) => entry.id)).size, entries.length)
+})
+
+test('a supplement is found the way people type it', () => {
+  for (const typed of ['omega 3', 'Omega-3', 'vitamind', 'b-12', 'co q10', 'l theanine']) assert.ok(searchSupplementCatalogue(typed).length > 0, typed)
+  assert.equal(searchSupplementCatalogue(' - ').length, orderedSupplementCatalogue().length)
+  assert.deepEqual(searchSupplementCatalogue('zzz'), [])
 })
 
 test('simple and nutrition surfaces use one shared supplement-stack editor', () => {

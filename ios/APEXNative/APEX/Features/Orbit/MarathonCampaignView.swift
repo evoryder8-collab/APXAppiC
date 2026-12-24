@@ -525,6 +525,7 @@ private struct ReadinessRow: View {
                     Text(language.text(component.state.replacingOccurrences(of: "_", with: " ").capitalized).uppercased(with: language.language.locale))
                         .font(APEXFont.mono(7))
                         .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
                         .frame(minHeight: 25)
                         .background(color.opacity(0.12), in: Capsule())
                         .foregroundStyle(color)

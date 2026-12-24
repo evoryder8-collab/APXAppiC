@@ -130,7 +130,7 @@ struct QuestAttemptView: View {
                 } else { stopTimer() }
             } label: {
                 Label(language.text(clockStart == nil ? "Start timer" : "Stop"), systemImage: clockStart == nil ? "timer" : "stop.fill")
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                    .font(.headline).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 50)
                     .background(.white.opacity(0.13), in: .capsule)
             }
             .accessibilityIdentifier("quest.timer")
