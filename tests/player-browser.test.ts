@@ -89,8 +89,19 @@ test('guided player in local mode', async t => {
       }
     })
   }
+  await t.test('the second round of a circuit begins with the first movement', async () => {
+    await mount(circuit, 'sync')
+    await page.getByText('1/5 · Bird-Dog').waitFor()
+    for (let step = 0; step < 4; step++) await click('Next')
+    await page.waitForTimeout(700)
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
+    await page.getByRole('button', { name: 'Skip', exact: true }).click()
+    await page.getByText('1/5 · Bird-Dog').waitFor()
+    assert.deepEqual([(await snap()).idx, (await snap()).countedReps], [2, { '0-1': 1 }])
+  })
   await unmount()
   await page.setViewportSize({ width: 390, height: 844 })
+  // From here on the page's clock is ahead of its animations: a finished card no longer fades out.
   await page.clock.pauseAt(new Date('2026-12-17T10:01:00Z'))
 
   await t.test('a circuit waits for the athlete on every movement', async () => {
@@ -107,7 +118,10 @@ test('guided player in local mode', async t => {
     await shows(1, 'Bird-Dog', '6 reps per side')
     assert.equal((await snap()).idx, 0)
     assert.ok(await clip.evaluate(video => video.currentTime < 5))
-    assert.equal(await page.getByRole('button', { name: 'Previous' }).count(), 0)
+    const back = page.getByRole('button', { name: 'Previous' })
+    assert.equal(await back.getAttribute('aria-disabled'), 'true')
+    await click('Previous')
+    await shows(1, 'Bird-Dog', '6 reps per side')
     await click('Next')
     await run(12000)
     await shows(2, 'Wall Slide', '10 reps')
@@ -123,7 +137,11 @@ test('guided player in local mode', async t => {
     await shows(4, 'Side Plank', '20–30 seconds per side')
     assert.equal(await page.getByRole('button', { name: 'Done', exact: true }).count(), 0)
     assert.deepEqual((await snap()).countedReps, {})
+    // Done takes the place of Next, so a double tap must not end the round.
     await click('Next')
+    await click('Done')
+    await run(300)
+    assert.deepEqual([(await snap()).idx, (await snap()).countedReps], [0, {}])
     await run(30000)
     await shows(5, 'Wrist Extensor Isometric', '20 seconds per side')
     assert.equal(await page.getByRole('button', { name: 'Next', exact: true }).count(), 0)
@@ -131,10 +149,38 @@ test('guided player in local mode', async t => {
     await run(100)
     const rest = await snap()
     assert.deepEqual([rest.idx, rest.countedReps], [1, { '0-1': 1 }])
-    // The second round begins with the first movement again.
-    await click('Checkpoint 3')
-    await page.getByText('1/5 · Bird-Dog').waitFor() // the finished set fades out first
-    await shows(1, 'Bird-Dog', '6 reps per side')
+  })
+
+  await t.test('a reload keeps the movement of a circuit and its checkpoint starts the round again', async () => {
+    await mount(circuit, 'sync')
+    await page.getByText('1/5 · Bird-Dog').waitFor()
+    for (let step = 0; step < 3; step++) await click('Next')
+    await run(6000)
+    await page.evaluate(() => window.player.reopen())
+    await page.getByText('4/5 · Side Plank').waitFor()
+    await click('Checkpoint 1')
+    await page.getByText('1/5 · Bird-Dog').waitFor()
+    for (const damaged of ['1', 'length', 9, 1.5, null]) {
+      await page.evaluate(circuitStep => window.player.reopen({ circuitStep }), damaged)
+      await page.getByText('1/5 · Bird-Dog').waitFor()
+      assert.equal(await page.getByRole('button', { name: 'Next', exact: true }).count(), 1, String(damaged))
+    }
+  })
+
+  await t.test('the buttons of a circuit stay where they are and are large enough to hit', async t => {
+    t.after(() => page.setViewportSize({ width: 390, height: 844 }))
+    await page.setViewportSize({ width: 320, height: 568 })
+    await mount(circuit, 'sync')
+    await page.getByText('1/5 · Bird-Dog').waitFor()
+    const place = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())!
+    const first = await place('Next')
+    for (let step = 1; step < 4; step++) {
+      await click('Next')
+      assert.deepEqual(await place('Next'), first, `movement ${step + 1}`)
+    }
+    // The layout size: the card is still growing to its full size on the stopped clock.
+    const back = await page.getByRole('button', { name: 'Previous' }).evaluate(({ offsetWidth, offsetHeight }: HTMLElement) => [offsetWidth, offsetHeight])
+    assert.ok(Math.min(...back) >= 44, String(back))
   })
 
   await t.test('an introduction that ends late keeps the movement the athlete moved on to', async () => {

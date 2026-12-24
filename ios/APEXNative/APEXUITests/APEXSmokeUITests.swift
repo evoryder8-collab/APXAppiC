@@ -80,7 +80,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2))
         // The digits of an Arabic keyboard.
         rir.typeText("٣")
-        XCTAssertTrue(becomes(rir, "value == '3'"))
+        XCTAssertTrue(becomes(app.buttons["exercise-fact-rir-option-3"], "selected == true"))
         load.tap()
         load.typeText("٤٢٫٥")
 
@@ -748,7 +748,7 @@ final class APEXSmokeUITests: XCTestCase {
         for _ in 0..<4 { next.tap() }
         XCTAssertTrue(becomes(guest.descendants(matching: .any)["workout-movement-artwork"], "value BEGINSWITH '5/5'"))
         XCTAssertFalse(next.exists || guest.buttons["workout-end-set"].exists || guest.buttons["workout-pause-set"].exists)
-        XCTAssertTrue(guest.buttons["workout-previous-movement"].exists)
+        XCTAssertTrue(guest.buttons["workout-previous-movement"].isEnabled)
         capture("guest-of-a-host-without-a-name")
     }
 
@@ -3349,7 +3349,8 @@ final class APEXSmokeUITests: XCTestCase {
         let done = app.buttons["workout-end-set"], card = app.descendants(matching: .any)["workout-phase-active"]
         let movements = [("Bird-Dog", "6", "reps · per side"), ("Wall Slide", "10", "reps"), ("Band Pull-Apart", "15", "reps"),
                          ("Side Plank", "20–30", "seconds · per side"), ("Wrist Extensor Isometric", "20", "seconds · per side")]
-        XCTAssertFalse(back.exists)
+        XCTAssertFalse(back.isEnabled)
+        XCTAssertGreaterThanOrEqual(min(back.frame.width, back.frame.height), 43.5, "\(back.frame)")
         for (index, movement) in movements.enumerated() {
             XCTAssertTrue(becomes(image, "value == %@", "\(index + 1)/5 · \(movement.0)"), "\(movement.0): \(image.value ?? "")")
             let dose = card.staticTexts[movement.2]
@@ -3367,13 +3368,25 @@ final class APEXSmokeUITests: XCTestCase {
                 next.tap()
                 XCTAssertTrue(becomes(image, "value == '3/5 · Band Pull-Apart'"))
             }
-            next.tap()
+            // Done takes the place of Next, so a double tap must not end the round.
+            if index == 3 { next.doubleTap() } else { next.tap() }
         }
         XCTAssertFalse(next.exists)
         done.tap()
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
         app.buttons["workout-skip-rest"].tap()
         XCTAssertTrue(becomes(image, "value == '1/5 · Bird-Dog'"), "The second round begins with the first movement")
+    }
+
+    func testACircuitOpensAgainOnTheMovementItWasClosedOn() {
+        for role in ["solo", "host"] {
+            let app = openPlayer(["-fitr-ui-test-posture", "-fitr-ui-test-circuit-reopened"], role: role)
+            let image = app.descendants(matching: .any)["workout-movement-artwork"]
+            XCTAssertTrue(becomes(image, "value == '4/5 · Side Plank'"), "\(role): \(image.value ?? "")")
+            sleep(2)
+            XCTAssertEqual(image.value as? String, "4/5 · Side Plank", role)
+            app.terminate()
+        }
     }
 
     private func openPlayer(_ flags: [String] = ["-fitr-ui-test-posture"], role: String = "solo",
@@ -3632,6 +3645,7 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertTrue(becomes(image, "value BEGINSWITH %@", "\(step)/5"))
         }
         XCTAssertTrue(done.isHittable)
+        sleep(1) // Done takes no tap in the first moment after Next.
         done.tap()
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
     }
@@ -3659,6 +3673,17 @@ final class APEXSmokeUITests: XCTestCase {
         print("Circuit \(image.frame), Done \(done.frame), drawn caption \(caption)")
         XCTAssertTrue(caption.contains("1/5") && caption.contains("Bird-Dog"), caption)
         finishCircuitRound(in: app)
+        app.terminate()
+        // The longest words for Resume and for repetitions.
+        for language in ["de", "it"] {
+            let other = openPlayer(language: language, size: "AccessibilityXXXL")
+            other.buttons["workout-next-movement"].tap()
+            other.buttons["workout-pause-set"].tap()
+            XCTAssertTrue(other.buttons["workout-previous-movement"].isHittable && other.buttons["workout-next-movement"].isHittable)
+            other.scrollViews.firstMatch.swipeUp()
+            capture("circuit-ax-xxxl-\(language)")
+            other.terminate()
+        }
     }
 
     func testCircuitBreakOnlyAnnouncesTheFinishedSet() {

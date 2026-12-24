@@ -1049,6 +1049,19 @@ final class AppSession {
                     exercise.restSeconds = 45
                     exercise.perSide = false
                 }
+                if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-circuit-reopened") {
+                    // The app was closed on the fourth movement of the first round.
+                    var execution = GuidedSetExecution(perSide: false)
+                    execution.circuitStep = 3
+                    PlayerTimeline.DraftStore.save(PlayerTimeline.SessionDraft(
+                        userID: exercise.userID, dayID: exercise.programDayID,
+                        date: Date().apexDateKey, lite: false, exerciseIDs: [exercise.id],
+                        phase: "active", currentIndex: 0, currentSet: 1, actualReps: 1, currentWeight: 0,
+                        timerRemaining: 0, timerTotal: 0, paused: false, setInputs: [],
+                        startedAt: Date().addingTimeInterval(-120), repElapsed: 20, announcedRep: 0,
+                        persistedAt: Date().ISO8601Format(), setExecution: execution
+                    ))
+                }
                 data.exercises.removeAll { $0.programDayID == exercise.programDayID }
                 data.exercises.append(exercise)
                 data.settings?.voiceOn = false

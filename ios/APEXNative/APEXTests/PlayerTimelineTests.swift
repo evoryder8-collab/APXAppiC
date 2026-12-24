@@ -1297,8 +1297,8 @@ final class PlayerTimelineTests: XCTestCase {
         let circuit = try XCTUnwrap(ExerciseCatalog.postureCircuit)
         var gate = GuidedCadenceGate()
         let token = try XCTUnwrap(gate.begin(voiceEnabled: true))
-        func sample(_ second: Double, running: Bool, index: Int?) throws {
-            let view = GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: second, advancing: running)
+        func sample(_ second: Double, running: Bool, step: Int? = nil, index: Int?) throws {
+            let view = GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: second, advancing: running, circuitStep: step)
             let expected = index.map { "\($0 + 1)/5 · \(LanguageState.shared.text(circuit.steps[$0].name))" } ?? ""
             XCTAssertEqual(view.accessibilityValueText(reduceMotion: true), expected)
             let rendered = ImageRenderer(content: view.content(reduceMotion: true)
@@ -1321,6 +1321,8 @@ final class PlayerTimelineTests: XCTestCase {
         for (second, index) in [(0.0, 0), (circuit.secondsPerExample - 0.01, 0), (circuit.secondsPerExample, 1), (14.0, 2)] {
             try sample(second, running: gate.allowsTick(paused: false, foreground: true), index: index)
         }
+        // In the workout the movement stands there from the start and stays.
+        for (second, running) in [(0.0, false), (14.0, true)] { try sample(second, running: running, step: 3, index: 3) }
     }
 
     @MainActor
@@ -1346,7 +1348,6 @@ final class PlayerTimelineTests: XCTestCase {
         let artwork = try XCTUnwrap(GuidedArtwork.movement(exercise))
         let previous = LanguageState.shared.language
         defer { LanguageState.shared.language = previous }
-        let step5Elapsed = circuit.duration - 1.0
         let ax5 = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
 
         for lang in AppLanguage.allCases {
@@ -1356,8 +1357,8 @@ final class PlayerTimelineTests: XCTestCase {
             var fullTextHeight: CGFloat = 0
             ax5.performAsCurrent {
                 let host = UIHostingController(
-                    rootView: GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: step5Elapsed,
-                                                advancing: true, mediaMaxHeight: 108)
+                    rootView: GuidedArtworkView(artwork: artwork, exercise: exercise, elapsed: 30,
+                                                advancing: true, mediaMaxHeight: 108, circuitStep: 4)
                         .environment(\.dynamicTypeSize, .accessibility5)
                 )
                 host.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge

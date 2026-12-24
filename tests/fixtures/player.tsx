@@ -71,6 +71,13 @@ function mount(changes = {}, speechMode = '', language = 'en') {
 export const player = {
   mount,
   unmount: () => flushSync(() => root.render(null)),
+  /** The page loaded again, with the saved workout as it is or changed. */
+  reopen(changes = {}) {
+    player.unmount()
+    const key = Object.keys(localStorage).find(k => k.startsWith('apex.player.v2.'))!
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), ...changes }))
+    flushSync(() => root.render(<App />))
+  },
   obsolete: () => {
     if (!obsolete) throw new Error('No original announcement timer')
     flushSync(obsolete)

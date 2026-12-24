@@ -117,9 +117,7 @@ function reducer(state: PlayerState, action: Action): PlayerState {
     case 'jump':
       return {
         ...state, idx: action.idx, elapsed: 0, paused: false, completedAt: null, completionTimeUnknown: false,
-        warmupSeconds: action.warmupSeconds ?? state.warmupSeconds,
-        // The end of a spoken introduction restarts its own set, which must not lose the movement.
-        circuitStep: action.idx === state.idx ? state.circuitStep : undefined,
+        warmupSeconds: action.warmupSeconds ?? state.warmupSeconds, circuitStep: undefined,
       }
     case 'circuitStep':
       return { ...state, circuitStep: action.step, elapsed: 0, paused: false }
@@ -248,7 +246,7 @@ export function Player() {
           results: restoredResults,
           warmupSeconds: Number.isSafeInteger(saved.warmupSeconds) && (saved.warmupSeconds ?? 0) > 0 ? saved.warmupSeconds : undefined,
           countedReps: saved.countedReps ?? {},
-          circuitStep: postureCircuit.steps[saved.circuitStep ?? 0] ? saved.circuitStep : undefined,
+          circuitStep: Number.isInteger(saved.circuitStep) && postureCircuit.steps[saved.circuitStep!] ? saved.circuitStep : undefined,
           startedAt: saved.startedAt ?? new Date().toISOString(),
           completedAt,
           completionTimeUnknown: restoredFinished && completedAt == null,
@@ -263,6 +261,7 @@ export function Player() {
   const date = performedWorkoutDay(prescriptionDate, zonedClock(state.startedAt, playerTimeZone).date)
   // Set once the finished workout is saved: its draft is gone and must not be written back.
   const savedRef = useRef(false)
+  const movementShownAt = useRef(-Infinity) // when the circuit last changed its movement
 
   /* persist on change so backgrounding mid-session loses nothing */
   useEffect(() => {
@@ -822,6 +821,8 @@ export function Player() {
                 onSkipRest={advance}
                 onExtendRest={() => dispatch({ type: 'extend', seconds: 30 })}
                 onEndSet={(reps) => {
+                  // Done takes the place of Next: a double tap on Next must not end the round.
+                  if (performance.now() - movementShownAt.current < 600) return
                   dispatch({ type: 'endSet', key: block.kind === 'set' ? block.resultKey : '', reps })
                   advance()
                 }}
@@ -829,6 +830,7 @@ export function Player() {
                 onCircuitStep={(step) => {
                   announcementGate.cancel()
                   setSetAnnouncementReady(true)
+                  movementShownAt.current = performance.now()
                   dispatch({ type: 'circuitStep', step })
                   if (voice) speak(voiceText(postureCircuit.steps[step].name), language)
                 }}
@@ -1202,7 +1204,7 @@ function BlockView(props: {
           ) : movement ? (
             <p aria-live="polite" className="mt-2 font-mono text-2xl font-bold" style={{ color: accent.deep }}>
               {t(`${movement.amount} ${movement.unit}`)}
-              {movement.perSide && <span className="block text-sm font-semibold text-ink-faint">{t('per side')}</span>}
+              <span className={`block text-sm font-semibold text-ink-faint ${movement.perSide ? '' : 'invisible'}`}>{t('per side')}</span>
             </p>
           ) : (
             <p className="mt-4 font-mono text-2xl font-bold" style={{ color: accent.deep }}>
@@ -1211,8 +1213,8 @@ function BlockView(props: {
           )}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2 max-[360px]:gap-1 max-[360px]:*:px-2">
             <PauseButton paused={props.paused} onPause={props.onPause} accent={accent} />
-            {movement && step > 0 && (
-              <GhostButton onClick={() => props.onCircuitStep(step - 1)}>
+            {movement && (
+              <GhostButton className="min-h-11 min-w-11" ariaDisabled={step === 0} onClick={() => props.onCircuitStep(step - 1)}>
                 <ChevronLeftIcon className="h-5 w-4" /><span className="sr-only">{t('Previous')}</span>
               </GhostButton>
             )}

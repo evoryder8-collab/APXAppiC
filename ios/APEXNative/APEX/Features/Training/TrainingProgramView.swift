@@ -1917,6 +1917,8 @@ struct WorkoutPlayerView: View {
     @State private var performedFinish: Date?
     @State private var reviewedCompletionRows: Set<Int> = []
     @State private var lastClockTick = Date()
+    /// When the circuit last changed its movement, in seconds since the phone was started.
+    @State private var movementShownAt: TimeInterval = 0
     @State private var suspendedAt: Date?
     @State private var lastDraftSave = Date.distantPast
     @State private var showAlreadyFinished = false
@@ -2165,6 +2167,9 @@ struct WorkoutPlayerView: View {
         }
     }
 
+    /// A circuit has a small arrow beside its buttons, so its whole row is 44 points high.
+    private var activeButtonHeight: CGFloat? { circuit == nil ? nil : 30 }
+
     @ViewBuilder
     private func pauseButton(maxWidth: CGFloat? = nil) -> some View {
         if canPress {
@@ -2172,7 +2177,7 @@ struct WorkoutPlayerView: View {
                 press(paused ? .resume : .pause) { paused.toggle() }
             } label: {
                 Text(language.text(paused ? "Resume" : "Pause"))
-                    .frame(maxWidth: maxWidth)
+                    .frame(maxWidth: maxWidth, minHeight: activeButtonHeight)
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("workout-pause-set")
@@ -2185,10 +2190,15 @@ struct WorkoutPlayerView: View {
         let next = circuitStep.flatMap { step in circuit.flatMap { step + 1 < $0.steps.count ? step + 1 : nil } }
         if canPress || next != nil {
             Button {
-                if let next { showCircuitStep(next) } else { press(.advance) { endCurrentSet(skipped: false) } }
+                if let next {
+                    showCircuitStep(next)
+                } else if ProcessInfo.processInfo.systemUptime - movementShownAt > 0.6 {
+                    // Done takes the place of Next: a double tap on Next must not end the round.
+                    press(.advance) { endCurrentSet(skipped: false) }
+                }
             } label: {
                 Label(language.text(next == nil ? "Done" : "Next"), systemImage: next == nil ? "checkmark" : "arrow.right")
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: activeButtonHeight)
             }
             .buttonStyle(.borderedProminent)
             .tint(accent)
@@ -2198,9 +2208,12 @@ struct WorkoutPlayerView: View {
 
     @ViewBuilder
     private var previousMovementButton: some View {
-        if let circuitStep, circuitStep > 0 {
-            Button { showCircuitStep(circuitStep - 1) } label: { Image(systemName: "chevron.left").frame(minWidth: 24) }
+        if let circuitStep {
+            Button { showCircuitStep(circuitStep - 1) } label: {
+                Image(systemName: "chevron.left").frame(minWidth: 24, minHeight: activeButtonHeight)
+            }
                 .buttonStyle(.bordered)
+                .disabled(circuitStep == 0)
                 .accessibilityLabel(language.text("Previous"))
                 .accessibilityIdentifier("workout-previous-movement")
         }
@@ -2222,6 +2235,7 @@ struct WorkoutPlayerView: View {
         guard let circuit else { return }
         cancelAnnouncement()
         setExecution.circuitStep = step
+        movementShownAt = ProcessInfo.processInfo.systemUptime
         if room == nil {
             // A shared workout keeps the room's clock and its pause.
             repElapsed = 0
@@ -2229,7 +2243,9 @@ struct WorkoutPlayerView: View {
             paused = false
         }
         persistDraft()
-        WorkoutAudioCoach.shared.speak([.exercise(spoken: language.text(circuit.steps[step].name))], enabled: voiceOn)
+        // VoiceOver says the name itself, with the amount.
+        WorkoutAudioCoach.shared.speak([.exercise(spoken: language.text(circuit.steps[step].name))],
+                                       enabled: voiceOn && !UIAccessibility.isVoiceOverRunning)
         UIAccessibility.post(notification: .announcement, argument:
             "\(circuit.caption(at: step, language: language)), \(circuit.steps[step].amount) \(circuit.dose(at: step, language: language))")
     }
@@ -2308,10 +2324,12 @@ struct WorkoutPlayerView: View {
             initializePlayer()
             syncScreenLock()
             if voiceOn {
-                let movements = ExerciseCatalog.postureCircuit.map { circuit in
-                    exercises.contains { ExerciseCatalog.artworkMovementID(for: $0) == circuit.stem } ? circuit.steps.map(\.name) : []
-                } ?? []
-                let names = (exercises.map(\.name) + movements).map { (name: $0, spoken: language.text($0)) }
+                var names = exercises.map { (name: $0.name, spoken: language.text($0.name)) }
+                if let circuit = ExerciseCatalog.postureCircuit,
+                   let row = exercises.first(where: { ExerciseCatalog.artworkMovementID(for: $0) == circuit.stem }) {
+                    // The server voices only what belongs to an exercise of the person's own plan.
+                    names += circuit.steps.map { (name: row.name, spoken: language.text($0.name)) }
+                }
                 let code = language.language.rawValue
                 Task { await WorkoutVoiceNames.prefetch(names, language: code) }
             }
@@ -3071,7 +3089,7 @@ struct WorkoutPlayerView: View {
                                 .font(APEXFont.mono(56, cap: 72))
                                 .foregroundStyle(accent)
                             Text(circuit.dose(at: circuitStep, language: language))
-                                .font(APEXFont.mono(15))
+                                .font(APEXFont.mono(15, cap: 44))
                                 .foregroundStyle(APEXColor.secondaryInk)
                                 .multilineTextAlignment(.center)
                         }
@@ -3926,7 +3944,7 @@ struct WorkoutPlayerView: View {
             parts.append(side == .left ? .line("cue.left", fallback: language.text("Left side"))
                 : .line("cue.right", fallback: language.text("Right side")))
         }
-        if let circuit { parts.append(.exercise(spoken: language.text(circuit.steps[0].name))) }
+        if let circuit, let circuitStep { parts.append(.exercise(spoken: language.text(circuit.steps[circuitStep].name))) }
         return parts
     }
 
@@ -4162,6 +4180,9 @@ struct WorkoutPlayerView: View {
                               lastSeen: offset == 0 && previous.phase == .work ? previous : nil)
             }
         }
+        // The same round, opened again after the app was closed, goes on with its movement.
+        let reopened = previous == nil && phase == .active && currentWorkOffset == step.position
+            && setExecution.side?.rawValue == step.side?.rawValue
         if workSequence.indices.contains(step.position) {
             currentIndex = workSequence[step.position].exerciseIndex
             currentSet = workSequence[step.position].setNumber
@@ -4178,7 +4199,7 @@ struct WorkoutPlayerView: View {
             if changed { WorkoutAudioCoach.shared.speak([.line("cue.warmup", fallback: language.text("Warm-up started"))], enabled: voiceOn) }
             phase = .warmup
         case .work:
-            if changed { enterRoomWork(step) }
+            if changed { enterRoomWork(step, circuitStep: reopened ? setExecution.circuitStep : nil) }
             phase = .active
             guard let current else { break }
             repElapsed = max(0, step.elapsed - room.timeline.leadIn(step.side))
@@ -4207,7 +4228,7 @@ struct WorkoutPlayerView: View {
         }
     }
 
-    private func enterRoomWork(_ step: TrainTogether.Step) {
+    private func enterRoomWork(_ step: TrainTogether.Step, circuitStep: Int?) {
         cancelAnnouncement()
         guard workSequence.indices.contains(step.position) else { return }
         let position = workSequence[step.position]
@@ -4218,6 +4239,7 @@ struct WorkoutPlayerView: View {
             setExecution = GuidedSetExecution(perSide: step.side != nil)
             currentWeight = suggestedWeight
         }
+        setExecution.circuitStep = circuitStep
         actualReps = timedSeconds(exercise) == nil && !PlayerTimeline.usesAutomaticCadence(for: exercise)
             ? (targetReps(exercise) ?? 0)
             : 0

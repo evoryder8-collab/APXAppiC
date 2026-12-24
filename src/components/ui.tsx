@@ -162,19 +162,22 @@ export function GhostButton({
   onClick,
   className = '',
   disabled = false,
+  ariaDisabled = false,
 }: {
   children: ReactNode
   onClick?: () => void
   className?: string
   disabled?: boolean
+  ariaDisabled?: boolean // like disabled, but the keyboard focus stays on it
 }) {
   return (
     <motion.button
       type="button"
       disabled={disabled}
-      whileTap={{ scale: 0.97 }}
-      onClick={onClick}
-      className={`glass inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold text-ink disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      aria-disabled={ariaDisabled || undefined}
+      whileTap={ariaDisabled ? undefined : { scale: 0.97 }}
+      onClick={ariaDisabled ? undefined : onClick}
+      className={`glass inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold text-ink disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${className}`}
     >
       {children}
     </motion.button>
