@@ -891,11 +891,12 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue([picker.label, picker.value as? String ?? ""].joined().localizedCaseInsensitiveContains("Squat · Goblet"))
         // VoiceOver reads the points of the chart below: "8 Nov 2026", not "2026-11-08".
         XCTAssertTrue(scrollUntilVisible(app.staticTexts["Best working load"].firstMatch, in: app))
-        func points(_ pattern: String) -> Int {
-            app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", pattern)).count
+        func points(_ pattern: String) -> XCUIElementQuery {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", pattern))
         }
-        XCTAssertEqual(points("[0-9]{4}-[0-9]{2}-[0-9]{2}"), 0)
-        XCTAssertGreaterThan(points("[0-9]{1,2} [A-Z][a-z]{2,3} [0-9]{4}"), 0)
+        // iOS 27 reports the points of a chart once the chart is on the screen.
+        XCTAssertTrue(scrollUntilVisible(points("[0-9]{1,2} [A-Z][a-z]{2,3} [0-9]{4}").firstMatch, in: app, attempts: 6))
+        XCTAssertEqual(points("[0-9]{4}-[0-9]{2}-[0-9]{2}").count, 0)
         XCTAssertTrue(scrollUpUntilVisible(picker, in: app))
         picker.tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", "Squat · Goblet")).firstMatch.waitForExistence(timeout: 3))
@@ -2483,6 +2484,7 @@ final class APEXSmokeUITests: XCTestCase {
     /// Replaces a short number: the caret goes behind it first.
     private func retype(_ field: XCUIElement, _ text: String) {
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+        XCTAssertTrue(becomes(field, "hasKeyboardFocus == true"))
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + text)
     }
 

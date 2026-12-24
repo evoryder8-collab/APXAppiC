@@ -36,9 +36,10 @@ enum APEXFont {
     }
 
     /* Monospaced text is mostly numbers in tight columns, so it scales against
-       a caption, which grows more gently than body. */
-    static func mono(_ size: CGFloat, weight: Font.Weight = .semibold, cap: CGFloat = .infinity) -> Font {
-        .system(size: min(scaled(size, .caption1), cap), weight: weight, design: .monospaced)
+       a caption, which grows more gently than body. A small label stops at twice its size: the longest word of
+       one, "REGENERATIONSRHYTHMUS", would break inside a card on a 375 point phone. */
+    static func mono(_ size: CGFloat, weight: Font.Weight = .semibold, cap: CGFloat? = nil) -> Font {
+        .system(size: min(scaled(size, .caption1), cap ?? (size <= 11 ? 22 : .infinity)), weight: weight, design: .monospaced)
     }
 
     static func body(_ size: CGFloat = 16, weight: Font.Weight = .regular, cap: CGFloat = .infinity) -> Font {

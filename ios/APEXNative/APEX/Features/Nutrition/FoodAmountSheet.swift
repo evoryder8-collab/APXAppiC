@@ -449,6 +449,7 @@ struct FoodAmountSheet: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(APEXColor.amber.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("food-amount-preview")
     }
 

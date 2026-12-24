@@ -803,7 +803,7 @@ private struct NutrientPatternsCard: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("nutrient-pattern-period")
 
-                HStack(alignment: .top, spacing: 8) {
+                TileRow(spacing: 8) {
                     summaryTile(
                         value: "\(summary.observedDays)/\(summary.calendarDays)",
                         label: language.text("Observed days"),
@@ -865,6 +865,7 @@ private struct NutrientPatternsCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nutrient-patterns-board")
     }
 
@@ -874,7 +875,7 @@ private struct NutrientPatternsCard: View {
                 .font(APEXFont.mono(17))
                 .foregroundStyle(color)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(label.uppercased())
+            WholeWordText(text: label.uppercased())
                 .font(APEXFont.mono(8))
                 .foregroundStyle(APEXColor.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)

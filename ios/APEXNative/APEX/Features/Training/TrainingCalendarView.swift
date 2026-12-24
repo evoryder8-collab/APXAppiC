@@ -155,6 +155,7 @@ struct TrainingCalendarView: View {
                 FlowLegend(items: types, states: states, language: language)
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("training-calendar")
         .onAppear { month = APEXDateMath.date(from: session.browsingDate.apexDateKey) ?? month }
     }

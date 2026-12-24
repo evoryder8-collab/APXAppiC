@@ -882,6 +882,7 @@ struct ProgressPhotoViewer: View {
         }
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("progress-photo-viewer")
     }
 }

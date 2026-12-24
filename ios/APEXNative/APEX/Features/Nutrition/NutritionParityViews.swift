@@ -1496,6 +1496,7 @@ struct APEXDaylineView: View {
         )
         .overlay(RoundedRectangle(cornerRadius: 34).stroke(Color.white.opacity(0.12)))
         .shadow(color: APEXColor.teal.opacity(0.18), radius: 24, y: 12)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nutrition-dayline")
         .sheet(item: $openedWorkout) { finished in
             WorkoutReceiptSheet(sessionID: finished.id) { openedWorkout = nil }

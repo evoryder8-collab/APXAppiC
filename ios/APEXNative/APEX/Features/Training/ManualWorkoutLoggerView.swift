@@ -229,6 +229,7 @@ struct ManualWorkoutLoggerView: View {
                         .accessibilityLabel(language.text("Remove"))
                         .accessibilityIdentifier("manual-workout-watch-remove")
                     }
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("manual-workout-watch-attached")
                 }
                 ForEach(offers.all.filter { $0.id != attached?.id }) { offer in

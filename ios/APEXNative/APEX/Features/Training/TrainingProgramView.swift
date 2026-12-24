@@ -421,7 +421,6 @@ struct TrainingProgramView: View {
                             selectedDay = CalendarDaySelection(date: day, programDayID: nil)
                         }
                     }
-                    .accessibilityIdentifier("training-calendar")
                 }
 
                 CompletedWorkoutHistoryCards(date: session.browsingDate.apexDateKey, accent: accent)

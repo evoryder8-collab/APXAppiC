@@ -36,9 +36,9 @@ struct PortalHomeView: View {
                     onOpenNudges: { showNudges = true }
                 )
 
-                HStack {
+                StackingRow {
                     PortalModeSwitcher()
-                    Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(language.text("Full control"))
                         .font(APEXFont.mono(9))
                         .tracking(1)

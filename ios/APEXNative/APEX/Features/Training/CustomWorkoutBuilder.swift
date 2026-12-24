@@ -868,6 +868,7 @@ struct CustomWorkoutBuilder: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("custom-workout-selected-\(pick.wrappedValue.item.id)")
     }
 

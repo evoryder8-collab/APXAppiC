@@ -231,6 +231,7 @@ struct WorkoutInsightsCard: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("workout-insights-card")
         .onAppear(perform: useOldestEvidenceForCustomRange)
         .onChange(of: ownerID) { _, _ in
