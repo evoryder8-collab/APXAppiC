@@ -21,7 +21,6 @@ private struct CoachSimpleShortcut: View {
                 Text(subtitle)
                     .font(APEXFont.body(10, weight: .semibold, cap: 18)) // above the page, so it leaves the page its room
                     .foregroundStyle(APEXColor.secondaryInk)
-                    .lineLimit(textSize >= .xxxLarge ? nil : 2)
             }
             Spacer()
             Image(systemName: "chevron.right")
@@ -1016,7 +1015,6 @@ private struct NextActionCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(language.text(action.title))
                             .font(APEXFont.display(23, cap: 37))
-                            .lineLimit(textSize >= .xxxLarge ? nil : 2)
                         Text(language.text(action.meta))
                             .font(APEXFont.body(11, weight: .semibold))
                             .foregroundStyle(APEXColor.secondaryInk)
@@ -1119,7 +1117,6 @@ private struct SimpleShortcutCard: View {
                         Text(language.text(subtitle))
                             .font(APEXFont.body(10, weight: .medium))
                             .foregroundStyle(APEXColor.secondaryInk)
-                            .lineLimit(dynamicTypeSize >= .xxxLarge ? nil : 2)
                             .multilineTextAlignment(.leading)
                     }
                 }

@@ -877,7 +877,7 @@ struct SettingsView: View {
                 Text(language.text(title)).font(APEXFont.body(14, weight: .bold, cap: 33))
                 if let subtitle {
                     Text(language.text(subtitle)).font(APEXFont.body(10, weight: .medium))
-                        .foregroundStyle(APEXColor.secondaryInk).lineLimit(textSize >= .xxxLarge ? nil : 3)
+                        .foregroundStyle(APEXColor.secondaryInk)
                 }
             }
             if !textSize.isAccessibilitySize { Spacer(minLength: 8) }

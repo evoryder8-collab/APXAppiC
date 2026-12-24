@@ -246,7 +246,6 @@ struct NutritionGlanceCard: View {
         HStack(spacing: 7) {
             Text(language.text("Nutrition at a glance"))
                 .font(APEXFont.display(dynamicTypeSize.isAccessibilitySize ? 17 : 26))
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
             if showsDisclosure {
                 Image(systemName: "arrow.up.right")
@@ -425,7 +424,6 @@ struct APEXDateNavigator: View {
                         .gregorian(language.language.locale)).uppercased(with: language.language.locale))
                         .font(APEXFont.mono(10))
                         .tracking(1.25)
-                        .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(isToday ? language.text("TODAY") : language.text("OPEN CALENDAR"))
@@ -1263,7 +1261,6 @@ struct APEXDaylineView: View {
                 }
                 .font(APEXFont.mono(7))
                 .foregroundStyle(.white.opacity(0.72))
-                .lineLimit(textSize >= .xxxLarge ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 8)

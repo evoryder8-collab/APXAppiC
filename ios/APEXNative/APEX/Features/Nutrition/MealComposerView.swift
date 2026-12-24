@@ -179,6 +179,7 @@ struct MealComposerView: View {
     let request: MealComposerRequest
 
     @State private var draft: MealComposerDraft
+    @FocusState private var nameFocused: Bool
     @State private var density: MealComposerDensity = .compact
     @State private var selectionMode = false
     @State private var selectedItemIDs: Set<UUID> = []
@@ -397,8 +398,14 @@ struct MealComposerView: View {
                             .foregroundStyle(APEXColor.secondaryInk)
                         TextField(language.text("Meal name"), text: Binding(
                             get: { request.shownName(draft.displayName, in: language) },
-                            set: { draft.displayName = request.storedName($0, in: language) }
-                        ))
+                            set: { typed in
+                                draft.displayName = request.storedName(typed.replacingOccurrences(of: "\n", with: ""), in: language)
+                                // A field of several lines types the Return key instead of closing the keyboard.
+                                if typed.contains("\n") { nameFocused = false }
+                            }
+                        ), axis: .vertical)
+                            .focused($nameFocused)
+                            .submitLabel(.done)
                             .font(APEXFont.display(26, cap: 44))
                             .textInputAutocapitalization(.words)
                             .accessibilityIdentifier("meal-composer-name")

@@ -52,7 +52,7 @@ struct AvatarView: View {
             TrainingProfile90.summarize(ownerID: $0.ownerID, data: session.data, through: Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day()))
         }
         ScrollView {
-            LazyVStack(spacing: 20) {
+            VStack(spacing: 20) {
                 APEXTopBar(profile: session.profile) { session.openPortalDestination(.settings) }
                 pageHeader
                 /* Ordered by how often it is looked at, not by when it was
@@ -1158,7 +1158,7 @@ private struct TrainingProfileCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(language.text("90-day training profile")).font(APEXFont.body(14, weight: .bold, cap: 38))
                 Text(language.text(profile.category)).font(APEXFont.display(25, cap: 37))
-                Text(language.dateKey(profile.from) + " – " + language.dateKey(profile.to))
+                Text(profile.from == profile.to ? language.dateKey(profile.to) : language.dateKey(profile.from).unbroken + " – " + language.dateKey(profile.to).unbroken)
                     .font(APEXFont.mono(11)).foregroundStyle(APEXColor.secondaryInk)
                 ForEach(profile.metrics(language: language), id: \.key) { metric in
                     fact(metric.key, metric.value)

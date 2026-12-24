@@ -1908,7 +1908,7 @@ final class APEXSmokeUITests: XCTestCase {
         tapClearOfDock(breakfast)
 
         XCTAssertTrue(app.buttons["meal-food-picker-open"].waitForExistence(timeout: 3))
-        let composerName = app.textFields["meal-composer-name"]
+        let composerName = app.descendants(matching: .any)["meal-composer-name"].firstMatch
         XCTAssertTrue(composerName.exists)
         XCTAssertTrue(app.descendants(matching: .any)["meal-total-water"].waitForExistence(timeout: 2))
         let compactItemWater = app.descendants(matching: .any).matching(
@@ -1920,6 +1920,12 @@ final class APEXSmokeUITests: XCTestCase {
         /* Overlapping Dayline cards used to hand the tap to a neighbouring
            meal, which then failed further down for the wrong reason. */
         XCTAssertEqual(composerName.value as? String, "Breakfast", "tapped breakfast, opened something else")
+        // The name takes two lines when it is long, and Return still closes the keyboard and adds nothing.
+        composerName.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        composerName.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(composerName.value as? String, "Breakfast")
         XCTAssertLessThan(app.buttons["meal-guide-toggle"].frame.height, 42, "one line beside the calories")
         /* The presets card sits below the fold inside a lazy stack, so it is not
            built until the sheet is scrolled to it. */

@@ -687,7 +687,7 @@ final class LocalisationCoverageTests: XCTestCase {
                 "de-CH": ["Scho fertig?", "Uhr verknüpft"],
                 "it": ["Già finito?", "Orologio collegato"],
                 "es": ["¿Ya terminaste?", "Reloj vinculado"],
-                "pt": ["Já terminou?", "Relógio ligado"],
+                "pt": ["Já terminaste?", "Relógio ligado"],
                 "ja": ["もう完了？", "ウォッチ連携"],
                 "ro": ["Ai terminat?", "Ceas asociat"],
                 "th": ["เสร็จแล้ว?", "เชื่อมต่อนาฬิกา"],

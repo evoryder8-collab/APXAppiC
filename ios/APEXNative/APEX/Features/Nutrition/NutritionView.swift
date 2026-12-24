@@ -1294,7 +1294,6 @@ struct CollapsibleSection<Content: View>: View {
                             Text(subtitle)
                                 .font(APEXFont.body(11, weight: .medium, cap: 27))
                                 .foregroundStyle(APEXColor.secondaryInk)
-                                .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                                 .multilineTextAlignment(.leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }

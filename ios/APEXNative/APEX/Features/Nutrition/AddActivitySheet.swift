@@ -68,7 +68,6 @@ struct AddActivitySheet: View {
                                             Text(language.text(type.notes))
                                                 .font(APEXFont.body(11, weight: .medium, cap: 29))
                                                 .foregroundStyle(APEXColor.secondaryInk)
-                                                .lineLimit(textSize >= .xxxLarge ? nil : 2)
                                                 .multilineTextAlignment(.leading)
                                         }
                                         if !textSize.isAccessibilitySize { Spacer() }

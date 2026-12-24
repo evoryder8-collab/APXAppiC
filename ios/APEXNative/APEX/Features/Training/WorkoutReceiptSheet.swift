@@ -1191,7 +1191,6 @@ struct CompletedWorkoutHistoryCards: View {
                         Text(language.text(item.title))
                             .font(APEXFont.display(17, cap: 37))
                             .foregroundStyle(APEXColor.ink)
-                            .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                             .fixedSize(horizontal: false, vertical: true)
                         Text([
                             language.dateKey(item.session.date),

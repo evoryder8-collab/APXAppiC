@@ -1654,7 +1654,7 @@ final class WorkoutInsightsTests: XCTestCase {
         let endKey = selected.formatted(Date.ISO8601FormatStyle(timeZone: zurich.timeZone).year().month().day())
         let summary = WorkoutInsights.summarize(ownerID: ownerID, from: "2025-11-08", to: endKey,
                                                sessions: [], logs: [], importedActivities: [])
-        XCTAssertEqual(summary.localizedRange(locale: Locale(identifier: "en_US")), "Nov 8, 2025 – Nov 8, 2026")
+        XCTAssertEqual(summary.localizedRange(locale: Locale(identifier: "en_US")), "Nov 8, 2025".unbroken + " – " + "Nov 8, 2026".unbroken)
     }
 
     func testAnniversaryNeedsSelectedRangeAndActualEvidenceTenure() {

@@ -99,6 +99,7 @@ enum APEXDock {
 
 extension View {
     /// Adds the sign-out button below everything else in a scrolling screen.
+    /// Not after a lazy stack of unlike cards: it only estimates its height, and the button then covers the last card.
     func dockClearance() -> some View {
         padding(.bottom, APEXDock.clearance)
             .overlay(alignment: .bottomTrailing) {

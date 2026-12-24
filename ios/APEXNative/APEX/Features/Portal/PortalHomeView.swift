@@ -28,7 +28,7 @@ struct PortalHomeView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 16) {
+            VStack(spacing: 16) {
                 APEXTopBar(
                     profile: session.profile,
                     onSettings: { session.openPortalDestination(.settings) },

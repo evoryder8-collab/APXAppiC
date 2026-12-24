@@ -187,7 +187,6 @@ private struct CoachRosterRow: View {
                 Text(client.planTitle ?? language.text("Nothing has been published yet."))
                     .font(APEXFont.body(11, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
-                    .lineLimit(textSize >= .xxxLarge ? nil : 2)
                 Text(language.text(client.attention.isEmpty ? "Up to date" : "Needs attention"))
                     .font(APEXFont.mono(8, weight: .bold))
                     .tracking(1)

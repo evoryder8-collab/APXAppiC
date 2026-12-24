@@ -545,7 +545,6 @@ struct TrainTogetherLobby: View {
                 }
                 Text(language.text(exercise.name))
                     .font(APEXFont.display(19, cap: 26))
-                    .lineLimit(textSize >= .xxxLarge ? nil : 2)
                 Text(WorkoutDayView.prescription(exercise, sets: exercise.sets, language: language))
                     .font(APEXFont.mono(11))
                     .foregroundStyle(accent)

@@ -2155,7 +2155,7 @@
 "Food" = "Alimentos";
 "Food does the foundational work. Supplements are optional tools for specific gaps." = "A alimentação faz o trabalho de base. Os suplementos são ferramentas opcionais para lacunas específicas.";
 "Food-derived water" = "Água proveniente dos alimentos";
-"For chest pressure, fainting, or sudden breathlessness, call emergency services." = "Em caso de pressão no peito, desmaio ou falta de ar súbita, contacte os serviços de emergência.";
+"For chest pressure, fainting, or sudden breathlessness, call emergency services." = "Em caso de pressão no peito, desmaio ou falta de ar súbita, contacta os serviços de emergência.";
 "Foundation plus main phase" = "Base mais fase principal";
 
 /* Translation coverage closure 386-420 · 2026-08-27 */
@@ -3004,7 +3004,7 @@
 "Band-Assisted Pull-Up · Alternate Grip" = "Elevação assistida com elástico · Pega alternada";
 "Barbell and bench" = "Barra e banco";
 "Barbell or dumbbells" = "Barra ou halteres";
-"Barcode lookup is temporarily unavailable. Search by name or create a private food instead." = "A pesquisa por código de barras está temporariamente indisponível. Pesquise pelo nome ou crie um alimento privado.";
+"Barcode lookup is temporarily unavailable. Search by name or create a private food instead." = "A pesquisa por código de barras está temporariamente indisponível. Pesquisa pelo nome ou cria um alimento privado.";
 "Beetroot / Nitrate" = "Beterraba / Nitrato";
 "Before the camera opens" = "Antes de a câmara abrir";
 "Begin deliberately easy. Today’s value comes from restraint." = "Começa propositadamente leve. Hoje, o valor está na contenção.";
@@ -6004,7 +6004,7 @@
 "Power yoga flow" = "Flow de power ioga";
 "Backpack 100" = "Mochila 100";
 "Dumbbell complex" = "Complexo de halteres";
-"Kettlebell rounds" = "Rodadas de kettlebell";
+"Kettlebell rounds" = "Rondas de kettlebell";
 "Push-up ladder" = "Escada de flexões";
 "Push and plank" = "Empurrar e prancha";
 "Shoulder burner" = "Queima de ombros";
@@ -6019,7 +6019,7 @@
 "Towel door rows" = "Remada com toalha na porta";
 "Upper body basics" = "Básico de parte superior";
 "Bear and crab" = "Urso e caranguejo";
-"Arms and abs" = "Braços e abdômen";
+"Arms and abs" = "Braços e abdominais";
 "Floor push-pull" = "Empurrar e puxar no chão";
 "Bench and dumbbells" = "Banco e halteres";
 "Band upper body" = "Parte superior com elástico";
@@ -6042,27 +6042,27 @@
 "Backpack" = "Mochila";
 "Towel" = "Toalha";
 "Sturdy chair" = "Cadeira firme";
-"Warm up for 3 minutes: march on the spot, circle your arms and hips, then 10 easy squats." = "Aqueça 3 minutos: marche no lugar, gire os braços e o quadril e depois faça 10 agachamentos leves.";
+"Warm up for 3 minutes: march on the spot, circle your arms and hips, then 10 easy squats." = "Aquece durante 3 minutos: marcha no lugar, roda os braços e as ancas e depois faz 10 agachamentos leves.";
 "The workout for this room is already chosen." = "O treino desta sala já foi escolhido.";
 "Everyone ticks the kit they have, then you spin the wheel for the workout." = "Cada um marca o equipamento que tem e depois giras a roleta para o treino.";
 "Group workout" = "Treino em grupo";
-"Train live with friends or clients, and spin the wheel for the workout." = "Treine ao vivo com amigos ou clientes e gire a roleta para o treino.";
+"Train live with friends or clients, and spin the wheel for the workout." = "Treina ao vivo com amigos ou clientes e gira a roleta para o treino.";
 "Join with a code" = "Entrar com um código";
-"Could not set up the workout on this phone. Check your connection and join again." = "Não foi possível preparar o treino neste telefone. Verifique a conexão e entre de novo.";
+"Could not set up the workout on this phone. Check your connection and join again." = "Não foi possível preparar o treino neste telemóvel. Verifica a ligação e entra de novo.";
 "Stay" = "Ficar";
 "THE WHEEL" = "A ROLETA";
 "The wheel" = "A roleta";
 "Spinning…" = "Girando…";
 "Spin the wheel" = "Girar a roleta";
-"Waiting for %@ to spin" = "Esperando %@ girar a roleta";
+"Waiting for %@ to spin" = "À espera de que %@ gire a roleta";
 "%@ · about %d min" = "%@ · cerca de %d min";
 "A mat helps" = "Um tapete ajuda";
 "Spin again" = "Girar de novo";
 "Train this" = "Treinar este";
-"Waiting for %@ to choose" = "Esperando %@ escolher";
+"Waiting for %@ to choose" = "À espera de que %@ escolha";
 "FOCUS" = "FOCO";
 "%@ picks the focus" = "%@ escolhe o foco";
-"WHAT DO YOU HAVE?" = "O QUE VOCÊ TEM?";
+"WHAT DO YOU HAVE?" = "O QUE TENS?";
 "Bodyweight, floor space and a wall always count." = "Peso corporal, espaço no chão e uma parede sempre contam.";
 "That's what I have" = "É isso que eu tenho";
 "Sent to the room" = "Enviado para a sala";
@@ -6074,7 +6074,7 @@
 "Add the planned sets" = "Adicionar as séries planeadas";
 "These sets come from the plan. Change any set to what was really done." = "Estas séries vêm do plano. Altere cada série para o que foi realmente feito.";
 "KG / DUMBBELL" = "KG / HALTERE";
-"Enter the weight of one dumbbell, not both together." = "Introduza o peso de um haltere, não dos dois juntos.";
+"Enter the weight of one dumbbell, not both together." = "Introduz o peso de um haltere, não dos dois juntos.";
 "Bodyweight work" = "Trabalho com peso corporal";
 "%d push-up reps, estimated from body weight. Not counted in loaded volume." = "%d repetições de flexões, estimado a partir do peso corporal. Não conta para o volume com carga.";
 "Alternate legs" = "Alternar pernas";
@@ -6207,10 +6207,10 @@
 "Counted this week" = "Esta semana contaram";
 "Try 2 other medal or rank exercises." = "Experimente mais 2 exercícios de medalha ou de nível.";
 "Try 1 more medal or rank exercise to win." = "Experimente mais um exercício de medalha ou nível para ganhar.";
-"Enter the total weight of the bar and plates." = "Insira o peso total da barra e das anilhas.";
-"Enter the weight selected on the machine." = "Insira o peso selecionado na máquina.";
-"Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Insira 0 para peso corporal ou apenas o peso extra. Use um valor negativo para assistência.";
-"Enter the weight of one dumbbell. Use 0 without it." = "Insira o peso de um halter. Sem halter, insira 0.";
+"Enter the total weight of the bar and plates." = "Introduz o peso total da barra e das anilhas.";
+"Enter the weight selected on the machine." = "Introduz o peso selecionado na máquina.";
+"Enter 0 for bodyweight or just the added weight. Use a negative number for assistance." = "Introduz 0 para o peso corporal ou apenas o peso extra. Usa um valor negativo para assistência.";
+"Enter the weight of one dumbbell. Use 0 without it." = "Introduz o peso de um haltere. Sem haltere, introduz 0.";
 
 "Older versions of FITR MAX may use different rest times." = "As versões anteriores do FITR MAX podem usar tempos de descanso diferentes.";
 "Retry together" = "Tentar de novo em conjunto";

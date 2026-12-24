@@ -32,7 +32,7 @@ enum WorkoutInsights {
             guard let start = APEXDateMath.date(from: from), let end = APEXDateMath.date(from: to) else {
                 return from == to ? from : from + " – " + to
             }
-            return from == to ? formatter.string(from: start) : formatter.string(from: start) + " – " + formatter.string(from: end)
+            return from == to ? formatter.string(from: start) : formatter.string(from: start).unbroken + " – " + formatter.string(from: end).unbroken
         }
     }
 

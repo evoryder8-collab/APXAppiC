@@ -111,7 +111,7 @@ struct ExerciseFactFieldsView: View {
             integerField("REPS", identifier: "exercise-fact-reps", value: $values.reps)
         case .signedLoad:
             NumericFactField(
-                label: language.text(descriptor.loadIsPerDumbbell ? "KG / DUMBBELL" : "LOAD KG (+/−)"),
+                label: language.text(descriptor.loadIsPerDumbbell ? "KG / DUMBBELL" : "LOAD KG (+/−)").replacingOccurrences(of: "+/", with: "+/\u{2060}"),
                 value: $values.signedLoadKG,
                 identifier: "exercise-fact-signed-load",
                 allowsNegative: true,
@@ -196,7 +196,7 @@ struct ExerciseFactFieldsView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(language.text("How many more clean reps? 0 = none."))
+                    Text(language.text("How many more clean reps? 0 = none.").replacingOccurrences(of: "0 = ", with: "0\u{00A0}=\u{00A0}"))
                     if values.rirDefaulted == true {
                         Text(language.text("RIR set by your training preference."))
                     }
