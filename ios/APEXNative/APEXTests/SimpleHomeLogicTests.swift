@@ -657,6 +657,14 @@ final class SimpleHomeLogicTests: XCTestCase {
         XCTAssertEqual(amount.text, "", "a stored 0 does not stay behind the caret")
         for key in ["3", "5", "0"] { amount.insertText(key); try await pause() }
         XCTAssertEqual(page.amount, 350)
+
+        amount.resignFirstResponder()
+        page.emptied = 0
+        try await pause()
+        amount.becomeFirstResponder()
+        amount.selectedTextRange = amount.textRange(from: amount.endOfDocument, to: amount.endOfDocument)
+        for _ in 0..<3 { amount.deleteBackward(); try await pause() }
+        XCTAssertEqual(page.amount, 0, "a deleted watch reading is no reading")
     }
 
     func testMorningWeightPreservesExistingDailyNutritionFacts() {
@@ -701,6 +709,7 @@ final class SimpleHomeLogicTests: XCTestCase {
 private final class NumberPage {
     var amount = 60.0
     var drawn = 0
+    var emptied: Double?
 }
 
 /// A number field on a page that is drawn again and again.
@@ -710,7 +719,7 @@ private struct NumberPageView: View {
     var body: some View {
         VStack {
             Text(verbatim: "\(page.drawn)")
-            TypedNumberField(title: "Amount", value: Binding(get: { _ = page.drawn; return page.amount }, set: { page.amount = $0 }), fraction: 0...2)
+            TypedNumberField(title: "Amount", value: Binding(get: { _ = page.drawn; return page.amount }, set: { page.amount = $0 }), fraction: 0...2, emptied: page.emptied)
         }
         .environment(\.locale, Locale(identifier: "en_GB"))
     }

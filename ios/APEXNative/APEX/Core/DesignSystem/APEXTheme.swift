@@ -455,6 +455,8 @@ struct TypedNumberField: View {
     let title: String
     @Binding var value: Double
     let fraction: ClosedRange<Int>
+    /// What an emptied field stands for. Without it the field goes back to the number it had.
+    var emptied: Double?
 
     @Environment(\.locale) private var locale
     @State private var text = ""
@@ -469,7 +471,7 @@ struct TypedNumberField: View {
         TextField(title, text: Binding(get: { text }, set: { next in
             guard editing, next != text else { return }
             text = next
-            guard let number = next.isEmpty ? before : Double(typed: next) else { return }
+            guard let number = next.isEmpty ? emptied ?? before : Double(typed: next) else { return }
             typed = number
             value = number
         }), onEditingChanged: { began in

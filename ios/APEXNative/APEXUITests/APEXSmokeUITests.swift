@@ -1135,6 +1135,18 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["calibration.result.saved-item-0"].label.contains("18.4%"))
         XCTAssertTrue(app.staticTexts["calibration.result.saved-item-1"].label.filter(\.isNumber).contains("1683"))
         capture("avatar-baseline-dexa")
+
+        // A number that was typed and left behind with Back does not hold the sheet.
+        app.buttons["Add another"].tap()
+        app.buttons["calibration.result.dexa"].tap()
+        app.textFields["calibration.result.dexa-body-fat"].tap()
+        app.textFields["calibration.result.dexa-body-fat"].typeText("20")
+        keyboardDone.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        for _ in 0..<2 { title.buttons["Back"].tap() }
+        XCTAssertTrue(app.buttons["calibration.route.result"].waitForExistence(timeout: 3))
+        pull(to: 0.98)
+        XCTAssertTrue(title.waitForNonExistence(timeout: 3))
     }
 
     func testFivePortalNavigationAndCoreScreens() {

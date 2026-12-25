@@ -765,6 +765,7 @@ struct BaselineCalibrationSheet: View {
                     TextField(placeholder, text: text)
                         .keyboardType(.decimalPad)
                         .focused($focusedField, equals: focus)
+                        .accessibilityLabel(language.text(label))
                         .accessibilityIdentifier(identifier)
                     // At the largest text the number needs the place of the unit while it is typed.
                     if focusedField != focus || !textSize.isAccessibilitySize {
@@ -829,6 +830,8 @@ struct BaselineCalibrationSheet: View {
         if route == .recentResult, resultRoute != .chooser, saveState != .saved {
             resultRoute = .chooser
         } else {
+            // The result pages share their save state with the questions, so nothing of them may stay behind.
+            if route == .recentResult { resetResultFlow() }
             route = .home
         }
     }
