@@ -320,18 +320,21 @@ final class HydrationDayTests: XCTestCase {
         var fixture = APEXDebugFixture.dashboard(userID: owner)
         fixture.hydrationEvents = []
         fixture.dailyLogs = []
+        // Without a profile no Avatar score is sent. A save that meets a sending already under way never waits.
+        fixture.profile = nil
+        fixture.settings = nil
         session.data = fixture
         session.debugConfigureSignedInOwner(owner)
         session.debugReplayOverride = { try await server.receive($0) }
         return (session, try XCTUnwrap(session.accountOperationLease()), store)
     }
 
-    /// What one tap has put in the queue by the time there is anything in it.
-    private func firstQueued(in store: OfflineStore, for owner: UUID) async throws -> [OfflineOperation] {
+    /// The queue as soon as it holds a write of this name.
+    private func queue(of store: OfflineStore, for owner: UUID, with name: String) async throws -> [OfflineOperation] {
         let deadline = Date.now.addingTimeInterval(30)
         while Date.now < deadline {
             let queued = try await store.pendingOperations(for: owner)
-            if !queued.isEmpty { return queued }
+            if queued.contains(where: { ($0.rpcFunction ?? $0.table) == name }) { return queued }
             try await Task.sleep(for: .milliseconds(5))
         }
         return []
@@ -349,7 +352,7 @@ final class HydrationDayTests: XCTestCase {
             var rows = session.data
             await server.answer(false)
             let tap = Task { try await change() }
-            let queued = try await firstQueued(in: store, for: operation.ownerID)
+            let queued = try await queue(of: store, for: operation.ownerID, with: "hydration_events")
             rows.applyQueuedNutrition(queued, ownerID: operation.ownerID, phone: session.data)
             await server.answer()
             try await tap.value
@@ -384,6 +387,7 @@ final class HydrationDayTests: XCTestCase {
     func testAMealStillOnItsWayOpensFromThePhone() async throws {
         let server = SlowServer()
         let (session, operation, store) = try signedIn(to: server)
+        session.data.profile = APEXDebugFixture.dashboard(userID: operation.ownerID).profile
         let foods = session.data.foods.filter { UUID(uuidString: $0.id) != nil }.prefix(2)
         XCTAssertEqual(foods.count, 2)
         let draft = MealComposerDraft(
@@ -396,8 +400,9 @@ final class HydrationDayTests: XCTestCase {
             try await session.saveStructuredMeal(draft, operation: operation)
             saved.fulfill()
         }
-        let queued = try await firstQueued(in: store, for: operation.ownerID)
-        XCTAssertEqual(queued.map { $0.rpcFunction ?? $0.table }, ["log_structured_meal", "food_preferences", "food_preferences"])
+        let queued = try await queue(of: store, for: operation.ownerID, with: "log_structured_meal")
+        let names = queued.map { $0.rpcFunction ?? $0.table }.filter { ["log_structured_meal", "food_preferences"].contains($0) }
+        XCTAssertEqual(names, ["log_structured_meal", "food_preferences", "food_preferences"])
         await fulfillment(of: [saved], timeout: 30)
 
         let meal = try XCTUnwrap(session.data.loggedMeals.first { $0.id == draft.id })
