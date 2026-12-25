@@ -3130,8 +3130,9 @@ final class APEXSmokeUITests: XCTestCase {
         for _ in 0..<40 {
             let bottom = keyboard.exists ? keyboard.frame.minY : app.frame.height * 0.85
             if field.exists, field.isHittable, field.frame.minY > 130, field.frame.maxY < bottom - 10 { return }
+            // In the margin of the page: a drag that starts on the cursor of a field moves the cursor.
             func edge(_ y: CGFloat) -> XCUICoordinate {
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: y * bottom / app.frame.height))
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: y * bottom / app.frame.height))
             }
             // The lowest part belongs to the bar with the save button, which does not scroll.
             edge(0.7).press(forDuration: 0.05, thenDragTo: edge(0.45), withVelocity: 300, thenHoldForDuration: 0.2)
