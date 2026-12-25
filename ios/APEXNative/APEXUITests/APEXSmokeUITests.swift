@@ -2263,8 +2263,9 @@ final class APEXSmokeUITests: XCTestCase {
     func testTheFoodSearchKeepsWhatWasTypedAndStaysEmptyOnceCleared() {
         let app = configuredApp()
         app.launch()
+        XCTAssertTrue(app.buttons["portal.nutrition"].waitForExistence(timeout: 4))
+        app.buttons["portal.nutrition"].tap()
         let breakfast = app.staticTexts["meal-dayline-title-breakfast"]
-        XCTAssertTrue(breakfast.waitForExistence(timeout: 8))
         XCTAssertTrue(scrollUntilVisible(breakfast, in: app))
         tapClearOfDock(breakfast)
         let picker = app.buttons["meal-food-picker-open"]
