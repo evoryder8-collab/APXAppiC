@@ -78,12 +78,14 @@ struct SettingsView: View {
         }
         .navigationTitle(language.text(.settings))
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { health.refreshWaterWriteState() }
+        .task { await health.refreshWaterWriteState() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, !session.isDeveloperSandbox else { return }
             // Permission changes are local; do not wait for a network refresh.
-            health.refreshWaterWriteState()
-            if health.waterWriteState == .authorized { showsWaterAccessHelp = false }
+            Task {
+                await health.refreshWaterWriteState()
+                if health.waterWriteState == .authorized { showsWaterAccessHelp = false }
+            }
         }
         .sheet(isPresented: $showsWaterAccessHelp) { HealthWaterAccessHelpView() }
         .task(id: profile?.userID) {
@@ -752,17 +754,17 @@ struct SettingsView: View {
 
         if health.waterWriteState.action != .none {
             Button {
-                health.refreshWaterWriteState()
-                if health.waterWriteState.action == .openHealth {
-                    showsWaterAccessHelp = true
-                    return
-                }
-                guard health.waterWriteState.action == .requestPermission else { return }
-                guard let operation = session.accountOperationLease() else { return }
+                let operation = session.accountOperationLease()
                 isRequestingWaterAccess = true
                 Task {
+                    defer { isRequestingWaterAccess = false }
+                    await health.refreshWaterWriteState()
+                    if health.waterWriteState.action == .openHealth {
+                        showsWaterAccessHelp = true
+                        return
+                    }
+                    guard health.waterWriteState.action == .requestPermission, let operation else { return }
                     await session.reconnectHealthWaterAccess(operation: operation)
-                    isRequestingWaterAccess = false
                     guard session.accountOperationIsCurrent(operation) else { return }
                     showsWaterAccessHelp = health.waterWriteState == .denied
                 }

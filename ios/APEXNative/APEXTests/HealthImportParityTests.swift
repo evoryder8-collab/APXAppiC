@@ -1125,6 +1125,15 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         XCTAssertTrue(session.contains("HealthKitManager.shared.resetAccountBoundary()"))
     }
 
+    /// Asked on the main thread, a busy Health held the whole Settings screen for over a minute.
+    func testHealthIsNeverAskedForAPermissionOnTheMainThread() throws {
+        for path in ["APEX/Features/Health/HealthKitManager.swift", "APEXWatch/WatchHydrationStore.swift"] {
+            let parts = withoutWhitespace(try source(path)).components(separatedBy: ".authorizationStatus(for:")
+            XCTAssertEqual(parts.count, 2, "\(path) asks in one place")
+            XCTAssertNotNil(parts[0].range(of: #"Task\.detached\{\[\w+\]in\w+$"#, options: .regularExpression), path)
+        }
+    }
+
     func testAccessDenialInvalidatesInFlightHealthRefreshBeforeStoppingObservers() throws {
         let rawSession = try source("APEX/App/AppSession.swift")
         let session = withoutWhitespace(rawSession)

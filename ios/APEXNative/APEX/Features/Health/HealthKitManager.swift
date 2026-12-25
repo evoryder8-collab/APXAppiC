@@ -604,7 +604,7 @@ final class HealthKitManager {
             try await store.requestAuthorization(toShare: share, read: read)
             guard accountGeneration == requestGeneration else { return nil }
             isAuthorized = true
-            refreshWaterWriteState()
+            await refreshWaterWriteState()
             let snapshot = try await readToday(ownerID: ownerID)
             guard accountGeneration == requestGeneration else { return nil }
             lastSnapshot = snapshot
@@ -634,7 +634,7 @@ final class HealthKitManager {
     func silentRefresh(ownerID: UUID) async -> HealthSnapshot? {
         let requestGeneration = accountGeneration
         guard isAvailable else { return nil }
-        refreshWaterWriteState()
+        await refreshWaterWriteState()
         guard let snapshot = try? await readToday(ownerID: ownerID) else { return nil }
         guard accountGeneration == requestGeneration else { return nil }
         guard snapshot.hasImportableSignal else { return nil }
@@ -666,7 +666,7 @@ final class HealthKitManager {
             )
             guard accountGeneration == requestGeneration else { return }
             isAuthorized = true
-            refreshWaterWriteState()
+            await refreshWaterWriteState()
         } catch {
             if accountGeneration == requestGeneration {
                 message = AuthFailureCopy.key(for: error)
@@ -861,17 +861,19 @@ final class HealthKitManager {
         do {
             // A repeated request cannot reopen a permission already answered.
             // The settings view offers Health's controls for that case.
-            if store.authorizationStatus(for: type) == .notDetermined {
+            if await waterPermission(for: type) == .notDetermined {
                 try await store.requestAuthorization(toShare: [type], read: [type])
             }
             guard accountGeneration == requestGeneration else { return }
-            refreshWaterWriteState()
+            await refreshWaterWriteState()
+            guard accountGeneration == requestGeneration else { return }
             message = waterWriteState == .authorized
                 ? "Apple Health water sharing is connected."
                 : nil
         } catch {
             guard accountGeneration == requestGeneration else { return }
-            refreshWaterWriteState()
+            await refreshWaterWriteState()
+            guard accountGeneration == requestGeneration else { return }
             message = AuthFailureCopy.key(for: error)
         }
     }
@@ -1148,22 +1150,30 @@ final class HealthKitManager {
             waterWriteState = .unavailable
             throw HealthWaterWriteError.unavailable
         }
-        if store.authorizationStatus(for: type) == .notDetermined {
+        if await waterPermission(for: type) == .notDetermined {
             try await store.requestAuthorization(toShare: [type], read: [type])
         }
-        refreshWaterWriteState()
+        await refreshWaterWriteState()
         guard waterWriteState == .authorized else { throw HealthWaterWriteError.denied }
         return type
     }
 
-    func refreshWaterWriteState() {
+    /// Health answers this one on the thread that asks, and can take a minute when it is busy.
+    private func waterPermission(for type: HKQuantityType) async -> HKAuthorizationStatus {
+        await Task.detached { [store] in store.authorizationStatus(for: type) }.value
+    }
+
+    func refreshWaterWriteState() async {
+        let requestGeneration = accountGeneration
         guard isAvailable,
               let type = HKQuantityType.quantityType(forIdentifier: .dietaryWater)
         else {
             waterWriteState = .unavailable
             return
         }
-        switch store.authorizationStatus(for: type) {
+        let permission = await waterPermission(for: type)
+        guard accountGeneration == requestGeneration else { return }
+        switch permission {
         case .notDetermined:
             waterWriteState = .notDetermined
         case .sharingDenied:

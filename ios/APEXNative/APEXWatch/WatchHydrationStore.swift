@@ -348,12 +348,12 @@ final class WatchHydrationStore: ObservableObject {
 
         do {
             try await healthStore.requestAuthorization(toShare: [waterType], read: [waterType])
-            refreshAuthorizationStatus(waterType)
+            await refreshAuthorizationStatus(waterType)
             if !isAuthorized { message = permissionMessage }
             await refresh(retryComplicationIfStale: true)
             beginObserving(waterType)
         } catch {
-            refreshAuthorizationStatus(waterType)
+            await refreshAuthorizationStatus(waterType)
             message = permissionMessage
         }
     }
@@ -399,7 +399,10 @@ final class WatchHydrationStore: ObservableObject {
             generation: stateGeneration
         )
 
-        refreshAuthorizationStatus(waterType)
+        isSaving = true
+        defer { isSaving = false }
+
+        await refreshAuthorizationStatus(waterType)
         if !isAuthorized {
             await reconnect()
             guard isAuthorized else {
@@ -407,9 +410,6 @@ final class WatchHydrationStore: ObservableObject {
                 return
             }
         }
-
-        isSaving = true
-        defer { isSaving = false }
 
         let quantity = HKQuantity(unit: .literUnit(with: .milli), doubleValue: milliliters)
         let identifier = UUID()
@@ -488,7 +488,7 @@ final class WatchHydrationStore: ObservableObject {
             message = nil
         } catch {
             healthMutationsInFlight.remove(sample.uuid)
-            refreshAuthorizationStatus(waterType)
+            await refreshAuthorizationStatus(waterType)
             message = isAuthorized ? failureMessage : permissionMessage
         }
     }
@@ -1292,7 +1292,10 @@ final class WatchHydrationStore: ObservableObject {
         String(localized: "That did not work. Try again.")
     }
 
-    private func refreshAuthorizationStatus(_ waterType: HKQuantityType) {
-        isAuthorized = healthStore.authorizationStatus(for: waterType) == .sharingAuthorized
+    /// Health answers this one on the thread that asks, and can take a minute when it is busy.
+    private func refreshAuthorizationStatus(_ waterType: HKQuantityType) async {
+        isAuthorized = await Task.detached { [healthStore] in
+            healthStore.authorizationStatus(for: waterType) == .sharingAuthorized
+        }.value
     }
 }
