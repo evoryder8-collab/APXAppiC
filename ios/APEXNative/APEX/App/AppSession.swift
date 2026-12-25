@@ -1774,7 +1774,7 @@ final class AppSession {
         route = .portal
         await startRealtimeSync(operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
-        try? await refreshNudges(operation: operation)
+        try? refreshNudges(operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
     }
 
@@ -2883,7 +2883,7 @@ final class AppSession {
         guard let operation = accountOperationLease() else { return }
         // The bell is about today. Re-read it from what is on the phone before the slower sync,
         // so yesterday's card is gone on reopening, and again once the sync has landed.
-        try? await refreshNudges(operation: operation)
+        try? refreshNudges(operation: operation)
         await retryPendingHydrationMutations(operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
         /* The refresh comes first: the Health import saves the whole settings row, so it
@@ -2895,7 +2895,7 @@ final class AppSession {
         askHealthLinkIfNeeded(ownerID: operation.ownerID, moment: .foreground)
         await importHealthQuietly(operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
-        try? await refreshNudges(operation: operation)
+        try? refreshNudges(operation: operation)
         if liveSyncWaiting { await startRealtimeSync(operation: operation) }
     }
 
@@ -3235,7 +3235,7 @@ final class AppSession {
         data.loggedFoodEntries.insert(localEntry, at: 0)
         data.mealLogs.append(check)
         try await recalculateLocalStructuredDay(day, operation: operation)
-        try await refreshNudges(operation: operation)
+        try refreshNudges(operation: operation)
         try await saveLocalSnapshot(operation: operation)
         if localOnly { lastSyncAt = .now; return }
         await syncStagedWrites(for: operation.ownerID, expectedAccountToken: operation.generation)
@@ -3262,7 +3262,7 @@ final class AppSession {
             self.publishHydrationState()
         }.value
         try requireCurrentAccountOperation(operation)
-        try await refreshNudges(operation: operation)
+        try refreshNudges(operation: operation)
         try requireCurrentAccountOperation(operation)
     }
 
@@ -3323,7 +3323,7 @@ final class AppSession {
                 self.publishHydrationState()
             }.value
             try requireCurrentAccountOperation(operation)
-            try await refreshNudges(operation: operation)
+            try refreshNudges(operation: operation)
         } catch {
             // The Watch retains its owner-scoped intent until a later durable
             // commit. Account transitions deliberately do not acknowledge it.
@@ -3547,7 +3547,7 @@ final class AppSession {
         )
         try requireCurrentAccountOperation(operation)
         publishHydrationState()
-        try await refreshNudges(operation: operation)
+        try refreshNudges(operation: operation)
     }
 
     /// Puts an archived supplement back into the plan.
@@ -3579,22 +3579,21 @@ final class AppSession {
     /// a local notification is scheduled ahead of time and would otherwise fire
     /// on a stale reading. Being told you are short on protein an hour after
     /// hitting the target is the failure people actually notice.
-    func refreshNudges(operation: AccountOperationLease) async throws {
+    func refreshNudges(operation: AccountOperationLease) throws {
         if isDeveloperSandbox { return }
         try requireCurrentAccountOperation(operation)
         guard profile?.userID == operation.ownerID else { throw CancellationError() }
         NudgeCenter.shared.activate(ownerID: operation.ownerID)
-        await NudgeCenter.shared.refresh(
+        NudgeCenter.shared.refresh(
             DailyNudges.nudges(ownerID: operation.ownerID, data: data, today: data.accountDay()),
             timeZone: data.accountTimeZone
         )
-        try requireCurrentAccountOperation(operation)
     }
 
-    func refreshNudges() async {
+    func refreshNudges() {
         if isDeveloperSandbox { return }
         guard let operation = accountOperationLease() else { return }
-        try? await refreshNudges(operation: operation)
+        try? refreshNudges(operation: operation)
     }
 
     /// What the plan should show: everything not retired.
@@ -4492,14 +4491,24 @@ final class AppSession {
     /// from that event alone, and a meal logged on the website arrives without one.
     func mirrorFoodWaterToHealth(on date: Date, operation: AccountOperationLease) async {
         await syncFoodHydrationEvent(on: date, ownerID: operation.ownerID, operation: operation)
-        guard healthImportIsEnabled(operation: operation),
-              HealthKitManager.shared.waterWriteState == .authorized else { return }
-        try? await HealthKitManager.shared.syncFoodWater(
-            liters: foodHydrationLiters(on: date),
-            on: date,
-            accountID: operation.ownerID,
-            timeZone: data.accountTimeZone
-        )
+        _ = await sendFoodWaterToHealth(on: date, operation: operation).value
+    }
+
+    /// Health gets the food water as it is when its turn comes. A saved meal does not wait for that:
+    /// Health can take a minute on a busy phone.
+    @discardableResult
+    private func sendFoodWaterToHealth(on date: Date, operation: AccountOperationLease) -> Task<Double, Never> {
+        healthDrinkQueue.enqueue { [weak self] in
+            guard let self, self.healthImportIsEnabled(operation: operation),
+                  HealthKitManager.shared.waterWriteState == .authorized else { return 0 }
+            try? await HealthKitManager.shared.syncFoodWater(
+                liters: self.foodHydrationLiters(on: date),
+                on: date,
+                accountID: operation.ownerID,
+                timeZone: self.data.accountTimeZone
+            )
+            return 0
+        }
     }
 
     private func reconcileHealthHydration(
@@ -5693,7 +5702,7 @@ final class AppSession {
         try await recalculateLocalStructuredDay(draft.localDate, operation: operation)
         try await saveLocalSnapshot(operation: operation)
 
-        try await refreshNudges(operation: operation)
+        try refreshNudges(operation: operation)
         try requireCurrentAccountOperation(operation)
         if localOnly { lastSyncAt = .now; return }
 
@@ -6395,7 +6404,7 @@ final class AppSession {
         try await recalculateLocalStructuredDay(date.apexDateKey, operation: operation)
         try await saveLocalSnapshot(operation: operation)
 
-        try await refreshNudges(operation: operation)
+        try refreshNudges(operation: operation)
         try requireCurrentAccountOperation(operation)
         if localOnly { lastSyncAt = .now; return }
 
@@ -9296,19 +9305,7 @@ final class AppSession {
                 operation: operation
             )
             try requireCurrentAccountOperation(operation)
-        }
-        if healthImportIsEnabled(operation: operation),
-           HealthKitManager.shared.waterWriteState == .authorized,
-           let resolvedDate = ISO8601DateFormatter.apexDateOnly.date(from: date) {
-            let liters = foodHydrationLiters(on: resolvedDate)
-            try requireCurrentAccountOperation(operation)
-            try? await HealthKitManager.shared.syncFoodWater(
-                liters: liters,
-                on: resolvedDate,
-                accountID: operation.ownerID,
-                timeZone: data.accountTimeZone
-            )
-            try requireCurrentAccountOperation(operation)
+            sendFoodWaterToHealth(on: resolvedDate, operation: operation)
         }
     }
 

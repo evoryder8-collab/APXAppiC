@@ -144,7 +144,7 @@ struct PortalHomeView: View {
             NudgeSheet(nudges: nudges) { showNudges = false }
                 .apexTransientSheet(.fraction(0.62))
         }
-        .task { await session.refreshNudges() }
+        .task { session.refreshNudges() }
         .toolbar(.hidden, for: .navigationBar)
     }
 }

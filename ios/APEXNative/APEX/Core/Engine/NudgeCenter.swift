@@ -1,5 +1,5 @@
 import Foundation
-import UserNotifications
+@preconcurrency import UserNotifications
 
 struct NudgeNotificationPermission: Equatable, Sendable {
     let authorised: Bool
@@ -15,16 +15,17 @@ protocol NudgeNotificationScheduling: AnyObject {
     func add(_ request: UNNotificationRequest) async throws
 }
 
-@MainActor
+/// Every call runs on a queue of its own, in order. iOS answers a removal on the thread that asks, and on a busy phone
+/// that can take a minute. On the main thread the whole app would stand still.
 private final class SystemNudgeNotificationScheduler: NudgeNotificationScheduling {
-    private let centre: UNUserNotificationCenter
-
-    init(centre: UNUserNotificationCenter = .current()) {
-        self.centre = centre
-    }
+    private let queue = DispatchQueue(label: "ch.apexperformance.reminders", qos: .userInitiated)
 
     func readPermission() async -> NudgeNotificationPermission {
-        let status = await centre.notificationSettings().authorizationStatus
+        let status = await withCheckedContinuation { answer in
+            queue.async {
+                UNUserNotificationCenter.current().getNotificationSettings { answer.resume(returning: $0.authorizationStatus) }
+            }
+        }
         return NudgeNotificationPermission(
             authorised: [.authorized, .provisional, .ephemeral].contains(status),
             canAsk: status == .notDetermined
@@ -32,19 +33,39 @@ private final class SystemNudgeNotificationScheduler: NudgeNotificationSchedulin
     }
 
     func requestPermission() async -> Bool {
-        (try? await centre.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        await withCheckedContinuation { answer in
+            queue.async {
+                UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                    answer.resume(returning: granted)
+                }
+            }
+        }
     }
 
     func pendingNotificationIdentifiers() async -> [String] {
-        await centre.pendingNotificationRequests().map(\.identifier)
+        await withCheckedContinuation { answer in
+            queue.async {
+                UNUserNotificationCenter.current().getPendingNotificationRequests {
+                    answer.resume(returning: $0.map(\.identifier))
+                }
+            }
+        }
     }
 
     func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
-        centre.removePendingNotificationRequests(withIdentifiers: identifiers)
+        queue.async {
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+        }
     }
 
     func add(_ request: UNNotificationRequest) async throws {
-        try await centre.add(request)
+        try await withCheckedThrowingContinuation { (answer: CheckedContinuation<Void, any Error>) in
+            queue.async {
+                UNUserNotificationCenter.current().add(request) { error in
+                    if let error { answer.resume(throwing: error) } else { answer.resume() }
+                }
+            }
+        }
     }
 }
 
@@ -194,18 +215,27 @@ final class NudgeCenter {
         return authorised
     }
 
-    /// Show the day's reminders and re-register the evening one.
-    func refresh(_ nudges: [DailyNudges.Nudge], now: Date = .now, timeZone: TimeZone = .current) async {
+    /// Show the day's reminders and re-register the evening one. The caller never waits for iOS to do the second part:
+    /// that can take a minute on a busy phone, and a saved meal would keep its window open that long.
+    @discardableResult
+    func refresh(
+        _ nudges: [DailyNudges.Nudge], now: Date = .now, timeZone: TimeZone = .current
+    ) -> Task<Void, Never>? {
         /* Set without suspending, so what the bell shows is always the
            newest answer even if the scheduling below is overtaken. */
         reminderCalendar.timeZone = timeZone
         pending = nudges
 
-        guard let ownerID = activeOwnerID else { return }
+        guard let ownerID = activeOwnerID else { return nil }
+        // Withdrawn at once. If the phone is locked before iOS answers, a reminder for a target already met would ring.
+        removeKnownScheduledNotifications(for: ownerID, except: Set(nudges.map(\.kind)))
+        // The overtaken one ends first, so its clean-up cannot take away the reminder set here.
+        let overtaken = scheduling
         invalidateScheduling()
         let generation = schedulingGeneration
         let work = Task { @MainActor [weak self, nudges, ownerID, generation] in
-            guard let self else { return }
+            await overtaken?.value
+            guard let self, !Task.isCancelled else { return }
             guard !nudges.isEmpty else {
                 await self.clearScheduled(for: ownerID, generation: generation)
                 return
@@ -218,7 +248,7 @@ final class NudgeCenter {
             await self.reschedule(nudges, ownerID: ownerID, generation: generation, now: now)
         }
         scheduling = work
-        await work.value
+        return work
     }
 
     // MARK: - Delivery
@@ -276,18 +306,17 @@ final class NudgeCenter {
     /// inventory: the old process may terminate or a due reminder may fire
     /// before that query returns. Remove every currently supported identifier
     /// immediately; reconciliation still follows for legacy and future IDs.
-    private func removeKnownScheduledNotifications(for ownerID: UUID) {
+    private func removeKnownScheduledNotifications(for ownerID: UUID, except kept: Set<DailyNudges.Kind> = []) {
         let identifiers = [
             DailyNudges.Kind.proteinShort,
             DailyNudges.Kind.creatineMissed
-        ].map { Self.notificationIdentifier(ownerID: ownerID, kind: $0) }
+        ].filter { !kept.contains($0) }.map { Self.notificationIdentifier(ownerID: ownerID, kind: $0) }
         notificationScheduler.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
 
     private func invalidateScheduling() {
         schedulingGeneration &+= 1
         scheduling?.cancel()
-        scheduling = nil
     }
 
     private func invalidateAccountCleanup() {

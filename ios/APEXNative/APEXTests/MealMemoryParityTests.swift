@@ -900,14 +900,21 @@ final class MealMemoryParityTests: XCTestCase {
             compactBody.contains("ownerID: operation.ownerID"),
             "food-hydration publication must use the lease owner, not whichever profile is current later"
         )
+        let health = try sourceSlice(
+            source,
+            from: "private func sendFoodWaterToHealth(",
+            to: "private func reconcileHealthHydration("
+        )
         XCTAssertTrue(
-            compactBody.contains("accountID: operation.ownerID"),
+            compactBody.contains("sendFoodWaterToHealth(on: resolvedDate, operation: operation)")
+                && health.contains("healthImportIsEnabled(operation: operation)")
+                && health.contains("accountID: operation.ownerID"),
             "HealthKit food-water attribution must use the lease owner"
         )
         XCTAssertGreaterThanOrEqual(
             compactBody.components(separatedBy: "try requireCurrentAccountOperation(operation)").count - 1,
             3,
-            "recalculation must validate before local publication, after hydration-event sync, and after HealthKit sync"
+            "recalculation must validate before local publication, before the hydration event, and before HealthKit"
         )
         let projection = "StructuredNutritionDayProjection.apply( date: date, ownerID: operation.ownerID, to: &data )"
         let hydration = "try await reconcileStructuredDayHydration(date, operation: operation)"

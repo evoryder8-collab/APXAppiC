@@ -39,6 +39,30 @@ private final class WatchHealthObserverCompletion: @unchecked Sendable {
     }
 }
 
+/// None of these runs on the main thread: watchOS answers a removal on the thread that asks,
+/// and on a busy Watch that can take a minute.
+private enum ReminderCentre {
+    static func requestPermission() async -> Bool {
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+    }
+
+    static func permission() async -> UNAuthorizationStatus {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    static func pending() async -> [UNNotificationRequest] {
+        await UNUserNotificationCenter.current().pendingNotificationRequests()
+    }
+
+    static func remove(_ identifiers: [String]) async {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+    }
+
+    static func add(_ request: UNNotificationRequest) async throws {
+        try await UNUserNotificationCenter.current().add(request)
+    }
+}
+
 @MainActor
 final class WatchHydrationStore: ObservableObject {
     @Published private(set) var liters = 0.0
@@ -310,9 +334,7 @@ final class WatchHydrationStore: ObservableObject {
         requestComplicationReload()
 
         if validated.remindersEnabled, !remindersWereEnabled {
-            let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(
-                options: [.alert, .sound]
-            )) ?? false
+            let granted = await ReminderCentre.requestPermission()
             if !granted {
                 message = String(localized: "Watch notifications are off. Enable FITR MAX in Notification settings.")
             }
@@ -1194,8 +1216,7 @@ final class WatchHydrationStore: ObservableObject {
     }
 
     private func synchronizeReminderSchedule(now: Date = Date()) async {
-        let center = UNUserNotificationCenter.current()
-        let pending = await center.pendingNotificationRequests()
+        let pending = await ReminderCentre.pending()
         let existing = pending.filter { $0.identifier.hasPrefix(Self.reminderIdentifierPrefix) }
 
         guard preferences.remindersEnabled,
@@ -1207,7 +1228,7 @@ final class WatchHydrationStore: ObservableObject {
                 accountZone: dayClock.calendar.timeZone
               )
         else {
-            center.removePendingNotificationRequests(withIdentifiers: existing.map(\.identifier))
+            await ReminderCentre.remove(existing.map(\.identifier))
             planReminder(nil)
             return
         }
@@ -1217,10 +1238,10 @@ final class WatchHydrationStore: ObservableObject {
             planReminder(reminderDate)
             return
         }
-        center.removePendingNotificationRequests(withIdentifiers: existing.map(\.identifier))
+        await ReminderCentre.remove(existing.map(\.identifier))
         planReminder(nil)
 
-        let status = await center.notificationSettings().authorizationStatus
+        let status = await ReminderCentre.permission()
         guard [.authorized, .provisional].contains(status) else { return }
 
         let content = UNMutableNotificationContent()
@@ -1242,7 +1263,7 @@ final class WatchHydrationStore: ObservableObject {
             trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         )
         do {
-            try await center.add(request)
+            try await ReminderCentre.add(request)
             planReminder(reminderDate)
         } catch {
             message = String(localized: "Hydration reminder could not be scheduled.")
@@ -1250,12 +1271,8 @@ final class WatchHydrationStore: ObservableObject {
     }
 
     private func removeHydrationReminders() async {
-        let center = UNUserNotificationCenter.current()
-        let pending = await center.pendingNotificationRequests()
-        center.removePendingNotificationRequests(
-            withIdentifiers: pending
-                .filter { $0.identifier.hasPrefix(Self.reminderIdentifierPrefix) }
-                .map(\.identifier)
+        await ReminderCentre.remove(
+            ReminderCentre.pending().map(\.identifier).filter { $0.hasPrefix(Self.reminderIdentifierPrefix) }
         )
         planReminder(nil)
     }

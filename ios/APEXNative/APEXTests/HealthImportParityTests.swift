@@ -1134,6 +1134,20 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         }
     }
 
+    /// iOS answers a withdrawn reminder on the thread that asks. Asked on the main thread, a busy phone stood still for minutes.
+    func testRemindersNeverHoldTheMainThread() throws {
+        let centre = "UNUserNotificationCenter.current()"
+        let phone = withoutWhitespace(try source("APEX/Core/Engine/NudgeCenter.swift")).components(separatedBy: centre)
+        XCTAssertEqual(phone.count, 6)
+        for before in phone.dropLast() { XCTAssertTrue(before.hasSuffix("queue.async{"), String(before.suffix(80))) }
+
+        // On the Watch every call stands in a function that no actor holds.
+        let watch = try source("APEXWatch/WatchHydrationStore.swift").components(separatedBy: "@MainActor\nfinal class WatchHydrationStore")
+        XCTAssertEqual(watch.count, 2)
+        XCTAssertEqual(watch[0].components(separatedBy: centre).count, 6)
+        XCTAssertFalse(watch[1].contains(centre))
+    }
+
     /// Home looks for an unfinished run at launch. Asked there, a busy location service held the start of the app for over a minute.
     func testTheRunRecorderLearnsItsPermissionFromIOSAndNeverAsksAtLaunch() throws {
         let parts = try source("APEX/Features/Orbit/OrbitLocationManager.swift").components(separatedBy: "func locationManagerDidChangeAuthorization(")
@@ -1256,8 +1270,10 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         XCTAssertTrue(session.contains("tryawaitenableHealthImport(operation:operation)"))
         XCTAssertTrue(session.contains("awaitHealthKitManager.shared.reconnectWaterAccess()"))
         XCTAssertTrue(session.contains(
-            "ifhealthImportIsEnabled(operation:operation),HealthKitManager.shared.waterWriteState==.authorized"
-        ))
+            "guardletself,self.healthImportIsEnabled(operation:operation),HealthKitManager.shared.waterWriteState==.authorizedelse{return0}"
+                + "try?awaitHealthKitManager.shared.syncFoodWater("
+        ), "consent is checked when the water leaves, not when the meal is saved")
+        XCTAssertEqual(session.components(separatedBy: ".syncFoodWater(").count, 2, "food water leaves in one place")
     }
 
     func testNotificationConsentCapturesItsOwnerBeforeSchedulingAndRejectsStaleUI() throws {

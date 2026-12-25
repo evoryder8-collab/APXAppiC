@@ -464,7 +464,7 @@ struct SimpleHomeView: View {
             }
 #endif
         }
-        .task { await session.refreshNudges() }
+        .task { session.refreshNudges() }
         .toolbar(.hidden, for: .navigationBar)
         .fullScreenCover(isPresented: $showWorkout) {
             if let todayProgramDay, !workoutExercises.isEmpty || workoutPlan.hasWalkOnly,

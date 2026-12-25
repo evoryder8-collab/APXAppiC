@@ -381,7 +381,7 @@ extension DailyNudgesTests {
             defaults: defaults
         )
         centre.activate(ownerID: UUID())
-        await centre.refresh([DailyNudges.Nudge(kind: .proteinShort, date: DailyNudges.today())])
+        await centre.refresh([DailyNudges.Nudge(kind: .proteinShort, date: DailyNudges.today())])?.value
         XCTAssertFalse(centre.pending.isEmpty)
 
         centre.clearAccountBoundary()
@@ -537,7 +537,7 @@ extension DailyNudgesTests {
         scheduler.onPendingRequests = { centre.activate(ownerID: secondOwner) }
         centre.activate(ownerID: firstOwner)
 
-        await centre.refresh([DailyNudges.Nudge(kind: .proteinShort, date: DailyNudges.today())])
+        await centre.refresh([DailyNudges.Nudge(kind: .proteinShort, date: DailyNudges.today())])?.value
 
         XCTAssertTrue(scheduler.addedIdentifiers.isEmpty)
         XCTAssertTrue(centre.pending.isEmpty)
@@ -554,7 +554,7 @@ extension DailyNudgesTests {
         await centre.refresh(
             [DailyNudges.Nudge(kind: .proteinShort, date: "2026-09-02")],
             now: moment("2026-09-02", hour: 12)
-        )
+        )?.value
 
         XCTAssertTrue(
             scheduler.addedIdentifiers.allSatisfy { $0.contains(ownerID.uuidString.lowercased()) },
@@ -591,7 +591,7 @@ extension DailyNudgesTests {
         let secondOwner = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
 
         centre.activate(ownerID: secondOwner)
-        await centre.refresh([DailyNudges.Nudge(kind: .proteinShort, date: DailyNudges.today())])
+        await centre.refresh([DailyNudges.Nudge(kind: .proteinShort, date: DailyNudges.today())])?.value
         XCTAssertEqual(centre.unreadCount, 1)
         scheduler.readPermissionCallCount = 0
 
@@ -609,7 +609,7 @@ extension DailyNudgesTests {
         let nudge = DailyNudges.Nudge(kind: .creatineMissed, date: "2026-09-03")
         let zone = try XCTUnwrap(TimeZone(identifier: "Pacific/Kiritimati"))
         let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-09-02T23:00:00Z"))
-        await centre.refresh([nudge], now: instant, timeZone: zone)
+        await centre.refresh([nudge], now: instant, timeZone: zone)?.value
         let trigger = try XCTUnwrap(scheduler.addedRequests.last?.trigger as? UNCalendarNotificationTrigger)
         XCTAssertEqual(trigger.dateComponents.timeZone, zone)
         XCTAssertEqual(trigger.dateComponents.date, ISO8601DateFormatter().date(from: "2026-09-03T05:30:00Z"))
@@ -621,7 +621,7 @@ extension DailyNudgesTests {
         centre.activate(ownerID: UUID())
         let nudge = DailyNudges.Nudge(kind: .proteinShort, date: "2026-09-02", shortfallG: 82, tonightG: 30, capG: 30)
 
-        await centre.refresh([nudge], now: moment("2026-09-02", hour: 12))
+        await centre.refresh([nudge], now: moment("2026-09-02", hour: 12))?.value
         let trigger = try XCTUnwrap(scheduler.addedRequests.last?.trigger as? UNCalendarNotificationTrigger)
         XCTAssertEqual(
             [trigger.dateComponents.year, trigger.dateComponents.month, trigger.dateComponents.day,
@@ -633,14 +633,45 @@ extension DailyNudgesTests {
 
         // Dinner entered at 20:15, still short: the bell says so and nothing is left to fire tomorrow.
         scheduler.addedRequests = []
-        await centre.refresh([nudge], now: moment("2026-09-02", hour: 20, minute: 15))
+        await centre.refresh([nudge], now: moment("2026-09-02", hour: 20, minute: 15))?.value
         XCTAssertEqual(centre.pending, [nudge])
         XCTAssertTrue(scheduler.addedRequests.isEmpty, "19:30 has gone; a reminder set now would arrive tomorrow with today's numbers")
         XCTAssertTrue(scheduler.pendingIdentifiers.isEmpty)
 
         // A card left over from yesterday is never registered for today.
-        await centre.refresh([nudge], now: moment("2026-09-03", hour: 9))
+        await centre.refresh([nudge], now: moment("2026-09-03", hour: 9))?.value
         XCTAssertTrue(scheduler.addedRequests.isEmpty)
+    }
+
+    /// A save does not wait for iOS, so the next one can start while the first reminder is still being registered.
+    func testAReminderStillBeingRegisteredCannotTakeAwayTheNewerOne() async {
+        let scheduler = RecordingNudgeNotificationScheduler()
+        let centre = NudgeCenter(notificationScheduler: scheduler, defaults: isolatedDefaults())
+        let ownerID = UUID(), noon = moment("2026-09-02", hour: 12)
+        centre.activate(ownerID: ownerID)
+        var iOS: CheckedContinuation<Void, Never>?
+        let registering = expectation(description: "iOS has the first reminder and does not answer")
+        scheduler.afterAdding = {
+            // A continuation, because iOS does not answer sooner when the task is cancelled.
+            await withCheckedContinuation { iOS = $0; registering.fulfill() }
+        }
+
+        let first = centre.refresh([DailyNudges.Nudge(kind: .proteinShort, date: "2026-09-02", shortfallG: 80)], now: noon)
+        await fulfillment(of: [registering], timeout: 5)
+        let newer = DailyNudges.Nudge(kind: .proteinShort, date: "2026-09-02", shortfallG: 40)
+        let second = centre.refresh([newer], now: noon)
+        XCTAssertEqual(centre.pending, [newer], "the bell shows the newer answer at once")
+        for _ in 0 ..< 100 { await Task.yield() }
+        iOS?.resume()
+        await first?.value
+        await second?.value
+
+        XCTAssertEqual(scheduler.pendingIdentifiers, [NudgeCenter.notificationIdentifier(ownerID: ownerID, kind: .proteinShort)])
+        XCTAssertEqual(scheduler.addedRequests.count, 2)
+
+        // The target is met: the reminder is withdrawn before iOS answers anything.
+        centre.refresh([], now: noon)
+        XCTAssertTrue(scheduler.pendingIdentifiers.isEmpty)
     }
 
     private func moment(_ day: String, hour: Int, minute: Int = 0) -> Date {
@@ -683,6 +714,7 @@ private final class RecordingNudgeNotificationScheduler: NudgeNotificationSchedu
     var addedRequests: [UNNotificationRequest] = []
     var onPendingRequests: (() -> Void)?
     var onRemoval: (([String]) -> Void)?
+    var afterAdding: (() async -> Void)?
     var readPermissionCallCount = 0
     var requestPermissionCallCount = 0
 
@@ -713,5 +745,8 @@ private final class RecordingNudgeNotificationScheduler: NudgeNotificationSchedu
         addedIdentifiers.append(request.identifier)
         addedRequests.append(request)
         pendingIdentifiers.append(request.identifier)
+        let action = afterAdding
+        afterAdding = nil
+        await action?()
     }
 }

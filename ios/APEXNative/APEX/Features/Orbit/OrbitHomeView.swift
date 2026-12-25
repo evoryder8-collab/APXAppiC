@@ -201,7 +201,7 @@ struct OrbitHomeView: View {
             NudgeSheet(nudges: nudges) { showNudges = false }
                 .apexTransientSheet(.fraction(0.62))
         }
-        .task { await session.refreshNudges() }
+        .task { session.refreshNudges() }
         .onAppear {
             location.requestLocation()
             if let ownerID = session.profile?.userID { location.restoreDraft(for: ownerID) }
