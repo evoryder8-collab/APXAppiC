@@ -5707,7 +5707,7 @@ final class AppSession {
         let pendingCount = try? await offlineStore.pendingOperations(for: ownerID).count
         try requireCurrentAccountOperation(operation)
         pendingSyncCount = pendingCount ?? pendingSyncCount + 1
-        await flushPendingChanges(for: ownerID, waitForActiveDrain: draft.replaceMealID != nil)
+        await flushPendingChanges(for: ownerID, waitForActiveDrain: draft.replaceMealID != nil, afterSave: true)
         try requireCurrentAccountOperation(operation)
         if let rejection = try? await offlineStore.failedOperations(for: ownerID).first(where: { $0.id == offlineOperation.id }) {
             try requireCurrentAccountOperation(operation)
@@ -9260,7 +9260,7 @@ final class AppSession {
         let count = try? await offlineStore.pendingOperations(for: ownerID).count
         guard accountOperationIsCurrent(lease) else { return }
         pendingSyncCount = count ?? pendingSyncCount + 1
-        await flushPendingChanges(for: ownerID, waitForActiveDrain: waitForActiveDrain)
+        await flushPendingChanges(for: ownerID, waitForActiveDrain: waitForActiveDrain, afterSave: true)
         guard accountOperationIsCurrent(lease) else { return }
         let newlyFailedUserChange = failedSyncOperations.contains {
             !failedIDsBefore.contains($0.id) && $0.operation.surfacesPermanentFailure
@@ -9407,7 +9407,7 @@ final class AppSession {
         await refreshFailedSyncOperations()
     }
 
-    private func flushPendingChanges(for userID: UUID, waitForActiveDrain: Bool = false) async {
+    private func flushPendingChanges(for userID: UUID, waitForActiveDrain: Bool = false, afterSave: Bool = false) async {
         guard syncDrainGate.begin(for: userID) else {
             // begin already requested another pass. Only edits and removals need the refusal before returning.
             if waitForActiveDrain {
@@ -9417,11 +9417,18 @@ final class AppSession {
         }
         // In a task of its own: whoever asked may be cancelled (a newer refresh replaces it), and a cancelled
         // drain fails every later pass, leaving the rows that were handed to it unsent.
-        await Task { @MainActor in
+        let sending = Task { @MainActor in
             repeat {
                 await self.drainPendingChanges(for: userID)
             } while self.syncDrainGate.nextPass(for: userID)
-        }.value
+        }
+        guard afterSave, !waitForActiveDrain else { return await sending.value }
+        // The rows are safe on the phone. On a weak line the server can take a minute, so the screen that saved
+        // waits three seconds at most, and the sending goes on.
+        let (enough, signal) = AsyncStream<Void>.makeStream()
+        Task { await sending.value; signal.yield() }
+        Task { try? await Task.sleep(for: .seconds(3)); signal.yield() }
+        for await _ in enough { break }
     }
 
     private func drainPendingChanges(for userID: UUID) async {

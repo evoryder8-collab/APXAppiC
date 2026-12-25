@@ -308,11 +308,13 @@ final class HydrationDayTests: XCTestCase {
         }
     }
 
-    /// A weak signal: every tap on plus and minus counts at once, and the server ends with the same drinks.
-    func testQuickWaterTapsCountBeforeTheServerAnswers() async throws {
+    private func signedIn(to server: SlowServer) throws -> (AppSession, AccountOperationLease) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root); EntitlementStore.shared.resetAccount() }
-        let owner = UUID(), server = SlowServer(), day = try date(emptyDay)
+        addTeardownBlock { @MainActor in
+            try? FileManager.default.removeItem(at: root)
+            EntitlementStore.shared.resetAccount()
+        }
+        let owner = UUID()
         let session = AppSession(offlineStore: OfflineStore(rootURL: root))
         var fixture = APEXDebugFixture.dashboard(userID: owner)
         fixture.hydrationEvents = []
@@ -320,7 +322,32 @@ final class HydrationDayTests: XCTestCase {
         session.data = fixture
         session.debugConfigureSignedInOwner(owner)
         session.debugReplayOverride = { try await server.receive($0) }
-        let operation = try XCTUnwrap(session.accountOperationLease())
+        return (session, try XCTUnwrap(session.accountOperationLease()))
+    }
+
+    /// A weak signal: a save is safe on the phone, so its screen comes back, and the server still gets it.
+    func testASaveGivesTheScreenBackWhileTheServerIsSlow() async throws {
+        let server = SlowServer(), day = try date(emptyDay)
+        let (session, operation) = try signedIn(to: server)
+        let saved = expectation(description: "the save returned")
+        Task {
+            try await session.logHydration(amountML: 250, on: day, operation: operation)
+            saved.fulfill()
+        }
+        await fulfillment(of: [saved], timeout: 30)
+        XCTAssertGreaterThan(session.pendingSyncCount, 0)
+
+        await server.answer()
+        await session.debugDrainQueue(for: operation.ownerID)
+        let stored = await server.drinks
+        XCTAssertEqual(Array(stored.values), [250])
+        XCTAssertEqual(session.pendingSyncCount, 0)
+    }
+
+    /// A weak signal: every tap on plus and minus counts at once, and the server ends with the same drinks.
+    func testQuickWaterTapsCountBeforeTheServerAnswers() async throws {
+        let server = SlowServer(), day = try date(emptyDay)
+        let (session, operation) = try signedIn(to: server)
 
         let taps = [0.25, 0.25, 0.25, -0.1, -0.1, -0.2].map { litres in
             Task { _ = try await session.adjustWater(deltaLiters: litres, on: day, operation: operation) }
@@ -331,7 +358,7 @@ final class HydrationDayTests: XCTestCase {
 
         await server.answer()
         for tap in taps { try await tap.value }
-        await session.debugDrainQueue(for: owner)
+        await session.debugDrainQueue(for: operation.ownerID)
         XCTAssertEqual(session.hydrationResolution(on: day).drinkML, 350)
         let stored = await server.drinks, total = await server.total
         XCTAssertEqual(stored, Dictionary(uniqueKeysWithValues: (session.data.hydrationEvents ?? []).map { ($0.id, $0.amountML) }))
