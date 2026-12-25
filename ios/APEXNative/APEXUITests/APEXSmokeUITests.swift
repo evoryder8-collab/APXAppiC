@@ -2259,6 +2259,30 @@ final class APEXSmokeUITests: XCTestCase {
         capture("food-without-calories")
     }
 
+    /// The keyboard's own correction put a word back into the cleared search, so the next food was not found.
+    func testTheFoodSearchKeepsWhatWasTypedAndStaysEmptyOnceCleared() {
+        let app = configuredApp()
+        app.launch()
+        let breakfast = app.staticTexts["meal-dayline-title-breakfast"]
+        XCTAssertTrue(breakfast.waitForExistence(timeout: 8))
+        XCTAssertTrue(scrollUntilVisible(breakfast, in: app))
+        tapClearOfDock(breakfast)
+        let picker = app.buttons["meal-food-picker-open"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 4))
+        XCTAssertTrue(scrollUpUntilVisible(picker, in: app, attempts: 6))
+        picker.tap()
+        let search = app.textFields["food-memory-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        search.tap()
+        for words in ["teh chiken soup", "strawberies"] {
+            search.typeText(words)
+            XCTAssertEqual(search.value as? String, words)
+            app.buttons["Clear search"].tap()
+            XCTAssertTrue(app.buttons["Clear search"].waitForNonExistence(timeout: 3))
+            XCTAssertEqual(search.value as? String, "Search foods, aliases or brands")
+        }
+    }
+
     /// At the largest text the water sheet said "1…" for the amount and "−…" on its buttons, and could not scroll.
     func testTheWaterSheetIsWholeAndUsableAtEveryTextSize() {
         for size in ["L", "XXXL", "AccessibilityXXXL"] {
