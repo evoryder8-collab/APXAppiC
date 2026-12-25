@@ -321,8 +321,8 @@ final class HydrationDayTests: XCTestCase {
         fixture.hydrationEvents = []
         fixture.dailyLogs = []
         // Without a profile no Avatar score is sent. A save that meets a sending already under way never waits.
+        // The settings stay, because an account without either row saves nothing.
         fixture.profile = nil
-        fixture.settings = nil
         session.data = fixture
         session.debugConfigureSignedInOwner(owner)
         session.debugReplayOverride = { try await server.receive($0) }
