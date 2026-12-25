@@ -1799,11 +1799,7 @@ private struct HydrationManagementSheet: View {
                             .font(APEXFont.body(10))
                             .foregroundStyle(APEXColor.secondaryInk)
                     } else {
-                        TextField(
-                            "Exact litres",
-                            value: $draft.targetLiters,
-                            format: TypedNumberStyle(fraction: 0...2)
-                        )
+                        TypedNumberField(title: language.text("Exact litres"), value: $draft.targetLiters, fraction: 0...2)
                         .keyboardType(.decimalPad)
                         Stepper(value: $draft.targetLiters, in: 1...6, step: 0.1) {
                             Text(language.format("%.2f L", draft.targetLiters))

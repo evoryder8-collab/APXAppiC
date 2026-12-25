@@ -429,6 +429,41 @@ private struct TapFocusesField: ViewModifier {
     }
 }
 
+/// A number field that keeps what is typed. The system's own (`value:format:`) puts the last readable number back while
+/// the phone is behind: "60" cleared and typed over with "42.5" became "62.5".
+struct TypedNumberField: View {
+    let title: String
+    @Binding var value: Double
+    let fraction: ClosedRange<Int>
+
+    @Environment(\.locale) private var locale
+    @State private var text = ""
+    /// The number read from `text`. Any other value came from outside, for example from a stepper.
+    @State private var typed: Double?
+    /// The field sends its text once more after the typing has ended, over the number that is shown by then.
+    @State private var editing = false
+
+    var body: some View {
+        TextField(title, text: Binding(get: { text }, set: { next in
+            guard editing, next != text else { return }
+            text = next
+            guard let number = Double(typed: next) else { return }
+            typed = number
+            value = number
+        }), onEditingChanged: { began in
+            editing = began
+            if !began { show() }
+        })
+            .onAppear(perform: show)
+            .onChange(of: value) { _, next in if next != typed { show() } }
+    }
+
+    private func show() {
+        text = TypedNumberStyle(fraction: fraction, locale: locale).format(value)
+        typed = nil
+    }
+}
+
 /// The minus of a step control, as high as the plus beside it. The bare glyph is flat, and a system button
 /// around it came out half as high as its neighbour.
 struct MinusSymbol: View {

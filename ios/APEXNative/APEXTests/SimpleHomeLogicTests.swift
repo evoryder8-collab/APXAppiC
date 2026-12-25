@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 import Testing
 @testable import APEX
@@ -612,6 +613,42 @@ final class SimpleHomeLogicTests: XCTestCase {
         XCTAssertEqual(TypedNumberStyle(fraction: 1...1).locale(Locale(identifier: "de_DE")).format(5), "5,0")
     }
 
+    /// The system's number field put the last readable number back when the page was drawn again: "60" cleared and typed
+    /// over with "42.5" was stored as 62.5 or 642.5.
+    @MainActor
+    func testANumberFieldStaysClearedWhileThePageIsDrawnAgain() async throws {
+        func field(in view: UIView) -> UITextField? { view as? UITextField ?? view.subviews.lazy.compactMap(field).first }
+        func pause() async throws { try await Task.sleep(for: .milliseconds(80)) }
+        let page = NumberPage()
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        let host = UIHostingController(rootView: NumberPageView(page: page))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await pause()
+        let amount = try XCTUnwrap(field(in: host.view))
+        XCTAssertEqual(amount.text, "60")
+
+        amount.becomeFirstResponder()
+        amount.selectedTextRange = amount.textRange(from: amount.endOfDocument, to: amount.endOfDocument)
+        for _ in 0..<2 { amount.deleteBackward(); try await pause() }
+        for _ in 0..<5 { page.drawn += 1; try await pause() }
+        XCTAssertEqual(amount.text, "")
+        for key in ["4", "2", ",", "5"] { amount.insertText(key); page.drawn += 1; try await pause() }
+        XCTAssertEqual(amount.text, "42,5")
+        XCTAssertEqual(page.amount, 42.5)
+
+        page.amount = 7
+        try await pause()
+        XCTAssertEqual(amount.text, "7", "a stepper beside the field")
+        amount.deleteBackward()
+        try await pause()
+        amount.resignFirstResponder()
+        try await pause()
+        XCTAssertEqual(amount.text, "7", "left empty, it shows the stored number")
+        XCTAssertEqual(page.amount, 7)
+    }
+
     func testMorningWeightPreservesExistingDailyNutritionFacts() {
         let userID = UUID()
         let existing = DailyLog(
@@ -647,5 +684,24 @@ final class SimpleHomeLogicTests: XCTestCase {
         XCTAssertTrue(ProfileIdentityPresentation.showsPersona(
             displayName: "Iulian-Andrei", personaName: "Iulian"
         ))
+    }
+}
+
+@MainActor @Observable
+private final class NumberPage {
+    var amount = 60.0
+    var drawn = 0
+}
+
+/// A number field on a page that is drawn again and again.
+private struct NumberPageView: View {
+    @Bindable var page: NumberPage
+
+    var body: some View {
+        VStack {
+            Text(verbatim: "\(page.drawn)")
+            TypedNumberField(title: "Amount", value: Binding(get: { _ = page.drawn; return page.amount }, set: { page.amount = $0 }), fraction: 0...2)
+        }
+        .environment(\.locale, Locale(identifier: "en_GB"))
     }
 }

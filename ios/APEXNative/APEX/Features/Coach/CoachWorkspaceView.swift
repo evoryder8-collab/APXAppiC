@@ -628,6 +628,14 @@ private struct CoachExerciseEditor: View {
     @State private var language = LanguageState.shared
     @Binding var exercise: CoachExerciseTemplate
     let remove: () -> Void
+
+    /// A whole number for the number field. One too large to store is left out.
+    private func whole(_ number: Binding<Int>) -> Binding<Double> {
+        Binding(get: { Double(number.wrappedValue) }, set: { typed in
+            if let next = Int(exactly: typed.rounded()) { number.wrappedValue = next }
+        })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             StackingRow(alignment: .top) {
@@ -641,9 +649,9 @@ private struct CoachExerciseEditor: View {
                 Spacer()
                 HStack {
                     let width: CGFloat = textSize.isAccessibilitySize ? 90 : 45
-                    TextField(language.text("Min."), value: $exercise.targetMin, format: .number).frame(width: width).textFieldStyle(.roundedBorder)
+                    TypedNumberField(title: language.text("Min."), value: whole($exercise.targetMin), fraction: 0...0).frame(width: width).textFieldStyle(.roundedBorder)
                     Text("–")
-                    TextField(language.text("Max."), value: $exercise.targetMax, format: .number).frame(width: width).textFieldStyle(.roundedBorder)
+                    TypedNumberField(title: language.text("Max."), value: whole($exercise.targetMax), fraction: 0...0).frame(width: width).textFieldStyle(.roundedBorder)
                 }
             }
             .font(APEXFont.body(11, weight: .semibold))

@@ -1298,10 +1298,10 @@ private struct MealComposerItemCard: View {
                 }
 
                 StackingRow(spacing: 8) {
-                    TextField(language.text("Amount"), value: Binding(
+                    TypedNumberField(title: language.text("Amount"), value: Binding(
                         get: { item.quantity },
                         set: { item.setQuantity($0, food: food) }
-                    ), format: TypedNumberStyle(fraction: 0...2))
+                    ), fraction: 0...2)
                         .keyboardType(.decimalPad)
                         .font(APEXFont.mono(density == .compact ? 18 : 22))
                         .multilineTextAlignment(.center)
@@ -1393,10 +1393,10 @@ private struct MealComposerItemCard: View {
             )
         }
 
-        TextField(language.text("Amount"), value: Binding(
+        TypedNumberField(title: language.text("Amount"), value: Binding(
             get: { item.quantity },
             set: { item.setQuantity($0, food: food) }
-        ), format: TypedNumberStyle(fraction: 0...2))
+        ), fraction: 0...2)
             .keyboardType(.decimalPad)
             .font(APEXFont.mono(16))
             .multilineTextAlignment(.center)
