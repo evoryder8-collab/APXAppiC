@@ -520,7 +520,7 @@
 "Changed movement" = "การเคลื่อนไหวเปลี่ยนไป";
 "Changes queued, waiting for connection" = "บันทึกการเปลี่ยนแปลงไว้แล้ว รอการเชื่อมต่อ";
 "Check the saved amounts, adjust anything for today, then add this group to the current meal." = "ตรวจสอบปริมาณที่บันทึก ปรับสำหรับวันนี้ แล้วเพิ่มกลุ่มนี้ลงในมื้อปัจจุบัน";
-"Checking FITR MAX Food Memory and Open Food Facts" = "กำลังตรวจสอบ FITR MAX Food Memory และ Open Food Facts";
+"Checking FITR MAX Food Memory and Open Food Facts" = "กำลังตรวจสอบ ความจำอาหารของ FITR MAX และ Open Food Facts";
 "Cherry tomatoes" = "มะเขือเทศเชอร์รี";
 "Chest" = "หน้าอก";
 "Chest · Delts · Triceps" = "อก · หัวไหล่ · ไตรเซปส์";
@@ -1746,7 +1746,7 @@
 "One-Arm Dumbbell Row" = "ดัมเบลโรว์แขนเดียว";
 "One-Arm Supported Dumbbell Row" = "ดัมเบลโรว์ข้างเดียวแบบมีที่พิง";
 "one-tap estimate" = "ค่าประมาณแบบแตะครั้งเดียว";
-"Online search is unavailable. Your saved Food Memory remains usable." = "ค้นหาออนไลน์ไม่ได้ แต่ Food Memory ที่บันทึกไว้ยังใช้ได้";
+"Online search is unavailable. Your saved Food Memory remains usable." = "ค้นหาออนไลน์ไม่ได้ แต่ ความจำอาหารที่บันทึกไว้ยังใช้ได้";
 "Only add activity beyond the normal daily floor." = "เพิ่มเฉพาะกิจกรรมที่เกินจากค่าพื้นฐานประจำวัน";
 "Only as needed to close the daily protein gap" = "ใช้เมื่อจำเป็นเพื่อให้โปรตีนครบเป้ารายวัน";
 "Only for heat, high sweat or unusually long sessions" = "ใช้เฉพาะเมื่ออากาศร้อน เหงื่อออกมาก หรือฝึกนานผิดปกติ";
@@ -1809,8 +1809,8 @@
 "Orbit reuses your FITR MAX profile, strength week, activity history and calendar. It asks only what it does not already know, then assigns a readiness outcome before creating a campaign." = "Orbit ใช้โปรไฟล์ FITR MAX ตารางฝึกแรง ประวัติกิจกรรม และปฏิทินของคุณ โดยถามเฉพาะข้อมูลที่ยังไม่รู้ แล้วประเมินความพร้อมก่อนสร้างแผน";
 "Orbit route saved privately." = "บันทึกเส้นทาง Orbit แบบส่วนตัวแล้ว";
 "Orbit run" = "การวิ่ง Orbit";
-"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Nothing changes until you confirm it." = "Orbit เลือกอาหารคาร์บสูงที่คุ้นเคยจาก Food Memory ส่วนตัว จะไม่มีการเปลี่ยนแปลงจนกว่าคุณจะยืนยัน";
-"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Review before applying." = "Orbit เลือกอาหารคาร์บสูงที่คุ้นเคยจาก Food Memory ส่วนตัวของคุณ โปรดตรวจสอบก่อนใช้";
+"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Nothing changes until you confirm it." = "Orbit เลือกอาหารคาร์บสูงที่คุ้นเคยจาก ความจำอาหารส่วนตัว จะไม่มีการเปลี่ยนแปลงจนกว่าคุณจะยืนยัน";
+"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Review before applying." = "Orbit เลือกอาหารคาร์บสูงที่คุ้นเคยจาก ความจำอาหารส่วนตัวของคุณ โปรดตรวจสอบก่อนใช้";
 "Orbit tracks factual use and notes. It does not declare a shoe unsafe from a generic distance threshold." = "Orbit ติดตามการใช้งานและบันทึกตามจริง โดยไม่บอกว่ารองเท้าไม่ปลอดภัยจากเกณฑ์ระยะทางทั่วไป";
 "Orbit uses established endurance principles shared across reputable sports science and coaching practice. It does not copy proprietary plans, claim endorsement or convert uncertain evidence into false precision." = "Orbit ใช้หลักการฝึกความทนทานที่ยอมรับกันในวิทยาศาสตร์การกีฬาและงานโค้ชที่น่าเชื่อถือ ไม่คัดลอกแผนเฉพาะของผู้อื่น ไม่อ้างการรับรอง และไม่ทำให้หลักฐานที่ยังไม่แน่นอนดูแม่นยำเกินจริง";
 "Orbit will coordinate these with your existing FITR MAX strength plan." = "Orbit จะประสานกับแผนฝึกแรง FITR MAX ที่มีอยู่";
@@ -2329,7 +2329,7 @@
 "Search machines, free weights, calisthenics, street training, HIIT and mobility. Your muscle map updates as you build." = "ค้นหาเครื่อง ฟรีเวท คาลิสเทนิกส์ สตรีท HIIT และความคล่องตัว แผนที่กล้ามเนื้อจะอัปเดตขณะสร้าง";
 "Search result purpose" = "ใช้ผลการค้นหาเป็น";
 "Search, choose and tune. The hologram updates every time you add a movement." = "ค้นหา เลือก และปรับแต่ง โฮโลแกรมจะอัปเดตทุกครั้งที่เพิ่มท่า";
-"Searching FITR MAX Food Memory" = "กำลังค้นหาใน FITR MAX Food Memory";
+"Searching FITR MAX Food Memory" = "กำลังค้นหาใน ความจำอาหารของ FITR MAX";
 "Searching more foods…" = "กำลังค้นหาอาหารเพิ่มเติม…";
 "Searching the full food catalog…" = "กำลังค้นหาในแคตตาล็อกอาหารทั้งหมด…";
 "Seated Cable Row" = "เคเบิลโรว์นั่ง";
@@ -5526,7 +5526,7 @@
 "Access was restored, but FITR MAX could not refresh your account yet. Try again when online." = "กู้คืนสิทธิ์การเข้าถึงแล้ว แต่ FITR MAX ยังไม่สามารถรีเฟรชบัญชีของคุณได้ โปรดลองอีกครั้งเมื่อออนไลน์";
 "Could not update meal" = "อัปเดตมื้ออาหารไม่ได้";
 "Remove this saved meal?" = "นำมื้ออาหารที่บันทึกไว้นี้ออกหรือไม่";
-"It will be removed from this day. Your Food Memory and saved presets stay unchanged." = "มื้อนี้จะถูกนำออกจากวันนี้ โดย Food Memory และชุดอาหารที่บันทึกไว้จะไม่เปลี่ยนแปลง";
+"It will be removed from this day. Your Food Memory and saved presets stay unchanged." = "มื้อนี้จะถูกนำออกจากวันนี้ โดย ความจำอาหารและชุดอาหารที่บันทึกไว้จะไม่เปลี่ยนแปลง";
 "Your meal was not changed. Check access and try again." = "มื้ออาหารของคุณยังไม่ถูกเปลี่ยน โปรดตรวจสอบสิทธิ์การเข้าถึงแล้วลองอีกครั้ง";
 "That meal changed before it could be removed. Refresh and try again." = "มื้ออาหารถูกเปลี่ยนแปลงก่อนที่จะนำออกได้ โปรดรีเฟรชแล้วลองอีกครั้ง";
 "That meal could not be removed safely. Refresh and try again." = "ไม่สามารถนำมื้ออาหารออกได้อย่างปลอดภัย โปรดรีเฟรชแล้วลองอีกครั้ง";

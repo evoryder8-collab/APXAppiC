@@ -877,7 +877,7 @@
 "One glass takes one tap" = "Es Glas, ei Tippe";
 "NEXT UNLOCK" = "NÄCHSTI FREISCHALTIG";
 "NET ACTIVITY KCAL" = "NETTO-AKTIVITÄTS-KCAL";
-"NUTRITION · FOOD MEMORY" = "ERNÄHRIG · FOOD MEMORY";
+"NUTRITION · FOOD MEMORY" = "ERNÄHRIG · ERNÄHRIGSGEDÄCHTNIS";
 "NUTRITION × TRAINING × RECOVERY" = "ERNÄHRIG × TRAINING × ERHOLIG";
 "Nothing logged yet. Add the exercises you performed." = "No nüt erfasst. Trag d Übige ii, wo du gmacht häsch.";
 "Nothing matches that search yet." = "Für die Suech gits no nüt.";
@@ -953,7 +953,7 @@
 "Editable here or from the workout calendar." = "Do oder im Trainingskalender bearbeitbar.";
 "Event and work conflicts can still move it transparently." = "Termin und Arbet chönd en nachvollziehbar verschiebe.";
 "Food, water, supplements and recovery in one day view" = "Ässe, Wasser, Supplements und Erholig i einere Tagesaasicht";
-"Food Memory, recent foods and barcode scan" = "Food Memory, kürzlichi Läbesmittel und Barcode-Scan";
+"Food Memory, recent foods and barcode scan" = "Ernährigsgedächtnis, kürzlichi Läbesmittel und Barcode-Scan";
 "Generate, draw or import a route to build a private library." = "Route erzüge, zeichne oder importiere, für e privati Bibliothek ufzbaue.";
 "Long uninterrupted sections with low navigation complexity." = "Langi, ununterbrochni Abschnitt mit eifacher Streckeführig.";
 "Controlled quality, never an all-out opening" = "Kontrollierti Qualität, nie en Vollgasstart";
@@ -1114,7 +1114,7 @@
 "Calm, rehearsed, decisive." = "Ruehig, iigüebt, entschlosse.";
 "Same room and similar light" = "Gleicher Raum, ähnliches Licht";
 "Runs long enough to require rehearsal" = "Läuf, wo lang gnueg für e Prob sind";
-"Search Food Memory, scan a barcode, or apply a saved preset." = "Food Memory durehsueche, Barcode scanne oder e Vorlag aawände.";
+"Search Food Memory, scan a barcode, or apply a saved preset." = "Ernährigsgedächtnis durehsueche, Barcode scanne oder e Vorlag aawände.";
 "STEPS NOT ALREADY COVERED BY THE BLOCKS ABOVE." = "SCHRITT, WO OBE NÖD SCHO ERFASST SIND.";
 "SOURCE-AWARE AVATAR SIGNAL" = "QUELLEBEWUSSTS AVATAR-SIGNAL";
 "RACE WEEK COMMAND CENTRE" = "KOMMANDOZENTRALE RENNWUCHE";
@@ -1420,8 +1420,8 @@
 "Your 12-week foundation" = "Dini Basis über 12 Wuche";
 "Your programme is syncing from FITR MAX." = "Dis Programm wird vo FITR MAX synchronisiert.";
 "What FITR MAX will do" = "Was FITR MAX tue wird";
-"Searching FITR MAX Food Memory" = "FITR MAX Food Memory wird durehsuecht";
-"Checking FITR MAX Food Memory and Open Food Facts" = "FITR MAX Food Memory und Open Food Facts werded prüeft";
+"Searching FITR MAX Food Memory" = "S Ernährigsgedächtnis vo FITR MAX wird durehsuecht";
+"Checking FITR MAX Food Memory and Open Food Facts" = "S Ernährigsgedächtnis vo FITR MAX und Open Food Facts werded prüeft";
 "Enable Camera for FITR MAX in Settings to scan food labels." = "Kamera für FITR MAX i de Iistellige erlaube, zum Etikette scanne.";
 "Enable Camera for FITR MAX in Settings to take progress photos." = "Kamera für FITR MAX i de Iistellige erlaube, zum Fortschrittsfotos ufneh.";
 "Show FITR MAX Orbit shortcut" = "Verchnüpfig zu FITR MAX Orbit zeige";
@@ -4066,7 +4066,7 @@
 "Orbit navigation" = "Orbit-Navigation";
 "Orbit route saved privately." = "Orbit-Route privat gespeichert.";
 "Orbit run" = "Orbit-Lauf";
-"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Review before applying." = "Orbit hat ein vertrautes kohlenhydratreiches Lebensmittel aus deinem privaten Lebensmittelgedächtnis ausgewählt. Prüf es vor der Übernahme.";
+"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Review before applying." = "Orbit hat ein vertrautes kohlenhydratreiches Lebensmittel aus deinem privaten Ernährungsgedächtnis ausgewählt. Prüf es vor der Übernahme.";
 "Orbit uses established endurance principles shared across reputable sports science and coaching practice. It does not copy proprietary plans, claim endorsement or convert uncertain evidence into false precision." = "Orbit nutzt etablierte Ausdauerprinzipien, die in seriöser Sportwissenschaft und Trainerpraxis anerkannt sind. Es kopiert keine geschützten Pläne, behauptet keine Empfehlung durch Dritte und macht aus unsicherer Evidenz keine falsche Präzision.";
 "Orbit will reduce training load. It cannot diagnose an injury. Consider professional review if symptoms persist or concern you." = "Orbit reduziert die Trainingsbelastung. Eine Verletzung kann es nicht diagnostizieren. Lass dich fachlich untersuchen, wenn die Beschwerden anhalten oder dich beunruhigen.";
 "Orbit will seek roughly" = "Orbit sucht ungefähr";
@@ -5547,7 +5547,7 @@
 "Access was restored, but FITR MAX could not refresh your account yet. Try again when online." = "De Zuegang isch wiederhergstellt, aber FITR MAX het dis Konto no nöd chöne aktualisiere. Probier's nomal, wenn du online bisch.";
 "Could not update meal" = "Mahlzit nöd aktualisiert";
 "Remove this saved meal?" = "Die gspeichereti Mahlzit entferne?";
-"It will be removed from this day. Your Food Memory and saved presets stay unchanged." = "Si wird vo dem Tag entfernt. Dis Food Memory und dini gspeicherete Vorlage blibed unveränderet.";
+"It will be removed from this day. Your Food Memory and saved presets stay unchanged." = "Si wird vo dem Tag entfernt. Dis Ernährigsgedächtnis und dini gspeicherete Vorlage blibed unveränderet.";
 "Your meal was not changed. Check access and try again." = "Dini Mahlzit isch nöd gänderet worde. Prüf de Zuegriff und probier’s nomal.";
 "That meal changed before it could be removed. Refresh and try again." = "Die Mahlzit isch gänderet worde, bevor si het chöne entfernt werde. Aktualisier d Aasicht und probier’s nomal.";
 "That meal could not be removed safely. Refresh and try again." = "Die Mahlzit het nöd sicher chöne entfernt werde. Aktualisier d Aasicht und probier’s nomal.";

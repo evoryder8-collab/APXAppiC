@@ -653,7 +653,7 @@
 "EXAMPLE DAYS" = "DÍAS DE EJEMPLO";
 "EXTRA ACTIVE" = "EXTREMADAMENTE ACTIVO";
 "LIGHTLY ACTIVE" = "POCO ACTIVO";
-"FAST STARTS" = "SALIDAS RÁPIDAS";
+"FAST STARTS" = "INICIO RÁPIDO";
 "FOUNDATION FIRST" = "PRIMERO LA BASE";
 "FULL PRESCRIPTION" = "PRESCRIPCIÓN COMPLETA";
 "LIGHT PRESCRIPTION" = "PRESCRIPCIÓN LIGERA";
@@ -2061,7 +2061,7 @@
 "Content-Length" = "Content-Length";
 "Content-Type" = "Content-Type";
 "Contracted infrastructure providers may process only the data needed for authentication, storage, sync and purchases. Processing outside Switzerland must use applicable safeguards." = "Los proveedores de infraestructura contratados solo pueden procesar los datos necesarios para la autenticación, el almacenamiento, la sincronización y las compras. El tratamiento fuera de Suiza debe contar con las garantías aplicables.";
-"Control the clock, spacing and Food Memory shared with the web app." = "Controla el reloj, el espaciado y la Food Memory compartida con la app web.";
+"Control the clock, spacing and Food Memory shared with the web app." = "Controla el reloj, el espaciado y la memoria de comidas que compartes con la app web.";
 "Control the lowering. That is the half of the rep that does most of the building." = "Controla la bajada: buena parte del estímulo viene de esa fase.";
 "Controls the live clock, meal positions and pre-workout timing analysis." = "Controla el reloj en directo, la posición de las comidas y el análisis del horario previo al entrenamiento.";
 "Core evidence" = "Evidencia principal";
@@ -2355,7 +2355,7 @@
 "One quiet reminder in the evening, only on days you are short on protein or have not taken your creatine. Without it, the same reminders wait for you inside the app." = "Un recordatorio discreto por la noche, solo los días en que te falte proteína o no hayas tomado la creatina. Sin él, los mismos recordatorios te esperan dentro de la app.";
 "One set removed from each exercise. Keep 3 to 4 reps in reserve and use lighter loads." = "Una serie menos en cada ejercicio. Deja 3 a 4 repeticiones en reserva y usa cargas más ligeras.";
 "One-Arm" = "A una mano";
-"Online search is unavailable. Your saved Food Memory remains usable." = "La búsqueda en línea no está disponible. Tu Food Memory guardada sigue disponible.";
+"Online search is unavailable. Your saved Food Memory remains usable." = "La búsqueda en línea no está disponible. Tu memoria de comidas guardada sigue disponible.";
 "Only data needed for the feature is requested. Optional permissions remain off until you choose them, and health or fitness data is never made a public profile by default." = "Solo se solicitan los datos necesarios para cada función. Los permisos opcionales siguen desactivados hasta que los elijas, y los datos de salud o fitness nunca se hacen públicos por defecto.";
 "Only nutrition, four quick actions and your editable workout stay visible. Everything else is hidden from Simple Mode." = "Solo la nutrición, cuatro acciones rápidas y tu entrenamiento editable quedan visibles. Todo lo demás se oculta en el modo simple.";
 "Open my plan" = "Abrir mi plan";
@@ -2378,7 +2378,7 @@
 "Orbit records what you report and can reduce training load. It does not diagnose an injury. Consider professional advice if symptoms persist or concern you." = "Orbit registra lo que indicas y puede reducir la carga de entrenamiento. No diagnostica lesiones. Consulta a un profesional si los síntomas persisten o te preocupan.";
 "Orbit recovery" = "Recuperación de Orbit";
 "Orbit reuses your FITR MAX profile, strength week, activity history and calendar. It asks only what it does not already know, then assigns a readiness outcome before creating a campaign." = "Orbit reutiliza tu perfil de FITR MAX, tu semana de fuerza, tu historial de actividad y tu calendario. Solo pregunta lo que aún no sabe y asigna un nivel de preparación antes de crear una campaña.";
-"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Nothing changes until you confirm it." = "Orbit eligió un alimento habitual rico en carbohidratos de tu Food Memory privada. No cambia nada hasta que lo confirmes.";
+"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Nothing changes until you confirm it." = "Orbit eligió un alimento habitual rico en carbohidratos de tu memoria de comidas privada. No cambia nada hasta que lo confirmes.";
 "Orbit tracks factual use and notes. It does not declare a shoe unsafe from a generic distance threshold." = "Orbit registra el uso real y tus notas. No declara unas zapatillas inseguras por un límite genérico de distancia.";
 "Orbit will coordinate these with your existing FITR MAX strength plan." = "Orbit los coordinará con tu plan de fuerza de FITR MAX.";
 "Orbit will interpret the mission, pacing and recovery cost after you finish." = "Orbit interpretará el objetivo, el ritmo y el coste de recuperación cuando termines.";
@@ -4066,7 +4066,7 @@
 "Orbit navigation" = "Navegación de Orbit";
 "Orbit route saved privately." = "Ruta de Orbit guardada en privado.";
 "Orbit run" = "Carrera Orbit";
-"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Review before applying." = "Orbit eligió un alimento conocido rico en carbohidratos de tu Memoria de alimentos privada. Revísalo antes de aplicarlo.";
+"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Review before applying." = "Orbit eligió un alimento conocido rico en carbohidratos de tu memoria de comidas privada. Revísalo antes de aplicarlo.";
 "Orbit uses established endurance principles shared across reputable sports science and coaching practice. It does not copy proprietary plans, claim endorsement or convert uncertain evidence into false precision." = "Orbit usa principios de resistencia establecidos y compartidos por la ciencia del deporte y la práctica de entrenamiento reconocidas. No copia planes propietarios, no afirma respaldos ni convierte evidencia incierta en falsa precisión.";
 "Orbit will reduce training load. It cannot diagnose an injury. Consider professional review if symptoms persist or concern you." = "Orbit reducirá la carga de entrenamiento. No puede diagnosticar lesiones. Considera una revisión profesional si los síntomas persisten o te preocupan.";
 "Orbit will seek roughly" = "Orbit buscará aproximadamente";
@@ -5548,7 +5548,7 @@
 "Access was restored, but FITR MAX could not refresh your account yet. Try again when online." = "El acceso se ha restablecido, pero FITR MAX aún no ha podido actualizar tu cuenta. Vuelve a intentarlo cuando tengas conexión.";
 "Could not update meal" = "No se pudo actualizar la comida";
 "Remove this saved meal?" = "¿Eliminar esta comida guardada?";
-"It will be removed from this day. Your Food Memory and saved presets stay unchanged." = "Se eliminará de este día. Food Memory y tus plantillas guardadas no cambiarán.";
+"It will be removed from this day. Your Food Memory and saved presets stay unchanged." = "Se eliminará de este día. Tu memoria de comidas y tus plantillas guardadas no cambiarán.";
 "Your meal was not changed. Check access and try again." = "No se modificó la comida. Comprueba el acceso e inténtalo de nuevo.";
 "That meal changed before it could be removed. Refresh and try again." = "La comida cambió antes de que pudiera eliminarse. Actualiza y vuelve a intentarlo.";
 "That meal could not be removed safely. Refresh and try again." = "No se pudo eliminar la comida de forma segura. Actualiza y vuelve a intentarlo.";

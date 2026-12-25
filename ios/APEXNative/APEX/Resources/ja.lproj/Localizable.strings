@@ -877,7 +877,7 @@
 "One glass takes one tap" = "コップ1杯はワンタップ";
 "NEXT UNLOCK" = "次の解除";
 "NET ACTIVITY KCAL" = "正味の活動kcal";
-"NUTRITION · FOOD MEMORY" = "栄養・Food Memory";
+"NUTRITION · FOOD MEMORY" = "栄養・食事の記憶";
 "NUTRITION × TRAINING × RECOVERY" = "栄養 × トレーニング × 回復";
 "Nothing logged yet. Add the exercises you performed." = "まだ記録がありません。行った種目を追加してください。";
 "Nothing matches that search yet." = "この検索に一致するものはありません。";
@@ -953,7 +953,7 @@
 "Editable here or from the workout calendar." = "ここでも、トレーニングカレンダーからでも編集できます。";
 "Event and work conflicts can still move it transparently." = "予定や仕事の都合で動くことがありますが、その理由は明示されます。";
 "Food, water, supplements and recovery in one day view" = "食事、水分、サプリ、回復を1日の画面にまとめて";
-"Food Memory, recent foods and barcode scan" = "Food Memory、最近の食品、バーコード読み取り";
+"Food Memory, recent foods and barcode scan" = "食事の記憶、最近の食品、バーコード読み取り";
 "Generate, draw or import a route to build a private library." = "ルートを生成、描画、または読み込んで、非公開のライブラリを作ります。";
 "Long uninterrupted sections with low navigation complexity." = "分岐が少なく、長く続く区間です。";
 "Controlled quality, never an all-out opening" = "質を保ち、最初から全力は出さない";
@@ -1114,7 +1114,7 @@
 "Calm, rehearsed, decisive." = "落ち着いて、練習どおりに、迷わず。";
 "Same room and similar light" = "前回と同じ部屋、近い明るさ";
 "Runs long enough to require rehearsal" = "補給の練習が必要になる長さのラン";
-"Search Food Memory, scan a barcode, or apply a saved preset." = "Food Memoryを検索、バーコードを読み取り、または保存済みのプリセットを使います。";
+"Search Food Memory, scan a barcode, or apply a saved preset." = "食事の記憶を検索、バーコードを読み取り、または保存済みのプリセットを使います。";
 "STEPS NOT ALREADY COVERED BY THE BLOCKS ABOVE." = "上のブロックに含まれていない歩数。";
 "SOURCE-AWARE AVATAR SIGNAL" = "データ元を考慮したアバターシグナル";
 "RACE WEEK COMMAND CENTRE" = "レース週の司令塔";
@@ -1420,8 +1420,8 @@
 "Your 12-week foundation" = "12週間の土台";
 "Your programme is syncing from FITR MAX." = "プログラムをFITR MAXから同期しています。";
 "What FITR MAX will do" = "FITR MAXがすること";
-"Searching FITR MAX Food Memory" = "FITR MAX Food Memoryを検索中";
-"Checking FITR MAX Food Memory and Open Food Facts" = "FITR MAX Food MemoryとOpen Food Factsを確認中";
+"Searching FITR MAX Food Memory" = "FITR MAXの食事の記憶を検索中";
+"Checking FITR MAX Food Memory and Open Food Facts" = "FITR MAXの食事の記憶とOpen Food Factsを確認中";
 "Enable Camera for FITR MAX in Settings to scan food labels." = "ラベルを読み取るには、設定でFITR MAXにカメラを許可してください。";
 "Enable Camera for FITR MAX in Settings to take progress photos." = "進捗の写真を撮るには、設定でFITR MAXにカメラを許可してください。";
 "Show FITR MAX Orbit shortcut" = "FITR MAX Orbitのショートカットを表示";
@@ -4066,7 +4066,7 @@
 "Orbit navigation" = "Orbitナビゲーション";
 "Orbit route saved privately." = "Orbitのルートを非公開で保存しました。";
 "Orbit run" = "Orbitラン";
-"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Review before applying." = "Orbitが非公開のFood Memoryから、慣れている高炭水化物食品を選びました。適用する前に確認してください。";
+"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Review before applying." = "Orbitが非公開の食事の記憶から、慣れている高炭水化物食品を選びました。適用する前に確認してください。";
 "Orbit uses established endurance principles shared across reputable sports science and coaching practice. It does not copy proprietary plans, claim endorsement or convert uncertain evidence into false precision." = "Orbitは、信頼できるスポーツ科学やコーチングの現場で共有されている、確立された持久トレーニングの原則を使用しています。他社独自のプランをコピーしたり、推奨を受けていると主張したり、不確かな根拠を見せかけの精度に置き換えたりすることはありません。";
 "Orbit will reduce training load. It cannot diagnose an injury. Consider professional review if symptoms persist or concern you." = "Orbitはトレーニング負荷を下げます。ケガの診断はできません。症状が続く場合や気になる場合は、専門家の診察を検討してください。";
 "Orbit will seek roughly" = "Orbitの目標：約";
