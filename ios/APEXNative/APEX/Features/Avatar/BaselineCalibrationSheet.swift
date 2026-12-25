@@ -763,10 +763,13 @@ struct BaselineCalibrationSheet: View {
                     .keyboardType(.decimalPad)
                     .focused($focusedField, equals: focus)
                     .accessibilityIdentifier(identifier)
-                Text(language.text(unit))
-                    .font(APEXFont.mono(11, weight: .bold))
-                    .foregroundStyle(APEXColor.secondaryInk)
-                    .fixedSize()
+                // At the largest text the number needs the place of the unit while it is typed.
+                if focusedField != focus || !textSize.isAccessibilitySize {
+                    Text(language.text(unit))
+                        .font(APEXFont.mono(11, weight: .bold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .fixedSize()
+                }
                 if focusedField == focus { HideKeyboardButton { focusedField = nil } }
             }
             .padding(.horizontal, 14)

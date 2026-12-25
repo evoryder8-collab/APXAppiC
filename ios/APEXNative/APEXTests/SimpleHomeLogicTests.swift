@@ -634,6 +634,7 @@ final class SimpleHomeLogicTests: XCTestCase {
         for _ in 0..<2 { amount.deleteBackward(); try await pause() }
         for _ in 0..<5 { page.drawn += 1; try await pause() }
         XCTAssertEqual(amount.text, "")
+        XCTAssertEqual(page.amount, 60, "the 6 was only on the way to the empty field")
         for key in ["4", "2", ",", "5"] { amount.insertText(key); page.drawn += 1; try await pause() }
         XCTAssertEqual(amount.text, "42,5")
         XCTAssertEqual(page.amount, 42.5)
@@ -647,6 +648,15 @@ final class SimpleHomeLogicTests: XCTestCase {
         try await pause()
         XCTAssertEqual(amount.text, "7", "left empty, it shows the stored number")
         XCTAssertEqual(page.amount, 7)
+
+        page.amount = 0
+        try await pause()
+        XCTAssertEqual(amount.text, "0")
+        amount.becomeFirstResponder()
+        try await pause()
+        XCTAssertEqual(amount.text, "", "a stored 0 does not stay behind the caret")
+        for key in ["3", "5", "0"] { amount.insertText(key); try await pause() }
+        XCTAssertEqual(page.amount, 350)
     }
 
     func testMorningWeightPreservesExistingDailyNutritionFacts() {

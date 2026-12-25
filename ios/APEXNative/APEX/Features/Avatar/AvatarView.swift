@@ -1460,18 +1460,20 @@ struct AvatarStartingPointsEditor: View {
                         StackingRow {
                             Text(language.text(title)).dynamicTypeSize(...DynamicTypeSize.accessibility2)
                             if !textSize.isAccessibilitySize { Spacer() }
-                            if editing == key { HideKeyboardButton { editing = nil } }
-                            TextField("0–100", text: Binding(
-                                get: { entries[key] ?? "" }, set: { entries[key] = $0 }
-                            ))
-                            .keyboardType(.numberPad)
-                            .textFieldStyle(.roundedBorder)
-                            .multilineTextAlignment(.trailing)
-                            .monospacedDigit()
-                            .frame(width: textSize.isAccessibilitySize ? 190 : 76)
-                            .focused($editing, equals: key)
-                            .accessibilityLabel(language.text(title))
-                            .accessibilityIdentifier("avatar.points." + key)
+                            HStack {
+                                if editing == key { HideKeyboardButton { editing = nil } }
+                                TextField("0–100", text: Binding(
+                                    get: { entries[key] ?? "" }, set: { entries[key] = $0 }
+                                ))
+                                .keyboardType(.numberPad)
+                                .textFieldStyle(.roundedBorder)
+                                .multilineTextAlignment(.trailing)
+                                .monospacedDigit()
+                                .frame(width: textSize.isAccessibilitySize ? 190 : 76)
+                                .focused($editing, equals: key)
+                                .accessibilityLabel(language.text(title))
+                                .accessibilityIdentifier("avatar.points." + key)
+                            }
                         }
                         Slider(value: Binding(get: { Double(points[key] ?? 0) }, set: { entries[key] = String(Int($0)) }),
                                in: 0...100, step: 1)

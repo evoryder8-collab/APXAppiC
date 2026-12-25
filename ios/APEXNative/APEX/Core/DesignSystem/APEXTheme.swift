@@ -459,6 +459,8 @@ struct TypedNumberField: View {
     @State private var text = ""
     /// The number read from `text`. Any other value came from outside, for example from a stepper.
     @State private var typed: Double?
+    /// The number an emptied field goes back to. Without it "150", deleted key by key, left the 1 behind.
+    @State private var before = 0.0
     /// The field sends its text once more after the typing has ended, over the number that is shown by then.
     @State private var editing = false
 
@@ -466,7 +468,7 @@ struct TypedNumberField: View {
         TextField(title, text: Binding(get: { text }, set: { next in
             guard editing, next != text else { return }
             text = next
-            guard let number = Double(typed: next) else { return }
+            guard let number = next.isEmpty ? before : Double(typed: next) else { return }
             typed = number
             value = number
         }), onEditingChanged: { began in
@@ -475,11 +477,14 @@ struct TypedNumberField: View {
         })
             .onAppear(perform: show)
             .onChange(of: value) { _, next in if next != typed { show() } }
+            // A stored 0 steps aside for the caret, so "350" typed before it is not 3500.
+            .onChange(of: editing) { _, now in if now, value == 0 { text = "" } }
     }
 
     private func show() {
         text = TypedNumberStyle(fraction: fraction, locale: locale).format(value)
         typed = nil
+        before = value
     }
 }
 

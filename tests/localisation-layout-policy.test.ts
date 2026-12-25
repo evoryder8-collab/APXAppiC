@@ -14,9 +14,11 @@ test('localized layout never defeats Dynamic Type by scaling text down', () => {
   }
 })
 
-test('no page puts a bar over the keyboard, because iOS counts it again under the next keyboard', () => {
+test('no page uses the two keyboard parts of iOS that lose a field or a number', () => {
   for (const path of swiftFiles) {
-    assert.doesNotMatch(readFileSync(path, 'utf8').replace(/\/\/[^\n]*/g, ''), /placement: \.keyboard/, path)
+    const source = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
+    assert.doesNotMatch(source, /placement: \.keyboard/, `${path}: iOS counts this bar again under the next keyboard. Use HideKeyboardButton.`)
+    assert.doesNotMatch(source, /TextField\([^{}]*?value:[^{}]*?format:/, `${path}: this field brings a deleted digit back. Use TypedNumberField.`)
   }
 })
 
