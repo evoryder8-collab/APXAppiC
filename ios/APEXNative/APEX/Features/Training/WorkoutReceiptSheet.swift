@@ -395,6 +395,7 @@ struct WorkoutReceiptSheet: View {
                             } label: {
                                 Label(language.text("Add set"), systemImage: "plus")
                                     .font(APEXFont.body(13, weight: .bold))
+                                    .padding(.horizontal, 10)
                                     .padding(.vertical, 6)
                                     .frame(maxWidth: .infinity, minHeight: 44)
                                     .foregroundStyle(APEXColor.violet)
@@ -407,6 +408,7 @@ struct WorkoutReceiptSheet: View {
                                 Button { pendingSetRemoval = last } label: {
                                     Label(language.text("Remove set"), systemImage: "minus")
                                         .font(APEXFont.body(13, weight: .bold))
+                                        .padding(.horizontal, 10)
                                         .padding(.vertical, 6)
                                         .frame(maxWidth: .infinity, minHeight: 44)
                                         .foregroundStyle(APEXColor.danger)
@@ -427,6 +429,7 @@ struct WorkoutReceiptSheet: View {
             Button { showMovementPicker = true } label: {
                 Label(language.text("Add exercise"), systemImage: "plus.circle.fill")
                     .font(APEXFont.body(14, weight: .bold))
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(APEXColor.violet)
@@ -495,6 +498,7 @@ struct WorkoutReceiptSheet: View {
                 } label: {
                     Label(language.text("Add the planned sets"), systemImage: "plus.circle.fill")
                         .font(APEXFont.body(14, weight: .bold))
+                        .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(.white)

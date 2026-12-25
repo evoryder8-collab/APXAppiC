@@ -3627,8 +3627,9 @@ final class APEXSmokeUITests: XCTestCase {
                 let title = labels.dropFirst().first?.frame ?? .zero
                 print("PLAYER \(language) L \(flags) counter=\(counter) name=\(title) skip=\(frame) done=\(done.frame)")
                 if app.frame.width == 402 {
-                    XCTAssertEqual(frame.minY, 249, accuracy: 0.5)
-                    XCTAssertEqual(frame.maxY, 269.33, accuracy: 0.5)
+                    // A hold moves the page up by 7 points, so that its ring is whole above the buttons.
+                    XCTAssertEqual(frame.minY, flags.contains("-fitr-ui-test-hold") ? 242 : 249, accuracy: 0.5)
+                    XCTAssertEqual(frame.height, 20.33, accuracy: 0.5)
                 }
                 XCTAssertTrue(done.isHittable)
                 XCTAssertFalse(frame.intersects(oldPause), "\(flags) moved Skip into the old Pause target")
