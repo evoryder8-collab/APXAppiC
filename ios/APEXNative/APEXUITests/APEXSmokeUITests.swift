@@ -186,9 +186,8 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["induction-skip"].exists)
         app.buttons["induction-next"].tap()
         XCTAssertTrue(health.waitForExistence(timeout: 5))
-        health.coordinate(withNormalizedOffset: CGVector(dx: 0.83, dy: 0.5)).doubleTap()
         // The digits of a Persian keyboard count too.
-        health.typeText("۱۰۰")
+        retype(health, "۱۰۰")
         XCTAssertEqual(health.value as? String, "۱۰۰")
         let savePoints = app.buttons["avatar.starting-points.save"]
         XCTAssertFalse(savePoints.exists, "a button that saves once and for all stays away from the number pad")
