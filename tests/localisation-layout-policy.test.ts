@@ -14,6 +14,12 @@ test('localized layout never defeats Dynamic Type by scaling text down', () => {
   }
 })
 
+test('no page puts a bar over the keyboard, because iOS counts it again under the next keyboard', () => {
+  for (const path of swiftFiles) {
+    assert.doesNotMatch(readFileSync(path, 'utf8').replace(/\/\/[^\n]*/g, ''), /placement: \.keyboard/, path)
+  }
+})
+
 test('hard-width controls use authored compact labels and preserve Thai height', () => {
   const localization = readFileSync(
     'ios/APEXNative/APEX/Core/DesignSystem/APEXLocalization.swift',

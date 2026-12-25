@@ -429,6 +429,25 @@ private struct TapFocusesField: ViewModifier {
     }
 }
 
+/// Closes the number pad, which has no key for that. It stands in the field itself. A bar over the keyboard
+/// (`placement: .keyboard`) is never used: iOS keeps counting its height once it is gone, and the next keyboard, on
+/// whatever page it opens, then lies over the bottom of that page.
+struct HideKeyboardButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "keyboard.chevron.compact.down")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(APEXColor.cyan)
+                .frame(width: 34, height: 34)
+                .background(APEXColor.cyan.opacity(0.10), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(LanguageState.shared.text("Hide keyboard"))
+    }
+}
+
 /// A number field that keeps what is typed. The system's own (`value:format:`) puts the last readable number back while
 /// the phone is behind: "60" cleared and typed over with "42.5" became "62.5".
 struct TypedNumberField: View {

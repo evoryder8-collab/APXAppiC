@@ -1460,6 +1460,7 @@ struct AvatarStartingPointsEditor: View {
                         StackingRow {
                             Text(language.text(title)).dynamicTypeSize(...DynamicTypeSize.accessibility2)
                             if !textSize.isAccessibilitySize { Spacer() }
+                            if editing == key { HideKeyboardButton { editing = nil } }
                             TextField("0–100", text: Binding(
                                 get: { entries[key] ?? "" }, set: { entries[key] = $0 }
                             ))
@@ -1482,7 +1483,7 @@ struct AvatarStartingPointsEditor: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(saving)
             .safeAreaInset(edge: .bottom) {
-                // The points are saved once. The Done of the number pad lies on this place.
+                // The points are saved once, so this stays away from the number pad.
                 if editing == nil {
                     Button {
                         saving = true
@@ -1509,10 +1510,6 @@ struct AvatarStartingPointsEditor: View {
             .navigationTitle(language.text("Choose starting points"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button(language.text("Done")) { editing = nil }
-                }
                 ToolbarItem(placement: .cancellationAction) {
                     if let onSignOut {
                         Button(language.text("Sign out"), action: onSignOut).disabled(saving)

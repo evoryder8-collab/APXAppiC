@@ -52,11 +52,6 @@ struct BaselineCalibrationSheet: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(language.text("Close")) { dismiss() }
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button(language.text("Done")) { focusedField = nil }
-                        .fontWeight(.semibold)
-                }
             }
         }
         .onAppear { restoreDraft() }
@@ -772,6 +767,7 @@ struct BaselineCalibrationSheet: View {
                     .font(APEXFont.mono(11, weight: .bold))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .fixedSize()
+                if focusedField == focus { HideKeyboardButton { focusedField = nil } }
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 52)

@@ -91,7 +91,7 @@ struct FoodMemorySearchBar: View {
                 .tint(APEXColor.amberDeep)
                 .frame(minHeight: 48)
                 .textInputAutocapitalization(.never)
-                // The search forgives typing errors itself. A correction by the keyboard came back after Clear.
+                // The search forgives typing errors itself, and the keyboard would "correct" the names of brands.
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .onSubmit(onSearch)

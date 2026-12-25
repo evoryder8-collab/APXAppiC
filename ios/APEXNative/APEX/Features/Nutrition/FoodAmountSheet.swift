@@ -210,16 +210,6 @@ struct FoodAmountSheet: View {
             unit = start.unit
             quantityText = shownQuantity(start.quantity)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button(language.text("Done")) {
-                    quantityFocused = false
-                }
-                .font(APEXFont.body(15, weight: .bold))
-                .accessibilityIdentifier("food-amount-keyboard-done")
-            }
-        }
         .sheet(isPresented: $showNutrientDetail) {
             FoodNutrientDetailSheet(food: food)
                 .presentationDetents([.medium, .large])
@@ -343,21 +333,28 @@ struct FoodAmountSheet: View {
                     .font(APEXFont.mono(10))
                     .tracking(1.1)
                     .foregroundStyle(APEXColor.secondaryInk)
-                TextField(language.text("QUANTITY"), text: $quantityText, prompt: Text(verbatim: ""))
-                    .keyboardType(.decimalPad)
-                    .focused($quantityFocused)
-                    .font(APEXFont.mono(18, weight: .bold))
-                    .foregroundStyle(APEXColor.ink)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 46)
-                    .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .contentShape(Rectangle()).onTapGesture { quantityFocused = true }
-                    .onChange(of: quantityText) { _, value in
-                        // The text is rounded for reading; only what is typed changes the amount.
-                        guard value != shownQuantity(quantity) else { return }
-                        quantity = max(0, Double(typed: value) ?? 0)
+                HStack(spacing: 6) {
+                    TextField(language.text("QUANTITY"), text: $quantityText, prompt: Text(verbatim: ""))
+                        .keyboardType(.decimalPad)
+                        .focused($quantityFocused)
+                        .font(APEXFont.mono(18, weight: .bold))
+                        .foregroundStyle(APEXColor.ink)
+                        .onChange(of: quantityText) { _, value in
+                            // The text is rounded for reading; only what is typed changes the amount.
+                            guard value != shownQuantity(quantity) else { return }
+                            quantity = max(0, Double(typed: value) ?? 0)
+                        }
+                        .accessibilityIdentifier("food-amount-quantity")
+                    if quantityFocused {
+                        HideKeyboardButton { quantityFocused = false }
+                            .accessibilityIdentifier("food-amount-keyboard-done")
                     }
-                    .accessibilityIdentifier("food-amount-quantity")
+                }
+                .padding(.leading, 14)
+                .padding(.trailing, quantityFocused ? 6 : 14)
+                .frame(minHeight: 46)
+                .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .contentShape(Rectangle()).onTapGesture { quantityFocused = true }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 7) {

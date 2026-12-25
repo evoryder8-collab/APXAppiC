@@ -1367,12 +1367,6 @@ private struct WaterQuickAddSheet: View {
             HydrationManagementSheet(date: date)
                 .environment(session)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button(language.text("Hide keyboard")) { customIsFocused = false }
-            }
-        }
         .background {
             ZStack {
                 APEXColor.canvas
@@ -1537,18 +1531,8 @@ private struct WaterQuickAddSheet: View {
                         .contentShape(Rectangle())
                         .onTapGesture { customIsFocused = true }
                         if customIsFocused {
-                            Button {
-                                customIsFocused = false
-                            } label: {
-                                Image(systemName: "keyboard.chevron.compact.down")
-                                    .font(.system(size: 17, weight: .bold))
-                                    .foregroundStyle(APEXColor.cyan)
-                                    .frame(width: 34, height: 34)
-                                    .background(APEXColor.cyan.opacity(0.10), in: Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Hide keyboard")
-                            .accessibilityIdentifier("hydration-keyboard-dismiss")
+                            HideKeyboardButton { customIsFocused = false }
+                                .accessibilityIdentifier("hydration-keyboard-dismiss")
                         }
                     }
                     .padding(.horizontal, 13)
@@ -2847,7 +2831,7 @@ private struct RecoveryMorningCard: View {
     @State private var expanded = false
     @State private var refused: Set<MorningCheckLogic.Field> = []
     @State private var saving = false
-    @FocusState private var morningFieldFocused: Bool
+    @FocusState private var focusedField: MorningCheckLogic.Field?
     let date: Date
     private var source: String { session.data.settings?.addons["recovery_data_source"]?.stringValue ?? "apple" }
     private var weightUnit: WeightUnit { .current(session.data.settings) }
@@ -3022,13 +3006,14 @@ private struct RecoveryMorningCard: View {
                     }
                     TextField(language.text("Weight"), text: $weight, prompt: textSize.isAccessibilitySize ? Text(verbatim: "0") : nil)
                         .keyboardType(.decimalPad)
-                        .focused($morningFieldFocused)
+                        .focused($focusedField, equals: .weight)
                         .accessibilityIdentifier("morning-weight")
                         .font(APEXFont.mono(15))
                     Text(weightUnit.suffix)
                         .font(APEXFont.mono(11, weight: .bold))
                         .fixedSize()
                         .foregroundStyle(APEXColor.secondaryInk)
+                    hideKeyboard(in: .weight)
                 }
                 .padding(11)
                 .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
@@ -3039,7 +3024,7 @@ private struct RecoveryMorningCard: View {
             Text(language.text(source == "other" ? "Enter the 0 to 100 score your own watch or app gives you. Apple Health context is still imported automatically." : "HealthKit exposes measured sleep duration and stages, but not Apple's Sleep Score to third-party apps. Enter the score shown in the Sleep app to use it in FITR MAX."))
                 .font(APEXFont.body(9)).foregroundStyle(APEXColor.secondaryInk)
             Button(language.text("Save morning check")) {
-                morningFieldFocused = false
+                focusedField = nil
                 save()
             }
                 .disabled(saving)
@@ -3048,28 +3033,32 @@ private struct RecoveryMorningCard: View {
                 .tint(APEXColor.green)
                 .controlSize(.small)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button(language.text("Done")) { morningFieldFocused = false }
-                    .accessibilityIdentifier("morning-keyboard-dismiss")
-            }
+    }
+    @ViewBuilder
+    private func hideKeyboard(in field: MorningCheckLogic.Field) -> some View {
+        if focusedField == field {
+            HideKeyboardButton { focusedField = nil }
+                .padding(.vertical, -8) // the box keeps its height
+                .accessibilityIdentifier("morning-keyboard-dismiss")
         }
     }
     private func scoreField(_ title: String, text: Binding<String>, field: MorningCheckLogic.Field, identifier: String) -> some View {
         VStack(alignment: .leading) {
             Text(title).font(APEXFont.body(9, weight: .bold))
-            TextField("%", text: text)
-                .keyboardType(.numberPad)
-                .focused($morningFieldFocused)
-                .accessibilityLabel(title)
-                .accessibilityIdentifier(identifier)
-                .font(APEXFont.mono(15))
-                .multilineTextAlignment(.center)
-                .padding(11)
-                .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
-                .tapFocusesField()
-                .overlay { refusedOutline(field) }
+            HStack(spacing: 4) {
+                TextField("%", text: text)
+                    .keyboardType(.numberPad)
+                    .focused($focusedField, equals: field)
+                    .accessibilityLabel(title)
+                    .accessibilityIdentifier(identifier)
+                    .font(APEXFont.mono(15))
+                    .multilineTextAlignment(.center)
+                hideKeyboard(in: field)
+            }
+            .padding(11)
+            .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
+            .tapFocusesField()
+            .overlay { refusedOutline(field) }
         }
     }
     @ViewBuilder

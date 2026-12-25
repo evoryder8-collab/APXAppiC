@@ -191,8 +191,8 @@ final class APEXSmokeUITests: XCTestCase {
         health.typeText("۱۰۰")
         XCTAssertEqual(health.value as? String, "۱۰۰")
         let savePoints = app.buttons["avatar.starting-points.save"]
-        XCTAssertFalse(savePoints.exists, "Done lies on the place of a button that saves once and for all")
-        app.buttons["Done"].tap()
+        XCTAssertFalse(savePoints.exists, "a button that saves once and for all stays away from the number pad")
+        app.buttons["Hide keyboard"].tap()
         XCTAssertTrue(savePoints.waitForExistence(timeout: 3))
         XCTAssertFalse(savePoints.isEnabled)
         // One drag can stop short of the end.
@@ -1103,7 +1103,7 @@ final class APEXSmokeUITests: XCTestCase {
 
         app.textFields["calibration.result.dexa-body-fat"].tap()
         app.textFields["calibration.result.dexa-body-fat"].typeText("١٨٫٤")
-        let keyboardDone = app.buttons["Done"].firstMatch
+        let keyboardDone = app.buttons["Hide keyboard"].firstMatch
         // On a small phone the keyboard covers the next field.
         keyboardDone.tap()
         app.textFields["calibration.result.dexa-resting-energy"].tap()
@@ -1113,9 +1113,8 @@ final class APEXSmokeUITests: XCTestCase {
         let source = app.textFields["calibration.result.source"]
         XCTAssertTrue(scrollUntilVisible(source, in: app))
         source.tap()
-        source.typeText("DEXA clinic report")
-        XCTAssertTrue(keyboardDone.waitForExistence(timeout: 2))
-        keyboardDone.tap()
+        source.typeText("DEXA clinic report\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
         XCTAssertTrue(scrollUntilVisible(save, in: app))
         XCTAssertTrue(save.isEnabled)
         save.tap()
@@ -2259,7 +2258,8 @@ final class APEXSmokeUITests: XCTestCase {
         capture("food-without-calories")
     }
 
-    /// The keyboard's own correction put a word back into the cleared search, so the next food was not found.
+    /// The bar over the number pad of the amount was still counted once the window was gone. The next keyboard lay over
+    /// the search field, so the word could neither be read nor cleared.
     func testTheFoodSearchKeepsWhatWasTypedAndStaysEmptyOnceCleared() {
         let app = configuredApp()
         app.launch()
@@ -2282,6 +2282,17 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["Clear search"].waitForNonExistence(timeout: 3))
             XCTAssertEqual(search.value as? String, "Search foods, aliases or brands")
         }
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food-row-'")).firstMatch.tap()
+        let amount = app.textFields["food-amount-quantity"], keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(amount.waitForExistence(timeout: 4))
+        amount.tap()
+        app.buttons["food-amount-keyboard-done"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3))
+        app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last(where: \.isHittable)?.tap()
+        XCTAssertTrue(amount.waitForNonExistence(timeout: 3))
+        search.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 3))
+        XCTAssertLessThanOrEqual(search.frame.maxY, keyboard.frame.minY, "the search field lies behind the keyboard")
     }
 
     /// At the largest text the water sheet said "1…" for the amount and "−…" on its buttons, and could not scroll.
