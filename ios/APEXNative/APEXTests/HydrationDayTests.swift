@@ -383,7 +383,7 @@ final class HydrationDayTests: XCTestCase {
         XCTAssertEqual(total, 0)
     }
 
-    /// A weak signal: the meal and the use of its foods wait for the server once, and the meal opens meanwhile.
+    /// A weak signal: a new meal waits three seconds, its foods wait for nothing, and the meal opens meanwhile.
     func testAMealStillOnItsWayOpensFromThePhone() async throws {
         let server = SlowServer()
         let (session, operation, store) = try signedIn(to: server)
@@ -400,10 +400,10 @@ final class HydrationDayTests: XCTestCase {
             try await session.saveStructuredMeal(draft, operation: operation)
             saved.fulfill()
         }
-        let queued = try await queue(of: store, for: operation.ownerID, with: "log_structured_meal")
+        await fulfillment(of: [saved], timeout: 30)
+        let queued = try await store.pendingOperations(for: operation.ownerID)
         let names = queued.map { $0.rpcFunction ?? $0.table }.filter { ["log_structured_meal", "food_preferences"].contains($0) }
         XCTAssertEqual(names, ["log_structured_meal", "food_preferences", "food_preferences"])
-        await fulfillment(of: [saved], timeout: 30)
 
         let meal = try XCTUnwrap(session.data.loggedMeals.first { $0.id == draft.id })
         let opened = try await session.mealEditSnapshot(meal, operation: operation)

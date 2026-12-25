@@ -5674,9 +5674,7 @@ final class AppSession {
 
         let localOnly = isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
         if !localOnly {
-            try await stageWrite(offlineOperation, for: ownerID, dependents: preferenceUpdates.map {
-                try .upsert($0, table: "food_preferences", onConflict: "user_id,food_id")
-            })
+            try await stageWrite(offlineOperation, for: ownerID)
             try requireCurrentAccountOperation(operation)
         }
         if let replaced = draft.replaceMealID {
@@ -5708,6 +5706,14 @@ final class AppSession {
             try requireCurrentAccountOperation(operation)
             try await rollbackEditedMeal()
             throw rejection
+        }
+        // After the answer about the meal: a change waits only for itself, and a refused one counts no use of its foods.
+        let usage = try preferenceUpdates.map {
+            try OfflineOperation.upsert($0, table: "food_preferences", onConflict: "user_id,food_id")
+        }
+        if let first = usage.first {
+            try? await stageWrite(first, for: ownerID, dependents: Array(usage.dropFirst()))
+            try requireCurrentAccountOperation(operation)
         }
         scheduleRealtimeRefresh(operation: operation)
     }

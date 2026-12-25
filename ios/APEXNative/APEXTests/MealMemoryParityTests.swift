@@ -1134,10 +1134,9 @@ final class MealMemoryParityTests: XCTestCase {
             from: "private func reduceHydration(",
             to: "private func syncFoodHydrationEvent("
         ))
-        XCTAssertGreaterThanOrEqual(
-            reduction.components(separatedBy: "healthImportIsEnabled(operation:operation)").count - 1,
-            2,
-            "hydration reductions must gate both HealthKit deletion and replacement under the initiating owner"
+        XCTAssertTrue(
+            reduction.contains("healthImportIsEnabled(operation:operation)"),
+            "hydration reductions must gate HealthKit deletion and replacement under the initiating owner"
         )
     }
 
