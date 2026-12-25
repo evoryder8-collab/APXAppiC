@@ -191,7 +191,7 @@ export function Settings() {
       }
   const mealMemoryCopy = language === 'ro'
     ? {
-        title: 'Memoria alimentelor pentru fiecare masă',
+        title: 'Memoria alimentară pentru fiecare masă',
         body: 'Zilnic prioritizează ce folosești recent la micul dejun, prânz sau cină. Săptămânal prioritizează aceeași zi a săptămânii și revine automat la istoricul recent dacă nu există date.',
         daily: 'Zilnic',
         weekly: 'Săptămânal',
