@@ -673,6 +673,13 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [sendOutbox, toast, userId])
 
+  /* A save is on the device before it is sent. On a weak line the server can take minutes, so the page
+     waits three seconds at most and the sending goes on. Only a changed meal waits for a refusal. */
+  const flushAfterSave = useCallback(
+    () => Promise.race([flush(), new Promise<void>((resolve) => { setTimeout(resolve, 3_000) })]),
+    [flush],
+  )
+
   useEffect(() => {
     const onOnline = () => void flush()
     window.addEventListener('online', onOnline)
@@ -741,9 +748,9 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     if (!isLocalMode) await privatePut('private_outbox', outbox(userId, 'save_food', food.id, food))
     if (!foodMutationBelongsToActiveUser(userId, userIdRef.current)) return food
     if (!isLocalMode) setQueued(true)
-    if (!isLocalMode && navigator.onLine) await flush()
+    if (!isLocalMode && navigator.onLine) await flushAfterSave()
     return food
-  }, [flush, userId])
+  }, [flushAfterSave, userId])
 
   const setPreference = useCallback(async (foodId: string, patch: Partial<FoodPreference>) => {
     if (!userId || !foodMutationBelongsToActiveUser(userId, userIdRef.current)) return
@@ -774,8 +781,8 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     if (!isLocalMode) await privatePut('private_outbox', outbox(userId, 'save_preference', next.id, next))
     if (!foodMutationBelongsToActiveUser(userId, userIdRef.current)) return
     if (!isLocalMode) setQueued(true)
-    if (!isLocalMode && navigator.onLine) await flush()
-  }, [flush, userId])
+    if (!isLocalMode && navigator.onLine) await flushAfterSave()
+  }, [flushAfterSave, userId])
 
   const logMeal = useCallback(async (input: LogMealInput): Promise<LoggedMeal> => {
     if (!userId || !foodMutationBelongsToActiveUser(userId, userIdRef.current)) {
@@ -861,14 +868,14 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     preferencesRef.current = nextPreferences
     setPreferences(nextPreferences)
     if (!isLocalMode && navigator.onLine) {
-      await flush()
+      await (input.replaceMealId ? flush() : flushAfterSave())
       const retained = operation && await privateGet<PrivateOutboxOp>('private_outbox', operation.id)
       if (retained?.user_id === userId && retained.operation === 'meal_conflict') {
         throw new Error('This meal changed on another device. Reopen it to apply your edit.')
       }
     }
     return meal
-  }, [applyDayAggregate, entries, flush, userId])
+  }, [applyDayAggregate, entries, flush, flushAfterSave, userId])
 
   /**
    * Logged meals are immutable server snapshots, so editing the finish time
@@ -949,8 +956,8 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     setMeals(nextMeals)
     applyDayAggregate(removed.local_date, nextMeals)
     setEntries((current) => current.filter((entry) => entry.meal_id !== mealId))
-    if (!isLocalMode && navigator.onLine) await flush()
-  }, [applyDayAggregate, flush, userId])
+    if (!isLocalMode && navigator.onLine) await flushAfterSave()
+  }, [applyDayAggregate, flushAfterSave, userId])
 
   const savePreset = useCallback(async (input: SavePresetInput): Promise<MealPreset> => {
     if (!userId || !foodMutationBelongsToActiveUser(userId, userIdRef.current)) {
@@ -986,9 +993,9 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     if (!isLocalMode) setQueued(true)
     setPresets((current) => [preset, ...current.filter((value) => value.id !== preset.id)])
     setPresetItems((current) => [...items, ...current.filter((value) => value.preset_id !== preset.id)])
-    if (!isLocalMode && navigator.onLine) await flush()
+    if (!isLocalMode && navigator.onLine) await flushAfterSave()
     return preset
-  }, [flush, presets, userId])
+  }, [flushAfterSave, presets, userId])
 
   const deletePreset = useCallback(async (presetId: string) => {
     if (!userId || !foodMutationBelongsToActiveUser(userId, userIdRef.current)) return
@@ -999,8 +1006,8 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     if (!isLocalMode) setQueued(true)
     setPresets((current) => current.filter((preset) => preset.id !== presetId))
     setPresetItems((current) => current.filter((item) => item.preset_id !== presetId))
-    if (!isLocalMode && navigator.onLine) await flush()
-  }, [flush, userId])
+    if (!isLocalMode && navigator.onLine) await flushAfterSave()
+  }, [flushAfterSave, userId])
 
   const mealsForDate = useCallback((date: string) => meals.filter((meal) => meal.local_date === date), [meals])
   const itemsForPreset = useCallback((presetId: string): ComposerFoodItem[] => presetItems

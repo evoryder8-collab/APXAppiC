@@ -201,6 +201,23 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
+  it('a saved meal gives the page back on a weak line, and the server still gets it', async () => {
+    const backend = new Backend({ [first]: accountWithPreset() })
+    const page = await open(backend, { email: first, hash: '/nutrition' })
+    const meal = await openBreakfast(page)
+    await meal.getByRole('button', { name: /My eggs/ }).click()
+    await page.getByRole('button', { name: /^Add preset items/ }).click()
+    const sent = () => backend.writes.some(write => write.table === 'log_structured_meal')
+    backend.latency = 10_000
+    await meal.getByRole('button', { name: /^Save meal/ }).click()
+    await meal.waitFor({ state: 'detached', timeout: 9_000 })
+    assert.equal(sent(), false)
+    backend.latency = 0
+    await waitFor(sent)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('own foods and foods of a preset are there behind a thousand shared foods', async () => {
     const id = (kind: string, number: number) => `00000000-0000-4000-${kind}-${String(number).padStart(12, '0')}`
     const shared = Array.from({ length: 1_600 }, (_, index) => ({ ...egg, id: id('9000', index), name: `Shared food ${index}`, names_i18n: {}, updated_at: NOW }))
