@@ -55,7 +55,9 @@ struct BaselineCalibrationSheet: View {
             }
         }
         .onAppear { restoreDraft() }
-        .interactiveDismissDisabled(saveState == .saving)
+        // A touch beside the half-height sheet must not throw away typed numbers. Close still does.
+        .interactiveDismissDisabled(saveState == .saving
+            || (saveState != .saved && !(resultValue + dxaBodyFat + dxaRestingEnergy).isEmpty))
     }
 
     private var background: some View {

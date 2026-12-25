@@ -1105,6 +1105,18 @@ final class APEXSmokeUITests: XCTestCase {
         let keyboardDone = app.buttons["Hide keyboard"].firstMatch
         // On a small phone the keyboard covers the next field.
         keyboardDone.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        // With the sheet pulled down to half height, a touch on the page above it keeps the typed number.
+        func screen(_ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)) }
+        let title = app.navigationBars["Calibrate my baseline"]
+        func pull(to y: CGFloat) {
+            title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: screen(y))
+        }
+        pull(to: 0.55)
+        XCTAssertGreaterThan(title.frame.minY, app.frame.height * 0.3, "the sheet stands at half height")
+        screen(0.15).tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        pull(to: 0.1)
         app.textFields["calibration.result.dexa-resting-energy"].tap()
         app.textFields["calibration.result.dexa-resting-energy"].typeText("1683")
         XCTAssertTrue(keyboardDone.waitForExistence(timeout: 2))
