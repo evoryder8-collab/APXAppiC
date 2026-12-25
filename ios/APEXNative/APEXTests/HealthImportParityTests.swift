@@ -1134,6 +1134,16 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         }
     }
 
+    /// Home looks for an unfinished run at launch. Asked there, a busy location service held the start of the app for over a minute.
+    func testTheRunRecorderLearnsItsPermissionFromIOSAndNeverAsksAtLaunch() throws {
+        let parts = try source("APEX/Features/Orbit/OrbitLocationManager.swift").components(separatedBy: "func locationManagerDidChangeAuthorization(")
+        XCTAssertEqual(parts.count, 2)
+        for question in ["manager.authorizationStatus", "manager.accuracyAuthorization"] {
+            XCTAssertFalse(parts[0].contains(question), question)
+            XCTAssertEqual(parts[1].components(separatedBy: question).count, 2, question)
+        }
+    }
+
     func testAccessDenialInvalidatesInFlightHealthRefreshBeforeStoppingObservers() throws {
         let rawSession = try source("APEX/App/AppSession.swift")
         let session = withoutWhitespace(rawSession)

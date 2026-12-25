@@ -176,8 +176,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
         manager.pausesLocationUpdatesAutomatically = false
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
-        authorization = manager.authorizationStatus
-        hasReducedAccuracy = manager.accuracyAuthorization == .reducedAccuracy
+        // iOS reports the permission to the delegate by itself. Asking for it here held the whole app at launch while the service was busy.
     }
 
     func restoreDraft(for ownerID: UUID) {
