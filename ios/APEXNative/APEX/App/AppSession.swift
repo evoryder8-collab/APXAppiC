@@ -9592,6 +9592,10 @@ final class AppSession {
         operation: AccountOperationLease
     ) async {
         if isDeveloperSandbox { return }
+        #if DEBUG
+        // A unit test brings its own server and Health rows. The Health service of a busy simulator can stay silent.
+        if debugReplayOverride != nil { return }
+        #endif
         guard healthImportIsEnabled(operation: operation) else { return }
         let ownerID = operation.ownerID
         guard let changes = try? await HealthKitManager.shared.workoutChanges(ownerID: ownerID) else {
