@@ -68,6 +68,7 @@ struct MuscleMapCard: View {
 
     @State private var controller = MuscleMapController()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var language = LanguageState.shared
     @State private var showBriefing = false
 
@@ -77,7 +78,36 @@ struct MuscleMapCard: View {
         !reduceMotion && !covered && !APEXRuntimeEnvironment.usesLocalUITestFixture()
     }
 
+    /* The largest text sizes need two or three lines for the title, which would
+       cover the muscles it names. There it stands above the figure. */
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if typeSize.isAccessibilitySize { title }
+            figure
+        }
+    }
+
+    @ViewBuilder private var title: some View {
+        if eyebrow != nil || focus != nil {
+            /* The figure sits on a pale backdrop, so this label carries the
+               app's ink rather than white. */
+            VStack(alignment: .leading, spacing: 4) {
+                if let eyebrow {
+                    Text(eyebrow)
+                        .font(APEXFont.mono(9))
+                        .tracking(1.4)
+                        .foregroundStyle(accent)
+                }
+                if let focus {
+                    Text(focus)
+                        .font(APEXFont.display(18))
+                        .foregroundStyle(APEXColor.ink)
+                }
+            }
+        }
+    }
+
+    private var figure: some View {
         MuscleMapView(
             dayType: dayType,
             exerciseNames: exerciseNames,
@@ -101,24 +131,7 @@ struct MuscleMapCard: View {
             .accessibilityHidden(true)
         }
         .overlay(alignment: .topLeading) {
-            if eyebrow != nil || focus != nil {
-                /* The figure sits on a pale backdrop, so this label carries the
-                   app's ink rather than white. */
-                VStack(alignment: .leading, spacing: 4) {
-                    if let eyebrow {
-                        Text(eyebrow)
-                            .font(APEXFont.mono(9))
-                            .tracking(1.4)
-                            .foregroundStyle(accent)
-                    }
-                    if let focus {
-                        Text(focus)
-                            .font(APEXFont.display(18))
-                            .foregroundStyle(APEXColor.ink)
-                    }
-                }
-                .padding(20)
-            }
+            if !typeSize.isAccessibilitySize { title.padding(20) }
         }
         /* Top right, opposite the session title, so the figure itself stays
            clear. The model shows which muscles light up but never says why they
