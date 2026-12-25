@@ -728,7 +728,7 @@ struct SettingsView: View {
                         healthMetric("ACTIVE", snapshot.activeEnergyKcal, "kcal")
                     }
                 }
-                waterSharingStatus
+                if let state = health.waterWriteState { waterSharingStatus(state) }
                 if let message = health.message,
                    message != HealthWaterWriteError.denied.localizedDescription {
                     Text(language.text(message)).font(APEXFont.body(11, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
@@ -738,38 +738,38 @@ struct SettingsView: View {
     }
 
     @ViewBuilder
-    private var waterSharingStatus: some View {
+    private func waterSharingStatus(_ state: HealthWaterWriteState) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: health.waterWriteState == .authorized ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(health.waterWriteState == .authorized ? APEXColor.teal : .orange)
+            Image(systemName: state == .authorized ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(state == .authorized ? APEXColor.teal : .orange)
             VStack(alignment: .leading, spacing: 4) {
                 Text(language.text("Apple Health water sharing"))
                     .font(APEXFont.body(12, weight: .bold, cap: 30))
-                Text(language.text(health.waterWriteState.explanation))
+                Text(language.text(state.explanation))
                     .font(APEXFont.body(11, weight: .medium, cap: 24))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
 
-        if health.waterWriteState.action != .none {
+        if state.action != .none {
             Button {
                 let operation = session.accountOperationLease()
                 isRequestingWaterAccess = true
                 Task {
                     defer { isRequestingWaterAccess = false }
                     await health.refreshWaterWriteState()
-                    if health.waterWriteState.action == .openHealth {
+                    if health.waterWriteState?.action == .openHealth {
                         showsWaterAccessHelp = true
                         return
                     }
-                    guard health.waterWriteState.action == .requestPermission, let operation else { return }
+                    guard health.waterWriteState?.action == .requestPermission, let operation else { return }
                     await session.reconnectHealthWaterAccess(operation: operation)
                     guard session.accountOperationIsCurrent(operation) else { return }
                     showsWaterAccessHelp = health.waterWriteState == .denied
                 }
             } label: {
-                Label(language.text(health.waterWriteState.actionTitle), systemImage: "drop.fill")
+                Label(language.text(state.actionTitle), systemImage: "drop.fill")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)

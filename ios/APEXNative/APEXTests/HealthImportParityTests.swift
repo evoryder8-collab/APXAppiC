@@ -1244,7 +1244,10 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         let session = withoutWhitespace(try source("APEX/App/AppSession.swift"))
 
         XCTAssertTrue(settings.contains(
-            "guardletoperation=session.accountOperationLease()else{return}isRequestingWaterAccess=trueTask{awaitsession.reconnectHealthWaterAccess(operation:operation)"
+            "letoperation=session.accountOperationLease()isRequestingWaterAccess=trueTask{"
+        ), "the account is captured at the tap")
+        XCTAssertTrue(settings.contains(
+            "letoperationelse{return}awaitsession.reconnectHealthWaterAccess(operation:operation)"
         ))
         XCTAssertFalse(settings.contains("health.reconnectWaterAccess()"))
         XCTAssertTrue(session.contains(

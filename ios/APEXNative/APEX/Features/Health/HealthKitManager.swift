@@ -540,7 +540,8 @@ final class HealthKitManager {
 
     var isAvailable = HKHealthStore.isHealthDataAvailable()
     var isAuthorized = false
-    var waterWriteState: HealthWaterWriteState = .notDetermined
+    /// Empty until Health has answered for this account.
+    var waterWriteState: HealthWaterWriteState?
     var waterClock = CompanionDayClock(zoneID: nil)
     var isSyncing = false
     var lastSnapshot: HealthSnapshot?
@@ -564,7 +565,7 @@ final class HealthKitManager {
     func resetAccountBoundary() {
         suspendPrivateWorkForAccessDenial()
         isAuthorized = false
-        waterWriteState = .notDetermined
+        waterWriteState = nil
         isSyncing = false
         lastSnapshot = nil
         message = nil
@@ -859,13 +860,7 @@ final class HealthKitManager {
             return
         }
         do {
-            // A repeated request cannot reopen a permission already answered.
-            // The settings view offers Health's controls for that case.
-            if await waterPermission(for: type) == .notDetermined {
-                try await store.requestAuthorization(toShare: [type], read: [type])
-            }
-            guard accountGeneration == requestGeneration else { return }
-            await refreshWaterWriteState()
+            try await askForWaterAccessOnce(type)
             guard accountGeneration == requestGeneration else { return }
             message = waterWriteState == .authorized
                 ? "Apple Health water sharing is connected."
@@ -1150,17 +1145,19 @@ final class HealthKitManager {
             waterWriteState = .unavailable
             throw HealthWaterWriteError.unavailable
         }
-        if await waterPermission(for: type) == .notDetermined {
-            try await store.requestAuthorization(toShare: [type], read: [type])
-        }
-        await refreshWaterWriteState()
+        try await askForWaterAccessOnce(type)
         guard waterWriteState == .authorized else { throw HealthWaterWriteError.denied }
         return type
     }
 
-    /// Health answers this one on the thread that asks, and can take a minute when it is busy.
-    private func waterPermission(for type: HKQuantityType) async -> HKAuthorizationStatus {
-        await Task.detached { [store] in store.authorizationStatus(for: type) }.value
+    /// A repeated request cannot reopen a permission already answered. The settings offer Health's controls for that case.
+    private func askForWaterAccessOnce(_ type: HKQuantityType) async throws {
+        let requestGeneration = accountGeneration
+        await refreshWaterWriteState()
+        guard accountGeneration == requestGeneration else { throw CancellationError() }
+        guard waterWriteState == .notDetermined else { return }
+        try await store.requestAuthorization(toShare: [type], read: [type])
+        await refreshWaterWriteState()
     }
 
     func refreshWaterWriteState() async {
@@ -1171,7 +1168,8 @@ final class HealthKitManager {
             waterWriteState = .unavailable
             return
         }
-        let permission = await waterPermission(for: type)
+        // Health answers this one on the thread that asks, and can take a minute when it is busy.
+        let permission = await Task.detached { [store] in store.authorizationStatus(for: type) }.value
         guard accountGeneration == requestGeneration else { return }
         switch permission {
         case .notDetermined:

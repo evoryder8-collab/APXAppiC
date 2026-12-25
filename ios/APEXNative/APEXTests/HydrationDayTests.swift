@@ -266,6 +266,32 @@ final class HydrationDayTests: XCTestCase {
         XCTAssertEqual(session.data.dailyLogs.first { $0.date == emptyDay }?.waterL, 0.33)
     }
 
+    /// Health answers late: what the person did to the drink meanwhile stays.
+    func testALateHealthAnswerBringsNoRemovedOrReducedDrinkBack() async throws {
+        let (session, operation) = try sandbox()
+        let day = try date(emptyDay)
+        func rows() -> [Int] { (session.data.hydrationEvents ?? []).filter { $0.localDate == emptyDay }.map(\.amountML) }
+        try await session.logHydration(amountML: 500, on: day, operation: operation)
+        let logged = try XCTUnwrap(session.data.hydrationEvents?.first { $0.localDate == emptyDay })
+
+        var stands = try await session.noteHealthSample(UUID(), of: logged, operation: operation)
+        XCTAssertTrue(stands)
+        XCTAssertNotNil(session.data.hydrationEvents?.first { $0.id == logged.id }?.healthKitSampleID)
+
+        _ = try await session.adjustWater(deltaLiters: -0.2, on: day, operation: operation)
+        XCTAssertEqual(rows(), [300])
+        stands = try await session.noteHealthSample(UUID(), of: logged, operation: operation)
+        XCTAssertTrue(stands)
+        XCTAssertEqual(rows(), [300])
+        XCTAssertNil(session.data.hydrationEvents?.first { $0.id == logged.id }?.healthKitSampleID)
+
+        try await session.deleteHydrationEvent(logged, on: day, operation: operation)
+        stands = try await session.noteHealthSample(UUID(), of: logged, operation: operation)
+        XCTAssertFalse(stands, "its Health entry has to go as well")
+        XCTAssertEqual(rows(), [])
+        XCTAssertEqual(session.hydrationResolution(on: day).drinkML, 0)
+    }
+
     func testAfterMidnightTheAppIsOnTheNewDayUnlessTheUserBrowsedBack() async throws {
         let (session, operation) = try sandbox()
         let evening = try date("2031-05-10", hour: 21)

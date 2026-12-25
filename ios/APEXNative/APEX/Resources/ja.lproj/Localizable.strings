@@ -5547,7 +5547,7 @@
 "Access was restored, but FITR MAX could not refresh your account yet. Try again when online." = "アクセス権は復旧しましたが、FITR MAXはまだアカウントを更新できませんでした。オンラインになってからもう一度お試しください。";
 "Could not update meal" = "食事を更新できませんでした";
 "Remove this saved meal?" = "保存済みのこの食事を削除しますか？";
-"It will be removed from this day. Your Food Memory and saved presets stay unchanged." = "この日の記録から削除されます。フードメモリーと保存済みプリセットは変更されません。";
+"It will be removed from this day. Your Food Memory and saved presets stay unchanged." = "この日の記録から削除されます。食事の記憶と保存済みプリセットは変更されません。";
 "Your meal was not changed. Check access and try again." = "食事は変更されていません。アクセス権を確認して、もう一度お試しください。";
 "That meal changed before it could be removed. Refresh and try again." = "削除する前に食事内容が変更されました。更新して、もう一度お試しください。";
 "That meal could not be removed safely. Refresh and try again." = "食事を安全に削除できませんでした。更新して、もう一度お試しください。";

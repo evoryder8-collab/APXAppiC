@@ -573,7 +573,7 @@
 "Food log" = "Diario alimentare";
 "Food display" = "Visualizzazione alimenti";
 "Food region" = "Regione alimentare";
-"Food Memory" = "Food Memory";
+"Food Memory" = "Memoria alimentare";
 "Foot" = "Piede";
 "Fresh" = "Fresco";
 "Front" = "Fronte";
@@ -877,7 +877,7 @@
 "One glass takes one tap" = "Un bicchiere, un tocco";
 "NEXT UNLOCK" = "PROSSIMO SBLOCCO";
 "NET ACTIVITY KCAL" = "KCAL ATTIVITÀ NETTE";
-"NUTRITION · FOOD MEMORY" = "NUTRIZIONE · FOOD MEMORY";
+"NUTRITION · FOOD MEMORY" = "NUTRIZIONE · MEMORIA ALIMENTARE";
 "NUTRITION × TRAINING × RECOVERY" = "NUTRIZIONE × ALLENAMENTO × RECUPERO";
 "Nothing logged yet. Add the exercises you performed." = "Ancora nulla di registrato. Aggiungi gli esercizi che hai fatto.";
 "Nothing matches that search yet." = "Nessun risultato per questa ricerca.";
@@ -953,7 +953,7 @@
 "Editable here or from the workout calendar." = "Modificabile qui o dal calendario allenamenti.";
 "Event and work conflicts can still move it transparently." = "Impegni ed eventi possono spostarlo in modo trasparente.";
 "Food, water, supplements and recovery in one day view" = "Cibo, acqua, integratori e recupero in una sola vista";
-"Food Memory, recent foods and barcode scan" = "Food Memory, alimenti recenti e scansione del codice";
+"Food Memory, recent foods and barcode scan" = "Memoria alimentare, alimenti recenti e scansione del codice";
 "Generate, draw or import a route to build a private library." = "Genera, disegna o importa un percorso per creare una libreria privata.";
 "Long uninterrupted sections with low navigation complexity." = "Tratti lunghi e ininterrotti con poca complessità di percorso.";
 "Controlled quality, never an all-out opening" = "Qualità controllata, mai una partenza a tutta";
@@ -1114,7 +1114,7 @@
 "Calm, rehearsed, decisive." = "Calmo, preparato, deciso.";
 "Same room and similar light" = "Stessa stanza, luce simile";
 "Runs long enough to require rehearsal" = "Corse abbastanza lunghe da richiedere una prova";
-"Search Food Memory, scan a barcode, or apply a saved preset." = "Cerca in Food Memory, scansiona un codice o usa un preset.";
+"Search Food Memory, scan a barcode, or apply a saved preset." = "Cerca nella Memoria alimentare, scansiona un codice o usa un preset.";
 "STEPS NOT ALREADY COVERED BY THE BLOCKS ABOVE." = "PASSI NON GIÀ CONTEGGIATI NEI BLOCCHI SOPRA.";
 "SOURCE-AWARE AVATAR SIGNAL" = "SEGNALE AVATAR CONSAPEVOLE DELLA FONTE";
 "RACE WEEK COMMAND CENTRE" = "CENTRO DI COMANDO SETTIMANA DI GARA";
@@ -1420,8 +1420,8 @@
 "Your 12-week foundation" = "La tua base di 12 settimane";
 "Your programme is syncing from FITR MAX." = "Il tuo programma si sta sincronizzando da FITR MAX.";
 "What FITR MAX will do" = "Cosa farà FITR MAX";
-"Searching FITR MAX Food Memory" = "Ricerca in FITR MAX Food Memory";
-"Checking FITR MAX Food Memory and Open Food Facts" = "Controllo di FITR MAX Food Memory e Open Food Facts";
+"Searching FITR MAX Food Memory" = "Ricerca nella Memoria alimentare FITR MAX";
+"Checking FITR MAX Food Memory and Open Food Facts" = "Controllo della Memoria alimentare FITR MAX e di Open Food Facts";
 "Enable Camera for FITR MAX in Settings to scan food labels." = "Attiva la fotocamera per FITR MAX nelle impostazioni per scansionare le etichette.";
 "Enable Camera for FITR MAX in Settings to take progress photos." = "Attiva la fotocamera per FITR MAX nelle impostazioni per scattare le foto di progresso.";
 "Show FITR MAX Orbit shortcut" = "Mostra la scorciatoia a FITR MAX Orbit";
@@ -2378,7 +2378,7 @@
 "Orbit records what you report and can reduce training load. It does not diagnose an injury. Consider professional advice if symptoms persist or concern you." = "Orbit registra ciò che segnali e può ridurre il carico di allenamento. Non diagnostica infortuni. Valuta un consulto professionale se i sintomi persistono o ti preoccupano.";
 "Orbit recovery" = "Recupero Orbit";
 "Orbit reuses your FITR MAX profile, strength week, activity history and calendar. It asks only what it does not already know, then assigns a readiness outcome before creating a campaign." = "Orbit riutilizza profilo FITR MAX, settimana di forza, storico delle attività e calendario. Chiede solo ciò che non sa già, poi assegna un esito di prontezza prima di creare una campagna.";
-"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Nothing changes until you confirm it." = "Orbit ha selezionato un cibo familiare ad alto contenuto di carboidrati dalla tua memoria alimentare privata. Niente cambia finché non lo confermi.";
+"Orbit selected a familiar high-carbohydrate food from your private Food Memory. Nothing changes until you confirm it." = "Orbit ha selezionato un cibo familiare ad alto contenuto di carboidrati dalla tua Memoria alimentare privata. Niente cambia finché non lo confermi.";
 "Orbit tracks factual use and notes. It does not declare a shoe unsafe from a generic distance threshold." = "Orbit registra l'uso e le note in modo oggettivo. Non dichiara una scarpa non sicura in base a una soglia generica di distanza.";
 "Orbit will coordinate these with your existing FITR MAX strength plan." = "Orbit li coordinerà con il tuo piano di forza FITR MAX esistente.";
 "Orbit will interpret the mission, pacing and recovery cost after you finish." = "Orbit interpreterà obiettivo, gestione del ritmo e costo di recupero quando finisci.";
@@ -5548,7 +5548,7 @@
 "Access was restored, but FITR MAX could not refresh your account yet. Try again when online." = "L’accesso è stato ripristinato, ma FITR MAX non ha ancora potuto aggiornare l’account. Riprova quando sei online.";
 "Could not update meal" = "Impossibile aggiornare il pasto";
 "Remove this saved meal?" = "Rimuovere questo pasto salvato?";
-"It will be removed from this day. Your Food Memory and saved presets stay unchanged." = "Verrà rimosso da questo giorno. Food Memory e i preset salvati resteranno invariati.";
+"It will be removed from this day. Your Food Memory and saved presets stay unchanged." = "Verrà rimosso da questo giorno. La Memoria alimentare e i preset salvati resteranno invariati.";
 "Your meal was not changed. Check access and try again." = "Il pasto non è stato modificato. Verifica l’accesso e riprova.";
 "That meal changed before it could be removed. Refresh and try again." = "Il pasto è stato modificato prima che potesse essere rimosso. Aggiorna e riprova.";
 "That meal could not be removed safely. Refresh and try again." = "Non è stato possibile rimuovere il pasto in modo sicuro. Aggiorna e riprova.";
