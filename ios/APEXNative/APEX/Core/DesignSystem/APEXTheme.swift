@@ -416,6 +416,7 @@ extension View {
     }
 
     /// The box drawn around a text field takes the tap too. By itself only the line of text does.
+    /// A button stands beside such a box, never in it: the box took some of the taps on "Clear search".
     func tapFocusesField() -> some View {
         modifier(TapFocusesField())
     }

@@ -759,23 +759,26 @@ struct BaselineCalibrationSheet: View {
                 .font(APEXFont.body(12, weight: .bold))
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
-                TextField(placeholder, text: text)
-                    .keyboardType(.decimalPad)
-                    .focused($focusedField, equals: focus)
-                    .accessibilityIdentifier(identifier)
-                // At the largest text the number needs the place of the unit while it is typed.
-                if focusedField != focus || !textSize.isAccessibilitySize {
-                    Text(language.text(unit))
-                        .font(APEXFont.mono(11, weight: .bold))
-                        .foregroundStyle(APEXColor.secondaryInk)
-                        .fixedSize()
+                HStack {
+                    TextField(placeholder, text: text)
+                        .keyboardType(.decimalPad)
+                        .focused($focusedField, equals: focus)
+                        .accessibilityIdentifier(identifier)
+                    // At the largest text the number needs the place of the unit while it is typed.
+                    if focusedField != focus || !textSize.isAccessibilitySize {
+                        Text(language.text(unit))
+                            .font(APEXFont.mono(11, weight: .bold))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                            .fixedSize()
+                    }
                 }
+                .padding(.leading, 14)
+                .frame(minHeight: 52)
+                .contentShape(Rectangle()).onTapGesture { focusedField = focus }
                 if focusedField == focus { HideKeyboardButton { focusedField = nil } }
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 52)
+            .padding(.trailing, 14)
             .background(.white.opacity(0.86), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-            .contentShape(Rectangle()).onTapGesture { focusedField = focus }
         }
     }
 

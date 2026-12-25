@@ -22,6 +22,20 @@ test('no page uses the two keyboard parts of iOS that lose a field or a number',
   }
 })
 
+test('a box that takes a tap for its field holds no button, because it also took taps meant for the button', () => {
+  const depth = (line: string) => line.length - line.trimStart().length
+  for (const path of swiftFiles) {
+    const lines = readFileSync(path, 'utf8').split('\n')
+    lines.forEach((line, end) => {
+      if (!/\.(tapFocusesField\(\)|onTapGesture)/.test(line) || line.includes('func ')) return
+      // Climb from the modifier to the first line of the view it stands on.
+      let start = end
+      while (start > 0 && (!lines[start].trim() || depth(lines[start]) > depth(line) || /^[.})/]/.test(lines[start].trim()))) start -= 1
+      assert.doesNotMatch(lines.slice(start, end + 1).join('\n'), /\bButton\b|[hH]ideKeyboard/, `${path}:${end + 1}`)
+    })
+  }
+})
+
 test('hard-width controls use authored compact labels and preserve Thai height', () => {
   const localization = readFileSync(
     'ios/APEXNative/APEX/Core/DesignSystem/APEXLocalization.swift',

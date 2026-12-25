@@ -3000,24 +3000,27 @@ private struct RecoveryMorningCard: View {
                 Text(language.text("Morning weight"))
                     .font(APEXFont.body(9, weight: .bold))
                 HStack(spacing: 8) {
-                    if !textSize.isAccessibilitySize {
-                        Image(systemName: "scalemass")
-                            .foregroundStyle(APEXColor.cyan)
+                    HStack(spacing: 8) {
+                        if !textSize.isAccessibilitySize {
+                            Image(systemName: "scalemass")
+                                .foregroundStyle(APEXColor.cyan)
+                        }
+                        TextField(language.text("Weight"), text: $weight, prompt: textSize.isAccessibilitySize ? Text(verbatim: "0") : nil)
+                            .keyboardType(.decimalPad)
+                            .focused($focusedField, equals: .weight)
+                            .accessibilityIdentifier("morning-weight")
+                            .font(APEXFont.mono(15))
+                        Text(weightUnit.suffix)
+                            .font(APEXFont.mono(11, weight: .bold))
+                            .fixedSize()
+                            .foregroundStyle(APEXColor.secondaryInk)
                     }
-                    TextField(language.text("Weight"), text: $weight, prompt: textSize.isAccessibilitySize ? Text(verbatim: "0") : nil)
-                        .keyboardType(.decimalPad)
-                        .focused($focusedField, equals: .weight)
-                        .accessibilityIdentifier("morning-weight")
-                        .font(APEXFont.mono(15))
-                    Text(weightUnit.suffix)
-                        .font(APEXFont.mono(11, weight: .bold))
-                        .fixedSize()
-                        .foregroundStyle(APEXColor.secondaryInk)
+                    .padding([.leading, .vertical], 11)
+                    .tapFocusesField()
                     hideKeyboard(in: .weight)
                 }
-                .padding(11)
+                .padding(.trailing, 11)
                 .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
-                .tapFocusesField()
                 .overlay { refusedOutline(.weight) }
                 if refused.contains(.weight) { refusal(MorningCheckLogic.weightRefusal(weightUnit)) }
             }
@@ -3053,11 +3056,12 @@ private struct RecoveryMorningCard: View {
                     .accessibilityIdentifier(identifier)
                     .font(APEXFont.mono(15))
                     .multilineTextAlignment(.center)
+                    .padding([.leading, .vertical], 11)
+                    .tapFocusesField()
                 hideKeyboard(in: field)
             }
-            .padding(11)
+            .padding(.trailing, 11)
             .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
-            .tapFocusesField()
             .overlay { refusedOutline(field) }
         }
     }

@@ -345,16 +345,16 @@ struct FoodAmountSheet: View {
                             quantity = max(0, Double(typed: value) ?? 0)
                         }
                         .accessibilityIdentifier("food-amount-quantity")
+                        .padding(.leading, 14)
+                        .frame(minHeight: 46)
+                        .contentShape(Rectangle()).onTapGesture { quantityFocused = true }
                     if quantityFocused {
                         HideKeyboardButton { quantityFocused = false }
                             .accessibilityIdentifier("food-amount-keyboard-done")
                     }
                 }
-                .padding(.leading, 14)
                 .padding(.trailing, quantityFocused ? 6 : 14)
-                .frame(minHeight: 46)
                 .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .contentShape(Rectangle()).onTapGesture { quantityFocused = true }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 7) {

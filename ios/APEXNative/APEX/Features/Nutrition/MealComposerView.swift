@@ -547,15 +547,21 @@ struct MealComposerView: View {
                     if guideEditing {
                         ForEach(Array(guideDraft.indices), id: \.self) { index in
                             HStack(spacing: 10) {
-                                indexBadge(index + 1)
-                                TextField(
-                                    language.text("Write anything you like"),
-                                    text: Binding(
-                                        get: { index < guideDraft.count ? guideDraft[index] : "" },
-                                        set: { if index < guideDraft.count { guideDraft[index] = $0 } }
+                                HStack(spacing: 10) {
+                                    indexBadge(index + 1)
+                                    TextField(
+                                        language.text("Write anything you like"),
+                                        text: Binding(
+                                            get: { index < guideDraft.count ? guideDraft[index] : "" },
+                                            set: { if index < guideDraft.count { guideDraft[index] = $0 } }
+                                        )
                                     )
-                                )
-                                .font(APEXFont.body(14, weight: .bold))
+                                    .font(APEXFont.body(14, weight: .bold))
+                                }
+                                .padding(.leading, 12)
+                                .padding(.vertical, 9)
+                                .frame(minHeight: 48)
+                                .tapFocusesField()
                                 Button {
                                     guideDraft.remove(at: index)
                                 } label: {
@@ -568,10 +574,8 @@ struct MealComposerView: View {
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(language.format("Remove %@", index < guideDraft.count ? guideDraft[index] : ""))
                             }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
+                            .padding(.trailing, 12)
                             .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 16))
-                            .tapFocusesField()
                         }
 
                         StackingRow(spacing: 10) {

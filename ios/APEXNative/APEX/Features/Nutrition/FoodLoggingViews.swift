@@ -96,6 +96,11 @@ struct FoodMemorySearchBar: View {
                 .submitLabel(.search)
                 .onSubmit(onSearch)
                 .accessibilityIdentifier("food-memory-search")
+                .padding(.trailing, query.isEmpty ? 0 : 54) // the place of the button
+        }
+        .onTapGesture { isFocused = true }
+        // In front of the box, not in it: a box that takes taps also took some that were meant for its button.
+        .overlay(alignment: .trailing) {
             if !query.isEmpty {
                 Button {
                     query = ""
@@ -107,9 +112,9 @@ struct FoodMemorySearchBar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
+                .padding(.trailing, 14)
             }
         }
-        .onTapGesture { isFocused = true }
         .padding(.horizontal, 18)
         .padding(.bottom, 12)
     }
