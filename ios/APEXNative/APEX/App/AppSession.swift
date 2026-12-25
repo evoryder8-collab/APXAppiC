@@ -417,7 +417,8 @@ final class AppSession {
     /// A sandbox delete returns at once. A test waits here to act while one is still on its way to the server.
     @ObservationIgnored var sandboxDeleteInFlight: (@MainActor () async -> Void)?
     @ObservationIgnored private let hydrationConnectivity: HydrationPhoneConnectivity?
-    @ObservationIgnored private let hydrationMutationQueue = HydrationMutationQueue()
+    /// Apple Health can take a minute to answer. Drinks go there one after another, and no tap waits for it.
+    @ObservationIgnored private let healthDrinkQueue = HydrationMutationQueue()
     @ObservationIgnored private let supplementMutationQueue = SupplementMutationQueue()
     /// The same one-at-a-time order, for meals added on the Watch.
     @ObservationIgnored private let watchMealQueue = SupplementMutationQueue()
@@ -3804,7 +3805,7 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
 
         if source == .iPhone, healthImportIsEnabled(operation: operation) {
-            try await saveDrinkToHealth(event, at: occurred, operation: operation)
+            bringHealthUpToDate(with: event, operation: operation)
         }
         try await mirrorHydrationAggregate(ownerID: ownerID, on: date, operation: operation)
         try requireCurrentAccountOperation(operation)
@@ -3842,8 +3843,7 @@ final class AppSession {
         await removeHydrationEvent(event, operation: operation)
         try requireCurrentAccountOperation(operation)
         if event.source == .iPhone, healthImportIsEnabled(operation: operation) {
-            try? await HealthKitManager.shared.deleteWater(eventID: event.id, date: date)
-            try requireCurrentAccountOperation(operation)
+            bringHealthUpToDate(with: event, operation: operation)
         }
         publishHydrationState()
     }
@@ -4021,15 +4021,7 @@ final class AppSession {
         operation: AccountOperationLease
     ) async throws -> Double {
         try requireCurrentAccountOperation(operation)
-        let task = hydrationMutationQueue.enqueue { [weak self] in
-            guard let self else { return 0 }
-            return await self.performWaterAdjustment(
-                deltaLiters: deltaLiters,
-                on: date,
-                operation: operation
-            )
-        }
-        let value = await task.value
+        let value = await performWaterAdjustment(deltaLiters: deltaLiters, on: date, operation: operation)
         try requireCurrentAccountOperation(operation)
         return value
     }
@@ -4218,32 +4210,47 @@ final class AppSession {
         return account.date(from: selected) ?? date
     }
 
-    private func saveDrinkToHealth(_ event: HydrationEvent, at occurred: Date, operation: AccountOperationLease) async throws {
-        guard occurred <= Date().addingTimeInterval(60) else { return }
+    /// Health gets the drink as it is when its turn comes, not as it was at the tap: saved, replaced by its new
+    /// amount, or taken out once it is gone.
+    private func bringHealthUpToDate(with event: HydrationEvent, operation: AccountOperationLease) {
+        _ = healthDrinkQueue.enqueue { [weak self] in
+            await self?.sendDrinkToHealth(event, operation: operation)
+            return 0
+        }
+    }
+
+    private func sendDrinkToHealth(_ event: HydrationEvent, operation: AccountOperationLease) async {
+        func drink() -> HydrationEvent? {
+            data.hydrationEvents?.first { $0.id == event.id && $0.userID == event.userID }
+        }
+        guard healthImportIsEnabled(operation: operation), drink()?.healthKitSampleID == nil,
+              let occurred = ExternalWorkoutImport.parseTimestamp(event.occurredAt) else { return }
         do {
-            let sampleID = try await HealthKitManager.shared.saveWater(
-                liters: Double(event.amountML) / 1_000,
-                date: occurred,
-                eventID: event.id,
-                ownerID: event.userID,
-                kind: event.kind,
-                paletteToken: event.paletteToken,
-                iconToken: event.iconToken
-            )
-            if try await noteHealthSample(sampleID, of: event, operation: operation) == false {
+            if drink()?.amountML != event.amountML {
                 try? await HealthKitManager.shared.deleteWater(eventID: event.id, date: occurred)
                 try requireCurrentAccountOperation(operation)
             }
-        } catch is CancellationError {
-            throw CancellationError()
+            guard let current = drink(), occurred <= Date().addingTimeInterval(60) else { return }
+            let sampleID = try await HealthKitManager.shared.saveWater(
+                liters: Double(current.amountML) / 1_000,
+                date: occurred,
+                eventID: current.id,
+                ownerID: current.userID,
+                kind: current.kind,
+                paletteToken: current.paletteToken,
+                iconToken: current.iconToken
+            )
+            if try await noteHealthSample(sampleID, of: current, operation: operation) == false {
+                try? await HealthKitManager.shared.deleteWater(eventID: current.id, date: occurred)
+            }
         } catch {
-            try requireCurrentAccountOperation(operation)
+            guard !(error is CancellationError), accountOperationIsCurrent(operation) else { return }
             HealthKitManager.shared.message = AuthFailureCopy.key(for: error)
         }
     }
 
-    /// Health can take a minute to answer, and the person can remove or reduce the drink meanwhile. The row as it is
-    /// now counts, never the copy from before. False when the drink is gone.
+    /// The person can remove or reduce the drink while Health answers. The row as it is now counts, never the copy
+    /// from before. False when the drink is gone.
     func noteHealthSample(_ sampleID: UUID, of saved: HydrationEvent, operation: AccountOperationLease) async throws -> Bool {
         try requireCurrentAccountOperation(operation)
         guard var row = data.hydrationEvents?.first(where: { $0.id == saved.id && $0.userID == saved.userID }) else { return false }
@@ -4398,12 +4405,12 @@ final class AppSession {
             )
             try requireCurrentAccountOperation(operation)
             if event.source == .iPhone, healthImportIsEnabled(operation: operation) {
-                try? await HealthKitManager.shared.deleteWater(eventID: event.id, date: date)
-                try requireCurrentAccountOperation(operation)
+                bringHealthUpToDate(with: event, operation: operation)
             }
         }
 
-        for pair in plan.replacements {
+        // A later tap can change or remove this drink while the server answers. That tap saves it.
+        for pair in plan.replacements where data.hydrationEvents?.contains(pair.replacement) == true {
             await persistUpsert(
                 pair.replacement,
                 table: "hydration_events",
@@ -4413,11 +4420,7 @@ final class AppSession {
             )
             try requireCurrentAccountOperation(operation)
             if pair.original.source == .iPhone, healthImportIsEnabled(operation: operation) {
-                try? await HealthKitManager.shared.deleteWater(eventID: pair.original.id, date: date)
-                try requireCurrentAccountOperation(operation)
-                let occurred = ISO8601DateFormatter().date(from: pair.original.occurredAt)
-                    ?? hydrationOccurrence(on: date)
-                try await saveDrinkToHealth(pair.replacement, at: occurred, operation: operation)
+                bringHealthUpToDate(with: pair.original, operation: operation)
             }
         }
 

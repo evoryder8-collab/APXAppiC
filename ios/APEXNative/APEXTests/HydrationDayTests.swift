@@ -292,6 +292,52 @@ final class HydrationDayTests: XCTestCase {
         XCTAssertEqual(session.hydrationResolution(on: day).drinkML, 0)
     }
 
+    private actor SlowServer {
+        private var answers = false
+        private(set) var drinks: [UUID: Int] = [:]
+        private(set) var total: Double?
+        func answer() { answers = true }
+        func receive(_ write: OfflineOperation) async throws {
+            while !answers { try await Task.sleep(for: .milliseconds(5)) }
+            if write.table == "hydration_events" {
+                if let id = write.recordID { drinks[id] = nil }
+                if let row = try write.payload.map({ try JSONDecoder().decode(HydrationEvent.self, from: $0) }) { drinks[row.id] = row.amountML }
+            } else if write.table == "daily_logs", let payload = write.payload {
+                total = try JSONDecoder().decode(DailyLogWrite.self, from: payload).waterL ?? total
+            }
+        }
+    }
+
+    /// A weak signal: every tap on plus and minus counts at once, and the server ends with the same drinks.
+    func testQuickWaterTapsCountBeforeTheServerAnswers() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root); EntitlementStore.shared.resetAccount() }
+        let owner = UUID(), server = SlowServer(), day = try date(emptyDay)
+        let session = AppSession(offlineStore: OfflineStore(rootURL: root))
+        var fixture = APEXDebugFixture.dashboard(userID: owner)
+        fixture.hydrationEvents = []
+        fixture.dailyLogs = []
+        session.data = fixture
+        session.debugConfigureSignedInOwner(owner)
+        session.debugReplayOverride = { try await server.receive($0) }
+        let operation = try XCTUnwrap(session.accountOperationLease())
+
+        let taps = [0.25, 0.25, 0.25, -0.1, -0.1, -0.2].map { litres in
+            Task { _ = try await session.adjustWater(deltaLiters: litres, on: day, operation: operation) }
+        }
+        let deadline = Date.now.addingTimeInterval(5)
+        while session.hydrationResolution(on: day).drinkML != 350, Date.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(session.hydrationResolution(on: day).drinkML, 350, "no tap waits for the server")
+
+        await server.answer()
+        for tap in taps { try await tap.value }
+        await session.debugDrainQueue(for: owner)
+        XCTAssertEqual(session.hydrationResolution(on: day).drinkML, 350)
+        let stored = await server.drinks, total = await server.total
+        XCTAssertEqual(stored, Dictionary(uniqueKeysWithValues: (session.data.hydrationEvents ?? []).map { ($0.id, $0.amountML) }))
+        XCTAssertEqual(try XCTUnwrap(total), 0.35, accuracy: 0.0005)
+    }
+
     func testAfterMidnightTheAppIsOnTheNewDayUnlessTheUserBrowsedBack() async throws {
         let (session, operation) = try sandbox()
         let evening = try date("2031-05-10", hour: 21)
