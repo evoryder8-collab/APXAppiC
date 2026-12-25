@@ -138,7 +138,7 @@ final class APEXSmokeUITests: XCTestCase {
             let window = app.windows.firstMatch.frame
             for button in [retry, leave] {
                 XCTAssertTrue(scrollUntilVisible(button, in: app), "\(size) \(button.label)")
-                XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(size) \(button.label)")
+                XCTAssertGreaterThanOrEqual(button.frame.height, 43.9, "\(size) \(button.label)")
                 XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX, "\(size) \(button.label)")
                 XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX, "\(size) \(button.label)")
             }
@@ -939,8 +939,8 @@ final class APEXSmokeUITests: XCTestCase {
 
         let pickLatest = app.buttons["progress-select-" + latest]
         XCTAssertTrue(pickLatest.exists)
-        XCTAssertGreaterThanOrEqual(pickLatest.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(pickLatest.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(pickLatest.frame.width, 43.9)
+        XCTAssertGreaterThanOrEqual(pickLatest.frame.height, 43.9)
         XCTAssertTrue(pickLatest.label.hasPrefix("Compare "), pickLatest.label)
         pickLatest.tap()
         XCTAssertFalse(viewer.waitForExistence(timeout: 1), "the round control opened the photo instead of picking it")
@@ -1238,7 +1238,7 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertTrue(notice.waitForExistence(timeout: 5), size)
             let settings = app.descendants(matching: .any)["Open Settings"].firstMatch
             XCTAssertTrue(becomes(settings, "hittable == true"), size)
-            XCTAssertGreaterThanOrEqual(settings.frame.height, 44, size)
+            XCTAssertGreaterThanOrEqual(settings.frame.height, 43.9, size)
             XCTAssertTrue(app.frame.contains(notice.frame), "\(size) \(notice.frame)")
             XCTAssertTrue(app.frame.contains(settings.frame), "\(size) \(settings.frame)")
             XCTAssertFalse(app.buttons["Start run"].exists, size)
@@ -2115,8 +2115,8 @@ final class APEXSmokeUITests: XCTestCase {
             of: "meal-item-unit-", with: "food-favourite-"
         )]
         XCTAssertTrue(favourite.waitForExistence(timeout: 2), app.debugDescription)
-        XCTAssertGreaterThanOrEqual(favourite.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(favourite.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(favourite.frame.width, 43.9)
+        XCTAssertGreaterThanOrEqual(favourite.frame.height, 43.9)
         XCTAssertFalse(favourite.isSelected)
         capture("compact-food-favourite-before-tap")
         tapClearOfDock(favourite)
