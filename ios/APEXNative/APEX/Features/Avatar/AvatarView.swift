@@ -1482,26 +1482,29 @@ struct AvatarStartingPointsEditor: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(saving)
             .safeAreaInset(edge: .bottom) {
-                Button {
-                    saving = true
-                    Task {
-                        defer { saving = false }
-                        do {
-                            try await save(points)
-                            dismiss()
-                        } catch is CancellationError { dismiss() }
-                        catch { errorMessage = AuthFailureCopy.key(for: error) }
+                // The points are saved once. The Done of the number pad lies on this place.
+                if editing == nil {
+                    Button {
+                        saving = true
+                        Task {
+                            defer { saving = false }
+                            do {
+                                try await save(points)
+                                dismiss()
+                            } catch is CancellationError { dismiss() }
+                            catch { errorMessage = AuthFailureCopy.key(for: error) }
+                        }
+                    } label: {
+                        Text(language.text("Save starting points")).font(APEXFont.body(17, weight: .bold, cap: 48))
                     }
-                } label: {
-                    Text(language.text("Save starting points")).font(APEXFont.body(17, weight: .bold, cap: 48))
+                    .buttonStyle(APEXPrimaryButtonStyle())
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
+                    .disabled(AvatarStartingPoints.stats(points) == nil || saving)
+                    .accessibilityIdentifier("avatar.starting-points.save")
                 }
-                .buttonStyle(APEXPrimaryButtonStyle())
-                .padding(.horizontal)
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity)
-                .background(.bar)
-                .disabled(AvatarStartingPoints.stats(points) == nil || saving)
-                .accessibilityIdentifier("avatar.starting-points.save")
             }
             .navigationTitle(language.text("Choose starting points"))
             .navigationBarTitleDisplayMode(.inline)

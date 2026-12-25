@@ -190,11 +190,15 @@ final class APEXSmokeUITests: XCTestCase {
         // The digits of a Persian keyboard count too.
         health.typeText("۱۰۰")
         XCTAssertEqual(health.value as? String, "۱۰۰")
-        app.buttons["Done"].tap()
         let savePoints = app.buttons["avatar.starting-points.save"]
+        XCTAssertFalse(savePoints.exists, "Done lies on the place of a button that saves once and for all")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(savePoints.waitForExistence(timeout: 3))
         XCTAssertFalse(savePoints.isEnabled)
-        app.sliders["Joint Health Balance"].adjust(toNormalizedSliderPosition: 0)
-        XCTAssertEqual(app.textFields["avatar.points.joint"].value as? String, "0")
+        // One drag can stop short of the end.
+        let joint = app.textFields["avatar.points.joint"]
+        for _ in 0..<3 where joint.value as? String != "0" { app.sliders["Joint Health Balance"].adjust(toNormalizedSliderPosition: 0) }
+        XCTAssertEqual(joint.value as? String, "0")
         XCTAssertTrue(savePoints.isEnabled)
         capture("onboarding-starting-points")
         savePoints.tap()
@@ -512,6 +516,7 @@ final class APEXSmokeUITests: XCTestCase {
         let info = app.buttons["nutrition-goal-info-recomp"]
         XCTAssertTrue(info.waitForExistence(timeout: 3))
         XCTAssertTrue(becomes(info, "hittable == true"))
+        XCTAssertFalse(app.buttons["meal-dayline-breakfast"].exists, "VoiceOver must stay in the window")
         XCTAssertTrue(app.buttons["nutrition-goal-info-maintain"].exists)
         XCTAssertTrue(app.buttons["nutrition-goal-info-bulk"].exists)
         info.tap()
