@@ -24,10 +24,23 @@ final class ManualWorkoutTests: XCTestCase {
         XCTAssertTrue(source.contains("WorkoutAudioCoach.shared.tick()"))
         XCTAssertTrue(source.contains("session.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])"))
         // The session starts with the first word or beep, so a muted coach never lowers music, and is given back on close.
-        XCTAssertTrue(source.contains("guard enabled, !parts.isEmpty else { onFinished?(); return }\n        begin()"))
+        XCTAssertTrue(source.contains("guard enabled, !parts.isEmpty else { onFinished?(); return }\n        completion = onFinished"))
         XCTAssertFalse(source.contains("WorkoutAudioCoach.shared.begin()"))
         XCTAssertTrue(source.contains("WorkoutAudioCoach.shared.end()"))
         XCTAssertTrue(source.contains("setActive(false, options: .notifyOthersOnDeactivation)"))
+    }
+
+    /// iOS ended the app as a set began: "stop talking" made the engine on the main thread, with the voice off as
+    /// well, and the audio service of a busy phone did not answer.
+    func testTheMainThreadNeverWaitsForTheAudioService() throws {
+        let source = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "APEX/Features/Training/WorkoutVoice.swift"))
+        let coach = try XCTUnwrap(source.range(of: "final class WorkoutAudioCoach")).lowerBound
+        for call in ["AVAudioEngine()", "AVAudioPlayerNode()", "AVAudioSession", "mainMixerNode", "engine.start()", "engine.stop()"] {
+            XCTAssertTrue(source[..<coach].contains(call), call)
+            XCTAssertFalse(source[coach...].contains(call), "\(call) belongs on the queue of WorkoutSound")
+        }
+        XCTAssertEqual(source.components(separatedBy: "WorkoutSound()").count, 2, "made in one place, on that queue")
     }
 
     func testAPepTalkComesBackOnlyAfterEveryOtherTakeInItsPoolHasPlayed() throws {

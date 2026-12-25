@@ -3932,7 +3932,8 @@ struct WorkoutPlayerView: View {
         if let token {
             // Mirrors the web's bounded speech fail-safe, without starting
             // repetitions while a functioning voice is giving instructions.
-            let expected = 1_000 + WorkoutAudioCoach.expectedMilliseconds(parts)
+            // The first line also waits for the sound to start.
+            let expected = 2_000 + WorkoutAudioCoach.expectedMilliseconds(parts)
             let milliseconds = min(20_000, max(2_500, expected))
             announcementFallback = Task { @MainActor in
                 do { try await Task.sleep(for: .milliseconds(milliseconds)) }

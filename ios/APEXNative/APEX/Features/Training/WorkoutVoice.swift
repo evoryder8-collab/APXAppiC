@@ -106,68 +106,31 @@ enum WorkoutVoiceNames {
     }
 }
 
-/// The rep beep and the spoken lines share one audio session and one engine, so they mix instead of ducking
-/// each other. Only other apps' music is lowered while the workout talks.
-@MainActor
-final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
-    static let shared = WorkoutAudioCoach()
-    private let speaker = AVSpeechSynthesizer()
-    private let engine = AVAudioEngine()
+/// What makes the sound: the audio session, one engine and its two players. iOS answers these calls on the thread that
+/// asks, and ends an app that waits too long for the audio service. So they are made with the first word or beep, on a
+/// queue of their own, and never on the main thread.
+private final class WorkoutSound: @unchecked Sendable {
+    let engine = AVAudioEngine()
+    let voicePlayer = AVAudioPlayerNode()
+    // A fixed format: the hardware's can read 0 Hz before the session is set up, and connecting to that traps.
+    // The recorded clips are made at this rate in mono.
+    let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)
     private let tickPlayer = AVAudioPlayerNode()
-    private let voicePlayer = AVAudioPlayerNode()
-    private var tickBuffer: AVAudioPCMBuffer?
-    private var format: AVAudioFormat?
-    private var sessionActive = false
-    private var queue: [VoicePart] = []
-    /// Bumped by every stop, so a clip or sentence finishing late cannot start the next part of an old line.
-    private var generation = 0
-    private var completion: (@MainActor () -> Void)?
-    private var speaking: ObjectIdentifier?
-    /// Set per line: the recorded coach is speaking it, so the phone's own voice says none of it.
-    private var recordedCoach = false
+    private let tickBuffer: AVAudioPCMBuffer?
 
-    override private init() {
-        super.init()
-        speaker.delegate = self
+    private init() {
+        tickBuffer = format.flatMap(Self.tick)
         engine.attach(tickPlayer)
         engine.attach(voicePlayer)
-        // A fixed format: the hardware's can read 0 Hz before the session is set up, and connecting to that traps.
-        // The recorded clips are made at this rate in mono.
-        if let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1) {
-            self.format = format
+        if let format {
             engine.connect(tickPlayer, to: engine.mainMixerNode, format: format)
             engine.connect(voicePlayer, to: engine.mainMixerNode, format: format)
-            tickBuffer = Self.tick(format: format)
         }
         tickPlayer.volume = 0.55
     }
 
-    /// Starts with the first word or beep, so a muted coach never lowers anyone's music; it then holds for the
-    /// whole workout, so music is lowered once, not per rep.
-    private func begin() {
-        if !sessionActive {
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
-            sessionActive = (try? session.setActive(true)) != nil
-        }
-        if !engine.isRunning { try? engine.start() }
-    }
-
-    /// Called when the player closes: other apps' audio comes back to full volume.
-    func end() {
-        stop()
-        tickPlayer.stop()
-        engine.stop()
-        guard sessionActive else { return }
-        sessionActive = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    }
-
-    func tick() {
-        guard let tickBuffer else { return }
-        // A call or another app can stop the engine; the next rep picks it back up.
-        if !engine.isRunning { begin() }
-        guard engine.isRunning else { return }
+    func beep() {
+        guard let tickBuffer, engine.isRunning else { return }
         tickPlayer.scheduleBuffer(tickBuffer, at: nil, options: .interrupts)
         if !tickPlayer.isPlaying { tickPlayer.play() }
     }
@@ -187,13 +150,96 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
         return buffer
     }
 
+    private static let queue = DispatchQueue(label: "workout-sound", qos: .userInitiated)
+    // Both are touched on `queue` only.
+    nonisolated(unsafe) private static var made: WorkoutSound?
+    nonisolated(unsafe) private static var sessionActive = false
+
+    /// The running sound, or nothing while iOS refuses it, as during a call.
+    static func start() async -> WorkoutSound? {
+        await withCheckedContinuation { started in
+            queue.async {
+                if !sessionActive {
+                    let session = AVAudioSession.sharedInstance()
+                    try? session.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+                    sessionActive = (try? session.setActive(true)) != nil
+                }
+                let sound = made ?? WorkoutSound()
+                made = sound
+                if !sound.engine.isRunning { try? sound.engine.start() }
+                started.resume(returning: sound.engine.isRunning ? sound : nil)
+            }
+        }
+    }
+
+    /// Other apps' audio comes back to full volume.
+    static func end() {
+        queue.async {
+            made?.tickPlayer.stop()
+            made?.engine.stop()
+            guard sessionActive else { return }
+            sessionActive = false
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+}
+
+/// The rep beep and the spoken lines share one audio session and one engine, so they mix instead of ducking
+/// each other. Only other apps' music is lowered while the workout talks.
+@MainActor
+final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
+    static let shared = WorkoutAudioCoach()
+    private lazy var speaker: AVSpeechSynthesizer = {
+        let speaker = AVSpeechSynthesizer()
+        speaker.delegate = self
+        return speaker
+    }()
+    /// Here only while it runs. It belongs to its own queue while it starts and stops.
+    private var sound: WorkoutSound?
+    private var queue: [VoicePart] = []
+    /// Bumped by every stop, so a clip or sentence finishing late cannot start the next part of an old line.
+    private var generation = 0
+    /// Bumped when the player closes, so a sound that starts late stays unused.
+    private var closings = 0
+    private var completion: (@MainActor () -> Void)?
+    private var speaking: ObjectIdentifier?
+    /// Set per line: the recorded coach is speaking it, so the phone's own voice says none of it.
+    private var recordedCoach = false
+
+    /// Starts with the first word or beep, so a muted coach never lowers anyone's music; it then holds for the
+    /// whole workout, so music is lowered once, not per rep.
+    private func begin() async {
+        if sound?.engine.isRunning == true { return }
+        sound = nil
+        let opened = closings
+        let started = await WorkoutSound.start()
+        if opened == closings { sound = started }
+    }
+
+    /// Called when the player closes.
+    func end() {
+        stop()
+        sound = nil
+        closings += 1
+        WorkoutSound.end()
+    }
+
+    func tick() {
+        if let sound, sound.engine.isRunning { sound.beep(); return }
+        // A call or another app can stop the engine; the next rep picks it back up.
+        Task {
+            await begin()
+            sound?.beep()
+        }
+    }
+
     func stop() {
         generation += 1
         queue = []
         completion = nil
+        sound?.voicePlayer.stop()
+        if speaking != nil { speaker.stopSpeaking(at: .immediate) }
         speaking = nil
-        voicePlayer.stop()
-        speaker.stopSpeaking(at: .immediate)
     }
 
     /// A breath between "Bulgarian split squat", "Set two of four" and "Right side".
@@ -209,11 +255,15 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
     func speak(_ parts: [VoicePart], enabled: Bool, onFinished: (@MainActor () -> Void)? = nil) {
         stop()
         guard enabled, !parts.isEmpty else { onFinished?(); return }
-        begin()
-        recordedCoach = engine.isRunning && VoicePart.line("cue.rest", fallback: "").clip != nil
-        queue = VoicePart.said(parts, recordedCoach: recordedCoach)
         completion = onFinished
-        playNext()
+        let current = generation
+        Task {
+            await begin()
+            guard current == generation else { return }
+            recordedCoach = sound != nil && VoicePart.line("cue.rest", fallback: "").clip != nil
+            queue = VoicePart.said(parts, recordedCoach: recordedCoach)
+            playNext()
+        }
     }
 
     private func playNext() {
@@ -225,11 +275,12 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
         }
         let part = queue.removeFirst()
         let current = generation
-        if let url = part.clip, let file = try? AVAudioFile(forReading: url), file.processingFormat == format, engine.isRunning {
-            voicePlayer.scheduleFile(file, at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+        if let sound, let url = part.clip, let file = try? AVAudioFile(forReading: url), file.processingFormat == sound.format,
+           sound.engine.isRunning {
+            sound.voicePlayer.scheduleFile(file, at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
                 Task { @MainActor [weak self] in self?.partFinished(current) }
             }
-            if !voicePlayer.isPlaying { voicePlayer.play() }
+            if !sound.voicePlayer.isPlaying { sound.voicePlayer.play() }
             return
         }
         // A pep talk whose clip will not play is skipped, not read out by the phone; so is any part of a recorded line.
