@@ -91,7 +91,8 @@ struct FoodMemorySearchBar: View {
                 .tint(APEXColor.amberDeep)
                 .frame(minHeight: 48)
                 .textInputAutocapitalization(.never)
-                .autocorrectionDisabled(false)
+                // The search forgives typing errors itself. A correction by the keyboard came back after Clear.
+                .autocorrectionDisabled()
                 .submitLabel(.search)
                 .onSubmit(onSearch)
                 .accessibilityIdentifier("food-memory-search")

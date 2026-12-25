@@ -51,6 +51,7 @@ struct CoachWorkspaceView: View {
                             .tracking(1.5)
                             .foregroundStyle(APEXColor.secondaryInk)
                         TextField(language.text("Search clients"), text: $query)
+                            .autocorrectionDisabled()
                             .textFieldStyle(.plain)
                             .font(APEXFont.body(15, weight: .semibold))
                             .padding(13)
@@ -675,6 +676,7 @@ private struct CoachMovementPicker: View {
                 .buttonStyle(.plain)
             }
             .searchable(text: $query, prompt: language.text("Find a reviewed exercise"))
+            .autocorrectionDisabled()
             .navigationTitle(language.text("Add exercise"))
         }
     }

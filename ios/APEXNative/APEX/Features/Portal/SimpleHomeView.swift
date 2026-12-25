@@ -3218,6 +3218,7 @@ private struct SupplementPickerSheet: View {
             .scrollContentBackground(.hidden)
             .background(APEXBackground())
             .searchable(text: $query, prompt: Text(language.text("Search supplements")))
+            .autocorrectionDisabled()
             .navigationTitle(language.text("Add supplement"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

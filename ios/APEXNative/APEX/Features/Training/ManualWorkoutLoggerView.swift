@@ -480,6 +480,7 @@ struct MovementPicker: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .searchable(text: $query, prompt: language.text("Search exercises"))
+            .autocorrectionDisabled()
             .navigationTitle(language.text("Add exercise"))
             .navigationBarTitleDisplayMode(.inline)
         }
