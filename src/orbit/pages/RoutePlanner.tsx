@@ -319,7 +319,7 @@ export function RoutePlanner() {
             {(['start', 'destination', 'waypoint'] as SearchRole[]).map((role) => <button key={role} type="button" onClick={() => setSearchRole(role)} className={`shrink-0 rounded-full px-3 py-2 text-[10px] font-bold uppercase ${searchRole === role ? 'bg-sky-950 text-sky-100' : 'bg-white/65 text-ink-soft'}`}>{t(role === 'start' ? 'Start' : role === 'destination' ? 'Destination' : 'Waypoint')}</button>)}
           </div>
           <div className="mt-2 flex gap-2">
-            <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void runSearch() }} placeholder={t(searchRole === 'start' ? 'Search another start' : searchRole === 'destination' ? 'Search a destination' : 'Search a waypoint')} className="min-h-12 min-w-0 flex-1 rounded-2xl border border-white/80 bg-white/70 px-4 text-sm font-semibold text-ink outline-none" />
+            <input autoCorrect="off" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void runSearch() }} placeholder={t(searchRole === 'start' ? 'Search another start' : searchRole === 'destination' ? 'Search a destination' : 'Search a waypoint')} className="min-h-12 min-w-0 flex-1 rounded-2xl border border-white/80 bg-white/70 px-4 text-sm font-semibold text-ink outline-none" />
             <GradientButton accent={ACCENTS.ice} onClick={() => void runSearch()} disabled={busy || search.trim().length < 3}>{t('Search')}</GradientButton>
           </div>
           {searchResults.length > 0 && <div className="mt-2 space-y-1">{searchResults.map((result) => <button key={`${result.point.lat}:${result.point.lng}`} type="button" onClick={() => {

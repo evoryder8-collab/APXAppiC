@@ -198,7 +198,7 @@ export function SupplementStackEditor({ date, compact = false }: SupplementStack
               <div className="min-w-0 flex-1"><p className="text-lg font-black text-ink">{t('Add supplement')}</p><p className="text-[10px] font-semibold text-ink-soft">{t('Choose the amount printed on your product.')}</p></div>
               <button type="button" onClick={() => setShowPicker(false)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-lg font-black text-ink">×</button>
             </div>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} autoFocus placeholder={t('Search supplements')} className="mt-3 w-full rounded-2xl border border-violet-100 bg-white px-4 py-3 text-sm font-bold text-ink outline-none focus:border-violet-400" />
+            <input autoCorrect="off" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus placeholder={t('Search supplements')} className="mt-3 w-full rounded-2xl border border-violet-100 bg-white px-4 py-3 text-sm font-bold text-ink outline-none focus:border-violet-400" />
             <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
               {!query.trim() && results.length >= 2 ? (
                 <>

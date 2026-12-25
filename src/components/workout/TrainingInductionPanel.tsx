@@ -617,7 +617,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
                   <>
                     <h3 className="font-display text-xl font-bold text-ink">{copy.equipmentTitle}</h3>
                     <p className="mt-1 text-sm font-medium text-ink-soft">{copy.equipmentBody}</p>
-                    <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.equipmentPlaceholder} className="glass mt-4 w-full rounded-2xl px-4 py-3 text-sm font-bold text-ink outline-none" />
+                    <input autoCorrect="off" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.equipmentPlaceholder} className="glass mt-4 w-full rounded-2xl px-4 py-3 text-sm font-bold text-ink outline-none" />
                     <div className="mt-2 grid gap-2 sm:grid-cols-2">
                       {equipmentResults.map((item) => <Choice key={item.id} active={false} onClick={() => { setDraft((value) => ({ ...value, equipment: [...value.equipment, item.id] })); setSearch('') }}>+ {item[lang]}</Choice>)}
                     </div>

@@ -451,6 +451,7 @@ export function Settings() {
                     }
                     if (event.key === 'Escape') setTimeZoneSearchOpen(false)
                   }}
+                  autoCorrect="off"
                   placeholder={timeZoneCopy.search}
                   aria-label={timeZoneCopy.search}
                   aria-expanded={timeZoneSearchOpen}

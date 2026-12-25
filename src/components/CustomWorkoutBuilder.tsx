@@ -392,7 +392,7 @@ export function CustomWorkoutBuilder({
       <div className="mt-5">
         <label className="relative block">
           <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-faint">⌕</span>
-          <input value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputClass} pl-10`} placeholder={t('Search by movement, muscle or equipment')} aria-label={t('Search by movement, muscle or equipment')} autoComplete="off" />
+          <input autoCorrect="off" value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputClass} pl-10`} placeholder={t('Search by movement, muscle or equipment')} aria-label={t('Search by movement, muscle or equipment')} autoComplete="off" />
         </label>
         <div className="mt-2 flex gap-2 overflow-x-auto pb-2">
           {EXERCISE_CATEGORIES.map((item) => (

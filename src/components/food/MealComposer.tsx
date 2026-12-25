@@ -1155,6 +1155,7 @@ export function MealComposer({
                   setRemoteResults([])
                   setCompletedSearchKey('')
                 }}
+                autoCorrect="off"
                 placeholder={t('Search foods, aliases or brands')}
                 aria-label={t('Search foods, aliases or brands')}
                 className="min-w-0 flex-1 rounded-2xl border border-white/90 bg-white/78 px-4 py-3 text-base font-semibold text-ink shadow-[0_10px_28px_-24px_rgba(15,23,42,.55)] outline-none ring-amber-400/35 placeholder:font-medium placeholder:text-ink-faint focus:ring-2"

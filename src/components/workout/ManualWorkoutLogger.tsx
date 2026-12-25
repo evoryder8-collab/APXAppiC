@@ -326,7 +326,7 @@ export function ManualWorkoutLogger({
         <input value={title} onChange={(event) => setTitle(event.target.value)} className={inputClass} placeholder={t('Workout name (optional)')} maxLength={64} />
         <label className="relative block">
           <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-faint">⌕</span>
-          <input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputClass} pl-10`} placeholder={t('Type an exercise, e.g. row, pull-up or treadmill')} autoComplete="off" />
+          <input autoCorrect="off" ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputClass} pl-10`} placeholder={t('Type an exercise, e.g. row, pull-up or treadmill')} autoComplete="off" />
         </label>
         {(query.trim() || exercises.length === 0) && (
           <div className="grid max-h-52 gap-2 overflow-y-auto sm:grid-cols-2">
