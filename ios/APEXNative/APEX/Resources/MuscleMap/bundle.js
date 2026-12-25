@@ -34641,8 +34641,9 @@ void main() {
     });
     const speed = parseFloat(params.get("speed") || "0.4");
     let last = performance.now();
+    let loop;
     function tick(now) {
-      requestAnimationFrame(tick);
+      loop = requestAnimationFrame(tick);
       const dt = Math.min((now - last) / 1e3, 0.05);
       last = now;
       if (!visible) return;
@@ -34659,7 +34660,7 @@ void main() {
       controls.update();
       renderer.render(scene, camera);
     }
-    requestAnimationFrame(tick);
+    loop = requestAnimationFrame(tick);
     const api = {
       groups: GROUPS.map((g) => ({ id: g.id, label: g.label, muscles: g.sub, region: g.region })),
       presets: PRESETS.map((p) => p.name),
@@ -34684,6 +34685,11 @@ void main() {
       },
       facing(deg) {
         turntable.rotation.y = deg * Math.PI / 180;
+      },
+      /* APEX_PAUSE: the last picture stays while a workout lies over the page. */
+      pause(on) {
+        cancelAnimationFrame(loop);
+        if (!on) loop = requestAnimationFrame(tick);
       }
     };
     window.MuscleMap = api;

@@ -61,6 +61,8 @@ struct MuscleMapView: UIViewRepresentable {
     var transparentBackground = false
     /// Lets the surrounding card turn the figure and flip its modes.
     var controller: MuscleMapController? = nil
+    /// The page under an open workout stays in its window, so it would draw unseen for the whole hour.
+    var paused = false
     /* Fires once the mesh is welded and the figure is actually on screen, so a
        host can hold its own artwork over the wait instead of showing an empty
        frame. */
@@ -181,6 +183,7 @@ struct MuscleMapView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
+        context.coordinator.pendingScript = script
         let key = renderKey
         guard context.coordinator.renderKey != key else { return }
         context.coordinator.renderKey = key
@@ -199,7 +202,7 @@ struct MuscleMapView: UIViewRepresentable {
 
     private var renderKey: String {
         let sets = Self.groups(for: dayType, exercises: exerciseNames)
-        return "\(sets.primary.joined(separator: ","))|\(sets.secondary.joined(separator: ","))|\(xray)|\(reduceMotion)"
+        return "\(sets.primary.joined(separator: ","))|\(sets.secondary.joined(separator: ","))|\(xray)|\(reduceMotion)|\(paused)"
     }
 
     private func load(into view: WKWebView, coordinator: Coordinator) {
@@ -237,7 +240,8 @@ struct MuscleMapView: UIViewRepresentable {
           if (!window.MuscleMap) { return 'pending'; }
           MuscleMap.set([\(primary)], [\(secondary)]);
           MuscleMap.xray(\(xray ? "true" : "false"));
-          MuscleMap.spin(\(reduceMotion ? "false" : "true"));
+          MuscleMap.spin(\(!reduceMotion && controller?.spinning != false));
+          MuscleMap.pause(\(paused));
           return 'ok';
         })()
         """
@@ -268,11 +272,11 @@ struct MuscleMapView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
             loaded = true
-            guard let pendingScript else { return }
             /* The widget parses a 5 MB FBX before its API exists, so retry
                briefly rather than dropping the first highlight on the floor. */
             var attempts = 0
             func push() {
+                guard let pendingScript else { return }
                 webView.evaluateJavaScript(pendingScript) { [weak self] result, _ in
                     let ready = (result as? String) == "ok"
                     if ready {

@@ -3139,11 +3139,11 @@ struct WorkoutPlayerView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .onChange(of: [currentIndex, currentSet, circuitStep ?? 0], initial: true) { _, _ in
+        .task(id: [currentIndex, currentSet, circuitStep ?? 0]) {
             // On a small phone the number would lie behind the buttons. Where it is in sight nothing moves.
             guard !compact else { return }
             // Not quite the bottom, which leaves a few points of air above them.
-            Task { proxy.scrollTo("set-number", anchor: UnitPoint(x: 0.5, y: 0.98)) }
+            proxy.scrollTo("set-number", anchor: UnitPoint(x: 0.5, y: 0.98))
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("workout-phase-active")

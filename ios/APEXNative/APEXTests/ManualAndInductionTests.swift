@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import WebKit
 import XCTest
 @testable import APEX
 
@@ -3093,6 +3094,44 @@ final class TrainingInductionTests: XCTestCase {
         XCTAssertTrue(rowSource.contains(".onAppear"))
         XCTAssertTrue(rowSource.contains("accessibilityReduceMotion"))
         XCTAssertFalse(source.contains("AvatarStatRow(stat: stat, animate: animate)"))
+    }
+
+    @MainActor
+    func testTheFigureStopsDrawingWhileAWorkoutLiesOverIt() async throws {
+        let host = UIHostingController(rootView: MuscleMapView(dayType: "push"))
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        window.layoutIfNeeded()
+        func find(_ view: UIView) -> WKWebView? { view as? WKWebView ?? view.subviews.lazy.compactMap(find).first }
+        let page = try XCTUnwrap(find(host.view))
+        func frames() async throws -> Int { try await page.evaluateJavaScript("window.drawn || 0") as? Int ?? 0 }
+        func eventually(_ what: String, _ holds: () async throws -> Bool) async throws {
+            let end = Date.now.addingTimeInterval(90)
+            while try await !holds() {
+                guard Date.now < end else { return XCTFail(what) }
+                try await Task.sleep(for: .milliseconds(300))
+            }
+        }
+
+        try await eventually("the figure never arrived") { try await page.evaluateJavaScript("!!window.MuscleMap") as? Bool == true }
+        _ = try await page.evaluateJavaScript("""
+        window.drawn = 0; window.frame = window.requestAnimationFrame;
+        window.requestAnimationFrame = f => { window.drawn++; return window.frame(f) }; 1
+        """)
+        try await eventually("the figure does not turn") { try await frames() > 2 }
+
+        host.rootView = MuscleMapView(dayType: "push", paused: true)
+        try await eventually("the figure draws on under the workout") {
+            let before = try await frames()
+            try await Task.sleep(for: .seconds(1))
+            return try await frames() == before
+        }
+
+        let stopped = try await frames()
+        host.rootView = MuscleMapView(dayType: "push")
+        try await eventually("the figure stays still after the workout") { try await frames() > stopped + 2 }
     }
 
     func testMuscleMapHorizontalTurnFailsEarlyForVerticalPageScrolls() throws {

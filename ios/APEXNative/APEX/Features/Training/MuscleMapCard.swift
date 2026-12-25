@@ -71,8 +71,10 @@ struct MuscleMapCard: View {
     @State private var language = LanguageState.shared
     @State private var showBriefing = false
 
+    private var covered: Bool { session.openWorkoutScreens > 0 }
+
     private var decorativeMotionEnabled: Bool {
-        !reduceMotion && !APEXRuntimeEnvironment.usesLocalUITestFixture()
+        !reduceMotion && !covered && !APEXRuntimeEnvironment.usesLocalUITestFixture()
     }
 
     var body: some View {
@@ -80,7 +82,8 @@ struct MuscleMapCard: View {
             dayType: dayType,
             exerciseNames: exerciseNames,
             xray: controller.xray,
-            controller: controller
+            controller: controller,
+            paused: covered
         )
         .accessibilityIdentifier("training-muscle-signal")
         .frame(height: height)
