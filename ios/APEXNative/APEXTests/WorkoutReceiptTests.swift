@@ -883,7 +883,7 @@ final class WorkoutReceiptTests: XCTestCase {
         XCTAssertFalse(session.contains("workoutSyncTask?.cancel()workoutSyncTask=Task"))
         // The drain itself runs apart from whoever asked for it, so no caller's cancellation reaches it.
         XCTAssertTrue(session.contains(
-            "awaitTask{@MainActorinrepeat{awaitself.drainPendingChanges(for:userID)}whileself.syncDrainGate.nextPass(for:userID)}.value"))
+            "Task{@MainActorinrepeat{awaitself.drainPendingChanges(for:userID)}whileself.syncDrainGate.nextPass(for:userID)}"))
     }
 
     @MainActor

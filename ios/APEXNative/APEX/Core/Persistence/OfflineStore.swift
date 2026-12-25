@@ -1313,6 +1313,14 @@ private struct QueuedMealReference: Decodable {
     let p_meal: Meal
 }
 
+extension OfflineOperation {
+    /// The meal this write saves, if it saves one.
+    var savedMealID: UUID? {
+        guard rpcFunction == "log_structured_meal", let payload else { return nil }
+        return try? JSONDecoder.apex.decode(QueuedMealReference.self, from: payload).p_meal.id
+    }
+}
+
 extension DashboardData {
     mutating func applyQueuedNutrition(_ writes: [OfflineOperation], ownerID: UUID, phone: DashboardData) {
         let decoder = JSONDecoder.apex

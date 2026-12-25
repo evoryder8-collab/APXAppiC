@@ -107,8 +107,8 @@ enum WorkoutVoiceNames {
 }
 
 /// What makes the sound: the audio session, one engine and its two players. iOS answers these calls on the thread that
-/// asks, and ends an app that waits too long for the audio service. So they are made with the first word or beep, on a
-/// queue of their own, and never on the main thread.
+/// asks, and the audio service can take seconds. So they are made with the first word or beep, on a queue of their own,
+/// and never on the main thread.
 private final class WorkoutSound: @unchecked Sendable {
     let engine = AVAudioEngine()
     let voicePlayer = AVAudioPlayerNode()
@@ -167,6 +167,8 @@ private final class WorkoutSound: @unchecked Sendable {
                 let sound = made ?? WorkoutSound()
                 made = sound
                 if !sound.engine.isRunning { try? sound.engine.start() }
+                // An engine from before a restart of the audio service never runs again. The next word gets a new one.
+                if !sound.engine.isRunning { made = nil }
                 started.resume(returning: sound.engine.isRunning ? sound : nil)
             }
         }
@@ -227,7 +229,9 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
     func tick() {
         if let sound, sound.engine.isRunning { sound.beep(); return }
         // A call or another app can stop the engine; the next rep picks it back up.
+        let opened = closings
         Task {
+            guard opened == closings else { return }
             await begin()
             sound?.beep()
         }
@@ -258,6 +262,7 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
         completion = onFinished
         let current = generation
         Task {
+            guard current == generation else { return }
             await begin()
             guard current == generation else { return }
             recordedCoach = sound != nil && VoicePart.line("cue.rest", fallback: "").clip != nil

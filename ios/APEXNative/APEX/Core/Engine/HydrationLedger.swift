@@ -552,6 +552,17 @@ struct HydrationEvent: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// A reduced drink gets a new sample in Health. A key left out would keep the old one on the server.
+struct ReducedHydrationEvent: Encodable, Sendable {
+    let event: HydrationEvent
+
+    func encode(to encoder: Encoder) throws {
+        try event.encode(to: encoder)
+        var row = encoder.container(keyedBy: HydrationEvent.CodingKeys.self)
+        try row.encodeNil(forKey: .healthKitSampleID)
+    }
+}
+
 struct HydrationPresetTemplate: Identifiable, Hashable, Sendable {
     let id: UUID
     let name: String

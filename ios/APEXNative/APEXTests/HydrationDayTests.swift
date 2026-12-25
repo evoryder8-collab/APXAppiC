@@ -296,7 +296,7 @@ final class HydrationDayTests: XCTestCase {
         private var answers = false
         private(set) var drinks: [UUID: Int] = [:]
         private(set) var total: Double?
-        func answer() { answers = true }
+        func answer(_ answers: Bool = true) { self.answers = answers }
         func receive(_ write: OfflineOperation) async throws {
             while !answers { try await Task.sleep(for: .milliseconds(5)) }
             if write.table == "hydration_events" {
@@ -308,27 +308,110 @@ final class HydrationDayTests: XCTestCase {
         }
     }
 
-    private func signedIn(to server: SlowServer) throws -> (AppSession, AccountOperationLease) {
+    private func signedIn(to server: SlowServer) throws -> (AppSession, AccountOperationLease, OfflineStore) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         addTeardownBlock { @MainActor in
             try? FileManager.default.removeItem(at: root)
             EntitlementStore.shared.resetAccount()
         }
         let owner = UUID()
-        let session = AppSession(offlineStore: OfflineStore(rootURL: root))
+        let store = OfflineStore(rootURL: root)
+        let session = AppSession(offlineStore: store)
         var fixture = APEXDebugFixture.dashboard(userID: owner)
         fixture.hydrationEvents = []
         fixture.dailyLogs = []
         session.data = fixture
         session.debugConfigureSignedInOwner(owner)
         session.debugReplayOverride = { try await server.receive($0) }
-        return (session, try XCTUnwrap(session.accountOperationLease()))
+        return (session, try XCTUnwrap(session.accountOperationLease()), store)
+    }
+
+    /// What one tap has put in the queue by the time there is anything in it.
+    private func firstQueued(in store: OfflineStore, for owner: UUID) async throws -> [OfflineOperation] {
+        let deadline = Date.now.addingTimeInterval(30)
+        while Date.now < deadline {
+            let queued = try await store.pendingOperations(for: owner)
+            if !queued.isEmpty { return queued }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        return []
+    }
+
+    /// A refresh can end and the app can be closed while the server is silent. Neither may meet half a change.
+    func testAMinusOrARemovalIsQueuedInOneStepWithTheDayTotal() async throws {
+        let server = SlowServer(), day = try date(emptyDay)
+        let (session, operation, store) = try signedIn(to: server)
+        await server.answer()
+        for _ in 0 ..< 2 { try await session.logHydration(amountML: 200, on: day, operation: operation) }
+        await session.debugDrainQueue(for: operation.ownerID)
+
+        func afterARefresh(during change: @escaping @MainActor () async throws -> Void) async throws -> ([OfflineOperation], DashboardData) {
+            var rows = session.data
+            await server.answer(false)
+            let tap = Task { try await change() }
+            let queued = try await firstQueued(in: store, for: operation.ownerID)
+            rows.applyQueuedNutrition(queued, ownerID: operation.ownerID, phone: session.data)
+            await server.answer()
+            try await tap.value
+            await session.debugDrainQueue(for: operation.ownerID)
+            return (queued, rows)
+        }
+
+        // The minus takes one drink away and lowers the other.
+        let (reduced, rows) = try await afterARefresh {
+            _ = try await session.adjustWater(deltaLiters: -0.25, on: day, operation: operation)
+        }
+        XCTAssertEqual(rows.hydrationEvents?.map(\.amountML), [150])
+        XCTAssertEqual(rows.dailyLogs.first { $0.date == emptyDay }?.waterL, 0.15)
+        XCTAssertEqual(session.data.hydrationEvents?.map(\.amountML), [150])
+        // The server forgets the Health sample of the lowered drink; it belongs to the old amount.
+        let lowered = try XCTUnwrap(reduced.first { $0.table == "hydration_events" && $0.kind == .upsert }?.payload)
+        let sent = try XCTUnwrap(try JSONSerialization.jsonObject(with: lowered) as? [String: Any])
+        XCTAssertTrue(sent["healthkit_sample_id"] is NSNull)
+
+        let left = try XCTUnwrap(session.data.hydrationEvents?.first)
+        let (_, empty) = try await afterARefresh {
+            try await session.deleteHydrationEvent(left, on: day, operation: operation)
+        }
+        XCTAssertEqual(empty.hydrationEvents, [])
+        XCTAssertEqual(empty.dailyLogs.first { $0.date == emptyDay }?.waterL, 0)
+        let stored = await server.drinks, total = await server.total
+        XCTAssertTrue(stored.isEmpty)
+        XCTAssertEqual(total, 0)
+    }
+
+    /// A weak signal: the meal and the use of its foods wait for the server once, and the meal opens meanwhile.
+    func testAMealStillOnItsWayOpensFromThePhone() async throws {
+        let server = SlowServer()
+        let (session, operation, store) = try signedIn(to: server)
+        let foods = session.data.foods.filter { UUID(uuidString: $0.id) != nil }.prefix(2)
+        XCTAssertEqual(foods.count, 2)
+        let draft = MealComposerDraft(
+            id: UUID(), localDate: emptyDay, mealSlot: "breakfast", displayName: "Breakfast", finishedAt: try date(emptyDay),
+            sourcePresetID: nil, sourcePlannedMealID: nil, replaceMealID: nil, loggedAs: "custom",
+            items: foods.map { MealComposerItem(food: $0, quantity: 100, unit: "g") }
+        )
+        let saved = expectation(description: "the composer closes")
+        Task {
+            try await session.saveStructuredMeal(draft, operation: operation)
+            saved.fulfill()
+        }
+        let queued = try await firstQueued(in: store, for: operation.ownerID)
+        XCTAssertEqual(queued.map { $0.rpcFunction ?? $0.table }, ["log_structured_meal", "food_preferences", "food_preferences"])
+        await fulfillment(of: [saved], timeout: 30)
+
+        let meal = try XCTUnwrap(session.data.loggedMeals.first { $0.id == draft.id })
+        let opened = try await session.mealEditSnapshot(meal, operation: operation)
+        XCTAssertEqual(opened.version, meal.clientIdempotencyKey)
+        XCTAssertEqual(opened.entries.map(\.id), draft.items.map(\.id))
+        await server.answer()
+        await session.debugDrainQueue(for: operation.ownerID)
     }
 
     /// A weak signal: a save is safe on the phone, so its screen comes back, and the server still gets it.
     func testASaveGivesTheScreenBackWhileTheServerIsSlow() async throws {
         let server = SlowServer(), day = try date(emptyDay)
-        let (session, operation) = try signedIn(to: server)
+        let (session, operation, _) = try signedIn(to: server)
         let saved = expectation(description: "the save returned")
         Task {
             try await session.logHydration(amountML: 250, on: day, operation: operation)
@@ -347,7 +430,7 @@ final class HydrationDayTests: XCTestCase {
     /// A weak signal: every tap on plus and minus counts at once, and the server ends with the same drinks.
     func testQuickWaterTapsCountBeforeTheServerAnswers() async throws {
         let server = SlowServer(), day = try date(emptyDay)
-        let (session, operation) = try signedIn(to: server)
+        let (session, operation, _) = try signedIn(to: server)
 
         let taps = [0.25, 0.25, 0.25, -0.1, -0.1, -0.2].map { litres in
             Task { _ = try await session.adjustWater(deltaLiters: litres, on: day, operation: operation) }

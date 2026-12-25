@@ -3240,10 +3240,7 @@ final class AppSession {
         if localOnly { lastSyncAt = .now; return }
         await syncStagedWrites(for: operation.ownerID, expectedAccountToken: operation.generation)
         try requireCurrentAccountOperation(operation)
-        if pendingSyncCount == 0 {
-            try? await refreshDashboard(expectedUserID: operation.ownerID)
-            try requireCurrentAccountOperation(operation)
-        }
+        scheduleRealtimeRefresh(operation: operation)
     }
 
     func toggleSupplement(
@@ -4279,14 +4276,24 @@ final class AppSession {
     private func mirrorHydrationAggregate(
         ownerID: UUID,
         on date: Date,
-        persistStagedReduction: Bool = false,
         movedAwayML: Int = 0,
         surfacePermanentFailure: Bool = true,
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
         guard ownerID == operation.ownerID else { throw CancellationError() }
-        let day = date.apexDateKey
+        guard let row = hydrationTotal(ownerID: ownerID, on: date.apexDateKey, movedAwayML: movedAwayML) else { return }
+        await updateDailyLog(
+            row, fields: .water,
+            ownerID: ownerID,
+            expectedAccountToken: operation.generation,
+            surfacePermanentFailure: surfacePermanentFailure
+        )
+        try requireCurrentAccountOperation(operation)
+    }
+
+    /// The day total as its drinks add up now, or nothing when it is on record already.
+    private func hydrationTotal(ownerID: UUID, on day: String, movedAwayML: Int = 0) -> DailyLog? {
         let resolved = HydrationLedger.resolve(
             ownerID: ownerID,
             date: day,
@@ -4297,7 +4304,7 @@ final class AppSession {
         // Only a refile can leave a website-only balance on the previous day.
         let remainingML = movedAwayML > 0 ? ((existing?.waterL ?? 0) * 1_000).rounded() - Double(movedAwayML) : 0
         let liters = max(Double(resolved.drinkML), remainingML) / 1_000
-        guard persistStagedReduction || abs((existing?.waterL ?? 0) - liters) > 0.000_5 || existing == nil else { return }
+        guard abs((existing?.waterL ?? 0) - liters) > 0.000_5 || existing == nil else { return nil }
         var row = existing ?? DailyLog(
             id: APEXStableID.scopedUUID(namespace: "daily-log", date: day, userID: ownerID),
             userID: ownerID, date: day,
@@ -4309,13 +4316,20 @@ final class AppSession {
             weightKG: nil
         )
         row.waterL = liters
-        await updateDailyLog(
-            row, fields: .water,
-            ownerID: ownerID,
-            expectedAccountToken: operation.generation,
+        return row
+    }
+
+    /// Brings the day total on the phone up to its drinks. Its write is queued in one step with the change of the
+    /// drink, so no refresh, next drink or closed app meets the one without the other.
+    private func stageHydrationTotal(
+        ownerID: UUID, on day: String, surfacePermanentFailure: Bool = true
+    ) -> [OfflineOperation] {
+        guard let row = hydrationTotal(ownerID: ownerID, on: day) else { return [] }
+        applyDailyLogLocally(row)
+        return [try? OfflineOperation.upsert(
+            DailyLogWrite(row, fields: .water), table: "daily_logs", onConflict: "user_id,date",
             surfacePermanentFailure: surfacePermanentFailure
-        )
-        try requireCurrentAccountOperation(operation)
+        )].compactMap { $0 }
     }
 
     private func mirrorHydrationAggregate(ownerID: UUID, on date: Date) async {
@@ -4323,25 +4337,21 @@ final class AppSession {
         try? await mirrorHydrationAggregate(ownerID: ownerID, on: date, operation: operation)
     }
 
-    /// Takes an event off the ledger. The stored day total follows before the server is told,
-    /// so a drink added while the delete is in flight does not find the old total and revive this one.
+    /// Takes an event off the ledger. The stored day total goes with it, so a drink added while the delete is in
+    /// flight does not find the old total and revive this one.
     private func removeHydrationEvent(
         _ event: HydrationEvent,
         surfacePermanentFailure: Bool = true,
         operation: AccountOperationLease
     ) async {
+        guard accountOperationIsCurrent(operation) else { return }
         data.hydrationEvents?.removeAll { $0.id == event.id && $0.userID == operation.ownerID }
-        if let date = ISO8601DateFormatter.apexDateOnly.date(from: event.localDate) {
-            try? await mirrorHydrationAggregate(
-                ownerID: operation.ownerID,
-                on: date,
-                surfacePermanentFailure: surfacePermanentFailure,
-                operation: operation
-            )
-        }
         await persistDelete(
             table: "hydration_events",
             id: event.id,
+            dependents: stageHydrationTotal(
+                ownerID: operation.ownerID, on: event.localDate, surfacePermanentFailure: surfacePermanentFailure
+            ),
             ownerID: operation.ownerID,
             expectedAccountToken: operation.generation,
             surfacePermanentFailure: surfacePermanentFailure
@@ -4372,66 +4382,45 @@ final class AppSession {
         )
         guard !plan.deletedEvents.isEmpty || !plan.replacements.isEmpty else { return }
 
-        /* Stage the complete ledger and its legacy mirror together before the
-           first network suspension. Otherwise deleting the final event exposes
-           the old DailyLog aggregate, which materialization can mistake for a
-           fresh litre and add back during a partial reduction. */
+        /* Queue the complete ledger and its legacy mirror together before the
+           first suspension. Otherwise deleting the final event exposes the old
+           DailyLog aggregate, which materialization can mistake for a fresh
+           litre, and a refresh brings back the drinks not queued yet. */
         data.hydrationEvents = plan.resultingEvents
-        let existing = data.dailyLogs.first { $0.userID == ownerID && $0.date == day }
-        var aggregateRow = existing ?? DailyLog(
-            id: APEXStableID.scopedUUID(namespace: "daily-log", date: day, userID: ownerID),
-            userID: ownerID, date: day,
-            kcal: nil, proteinG: nil, fatG: nil, carbsG: nil, waterL: 0,
-            estimatedTDEE: nil, computedPAL: nil,
-            activityMode: data.activityLogs.contains {
-                $0.userID == ownerID && $0.date == day
-            } ? "precise" : "quick",
-            weightKG: nil
-        )
-        aggregateRow.waterL = Double(plan.drinkML) / 1_000
-        if let index = data.dailyLogs.firstIndex(where: { $0.id == aggregateRow.id }) {
-            data.dailyLogs[index] = aggregateRow
-        } else {
-            data.dailyLogs.append(aggregateRow)
-        }
+        let removals = plan.deletedEvents.map { OfflineOperation.delete(table: "hydration_events", id: $0.id) }
+        let writes = removals + stageHydrationTotal(ownerID: ownerID, on: day)
         publishHydrationState()
-
-        for event in plan.deletedEvents {
-            await persistDelete(
-                table: "hydration_events",
-                id: event.id,
-                ownerID: ownerID,
-                expectedAccountToken: operation.generation
-            )
-            try requireCurrentAccountOperation(operation)
-            if event.source == .iPhone, healthImportIsEnabled(operation: operation) {
-                bringHealthUpToDate(with: event, operation: operation)
-            }
-        }
-
-        // A later tap can change or remove this drink while the server answers. That tap saves it.
-        for pair in plan.replacements where data.hydrationEvents?.contains(pair.replacement) == true {
+        // At most one drink is lowered: the last one the minus reaches.
+        if let lowered = plan.replacements.first?.replacement {
             await persistUpsert(
-                pair.replacement,
+                ReducedHydrationEvent(event: lowered),
                 table: "hydration_events",
                 onConflict: "user_id,client_idempotency_key",
+                dependents: writes,
                 ownerID: ownerID,
                 expectedAccountToken: operation.generation
             )
-            try requireCurrentAccountOperation(operation)
-            if pair.original.source == .iPhone, healthImportIsEnabled(operation: operation) {
-                bringHealthUpToDate(with: pair.original, operation: operation)
-            }
+        } else if let removed = plan.deletedEvents.first {
+            await persistDelete(
+                table: "hydration_events",
+                id: removed.id,
+                dependents: Array(writes.dropFirst()),
+                ownerID: ownerID,
+                expectedAccountToken: operation.generation
+            )
+        }
+        try requireCurrentAccountOperation(operation)
+        for event in plan.deletedEvents + plan.replacements.map(\.original)
+        where event.source == .iPhone && healthImportIsEnabled(operation: operation) {
+            bringHealthUpToDate(with: event, operation: operation)
         }
 
         // A drink can arrive during the event writes or while the day total itself is being saved.
-        var persistReduction = true
         while true {
             let events = data.hydrationEvents
-            try await mirrorHydrationAggregate(ownerID: ownerID, on: date, persistStagedReduction: persistReduction, operation: operation)
+            try await mirrorHydrationAggregate(ownerID: ownerID, on: date, operation: operation)
             try requireCurrentAccountOperation(operation)
             if events == data.hydrationEvents { break }
-            persistReduction = false
         }
         publishHydrationState()
     }
@@ -5506,6 +5495,10 @@ final class AppSession {
             .filter { $0.userID == operation.ownerID && $0.mealID == meal.id }
             .sorted { ($0.sortOrder, $0.id.uuidString) < ($1.sortOrder, $1.id.uuidString) })
         if isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture() { return local }
+        // The server does not have a meal that is still on its way, so the phone's copy counts.
+        let unsent = (try? await offlineStore.pendingOperations(for: operation.ownerID)) ?? []
+        try requireCurrentAccountOperation(operation)
+        if !local.entries.isEmpty, unsent.contains(where: { $0.savedMealID == meal.id }) { return local }
         do {
             let snapshot = try await service.loadMealEditSnapshot(meal.id)
             try requireCurrentAccountOperation(operation)
@@ -5681,7 +5674,9 @@ final class AppSession {
 
         let localOnly = isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
         if !localOnly {
-            try await stageWrite(offlineOperation, for: ownerID)
+            try await stageWrite(offlineOperation, for: ownerID, dependents: preferenceUpdates.map {
+                try .upsert($0, table: "food_preferences", onConflict: "user_id,food_id")
+            })
             try requireCurrentAccountOperation(operation)
         }
         if let replaced = draft.replaceMealID {
@@ -5714,34 +5709,7 @@ final class AppSession {
             try await rollbackEditedMeal()
             throw rejection
         }
-        for preference in preferenceUpdates {
-            try requireCurrentAccountOperation(operation)
-            await persistUpsert(
-                preference,
-                table: "food_preferences",
-                onConflict: "user_id,food_id",
-                ownerID: ownerID,
-                expectedAccountToken: operation.generation
-            )
-            try requireCurrentAccountOperation(operation)
-        }
-
-        try requireCurrentAccountOperation(operation)
-        guard pendingSyncCount == 0,
-              data.loggedMeals.contains(where: { $0.id == draft.id && $0.clientIdempotencyKey == key })
-        else { return }
-        // The write is already committed and idempotent. A dashboard refresh
-        // failure must not turn a successful meal into an offline retry or a
-        // false error; the optimistic local meal remains the accurate view.
-        do {
-            try await refreshDashboard(expectedUserID: ownerID)
-            try requireCurrentAccountOperation(operation)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            try requireCurrentAccountOperation(operation)
-            lastSyncAt = .now
-        }
+        scheduleRealtimeRefresh(operation: operation)
     }
 
     /// Copies the selected structured meals and legacy planned-meal checks to
