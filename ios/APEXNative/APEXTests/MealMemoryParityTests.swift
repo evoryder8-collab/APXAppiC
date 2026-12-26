@@ -911,6 +911,7 @@ final class MealMemoryParityTests: XCTestCase {
                 && health.contains("accountID: operation.ownerID"),
             "HealthKit food-water attribution must use the lease owner"
         )
+        XCTAssertFalse(compactBody.contains("await sendFoodWaterToHealth("), "no meal waits for Apple Health")
         XCTAssertGreaterThanOrEqual(
             compactBody.components(separatedBy: "try requireCurrentAccountOperation(operation)").count - 1,
             3,

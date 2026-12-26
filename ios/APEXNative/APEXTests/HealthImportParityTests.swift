@@ -1148,6 +1148,21 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         XCTAssertFalse(watch[1].contains(centre))
     }
 
+    /// Two plans at once could leave a reminder standing after the target was met. A setting that waited for iOS could stay on the Watch for good.
+    func testTheWatchPlansOneReminderAtATimeAndSendsASettingFirst() throws {
+        let store = withoutWhitespace(try source("APEXWatch/WatchHydrationStore.swift"))
+        XCTAssertEqual(store.components(separatedBy: "planNextReminder()").count, 3)
+        XCTAssertTrue(store.contains("reminderQueue.enqueue{[weakself]inawaitself?.planNextReminder()"))
+        XCTAssertTrue(store.contains("reminderQueue.enqueue{[weakself]inawaitReminderCentre.remove("))
+        XCTAssertFalse(store.contains("awaitsynchronizeReminderSchedule()"), "no drink waits for a reminder")
+
+        let start = try XCTUnwrap(store.range(of: "funcupdatePreferences("))
+        let saving = store[start.upperBound...]
+        let sent = try XCTUnwrap(saving.range(of: "connectivity.send(.updating("))
+        let waits = try XCTUnwrap(saving.range(of: "=await"))
+        XCTAssertLessThan(sent.lowerBound, waits.lowerBound)
+    }
+
     /// Home looks for an unfinished run at launch. Asked there, a busy location service held the start of the app for over a minute.
     func testTheRunRecorderLearnsItsPermissionFromIOSAndNeverAsksAtLaunch() throws {
         let parts = try source("APEX/Features/Orbit/OrbitLocationManager.swift").components(separatedBy: "func locationManagerDidChangeAuthorization(")

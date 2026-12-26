@@ -87,6 +87,8 @@ final class WatchHydrationStore: ObservableObject {
     private let defaults: UserDefaults
     private let widgetDefaults = UserDefaults(suiteName: HydrationWidgetStorage.suiteName)
     private let connectivity: WatchHydrationConnectivity
+    /// One after another, each with the day as it is at its turn. An overtaken one could set a reminder nobody needs any more.
+    private let reminderQueue = HydrationMutationQueue()
     #if DEBUG
     private let isSupplementUITestFixture: Bool
     #endif
@@ -301,16 +303,8 @@ final class WatchHydrationStore: ObservableObject {
             return
         }
         #endif
-        let localDate = dayClock.day()
-        ensureCurrentDay(localDate)
+        ensureCurrentDay(dayClock.day())
         absorbWidgetHealthStateIfCurrent()
-        let operationScope = activeOwnerID.map {
-            HydrationWatchOperationScope(
-                ownerID: $0,
-                localDate: localDate,
-                generation: stateGeneration
-            )
-        }
         let remindersWereEnabled = preferences.remindersEnabled
         var validated = value
         if value.effectiveTargetMode == .custom {
@@ -331,6 +325,8 @@ final class WatchHydrationStore: ObservableObject {
             pendingPreferenceRevision = latestWidgetRevision
             persistPendingPreferenceRevision()
         }
+        // Sent before anything waits. Until the phone has the change, the Watch takes no other settings from it.
+        if let activeOwnerID { connectivity.send(.updating(validated, ownerID: activeOwnerID)) }
         requestComplicationReload()
 
         if validated.remindersEnabled, !remindersWereEnabled {
@@ -339,20 +335,7 @@ final class WatchHydrationStore: ObservableObject {
                 message = String(localized: "Watch notifications are off. Enable FITR MAX in Notification settings.")
             }
         }
-        guard operationScope?.matches(
-            ownerID: activeOwnerID,
-            localDate: dayClock.day(),
-            generation: stateGeneration
-        ) ?? (activeOwnerID == nil) else { return }
-        await synchronizeReminderSchedule()
-        guard operationScope?.matches(
-            ownerID: activeOwnerID,
-            localDate: dayClock.day(),
-            generation: stateGeneration
-        ) ?? (activeOwnerID == nil) else { return }
-        if let operationScope {
-            connectivity.send(.updating(validated, ownerID: operationScope.ownerID))
-        }
+        synchronizeReminderSchedule()
     }
 
     func start() async {
@@ -734,7 +717,7 @@ final class WatchHydrationStore: ObservableObject {
                     absorbSidecar: false
                 )
             }
-            await synchronizeReminderSchedule()
+            synchronizeReminderSchedule()
         } catch {
             if !(error is CancellationError) {
                 message = String(localized: "Using the last water total.")
@@ -749,7 +732,11 @@ final class WatchHydrationStore: ObservableObject {
             let observerCompletion = WatchHealthObserverCompletion(completion)
             Task { @MainActor in
                 await HydrationObserverDelivery.process(
-                    operation: { [weak self] in await self?.refresh() },
+                    operation: { [weak self] in
+                        await self?.refresh()
+                        // In the background watchOS stops the app after the answer, so the reminder has to stand.
+                        _ = await self?.reminderQueue.enqueue { 0 }.value
+                    },
                     completion: { observerCompletion.call() }
                 )
             }
@@ -942,9 +929,7 @@ final class WatchHydrationStore: ObservableObject {
             forKey: HydrationWidgetStorage.requestedVisibleSignatureKey
         )
         WidgetCenter.shared.reloadTimelines(ofKind: "ch.apexperformance.APEX.water")
-        Task { @MainActor [weak self] in
-            await self?.removeHydrationReminders()
-        }
+        removeHydrationReminders()
     }
 
     private func watchSampleBelongsToActiveOwner(_ sample: HKQuantitySample) -> Bool {
@@ -1215,7 +1200,16 @@ final class WatchHydrationStore: ObservableObject {
         }
     }
 
-    private func synchronizeReminderSchedule(now: Date = Date()) async {
+    /// Nobody waits for it, so no drink and no saved setting does either.
+    private func synchronizeReminderSchedule() {
+        _ = reminderQueue.enqueue { [weak self] in
+            await self?.planNextReminder()
+            return 0
+        }
+    }
+
+    private func planNextReminder() async {
+        let now = Date()
         let pending = await ReminderCentre.pending()
         let existing = pending.filter { $0.identifier.hasPrefix(Self.reminderIdentifierPrefix) }
 
@@ -1270,11 +1264,14 @@ final class WatchHydrationStore: ObservableObject {
         }
     }
 
-    private func removeHydrationReminders() async {
-        await ReminderCentre.remove(
-            ReminderCentre.pending().map(\.identifier).filter { $0.hasPrefix(Self.reminderIdentifierPrefix) }
-        )
-        planReminder(nil)
+    private func removeHydrationReminders() {
+        _ = reminderQueue.enqueue { [weak self] in
+            await ReminderCentre.remove(
+                ReminderCentre.pending().map(\.identifier).filter { $0.hasPrefix(Self.reminderIdentifierPrefix) }
+            )
+            self?.planReminder(nil)
+            return 0
+        }
     }
 
     private func reminderSignature(date: Date) -> String {
