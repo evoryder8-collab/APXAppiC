@@ -1155,6 +1155,9 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         XCTAssertTrue(store.contains("reminderQueue.enqueue{[weakself]inawaitself?.planNextReminder()"))
         XCTAssertTrue(store.contains("reminderQueue.enqueue{[weakself]inawaitReminderCentre.remove("))
         XCTAssertFalse(store.contains("awaitsynchronizeReminderSchedule()"), "no drink waits for a reminder")
+        // Without a reading from Health the last drink is unknown, so those two ways may only withdraw.
+        XCTAssertTrue(store.contains("defer{withdrawSettledReminder()}"))
+        XCTAssertTrue(store.contains("}else{withdrawSettledReminder()}"))
 
         let start = try XCTUnwrap(store.range(of: "funcupdatePreferences("))
         let saving = store[start.upperBound...]
@@ -1358,7 +1361,7 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         ))
         XCTAssertFalse(reconcile.contains("materializeLegacyHydrationIfNeeded(ownerID:ownerID,date:date)"))
         XCTAssertTrue(watchMutation.contains(
-            "saveHydrationPreferences(preferences.accountRow(ownerID:ownerID,existing:data.hydrationPreferences),operation:operation)"
+            "saveHydrationPreferences(preferences.accountRow(ownerID:ownerID,existing:data.hydrationPreferences,now:mutation.createdAt),operation:operation)"
         ))
     }
 

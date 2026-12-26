@@ -651,9 +651,13 @@ extension WatchHydrationPreferences {
         )
     }
 
-    func accountRow(ownerID: UUID, existing: HydrationAccountPreferences?) -> HydrationAccountPreferences {
-        let now = Date().ISO8601Format()
-        return HydrationAccountPreferences(
+    /// `now` is when the person changed it. A change from the Watch keeps its own time, or a later one waiting behind it looks old.
+    func accountRow(
+        ownerID: UUID,
+        existing: HydrationAccountPreferences?,
+        now: String = Date().ISO8601Format()
+    ) -> HydrationAccountPreferences {
+        HydrationAccountPreferences(
             userID: ownerID,
             targetML: effectiveTargetMode == .custom
                 ? Int((targetLiters * 1_000).rounded())
@@ -692,6 +696,7 @@ struct HydrationCompanionSnapshot: Codable, Equatable, Sendable {
     let revision: String
     let acknowledgedDeleteIDs: [UUID]?
     let zoneID: String?
+    let preferencesUpdatedAt: String?
 
     static func make(
         ownerID: UUID,
@@ -702,7 +707,8 @@ struct HydrationCompanionSnapshot: Codable, Equatable, Sendable {
         legacyDrinkLiters: Double,
         revision: String,
         acknowledgedDeleteIDs: [UUID] = [],
-        zoneID: String? = nil
+        zoneID: String? = nil,
+        preferencesUpdatedAt: String? = nil
     ) -> HydrationCompanionSnapshot {
         let ownedEvents = events.filter { $0.userID == ownerID && $0.localDate == date }
         let ownedPresets = presets.filter { $0.userID == ownerID && $0.enabled }
@@ -724,7 +730,8 @@ struct HydrationCompanionSnapshot: Codable, Equatable, Sendable {
             composition: resolved.composition,
             revision: revision,
             acknowledgedDeleteIDs: acknowledgedDeleteIDs,
-            zoneID: zoneID
+            zoneID: zoneID,
+            preferencesUpdatedAt: preferencesUpdatedAt
         )
     }
 

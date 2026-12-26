@@ -573,6 +573,8 @@ final class WatchHydrationStore: ObservableObject {
         #endif
         if retryComplicationIfStale { synchronizeSupplements() }
         guard let waterType = HKObjectType.quantityType(forIdentifier: .dietaryWater) else { return }
+        // On every way out, also when Health does not answer or nobody is signed in.
+        defer { withdrawSettledReminder() }
         guard let activeOwnerID else {
             liters = 0
             entries = []
@@ -734,7 +736,7 @@ final class WatchHydrationStore: ObservableObject {
                 await HydrationObserverDelivery.process(
                     operation: { [weak self] in
                         await self?.refresh()
-                        // In the background watchOS stops the app after the answer, so the reminder has to stand.
+                        // watchOS may stop the app after the answer, so the reminder has to stand.
                         _ = await self?.reminderQueue.enqueue { 0 }.value
                     },
                     completion: { observerCompletion.call() }
@@ -789,6 +791,10 @@ final class WatchHydrationStore: ObservableObject {
            !HydrationPendingPreferencePolicy.acknowledges(
                pending: preferences,
                incoming: snapshot.preferences
+           ),
+           !HydrationPendingPreferencePolicy.phoneChangedLater(
+               pendingRevision: pendingPreferenceRevision,
+               phoneRevision: snapshot.preferencesUpdatedAt
            ) {
             return
         }
@@ -884,6 +890,8 @@ final class WatchHydrationStore: ObservableObject {
             Task { @MainActor [weak self] in
                 await self?.refresh()
             }
+        } else {
+            withdrawSettledReminder()
         }
     }
 
@@ -1208,6 +1216,12 @@ final class WatchHydrationStore: ObservableObject {
         }
     }
 
+    /// Until Health has been read the last drink is unknown, so a reminder may only go. A new one could ring right after a drink.
+    private func withdrawSettledReminder() {
+        guard !preferences.remindersEnabled || liters >= preferences.targetLiters else { return }
+        synchronizeReminderSchedule()
+    }
+
     private func planNextReminder() async {
         let now = Date()
         let pending = await ReminderCentre.pending()
@@ -1256,6 +1270,8 @@ final class WatchHydrationStore: ObservableObject {
             content: content,
             trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         )
+        // watchOS can answer so late that the minute has passed. It would never ring, but count as one of the day's three.
+        guard reminderDate > Date() else { return }
         do {
             try await ReminderCentre.add(request)
             planReminder(reminderDate)

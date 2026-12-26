@@ -4678,7 +4678,8 @@ final class AppSession {
             legacyDrinkLiters: legacy,
             revision: HydrationComplicationRefreshPolicy.revision(),
             acknowledgedDeleteIDs: acknowledgedHydrationDeleteIDs(ownerID: ownerID),
-            zoneID: clock.zoneID
+            zoneID: clock.zoneID,
+            preferencesUpdatedAt: data.hydrationPreferences?.updatedAt
         )
         return (
             water: snapshot,
@@ -5076,7 +5077,7 @@ final class AppSession {
             }
             do {
                 try await saveHydrationPreferences(
-                    preferences.accountRow(ownerID: ownerID, existing: data.hydrationPreferences),
+                    preferences.accountRow(ownerID: ownerID, existing: data.hydrationPreferences, now: mutation.createdAt),
                     operation: operation
                 )
             } catch {

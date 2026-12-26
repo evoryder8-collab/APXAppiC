@@ -324,6 +324,39 @@ final class FoodHydrationTests: XCTestCase {
         ))
     }
 
+    /// Both saves reach the phone at once, hours later. Stamped with the time of arrival, the first made the second look old.
+    func testTwoSettingsSavedOnTheWatchWithoutThePhoneBothCount() {
+        let first = WatchHydrationPreferences.default.accountRow(
+            ownerID: hydrationOwner, existing: nil, now: "2026-08-25T10:00:00Z"
+        )
+        XCTAssertEqual(first.updatedAt, "2026-08-25T10:00:00Z")
+        XCTAssertTrue(HydrationMutationOrdering.acceptsPreference(
+            incomingRevision: "2026-08-25T10:05:00Z", currentRevision: first.updatedAt
+        ))
+    }
+
+    /// The phone turns down a Watch setting that is older than its own. A Watch still waiting for it took nothing from the phone any more.
+    func testTheWatchTakesSettingsThatThePhoneChangedLater() throws {
+        let saved = HydrationComplicationRefreshPolicy.revision(at: Date(timeIntervalSince1970: 1_787_652_000.5))
+        func later(_ phone: String?) -> Bool {
+            HydrationPendingPreferencePolicy.phoneChangedLater(pendingRevision: saved, phoneRevision: phone)
+        }
+        XCTAssertTrue(later(Date(timeIntervalSince1970: 1_787_652_060).ISO8601Format()))
+        XCTAssertFalse(later(Date(timeIntervalSince1970: 1_787_651_940).ISO8601Format()))
+        XCTAssertFalse(later(nil), "an older phone app does not say when")
+
+        let snapshot = HydrationCompanionSnapshot.make(
+            ownerID: hydrationOwner, date: "2026-08-25", events: [], presets: [], preferences: .default,
+            legacyDrinkLiters: 0, revision: saved, preferencesUpdatedAt: "2026-08-25T10:30:00Z"
+        )
+        var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])
+        XCTAssertEqual(fields.removeValue(forKey: "preferencesUpdatedAt") as? String, "2026-08-25T10:30:00Z")
+        let old = try JSONDecoder().decode(
+            HydrationCompanionSnapshot.self, from: JSONSerialization.data(withJSONObject: fields)
+        )
+        XCTAssertNil(old.preferencesUpdatedAt)
+    }
+
     func testWatchWorkoutHandoffUsesTheClosestSensorPreset() {
         XCTAssertEqual(
             WatchWorkoutHandoff.resolve(

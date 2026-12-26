@@ -91,6 +91,15 @@ enum HydrationPendingPreferencePolicy {
         return pending == normalizedIncoming
     }
 
+    /// Changed on the phone after the save on the Watch: the phone turns that save down, so the Watch must not wait for it.
+    static func phoneChangedLater(pendingRevision: String?, phoneRevision: String?) -> Bool {
+        guard let phoneRevision else { return false }
+        return HydrationComplicationRefreshPolicy.shouldAcceptSnapshot(
+            currentRevision: pendingRevision,
+            incomingRevision: phoneRevision
+        )
+    }
+
     private static func milliliters(_ liters: Double) -> Int? {
         liters.isFinite ? Int((liters * 1_000).rounded()) : nil
     }
