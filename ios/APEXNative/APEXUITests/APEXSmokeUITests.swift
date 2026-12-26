@@ -1364,7 +1364,11 @@ final class APEXSmokeUITests: XCTestCase {
         app.launch()
         openOrbit(in: app)
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if alert.waitForExistence(timeout: 3) { answer(alert) }
+        if alert.waitForExistence(timeout: 3) {
+            // Build 476 asked with "NSLocationWhenInUseUsageDescription" instead of a sentence.
+            XCTAssertTrue(alert.staticTexts["FITR MAX Orbit uses your location to record runs and plan routes while the app is open."].exists, alert.debugDescription)
+            answer(alert)
+        }
         let run = app.buttons["Free run"]
         scrollPastMap(to: run, in: app)
         tapClearOfDock(run)

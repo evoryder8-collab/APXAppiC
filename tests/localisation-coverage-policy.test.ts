@@ -150,11 +150,15 @@ test('every permission question is translated into every offered language', () =
     ['APEXWatch/Info.plist', 'APEXWatch/InfoPlist.xcstrings'],
     ['APEXWatchWidgets/Info.plist', 'APEXWatchWidgets/InfoPlist.xcstrings'],
   ]) {
-    const asked = [...readFileSync(`${native}/${plist}`, 'utf8').matchAll(/<key>(NS\w+UsageDescription)<\/key>/g)].map((match) => match[1])
+    const asked = [...readFileSync(`${native}/${plist}`, 'utf8').matchAll(/<key>(NS\w+UsageDescription)<\/key>\s*<string>([^<]+)<\/string>/g)]
     const texts = catalogue(translations)
     assert.ok(asked.length > 0)
-    assert.deepEqual(Object.keys(texts).sort(), asked.sort())
-    for (const key of asked) assert.deepEqual(Object.keys(texts[key]).sort(), [...watchLanguages].sort(), `${plist} ${key}`)
+    assert.deepEqual(Object.keys(texts).sort(), asked.map(([, key]) => key).sort())
+    for (const [, key, english] of asked) {
+      assert.deepEqual(Object.keys(texts[key]).sort(), [...offeredLanguages].sort(), `${plist} ${key}`)
+      // Without an English entry Xcode ships the name of the key as the English question.
+      assert.equal(texts[key].en, english, `${plist} ${key}`)
+    }
   }
 })
 

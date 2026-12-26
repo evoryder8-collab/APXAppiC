@@ -16,6 +16,12 @@
             "value": "FITR MAX liest die heutige Wassermenge, damit die Komplikation aktuell bleibt."
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX reads today's water total so the complication stays current."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",

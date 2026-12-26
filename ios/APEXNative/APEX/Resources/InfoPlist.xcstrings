@@ -16,6 +16,12 @@
             "value": "FITR MAX nutzt die Kamera, um Barcodes von Lebensmitteln zu scannen und private Fortschrittsfotos aufzunehmen."
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX uses the camera to scan food barcodes and capture private visual-progress photos."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -67,6 +73,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "FITR MAX kann ein Fortschrittsfoto importieren, das du auswählst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX can import a progress photo that you choose."
           }
         },
         "es": {
@@ -122,6 +134,12 @@
             "value": "FITR MAX kann Routenposter und Fortschrittsbilder sichern, wenn du das möchtest."
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX can save route posters and progress exports that you request."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -173,6 +191,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "FITR MAX liest die Gesundheits- und Aktivitätsdaten, die du auswählst, damit Ernährung, Erholung, Avatar und Orbit zusammenpassen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX reads the health and activity data you choose so nutrition, recovery, Avatar, and Orbit stay aligned."
           }
         },
         "es": {
@@ -228,6 +252,12 @@
             "value": "FITR MAX schreibt abgeschlossene Trainings und Wassereinträge nur dann in Apple Health, wenn du die Synchronisierung wählst."
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX writes completed workouts and water entries only when you choose to sync them with Apple Health."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -281,6 +311,12 @@
             "value": "FITR MAX Orbit nutzt deinen Standort, um Läufe aufzuzeichnen und Routen zu planen, solange die App geöffnet ist."
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit uses your location to record runs and plan routes while the app is open."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -332,6 +368,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "FITR MAX Orbit zeichnet einen aktiven Lauf weiter auf, wenn dein Bildschirm gesperrt ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX Orbit continues recording an active run when your screen is locked."
           }
         },
         "es": {

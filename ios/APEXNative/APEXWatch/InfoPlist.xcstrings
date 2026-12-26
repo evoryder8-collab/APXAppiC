@@ -16,6 +16,12 @@
             "value": "FITR MAX liest die heutige Wassermenge, damit Watch und iPhone übereinstimmen."
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX reads today's water total so the Watch and iPhone remain aligned."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -67,6 +73,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "FITR MAX trägt Wasser in Apple Health ein, wenn du auf der Watch eine Menge antippst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX adds water to Apple Health when you tap a quantity on the Watch."
           }
         },
         "es": {
