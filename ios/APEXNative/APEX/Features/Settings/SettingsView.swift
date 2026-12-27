@@ -71,6 +71,7 @@ struct SettingsView: View {
                 }
                 legalCard
                     if !session.isDeveloperSandbox { accountCard }
+                versionLine
             }
             .padding(18)
             .padding(.bottom, 30)
@@ -826,6 +827,16 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings-food-data-acknowledgements")
             }
         }
+    }
+
+    /// Written as TestFlight writes it, so a tester can say which build they have.
+    private var versionLine: some View {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        return Text(verbatim: "\(AppBrand.name) \(version) (\(build))")
+            .font(APEXFont.body(12, weight: .medium))
+            .foregroundStyle(APEXColor.secondaryInk)
+            .accessibilityIdentifier("settings-version")
     }
 
     private func sectionTitle(_ title: String, subtitle: String?) -> some View {

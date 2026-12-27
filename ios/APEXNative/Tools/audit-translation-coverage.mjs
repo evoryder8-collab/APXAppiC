@@ -94,6 +94,7 @@ function strip(source) {
     .replace(/case\s+\w+\s*=\s*"(?:[^"\\\n]|\\.)*"/g, ' ')
     .replace(/(?:UserDefaults|defaults)\.\w+\([^)]*"(?:[^"\\\n]|\\.)*"/g, ' ')
     .replace(/forResource:\s*"(?:[^"\\\n]|\\.)*"/g, ' ')
+    .replace(/forInfoDictionaryKey:\s*"(?:[^"\\\n]|\\.)*"/g, ' ')
     .replace(/system(?:Image|Name):\s*"(?:[^"\\\n]|\\.)*"/g, ' ')
     .replace(/String\(format:\s*"(?:[^"\\\n]|\\.)*"/g, ' ')
     /* Country-code and other private lookup sets are storage, not labels. */

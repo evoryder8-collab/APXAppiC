@@ -607,6 +607,14 @@ final class APEXSmokeUITests: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(becomes(app.buttons["portal-logout"], "hittable == true"), "log out stays at the end of the page")
+        // The tests are built with the version of the app.
+        let build = try XCTUnwrap(Bundle(for: Self.self).infoDictionary)
+        let number = try XCTUnwrap(build["CFBundleVersion"] as? String)
+        let version = app.staticTexts["settings-version"]
+        XCTAssertEqual(version.label, "FITR MAX \(try XCTUnwrap(build["CFBundleShortVersionString"] as? String)) (\(number))")
+        XCTAssertTrue(version.isHittable, "the version is the last line of the page")
+        XCTAssertGreaterThan(version.frame.minY, app.buttons["Delete account"].frame.maxY)
+        XCTAssertFalse(version.frame.intersects(app.buttons["portal-logout"].frame), "log out lies over the version")
         capture("settings-end")
     }
 
