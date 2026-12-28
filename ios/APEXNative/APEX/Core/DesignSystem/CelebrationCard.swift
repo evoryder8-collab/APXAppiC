@@ -160,7 +160,7 @@ struct CelebrationCard: View {
     @ViewBuilder private func hero(_ face: Face) -> some View {
         if style == .dark {
             VStack(spacing: 10) {
-                if let emblem = face.emblem ?? (face.figure == nil ? .tick : nil) { gleams(self.emblem(emblem, size: 116)) }
+                if let emblem = face.emblem ?? (face.figure == nil ? .tick : nil) { gleams(emblem, size: 116) }
                 if let figure = face.figure { lightsUp(number(figure, size: 76)) }
                 words(face, alignment: .center)
             }
@@ -261,9 +261,10 @@ struct CelebrationCard: View {
                                                            .init(color: .clear, location: 1)])
     }
 
-    /// One pass of light crosses the metal.
-    private func gleams(_ object: some View) -> some View {
-        lands(object, under: object, light: [.init(color: .clear, location: 0), .init(color: .white.opacity(0.75), location: 0.5),
+    /// One pass of light crosses the metal, and only the metal: the object's own glow would catch it as a square.
+    private func gleams(_ emblem: Face.Emblem, size: CGFloat) -> some View {
+        let metal = if case .rank = emblem { AnyShape(Crest()) } else { AnyShape(Circle()) }
+        return lands(self.emblem(emblem, size: size), under: metal, light: [.init(color: .clear, location: 0), .init(color: .white.opacity(0.75), location: 0.5),
                                              .init(color: .clear, location: 1)])
     }
 
