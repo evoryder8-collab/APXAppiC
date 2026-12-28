@@ -1458,7 +1458,7 @@ final class ExportReportTests: XCTestCase {
         pushUp.movementID = "push_up"
         let report = ExportReport.build(data(logs: [squat, plank, pushUp]), slug: "main", from: "2026-01-01", to: "2026-01-31")
         XCTAssertTrue(report.contains("  - Set 1: 8 reps, RIR 2"), report)
-        XCTAssertTrue(report.contains("  - Set 1: 60 s\n"), report)
+        XCTAssertTrue(report.contains("  - Set 1: 1 min\n"), report)
         XCTAssertTrue(report.contains("  - Set 1: bodyweight, 12 reps, RIR 2"), report)
         XCTAssertEqual(report.components(separatedBy: "bodyweight").count - 1, 1, "only the push-up is bodyweight work")
     }

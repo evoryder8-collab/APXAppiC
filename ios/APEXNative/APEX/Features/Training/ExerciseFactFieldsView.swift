@@ -28,10 +28,11 @@ struct ExerciseFactFieldsView: View {
     @State private var language = LanguageState.shared
     @FocusState private var rirFocused: Bool
 
-    /// Two numbers beside each other. In the player the short RIR stands beside them too.
+    /// Two numbers beside each other, a walk or a run one a line. In the player the short RIR stands beside them too.
     private var rows: [[ExerciseLoggingField]] {
         let numbers = editableFields.filter { $0 != .rir }
-        var rows = stride(from: 0, to: numbers.count, by: 2).map { Array(numbers[$0..<min($0 + 2, numbers.count)]) }
+        let width = isLong ? 1 : 2
+        var rows = stride(from: 0, to: numbers.count, by: width).map { Array(numbers[$0..<min($0 + width, numbers.count)]) }
         if guided, editableFields.contains(.rir), !rows.isEmpty { rows[rows.count - 1].append(.rir) }
         return rows
     }
@@ -60,7 +61,11 @@ struct ExerciseFactFieldsView: View {
                 // Keep the focused field mounted while the keyboard changes the scroll viewport.
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(rows, id: \.self) { row in
-                        StackingRow(alignment: .bottom, spacing: 8) {
+                        // A time is two boxes with a unit each, so larger text needs the whole line for it.
+                        StackingRow(
+                            alignment: .bottom, spacing: 8,
+                            from: row.contains { [.duration, .work, .recovery].contains($0) } ? .xLarge : .accessibility1
+                        ) {
                             ForEach(row, id: \.self) { field in
                                 fieldEditor(field)
                                     .frame(maxWidth: field == .rir && !textSize.isAccessibilitySize ? 58 : .infinity)
@@ -147,7 +152,7 @@ struct ExerciseFactFieldsView: View {
                     .foregroundStyle(APEXColor.secondaryInk)
                 rirField
                 // As high as the plus and minus beside it, which this number does not have.
-                if !textSize.isAccessibilitySize { Color.clear.frame(height: 47) }
+                if !textSize.isAccessibilitySize { Color.clear.frame(height: 44) }
             }
         case .duration:
             timeField("TIME", identifier: "exercise-fact-duration", value: $values.durationSeconds)
@@ -215,18 +220,25 @@ struct ExerciseFactFieldsView: View {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
+    private var rirQuestion: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(language.text("How many more clean reps? 0 = none.").replacingOccurrences(of: "0 = ", with: "0\u{00A0}=\u{00A0}"))
+            if values.rirDefaulted == true {
+                Text(language.text("RIR set by your training preference."))
+            }
+        }
+        .font(APEXFont.body(11, weight: .semibold, cap: guided ? .infinity : 31))
+        .foregroundStyle(APEXColor.secondaryInk)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var rirPicker: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // Beside the field the largest text broke "Wiederholungen" in the middle.
+        let above = !guided && textSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: 0) {
+            if above { rirQuestion }
             HStack(spacing: 4) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(language.text("How many more clean reps? 0 = none.").replacingOccurrences(of: "0 = ", with: "0\u{00A0}=\u{00A0}"))
-                    if values.rirDefaulted == true {
-                        Text(language.text("RIR set by your training preference."))
-                    }
-                }
-                .font(APEXFont.body(11, weight: .semibold, cap: guided ? .infinity : 31))
-                .foregroundStyle(APEXColor.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
+                if !above { rirQuestion }
                 Spacer(minLength: 0)
                 if !guided { rirField.frame(width: textSize.isAccessibilitySize ? 92 : 58) }
                 Button {
@@ -435,7 +447,7 @@ private struct TimeFactField: View {
                 .font(APEXFont.mono(8, weight: .bold))
                 .foregroundStyle(APEXColor.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 4) {
+            StackingRow(spacing: 4) {
                 box(.minutes, $minutes, unit: "min", spoken: "Minutes")
                 box(.seconds, $seconds, unit: "sec", spoken: "Seconds")
             }
@@ -542,6 +554,8 @@ private struct NumericFactField: View {
                 .accessibilityLabel(spoken ?? label)
                 .accessibilityIdentifier(identifier)
                 .keyboardType(allowsNegative ? .numbersAndPunctuation : .decimalPad)
+                // Word suggestions above a number only hide what stands below it.
+                .autocorrectionDisabled()
                 .focused($focused)
                 .modifier(FactBox(guided: guided))
                 .contentShape(Rectangle()).onTapGesture { focused = true }

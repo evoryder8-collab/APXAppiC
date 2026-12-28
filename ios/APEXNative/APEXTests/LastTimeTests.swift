@@ -42,6 +42,39 @@ final class LastTimeTests: XCTestCase {
         LastTime.sets(for: exercise, ownerID: owner, through: date, sessions: sessions, logs: logs)
     }
 
+    func testQuickLogOffersTheNewestQuickLogsWithTheirNumbers() throws {
+        func quick(_ date: String, owner: UUID? = nil) -> WorkoutSession {
+            var session = workout(date, owner: owner)
+            session.notes = ManualWorkout.notes(title: "")
+            return session
+        }
+        let walk = exercise("Walking", movementID: "walk", unit: "minutes"), squat = exercise()
+        let bike = exercise("Stationary Bike", movementID: "stationary_bike", unit: "minutes")
+        let older = quick("2026-12-20"), newer = quick("2026-12-24"), planned = workout("2026-12-26")
+        let foreign = quick("2026-12-27", owner: other)
+        let sessions = [older, planned, newer, foreign]
+        let logs = [
+            log(older, walk, set: 1, seconds: 1_200), log(older, squat, set: 1, kg: 20, reps: 12), log(older, squat, set: 2, kg: 22, reps: 10),
+            log(newer, walk, set: 1, seconds: 1_800, metres: 2_500), log(planned, squat, set: 1, kg: 40, reps: 5),
+            log(foreign, bike, set: 1, seconds: 600),
+        ]
+        let recent = ManualWorkout.recentMovements(ownerID: owner, sessions: sessions, logs: logs)
+        XCTAssertEqual(recent.map(\.id), ["walk", "goblet_squat"], "the newest quick log first, nobody else's")
+
+        func draft(_ item: ExerciseCatalogItem) -> ManualWorkout.ExerciseDraft {
+            ManualWorkout.draft(picking: item, lastTime: ManualWorkout.lastTime(
+                item, ownerID: owner, through: "2026-12-28", sessions: sessions, logs: logs
+            ))
+        }
+        let again = draft(try XCTUnwrap(recent.first))
+        XCTAssertEqual(again.sets.map(\.durationSeconds), [1_800])
+        XCTAssertEqual(again.sets.map(\.distanceMeters), [2_500])
+        let squats = draft(try XCTUnwrap(recent.last))
+        XCTAssertEqual(squats.sets.map(\.weightKG), [40], "the newest time counts, planned or not")
+        XCTAssertEqual(squats.sets.map(\.rir), [nil])
+        XCTAssertTrue(Set(squats.sets.map(\.id)).isDisjoint(with: logs.map(\.id)), "a new set never overwrites the old one")
+    }
+
     // MARK: - Which last time
 
     func testEachSetStartsWithTheSameSetOfTheNewestFinishedWorkout() {
@@ -226,6 +259,12 @@ final class LastTimeTests: XCTestCase {
     }
 
     // MARK: - Time
+
+    func testMinusNeverJumpsUpFromHelpThatWasTyped() {
+        let row = ExerciseLogging.descriptor(movementNamed: "Something new", movementID: nil)
+        XCTAssertEqual(LastTime.weight(-10, up: false, planned: 0, descriptor: row), -12.5)
+        XCTAssertEqual(LastTime.weight(-10, up: true, planned: 0, descriptor: row), -7.5)
+    }
 
     func testTimeReadsAsAPersonSaysIt() {
         XCTAssertEqual([45, 60, 90, 1_800, 5_405, 0].map { EffortTime.text($0) }, ["45 s", "1 min", "1:30 min", "30 min", "90:05 min", "0 s"])

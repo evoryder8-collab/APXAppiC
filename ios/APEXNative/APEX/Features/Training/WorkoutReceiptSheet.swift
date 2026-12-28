@@ -357,7 +357,8 @@ struct WorkoutReceiptSheet: View {
                             if !(currentLog(log.id)?.skipped ?? log.skipped) {
                                 ExerciseFactFieldsView(
                                     descriptor: ExerciseLogging.descriptor(for: log, plannedUnit: plannedUnit(log)),
-                                    values: factValues(log)
+                                    values: factValues(log),
+                                    weightStepKG: session.data.exercises.first { $0.id == log.exerciseID }?.incrementKG ?? 0
                                 )
                                 if let current = currentLog(log.id),
                                    let progress = ProgressionEngine.latestProgress(session.data, current: current) {

@@ -106,18 +106,24 @@ struct ManualWorkoutLoggerView: View {
                                 .font(APEXFont.display(19, cap: 24))
                                 .textInputAutocapitalization(.words)
                                 .accessibilityIdentifier("manual-workout-title")
-                            DatePicker(
-                                language.text("Date"),
-                                selection: Binding(
-                                    get: { ISO8601DateFormatter.apexDateOnly.date(from: day) ?? .now },
-                                    set: { day = $0.apexDateKey }
-                                ),
-                                in: ...session.data.accountCalendarDate(),
-                                displayedComponents: .date
-                            )
-                            .font(APEXFont.body(13, weight: .semibold))
-                            .accessibilityIdentifier("manual-workout-date")
-                            .accessibilityValue(day)
+                            StackingRow {
+                                Text(language.text("Date"))
+                                    .font(APEXFont.body(13, weight: .semibold))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityHidden(true)
+                                DatePicker(
+                                    language.text("Date"),
+                                    selection: Binding(
+                                        get: { ISO8601DateFormatter.apexDateOnly.date(from: day) ?? .now },
+                                        set: { day = $0.apexDateKey }
+                                    ),
+                                    in: ...session.data.accountCalendarDate(),
+                                    displayedComponents: .date
+                                )
+                                .labelsHidden()
+                                .accessibilityIdentifier("manual-workout-date")
+                                .accessibilityValue(day)
+                            }
                         }
                     }
 

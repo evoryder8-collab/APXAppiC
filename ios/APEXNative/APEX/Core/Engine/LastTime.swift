@@ -174,7 +174,7 @@ enum LastTime {
         var next = up ? from + step : from - step
         if light, !up, from > 10 { next = max(10, next) }
         // Below zero is help from a band or a machine, which only a bodyweight movement knows.
-        if descriptor.kind != .bodyweight { next = max(0, next) }
+        if descriptor.kind != .bodyweight, from >= 0 { next = max(0, next) }
         return (next * 100).rounded() / 100
     }
 

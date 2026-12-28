@@ -64,7 +64,7 @@ final class APEXSmokeUITests: XCTestCase {
         let load = app.textFields["exercise-fact-signed-load"]
         XCTAssertTrue(rir.waitForExistence(timeout: 4))
         XCTAssertEqual(rir.placeholderValue, "—")
-        XCTAssertGreaterThan(rir.frame.midX, load.frame.midX)
+        XCTAssertGreaterThan(rir.frame.minY, load.frame.maxY)
         XCTAssertNotEqual(rir.value as? String, "0")
 
         let five = app.buttons["exercise-fact-rir-option-5"]
@@ -88,6 +88,8 @@ final class APEXSmokeUITests: XCTestCase {
         // On a 375 point phone the middle of the choices lies at the edge of that keyboard: tap their upper half.
         let zero = app.buttons["exercise-fact-rir-option-0"]
         XCTAssertTrue(zero.exists)
+        for _ in 0..<4 where zero.frame.midY > app.keyboards.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
         tapClearOfDock(zero)
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 2))
         XCTAssertEqual(rir.value as? String, "0")
@@ -3385,13 +3387,67 @@ final class APEXSmokeUITests: XCTestCase {
         let app = configuredApp()
         app.launchArguments += arguments
         app.launch()
-        XCTAssertTrue(app.buttons["SIMPLE"].waitForExistence(timeout: 8))
-        app.buttons["SIMPLE"].tap()
+        let simple = app.buttons[arguments.contains("de") ? "EINFACH" : "SIMPLE"]
+        XCTAssertTrue(simple.waitForExistence(timeout: 8))
+        simple.tap()
         let quickLog = app.buttons["simple-quick-log"]
-        XCTAssertTrue(scrollUntilVisible(quickLog, in: app, attempts: 10))
+        XCTAssertTrue(scrollUntilVisible(quickLog, in: app, attempts: 30))
         quickLog.tap()
         XCTAssertTrue(app.buttons["manual-workout-add"].waitForExistence(timeout: 4))
         return app
+    }
+
+    func testQuickLogWorksAtTheLargestText() {
+        continueAfterFailure = true
+        let app = openQuickLog([
+            "-fitr-ui-test-last-time", "-apex.ui-test-language", "de",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ])
+        let walk = app.buttons["manual-workout-recent-walk"]
+        XCTAssertTrue(scrollUntilVisible(walk, in: app))
+        XCTAssertTrue(app.frame.contains(walk.frame))
+        capture("quick-log-largest-recent")
+        tapClearOfDock(walk)
+        for name in ["minutes", "seconds", "plus", "minus"] {
+            let part = app.descendants(matching: .any)["exercise-fact-duration-\(name)"].firstMatch
+            XCTAssertTrue(part.waitForExistence(timeout: 4), name)
+            XCTAssertTrue(scrollUntilVisible(part, in: app), name)
+            XCTAssertTrue(part.frame.minX >= 0 && part.frame.maxX <= app.frame.maxX, "\(name) \(part.frame)")
+        }
+        // Narrower, the number is drawn as three dots.
+        XCTAssertGreaterThan(app.textFields["exercise-fact-duration-minutes"].frame.width, 100)
+        capture("quick-log-largest-walk")
+    }
+
+    /// The player suggests last time's weight. Heavier and one rep more is two taps, no number typed.
+    func testAChangedSetInThePlayerTakesPlusAndMinusOnly() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-last-time")
+        app.launch()
+        openGuidedSet(app)
+        let load = app.textFields["exercise-fact-signed-load"], reps = app.textFields["exercise-fact-reps"]
+        func endSet() {
+            tapOnceSettled(app.buttons["workout-end-set"])
+            XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
+            XCTAssertTrue(load.waitForExistence(timeout: 4))
+        }
+        endSet()
+        XCTAssertEqual(load.value as? String, "60")
+        XCTAssertTrue(app.descendants(matching: .any)["workout-rest-logged-set"].label.contains("Last time 60 kg"))
+        let plus = app.buttons["exercise-fact-signed-load-plus"], more = app.buttons["exercise-fact-reps-plus"]
+        XCTAssertTrue(plus.isHittable && more.isHittable, "The buttons are on screen without scrolling.")
+        capture("guided-before-change")
+        plus.tap()
+        let counted = Int(reps.value as? String ?? "") ?? 0
+        more.tap()
+        XCTAssertEqual(load.value as? String, "62.5")
+        XCTAssertEqual(reps.value as? String, String(counted + 1))
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        capture("guided-changed-set")
+        app.buttons["workout-skip-rest"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 4))
+        endSet()
+        XCTAssertEqual(load.value as? String, "62.5", "The next set starts with the changed weight.")
     }
 
     func testAWalkOfThirtyMinutesLikeLastTimeTakesARowAndSave() {

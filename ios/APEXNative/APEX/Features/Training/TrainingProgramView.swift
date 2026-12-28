@@ -1245,6 +1245,7 @@ struct TrackedWorkoutView: View {
         }
         self.workGroupLabels = labels
         _setInputs = State(initialValue: blank)
+        _currentKey = State(initialValue: setOrder.first)
     }
 
     var body: some View {
@@ -1539,26 +1540,16 @@ struct TrackedWorkoutView: View {
                     .foregroundStyle(APEXColor.secondaryInk)
                     .multilineTextAlignment(.center)
                     .accessibilityHidden(true)
-                HStack(spacing: 10) {
-                    Button { decide(input, skipped: true) } label: {
-                        Text(language.text("Skip"))
-                            .font(APEXFont.body(15, weight: .bold, cap: 26))
-                            .foregroundStyle(APEXColor.ink)
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 58)
-                            .background(APEXColor.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                            .contentShape(Rectangle())
+                // At the largest text the longest words need a line each.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        skipButton(input, spoken: spoken)
+                        doneButton(input, spoken: spoken)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(language.text("Skip")), \(spoken)")
-                    .accessibilityIdentifier("tracked-set-skip")
-                    Button { decide(input, skipped: false) } label: {
-                        Label(language.text("Done"), systemImage: "checkmark")
+                    VStack(spacing: 8) {
+                        doneButton(input, spoken: spoken)
+                        skipButton(input, spoken: spoken, wide: true)
                     }
-                    .buttonStyle(APEXPrimaryButtonStyle(color: accent))
-                    .disabled(!canConfirm(input))
-                    .accessibilityLabel("\(language.text("Done")), \(spoken), \(numbers(input))")
-                    .accessibilityIdentifier("tracked-set-done")
                 }
             } else {
                 finishButton
@@ -1570,6 +1561,31 @@ struct TrackedWorkoutView: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity)
         .background(.regularMaterial)
+    }
+
+    private func skipButton(_ input: WorkoutSetInput, spoken: String, wide: Bool = false) -> some View {
+        Button { decide(input, skipped: true) } label: {
+            Text(language.text("Skip"))
+                .font(APEXFont.body(15, weight: .bold, cap: 26))
+                .foregroundStyle(APEXColor.ink)
+                .padding(.horizontal, 18)
+                .frame(maxWidth: wide ? .infinity : nil, minHeight: wide ? 46 : 58)
+                .background(APEXColor.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(language.text("Skip")), \(spoken)")
+        .accessibilityIdentifier("tracked-set-skip")
+    }
+
+    private func doneButton(_ input: WorkoutSetInput, spoken: String) -> some View {
+        Button { decide(input, skipped: false) } label: {
+            Label(language.text("Done"), systemImage: "checkmark")
+        }
+        .buttonStyle(APEXPrimaryButtonStyle(color: accent))
+        .disabled(!canConfirm(input))
+        .accessibilityLabel("\(language.text("Done")), \(spoken), \(numbers(input))")
+        .accessibilityIdentifier("tracked-set-done")
     }
 
     private var finishButton: some View {
@@ -1600,7 +1616,7 @@ struct TrackedWorkoutView: View {
 
     private func decide(_ input: WorkoutSetInput, skipped: Bool) {
         // The buttons stay where they are, so a second tap of a shaky thumb would answer for the next set.
-        guard Date().timeIntervalSince(lastDecision) > 0.4,
+        guard !isSaving, Date().timeIntervalSince(lastDecision) > 0.4,
               let index = setInputs.firstIndex(where: { TrackedWorkout.setKey(for: $0) == TrackedWorkout.setKey(for: input) }) else { return }
         lastDecision = Date()
         let key = TrackedWorkout.setKey(for: input)
@@ -2057,6 +2073,8 @@ struct WorkoutPlayerView: View {
     @State private var keyboardUp = false
     @State private var actualReps = 0
     @State private var currentWeight = 0.0
+    /// The weight history suggests for each exercise, looked up once: the rest card is drawn every second.
+    @State private var lastWeights: [UUID: Double] = [:]
     @State private var timerRemaining: Int
     @State private var timerTotal: Int
     @State private var paused = false
@@ -3485,6 +3503,11 @@ struct WorkoutPlayerView: View {
                                 Text("\(language.text(noun).capitalized) \(last.setNumber)")
                                     .font(APEXFont.body(14, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
+                                if let kg = last.exerciseID.flatMap({ lastWeights[$0] }), kg > 0 {
+                                    Text(language.format("Last time %@", ExerciseLogging.localized("\(NumericFactDraft.display(kg)) kg", language: language)))
+                                        .font(APEXFont.body(13, weight: .semibold))
+                                        .foregroundStyle(APEXColor.secondaryInk)
+                                }
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -3755,6 +3778,7 @@ struct WorkoutPlayerView: View {
         let now = Date()
         lastClockTick = now
         currentWeight = suggestedWeight
+        for exercise in exercises { lastWeights[exercise.id] = Self.suggestedWeight(for: exercise, in: session.data.workoutLogs) }
 
         if room != nil {
             // Only this person's own sets come back; the room says where it is.
