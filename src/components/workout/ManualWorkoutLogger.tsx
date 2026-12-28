@@ -8,7 +8,8 @@ import {
   shownExerciseName,
   type ExerciseCatalogItem,
 } from '../../data/exerciseCatalog'
-import { descriptorForExercise } from '../../lib/exerciseLogging'
+import { descriptorForExercise, descriptorForWorkoutLog, factsFromLog, shortFacts } from '../../lib/exerciseLogging'
+import { lastTimeSets, type LastSets } from '../../lib/lastTime'
 import { dayLabel } from '../../lib/dayLabel'
 import { readableError, translateInterfaceText, useLanguage } from '../../lib/i18n'
 import {
@@ -25,6 +26,7 @@ import {
   loadQuickLogRecents,
   saveQuickLogRecents,
   resequenceManualWorkoutLogs,
+  setsOfLastTime,
   type ManualExerciseDraft,
   type ManualExerciseTimelineEntry,
   type ManualSetDraft,
@@ -64,14 +66,14 @@ function starterSets(item: ExerciseCatalogItem): ManualSetDraft[] {
   }]
 }
 
-function draftFromCatalog(item: ExerciseCatalogItem): ManualExerciseDraft {
+function draftFromCatalog(item: ExerciseCatalogItem, last: LastSets): ManualExerciseDraft {
   const descriptor = descriptorForExercise({ name: item.name, movement_id: item.movementID })
   return {
     id: uid('exercise'),
     catalogId: item.id,
     canonicalName: item.name,
     movementId: descriptor.movementId,
-    sets: starterSets(item),
+    sets: last.size > 0 ? setsOfLastTime(last.values(), () => uid('set')) : starterSets(item),
     treadmill: null,
   }
 }
@@ -131,6 +133,8 @@ export function ManualWorkoutLogger({
   // The Watch recording kept with this quick log: undefined keeps the latest offer, null keeps none.
   const [watchChoice, setWatchChoice] = useState<string | null | undefined>(undefined)
   const [recentChoices, setRecentChoices] = useState<string[]>([])
+  /** What a picked movement was filled in from, by the id of its draft. */
+  const [lastTime, setLastTime] = useState<Record<string, LastSets>>({})
   useEffect(() => { setRecentChoices(loadQuickLogRecents(ownerId)) }, [ownerId, open])
   const [focusedExercise, setFocusedExercise] = useState<string | null>(null)
   const loadedEditorRef = useRef<string | undefined>(undefined)
@@ -158,6 +162,14 @@ export function ManualWorkoutLogger({
       .map(({ item }) => item)
     return rankQuickLogExercises(suggestions, recentChoices).slice(0, query.trim() ? 10 : 8)
   }, [language, presets, query, recentChoices])
+  const lastOf = useMemo(() => new Map(open ? results.map((item) => [
+    item.id, lastTimeSets(data, { name: item.name, movement_id: item.movementID }, ownerId, performedDate),
+  ]) : []), [data, open, ownerId, performedDate, results])
+  // "Last time 18 kg × 12, 18 kg × 11"
+  const lastTimeLine = (last: LastSets | undefined): string | null => last && last.size > 0
+    ? t(`Last time ${[...last.values()].sort((a, b) => a.set_no - b.set_no)
+      .map((log) => t(shortFacts(factsFromLog(log), descriptorForWorkoutLog(log)))).join(', ')}`)
+    : null
   const preview = results.length === 1 && guidedFrame(results[0].movementID, null, 0) != null ? results[0] : null
 
   useEffect(() => {
@@ -199,7 +211,10 @@ export function ManualWorkoutLogger({
   }, [editSessionId, focusExerciseId, open])
 
   const addExercise = (item: ExerciseCatalogItem): void => {
-    setExercises((current) => [draftFromCatalog(item), ...current])
+    const last: LastSets = lastOf.get(item.id) ?? new Map()
+    const draft = draftFromCatalog(item, last)
+    setExercises((current) => [draft, ...current])
+    setLastTime((current) => ({ ...current, [draft.id]: last }))
     const recent = rememberQuickLogExercise(item.id, loadQuickLogRecents(ownerId))
     saveQuickLogRecents(ownerId, recent)
     setRecentChoices(recent)
@@ -332,7 +347,7 @@ export function ManualWorkoutLogger({
           <div className="grid max-h-52 gap-2 overflow-y-auto sm:grid-cols-2">
             {results.map((item) => (
               <button key={item.id} type="button" onClick={() => addExercise(item)} className="flex min-h-14 items-center justify-between rounded-2xl border border-white bg-white/66 px-3 py-2 text-left active:scale-[.985]">
-                <span className="min-w-0"><span className="block truncate text-sm font-bold text-ink">{displayExerciseName(item, language)}</span><span className="block truncate text-[9px] font-semibold text-ink-faint">{t(item.category)} · {t(item.equipment)}</span></span><span className="ml-2 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-cyan-50 text-lg font-black text-cyan-700">+</span>
+                <span className="min-w-0"><span className="block truncate text-sm font-bold text-ink">{displayExerciseName(item, language)}</span><span className="block truncate text-[9px] font-semibold text-ink-faint">{lastTimeLine(lastOf.get(item.id)) ?? `${t(item.category)} · ${t(item.equipment)}`}</span></span><span className="ml-2 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-cyan-50 text-lg font-black text-cyan-700">+</span>
               </button>
             ))}
           </div>
@@ -358,6 +373,7 @@ export function ManualWorkoutLogger({
               className={`rounded-[24px] border bg-white/72 p-3 shadow-[0_18px_40px_-34px_rgba(15,23,42,.7)] transition-[border-color,box-shadow] duration-500 ${focusedExercise === exercise.id ? 'border-cyan-300 ring-4 ring-cyan-200/35 shadow-[0_20px_54px_-28px_rgba(6,182,212,.9)]' : 'border-white'}`}
             >
               <div className="flex items-center justify-between gap-3"><p className="min-w-0 truncate text-sm font-black text-ink"><span className="mr-2 font-mono text-[9px] text-cyan-700">{String(exerciseIndex + 1).padStart(2, '0')}</span>{localizedDraftName(exercise, language)}</p><button type="button" onClick={() => setExercises((current) => current.filter((item) => item.id !== exercise.id))} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-rose-50 font-black text-rose-600" aria-label={t('Remove exercise')}>×</button></div>
+              {lastTime[exercise.id]?.size > 0 && <p className="mt-1 text-xs font-semibold text-ink-soft">{lastTimeLine(lastTime[exercise.id])}</p>}
               <div className="mt-2 space-y-1.5">
                   {exercise.sets.map((set, setIndex) => (
                     <div key={set.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)_2rem] items-start gap-2 rounded-xl bg-white/40 p-1">
@@ -424,6 +440,7 @@ function ManualWorkoutTimelineItem({
   const [dragging, setDragging] = useState(false)
   const [revealed, setRevealed] = useState(false)
   const name = localizedDraftName(item.exercise, language)
+  const descriptor = descriptorForExercise({ name: item.exercise.canonicalName, movement_id: item.exercise.movementId })
 
   const clearHold = (): void => {
     if (holdTimer.current != null) window.clearTimeout(holdTimer.current)
@@ -533,7 +550,7 @@ function ManualWorkoutTimelineItem({
             ) : (
               <div className="mt-1 space-y-0.5">
                 {item.exercise.sets.map((set, index) => (
-                  <p key={set.id} className="font-mono text-[11px] font-semibold text-ink-soft">{index + 1}. {set.reps == null ? `- ${t('reps')}` : t(`${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}`)}{(set.weightKg ?? 0) !== 0 ? ` × ${set.weightKg} kg` : ''}</p>
+                  <p key={set.id} className="font-mono text-[11px] font-semibold text-ink-soft">{index + 1}. {t(shortFacts({ ...set, weight: set.weightKg, rir: null }, descriptor))}</p>
                 ))}
               </div>
             )}

@@ -784,6 +784,7 @@
 "Meal dayline timezone" = "Zona horaria de la línea de comidas";
 "Meal-specific food memory" = "Memoria por comida";
 "Meal and supplement reminders" = "Recordatorios de comidas y suplementos";
+"Turn on reminders" = "Activar recordatorios";
 "One quiet reminder at your own meal and supplement times. Nothing comes for what you logged on this iPhone. Opening the app sets the reminders for that day and the next." = "Un recordatorio discreto a tus propias horas de comida y suplementos. No llega nada por lo que has registrado en este iPhone. Cada vez que abres la app se programan los recordatorios de ese día y del siguiente.";
 "Switched on for your account, but not on this iPhone yet. Switch it on here to get the reminders." = "Activado en tu cuenta, pero todavía no en este iPhone. Actívalo aquí para recibir los recordatorios.";
 "This iPhone does not allow notifications from FITR MAX. Allow them in the iPhone settings and the reminders start." = "Este iPhone no permite las notificaciones de FITR MAX. Permítelas en los ajustes del iPhone y empezarán los recordatorios.";
@@ -2122,6 +2123,8 @@
 "Current programme, home training" = "Programa actual, entrenamiento en casa";
 "Current weight" = "Peso actual";
 "Custom amount" = "Cantidad personalizada";
+"You often drink %@. Save it as a button and it takes one tap." = "Sueles beber %@. Guárdalo como botón y bastará con un toque.";
+"Save %@" = "Guardar %@";
 "Custom workout" = "Entrenamiento personalizado";
 "DAYS / WEEK" = "DÍAS / SEMANA";
 "DISTANCE M" = "DISTANCIA M";
@@ -5630,6 +5633,19 @@
 "Your usual dinner" = "Tu cena habitual";
 "Your usual snack" = "Tu tentempié habitual";
 "Your usual evening recovery" = "Tu recuperación nocturna habitual";
+"Welcome, %@. Start with this." = "Te damos la bienvenida, %@. Empieza por esto.";
+"Welcome. Start with this." = "Te damos la bienvenida. Empieza por esto.";
+"You eat breakfast around %@. It is planned for %@." = "Sueles desayunar hacia las %@. Está previsto a las %@.";
+"You eat lunch around %@. It is planned for %@." = "Sueles comer hacia las %@. Está previsto a las %@.";
+"You eat dinner around %@. It is planned for %@." = "Sueles cenar hacia las %@. Está previsto a las %@.";
+"You eat your snack around %@. It is planned for %@." = "Sueles tomar el tentempié hacia las %@. Está previsto a las %@.";
+"You eat your evening recovery around %@. It is planned for %@." = "Sueles tomar tu recuperación nocturna hacia las %@. Está prevista a las %@.";
+"Move it to %@" = "Mover a las %@";
+"A reminder at %@ lets you log breakfast from the lock screen." = "Con un recordatorio a las %@ puedes registrar el desayuno desde la pantalla de bloqueo.";
+"A reminder at %@ lets you log lunch from the lock screen." = "Con un recordatorio a las %@ puedes registrar la comida desde la pantalla de bloqueo.";
+"A reminder at %@ lets you log dinner from the lock screen." = "Con un recordatorio a las %@ puedes registrar la cena desde la pantalla de bloqueo.";
+"A reminder at %@ lets you log your snack from the lock screen." = "Con un recordatorio a las %@ puedes registrar el tentempié desde la pantalla de bloqueo.";
+"A reminder at %@ lets you log your evening recovery from the lock screen." = "Con un recordatorio a las %@ puedes registrar tu recuperación nocturna desde la pantalla de bloqueo.";
 "Yes, log it" = "Sí, registrar";
 "Log something else" = "Registrar otra cosa";
 "Not now" = "Ahora no";
@@ -6188,6 +6204,7 @@
 "Chapter 1" = "Capítulo 1";
 "Chapter 2" = "Capítulo 2";
 "Chapter 2 unlocked" = "Capítulo 2 desbloqueado";
+"Chapter %d complete" = "Capítulo %d completado";
 "Earn all 87 medals to unlock Chapter 2." = "Consigue las 87 medallas para desbloquear el capítulo 2.";
 "Playback speed" = "Velocidad de reproducción";
 "Play demo" = "Reproducir demo";
@@ -6228,6 +6245,9 @@
 "Couldn’t save the set. Try again." = "No se pudo guardar la serie. Inténtalo de nuevo.";
 "New personal record" = "Nuevo récord personal";
 "Set saved" = "Serie guardada";
+"Workout saved" = "Entrenamiento guardado";
+"First workout" = "Primer entrenamiento";
+"and %d more" = "y %d más";
 "Quest board" = "Misiones";
 "Weekly quest" = "Misión semanal";
 "Weekly quest complete" = "Misión semanal completada";

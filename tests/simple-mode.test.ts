@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, floatingActiveDateVisible, isPrimaryDailySupplement, parseWaterAmountToLitres, planBriefingExit, rankSimpleMacroContributors, selectNextSimpleAction, settingsForUiMode, simpleActivityProgress, simpleCompletion, simpleDailyProgress, simpleDaySwipeOffset, simpleGuidedProgramSlug, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, toggleSimpleWaterTarget, uiModeFromSettings, weightFromKg, weightRefusal, weightText, weightToKg, weightUnitFromSettings } from '../src/lib/simpleMode.ts'
-import type { Settings } from '../src/lib/types.ts'
-import { seedSettings } from '../src/data/seed.ts'
+import { canFinishDaySwipe, canPasteSimpleDay, canStartDaySwipe, dayMealCopyIdempotencyKey, daySwipeHasSingleTrackedTouch, floatingActiveDateVisible, isPrimaryDailySupplement, parseWaterAmountToLitres, planBriefingExit, rankSimpleMacroContributors, selectNextSimpleAction, settingsForUiMode, simpleActivityProgress, simpleCompletion, simpleDailyProgress, simpleDaySwipeOffset, simpleGuidedProgramSlug, simpleWaterTargetComplete, simpleWorkoutEvidenceOrder, startingInSimple, toggleSimpleWaterTarget, uiModeFromSettings, weightFromKg, weightRefusal, weightText, weightToKg, weightUnitFromSettings } from '../src/lib/simpleMode.ts'
+import type { AppData, Settings } from '../src/lib/types.ts'
+import { seedProfile, seedSettings } from '../src/data/seed.ts'
 
 const settings: Settings = {
   user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', voice_on: true, ticks_on: true,
@@ -25,6 +25,18 @@ test('opening an installed plan from its briefing persists Simple Mode and targe
   assert.equal(exit.path, '/')
   assert.equal(exit.settings.addons.uiMode, 'simple')
   assert.equal(exit.settings.addons.endurance1, true)
+})
+
+test('a new account starts in Simple, an older one keeps what it has', () => {
+  // iPhone testANewAccountStartsInSimpleAndAnOlderOneKeepsWhatItHas
+  const mode = (addons: Partial<Settings['addons']>, profile: AppData['profile'] = null) =>
+    startingInSimple({ ...settings, addons: { ...settings.addons, ...addons } }, profile).addons.uiMode
+  assert.equal(mode({}), 'simple')
+  assert.equal(mode({ uiMode: 'advanced' }), 'advanced')
+  assert.equal(mode({}, seedProfile('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')), undefined)
+  assert.equal(mode({ training_induction_skipped: true }), undefined)
+  assert.equal(mode({ training_induction_generation_revision: 0 }), undefined)
+  assert.equal(mode({ training_induction_skipped: true, training_induction_baseline: { goal: 'muscle' } }), 'simple', 'a first setup that was cut off')
 })
 
 test('new Simple Mode profiles keep optional secondary cards hidden', () => {

@@ -15,7 +15,7 @@ extension ExerciseRanks.Standing {
 let rankMint = Color(red: 0.43, green: 0.97, blue: 0.84)
 let rankBase = Color(red: 0.055, green: 0.045, blue: 0.115)
 
-private struct Crest: Shape {
+struct Crest: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         let w = rect.width, h = rect.height

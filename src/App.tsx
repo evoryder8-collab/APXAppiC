@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { AmbientBackground } from './components/AmbientBackground'
 import { needsStartingPoints } from './lib/avatarStartingPoints'
 import { AvatarStartingPoints } from './components/avatar/AvatarStartingPoints'
@@ -9,7 +9,7 @@ import { ProfileSwitcher } from './components/ProfileSwitcher'
 import { AccessRecovery } from './components/AccessRecovery'
 import { ErrorBoundary, SetupNotice } from './components/Recovery'
 import { AppStoreProvider, useStore } from './store/AppStore'
-import { FoodStoreProvider } from './store/FoodStore'
+import { FoodStoreProvider, useFoodStore } from './store/FoodStore'
 import { ProgressPhotoStoreProvider } from './store/ProgressPhotoStore'
 import { OrbitStoreProvider } from './orbit/store/OrbitStore'
 import { Toasts } from './components/ui'
@@ -88,7 +88,6 @@ function Page({ children, immersive = false }: { children: ReactNode; immersive?
     <motion.main
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
       transition={{ duration: 0.26, ease: EASE }}
       className={`min-h-dvh px-4 pt-24 sm:px-6 sm:pt-28 ${immersive ? 'pb-[max(1rem,env(safe-area-inset-bottom))]' : 'pb-[calc(7rem+env(safe-area-inset-bottom))]'}`}
     >
@@ -103,70 +102,64 @@ function AnimatedRoutes() {
   const simple = uiModeFromSettings(data.settings) === 'simple'
   const settingsOnly = !data.profile && Boolean(data.settings)
   return (
-    <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
-        <Route path="/" element={<Page><AvatarStartingPoints key={data.profile?.user_id} />{settingsOnly ? <AccountFeature capability="can_rebuild_fitness_plan"><WorkoutSection slug="transition" accent={ACCENTS.teal} title="Transition Phase" /></AccountFeature> : <FinishedSetup>{simple ? <SimpleHome /> : <Portal />}</FinishedSetup>}</Page>} />
-        <Route path="/nutrition" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><Nutrition /></FinishedSetup></Page></AccountFeature>} />
-        <Route
-          path="/transition"
-          element={
-            <Page>
-              <AccountFeature capability="can_rebuild_fitness_plan"><WorkoutSection slug="transition" accent={ACCENTS.teal} title="Transition Phase" /></AccountFeature>
-            </Page>
-          }
-        />
-        <Route
-          path="/main-phase"
-          element={
-            <Page>
-              <AccountFeature capability="can_rebuild_fitness_plan"><WorkoutSection slug="main" accent={ACCENTS.violet} title="Main Phase" /></AccountFeature>
-            </Page>
-          }
-        />
-        <Route
-          path="/custom-workouts"
-          element={
-            <Page>
-              <AccountFeature capability="can_create_custom_workouts"><WorkoutSection slug="custom" accent={ACCENTS.violet} title="Custom workouts" /></AccountFeature>
-            </Page>
-          }
-        />
-        <Route path="/avatar" element={<AccountFeature capability="can_use_avatar"><Page><AvatarPage /></Page></AccountFeature>} />
-        <Route path="/progress" element={<AccountFeature capability="can_view_visual_progress"><Page><VisualProgress /></Page></AccountFeature>} />
-        <Route path="/orbit" element={<AccountFeature capability="can_use_orbit"><Page><OrbitHome /></Page></AccountFeature>} />
-        <Route path="/orbit/plan" element={<AccountFeature capability="can_use_orbit"><Page><RoutePlanner /></Page></AccountFeature>} />
-        <Route path="/orbit/run" element={<AccountFeature capability="can_use_orbit"><Page><LiveRun /></Page></AccountFeature>} />
-        <Route path="/orbit/debrief/:runId" element={<AccountFeature capability="can_use_orbit"><Page><RunDebrief /></Page></AccountFeature>} />
-        <Route path="/orbit/library" element={<AccountFeature capability="can_use_orbit"><Page><OrbitLibrary /></Page></AccountFeature>} />
-        <Route path="/orbit/induction" element={<AccountFeature capability="can_use_orbit"><Page><MarathonInductionPage /></Page></AccountFeature>} />
-        <Route path="/orbit/campaign" element={<AccountFeature capability="can_use_orbit"><Page><MarathonCampaignPage /></Page></AccountFeature>} />
-        <Route path="/orbit/science" element={<AccountFeature capability="can_use_orbit"><Page><OrbitScience /></Page></AccountFeature>} />
-        <Route path="/settings" element={<Page><FinishedSetup><Settings /></FinishedSetup></Page>} />
-        <Route path="/coach" element={<Page><CoachWorkspace /></Page>} />
-        <Route path="/coach/invite/:token" element={<Page><CoachInvitation /></Page>} />
-        <Route path="/coach-plan" element={<Page><CoachPlan /></Page>} />
-        <Route path="/coach-workouts" element={<AccountFeature capability="can_follow_coach_plan"><Page><WorkoutSection slug="coach" accent={ACCENTS.violet} title="Coach plan" /></Page></AccountFeature>} />
-        <Route path="/player/:slug/:date" element={<Page immersive><Player /></Page>} />
-        <Route path="/log/:slug/:date" element={<Page><TrackedSession /></Page>} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AnimatePresence>
+    // No fade out: a page that waits for the last one to leave never opened when that one had only just appeared.
+    <Routes location={location} key={location.pathname}>
+      <Route path="/" element={<Page><AvatarStartingPoints key={data.profile?.user_id} />{settingsOnly ? <AccountFeature capability="can_rebuild_fitness_plan"><WorkoutSection slug="transition" accent={ACCENTS.teal} title="Transition Phase" /></AccountFeature> : <FinishedSetup>{simple ? <SimpleHome /> : <Portal />}</FinishedSetup>}</Page>} />
+      <Route path="/nutrition" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><Nutrition /></FinishedSetup></Page></AccountFeature>} />
+      <Route
+        path="/transition"
+        element={
+          <Page>
+            <AccountFeature capability="can_rebuild_fitness_plan"><WorkoutSection slug="transition" accent={ACCENTS.teal} title="Transition Phase" /></AccountFeature>
+          </Page>
+        }
+      />
+      <Route
+        path="/main-phase"
+        element={
+          <Page>
+            <AccountFeature capability="can_rebuild_fitness_plan"><WorkoutSection slug="main" accent={ACCENTS.violet} title="Main Phase" /></AccountFeature>
+          </Page>
+        }
+      />
+      <Route
+        path="/custom-workouts"
+        element={
+          <Page>
+            <AccountFeature capability="can_create_custom_workouts"><WorkoutSection slug="custom" accent={ACCENTS.violet} title="Custom workouts" /></AccountFeature>
+          </Page>
+        }
+      />
+      <Route path="/avatar" element={<AccountFeature capability="can_use_avatar"><Page><AvatarPage /></Page></AccountFeature>} />
+      <Route path="/progress" element={<AccountFeature capability="can_view_visual_progress"><Page><VisualProgress /></Page></AccountFeature>} />
+      <Route path="/orbit" element={<AccountFeature capability="can_use_orbit"><Page><OrbitHome /></Page></AccountFeature>} />
+      <Route path="/orbit/plan" element={<AccountFeature capability="can_use_orbit"><Page><RoutePlanner /></Page></AccountFeature>} />
+      <Route path="/orbit/run" element={<AccountFeature capability="can_use_orbit"><Page><LiveRun /></Page></AccountFeature>} />
+      <Route path="/orbit/debrief/:runId" element={<AccountFeature capability="can_use_orbit"><Page><RunDebrief /></Page></AccountFeature>} />
+      <Route path="/orbit/library" element={<AccountFeature capability="can_use_orbit"><Page><OrbitLibrary /></Page></AccountFeature>} />
+      <Route path="/orbit/induction" element={<AccountFeature capability="can_use_orbit"><Page><MarathonInductionPage /></Page></AccountFeature>} />
+      <Route path="/orbit/campaign" element={<AccountFeature capability="can_use_orbit"><Page><MarathonCampaignPage /></Page></AccountFeature>} />
+      <Route path="/orbit/science" element={<AccountFeature capability="can_use_orbit"><Page><OrbitScience /></Page></AccountFeature>} />
+      <Route path="/settings" element={<Page><FinishedSetup><Settings /></FinishedSetup></Page>} />
+      <Route path="/coach" element={<Page><CoachWorkspace /></Page>} />
+      <Route path="/coach/invite/:token" element={<Page><CoachInvitation /></Page>} />
+      <Route path="/coach-plan" element={<Page><CoachPlan /></Page>} />
+      <Route path="/coach-workouts" element={<AccountFeature capability="can_follow_coach_plan"><Page><WorkoutSection slug="coach" accent={ACCENTS.violet} title="Coach plan" /></Page></AccountFeature>} />
+      <Route path="/player/:slug/:date" element={<Page immersive><Player /></Page>} />
+      <Route path="/log/:slug/:date" element={<Page><TrackedSession /></Page>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }
 
 /* Meal + supplement reminders run whenever the app is open and signed in */
 function Reminders() {
   const { data } = useStore()
+  const food = useFoodStore()
   const { language } = useLanguage()
-  useEffect(() => {
-    return startReminderLoop(() => ({
-      meals: data.meals,
-      supplements: data.supplements,
-      trainingTime: data.profile?.training_time ?? '19:00',
-      enabled: data.settings?.notifications_on ?? false,
-    }), (text) => translateInterfaceText(text, language))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.meals, data.supplements, data.profile?.training_time, data.settings?.notifications_on, language])
+  const latest = useRef({ data, food, language })
+  latest.current = { data, food, language }
+  useEffect(() => startReminderLoop(() => ({ ...latest.current, t: (text) => translateInterfaceText(text, latest.current.language) })), [])
   return null
 }
 
@@ -299,7 +292,8 @@ function Shell() {
           onSwitch={() => void returnToPersonaIntro()}
         />
       )}
-      <Reminders />
+      {/* Without app access the food store is not there. */}
+      {appUnlocked && <Reminders />}
       <Toasts items={toasts} />
     </PrivateStoreScope>
   )

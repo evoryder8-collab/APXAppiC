@@ -30,7 +30,7 @@ import {
 import { ACCENTS } from '../../lib/theme'
 import { buildPlanBriefing, type PlanBriefing, type PlanBriefingBulletIcon } from '../../lib/planBriefing'
 import { presetForPerson, recommendedGoalForTrainingGoal } from '../../lib/nutrition'
-import { planBriefingExit } from '../../lib/simpleMode'
+import { planBriefingExit, startingInSimple } from '../../lib/simpleMode'
 import { useStore } from '../../store/AppStore'
 import { AccentChip, GhostButton, GlassCard, GradientButton, Sheet } from '../ui'
 
@@ -449,8 +449,8 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
   const install = (): void => {
     if (![0, 1, 2, 3, 4].every((requiredStep) => isTrainingInductionStepComplete(requiredStep, draft, answered))) return
     const userId = data.profile?.user_id ?? data.settings?.user_id
-    const settings = data.settings
-    if (!userId || !settings) return
+    if (!userId || !data.settings) return
+    const settings = startingInSimple(data.settings, data.profile)
     /*
      * Installing a starter plan narrows every calendar to the generated days.
      * The established programme is not deleted, but it disappears from view,
@@ -459,7 +459,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
      */
     const replacingExistingPlan = hasTrainingPhaseDays(data) && !settings.addons.training_induction
     if (replacingExistingPlan && !window.confirm(copy.replaceConfirm)) return
-    let addons = protectOriginalTrainingProgrammeAddons(data) ?? settings.addons
+    let addons = protectOriginalTrainingProgrammeAddons({ ...data, settings }) ?? settings.addons
     if (settings.addons.training_induction) {
       addons = invalidateTrainingPlanAddons(addons)
     }

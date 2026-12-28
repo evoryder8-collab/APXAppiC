@@ -1,7 +1,7 @@
 import { differenceInCalendarDays, format, getISODay, parseISO, subDays } from 'date-fns'
 import { catalogExerciseByName, type ExerciseCatalogItem } from '../data/exerciseCatalog.ts'
 import type { AppData, ProgramDay, WorkoutLog, WorkoutSession } from './types'
-import { descriptorForExercise } from './exerciseLogging.ts'
+import { descriptorForExercise, descriptorForWorkoutLog, factsFromLog } from './exerciseLogging.ts'
 import { replayReceiptId, withWorkoutTimingMetadata, withoutWorkoutTimingMetadata, workoutTimingMetadataDate } from './workoutTimingMetadata.ts'
 
 export const MANUAL_WORKOUT_PREFIX = 'APEX_MANUAL_V1'
@@ -167,6 +167,15 @@ export function manualFirstSetNumbers(exercises: ManualExerciseDraft[]): number[
     const previous = counts.get(canonicalName) ?? 0
     counts.set(canonicalName, previous + sets.length)
     return previous + 1
+  })
+}
+
+/** The sets of last time as new ones. How hard they were is not filled in, because nobody has reported it yet. */
+export function setsOfLastTime(last: Iterable<WorkoutLog>, newId: () => string): ManualSetDraft[] {
+  return [...last].sort((a, b) => a.set_no - b.set_no).map((log) => {
+    const { weight, reps, ...facts } = factsFromLog(log)
+    const bodyweight = descriptorForWorkoutLog(log).kind === 'bodyweight'
+    return { ...facts, id: newId(), reps: reps ?? 0, weightKg: weight ?? (bodyweight ? 0 : null), rir: null }
   })
 }
 

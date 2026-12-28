@@ -58,6 +58,8 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["next-card-yes"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 4))
         XCTAssertTrue(saved.waitForNonExistence(timeout: 10))
+        // Breakfast was the last thing of this day, so its moment stands there first.
+        XCTAssertTrue(app.descendants(matching: .any)["next-card-words"].firstMatch.waitForExistence(timeout: 15))
         XCTAssertTrue(nextCardSays("Everything essential is logged", in: app))
         capture("next-done")
     }

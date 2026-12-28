@@ -784,6 +784,7 @@
 "Meal dayline timezone" = "食事タイムラインのタイムゾーン";
 "Meal-specific food memory" = "食事ごとの記憶";
 "Meal and supplement reminders" = "食事とサプリのリマインダー";
+"Turn on reminders" = "リマインダーをオンにする";
 "One quiet reminder at your own meal and supplement times. Nothing comes for what you logged on this iPhone. Opening the app sets the reminders for that day and the next." = "自分で決めた食事とサプリの時間に、控えめな通知を1回送ります。このiPhoneで記録したものは通知しません。アプリを開くたびに、その日と翌日の通知が設定されます。";
 "Switched on for your account, but not on this iPhone yet. Switch it on here to get the reminders." = "アカウントではオンですが、このiPhoneではまだオフです。ここでオンにするとリマインダーが届きます。";
 "This iPhone does not allow notifications from FITR MAX. Allow them in the iPhone settings and the reminders start." = "このiPhoneではFITR MAXの通知が許可されていません。iPhoneの設定で許可するとリマインダーが始まります。";
@@ -2122,6 +2123,8 @@
 "Current programme, home training" = "現在のプログラム、ホームトレーニング";
 "Current weight" = "現在の体重";
 "Custom amount" = "任意の量";
+"You often drink %@. Save it as a button and it takes one tap." = "%@をよく飲んでいます。ボタンとして保存すると、1タップで済みます。";
+"Save %@" = "%@を保存";
 "Custom workout" = "カスタムワークアウト";
 "DAYS / WEEK" = "日 / 週";
 "DISTANCE M" = "距離 M";
@@ -3505,7 +3508,7 @@
 "Full prescription" = "フルメニュー";
 "Full strength ends here. Speed 1.0 is not included." = "フル筋トレはここまで。Speed 1.0は含まれません。";
 "Full training programme" = "フルトレーニングプログラム";
-"Full week" = "1週間フル";
+"Full week" = "1週間達成";
 "Functional stretch flow (saved YouTube favorite)" = "機能的ストレッチフロー（保存したYouTubeのお気に入り）";
 "Future meal plan" = "今後の食事プラン";
 "GABA" = "GABA";
@@ -5629,6 +5632,19 @@
 "Your usual dinner" = "いつもの夕食";
 "Your usual snack" = "いつもの間食";
 "Your usual evening recovery" = "いつもの夜のリカバリー";
+"Welcome, %@. Start with this." = "ようこそ、%@さん。まずはここから。";
+"Welcome. Start with this." = "ようこそ。まずはここから。";
+"You eat breakfast around %@. It is planned for %@." = "朝食はだいたい%@ごろに食べています。予定は%@です。";
+"You eat lunch around %@. It is planned for %@." = "昼食はだいたい%@ごろに食べています。予定は%@です。";
+"You eat dinner around %@. It is planned for %@." = "夕食はだいたい%@ごろに食べています。予定は%@です。";
+"You eat your snack around %@. It is planned for %@." = "間食はだいたい%@ごろに食べています。予定は%@です。";
+"You eat your evening recovery around %@. It is planned for %@." = "夜のリカバリーはだいたい%@ごろにとっています。予定は%@です。";
+"Move it to %@" = "%@に移す";
+"A reminder at %@ lets you log breakfast from the lock screen." = "%@にリマインダーがあれば、ロック画面から朝食を記録できます。";
+"A reminder at %@ lets you log lunch from the lock screen." = "%@にリマインダーがあれば、ロック画面から昼食を記録できます。";
+"A reminder at %@ lets you log dinner from the lock screen." = "%@にリマインダーがあれば、ロック画面から夕食を記録できます。";
+"A reminder at %@ lets you log your snack from the lock screen." = "%@にリマインダーがあれば、ロック画面から間食を記録できます。";
+"A reminder at %@ lets you log your evening recovery from the lock screen." = "%@にリマインダーがあれば、ロック画面から夜のリカバリーを記録できます。";
 "Yes, log it" = "はい、記録する";
 "Log something else" = "別のものを記録";
 "Not now" = "今はしない";
@@ -6187,6 +6203,7 @@
 "Chapter 1" = "第1章";
 "Chapter 2" = "第2章";
 "Chapter 2 unlocked" = "第2章を解放";
+"Chapter %d complete" = "第%d章クリア";
 "Earn all 87 medals to unlock Chapter 2." = "メダルを87個すべて集めると第2章を解放できます。";
 "Playback speed" = "再生速度";
 "Play demo" = "見本を再生";
@@ -6227,6 +6244,9 @@
 "Couldn’t save the set. Try again." = "セットを保存できませんでした。もう一度お試しください。";
 "New personal record" = "自己ベスト更新";
 "Set saved" = "セットを保存しました";
+"Workout saved" = "トレーニングを保存しました";
+"First workout" = "はじめてのトレーニング";
+"and %d more" = "ほか%d件";
 "Quest board" = "クエストボード";
 "Weekly quest" = "今週のクエスト";
 "Weekly quest complete" = "今週のクエスト達成";

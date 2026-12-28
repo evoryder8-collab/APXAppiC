@@ -5,6 +5,7 @@ import { EXERCISE_CATALOG, searchExerciseCatalog, type ExerciseCatalogItem } fro
 import { CoachScopePicker } from '../components/coach/CoachScopePicker'
 import { DecimalInput } from '../components/DecimalInput'
 import { PersonName } from '../components/PersonName'
+import { TimeInput } from '../components/workout/ExerciseFactFields'
 import { coachAPI } from '../lib/coachApi'
 import { coachText } from '../lib/coachCopy'
 import {
@@ -366,11 +367,11 @@ function SessionEditor({ language, session, index, onChange, onRemove, onExercis
         {session.exercises.map((exercise) => (
           <div key={exercise.id} className="rounded-2xl border border-white bg-white/85 p-3">
             <div className="flex items-start justify-between gap-3"><p className="min-w-0 break-words text-sm font-black text-ink">{exercise.name}</p><button type="button" onClick={() => onChange({ exercises: session.exercises.filter((item) => item.id !== exercise.id) })} className="shrink-0 text-[10px] font-black text-rose-600">{t('Remove')}</button></div>
-            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-7">
               <MiniNumber label={t('sets')} value={exercise.sets} min={1} max={20} onChange={(sets) => onExerciseChange(exercise.id, { sets })} />
               <MiniNumber label="Minimum" value={exercise.target_min} min={1} max={9999} onChange={(target_min) => onExerciseChange(exercise.id, { target_min })} />
               <MiniNumber label="Maximum" value={exercise.target_max} min={1} max={9999} onChange={(target_max) => onExerciseChange(exercise.id, { target_max })} />
-              <MiniNumber label={`${t('rest')} s`} value={exercise.rest_seconds} min={0} max={900} onChange={(rest_seconds) => onExerciseChange(exercise.id, { rest_seconds })} />
+              <div className="col-span-2"><TimeInput label={t('rest')} value={exercise.rest_seconds} max={900} onChange={(next) => onExerciseChange(exercise.id, { rest_seconds: next ?? 0 })} /></div>
               <label className="flex items-end gap-1 pb-2 text-[9px] font-bold text-ink-soft"><input type="checkbox" checked={exercise.per_side} onChange={(event) => onExerciseChange(exercise.id, { per_side: event.target.checked })} className="h-4 w-4 accent-violet-600" />{t('per side')}</label>
               <label className="flex items-end gap-1 pb-2 text-[9px] font-bold text-ink-soft"><input type="checkbox" checked={exercise.optional} onChange={(event) => onExerciseChange(exercise.id, { optional: event.target.checked })} className="h-4 w-4 accent-violet-600" />{t('Optional')}</label>
             </div>

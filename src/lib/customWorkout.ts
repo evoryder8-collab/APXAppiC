@@ -278,7 +278,7 @@ export interface CustomWorkoutGroupAssignment {
 
 export function customWorkoutTargetLabel(unit: string): string {
   switch (unit) {
-    case 'seconds': return 'Seconds'
+    case 'seconds': return 'TIME'
     case 'minutes': return 'Minutes'
     case 'metres': return 'Distance (m)'
     case 'steps': return 'Steps'

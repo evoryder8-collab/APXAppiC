@@ -15,7 +15,7 @@ function selection(id: string, linkedToNext = false): CustomWorkoutSelection {
 
 test('custom workout targets name distance and time honestly', () => {
   assert.equal(customWorkoutTargetLabel('reps'), 'Repetitions')
-  assert.equal(customWorkoutTargetLabel('seconds'), 'Seconds')
+  assert.equal(customWorkoutTargetLabel('seconds'), 'TIME')
   assert.equal(customWorkoutTargetLabel('minutes'), 'Minutes')
   assert.equal(customWorkoutTargetLabel('metres'), 'Distance (m)')
   assert.equal(customWorkoutTargetLabel('steps'), 'Steps')

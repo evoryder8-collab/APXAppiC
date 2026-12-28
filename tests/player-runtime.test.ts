@@ -40,6 +40,7 @@ test('the next set defaults to the most recently entered real load', () => {
   assert.equal(prefillSetWeight([17], 2, null, 2.5), 17)
   assert.equal(prefillSetWeight([17, 20], 3, null, 2.5), 20)
   assert.equal(prefillSetWeight([], 1, 12.5, 2.5), 12.5)
+  assert.equal(prefillSetWeight([null, 45], 1, 45, 40), 40, 'a weight changed in set 2 leaves set 1 as it was done')
 })
 
 test('the next set remembers corrected reps before falling back to its plan', () => {

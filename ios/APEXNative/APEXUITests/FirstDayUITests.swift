@@ -256,7 +256,8 @@ final class FirstDayUITests: XCTestCase {
     func testWhoeverQuitsOnTheRevealSeesItOnceMoreInTheApp() {
         openReveal("plan").terminate()
         let app = configuredApp()
-        app.launchArguments += ["-apex-ui-test-installed-plan", "-fitr-ui-test-first-run-owner"]
+        // The account the first run of the fixture makes.
+        app.launchArguments += ["-apex-ui-test-installed-plan", "-fitr-ui-test-owner", "7d3e70bf-c420-4b66-90ae-5a103465f1c1"]
         app.launch()
         XCTAssertTrue(app.staticTexts["reveal-title"].waitForExistence(timeout: 12))
         capture("reveal-in-the-portal")

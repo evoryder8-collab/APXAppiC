@@ -784,6 +784,7 @@
 "Meal dayline timezone" = "Zeitzone der Mahlzeitenachse";
 "Meal-specific food memory" = "Mahlzeitbezogenes Gedächtnis";
 "Meal and supplement reminders" = "Erinnerungen für Mahlzeiten und Supplements";
+"Turn on reminders" = "Erinnerungen einschalten";
 "One quiet reminder at your own meal and supplement times. Nothing comes for what you logged on this iPhone. Opening the app sets the reminders for that day and the next." = "Eine leise Erinnerung zu deinen eigenen Essens- und Supplementzeiten. Für das, was du auf diesem iPhone erfasst hast, kommt nichts. Jedes Öffnen der App stellt die Erinnerungen für diesen und den nächsten Tag.";
 "Switched on for your account, but not on this iPhone yet. Switch it on here to get the reminders." = "Für dein Konto eingeschaltet, aber noch nicht auf diesem iPhone. Schalte es hier ein, um die Erinnerungen zu bekommen.";
 "This iPhone does not allow notifications from FITR MAX. Allow them in the iPhone settings and the reminders start." = "Dieses iPhone lässt keine Mitteilungen von FITR MAX zu. Erlaube sie in den iPhone-Einstellungen, dann kommen die Erinnerungen.";
@@ -2122,6 +2123,8 @@
 "Current programme, home training" = "Aktuelles Programm, Heimtraining";
 "Current weight" = "Aktuelles Gewicht";
 "Custom amount" = "Eigene Menge";
+"You often drink %@. Save it as a button and it takes one tap." = "Du trinkst oft %@. Speichere die Menge als Button, dann genügt ein Tippen.";
+"Save %@" = "%@ speichern";
 "Custom workout" = "Eigenes Workout";
 "DAYS / WEEK" = "TAGE / WOCHE";
 "DISTANCE M" = "DISTANZ M";
@@ -5629,6 +5632,19 @@
 "Your usual dinner" = "Dein übliches Abendessen";
 "Your usual snack" = "Dein üblicher Snack";
 "Your usual evening recovery" = "Deine übliche abendliche Regeneration";
+"Welcome, %@. Start with this." = "Willkommen, %@. Fang hiermit an.";
+"Welcome. Start with this." = "Willkommen. Fang hiermit an.";
+"You eat breakfast around %@. It is planned for %@." = "Du frühstückst meist gegen %@. Geplant ist %@.";
+"You eat lunch around %@. It is planned for %@." = "Du isst meist gegen %@ zu Mittag. Geplant ist %@.";
+"You eat dinner around %@. It is planned for %@." = "Du isst meist gegen %@ zu Abend. Geplant ist %@.";
+"You eat your snack around %@. It is planned for %@." = "Du isst deinen Snack meist gegen %@. Geplant ist %@.";
+"You eat your evening recovery around %@. It is planned for %@." = "Du nimmst deine abendliche Regeneration meist gegen %@ zu dir. Geplant ist %@.";
+"Move it to %@" = "Auf %@ verschieben";
+"A reminder at %@ lets you log breakfast from the lock screen." = "Mit einer Erinnerung um %@ kannst du das Frühstück auf dem Sperrbildschirm erfassen.";
+"A reminder at %@ lets you log lunch from the lock screen." = "Mit einer Erinnerung um %@ kannst du das Mittagessen auf dem Sperrbildschirm erfassen.";
+"A reminder at %@ lets you log dinner from the lock screen." = "Mit einer Erinnerung um %@ kannst du das Abendessen auf dem Sperrbildschirm erfassen.";
+"A reminder at %@ lets you log your snack from the lock screen." = "Mit einer Erinnerung um %@ kannst du deinen Snack auf dem Sperrbildschirm erfassen.";
+"A reminder at %@ lets you log your evening recovery from the lock screen." = "Mit einer Erinnerung um %@ kannst du deine abendliche Regeneration auf dem Sperrbildschirm erfassen.";
 "Yes, log it" = "Ja, erfassen";
 "Log something else" = "Etwas anderes erfassen";
 "Not now" = "Nicht jetzt";
@@ -6187,6 +6203,7 @@
 "Chapter 1" = "Kapitel 1";
 "Chapter 2" = "Kapitel 2";
 "Chapter 2 unlocked" = "Kapitel 2 freigeschaltet";
+"Chapter %d complete" = "Kapitel %d geschafft";
 "Earn all 87 medals to unlock Chapter 2." = "Sammle alle 87 Medaillen für Kapitel 2.";
 "Playback speed" = "Wiedergabetempo";
 "Play demo" = "Demo abspielen";
@@ -6227,6 +6244,9 @@
 "Couldn’t save the set. Try again." = "Satz konnte nicht gespeichert werden. Versuche es erneut.";
 "New personal record" = "Neuer persönlicher Rekord";
 "Set saved" = "Satz gespeichert";
+"Workout saved" = "Training gespeichert";
+"First workout" = "Erstes Training";
+"and %d more" = "und noch %d";
 "Quest board" = "Missionen";
 "Weekly quest" = "Wochenmission";
 "Weekly quest complete" = "Wochenmission geschafft";

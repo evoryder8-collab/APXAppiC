@@ -784,6 +784,7 @@
 "Meal dayline timezone" = "Zitzone vo de Mahlzitenachse";
 "Meal-specific food memory" = "Mahlzitbezogens Gedächtnis";
 "Meal and supplement reminders" = "Erinnerige für Mahlzite und Supplements";
+"Turn on reminders" = "Erinnerige iischalte";
 "One quiet reminder at your own meal and supplement times. Nothing comes for what you logged on this iPhone. Opening the app sets the reminders for that day and the next." = "E liisi Erinnerig zu dine eigene Ässens- und Supplementziite. Für das, wo du uf dem iPhone erfasst hesch, chunnt nüt. Jedes Mal, wenn du d App ufmachsch, stellt sie d Erinnerige für dä und de nächscht Tag.";
 "Switched on for your account, but not on this iPhone yet. Switch it on here to get the reminders." = "Für dis Konto iigschaltet, aber nonig uf dem iPhone. Schalt s da ii, denn chömed d Erinnerige.";
 "This iPhone does not allow notifications from FITR MAX. Allow them in the iPhone settings and the reminders start." = "Das iPhone laht kei Mitteilige vo FITR MAX zue. Erlaub sie i de iPhone-Iistellige, denn chömed d Erinnerige.";
@@ -2122,6 +2123,8 @@
 "Current programme, home training" = "Aktuelles Programm, Heimtraining";
 "Current weight" = "Aktuelles Gewicht";
 "Custom amount" = "Eigene Menge";
+"You often drink %@. Save it as a button and it takes one tap." = "Du trinksch oft %@. Speichere d Mängi als Button, denn langet eis Tippe.";
+"Save %@" = "%@ speichere";
 "Custom workout" = "Eigenes Workout";
 "DAYS / WEEK" = "TAGE / WOCHE";
 "DISTANCE M" = "DISTANZ M";
@@ -3505,7 +3508,7 @@
 "Full prescription" = "Volle Vorgabe";
 "Full strength ends here. Speed 1.0 is not included." = "Hier endet das Krafttraining. Speed 1.0 ist nicht enthalten.";
 "Full training programme" = "Komplettes Trainingsprogramm";
-"Full week" = "Volle Woche";
+"Full week" = "Volli Wuche";
 "Functional stretch flow (saved YouTube favorite)" = "Funktioneller Stretch-Flow (gespeicherter YouTube-Favorit)";
 "Future meal plan" = "Künftiger Speiseplan";
 "GABA" = "GABA";
@@ -5629,6 +5632,19 @@
 "Your usual dinner" = "Dis übliche Znacht";
 "Your usual snack" = "Dis übliche Zvieri";
 "Your usual evening recovery" = "Dini üblichi abendlichi Regeneration";
+"Welcome, %@. Start with this." = "Willkomme, %@. Fang demit aa.";
+"Welcome. Start with this." = "Willkomme. Fang demit aa.";
+"You eat breakfast around %@. It is planned for %@." = "Du issisch s Zmorge meischtens gäge %@. Planet isch %@.";
+"You eat lunch around %@. It is planned for %@." = "Du issisch s Zmittag meischtens gäge %@. Planet isch %@.";
+"You eat dinner around %@. It is planned for %@." = "Du issisch s Znacht meischtens gäge %@. Planet isch %@.";
+"You eat your snack around %@. It is planned for %@." = "Du issisch s Zvieri meischtens gäge %@. Planet isch %@.";
+"You eat your evening recovery around %@. It is planned for %@." = "Du nimmsch dini abendlichi Regeneration meischtens gäge %@. Planet isch %@.";
+"Move it to %@" = "Uf %@ verschiebe";
+"A reminder at %@ lets you log breakfast from the lock screen." = "Mit ere Erinnerig am %@ chasch s Zmorge uf em Sperrbildschirm erfasse.";
+"A reminder at %@ lets you log lunch from the lock screen." = "Mit ere Erinnerig am %@ chasch s Zmittag uf em Sperrbildschirm erfasse.";
+"A reminder at %@ lets you log dinner from the lock screen." = "Mit ere Erinnerig am %@ chasch s Znacht uf em Sperrbildschirm erfasse.";
+"A reminder at %@ lets you log your snack from the lock screen." = "Mit ere Erinnerig am %@ chasch s Zvieri uf em Sperrbildschirm erfasse.";
+"A reminder at %@ lets you log your evening recovery from the lock screen." = "Mit ere Erinnerig am %@ chasch dini abendlichi Regeneration uf em Sperrbildschirm erfasse.";
 "Yes, log it" = "Ja, erfasse";
 "Log something else" = "Öppis anders erfasse";
 "Not now" = "Nöd jetzt";
@@ -6187,6 +6203,7 @@
 "Chapter 1" = "Kapitel 1";
 "Chapter 2" = "Kapitel 2";
 "Chapter 2 unlocked" = "Kapitel 2 freigschaltet";
+"Chapter %d complete" = "Kapitel %d gschafft";
 "Earn all 87 medals to unlock Chapter 2." = "Sammle alli 87 Medaille für Kapitel 2.";
 "Playback speed" = "Abspieltempo";
 "Play demo" = "Demo abspiele";
@@ -6227,6 +6244,9 @@
 "Couldn’t save the set. Try again." = "De Satz isch nöd gspeicheret worde. Probier’s nomal.";
 "New personal record" = "Neie persönliche Rekord";
 "Set saved" = "Satz gspeicheret";
+"Workout saved" = "Training gspeicheret";
+"First workout" = "Ersts Training";
+"and %d more" = "und no %d";
 "Quest board" = "Missione";
 "Weekly quest" = "Wuchemission";
 "Weekly quest complete" = "Wuchemission gschafft";

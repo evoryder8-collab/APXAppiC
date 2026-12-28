@@ -173,7 +173,7 @@ test('a blank load is not called bodyweight and a timed hold prints its time', (
   ]
   const report = buildReport(data, 'main', originalDate, originalDate)
   assert.ok(report.includes('  - Set 1: 8 reps, RIR 2'), report)
-  assert.ok(report.includes('  - Set 1: 60 s\n'), report)
+  assert.ok(report.includes('  - Set 1: 1 min\n'), report)
   assert.ok(report.includes('  - Set 1: bodyweight, 12 reps, RIR 2'), report)
   assert.equal(report.split('bodyweight').length - 1, 1, 'only the push-up is bodyweight work')
 })

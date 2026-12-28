@@ -187,7 +187,7 @@ function minutes(clock: string): number {
   return hours * 60 + mins
 }
 
-function plannedKind(meal: Pick<Meal, 'name' | 'time'>): MealBlockKind {
+export function plannedKind(meal: Pick<Meal, 'name' | 'time'>): MealBlockKind {
   const name = meal.name.toLocaleLowerCase()
   if (/post[ -]?workout|after training|recovery|după antrenament|หลังฝึก/.test(name)) return 'post_workout'
   if (/snack|gustare|shake/.test(name)) return 'snack'

@@ -227,6 +227,10 @@ final class WatchHydrationStore: ObservableObject {
         )
     }
 
+    func takesGoalOfToday() -> Bool {
+        WatchHydrationGoal.take(day: dayClock.day(), ownerID: activeOwnerID, defaults: defaults)
+    }
+
     func toggleSupplement(_ itemID: UUID, ownerID: UUID) {
         guard supplementOwnerID == ownerID, supplements.snapshot?.ownerID == ownerID else { return }
         let day = dayClock.day()

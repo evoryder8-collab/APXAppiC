@@ -1544,6 +1544,20 @@ final class WatchHydrationFillStateTests: XCTestCase {
         XCTAssertFalse(state.primaryAmount.localizedCaseInsensitiveContains("today"))
     }
 
+    func testTheWatchCelebratesTheWaterGoalOncePerAccountAndDay() throws {
+        let suite = "fitr.tests.watch-goal"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let owner = UUID()
+
+        XCTAssertTrue(WatchHydrationGoal.take(day: "2026-12-28", ownerID: owner, defaults: defaults))
+        XCTAssertFalse(WatchHydrationGoal.take(day: "2026-12-28", ownerID: owner, defaults: defaults), "Removed and added again")
+        XCTAssertTrue(WatchHydrationGoal.take(day: "2026-12-28", ownerID: UUID(), defaults: defaults), "Another account")
+        XCTAssertFalse(WatchHydrationGoal.take(day: "2026-12-28", ownerID: owner, defaults: defaults), "Back to the first one")
+        XCTAssertTrue(WatchHydrationGoal.take(day: "2026-12-29", ownerID: owner, defaults: defaults))
+    }
+
     func testGaugeAnimationRunsOnlyWhileTheAppIsActivelyVisible() {
         XCTAssertTrue(
             WatchHydrationAnimationPolicy.shouldAnimate(

@@ -361,6 +361,7 @@ enum APEXDebugFixture {
 
     /// A plain account on the Simple page whose Next card shows one kind of step, at whatever hour the test runs:
     /// "usual", "yesterday", "first", "planned", "coming", "supplements", "workout", "water" or "done".
+    /// "evening" has everything but its supplements, so one tap completes the day. "joined" is the day the person signed up.
     static func nextCard(_ kind: String, in data: inout DashboardData) {
         guard let owner = data.profile?.userID, let breakfast = data.loggedMeals.first else { return }
         let today = data.accountDay()
@@ -370,11 +371,12 @@ enum APEXDebugFixture {
         }
         // Breakfast lasts all day, so no other meal can end it. Only the coming lunch follows it.
         data.settings?.addons["meal_blocks"] = .object(["blocks": .array([
-            block("breakfast", "00:00", true), block("lunch", "23:59", kind == "coming"),
-            block("snack", "16:00", false), block("dinner", "19:00", false), block("post_workout", "21:00", false),
+            block("breakfast", "00:00", true), block("lunch", "23:59", ["coming", "evening"].contains(kind)),
+            block("snack", "16:00", false), block("dinner", "19:00", kind == "evening"), block("post_workout", "21:00", false),
         ])])
         data.settings?.addons["uiMode"] = .string(PortalUIMode.simple.rawValue)
-        data.settings?.addons["simple_next_card_water"] = .bool(kind == "water")
+        data.settings?.addons["simple_next_card_water"] = .bool(["water", "evening", "joined"].contains(kind))
+        if kind != "joined" { data.profile?.baselineDate = APEXDateMath.adding(days: -60, to: today) }
         data.loggedMeals = []
         data.loggedFoodEntries = []
         func eat(_ slot: String, daysAgo: Int) {
@@ -397,8 +399,14 @@ enum APEXDebugFixture {
             eat("breakfast", daysAgo: day)
             if kind == "coming" { eat("lunch", daysAgo: day) }
         }
-        if !["usual", "yesterday", "first", "planned"].contains(kind) { eat("breakfast", daysAgo: 0) }
-        if kind == "supplements" {
+        if !["usual", "yesterday", "first", "planned", "joined"].contains(kind) { eat("breakfast", daysAgo: 0) }
+        if kind == "evening" {
+            eat("lunch", daysAgo: 0)
+            eat("dinner", daysAgo: 0)
+            data.programDays = []
+            for index in data.dailyLogs.indices where data.dailyLogs[index].date == today { data.dailyLogs[index].waterL = 6 }
+        }
+        if kind == "supplements" || kind == "evening" {
             data.supplements = data.supplements.prefix(2).map { item in
                 var item = item
                 (item.clockTime, item.groupLabel) = (hour, "Breakfast")
@@ -407,7 +415,11 @@ enum APEXDebugFixture {
         } else {
             data.supplements = []
         }
-        if kind == "workout" {
+        if kind == "joined" {
+            data.dailyLogs = []
+            if PersonName.given(data.profile?.displayName) != nil { data.profile?.displayName = "Sam" }
+        }
+        if kind == "workout" || kind == "joined" {
             data.workoutSessions = []
             data.workoutLogs = []
             data.profile?.trainingTime = hour
@@ -434,6 +446,57 @@ enum APEXDebugFixture {
                 reminderIntervalMinutes: 90, quietHoursStartMinutes: awake + 60, quietHoursEndMinutes: max(0, awake - 540), showsPresetNames: true,
                 confirmationHaptics: true, motionIntensity: "subtle", createdAt: "\(today)T00:00:00Z", updatedAt: "\(today)T00:00:00Z"
             )
+        }
+    }
+
+    /// Habits that each earn a hint: "water" is 330 ml typed on three days, "meal-time" a breakfast around 08:30 that is
+    /// planned for 07:00, "reminder" a breakfast at its time. "-short" leaves out one day. A plus sign joins two.
+    static func hints(_ kinds: String, in data: inout DashboardData) {
+        guard let owner = data.profile?.userID else { return }
+        let today = data.accountDay(), clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.timeZone = data.accountTimeZone
+        clock.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        for kind in kinds.split(separator: "+") {
+            let missing = kind.hasSuffix("-short") ? 1 : 0
+            func instant(_ daysAgo: Int, _ time: String) -> (day: String, at: String) {
+                let day = APEXDateMath.adding(days: -daysAgo, to: today)
+                return (day, clock.date(from: "\(day) \(time)")!.ISO8601Format())
+            }
+            if kind.hasPrefix("water") {
+                data.hydrationPresets = HydrationLedger.defaultPresetTemplates.map {
+                    HydrationPreset(id: $0.id, userID: owner, name: $0.name, amountML: $0.amountML, kind: $0.kind, paletteToken: $0.paletteToken,
+                                    iconToken: $0.iconToken, sortOrder: $0.sortOrder, enabled: $0.enabled, createdAt: today, updatedAt: today)
+                }
+                for daysAgo in 1...(3 - missing) {
+                    let (day, at) = instant(daysAgo, "12:00:00"), id = UUID()
+                    data.hydrationEvents = (data.hydrationEvents ?? []) + [HydrationEvent(
+                        id: id, userID: owner, clientIdempotencyKey: "ui-water-\(id)", localDate: day, occurredAt: at, amountML: 330,
+                        kind: .water, paletteToken: "aqua", iconToken: "drop.fill", source: .iPhone, createdAt: at, updatedAt: at
+                    )]
+                }
+                continue
+            }
+            data.settings?.addons["meal_blocks"] = .object(["blocks": .array(MealBlocks.defaults.map {
+                .object(["id": .string($0.id), "time": .string($0.time), "enabled": .bool($0.id == "breakfast")])
+            })])
+            let foods = data.foods.prefix(2)
+            data.loggedMeals = []
+            data.loggedFoodEntries = []
+            let times = kind.hasPrefix("meal-time") ? ["08:24:10", "08:31:20", "08:36:05", "08:28:40", "08:33:15"]
+                : ["07:04:10", "06:51:20", "07:16:05", "07:08:40", "06:57:15"]
+            for (index, time) in times.dropLast(missing).enumerated() {
+                let (day, at) = instant(index + 1, time), id = UUID()
+                data.loggedMeals.append(LoggedMeal(
+                    id: id, userID: owner, localDate: day, mealSlot: "breakfast", displayName: "Breakfast", sourcePresetID: nil,
+                    sourcePlannedMealID: nil, loggedAt: at, clientIdempotencyKey: "ui-hint-\(id)", loggedAs: "custom",
+                    totalKcal: 0, totalProteinG: 0, totalCarbsG: 0, totalFatG: 0
+                ))
+                data.loggedFoodEntries += foods.enumerated().map { order, food in
+                    foodEntry(id: UUID(), mealID: id, userID: owner, food: food, foodID: UUID(uuidString: food.id), order: order,
+                              quantity: order == 0 ? 60 : 200, unit: order == 0 ? "g" : "ml")
+                }
+            }
         }
     }
 

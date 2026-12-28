@@ -13,7 +13,7 @@ import {
 } from '../src/lib/exerciseLogging.ts'
 import { compareExerciseProgress, progressForWorkoutLog } from '../src/lib/progression.ts'
 import { buildSessionRecords, hasLoggedFact, type SetEntry } from '../src/lib/workoutSession.ts'
-import { EMPTY_DATA, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
+import { EMPTY_DATA, type AppData, type WorkoutLog, type WorkoutSession } from '../src/lib/types.ts'
 import { workoutReceiptSummary } from '../src/lib/strengthProgress.ts'
 import { workoutInsights } from '../src/lib/workoutInsights.ts'
 import { seedProfile } from '../src/data/seed.ts'
@@ -277,6 +277,22 @@ test('bodyweight work reads the day\'s weighed body and never a default nobody t
   const fresh = { ...EMPTY_DATA, profile: { ...profile, weight_kg: 70 } }
   assert.equal(bodyweightOnDay(fresh, 'user', '2026-11-15'), null)
   assert.equal(bodyweightOnDay({ ...fresh, health_metrics: [{ id: 'scale', user_id: 'user', date: '2026-11-11', weight_kg: 70 }] }, 'user', '2026-11-15'), 70)
+})
+
+test('a day has the weight that was typed, else the measured one, else the last one known', async () => {
+  // iPhone MorningCheckLogic.weight(on:data:)
+  const { dayWeight } = await import('../src/lib/strengthProgress.ts')
+  const typed = (date: string, weight_kg: number) => ({ id: `day-${date}`, user_id: 'user', date, weight_kg })
+  const measured = (date: string, weight_kg: number) => ({ id: `scale-${date}`, user_id: 'user', date, weight_kg, vo2max: null, resting_hr: null })
+  const account = (logs: object[], health_metrics: AppData['health_metrics']) =>
+    ({ ...EMPTY_DATA, profile: { ...seedProfile('user'), weight_kg: 80 }, daily_logs: logs, health_metrics }) as typeof EMPTY_DATA
+  const today = '2026-12-14'
+  assert.deepEqual(dayWeight(account([typed(today, 79)], [measured(today, 78.4)]), today), { kg: 79, source: 'typed' })
+  assert.deepEqual(dayWeight(account([], [measured('2026-12-13', 78.4), measured(today, 78.4)]), today), { kg: 78.4, source: 'measured' }, 'the same weight on two mornings')
+  assert.deepEqual(dayWeight(account([typed('2026-12-12', 79)], [measured('2026-12-10', 78.4)]), today), { kg: 79, source: 'last' })
+  assert.deepEqual(dayWeight(account([], [measured(today, 12)]), today), { kg: 80, source: 'last' }, 'no weight a person can have')
+  assert.deepEqual(dayWeight(account([], [measured('2026-11-09', 78.4)]), '2026-11-09'), { kg: 80, source: 'last' }, 'older builds repeated old readings')
+  assert.equal(dayWeight(EMPTY_DATA, today), null)
 })
 
 test('one bodyweight: the newest weigh-in since 10 November and from 30 to 300 kg, else the profile\'s weight', async () => {
@@ -608,7 +624,7 @@ test('a timed set the catalogue does not know is saved, shown and compared by it
   }
   const [saved] = buildSessionRecords(draft).logs
   assert.deepEqual([saved.duration_seconds, saved.weight_kg, saved.reps], [40, 10, null])
-  assert.deepEqual(workoutLogFactSummary(saved), ['10 kg', '40 sec'])
+  assert.deepEqual(workoutLogFactSummary(saved), ['10 kg', '40 s'])
   // A draft kept from before the update may hold a count: it saves as that count.
   const [counted] = buildSessionRecords({
     ...draft, exercises: [{ ...draft.exercises[0], sets: [{ weight: null, reps: 38, rir: null }] }],
@@ -625,7 +641,7 @@ test('a walk without a distance is saved and shown and earns no cardio credit', 
   const walk = log({ exercise_name: 'Walking', movement_id: 'walk', duration_seconds: 900, rir: null })
   const descriptor = descriptorForExercise({ name: 'Walking', movement_id: walk.movement_id })
   assert.equal(descriptor.kind, 'cardio')
-  assert.deepEqual(workoutLogFactSummary(walk), ['900 sec'])
+  assert.deepEqual(workoutLogFactSummary(walk), ['15 min'])
   const credit = (row: WorkoutLog) => performedWorkoutTypes(row)
   assert.deepEqual([credit(walk), credit({ ...walk, distance_meters: 1_200 })], [[], ['cardio']])
   const observed = (row: WorkoutLog) => [...performedWorkoutObservations({

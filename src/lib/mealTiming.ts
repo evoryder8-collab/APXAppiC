@@ -525,6 +525,23 @@ function shiftIsoDate(date: string, days: number): string {
   return shifted.toISOString().slice(0, 10)
 }
 
+/** The time a new meal opens with: now when that is within three hours of the block's own time on the meal's day,
+ * otherwise the block's own time, so breakfast logged in the afternoon stays in the morning. */
+export function mealFinishTime(day: string, blockTime: string, now: Date, timeZone: string): string {
+  const scheduled = zonedDateTimeToIso(day, blockTime, timeZone)
+  return Math.abs(now.getTime() - Date.parse(scheduled)) <= 3 * 3_600_000 ? now.toISOString() : scheduled
+}
+
+/** The moment behind a clock time picked for a meal of `day`. A late meal can end after midnight, so the
+ * following night counts too once it has passed. */
+export function pickedFinishTime(day: string, clock: string, blockTime: string, now: Date, timeZone: string): string {
+  const sameDay = zonedDateTimeToIso(day, clock, timeZone)
+  const next = zonedDateTimeToIso(shiftIsoDate(day, 1), clock, timeZone)
+  const usual = Date.parse(zonedDateTimeToIso(day, blockTime, timeZone))
+  const isCloser = Math.abs(Date.parse(next) - usual) < Math.abs(Date.parse(sameDay) - usual)
+  return Date.parse(next) <= now.getTime() && isCloser ? next : sameDay
+}
+
 /**
  * A Dayline belongs to the date on which its 03:00 rail starts. Times from
  * midnight through 02:59 therefore live on the following calendar date while

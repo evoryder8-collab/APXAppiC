@@ -1,5 +1,6 @@
 import type { PersonaSlug } from './persona.ts'
-import type { Goal, ProgramSlug, Settings } from './types.ts'
+import { hasSettingsOnlyTrainingState } from './seedRepair.ts'
+import type { AppData, Goal, ProgramSlug, Settings } from './types.ts'
 
 export type UiMode = 'simple' | 'advanced'
 export type WeightUnit = 'kg' | 'lb'
@@ -43,6 +44,14 @@ export function uiModeFromSettings(settings: Settings | null): UiMode {
 
 export function settingsForUiMode(settings: Settings, uiMode: UiMode): Pick<Settings, 'addons'> {
   return { addons: { ...settings.addons, uiMode } }
+}
+
+/** A new account is stored as Simple, because the iPhone reads a missing choice as Advanced. One that was set up
+ * before keeps what it has. Same rule as TrainingInduction.startingInSimple on the iPhone. */
+export function startingInSimple(settings: Settings, profile: AppData['profile']): Settings {
+  const { addons } = settings
+  const wasSetUp = profile != null || (hasSettingsOnlyTrainingState(addons) && addons.training_induction_baseline == null)
+  return addons.uiMode != null || wasSetUp ? settings : { ...settings, addons: { ...addons, uiMode: 'simple' } }
 }
 
 export function planBriefingExit(settings: Settings): { path: '/'; settings: Pick<Settings, 'addons'> } {
