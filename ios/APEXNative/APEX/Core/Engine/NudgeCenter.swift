@@ -222,6 +222,16 @@ final class NudgeCenter {
     /// offer it rather than silently doing nothing.
     private(set) var canAskForPermission = false
 
+    /// Nobody answered the question about reminders on this phone, neither in the app nor in the one iOS asks.
+    func remindersWereNeverAsked(ownerID: UUID) -> Bool {
+        guard activeOwnerID == ownerID, defaults.object(forKey: Self.agreementKey(for: ownerID)) == nil else { return false }
+        #if DEBUG
+        // A test phone was asked long ago.
+        if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-never-asked") { return true }
+        #endif
+        return canAskForPermission
+    }
+
     /// Read the current state without prompting for anything.
     func readPermission(ownerID: UUID) async {
         guard activeOwnerID == ownerID else { return }

@@ -24,7 +24,16 @@ struct NextStepCard: View {
         let undo: (AccountOperationLease) async throws -> Void
     }
 
+    /// One line under the card that saves this meal a tap or a wrong hour.
+    private struct Hint {
+        let tip: Tip
+        let block: MealBlocks.Block
+        /// The hour to move the meal to, or the one its reminder would ring at.
+        let time: String
+    }
+
     private struct Face {
+        var welcome: String?
         var eyebrow: String
         var icon: String
         var color: Color
@@ -42,12 +51,19 @@ struct NextStepCard: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.liesUnderPopover) private var liesUnderPopover
+    @Environment(\.scenePhase) private var scenePhase
     @State private var language = LanguageState.shared
     @State private var outcome: NextStep.Outcome?
     @State private var workout: Workout?
     @State private var receipt: Receipt?
     @State private var failure: String?
     @State private var isBusy = false
+    /// The first day, until something is logged.
+    @State private var isFirstStep = false
+    @State private var hint: Hint?
+    @State private var playing: Celebration.Moment?
+    @State private var isInView = true
 
     let date: Date
     let open: (Opening) -> Void
@@ -56,9 +72,27 @@ struct NextStepCard: View {
     private var isToday: Bool { day == session.data.accountDay() }
     private var glassML: Int { session.waterGlass?.amountML ?? 250 }
 
+    /// The day's moment, once nothing of this page keeps it from being seen.
+    private var ready: Celebration.Moment? {
+        outcome == .allDone && receipt == nil && !isBusy && isInView && !liesUnderPopover ? session.dayMoment : nil
+    }
+
+    /// A workout, a sheet, an alert or another page lies over the card.
+    private var isCovered: Bool {
+        liesUnderPopover || session.openWorkoutScreens > 0 || !session.navigationPath.isEmpty
+            || UIApplication.shared.somethingIsOpen || UIApplication.shared.applicationState != .active
+    }
+
+    /// Long enough to read and to reach a button, longer with VoiceOver.
+    private var stay: Duration { .seconds(UIAccessibility.isVoiceOverRunning ? 20 : 6) }
+
     var body: some View {
         VStack(spacing: 0) {
-            if receipt != nil || outcome != nil {
+            if let playing {
+                CelebrationCard(moment: playing, style: .light)
+                    .padding(.bottom, 15)
+                    .transition(.opacity)
+            } else if receipt != nil || outcome != nil {
                 GlassCard(radius: 31, padding: 18) {
                     ZStack(alignment: .topLeading) {
                         content.id(faceID).transition(.opacity)
@@ -69,8 +103,13 @@ struct NextStepCard: View {
                 .transition(.opacity)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("next-card")
+                if let hint { row(hint) }
             }
         }
+        .onGeometryChange(for: Bool.self) { card in
+            let middle = card.size.height / 2
+            return card.bounds(of: .scrollView).map { $0.minY <= middle && middle <= $0.maxY } ?? true
+        } action: { isInView = $0 }
         .onChange(of: Inputs(revision: session.dataRevision, isToday: isToday), initial: true) { refresh() }
         .task {
             // The hour decides what is due, so the step is worked out again with every new minute.
@@ -84,9 +123,28 @@ struct NextStepCard: View {
         .task(id: isBusy ? nil : receipt?.id) {
             guard receipt != nil, !isBusy else { return }
             // VoiceOver needs time to read the result and to reach Undo.
-            do { try await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 20 : 6)) } catch { return }
+            do { try await Task.sleep(for: stay) } catch { return }
             animate { receipt = nil }
         }
+        .task(id: ready?.id) { if ready != nil { await playMoment() } }
+        .task(id: playing?.id) {
+            guard playing != nil else { return }
+            do { try await Task.sleep(for: stay) } catch { return }
+            withAnimation(APEXMotion.calm) { playing = nil }
+        }
+        .task {
+            // iOS answers at once, or so late that a new row would move the page under a thumb.
+            guard let ownerID = session.data.profile?.userID else { return }
+            let asked = ContinuousClock.now
+            await NudgeCenter.shared.readPermission(ownerID: ownerID)
+            if asked.duration(to: .now) < .milliseconds(300) { chooseHint() }
+        }
+        .onChange(of: scenePhase) { before, _ in
+            guard before == .background else { return }
+            refresh()
+            chooseHint()
+        }
+        .onDisappear { playing = nil }
     }
 
     private var faceID: String {
@@ -143,6 +201,12 @@ struct NextStepCard: View {
 
     private func words(_ face: Face) -> some View {
         VStack(alignment: .leading, spacing: 5) {
+            if let welcome = face.welcome {
+                Text(welcome)
+                    .font(APEXFont.body(16, weight: .bold))
+                    .foregroundStyle(APEXColor.ink)
+                    .padding(.bottom, 5)
+            }
             StackingRow(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: face.icon).foregroundStyle(face.color).accessibilityHidden(true)
                 Text(face.eyebrow).foregroundStyle(APEXColor.secondaryInk)
@@ -224,6 +288,22 @@ struct NextStepCard: View {
         }
     }
 
+    private func row(_ hint: Hint) -> some View {
+        TipRow(
+            text: language.format(hint.block.sentence(for: hint.tip), hint.time, hint.block.time),
+            action: (title: hint.tip == .mealTime ? language.format("Move it to %@", hint.time) : language.text("Turn on reminders"),
+                     perform: { follow(hint) }),
+            close: { close(hint) }
+        )
+        .disabled(isBusy)
+        .padding(.bottom, 15)
+        .transition(.opacity)
+        .onAppear {
+            guard let ownerID = session.data.profile?.userID else { return }
+            Tip.show(hint.tip, on: day, ownerID: ownerID, defaults: session.defaults)
+        }
+    }
+
     // MARK: - What the card says
 
     private func face(of step: NextStep.Step) -> Face {
@@ -265,6 +345,10 @@ struct NextStepCard: View {
         if !step.isDue {
             let clock = String(format: "%02d:%02d", step.minute / 60, step.minute % 60)
             face.eyebrow = "\(language.format("Next at %@", clock)) · \(face.eyebrow)"
+        }
+        if isFirstStep {
+            face.welcome = PersonName.given(session.data.profile?.displayName)
+                .map { language.format("Welcome, %@. Start with this.", $0) } ?? language.text("Welcome. Start with this.")
         }
         return face
     }
@@ -322,10 +406,82 @@ struct NextStepCard: View {
             }
         }
         if stepID(next) != stepID(outcome) { failure = nil }
+        if next != .allDone {
+            // The day is open again: its moment belongs to the save that completes it.
+            if session.dayMoment != nil { session.dayMoment = nil }
+            if playing != nil { withAnimation(APEXMotion.calm) { playing = nil } }
+        }
+        let isFirst = NextStep.isFirstStep(input)
         if outcome == nil, receipt == nil {
-            (outcome, workout) = (next, shown)
+            (outcome, workout, isFirstStep) = (next, shown, isFirst)
+            chooseHint()
         } else {
-            animate { (outcome, workout) = (next, shown) }
+            animate { (outcome, workout, isFirstStep) = (next, shown, isFirst) }
+        }
+        if let hint, receipt != nil || hint.block.kind != meal?.kind { animate { self.hint = nil } }
+    }
+
+    /// The meal the card asks for now.
+    private var meal: MealBlocks.Block? {
+        if case .step(let step) = outcome, case .meal(let block, _) = step.kind { block } else { nil }
+    }
+
+    // MARK: - The day's moment and the hint
+
+    /// Waits until the person can see the card. The moment is remembered as it starts: it may be lost, but never comes twice.
+    private func playMoment() async {
+        while isCovered {
+            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+        }
+        guard let moment = ready, let ownerID = session.data.profile?.userID else { return }
+        session.dayMoment = nil
+        guard moment.id == Celebration.Event.day(day, steps: 0).id else { return }
+        Celebration.remember(moment, today: day, ownerID: ownerID, defaults: session.defaults)
+        withAnimation(APEXMotion.calm) { playing = moment }
+    }
+
+    /// Only called while the page is being drawn, so nothing moves under a thumb that is on its way.
+    private func chooseHint() {
+        guard hint == nil, receipt == nil, isToday, let meal, let ownerID = session.data.profile?.userID,
+              !UIApplication.shared.somethingIsOpen, !liesUnderPopover else { return }
+        let (day, data) = (day, session.data)
+        func mayShow(_ tip: Tip) -> Bool { Tip.mayShow(tip, on: day, ownerID: ownerID, defaults: session.defaults) }
+        // The meal moves first, or its reminder would ring at the wrong time.
+        if mayShow(.mealTime), let time = Tip.mealTime(of: meal, on: day, ownerID: ownerID, data: data) {
+            hint = Hint(tip: .mealTime, block: meal, time: time)
+        } else if mayShow(.mealReminder), NudgeCenter.shared.remindersWereNeverAsked(ownerID: ownerID),
+                  Tip.mealReminder(of: meal, on: day, ownerID: ownerID, data: data) {
+            hint = Hint(tip: .mealReminder, block: meal, time: meal.time)
+        }
+    }
+
+    private func close(_ hint: Hint) {
+        guard let ownerID = session.data.profile?.userID else { return }
+        Tip.close(ownerID: ownerID, defaults: session.defaults)
+        animate { self.hint = nil }
+    }
+
+    private func follow(_ hint: Hint) {
+        guard !isBusy, let operation = session.accountOperationLease() else { return }
+        isBusy = true
+        Task {
+            do {
+                if hint.tip == .mealTime {
+                    try await session.updateMealBlockTime(hint.block.id, to: hint.time, operation: operation)
+                } else {
+                    // Whatever the person answers iOS, the question was asked and does not come back.
+                    _ = try await session.setMealReminders(true, operation: operation)
+                }
+                guard session.accountOperationIsCurrent(operation) else { return }
+                isBusy = false
+                close(hint)
+                refresh()
+            } catch {
+                guard session.accountOperationIsCurrent(operation) else { return }
+                isBusy = false
+                refresh()
+                if !(error is CancellationError) { session.showAlert(for: error) }
+            }
         }
     }
 
@@ -369,7 +525,8 @@ struct NextStepCard: View {
                 isBusy = false
                 animate { receipt = result }
                 refresh()
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                let isDrink = if case .water = step.kind { true } else { false }
+                if !isDrink || session.confirmsDrinks { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                 UIAccessibility.post(notification: .announcement, argument: "\(language.text("Logged")). \(result.what)")
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
@@ -470,6 +627,23 @@ private extension MealBlocks.Block {
         default: "Log meal"
         }
     }
+
+    func sentence(for tip: Tip) -> String {
+        let moves = tip == .mealTime
+        return switch kind {
+        case "breakfast": moves ? "You eat breakfast around %@. It is planned for %@." : "A reminder at %@ lets you log breakfast from the lock screen."
+        case "lunch": moves ? "You eat lunch around %@. It is planned for %@." : "A reminder at %@ lets you log lunch from the lock screen."
+        case "dinner": moves ? "You eat dinner around %@. It is planned for %@." : "A reminder at %@ lets you log dinner from the lock screen."
+        case "snack": moves ? "You eat your snack around %@. It is planned for %@." : "A reminder at %@ lets you log your snack from the lock screen."
+        default: moves ? "You eat your evening recovery around %@. It is planned for %@."
+            : "A reminder at %@ lets you log your evening recovery from the lock screen."
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// A card of `apexPopover` lies over this view. iOS does not count it as presented.
+    @Entry var liesUnderPopover = false
 }
 
 /// The app's quiet glass button, as tall as the primary one it stands beside.

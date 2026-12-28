@@ -783,6 +783,7 @@
 "Meal dayline timezone" = "Fuso orario della linea dei pasti";
 "Meal-specific food memory" = "Memoria per singolo pasto";
 "Meal and supplement reminders" = "Promemoria pasti e integratori";
+"Turn on reminders" = "Attiva i promemoria";
 "One quiet reminder at your own meal and supplement times. Nothing comes for what you logged on this iPhone. Opening the app sets the reminders for that day and the next." = "Un promemoria discreto ai tuoi orari di pasti e integratori. Per ciò che hai registrato su questo iPhone non arriva nulla. Ogni volta che apri l'app vengono impostati i promemoria di quel giorno e del successivo.";
 "Switched on for your account, but not on this iPhone yet. Switch it on here to get the reminders." = "Attivo per il tuo account, ma non ancora su questo iPhone. Attivalo qui per ricevere i promemoria.";
 "This iPhone does not allow notifications from FITR MAX. Allow them in the iPhone settings and the reminders start." = "Questo iPhone non consente le notifiche di FITR MAX. Consentile nelle impostazioni dell'iPhone e i promemoria iniziano.";
@@ -2116,6 +2117,8 @@
 "Current programme, home training" = "Programma attuale, allenamento a casa";
 "Current weight" = "Peso attuale";
 "Custom amount" = "Quantità personalizzata";
+"You often drink %@. Save it as a button and it takes one tap." = "Bevi spesso %@. Salva la quantità come pulsante e basterà un tocco.";
+"Save %@" = "Salva %@";
 "Custom workout" = "Allenamento personalizzato";
 "DAYS / WEEK" = "GIORNI / SETTIMANA";
 "DISTANCE M" = "DISTANZA M";
@@ -5623,6 +5626,19 @@
 "Your usual dinner" = "La tua cena abituale";
 "Your usual snack" = "Il tuo spuntino abituale";
 "Your usual evening recovery" = "Il tuo recupero serale abituale";
+"Welcome, %@. Start with this." = "Ti diamo il benvenuto, %@. Inizia da qui.";
+"Welcome. Start with this." = "Ti diamo il benvenuto. Inizia da qui.";
+"You eat breakfast around %@. It is planned for %@." = "Di solito fai colazione verso le %@. È prevista alle %@.";
+"You eat lunch around %@. It is planned for %@." = "Di solito pranzi verso le %@. Il pranzo è previsto alle %@.";
+"You eat dinner around %@. It is planned for %@." = "Di solito ceni verso le %@. La cena è prevista alle %@.";
+"You eat your snack around %@. It is planned for %@." = "Di solito fai lo spuntino verso le %@. È previsto alle %@.";
+"You eat your evening recovery around %@. It is planned for %@." = "Di solito fai il recupero serale verso le %@. È previsto alle %@.";
+"Move it to %@" = "Sposta alle %@";
+"A reminder at %@ lets you log breakfast from the lock screen." = "Con un promemoria alle %@ puoi registrare la colazione dalla schermata di blocco.";
+"A reminder at %@ lets you log lunch from the lock screen." = "Con un promemoria alle %@ puoi registrare il pranzo dalla schermata di blocco.";
+"A reminder at %@ lets you log dinner from the lock screen." = "Con un promemoria alle %@ puoi registrare la cena dalla schermata di blocco.";
+"A reminder at %@ lets you log your snack from the lock screen." = "Con un promemoria alle %@ puoi registrare lo spuntino dalla schermata di blocco.";
+"A reminder at %@ lets you log your evening recovery from the lock screen." = "Con un promemoria alle %@ puoi registrare il recupero serale dalla schermata di blocco.";
 "Yes, log it" = "Sì, registra";
 "Log something else" = "Registra altro";
 "Not now" = "Non ora";

@@ -1111,11 +1111,9 @@ private struct DailyLogCard: View {
                                     guard let operation = session.accountOperationLease() else { return }
                                     Task {
                                         do {
-                                            try await session.finalizeActivityDay(
-                                                date,
-                                                targets: targets,
-                                                operation: operation
-                                            )
+                                            try await session.countingTheDay {
+                                                try await session.finalizeActivityDay(date, targets: targets, operation: operation)
+                                            }
                                         } catch is CancellationError {
                                             return
                                         } catch {

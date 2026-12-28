@@ -415,7 +415,10 @@ enum APEXDebugFixture {
         } else {
             data.supplements = []
         }
-        if kind == "joined" { data.dailyLogs = [] }
+        if kind == "joined" {
+            data.dailyLogs = []
+            if PersonName.given(data.profile?.displayName) != nil { data.profile?.displayName = "Sam" }
+        }
         if kind == "workout" || kind == "joined" {
             data.workoutSessions = []
             data.workoutLogs = []
@@ -443,6 +446,57 @@ enum APEXDebugFixture {
                 reminderIntervalMinutes: 90, quietHoursStartMinutes: awake + 60, quietHoursEndMinutes: max(0, awake - 540), showsPresetNames: true,
                 confirmationHaptics: true, motionIntensity: "subtle", createdAt: "\(today)T00:00:00Z", updatedAt: "\(today)T00:00:00Z"
             )
+        }
+    }
+
+    /// Habits that each earn a hint: "water" is 330 ml typed on three days, "meal-time" a breakfast around 08:30 that is
+    /// planned for 07:00, "reminder" a breakfast at its time. "-short" leaves out one day. A plus sign joins two.
+    static func hints(_ kinds: String, in data: inout DashboardData) {
+        guard let owner = data.profile?.userID else { return }
+        let today = data.accountDay(), clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.timeZone = data.accountTimeZone
+        clock.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        for kind in kinds.split(separator: "+") {
+            let missing = kind.hasSuffix("-short") ? 1 : 0
+            func instant(_ daysAgo: Int, _ time: String) -> (day: String, at: String) {
+                let day = APEXDateMath.adding(days: -daysAgo, to: today)
+                return (day, clock.date(from: "\(day) \(time)")!.ISO8601Format())
+            }
+            if kind.hasPrefix("water") {
+                data.hydrationPresets = HydrationLedger.defaultPresetTemplates.map {
+                    HydrationPreset(id: $0.id, userID: owner, name: $0.name, amountML: $0.amountML, kind: $0.kind, paletteToken: $0.paletteToken,
+                                    iconToken: $0.iconToken, sortOrder: $0.sortOrder, enabled: $0.enabled, createdAt: today, updatedAt: today)
+                }
+                for daysAgo in 1...(3 - missing) {
+                    let (day, at) = instant(daysAgo, "12:00:00"), id = UUID()
+                    data.hydrationEvents = (data.hydrationEvents ?? []) + [HydrationEvent(
+                        id: id, userID: owner, clientIdempotencyKey: "ui-water-\(id)", localDate: day, occurredAt: at, amountML: 330,
+                        kind: .water, paletteToken: "aqua", iconToken: "drop.fill", source: .iPhone, createdAt: at, updatedAt: at
+                    )]
+                }
+                continue
+            }
+            data.settings?.addons["meal_blocks"] = .object(["blocks": .array(MealBlocks.defaults.map {
+                .object(["id": .string($0.id), "time": .string($0.time), "enabled": .bool($0.id == "breakfast")])
+            })])
+            let foods = data.foods.prefix(2)
+            data.loggedMeals = []
+            data.loggedFoodEntries = []
+            let times = kind.hasPrefix("meal-time") ? ["08:24:10", "08:31:20", "08:36:05", "08:28:40", "08:33:15"]
+                : ["07:04:10", "06:51:20", "07:16:05", "07:08:40", "06:57:15"]
+            for (index, time) in times.dropLast(missing).enumerated() {
+                let (day, at) = instant(index + 1, time), id = UUID()
+                data.loggedMeals.append(LoggedMeal(
+                    id: id, userID: owner, localDate: day, mealSlot: "breakfast", displayName: "Breakfast", sourcePresetID: nil,
+                    sourcePlannedMealID: nil, loggedAt: at, clientIdempotencyKey: "ui-hint-\(id)", loggedAs: "custom",
+                    totalKcal: 0, totalProteinG: 0, totalCarbsG: 0, totalFatG: 0
+                ))
+                data.loggedFoodEntries += foods.enumerated().map { order, food in
+                    foodEntry(id: UUID(), mealID: id, userID: owner, food: food, foodID: UUID(uuidString: food.id), order: order,
+                              quantity: order == 0 ? 60 : 200, unit: order == 0 ? "g" : "ml")
+                }
+            }
         }
     }
 

@@ -21,6 +21,9 @@ extension AppSession {
         )
     }
 
+    /// The switch "Confirmation haptics" of the water settings, on until the person says otherwise.
+    var confirmsDrinks: Bool { hydrationPreferences?.confirmationHaptics ?? true }
+
     /// The person's own button for plain water. The Next card offers its amount.
     var waterGlass: HydrationPreset? { hydrationPresets.first { $0.kind == .water } }
 
