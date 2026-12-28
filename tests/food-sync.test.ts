@@ -159,5 +159,15 @@ test('food replay retains a preference when its queued food is created first', (
     { operation: 'save_preference', entity_id: 'preference-new', payload: { id: 'preference-new', food_id: 'food-new' }, created_at: '2026-08-21T05:00:00.001Z' },
   ])
 
+  assert.deepEqual(result.foods.map((food) => food.id), ['food-new'])
   assert.deepEqual(result.preferences.map((preference) => preference.id), ['preference-new'])
+})
+
+test('a queued correction of an own food keeps the fields it does not carry', () => {
+  const known = { id: 'bread', name: 'Bread', kcal_100: 250, piece_grams_or_ml: 40 }
+  const base = { foods: [known], preferences: [], presets: [], presetItems: [], meals: [], entries: [] }
+  const result = replayFoodOutbox(base as never, [
+    { operation: 'save_food', entity_id: 'bread', payload: { id: 'bread', name: 'Bread', kcal_100: 270 }, created_at: '2026-08-21T05:00:00.000Z' },
+  ])
+  assert.deepEqual(result.foods, [{ ...known, kcal_100: 270 }])
 })

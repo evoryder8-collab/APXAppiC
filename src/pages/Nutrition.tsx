@@ -12,18 +12,17 @@ import {
   AccentChip,
   GlassCard,
   SectionHeader,
-  Toggle,
 } from '../components/ui'
 import { activityLevelLabel, buildTargetMealPlan, ACTIVITY_MULTIPLIERS, goalPresetForPlan, goalPresetsForPlan, pastTargets, scoreGoalHistory, targetsOnDay, type TargetMeal } from '../lib/nutrition'
 import { todaysNutrition } from '../lib/todaysNutrition'
 import { nutritionDayLabel } from '../lib/nutritionBalance'
 import { dailyLogId } from '../lib/ids'
 import type { ActivityLevel, DailyLog } from '../lib/types'
-import { ensurePermission } from '../lib/notify'
+import { ReminderSwitch, useReminderSwitch } from '../components/ReminderSwitch'
 import { NutritionLogCalendar } from '../components/NutritionLogCalendar'
 import { TodaysActivities } from '../components/TodaysActivities'
 import { FloatingActiveDate } from '../components/FloatingActiveDate'
-import { MorningWeightInput } from '../components/MorningWeightInput'
+import { MorningWeightInput, useMeasuredWeight } from '../components/MorningWeightInput'
 import {
   activityCatalogMap,
   activityLogsForOwnerDate,
@@ -209,7 +208,8 @@ function NutrientPatternsBoard({
 }
 
 export function Nutrition() {
-  const { data, dailyLogsReady, appAccess, coachContext, upsert, remove, setProfile, setSettings, toast, commitOwnerBoundMutation } = useStore()
+  const { data, dailyLogsReady, appAccess, coachContext, upsert, remove, setProfile, toast, commitOwnerBoundMutation } = useStore()
+  const reminders = useReminderSwitch()
   const { language } = useLanguage()
   const tx = (value: string): string => translateInterfaceText(value, language)
   const foodStore = useFoodStore()
@@ -228,6 +228,7 @@ export function Nutrition() {
   const [logMonth, setLogMonth] = useState(() => startOfMonth(new Date()))
   const nutritionSwipeStart = useRef<{ x: number; y: number; touchId: number; blockedByLocalGesture: boolean } | null>(null)
   const selectedDateObject = useMemo(() => parseISO(selectedLogDate), [selectedLogDate])
+  const measuredWeight = useMeasuredWeight(selectedLogDate, weightUnitFromSettings(data.settings))
   const profile = data.profile
   const nutrientPatternSummary = useMemo(() => summarizeNutrientIntake({
     meals: foodStore.meals,
@@ -737,16 +738,6 @@ export function Nutrition() {
     if (!unchanged) upsert('daily_logs', next)
   }, [dailyLogsReady, foodStore.ready, consumed.carbs_g, consumed.fat_g, consumed.kcal, consumed.protein_g, consumedMeals.length, data.daily_logs, profile, selectedLogDate, upsert])
 
-  const enableNotifications = async (): Promise<void> => {
-    const ok = await ensurePermission()
-    if (ok) {
-      setSettings({ notifications_on: true })
-      toast('Meal and supplement reminders on', 'ok')
-    } else {
-      toast('Notifications blocked by the browser')
-    }
-  }
-
   if (!profile || !measured || !targets || !quickTargets || !activityEstimate) return null
 
   const beginCalendarCopy = (sourceDate: string): void => {
@@ -956,10 +947,10 @@ export function Nutrition() {
         eyebrow={format(selectedDateObject, 'EEEE, d MMMM yyyy')}
         subtitle="What you ate, what remains, and one clear next action"
         right={
-          !data.settings?.notifications_on ? (
+          reminders.delivery === 'off' || reminders.delivery === 'askHere' ? (
             <button
               type="button"
-              onClick={() => void enableNotifications()}
+              onClick={() => void reminders.turn(true)}
               className="glass rounded-full px-3 py-1.5 text-xs font-bold text-ink-soft"
             >
               Enable reminders
@@ -1272,7 +1263,7 @@ export function Nutrition() {
                   <button type="button" onClick={() => setWater(drinkL + 0.25)} className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-400 font-mono text-lg font-bold text-white shadow-[0_10px_24px_-12px_rgba(14,165,233,.8)]" aria-label={tx('Increase water')}>+</button>
                 </div>
               </div>
-              <label className="flex flex-wrap items-center justify-between gap-3"><span><span className="block text-sm font-bold text-ink">{tx('Morning weight')}</span><span className="block text-[10px] font-medium text-ink-faint">{tx('Optional · feeds the 7-day calibration EMA')}</span></span><span className="glass flex items-center rounded-xl px-3 py-2"><MorningWeightInput key={selectedLogDate} kg={selectedLog.weight_kg} unit={weightUnitFromSettings(data.settings)} onSave={(weight_kg) => patchLog({ weight_kg })} className="w-16 bg-transparent text-right font-mono text-base font-bold text-ink outline-none" /><span className="ml-1 text-xs font-semibold text-ink-soft">{weightUnitFromSettings(data.settings)}</span></span></label>
+              <label className="flex flex-wrap items-center justify-between gap-3"><span><span className="block text-sm font-bold text-ink">{tx('Morning weight')}</span><span className="block text-[10px] font-medium text-ink-faint">{measuredWeight ?? tx('Optional · your latest weigh-in sets your targets')}</span></span><span className="glass flex items-center rounded-xl px-3 py-2"><MorningWeightInput key={selectedLogDate} day={selectedLogDate} kg={selectedLog.weight_kg} unit={weightUnitFromSettings(data.settings)} onSave={(weight_kg) => patchLog({ weight_kg })} className="w-16 bg-transparent text-right font-mono text-base font-bold text-ink outline-none" /><span className="ml-1 text-xs font-semibold text-ink-soft">{weightUnitFromSettings(data.settings)}</span></span></label>
             </div>
           </GlassCard>
           </div>
@@ -1353,22 +1344,9 @@ export function Nutrition() {
           </div>
         )}
 
-        {/* Reminders toggle */}
-        {data.settings && (
-          <GlassCard accent={amber} className="flex items-center justify-between p-4">
-            <div>
-              <p className="text-sm font-bold text-ink">Meal + stack reminders</p>
-              <p className="text-xs font-medium text-ink-soft">Fires while FITR MAX is open in a tab</p>
-            </div>
-            <Toggle
-              accent={amber}
-              label="Meal + stack reminders"
-              on={data.settings.notifications_on}
-              onChange={(v) => {
-                if (v) void enableNotifications()
-                else setSettings({ notifications_on: false })
-              }}
-            />
+        {data.settings && reminders.delivery !== 'unsupported' && (
+          <GlassCard accent={amber} className="p-4">
+            <ReminderSwitch accent={amber} />
           </GlassCard>
         )}
       </div>

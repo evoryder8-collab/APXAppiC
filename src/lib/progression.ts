@@ -91,7 +91,9 @@ export function compareExerciseProgress(
   }
 }
 
-function sameLoggedMovement(left: WorkoutLog, right: WorkoutLog): boolean {
+type LoggedMovement = Pick<WorkoutLog, 'user_id' | 'exercise_id' | 'exercise_name' | 'movement_id'>
+
+export function sameLoggedMovement(left: LoggedMovement, right: LoggedMovement): boolean {
   if (left.user_id !== right.user_id) return false
   if (!!oneDumbbellBase(left.exercise_name) !== !!oneDumbbellBase(right.exercise_name)) return false
   const leftMovement = descriptorForExercise({ name: left.exercise_name, movement_id: left.movement_id }).movementId

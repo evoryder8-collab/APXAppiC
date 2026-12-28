@@ -31,7 +31,7 @@ test('meal editor exposes and persists a finished-at time', () => {
   const composer = source('components/food/MealComposer.tsx')
   const store = source('store/FoodStore.tsx')
   assert.match(composer, /Meal finished at/)
-  assert.match(composer, /zonedDateTimeToIso/)
+  assert.match(composer, /pickedFinishTime\(/)
   assert.match(composer, /finishedAt:/)
   assert.match(store, /finishedAt\?: string \| null/)
   assert.match(store, /logged_at: finishedAt/)

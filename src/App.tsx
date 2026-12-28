@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { AmbientBackground } from './components/AmbientBackground'
@@ -9,7 +9,7 @@ import { ProfileSwitcher } from './components/ProfileSwitcher'
 import { AccessRecovery } from './components/AccessRecovery'
 import { ErrorBoundary, SetupNotice } from './components/Recovery'
 import { AppStoreProvider, useStore } from './store/AppStore'
-import { FoodStoreProvider } from './store/FoodStore'
+import { FoodStoreProvider, useFoodStore } from './store/FoodStore'
 import { ProgressPhotoStoreProvider } from './store/ProgressPhotoStore'
 import { OrbitStoreProvider } from './orbit/store/OrbitStore'
 import { Toasts } from './components/ui'
@@ -155,16 +155,11 @@ function AnimatedRoutes() {
 /* Meal + supplement reminders run whenever the app is open and signed in */
 function Reminders() {
   const { data } = useStore()
+  const food = useFoodStore()
   const { language } = useLanguage()
-  useEffect(() => {
-    return startReminderLoop(() => ({
-      meals: data.meals,
-      supplements: data.supplements,
-      trainingTime: data.profile?.training_time ?? '19:00',
-      enabled: data.settings?.notifications_on ?? false,
-    }), (text) => translateInterfaceText(text, language))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.meals, data.supplements, data.profile?.training_time, data.settings?.notifications_on, language])
+  const latest = useRef({ data, food, language })
+  latest.current = { data, food, language }
+  useEffect(() => startReminderLoop(() => ({ ...latest.current, t: (text) => translateInterfaceText(text, latest.current.language) })), [])
   return null
 }
 
@@ -297,7 +292,8 @@ function Shell() {
           onSwitch={() => void returnToPersonaIntro()}
         />
       )}
-      <Reminders />
+      {/* Without app access the food store is not there. */}
+      {appUnlocked && <Reminders />}
       <Toasts items={toasts} />
     </PrivateStoreScope>
   )

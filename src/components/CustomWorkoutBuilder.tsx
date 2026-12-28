@@ -20,6 +20,7 @@ import {
 import { DecimalInput } from './DecimalInput'
 import { ErrorBoundary } from './Recovery'
 import { GhostButton, GradientButton, Sheet } from './ui'
+import { TimeInput } from './workout/ExerciseFactFields'
 import { followAlongFields, suggestedRestSeconds } from '../lib/sessionShape'
 import {
   activeCustomWorkoutDays,
@@ -448,12 +449,16 @@ export function CustomWorkoutBuilder({
                       <button type="button" onClick={() => addExercise(item)} className="grid h-11 w-11 place-items-center rounded-full bg-rose-50 font-bold text-rose-600" aria-label={`${t('Remove')} ${displayExerciseName(item, language)}`}>×</button>
                     </div>
                   </div>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
+                  <div className="mt-2 grid grid-cols-4 gap-2">
                     {([
                       ['Sets', 'sets', selection.sets, 1, 12],
                       [customWorkoutTargetLabel(item.unit), 'target', selection.target, 1, 600],
-                      ['Rest seconds', 'rest', selection.rest, 0, 600],
-                    ] as const).map(([label, key, value, min, max]) => (
+                      ['Rest', 'rest', selection.rest, 0, 600],
+                    ] as const).map(([label, key, value, min, max]) => key === 'rest' || (key === 'target' && item.unit === 'seconds') ? (
+                      <div key={key} className="col-span-2">
+                        <TimeInput label={t(label)} value={value} max={max} onChange={(next) => updateExercise(selection.id, { [key]: Math.max(min, next ?? 0) })} />
+                      </div>
+                    ) : (
                       <label key={key} className="min-w-0">
                         <span className="mb-1 block truncate text-[8px] font-black tracking-wide text-ink-faint uppercase">{t(label)}</span>
                         <DecimalInput integer min={min} max={max} value={value} onValue={(next) => updateExercise(selection.id, { [key]: next })} className="w-full rounded-xl border border-slate-100 bg-slate-50 px-2 py-2 text-center font-mono text-xs font-black text-ink outline-none focus:border-violet-300" />

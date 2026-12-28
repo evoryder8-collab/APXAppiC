@@ -8,6 +8,7 @@ import { normalizeMealRhythmHistory } from './mealRhythm.ts'
 import { workoutLogsInPerformedOrder } from './workoutLogOrder.ts'
 import { withoutWorkoutTimingMetadata } from './workoutTimingMetadata.ts'
 import { withoutReplays } from './strengthProgress.ts'
+import { effortTime } from './effortTime.ts'
 import { descriptorForExercise } from './exerciseLogging.ts'
 
 export interface MealTimingReportContext {
@@ -85,7 +86,7 @@ export function buildReport(
           && !`${name} ${l.movement_id ?? ''}`.toLowerCase().includes('weighted')
         const bits = [
           l.weight_kg != null ? `${l.weight_kg} kg` : bodyweight ? 'bodyweight' : null,
-          l.duration_seconds != null ? `${l.duration_seconds} s` : null,
+          l.duration_seconds != null ? effortTime(l.duration_seconds) : null,
           l.reps != null ? `${l.reps} reps` : null,
           l.rir === 0 && l.rir_defaulted ? 'RIR 0 (assumed)' : l.rir != null ? `RIR ${l.rir}` : null,
           l.override_flag ? 'guardian override' : null,

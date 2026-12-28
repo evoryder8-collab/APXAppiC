@@ -18,6 +18,7 @@ import { ExercisePreviewPhoto } from './workout/ExercisePreviewPhoto'
 import { WorkoutStatsSheet } from './workout/WorkoutStatsSheet'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 import { workoutLogsInPerformedOrder } from '../lib/workoutLogOrder'
+import { effortTime, plannedTime } from '../lib/effortTime'
 import { workoutLogFactSummary } from '../lib/exerciseLogging'
 
 const HologramStage = lazy(() =>
@@ -217,7 +218,7 @@ export function DaySheet({ open, onClose, dateIso, slug, accent, initialLite = f
                 : e.rep_unit === 'max'
                   ? t('Max')
                   : e.rep_unit === 'seconds'
-                    ? `${range}s`
+                    ? plannedTime(e) ?? `${range}s`
                     : e.rep_unit === 'minutes'
                       ? t(`${range} min`)
                       : range
@@ -236,7 +237,7 @@ export function DaySheet({ open, onClose, dateIso, slug, accent, initialLite = f
                   </p>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-semibold text-ink-soft">
-                  {e.rest_sec > 0 && <span>{t('rest')} {t(`${e.rest_sec} sec`)}</span>}
+                  {e.rest_sec > 0 && <span>{t('rest')} {t(effortTime(e.rest_sec))}</span>}
                   {e.tempo_note && <span>{e.tempo_note}</span>}
                   {e.notes && <span className="text-ink-faint">{e.notes}</span>}
                 </div>

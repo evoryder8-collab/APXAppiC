@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,6 +17,7 @@ import {
   aggregateLoggedMeals,
   expandFoodSearchQueries,
   foodPreferenceUsageUpdates,
+  isOwnFood,
   mealTotals,
   mergeExtendedFoodResults,
   savedFoodIds,
@@ -29,6 +31,8 @@ import {
   type MealPresetItem,
   type MealSlot,
 } from '../lib/food'
+import { ownFoodRow, scannedOwnFood } from '../lib/ownFood'
+import { keepTypedNames } from '../lib/i18n'
 import type { IntroLanguage } from '../lib/introLanguage'
 import {
   canonicalMealPresetRPCPayload,
@@ -117,6 +121,8 @@ interface FoodStoreValue {
   lookupBarcode: (barcode: string) => Promise<FoodLookupResult>
   widerSearch: (query: string, language?: IntroLanguage) => Promise<FoodSearchResult>
   savePrivateFood: (food: Omit<FoodRecord, 'id' | 'owner_user_id' | 'source' | 'created_at' | 'updated_at'>) => Promise<FoodRecord>
+  /** A food the person typed in or corrected. Meals that were logged before keep their numbers. */
+  saveOwnFood: (food: FoodRecord) => Promise<void>
   setPreference: (foodId: string, patch: Partial<FoodPreference>) => Promise<void>
   logMeal: (input: LogMealInput) => Promise<LoggedMeal>
   setMealFinishedAt: (mealId: string, finishedAt: string) => Promise<LoggedMeal>
@@ -274,6 +280,10 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
   const [meals, setMeals] = useState<LoggedMeal[]>([])
   const mealsRef = useRef<LoggedMeal[]>([])
   const [entries, setEntries] = useState<LoggedFoodEntry[]>([])
+  // Before the page is translated, which happens as soon as it has changed.
+  useLayoutEffect(() => {
+    keepTypedNames([...foods.filter((food) => food.owner_user_id != null), ...presets].map((value) => value.name))
+  }, [foods, presets])
   const scoringOwner = data.profile?.user_id
   useEffect(() => {
     if (!scoringOwner) return
@@ -602,7 +612,8 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
       if (error) throw error
       return 'sent'
     }
-    return 'sent'
+    // Queued by a newer page in another tab: it stays there until that page sends it.
+    throw new Error(`This page cannot send "${op.operation}".`)
   }, [])
 
   const flush = useCallback(async () => {
@@ -688,12 +699,14 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
   }, [flush])
 
   const lookupBarcode = useCallback(async (barcode: string): Promise<FoodLookupResult> => {
-    const cached = foods.find((food) => food.barcode === barcode)
+    // The server only knows shared products, so the person's own label is looked up here, also without a connection.
+    const cached = scannedOwnFood(barcode, userId, foods, preferencesRef.current)
+      ?? foods.find((food) => food.barcode === barcode && !isOwnFood(food, userId))
     if (cached) return { state: 'found', food: cached }
     if (!supabase) return { state: 'provider_error', message: 'Barcode lookup needs an internet connection.' }
     try {
       const { data: result, error } = await supabase.functions.invoke('food-lookup', { body: { barcode } })
-      if (error || !result) return { state: 'provider_error', message: 'The barcode provider is temporarily unavailable. Search by name or add a private food.' }
+      if (error || !result) return { state: 'provider_error', message: 'The barcode provider is temporarily unavailable. Search by name or add your own food.' }
       const value = result as FoodLookupResult
       if (value.food) {
         const food = normalizeRemoteFood(value.food as unknown as Record<string, unknown>)
@@ -703,9 +716,9 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
       }
       return value
     } catch {
-      return { state: 'provider_error', message: 'The barcode provider is temporarily unavailable. Search by name or add a private food.' }
+      return { state: 'provider_error', message: 'The barcode provider is temporarily unavailable. Search by name or add your own food.' }
     }
-  }, [foods])
+  }, [foods, userId])
 
   const widerSearch = useCallback(async (query: string, language: IntroLanguage = 'en'): Promise<FoodSearchResult> => {
     const queries = expandFoodSearchQueries(query, language).slice(0, 3)
@@ -730,7 +743,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     return {
       state: 'results',
       results: relevant,
-      message: relevant.length ? undefined : 'No matching products found yet. You can still create a private food from its label.',
+      message: relevant.length ? undefined : 'No matching products found yet. You can still add your own food from its label.',
     }
   }, [])
 
@@ -750,6 +763,19 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     if (!isLocalMode) setQueued(true)
     if (!isLocalMode && navigator.onLine) await flushAfterSave()
     return food
+  }, [flushAfterSave, userId])
+
+  const saveOwnFood = useCallback(async (food: FoodRecord): Promise<void> => {
+    if (!userId || !isOwnFood(food, userId) || !foodMutationBelongsToActiveUser(userId, userIdRef.current)) {
+      throw new Error('The active account changed. Please retry creating this food.')
+    }
+    mutationRevision.current += 1
+    await privatePut('foods', food)
+    if (!isLocalMode) await privatePut('private_outbox', outbox(userId, 'save_food', food.id, ownFoodRow(food)))
+    if (!foodMutationBelongsToActiveUser(userId, userIdRef.current)) return
+    setFoods((current) => [food, ...current.filter((value) => value.id !== food.id)])
+    if (!isLocalMode) setQueued(true)
+    if (!isLocalMode && navigator.onLine) await flushAfterSave()
   }, [flushAfterSave, userId])
 
   const setPreference = useCallback(async (foodId: string, patch: Partial<FoodPreference>) => {
@@ -1020,9 +1046,9 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<FoodStoreValue>(() => ({
     ready, syncing, queued, foods, preferences, presets, presetItems, meals, entries,
-    lookupBarcode, widerSearch, savePrivateFood, setPreference, logMeal, setMealFinishedAt, deleteMeal,
+    lookupBarcode, widerSearch, savePrivateFood, saveOwnFood, setPreference, logMeal, setMealFinishedAt, deleteMeal,
     savePreset, deletePreset, mealsForDate, itemsForPreset,
-  }), [deleteMeal, deletePreset, entries, foods, itemsForPreset, logMeal, lookupBarcode, meals, mealsForDate, preferences, presetItems, presets, queued, ready, savePreset, savePrivateFood, setMealFinishedAt, setPreference, syncing, widerSearch])
+  }), [saveOwnFood, deleteMeal, deletePreset, entries, foods, itemsForPreset, logMeal, lookupBarcode, meals, mealsForDate, preferences, presetItems, presets, queued, ready, savePreset, savePrivateFood, setMealFinishedAt, setPreference, syncing, widerSearch])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

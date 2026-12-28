@@ -7,6 +7,7 @@ import {
 } from '../data/movements.ts'
 import { resolveMovement } from './liftingTempo.ts'
 import { dumbbellsPerRep, oneDumbbellBase } from '../data/exerciseCatalog.ts'
+import { effortTime } from './effortTime.ts'
 import { isFocusT25Name } from './focusT25.ts'
 import type { Settings, WorkoutLog } from './types.ts'
 
@@ -266,26 +267,49 @@ export function derivePaceSecondsPerKilometre(
   return durationSeconds * 1_000 / distanceMeters
 }
 
+export function factsFromLog(log: WorkoutLog): Required<ExerciseLoggingFacts> {
+  return {
+    weight: log.weight_kg,
+    reps: log.reps,
+    rir: log.rir,
+    durationSeconds: log.duration_seconds ?? null,
+    distanceMeters: log.distance_meters ?? null,
+    contacts: log.contacts ?? null,
+    rounds: log.rounds ?? null,
+    workSeconds: log.work_seconds ?? null,
+    recoverySeconds: log.recovery_seconds ?? null,
+  }
+}
+
 export function workoutLogFactSummary(log: WorkoutLog): string[] {
-  const descriptor = descriptorForWorkoutLog(log)
-  if (log.skipped) return ['Not completed']
+  return log.skipped ? ['Not completed'] : factSummary(factsFromLog(log), descriptorForWorkoutLog(log))
+}
+
+function factSummary(value: ExerciseLoggingFacts, descriptor: ExerciseLoggingDescriptor): string[] {
   const facts: string[] = []
-  if (descriptor.fields.includes('reps') && log.reps != null) facts.push(`${log.reps} reps`)
-  if (descriptor.fields.includes('signedLoad') && log.weight_kg != null) facts.push(`${log.weight_kg} kg`)
-  if (descriptor.fields.includes('rir') && log.rir != null) facts.push(`RIR ${log.rir}`)
-  if (descriptor.fields.includes('duration') && log.duration_seconds != null) facts.push(`${log.duration_seconds} sec`)
-  if (descriptor.fields.includes('distance') && log.distance_meters != null) facts.push(`${log.distance_meters} m`)
-  if (descriptor.fields.includes('contacts') && log.contacts != null) facts.push(`${log.contacts} contacts`)
-  if (descriptor.fields.includes('rounds') && log.rounds != null) facts.push(`${log.rounds} rounds`)
-  if (descriptor.fields.includes('work') && log.work_seconds != null) facts.push(`${log.work_seconds} sec work`)
-  if (descriptor.fields.includes('recovery') && log.recovery_seconds != null) facts.push(`${log.recovery_seconds} sec recovery`)
+  if (descriptor.fields.includes('reps') && value.reps != null) facts.push(`${value.reps} ${value.reps === 1 ? 'rep' : 'reps'}`)
+  if (descriptor.fields.includes('signedLoad') && value.weight != null) facts.push(`${value.weight} kg`)
+  if (descriptor.fields.includes('rir') && value.rir != null) facts.push(`RIR ${value.rir}`)
+  if (descriptor.fields.includes('duration') && value.durationSeconds != null) facts.push(effortTime(value.durationSeconds))
+  if (descriptor.fields.includes('distance') && value.distanceMeters != null) facts.push(`${value.distanceMeters} m`)
+  if (descriptor.fields.includes('contacts') && value.contacts != null) facts.push(`${value.contacts} contacts`)
+  if (descriptor.fields.includes('rounds') && value.rounds != null) facts.push(`${value.rounds} rounds`)
+  if (descriptor.fields.includes('work') && value.workSeconds != null) facts.push(`${effortTime(value.workSeconds)} work`)
+  if (descriptor.fields.includes('recovery') && value.recoverySeconds != null) facts.push(`${effortTime(value.recoverySeconds)} recovery`)
   if (descriptor.fields.includes('completion') && facts.length === 0) facts.push('Completed')
-  if (descriptor.kind === 'cardio' && log.distance_meters != null && log.duration_seconds != null) {
-    const pace = derivePaceSecondsPerKilometre(log.distance_meters, log.duration_seconds)
+  if (descriptor.kind === 'cardio' && value.distanceMeters != null && value.durationSeconds != null) {
+    const pace = derivePaceSecondsPerKilometre(value.distanceMeters, value.durationSeconds)
     if (pace != null) {
       const rounded = Math.round(pace)
       facts.push(`${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, '0')} /km`)
     }
   }
   return facts
+}
+
+/** One set in a few words, without how hard it was: "40 kg × 10", "12 reps", "30 min · 2500 m". */
+export function shortFacts(value: ExerciseLoggingFacts, descriptor: ExerciseLoggingDescriptor): string {
+  if (descriptor.fields.includes('reps') && value.reps != null && value.weight) return `${value.weight} kg × ${value.reps}`
+  return factSummary({ ...value, rir: null, weight: value.weight || null }, descriptor)
+    .filter((fact) => !fact.endsWith('/km')).join(' · ')
 }

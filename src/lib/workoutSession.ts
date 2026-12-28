@@ -41,6 +41,10 @@ export interface LoggedSetEntry extends SetEntry {
   skipped: boolean
 }
 
+function isSkippedSet(entry: SetEntry): boolean {
+  return 'skipped' in entry && entry.skipped === true
+}
+
 /** Preserve a guided session's report for each set independently. */
 export function serializeExerciseSets(
   weights: Array<number | null>,
@@ -143,7 +147,7 @@ export function buildSessionRecords(
     const descriptor = descriptorForExercise({
       name: exercise.name, movement_id: exercise.movementId, rep_unit: entry.reps == null ? exercise.repUnit : null,
     })
-    const skipped = exercise.skipped || ('skipped' in entry && entry.skipped === true)
+    const skipped = exercise.skipped || isSkippedSet(entry)
     if (!skipped && !isValidExerciseFacts(entry, descriptor)) {
       throw new Error(`Incomplete ${descriptor.kind} facts for ${exercise.name}, set ${setNo}`)
     }
@@ -185,8 +189,8 @@ export function sessionQuality(exercises: ExerciseEntry[]): number {
   const done = exercises.reduce((sum, exercise) => {
     if (exercise.skipped) return sum
     const descriptor = descriptorForExercise({ name: exercise.name, movement_id: exercise.movementId, rep_unit: exercise.repUnit })
-    if (descriptor.fields.includes('completion')) return sum + exercise.plannedSets
-    return sum + exercise.sets.filter((entry) => hasLoggedFact(entry, descriptor)).length
+    if (descriptor.fields.includes('completion')) return sum + exercise.plannedSets - exercise.sets.filter(isSkippedSet).length
+    return sum + exercise.sets.filter((entry) => !isSkippedSet(entry) && hasLoggedFact(entry, descriptor)).length
   }, 0)
   return Math.min(1, done / planned)
 }

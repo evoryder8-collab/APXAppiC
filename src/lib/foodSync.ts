@@ -325,8 +325,9 @@ export function replayFoodOutbox(
   )
   for (const operation of orderedOperations) {
     if (operation.operation === 'save_food') {
+      // An own food is queued with the fields a person can type. The others stay as they are.
       const food = operation.payload as FoodRecord
-      if (food?.id) foods.set(food.id, food)
+      if (food?.id) foods.set(food.id, { ...foods.get(food.id), ...food })
       continue
     }
     if (operation.operation === 'save_preference' || operation.operation === 'save_usage_preference') {

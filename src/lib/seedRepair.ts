@@ -1,4 +1,4 @@
-import type { AppData } from './types'
+import type { AppData, Settings } from './types'
 import { bespokeProtocolFor } from './profilePolicy.ts'
 
 export const CURRENT_SEED_VERSION = 8
@@ -54,20 +54,22 @@ function emptyMissing(): Pick<AppData, SeedDefinitionTable> {
   }
 }
 
-export function shouldRepairSeedDefinitions(current: AppData): boolean {
-  const addons = current.settings?.addons
-  const hasSettingsOnlyTrainingState = Boolean(addons && (
+export function hasSettingsOnlyTrainingState(addons: Settings['addons']): boolean {
+  return (
     addons.training_induction_skipped === true ||
     (addons.training_induction != null && typeof addons.training_induction === 'object') ||
     addons.newbie_mode === true ||
     Array.isArray(addons.training_induction_pending_day_ids) ||
     Array.isArray(addons.training_induction_archived_day_ids) ||
     typeof addons.training_induction_generation_revision === 'number'
-  ))
+  )
+}
+
+export function shouldRepairSeedDefinitions(current: AppData): boolean {
   /* Skip, an installed plan, an interrupted install and a restored plan are
    * explicit profileless account states. Preserve those facts, while still
    * repairing an ordinary persona seed interrupted after its settings insert. */
-  if (!current.profile && hasSettingsOnlyTrainingState) return false
+  if (!current.profile && current.settings && hasSettingsOnlyTrainingState(current.settings.addons)) return false
   if (!current.profile || bespokeProtocolFor(current.profile) == null) return false
   return !current.profile || Number(current.profile.seed_version ?? 0) < CURRENT_SEED_VERSION
 }

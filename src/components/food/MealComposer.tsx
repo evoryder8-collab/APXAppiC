@@ -1,5 +1,5 @@
-import { estimateWaterContent } from '../../lib/hydration.ts'
 import { yesterdayMealItems } from '../../lib/mealYesterday.ts'
+import { sameFoods, usualMeals, usualReason } from '../../lib/usualMeal.ts'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ACCENTS } from '../../lib/theme'
@@ -14,28 +14,31 @@ import {
   foodFromLoggedEntry,
   foodNeedsPrivateMaterialization,
   isFoodNutritionComplete,
+  isOwnFood,
   isPlannedPrescriptionFood,
   mealTotals,
   mergeExtendedFoodResults,
   normalizeFoodSearch,
-  parseDecimalInput,
   rankFoods,
+  relabelledItem,
   type ComposerFoodItem,
   type FoodRecord,
   type FoodSelectionDraft,
   type FoodUnit,
   type MealSlot,
 } from '../../lib/food'
+import { completeOwnFood, correctOwnFood, newOwnFood, type OwnFoodDraft } from '../../lib/ownFood'
 import { useFoodStore } from '../../store/FoodStore'
+import { OwnFoodSheet } from './OwnFoodSheet'
 import { DecimalInput } from '../DecimalInput'
 import { ErrorBoundary } from '../Recovery'
 import { DialogPanel, GlassCard } from '../ui'
 import { BarcodeIcon } from '../Icons'
 import { readableError, translateInterfaceText, useLanguage } from '../../lib/i18n'
-import { mealBlockIdempotencyKey, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
+import { mealBlockIdempotencyKey, mealBlockLabel, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
 import { useStore } from '../../store/AppStore'
 import { rankMealHistoryRecommendations } from '../../lib/mealExperience'
-import { timeZoneFromSettings, zonedClock, zonedDateTimeToIso } from '../../lib/mealTiming'
+import { mealFinishTime, pickedFinishTime, timeZoneFromSettings, zonedClock } from '../../lib/mealTiming'
 import { scoreGoalHistory, targetsOnDay } from '../../lib/nutrition'
 import { todaysNutrition } from '../../lib/todaysNutrition'
 import { ATHLETE_SUPPORT_PROTOCOLS } from '../../lib/personalProtocol'
@@ -75,7 +78,7 @@ interface MealComposerProps {
 
 function foodProvenanceLabel(food: FoodRecord): string {
   if (food.reference_note) return food.reference_note
-  if (food.source === 'private') return 'Your private food'
+  if (food.source === 'private') return 'Your own food'
   if (food.source === 'open_food_facts') return 'Check the package label.'
   if (food.confidence === 'provider_verified') return 'Verified label or nutrition-provider reference'
   return 'Curated reference profile. Product labels can vary.'
@@ -240,6 +243,20 @@ function NutrientDetailDialog({
   )
 }
 
+function UsualMealRow({ items, reason, onPick }: { items: ComposerFoodItem[]; reason: string; onPick: () => void }) {
+  const { language } = useLanguage()
+  const kcal = translateInterfaceText('kcal', language)
+  return (
+    <button type="button" onClick={onPick} className="flex w-full items-center gap-3 rounded-2xl border border-white/90 bg-white/76 p-3.5 text-left shadow-sm active:scale-[.99]">
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-[15px] leading-snug font-bold text-ink">{items.map((item) => displayFoodName(item.food, language)).join(', ')}</span>
+        <span className="mt-1 block text-xs font-medium text-ink-soft">{reason} · {mealTotals(items).kcal}{'\u00a0'}{kcal}</span>
+      </span>
+      <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-amber-500/10 text-2xl font-bold text-amber-700">+</span>
+    </button>
+  )
+}
+
 const MEAL_PROTOCOL_INDEX: Record<MealSlot, number> = {
   breakfast: 0,
   lunch: 1,
@@ -305,25 +322,38 @@ export function MealComposer({
   const mealDate = date ?? currentClock.date
   const activeOwnerId = data.profile?.user_id ?? data.settings?.user_id ?? null
   const replacedMeal = replaceMealId ? store.meals.find((meal) => meal.id === replaceMealId) : null
-  const defaultFinishedTime = replacedMeal
-    ? zonedClock(replacedMeal.logged_at, timeZone).time
-    : planning || mealDate !== currentClock.date
-      ? targetTime ?? currentClock.time
-      : currentClock.time
+  const mealBlockSettings = useMemo(() => normalizeMealBlockSettings(data.settings?.addons.meal_blocks), [data.settings?.addons.meal_blocks])
+  const mealKind: MealBlockKind = mealBlockId ?? slot
+  const tappedTime = !mealIdentity && !mealBlockId && !plannedMealId ? targetTime : null
+  const usualTime = (tappedTime ? null : targetTime) ?? mealBlockSettings.blocks.find((block) => block.id === mealKind)!.time
+  const [openedFinish] = useState(() => replacedMeal?.logged_at ?? (tappedTime
+    ? pickedFinishTime(mealDate, tappedTime, usualTime, new Date(), timeZone)
+    : mealFinishTime(mealDate, usualTime, new Date(), timeZone)))
+  const openedTime = zonedClock(openedFinish, timeZone).time
   const [items, setItems] = useState<ComposerFoodItem[]>(initialItems)
   const [editSnapshot] = useState(() => replacedMeal ? {
     version: replacedMeal.client_idempotency_key,
     entryIds: initialItems.map(item => item.id),
   } : undefined)
-  const yesterdayItems = useMemo(() => yesterdayMealItems(mealDate, slot, activeOwnerId, store.meals, store.entries), [mealDate, slot, activeOwnerId, store.meals, store.entries])
+  const usualChoices = useMemo(() => {
+    const foods = new Map(store.foods.map((food) => [food.id, food]))
+    const usual = usualMeals({
+      kind: mealKind, date: mealDate, owner: activeOwnerId, meals: store.meals, entries: store.entries, foods,
+      preferences: store.preferences, weekly: data.settings?.addons.meal_memory_mode === 'weekly',
+    })
+    const yesterday = yesterdayMealItems(mealDate, mealKind, activeOwnerId, store.meals, store.entries, foods)
+    return { usual, yesterday: usual.some((meal) => sameFoods(meal.items, yesterday)) ? [] : yesterday }
+  }, [mealDate, mealKind, activeOwnerId, store.meals, store.entries, store.foods, store.preferences, data.settings?.addons.meal_memory_mode])
   const [name, setName] = useState(title ?? slotLabel)
-  const [finishedTime, setFinishedTime] = useState(defaultFinishedTime)
+  const [finishedTime, setFinishedTime] = useState(openedTime)
   const [query, setQuery] = useState('')
   const [remoteResults, setRemoteResults] = useState<FoodRecord[]>([])
   const [searching, setSearching] = useState(false)
   const [scanner, setScanner] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [manualOpen, setManualOpen] = useState(false)
+  const [ownFood, setOwnFood] = useState<OwnFoodDraft | null>(null)
+  /** A scanned barcode no search knows, until something else is typed. */
+  const [unknownScan, setUnknownScan] = useState<{ code: string; message: string } | null>(null)
   const [presetName, setPresetName] = useState('')
   const [presetSubtitle, setPresetSubtitle] = useState('')
   const [appliedPresetIds, setAppliedPresetIds] = useState<string[]>([])
@@ -335,7 +365,6 @@ export function MealComposer({
   const [selectedPresetDraft, setSelectedPresetDraft] = useState<{ title: string; subtitle: string } | null>(null)
   const [savingPreset, setSavingPreset] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [savingFood, setSavingFood] = useState(false)
   const [confirmEmptyMealDeletion, setConfirmEmptyMealDeletion] = useState(false)
   const [selection, setSelection] = useState<FoodSelectionDraft | null>(null)
   const [nutrientDetailFood, setNutrientDetailFood] = useState<FoodRecord | null>(null)
@@ -347,13 +376,11 @@ export function MealComposer({
   const remoteSearchCache = useRef(new Map<string, FoodRecord[]>())
   const quickAddedTimer = useRef<number | null>(null)
   const [controlHelp, setControlHelp] = useState<{ itemId: string; kind: 'adaptive' | 'lock' | 'role' } | null>(null)
-  const [manual, setManual] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '', preparation: 'as_sold' as FoodRecord['preparation_state'] })
   const [protocolOpen, setProtocolOpen] = useState(false)
   const [protocolEditing, setProtocolEditing] = useState(false)
   const [undoRemoval, setUndoRemoval] = useState<MealUndoState<ComposerFoodItem> | null>(null)
   const [undoClock, setUndoClock] = useState(() => Date.now())
 
-  const mealBlockSettings = useMemo(() => normalizeMealBlockSettings(data.settings?.addons.meal_blocks), [data.settings?.addons.meal_blocks])
   const effectiveTargetTime = targetTime
     ?? (mealBlockId ? mealBlockSettings.blocks.find((block) => block.id === mealBlockId)?.time ?? null : null)
   const sequenceIndex = mealBlockId
@@ -397,6 +424,7 @@ export function MealComposer({
     () => mergeExtendedFoodResults(query, ranked, remoteResults, alternateQueries).slice(0, 30),
     [alternateQueries, query, ranked, remoteResults],
   )
+  const typedName = query.trim()
   const visibleDisplayedFoods = useMemo(
     () => query.trim() || foodFinderExpanded ? displayedFoods : displayedFoods.slice(0, 2),
     [displayedFoods, foodFinderExpanded, query],
@@ -535,10 +563,11 @@ export function MealComposer({
     }
   }, [language, query, store.widerSearch])
 
+  // A deleted food, or a label the person typed for the same barcode, has other numbers than the product that was tapped.
   const privateFoodFor = (food: FoodRecord): FoodRecord | undefined => store.foods.find((candidate) => candidate.owner_user_id && (
     Boolean(food.provider_product_id && candidate.provider_product_id === food.provider_product_id)
-    || Boolean(food.barcode && candidate.barcode === food.barcode)
-  ))
+    || Boolean(food.barcode && candidate.barcode === food.barcode && candidate.confidence !== 'user_entered')
+  ) && !store.preferences.some((value) => value.food_id === candidate.id && value.hidden))
 
   const preferenceForFood = (food: FoodRecord) => {
     const storedFood = foodNeedsPrivateMaterialization(food) ? privateFoodFor(food) ?? food : food
@@ -605,6 +634,7 @@ export function MealComposer({
   const openFoodSelection = (food: FoodRecord) => {
     setSelection(selectionDraftForFood(food))
     setMessage(null)
+    setUnknownScan(null)
   }
 
   const confirmFoodSelection = async () => {
@@ -669,23 +699,14 @@ export function MealComposer({
   const lookupCode = async (barcode: string) => {
     setScanner(false)
     setSearching(true)
+    setUnknownScan(null)
     try {
       const result = await store.lookupBarcode(barcode)
       if (result.food && isFoodNutritionComplete(result.food)) openFoodSelection(result.food)
-      else if (result.food) {
-        setManual({
-          name: result.food.name,
-          kcal: result.food.kcal_100 == null ? '' : String(result.food.kcal_100),
-          protein: result.food.protein_100 == null ? '' : String(result.food.protein_100),
-          carbs: result.food.carbs_100 == null ? '' : String(result.food.carbs_100),
-          fat: result.food.fat_100 == null ? '' : String(result.food.fat_100),
-          preparation: result.food.preparation_state,
-        })
-        setManualOpen(true)
-        setMessage('This provider record is incomplete. Review the missing values before saving your private corrected copy.')
-      } else setMessage(readableError(result, result.state === 'not_found' ? 'Product not found. Add it manually and keep it private.' : 'Nutrition is incomplete. Review it manually before logging.'))
+      else if (result.food) setOwnFood(completeOwnFood(result.food, barcode))
+      else setUnknownScan({ code: barcode, message: readableError(result, 'This product is not in the nutrition database yet.') })
     } catch {
-      setMessage('Barcode lookup is temporarily unavailable. Search by name or create a private food instead.')
+      setUnknownScan({ code: barcode, message: 'Barcode lookup is temporarily unavailable. Search by name or add your own food.' })
     } finally {
       setSearching(false)
     }
@@ -700,16 +721,7 @@ export function MealComposer({
       await lookupCode(food.barcode)
       return
     }
-    setManual({
-      name: food.name,
-      kcal: food.kcal_100 == null ? '' : String(food.kcal_100),
-      protein: food.protein_100 == null ? '' : String(food.protein_100),
-      carbs: food.carbs_100 == null ? '' : String(food.carbs_100),
-      fat: food.fat_100 == null ? '' : String(food.fat_100),
-      preparation: food.preparation_state,
-    })
-    setManualOpen(true)
-    setMessage('This result is incomplete. Review all per-100 g values before saving it privately.')
+    setOwnFood(completeOwnFood(food, null))
   }
 
   const quickAddFood = async (food: FoodRecord) => {
@@ -782,35 +794,22 @@ export function MealComposer({
     setMessage(t('Predefined list saved for this goal.'))
   }
 
-  const createManual = async () => {
-    const values = [manual.kcal, manual.protein, manual.carbs, manual.fat].map(parseDecimalInput)
-    if (!manual.name.trim() || values.some((value) => value == null || value < 0)) {
-      setMessage('Name and all four per-100 g nutrition values are required.')
+  const saveOwnFood = async (food: FoodRecord) => {
+    await store.saveOwnFood(food)
+    setOwnFood(null)
+    if (!ownFood?.existing) {
+      openFoodSelection(food)
       return
     }
-    setSavingFood(true)
-    try {
-      const food = await store.savePrivateFood({
-        name: manual.name.trim(), names_i18n: { en: manual.name.trim() }, brand: null, barcode: null,
-        provider_product_id: null, external_image_url: null, package_quantity: null,
-        nutrition_basis: 'per_100g', preparation_state: manual.preparation,
-        kcal_100: values[0], protein_100: values[1], carbs_100: values[2], fat_100: values[3],
-        fibre_100: null, sugar_100: null, saturated_fat_100: null, salt_100: null,
-        water_ml_100: estimateWaterContent({
-          name: manual.name.trim(), nutrition_basis: 'per_100g',
-          kcal_100: values[0], protein_100: values[1],
-          carbs_100: values[2], fat_100: values[3],
-        })?.water_ml_100 ?? null,
-        serving_amount: null, serving_unit: null, serving_grams_or_ml: null, piece_grams_or_ml: null,
-        provider_updated_at: null, confidence: 'user_entered',
-      })
-      openFoodSelection(food)
-      setManualOpen(false)
-    } catch (error) {
-      setMessage(readableError(error, 'This food could not be added. Please try again.'))
-    } finally {
-      setSavingFood(false)
-    }
+    // What is already saved keeps the numbers it was logged with.
+    setItems((current) => current.map((item) => item.food.id === food.id && !editSnapshot?.entryIds.includes(item.id) ? relabelledItem(item, food) : item))
+    setSelection((current) => current?.food.id === food.id ? relabelledItem(current, food) : current)
+  }
+
+  const deleteOwnFood = async (food: FoodRecord) => {
+    await store.setPreference(food.id, { hidden: true, favourite: false })
+    setOwnFood(null)
+    setSelection(null)
   }
 
   const loadPreset = (id: string) => {
@@ -842,6 +841,14 @@ export function MealComposer({
     setAppliedPresetIds((current) => current.includes(presetReview.id) ? current : [...current, presetReview.id])
     setPresetReview(null)
     setMessage(t('Preset items added to this meal.'))
+  }
+
+  /** One tap fills the page, and only Save logs it. A name the person gave this meal before comes with it. */
+  const startWith = (next: ComposerFoodItem[], mealName?: string) => {
+    setItems((current) => current.length ? current : next)
+    const isBlockName = (value: string) => [...mealBlockSettings.blocks.map((block) => mealBlockLabel(block.kind)), 'Evening recovery']
+      .some((label) => label === value || t(label) === value)
+    if (mealName && name === (title ?? slotLabel) && !isBlockName(mealName)) setName(mealName)
   }
 
   const loadRecent = (mealId: string) => {
@@ -966,7 +973,8 @@ export function MealComposer({
         slot,
         name: name.trim() || 'Meal',
         items,
-        finishedAt: zonedDateTimeToIso(mealDate, finishedTime, timeZone),
+        finishedAt: finishedTime === openedTime
+          ? openedFinish : pickedFinishTime(mealDate, finishedTime, usualTime, new Date(), timeZone),
         sourcePresetId,
         sourcePlannedMealId: plannedMealId,
         replaceMealId, editSnapshot, loggedAs: planning ? 'planned' : plannedMealId ? (initialItems.length ? 'changed' : 'planned') : 'custom',
@@ -994,9 +1002,15 @@ export function MealComposer({
 
         <div className="mt-4 space-y-4">
           {!replaceMealId && items.length === 0 && (
-            <button type="button" disabled={!yesterdayItems.length} onClick={() => setItems(current => current.length ? current : yesterdayItems)} className="w-full rounded-2xl bg-amber-100 px-4 py-3 font-bold text-amber-900 disabled:opacity-40">
-              {t('Same as yesterday')}
-            </button>
+            <>
+              {usualChoices.usual.map((meal) => (
+                <UsualMealRow key={meal.mealId} items={meal.items} reason={usualReason(meal, mealDate, language, t)}
+                  onPick={() => startWith(meal.items, meal.name)} />
+              ))}
+              {usualChoices.yesterday.length > 0 && (
+                <UsualMealRow items={usualChoices.yesterday} reason={t('Same as yesterday')} onPick={() => startWith(usualChoices.yesterday)} />
+              )}
+            </>
           )}
           <GlassCard accent={amber} className="p-4">
             <div className="flex items-start gap-3">
@@ -1010,6 +1024,7 @@ export function MealComposer({
                   type="time"
                   value={finishedTime}
                   onChange={(event) => setFinishedTime(event.target.value)}
+                  onBlur={() => setFinishedTime((current) => current || openedTime)}
                   aria-label={t('Meal finished at')}
                   className="mt-0.5 block w-[5.6rem] bg-transparent font-mono text-sm font-black text-ink outline-none"
                 />
@@ -1154,6 +1169,7 @@ export function MealComposer({
                   setQuery(event.target.value)
                   setRemoteResults([])
                   setCompletedSearchKey('')
+                  setUnknownScan(null)
                 }}
                 autoCorrect="off"
                 placeholder={t('Search foods, aliases or brands')}
@@ -1176,28 +1192,8 @@ export function MealComposer({
                 const food = store.foods.find((value) => value.id === preference.food_id)
                 return food ? <button key={food.id} type="button" onClick={() => void selectFood(food)} className="shrink-0 rounded-full bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-700">★ {preference.personal_name || food.name}</button> : null
               })}
-              <button type="button" onClick={() => setManualOpen((value) => !value)} className="shrink-0 rounded-full bg-white/70 px-3 py-1.5 text-xs font-bold text-ink-soft">{t('+ Private food')}</button>
+              {!typedName && !unknownScan && <button type="button" onClick={() => setOwnFood(newOwnFood())} className="shrink-0 rounded-full bg-white/70 px-3 py-1.5 text-xs font-bold text-ink-soft">+ {t('Add your own food')}</button>}
             </div>
-            <AnimatePresence initial={false}>
-              {manualOpen && (
-                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-                  <div className="mt-3 rounded-2xl border border-amber-300/25 bg-amber-50/55 p-3">
-                    <h3 className="font-display text-sm font-bold text-ink">{t('Create a private food')}</h3>
-                    <p className="mt-1 text-[10px] text-ink-soft">{t('Values are per 100 g. Decimal commas are accepted. This record is visible only to you.')}</p>
-                    <input value={manual.name} onChange={(event) => setManual((value) => ({ ...value, name: event.target.value }))} placeholder={t('Food name')} className="mt-3 w-full rounded-xl bg-white/80 px-3 py-2 text-sm outline-none" />
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      {(['kcal', 'protein', 'carbs', 'fat'] as const).map((field) => (
-                        <input key={field} inputMode="decimal" value={manual[field]} onChange={(event) => setManual((value) => ({ ...value, [field]: event.target.value }))} placeholder={`${t(field)} / 100 g`} className="rounded-xl bg-white/80 px-3 py-2 text-sm outline-none" />
-                      ))}
-                    </div>
-                    <select value={manual.preparation} onChange={(event) => setManual((value) => ({ ...value, preparation: event.target.value as FoodRecord['preparation_state'] }))} className="mt-2 w-full rounded-xl bg-white/80 px-3 py-2 text-sm">
-                      <option value="as_sold">{t('As sold')}</option><option value="dry">{t('Dry')}</option><option value="cooked">{t('Cooked')}</option><option value="prepared">{t('Prepared')}</option><option value="drained">{t('Drained')}</option>
-                    </select>
-                    <button type="button" disabled={savingFood} onClick={() => void createManual()} className="mt-3 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-45">{t('Save privately and add')}</button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
             <p className="sr-only" aria-live="polite">{quickAddedLabel}</p>
             {(displayedFoods.length > 0 || query.trim().length >= 2) && (
               <div className={`mt-4 space-y-2 pr-1 ${query.trim() || foodFinderExpanded ? 'max-h-[min(32rem,52dvh)] overflow-y-auto' : 'overflow-hidden'}`}>
@@ -1294,10 +1290,17 @@ export function MealComposer({
                   && displayedFoods.length === 0 && (
                   <div className="rounded-2xl border border-amber-500/15 bg-amber-50/40 px-4 py-4 text-center">
                     <p className="text-sm font-bold text-ink">{t('No matching foods found')}</p>
-                    <p className="mt-1 text-xs font-medium text-ink-soft">{t('Try a brand, another spelling, or create a private food from the package label.')}</p>
+                    <p className="mt-1 text-xs font-medium text-ink-soft">{t('Try a brand or another spelling, or add your own food from the label.')}</p>
                   </div>
                 )}
               </div>
+            )}
+            {unknownScan && <p role="status" className="mt-3 text-sm font-semibold text-ink">{t(unknownScan.message)}</p>}
+            {(typedName || unknownScan) && (
+              <button type="button" onClick={() => setOwnFood(newOwnFood({ name: typedName, barcode: unknownScan?.code }))} className="mt-3 block min-h-12 w-full rounded-2xl bg-amber-500/10 px-4 py-3 text-left">
+                <span className="block text-sm font-bold text-amber-800">{t('Add your own food')}</span>
+                <span data-no-translate className="mt-0.5 block text-xs font-medium break-words text-ink-soft">{typedName || unknownScan?.code}</span>
+              </button>
             )}
           </GlassCard>
 
@@ -1789,6 +1792,9 @@ export function MealComposer({
                   {selection.food.brand && <p className="mt-1 text-sm font-semibold text-ink-soft">{selection.food.brand}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
+                  {isOwnFood(selection.food, activeOwnerId) && (
+                    <button type="button" disabled={addingSelection} onClick={() => setOwnFood(correctOwnFood(selection.food))} className="h-11 rounded-full bg-white/75 px-4 text-sm font-bold text-ink-soft disabled:opacity-40">{t('Edit')}</button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setNutrientDetailFood(selection.food)}
@@ -1888,6 +1894,7 @@ export function MealComposer({
           />
         )}
       </AnimatePresence>
+      {ownFood && activeOwnerId && <OwnFoodSheet start={ownFood} ownerId={activeOwnerId} onSave={saveOwnFood} onDelete={deleteOwnFood} onClose={() => setOwnFood(null)} />}
       {scanner && (
         <ErrorBoundary fallback={null} onError={() => { setScanner(false); setMessage(t('The barcode scanner could not open. Search for the food by name.')) }}>
           <Suspense fallback={null}><BarcodeScanner allowFrontCamera={data.settings?.addons.food_scanner_front_camera ?? false} onDetected={(code) => void lookupCode(code)} onClose={() => setScanner(false)} /></Suspense>

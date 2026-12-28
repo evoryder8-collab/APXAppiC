@@ -1,4 +1,6 @@
 import { useId, useState } from 'react'
+import { steppedTime, typedTime } from '../../lib/effortTime'
+import { steppedDistance, steppedWeight } from '../../lib/lastTime'
 import { loadTips, MAX_STORED_RIR, type ExerciseLoggingDescriptor, type ExerciseLoggingField } from '../../lib/exerciseLogging'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import type { SetEntry } from '../../lib/workoutSession'
@@ -7,17 +9,18 @@ const FACTS: Record<ExerciseLoggingField, {
   label: string
   key: keyof SetEntry
   integer: boolean
+  time?: boolean
 }> = {
   reps: { label: 'Reps', key: 'reps', integer: true },
   signedLoad: { label: 'Load kg (+/−)', key: 'weight', integer: false },
   rir: { label: 'RIR', key: 'rir', integer: true },
-  duration: { label: 'Time sec', key: 'durationSeconds', integer: true },
+  duration: { label: 'TIME', key: 'durationSeconds', integer: true, time: true },
   distance: { label: 'Distance m', key: 'distanceMeters', integer: false },
   contacts: { label: 'Contacts', key: 'contacts', integer: true },
   completion: { label: 'Completed', key: 'reps', integer: true },
   rounds: { label: 'Rounds', key: 'rounds', integer: true },
-  work: { label: 'Work sec', key: 'workSeconds', integer: true },
-  recovery: { label: 'Recovery sec', key: 'recoverySeconds', integer: true },
+  work: { label: 'WORK', key: 'workSeconds', integer: true, time: true },
+  recovery: { label: 'RECOVERY', key: 'recoverySeconds', integer: true, time: true },
 }
 
 export function useLoadTip(owner: string | undefined, category: ExerciseLoggingDescriptor['loadTip']) {
@@ -42,6 +45,74 @@ export function useLoadTip(owner: string | undefined, category: ExerciseLoggingD
   }
 }
 
+/** The two buttons under a number, so a filled-in one is corrected without a keyboard. */
+function FactSteps({ label, disabled, onStep }: { label: string; disabled: boolean; onStep: (up: boolean) => void }) {
+  const { language } = useLanguage()
+  return (
+    <span className="mt-1 grid grid-cols-2 gap-1">
+      {[false, true].map((up) => (
+        <button
+          key={String(up)}
+          type="button"
+          aria-label={`${label}, ${translateInterfaceText(up ? 'increase' : 'decrease', language)}`}
+          disabled={disabled}
+          onClick={() => onStep(up)}
+          className="grid h-11 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink disabled:opacity-40"
+        >{up ? '+' : '−'}</button>
+      ))}
+    </span>
+  )
+}
+
+/** A time in minutes and seconds, each with its unit. The stored value stays in seconds. */
+export function TimeInput({ label, value, max, step, disabled = false, onChange }: {
+  label: string
+  value: number | null | undefined
+  max?: number
+  step?: (up: boolean) => void
+  disabled?: boolean
+  onChange: (seconds: number | null) => void
+}) {
+  const { language } = useLanguage()
+  const t = (text: string): string => translateInterfaceText(text, language)
+  const [typed, setTyped] = useState<[string, string] | null>(null)
+  const total = value ?? 0
+  const parts = typed ?? [total >= 60 ? String(Math.floor(total / 60)) : '', total % 60 > 0 ? String(total % 60) : '']
+  const type = (index: number, raw: string) => {
+    if (!/^\d{0,5}$/.test(raw)) return
+    const next: [string, string] = index === 0 ? [raw, parts[1]] : [parts[0], raw]
+    setTyped(next)
+    const seconds = typedTime(...next)
+    onChange(seconds != null && max != null ? Math.min(max, seconds) : seconds)
+  }
+  return (
+    <div role="group" aria-label={label} className="min-w-0">
+      <span className="mb-1 block truncate text-center font-mono text-[8px] font-black uppercase text-ink-faint">{label}</span>
+      <span className="grid grid-cols-2 gap-1">
+        {([['Minutes', 'min'], ['Seconds', 'sec']] as const).map(([spoken, unit], index) => (
+          <label key={unit} className="flex min-w-0 items-center gap-1 rounded-xl bg-slate-50 pr-1.5 focus-within:ring-2 focus-within:ring-cyan-200">
+            <input
+              aria-label={`${label}, ${t(spoken)}`}
+              type="text"
+              inputMode="numeric"
+              placeholder="0"
+              disabled={disabled}
+              value={parts[index]}
+              // "90" typed as seconds reads as 1 min and 30 sec once the box is left.
+              onBlur={() => setTyped(null)}
+              onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
+              onChange={(event) => type(index, event.target.value)}
+              className="w-full min-w-0 bg-transparent py-2.5 pl-1 text-right font-mono text-sm font-black text-ink outline-none disabled:opacity-40"
+            />
+            <span aria-hidden className="shrink-0 text-[10px] font-semibold text-ink-soft">{t(unit)}</span>
+          </label>
+        ))}
+      </span>
+      {step && <FactSteps label={label} disabled={disabled} onStep={step} />}
+    </div>
+  )
+}
+
 export function FactNumberInput({
   label,
   ariaLabel = label,
@@ -51,8 +122,8 @@ export function FactNumberInput({
   maxWholeNumber,
   loadTip,
   disabled,
+  step,
   onChange,
-  onCommit,
 }: {
   label: string
   ariaLabel?: string
@@ -62,8 +133,8 @@ export function FactNumberInput({
   maxWholeNumber?: number
   loadTip?: ReturnType<typeof useLoadTip>
   disabled: boolean
+  step?: (up: boolean) => void
   onChange: (value: number | null) => void
-  onCommit?: () => void
 }) {
   const inputId = useId()
   const displayValue = value == null ? '' : String(value)
@@ -106,7 +177,6 @@ export function FactNumberInput({
           onBlur={() => {
             setFocused(false)
             loadTip?.onBlur()
-            onCommit?.()
           }}
           onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
           onChange={(event) => update(event.target.value.replace(',', '.'))}
@@ -123,6 +193,7 @@ export function FactNumberInput({
           >±</button>
         )}
       </span>
+      {step && <FactSteps label={label} disabled={disabled} onStep={step} />}
     </div>
   )
 }
@@ -204,7 +275,7 @@ export function ExerciseFactFields({
   rirDefaulted,
   onChange,
   disabled = false,
-  onCommit,
+  weightStep = 0,
 }: {
   descriptor: ExerciseLoggingDescriptor
   ownerID?: string
@@ -213,7 +284,7 @@ export function ExerciseFactFields({
   rirDefaulted?: boolean
   onChange: (patch: Partial<SetEntry>) => void
   disabled?: boolean
-  onCommit?: () => void
+  weightStep?: number
 }) {
   const { language } = useLanguage()
   const t = (text: string): string => translateInterfaceText(text, language)
@@ -227,6 +298,13 @@ export function ExerciseFactFields({
     )
   }
 
+  const long = descriptor.kind === 'cardio'
+  const stepped = (field: ExerciseLoggingField, current: number | null, up: boolean): number => {
+    if (FACTS[field].time) return steppedTime(current, up, long)
+    if (field === 'signedLoad') return steppedWeight(current, up, weightStep, descriptor)
+    if (field === 'distance') return steppedDistance(current, up, long)
+    return Math.max(1, (current ?? 0) + (up ? 1 : -1))
+  }
   const carryDose = value.durationSeconds != null && value.distanceMeters == null ? 'duration' : 'distance'
   const editable = descriptor.fields.filter((field) => {
     if (field === 'completion') return false
@@ -264,18 +342,27 @@ export function ExerciseFactFields({
                 onChange={rir => onChange({ rir })} />
             )
             const fact = FACTS[field]
+            const label = t(field === 'signedLoad' && descriptor.loadIsPerDumbbell ? 'Kg / dumbbell' : fact.label)
+            const current = (value[fact.key] ?? null) as number | null
+            const step = (up: boolean) => onChange({ [fact.key]: stepped(field, current, up) })
+            if (fact.time) return (
+              <div key={field} className={editable.length >= 3 ? 'col-span-2' : undefined}>
+                <TimeInput label={label} value={current} step={step} disabled={disabled}
+                  onChange={(next) => onChange({ [fact.key]: next })} />
+              </div>
+            )
             return <FactNumberInput
               key={field}
-              label={t(field === 'signedLoad' && descriptor.loadIsPerDumbbell ? 'Kg / dumbbell' : fact.label)}
+              label={label}
               ariaLabel={field === 'rir' ? t('Reps in reserve') : undefined}
-              value={value[fact.key] as number | null | undefined}
+              value={current}
               integer={fact.integer}
               allowNegative={field === 'signedLoad'}
               loadTip={field === 'signedLoad' ? loadTip : undefined}
               maxWholeNumber={field === 'rir' ? MAX_STORED_RIR : undefined}
               disabled={disabled}
+              step={field === 'rir' ? undefined : step}
               onChange={(next) => onChange({ [fact.key]: next })}
-              onCommit={onCommit}
             />
           })}
         </div>
