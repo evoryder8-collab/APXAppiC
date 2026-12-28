@@ -180,8 +180,7 @@ enum LastTime {
         let step = planned > 0 ? planned : light && (up ? from < 10 : from <= 10) ? 1 : 2.5
         var next = up ? from + step : from - step
         if light, !up, from > 10 { next = max(10, next) }
-        // Below zero is help from a band or a machine, which only a bodyweight movement knows.
-        if descriptor.loadTip != .bodyweight, from >= 0 { next = max(0, next) }
+        if !descriptor.loadMayBeNegative, from >= 0 { next = max(0, next) }
         return (next * 100).rounded() / 100
     }
 

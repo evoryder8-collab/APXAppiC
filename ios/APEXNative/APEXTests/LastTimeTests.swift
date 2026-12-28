@@ -266,7 +266,8 @@ final class LastTimeTests: XCTestCase {
         XCTAssertEqual([step(9, true, bell), step(10, true, bell), step(12.5, false, bell), step(11, false, bell), step(10, false, bell)],
                        [10, 12.5, 10, 10, 9])
         XCTAssertEqual([step(nil, true, bar), step(40, true, bar), step(1, false, bar), step(40, true, bar, planned: 5)], [2.5, 42.5, 0, 45])
-        XCTAssertEqual(step(0, false, body), -2.5, "only a bodyweight movement can be helped")
+        let unknown = ExerciseLogging.descriptor(movementNamed: "Something new", movementID: nil)
+        XCTAssertEqual([step(0, false, body), step(0, false, unknown)], [-2.5, -2.5], "their field says plus and minus")
         let lunge = ExerciseLogging.descriptor(for: exercise("Flying Lunge", movementID: "flying_lunge"))
         XCTAssertEqual(step(0, false, lunge), 0, "its field says KG, so minus stops at nothing")
         XCTAssertEqual(step(22.3, true, bar), 24.8)

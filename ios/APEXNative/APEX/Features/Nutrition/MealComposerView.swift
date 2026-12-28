@@ -1241,7 +1241,7 @@ struct MealComposerView: View {
     }
 
     private func close() {
-        if draft.items == request.startingItems, request.existingMeal == nil { dismiss() }
+        if draft.items == request.startingItems, draft.displayName == request.displayName, request.existingMeal == nil { dismiss() }
         else { showDiscardConfirmation = true }
     }
 

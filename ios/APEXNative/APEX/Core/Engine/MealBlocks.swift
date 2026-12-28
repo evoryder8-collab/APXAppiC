@@ -49,6 +49,24 @@ enum MealBlocks {
             .union(data.meals.lazy.filter { ticked.contains($0.id) }.map { kind(for: $0) })
     }
 
+    /// The enabled blocks the app may ask about, on the Next card and in a reminder. Not everyone has a snack or an
+    /// evening meal: those count only for a person who plans them or ate one lately.
+    static func asked(on day: String, ownerID: UUID, data: DashboardData) -> [Block] {
+        let since = APEXDateMath.adding(days: -UsualMeal.lastMealDays, to: day)
+        let lately = Set(data.loggedMeals.lazy
+            .filter { $0.userID == ownerID && $0.localDate >= since && $0.localDate <= day }
+            .map { kind(for: $0) })
+        return enabled(data.settings?.addons["meal_blocks"]).filter {
+            !["snack", "post_workout"].contains($0.kind) || lately.contains($0.kind)
+                || planned($0.kind, ownerID: ownerID, data: data) != nil
+        }
+    }
+
+    /// The meal the person's plan has for a block. It is offered before a habit.
+    static func planned(_ kind: String, ownerID: UUID, data: DashboardData) -> Meal? {
+        data.meals.filter { $0.userID == ownerID && self.kind(for: $0) == kind }.min { $0.time < $1.time }
+    }
+
     private static func isRecovery(_ name: String) -> Bool {
         let name = name.lowercased()
         return ["post-workout", "post workout", "after training", "recovery", "după antrenament", "หลังฝึก"]

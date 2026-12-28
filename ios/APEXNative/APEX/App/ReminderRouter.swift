@@ -7,6 +7,7 @@ import Foundation
 final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
     static let shared = ReminderRouter()
     private weak var session: AppSession?
+    private var answering: Task<Void, Never>?
 
     /// Before the app has finished launching, or iOS drops the answer that launched it.
     func start(for session: AppSession) {
@@ -31,30 +32,45 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
         let title = content.title, body = content.body
         nonisolated(unsafe) let finished = finished
         Task { @MainActor in
-            if let topic { await self.session?.answerReminder(topic, with: action, title: title, body: body) }
+            if let topic { await self.answer(topic, with: action, title: title, body: body) }
             finished()
         }
+    }
+
+    private func answer(_ topic: ReminderTopic, with action: ReminderAction?, title: String, body: String) async {
+        let earlier = answering
+        let mine = Task<Void, Never> { await session?.answerReminder(topic, with: action, title: title, body: body, after: earlier) }
+        answering = mine
+        await mine.value
     }
 }
 
 extension AppSession {
     /// "Log it", "Taken", "Later" and "Undo" work without opening the app. Everything else opens the reminder's own place.
-    func answerReminder(_ topic: ReminderTopic, with action: ReminderAction?, title: String, body: String) async {
+    /// Two answers at once would both find the meal missing, so each waits until the earlier one is on the phone.
+    func answerReminder(
+        _ topic: ReminderTopic, with action: ReminderAction?, title: String, body: String, after earlier: Task<Void, Never>? = nil
+    ) async {
         switch action {
-        case .change, nil: reminderVisit = topic
+        case .change, nil:
+            await earlier?.wait(atMost: 10)
+            reminderVisit = topic
         case .later: await NudgeCenter.shared.remindAgain(title: title, body: body, topic: topic)
-        case let action?: await answerInBackground(topic, with: action, title: title, body: body)
+        case let action?: await answerInBackground(topic, with: action, title: title, body: body, after: earlier)
         }
     }
 
     /// The person walks away believing it is done, so silence is only allowed when it is. The warning is set first and
     /// arrives by itself if iOS stops the app halfway.
-    private func answerInBackground(_ topic: ReminderTopic, with action: ReminderAction, title: String, body: String) async {
+    private func answerInBackground(
+        _ topic: ReminderTopic, with action: ReminderAction, title: String, body: String, after earlier: Task<Void, Never>?
+    ) async {
         let centre = NudgeCenter.shared
         let warning = LanguageState.shared.text(
             action == .undo ? "Still logged. Open FITR MAX to change it." : "Not saved yet. Open FITR MAX to finish."
         )
         await centre.post(title: title, body: warning, topic: topic, after: 25)
+        await earlier?.wait(atMost: 10)
         do {
             let operation = try await operationForReminder(ownerID: topic.ownerID)
             let receipt = try await saveReminderAnswer(topic, with: action, body: body, operation: operation)
@@ -74,23 +90,27 @@ extension AppSession {
         guard operation.ownerID == topic.ownerID, accountOperationIsCurrent(operation) else { throw CancellationError() }
         let language = LanguageState.shared
         switch (action, topic.subject) {
-        case (.log, .meal(let day, let kind, let usual?, let kcal)):
+        case (.log, .meal(let day, let kind, let usual?)):
             // The website or another device may have logged this meal since.
             guard !MealBlocks.answered(on: day, ownerID: operation.ownerID, data: data).contains(kind) else {
                 return (language.text("Already logged. Nothing was added."), topic.subject)
             }
             // Exactly the meal the person read, or none.
             guard let suggestion = UsualMeal.suggestions(block: kind, on: day, ownerID: operation.ownerID, data: data)
-                .first(where: { $0.id == usual && Int($0.kcal.rounded()) == kcal }),
+                .first(where: { $0.offer == usual }),
                 let meal = try await logUsualMeal(suggestion, on: day, operation: operation)
             else { throw CancellationError() }
-            return (language.format("Logged, %d kcal", Int(suggestion.kcal.rounded())), .savedMeal(day: day, kind: kind, id: meal.id))
+            return (language.format("Logged, %d kcal", usual.kcal), .savedMeal(
+                day: day, kind: kind, id: meal.id, version: meal.clientIdempotencyKey
+            ))
         case (.taken, .supplements(let day, let slot, let ids)):
             let ticked = try await setSupplements(ids, taken: true, on: day, operation: operation)
             guard !ticked.isEmpty else { return (language.text("Already logged. Nothing was added."), topic.subject) }
             return (language.format("Taken: %@", body), .takenSupplements(day: day, slot: slot, ids: ticked))
-        case (.undo, .savedMeal(_, _, let id)):
+        case (.undo, .savedMeal(_, _, let id, let version)):
             if let meal = data.loggedMeals.first(where: { $0.id == id && $0.userID == operation.ownerID }) {
+                // Changed since, on any device. Undo would take away what the person added later.
+                guard meal.clientIdempotencyKey == version else { throw CancellationError() }
                 try await deleteLoggedMeal(meal, operation: operation)
             }
             return nil
@@ -111,5 +131,15 @@ extension AppSession {
         centre.setMealReminders(agreed: on, ownerID: operation.ownerID)
         try await updateSettings({ $0.notificationsOn = on }, operation: operation)
         return true
+    }
+}
+
+extension Task where Success == Void, Failure == Never {
+    /// Waits until the work is done, but not longer than this. The work itself goes on.
+    func wait(atMost seconds: Double) async {
+        let (enough, signal) = AsyncStream<Void>.makeStream()
+        Task<Void, Never> { await value; signal.yield() }
+        Task<Void, Never> { try? await Task<Never, Never>.sleep(for: .seconds(seconds)); signal.yield() }
+        for await _ in enough { break }
     }
 }

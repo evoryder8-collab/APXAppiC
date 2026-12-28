@@ -21,6 +21,10 @@ enum UsualMeal {
 
         var kcal: Double { items.reduce(0) { $0 + $1.nutrients.kcal } }
 
+        var offer: ReminderTopic.Offer {
+            ReminderTopic.Offer(foods: items.map { $0.foodID?.uuidString ?? $0.name }.sorted(), kcal: Int(kcal.rounded()))
+        }
+
         /// Why this meal is offered on `day`, the same words on the Next card and on the meal page.
         @MainActor
         func reason(on day: String, language: LanguageState) -> String {

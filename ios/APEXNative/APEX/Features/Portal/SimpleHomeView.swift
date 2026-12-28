@@ -2985,7 +2985,7 @@ private struct RecoveryMorningCard: View {
             .fixedSize(horizontal: false, vertical: true)
     }
     private func load() {
-        if let kilograms = session.data.dailyLogs.last(where: { $0.date == date.apexDateKey })?.weightKG {
+        if case .typed(let kilograms) = dayWeight {
             weight = MorningCheckLogic.weightText(
                 kilograms: kilograms, unit: weightUnit, locale: language.language.locale
             )

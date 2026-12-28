@@ -783,7 +783,7 @@
 "Meal dayline timezone" = "食事タイムラインのタイムゾーン";
 "Meal-specific food memory" = "食事ごとの記憶";
 "Meal and supplement reminders" = "食事とサプリのリマインダー";
-"One quiet reminder at your own meal and supplement times. Nothing comes for what you have already logged." = "自分で決めた食事とサプリの時間に、控えめな通知を1回送ります。記録済みのものは通知しません。";
+"One quiet reminder at your own meal and supplement times. Nothing comes for what you logged on this iPhone. Opening the app sets the reminders for that day and the next." = "自分で決めた食事とサプリの時間に、控えめな通知を1回送ります。このiPhoneで記録したものは通知しません。アプリを開くたびに、その日と翌日の通知が設定されます。";
 "Switched on for your account, but not on this iPhone yet. Switch it on here to get the reminders." = "アカウントではオンですが、このiPhoneではまだオフです。ここでオンにするとリマインダーが届きます。";
 "This iPhone does not allow notifications from FITR MAX. Allow them in the iPhone settings and the reminders start." = "このiPhoneではFITR MAXの通知が許可されていません。iPhoneの設定で許可するとリマインダーが始まります。";
 "Meal reminder" = "食事のリマインダー";

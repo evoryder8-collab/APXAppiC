@@ -468,6 +468,8 @@ enum APEXDebugFixture {
         guard let owner = data.profile?.userID, let oats = UUID(uuidString: data.foods[0].id),
               let milk = UUID(uuidString: data.foods[1].id) else { return }
         let today = data.accountDay(at: now)
+        // A planned breakfast would be offered instead of the usual one.
+        data.meals = []
         data.loggedMeals = (1...3).map { ago in
             let day = APEXDateMath.adding(days: -ago, to: today)
             return LoggedMeal(

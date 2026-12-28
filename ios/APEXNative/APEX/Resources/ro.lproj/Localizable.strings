@@ -1509,7 +1509,7 @@
 "MAX" = "MAX";
 "Meal" = "Masă";
 "Meal and supplement reminders" = "Notificări pentru mese și suplimente";
-"One quiet reminder at your own meal and supplement times. Nothing comes for what you have already logged." = "Un memento discret la orele tale de masă și de suplimente. Pentru ce ai înregistrat deja nu vine nimic.";
+"One quiet reminder at your own meal and supplement times. Nothing comes for what you logged on this iPhone. Opening the app sets the reminders for that day and the next." = "Un memento discret la orele tale de masă și de suplimente. Pentru ce ai înregistrat pe acest iPhone nu vine nimic. La fiecare deschidere a aplicației se setează mementourile pentru ziua respectivă și pentru următoarea.";
 "Switched on for your account, but not on this iPhone yet. Switch it on here to get the reminders." = "Activat pentru contul tău, dar încă nu pe acest iPhone. Activează-l aici ca să primești mementourile.";
 "This iPhone does not allow notifications from FITR MAX. Allow them in the iPhone settings and the reminders start." = "Acest iPhone nu permite notificări de la FITR MAX. Permite-le în setările iPhone-ului și mementourile încep.";
 "Meal reminder" = "Memento pentru masă";

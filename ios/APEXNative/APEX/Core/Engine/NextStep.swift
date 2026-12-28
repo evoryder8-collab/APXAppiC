@@ -125,10 +125,8 @@ enum NextStep {
             return UsualMeal.suggestions(block: kind, on: input.day, ownerID: input.ownerID, data: input.data, limit: 1)
                 .first.map(MealOffer.usual) ?? .unknown
         }
-        // Not everyone has a snack or an evening meal: those count only for a person who eats or plans them.
-        let meals = MealBlocks.enabled(input.data.settings?.addons["meal_blocks"])
+        let meals = MealBlocks.asked(on: input.day, ownerID: input.ownerID, data: input.data)
             .map { (block: $0, offer: offer($0.kind)) }
-            .filter { !["snack", "post_workout"].contains($0.block.kind) || done.contains($0.block.kind) || $0.offer != .unknown }
         let leavesFoodOut = leavesFoodOut(input)
         return meals.filter { !done.contains($0.block.kind) && !($0.offer == .unknown && leavesFoodOut) }.map { block, offer in
             let start = DayClock.minutes(block.time) ?? 0

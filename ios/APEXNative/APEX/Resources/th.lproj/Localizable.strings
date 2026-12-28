@@ -1509,7 +1509,7 @@
 "MAX" = "สูงสุด";
 "Meal" = "มื้อ";
 "Meal and supplement reminders" = "เตือนมื้ออาหารและอาหารเสริม";
-"One quiet reminder at your own meal and supplement times. Nothing comes for what you have already logged." = "เตือนเบา ๆ ครั้งเดียวตามเวลามื้ออาหารและอาหารเสริมของคุณ สิ่งที่บันทึกแล้วจะไม่เตือน";
+"One quiet reminder at your own meal and supplement times. Nothing comes for what you logged on this iPhone. Opening the app sets the reminders for that day and the next." = "เตือนเบา ๆ ครั้งเดียวตามเวลามื้ออาหารและอาหารเสริมของคุณ จะไม่เตือนสิ่งที่คุณบันทึกบน iPhone เครื่องนี้ ทุกครั้งที่เปิดแอป ระบบจะตั้งการเตือนของวันนั้นและวันถัดไป";
 "Switched on for your account, but not on this iPhone yet. Switch it on here to get the reminders." = "เปิดไว้ในบัญชีของคุณแล้ว แต่ยังไม่ได้เปิดบน iPhone เครื่องนี้ เปิดที่นี่เพื่อรับการเตือน";
 "This iPhone does not allow notifications from FITR MAX. Allow them in the iPhone settings and the reminders start." = "iPhone เครื่องนี้ไม่อนุญาตการแจ้งเตือนจาก FITR MAX อนุญาตในการตั้งค่า iPhone แล้วการเตือนจะเริ่มทำงาน";
 "Meal reminder" = "เตือนมื้ออาหาร";

@@ -243,9 +243,9 @@ final class NudgeCenter {
     @discardableResult
     func requestPermission(ownerID: UUID) async -> Bool {
         activate(ownerID: ownerID)
-        let generation = schedulingGeneration
         let granted = await notificationScheduler.requestPermission()
-        guard schedulingIsCurrent(ownerID: ownerID, generation: generation) else { return false }
+        // Only the account counts: a sync may renew the reminders while the question is open.
+        guard activeOwnerID == ownerID else { return false }
         authorised = granted
         canAskForPermission = false
         return authorised
@@ -265,9 +265,11 @@ final class NudgeCenter {
         pending = nudges
 
         guard let ownerID = activeOwnerID else { return nil }
+        let slots = mealRemindersAgreed ? slots : []
+        // Creatine rings once, at the person's own time where the supplements have reminders. The bell still shows it.
+        let nudges = slots.isEmpty ? nudges : nudges.filter { $0.kind != .creatineMissed }
         // Withdrawn at once. If the phone is locked before iOS answers, a reminder for a target already met would ring.
         removeKnownScheduledNotifications(for: ownerID, except: Set(nudges.map(\.kind)))
-        let slots = mealRemindersAgreed ? slots : []
         let due = dueReminders(slots, ownerID: ownerID, now: now)
         withdrawAnswered(open: slots, due: Set(due.map(\.identifier)), ownerID: ownerID, now: now)
         // The overtaken one ends first, so its clean-up cannot take away the reminder set here.
@@ -292,7 +294,7 @@ final class NudgeCenter {
                 let usual = await MealReminders.usualMeals(
                     for: due.map(\.slot), ownerID: ownerID, data: data, language: LanguageState.shared.language
                 )
-                requests += due.map { self.request($0, usual: usual[$0.slot.key], supplements: data.supplements, ownerID: ownerID) }
+                requests += due.map { self.request($0, usual: usual[$0.slot.key], data: data, ownerID: ownerID) }
             }
             await self.schedule(requests, ownerID: ownerID, generation: generation)
         }
@@ -529,13 +531,15 @@ extension NudgeCenter {
     }
 
     private func request(
-        _ due: Due, usual: MealReminders.Usual?, supplements: [Supplement], ownerID: UUID
+        _ due: Due, usual: MealReminders.Usual?, data: DashboardData, ownerID: UUID
     ) -> UNNotificationRequest {
         let slot = due.slot, language = LanguageState.shared
         let subject: ReminderTopic.Subject, category: String
+        var planned: Meal?
         switch slot.subject {
         case .meal(let kind):
-            subject = .meal(day: slot.day, kind: kind, usual: usual?.mealID, kcal: usual?.kcal)
+            planned = MealBlocks.planned(kind, ownerID: ownerID, data: data)
+            subject = .meal(day: slot.day, kind: kind, usual: usual?.offer)
             category = usual == nil ? Self.emptyMealCategory : Self.mealCategory
         case .supplements(let ids):
             subject = .supplements(day: slot.day, slot: slot.key, ids: ids)
@@ -545,7 +549,7 @@ extension NudgeCenter {
             identifier: due.identifier,
             content: content(
                 title: MealReminderCopy.title(slot.subject, language),
-                body: MealReminderCopy.body(slot, usual: usual, supplements: supplements, language),
+                body: MealReminderCopy.body(slot, usual: usual, planned: planned, supplements: data.supplements, language),
                 category: category, topic: ReminderTopic(ownerID: ownerID, subject: subject)
             ),
             trigger: due.trigger

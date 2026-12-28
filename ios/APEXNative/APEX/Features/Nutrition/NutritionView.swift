@@ -1064,6 +1064,13 @@ private struct DailyLogCard: View {
         session.data.dailyLogs.first { $0.date == date.apexDateKey }
     }
 
+    /// A weight Apple Health measured on this day, in words. The field stays empty then, so Save cannot store it as typed.
+    private var measuredWeight: String? {
+        guard case .measured(let kilograms) = MorningCheckLogic.weight(on: date.apexDateKey, data: session.data) else { return nil }
+        let text = MorningCheckLogic.weightText(kilograms: kilograms, unit: weightUnit, locale: language.language.locale)
+        return language.format("%@ from Apple Health", text + " " + weightUnit.suffix)
+    }
+
     var body: some View {
         GlassCard(radius: 32, padding: 21) {
             VStack(alignment: .leading, spacing: 19) {
@@ -1141,7 +1148,7 @@ private struct DailyLogCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(language.text("Morning weight"))
                         .font(APEXFont.display(19, cap: 40))
-                    Text(language.text("Optional · your latest weigh-in sets your targets"))
+                    Text(measuredWeight ?? language.text("Optional · your latest weigh-in sets your targets"))
                         .font(APEXFont.body(11, weight: .medium))
                         .foregroundStyle(APEXColor.secondaryInk)
                     StackingRow(spacing: 10) {
@@ -1169,11 +1176,12 @@ private struct DailyLogCard: View {
 
             }
         }
-        .task(id: date.apexDateKey + weightUnit.rawValue) {
-            let value = current?.weightKG ?? session.data.weighedProfile()?.weightKG
-            morningWeightText = value.map {
-                MorningCheckLogic.weightText(kilograms: $0, unit: weightUnit, locale: language.language.locale)
-            } ?? ""
+        .task(id: [date.apexDateKey, weightUnit.rawValue, measuredWeight ?? ""]) {
+            morningWeightText = switch MorningCheckLogic.weight(on: date.apexDateKey, data: session.data) {
+            case .typed(let kilograms), .last(let kilograms):
+                MorningCheckLogic.weightText(kilograms: kilograms, unit: weightUnit, locale: language.language.locale)
+            case .measured, nil: ""
+            }
         }
     }
 

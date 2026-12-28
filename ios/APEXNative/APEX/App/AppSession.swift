@@ -1009,7 +1009,7 @@ final class AppSession {
                     let subject: ReminderTopic.Subject = switch visit {
                     case "supplements": .supplements(day: today, slot: "", ids: [])
                     case "evening": .evening(.proteinShort)
-                    default: .meal(day: today, kind: "breakfast", usual: usual?.id, kcal: nil)
+                    default: .meal(day: today, kind: "breakfast", usual: usual?.offer)
                     }
                     reminderVisit = ReminderTopic(ownerID: owner, subject: subject)
                 }
@@ -2873,7 +2873,8 @@ final class AppSession {
         guard followedToday != today else { return }
         if browsingDate.apexDateKey == followedToday { browsingDate = data.accountCalendarDate(at: now) }
         followedToday = today
-        refreshNudges()
+        // Without access every answer would end in "Not saved yet".
+        if let ownerID = authenticatedOwnerID, accountAccessAllowsPrivateWork(for: ownerID) { refreshNudges() }
     }
 
     /// An open workout is built from the shared date, so the date holds while it is open
@@ -3126,7 +3127,7 @@ final class AppSession {
                 expectedAccountToken: operation.generation
             )
         }
-        try requireCurrentAccountOperation(operation)
+        try refreshNudges(operation: operation)
     }
 
     /// Mirrors the browser Simple Mode contract: one tap records both the
@@ -3167,7 +3168,7 @@ final class AppSession {
                     ownerID: operation.ownerID,
                     expectedAccountToken: operation.generation
                 )
-                try requireCurrentAccountOperation(operation)
+                try refreshNudges(operation: operation)
             }
             return
         }
@@ -3933,6 +3934,8 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
         guard preferences.userID == operation.ownerID else { throw CancellationError() }
         data.hydrationPreferences = preferences
+        // The quiet hours set the time of a supplement without a clock.
+        try? refreshNudges(operation: operation)
         await persistUpsert(
             preferences,
             table: "hydration_preferences",
@@ -6337,6 +6340,7 @@ final class AppSession {
         }
         change()
         try await saveLocalSnapshot(operation: operation)
+        try? refreshNudges(operation: operation)
         guard !localOnly else { return }
         pendingSyncCount += 1
         startWorkoutSync(operation)
@@ -6609,7 +6613,8 @@ final class AppSession {
                     try requireCurrentAccountOperation(operation)
                     throw StructuredMealDeletionError.durabilityUnavailable
                 }
-                try requireCurrentAccountOperation(operation)
+                // Before the network, or a "Still logged" note could ring about a meal that is gone.
+                try refreshNudges(operation: operation)
                 await syncStagedWrites(for: operation.ownerID, expectedAccountToken: operation.generation,
                                        surfacePermanentFailure: false, waitForActiveDrain: true)
                 try requireCurrentAccountOperation(operation)
@@ -8620,10 +8625,7 @@ final class AppSession {
                 await bootstrap()
             }
         }
-        let (enough, signal) = AsyncStream<Void>.makeStream()
-        Task { await loading.value; signal.yield() }
-        Task { try? await Task.sleep(for: .seconds(8)); signal.yield() }
-        for await _ in enough { break }
+        await loading.wait(atMost: 8)
         guard accountAccessAllowsPrivateWork(for: ownerID), TrainingInduction.belongsToAccount(data, userID: ownerID),
               let operation = accountOperationLease() else { throw CancellationError() }
         return operation

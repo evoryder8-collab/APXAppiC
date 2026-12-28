@@ -783,7 +783,7 @@
 "Meal dayline timezone" = "Zona horaria de la línea de comidas";
 "Meal-specific food memory" = "Memoria por comida";
 "Meal and supplement reminders" = "Recordatorios de comidas y suplementos";
-"One quiet reminder at your own meal and supplement times. Nothing comes for what you have already logged." = "Un recordatorio discreto a tus propias horas de comida y suplementos. No llega nada por lo que ya has registrado.";
+"One quiet reminder at your own meal and supplement times. Nothing comes for what you logged on this iPhone. Opening the app sets the reminders for that day and the next." = "Un recordatorio discreto a tus propias horas de comida y suplementos. No llega nada por lo que has registrado en este iPhone. Cada vez que abres la app se programan los recordatorios de ese día y del siguiente.";
 "Switched on for your account, but not on this iPhone yet. Switch it on here to get the reminders." = "Activado en tu cuenta, pero todavía no en este iPhone. Actívalo aquí para recibir los recordatorios.";
 "This iPhone does not allow notifications from FITR MAX. Allow them in the iPhone settings and the reminders start." = "Este iPhone no permite las notificaciones de FITR MAX. Permítelas en los ajustes del iPhone y empezarán los recordatorios.";
 "Meal reminder" = "Recordatorio de comida";
