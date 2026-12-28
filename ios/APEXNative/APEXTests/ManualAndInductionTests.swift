@@ -1489,8 +1489,8 @@ final class TrainingInductionTests: XCTestCase {
             "Back and the conditionally visible Skip action must stop accepting a second choice during submission"
         )
         XCTAssertTrue(
-            inductionView.contains(".disabled(session.isBusy || (step < 3 && !canContinue))"),
-            "Build/Continue must stop accepting a second choice while preserving its form-validation guard"
+            inductionView.contains(".disabled(session.isBusy || ((1...2).contains(step) && !canContinue))"),
+            "Build/Continue must stop accepting a second choice; the first page says what is missing instead of staying grey"
         )
     }
 
