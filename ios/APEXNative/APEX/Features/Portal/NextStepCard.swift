@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Offers the one step that is due now. The person says yes with one tap, changes it, or puts it off.
 struct NextStepCard: View {
-    struct Workout {
+    private struct Workout {
         let day: ProgramDay
         let exercises: [Exercise]
         let isStarted: Bool
@@ -50,15 +50,11 @@ struct NextStepCard: View {
     @State private var isBusy = false
 
     let date: Date
-    /// Both are asked for only when the step is worked out again, not each time the page is drawn.
-    let planned: () -> [AdaptiveMeal]
-    let workouts: () -> [Workout]
     let open: (Opening) -> Void
 
     private var day: String { date.apexDateKey }
     private var isToday: Bool { day == session.data.accountDay() }
-    private var glass: HydrationPreset? { session.hydrationPresets.first { $0.kind == .water } }
-    private var glassML: Int { glass?.amountML ?? 250 }
+    private var glassML: Int { session.waterGlass?.amountML ?? 250 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -313,24 +309,18 @@ struct NextStepCard: View {
 
     private func refresh() {
         guard !isBusy else { return }
-        guard isToday, let ownerID = session.data.profile?.userID else {
+        guard isToday, let input = session.nextStepInput(), input.day == day else {
             if outcome != nil { animate { outcome = nil } }
             return
         }
-        let addons = session.data.settings?.addons
-        let sessions = workouts()
-        let now = Date.now
-        let next = NextStep.current(NextStep.Input(
-            data: session.data, ownerID: ownerID, day: day, minute: NextStep.minute(at: now, in: session.data),
-            planned: planned(), workouts: sessions.map(\.day.id), trains: session.trains(on: day),
-            water: addons?["simple_next_card_water"]?.boolValue == false ? nil : NextStep.Water(
-                intakeML: session.hydrationIntakeML(on: date),
-                targetML: session.hydrationTargetResolution(on: date).targetML, glassML: glassML
-            ),
-            skipped: NextStep.skipped(on: day, ownerID: ownerID)
-        ))
+        let next = NextStep.current(input)
         var shown: Workout?
-        if case .step(let step) = next, case .workout(let id) = step.kind { shown = sessions.first { $0.day.id == id } }
+        if case .step(let step) = next, case .workout(let id) = step.kind {
+            shown = session.dailyTrainingSessions(on: day).first { $0.id == id }.map {
+                Workout(day: $0.day, exercises: session.workoutExercises(for: id, lite: $0.resumeLite ?? false, on: day),
+                        isStarted: $0.resumeLite != nil)
+            }
+        }
         if stepID(next) != stepID(outcome) { failure = nil }
         if outcome == nil, receipt == nil {
             (outcome, workout) = (next, shown)
@@ -345,7 +335,7 @@ struct NextStepCard: View {
 
     private func putOff(_ step: NextStep.Step) {
         guard !isBusy, let ownerID = session.data.profile?.userID else { return }
-        NextStep.skip(step.id, on: day, ownerID: ownerID)
+        NextStep.skip(step.id, on: day, ownerID: ownerID, defaults: session.defaults)
         refresh()
     }
 
@@ -374,7 +364,7 @@ struct NextStepCard: View {
         failure = nil
         Task {
             do {
-                let result = try await write(step, operation: operation)
+                let result = try await session.countingTheDay { try await write(step, operation: operation) }
                 guard session.accountOperationIsCurrent(operation) else { return }
                 isBusy = false
                 animate { receipt = result }
@@ -445,7 +435,7 @@ struct NextStepCard: View {
         case .water:
             let (id, amount) = (UUID(), glassML)
             try await session.logHydration(
-                amountML: amount, paletteToken: glass?.paletteToken ?? "aqua", iconToken: glass?.iconToken ?? "drop.fill",
+                amountML: amount, paletteToken: session.waterGlass?.paletteToken ?? "aqua", iconToken: session.waterGlass?.iconToken ?? "drop.fill",
                 on: date, eventID: id, operation: operation
             )
             return Receipt(what: "\(language.text("Water")) · \(language.format("%d ml", amount).unbroken)") { operation in

@@ -73,14 +73,6 @@ struct SimpleHomeView: View {
         }
     }
     private var targets: NutritionTargets? { session.data.nutritionTargets(on: today) }
-    private var adaptivePlan: [AdaptiveMeal] {
-        guard let targets else { return [] }
-        return AdaptiveMealPlanEngine.build(
-            meals: meals,
-            targets: targets,
-            dayLabel: targets.level.title
-        )
-    }
     private var hydrationResolution: HydrationDayResolution { session.hydrationResolution(on: selectedDate) }
     private var drinkWaterL: Double { Double(hydrationResolution.drinkML) / 1_000 }
     // Food is the day's total less its drinks, so the sheet's two parts add up to the figure on the tile.
@@ -111,29 +103,8 @@ struct SimpleHomeView: View {
     private var todayProgramDays: [ProgramDay] {
         workoutPlans.compactMap(\.programDay)
     }
-    private var dailyTrainingSessions: [SimpleHomeLogic.DailyGuidedSession] {
-        guard hasUsableTrainingPlan, let ownerID = session.data.profile?.userID else { return [] }
-        let plans = dailyPlans(lite: false)
-        var resumableModes: [UUID: Bool] = [:]
-        for plan in plans {
-            guard let day = plan.programDay else { continue }
-            for lite in [false, true] {
-                let exercises = workoutExercises(for: day.id, lite: lite)
-                if let draft = PlayerTimeline.DraftStore.load(userID: ownerID, dayID: day.id, date: performedDay,
-                                                             lite: lite, exerciseIDs: exercises.map(\.id)),
-                   ["warmup", "active", "sideSwitch", "rest", "review", "complete"].contains(draft.phase),
-                   exercises.indices.contains(draft.currentIndex), draft.currentSet >= 1,
-                   draft.currentSet <= max(1, exercises[draft.currentIndex].sets) {
-                    resumableModes[day.id] = lite
-                    break
-                }
-            }
-        }
-        return SimpleHomeLogic.dailyGuidedSessions(plans: plans, sessions: session.data.workoutSessions,
-                                                  ownerID: ownerID, date: today, resumableModes: resumableModes)
-    }
-    /// The day a workout started from this page is saved under: today, even from tomorrow's page.
-    private var performedDay: String { min(today, session.data.accountDay()) }
+    private var dailyTrainingSessions: [SimpleHomeLogic.DailyGuidedSession] { session.dailyTrainingSessions(on: today) }
+    private var performedDay: String { session.performedDay(for: today) }
     private var todayProgramDay: ProgramDay? {
         todayProgramDays.first { $0.id == selectedProgramDayID } ?? todayProgramDays.first
     }
@@ -159,12 +130,7 @@ struct SimpleHomeView: View {
         return workoutExercises(for: todayProgramDay.id, lite: workoutIsLite)
     }
     private func workoutExercises(for dayID: UUID, lite: Bool) -> [Exercise] {
-        guard let ownerID = session.data.profile?.userID,
-              let day = session.data.programDays.first(where: { $0.id == dayID && $0.userID == ownerID }),
-              let slug = session.data.programs.first(where: { $0.id == day.programID && $0.userID == ownerID })?.slug else { return [] }
-        let plan = TrainingPlanEngine.plan(session.data, slug: slug, date: today,
-                                          lite: lite, programDayID: dayID)
-        return SimpleHomeLogic.sessionExercises(plan: plan, ownerID: ownerID, programDayID: dayID)
+        session.workoutExercises(for: dayID, lite: lite, on: today)
     }
 
     private var todayIsDeload: Bool {
@@ -334,8 +300,6 @@ struct SimpleHomeView: View {
                             // It keeps its own space below, because a card with nothing to offer takes none.
                             NextStepCard(
                                 date: selectedDate,
-                                planned: { adaptivePlan },
-                                workouts: { nextWorkouts },
                                 open: open
                             )
                             .id("\(profile?.userID.uuidString ?? "") \(today)")
@@ -807,12 +771,6 @@ struct SimpleHomeView: View {
             return language.format("%d min · %@", duration, language.text(mission))
         }
         return language.text("Your next run, already reasoned through")
-    }
-
-    private var nextWorkouts: [NextStepCard.Workout] {
-        dailyTrainingSessions.filter { $0.completedSessionID == nil }.map {
-            .init(day: $0.day, exercises: workoutExercises(for: $0.id, lite: $0.resumeLite ?? false), isStarted: $0.resumeLite != nil)
-        }
     }
 
     private func open(_ opening: NextStepCard.Opening) {

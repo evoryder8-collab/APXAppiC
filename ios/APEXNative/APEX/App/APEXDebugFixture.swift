@@ -361,6 +361,7 @@ enum APEXDebugFixture {
 
     /// A plain account on the Simple page whose Next card shows one kind of step, at whatever hour the test runs:
     /// "usual", "yesterday", "first", "planned", "coming", "supplements", "workout", "water" or "done".
+    /// "evening" has everything but its supplements, so one tap completes the day. "joined" is the day the person signed up.
     static func nextCard(_ kind: String, in data: inout DashboardData) {
         guard let owner = data.profile?.userID, let breakfast = data.loggedMeals.first else { return }
         let today = data.accountDay()
@@ -370,11 +371,12 @@ enum APEXDebugFixture {
         }
         // Breakfast lasts all day, so no other meal can end it. Only the coming lunch follows it.
         data.settings?.addons["meal_blocks"] = .object(["blocks": .array([
-            block("breakfast", "00:00", true), block("lunch", "23:59", kind == "coming"),
-            block("snack", "16:00", false), block("dinner", "19:00", false), block("post_workout", "21:00", false),
+            block("breakfast", "00:00", true), block("lunch", "23:59", ["coming", "evening"].contains(kind)),
+            block("snack", "16:00", false), block("dinner", "19:00", kind == "evening"), block("post_workout", "21:00", false),
         ])])
         data.settings?.addons["uiMode"] = .string(PortalUIMode.simple.rawValue)
-        data.settings?.addons["simple_next_card_water"] = .bool(kind == "water")
+        data.settings?.addons["simple_next_card_water"] = .bool(["water", "evening", "joined"].contains(kind))
+        if kind != "joined" { data.profile?.baselineDate = APEXDateMath.adding(days: -60, to: today) }
         data.loggedMeals = []
         data.loggedFoodEntries = []
         func eat(_ slot: String, daysAgo: Int) {
@@ -397,8 +399,14 @@ enum APEXDebugFixture {
             eat("breakfast", daysAgo: day)
             if kind == "coming" { eat("lunch", daysAgo: day) }
         }
-        if !["usual", "yesterday", "first", "planned"].contains(kind) { eat("breakfast", daysAgo: 0) }
-        if kind == "supplements" {
+        if !["usual", "yesterday", "first", "planned", "joined"].contains(kind) { eat("breakfast", daysAgo: 0) }
+        if kind == "evening" {
+            eat("lunch", daysAgo: 0)
+            eat("dinner", daysAgo: 0)
+            data.programDays = []
+            for index in data.dailyLogs.indices where data.dailyLogs[index].date == today { data.dailyLogs[index].waterL = 6 }
+        }
+        if kind == "supplements" || kind == "evening" {
             data.supplements = data.supplements.prefix(2).map { item in
                 var item = item
                 (item.clockTime, item.groupLabel) = (hour, "Breakfast")
@@ -407,7 +415,8 @@ enum APEXDebugFixture {
         } else {
             data.supplements = []
         }
-        if kind == "workout" {
+        if kind == "joined" { data.dailyLogs = [] }
+        if kind == "workout" || kind == "joined" {
             data.workoutSessions = []
             data.workoutLogs = []
             data.profile?.trainingTime = hour

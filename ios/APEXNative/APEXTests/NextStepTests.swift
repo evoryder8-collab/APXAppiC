@@ -17,6 +17,7 @@ final class NextStepTests: XCTestCase {
         var data = DashboardData.empty
         let fixture = APEXDebugFixture.dashboard(userID: owner)
         data.profile = fixture.profile
+        data.profile?.baselineDate = "2026-10-01"
         data.settings = fixture.settings
         data.settings?.addons = ["time_zone": .string("Europe/Zurich")].merging(addons) { $1 }
         return data
@@ -278,7 +279,46 @@ final class NextStepTests: XCTestCase {
         XCTAssertEqual(id(outcome(data, at: "11:00", water: nil)), "meal:lunch")
     }
 
+    // MARK: - The first day
+
+    func testOnTheFirstDayWaterGoesFirstUntilSomethingIsLogged() throws {
+        let water = NextStep.Water(intakeML: 0, targetML: 2_700, glassML: 250), workout = UUID()
+        var data = habits([])
+        data.supplements = [supplement("Creatine", group: "Wake", clock: "06:30")]
+        XCTAssertEqual(id(outcome(data, at: "07:20", workouts: [workout], water: water)), "supplements:390:Wake", "Not on a later day")
+        data.profile?.baselineDate = today
+        for clock in ["00:05", "07:20", "19:10", "23:50"] {
+            let first = try step(outcome(data, at: clock, workouts: [workout], water: water))
+            XCTAssertEqual(first.kind, .water(evenML: nil), "One tap, and nobody is behind on the day they arrive")
+            XCTAssertTrue(first.isDue)
+        }
+        XCTAssertEqual(id(outcome(data, at: "07:20", water: nil)), "supplements:390:Wake", "Water switched off is not offered")
+        XCTAssertEqual(id(outcome(data, at: "07:20", water: water, skipped: ["water"])), "supplements:390:Wake")
+        let glass = NextStep.Water(intakeML: 250, targetML: 2_700, glassML: 250)
+        XCTAssertEqual(id(outcome(data, at: "07:20", water: glass)), "supplements:390:Wake")
+        take(data.supplements, in: &data)
+        XCTAssertEqual(id(outcome(data, at: "07:20", water: water)), "meal:breakfast")
+    }
+
     // MARK: - The end of the day, other places and "Not now"
+
+    func testTheStepsOfADoneDayAreTheOnesTheCardAskedFor() {
+        var data = habits(["breakfast", "lunch", "dinner"])
+        data.supplements = [supplement("Creatine", group: "Wake", clock: "06:30"), supplement("Zinc", group: "Wake", clock: "06:40"),
+                            supplement("Magnesium", group: "Before sleep", clock: "22:30")]
+        take(data.supplements, in: &data)
+        for slot in ["breakfast", "lunch", "dinner"] { eat(skyr, slot: slot, daysAgo: 0, in: &data) }
+        func steps(_ data: DashboardData, workouts: Int = 0, water: NextStep.Water? = nil) -> Int {
+            NextStep.steps(.init(data: data, ownerID: owner, day: today, minute: 1_380, finishedWorkouts: workouts, water: water))
+        }
+        XCTAssertEqual(steps(data), 5, "Three meals and the supplements of two times")
+        XCTAssertEqual(steps(data, workouts: 1, water: .init(intakeML: 2_700, targetML: 2_700, glassML: 250)), 7)
+        eat(skyr, slot: "breakfast", daysAgo: 0, in: &data)
+        eat(skyr, slot: "snack", daysAgo: 0, in: &data)
+        XCTAssertEqual(steps(data), 5, "Neither a second breakfast nor a first snack was asked for")
+        eat(skyr, slot: "snack", daysAgo: 3, in: &data)
+        XCTAssertEqual(steps(data), 6, "A snack of the last weeks is asked for")
+    }
 
     func testWhenEverythingIsLoggedTheDayIsDone() {
         var data = habits(["breakfast", "lunch", "dinner"])

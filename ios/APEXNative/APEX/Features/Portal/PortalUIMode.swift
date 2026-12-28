@@ -502,4 +502,45 @@ extension AppSession {
         let schedule = trainingSchedule(on: date)
         return !schedule.hasPrescription || schedule.plans(in: data, on: date, lite: false).contains { !$0.exercises.isEmpty }
     }
+
+    /// The day's meals as the plan divides its targets.
+    func plannedMeals(on date: String) -> [AdaptiveMeal] {
+        guard let targets = data.nutritionTargets(on: date) else { return [] }
+        return AdaptiveMealPlanEngine.build(meals: data.meals.sorted { $0.sortOrder < $1.sortOrder }, targets: targets,
+                                            dayLabel: targets.level.title)
+    }
+
+    func dailyTrainingSessions(on date: String) -> [SimpleHomeLogic.DailyGuidedSession] {
+        let schedule = trainingSchedule(on: date)
+        guard schedule.hasPrescription, let ownerID = data.profile?.userID else { return [] }
+        let plans = schedule.plans(in: data, on: date, lite: false)
+        var resumableModes: [UUID: Bool] = [:]
+        for plan in plans {
+            guard let day = plan.programDay else { continue }
+            for lite in [false, true] {
+                let exercises = workoutExercises(for: day.id, lite: lite, on: date)
+                if let draft = PlayerTimeline.DraftStore.load(userID: ownerID, dayID: day.id, date: performedDay(for: date),
+                                                             lite: lite, exerciseIDs: exercises.map(\.id)),
+                   ["warmup", "active", "sideSwitch", "rest", "review", "complete"].contains(draft.phase),
+                   exercises.indices.contains(draft.currentIndex), draft.currentSet >= 1,
+                   draft.currentSet <= max(1, exercises[draft.currentIndex].sets) {
+                    resumableModes[day.id] = lite
+                    break
+                }
+            }
+        }
+        return SimpleHomeLogic.dailyGuidedSessions(plans: plans, sessions: data.workoutSessions,
+                                                  ownerID: ownerID, date: date, resumableModes: resumableModes)
+    }
+
+    /// The day a workout started from the page of `date` is saved under: today, even from tomorrow's page.
+    func performedDay(for date: String) -> String { min(date, data.accountDay()) }
+
+    func workoutExercises(for dayID: UUID, lite: Bool, on date: String) -> [Exercise] {
+        guard let ownerID = data.profile?.userID,
+              let day = data.programDays.first(where: { $0.id == dayID && $0.userID == ownerID }),
+              let slug = data.programs.first(where: { $0.id == day.programID && $0.userID == ownerID })?.slug else { return [] }
+        let plan = TrainingPlanEngine.plan(data, slug: slug, date: date, lite: lite, programDayID: dayID)
+        return SimpleHomeLogic.sessionExercises(plan: plan, ownerID: ownerID, programDayID: dayID)
+    }
 }
