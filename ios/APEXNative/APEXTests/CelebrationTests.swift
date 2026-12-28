@@ -52,4 +52,194 @@ final class CelebrationTests: XCTestCase {
         XCTAssertTrue(may(.mealTime, "2026-12-29"))
         XCTAssertTrue(Tip.mayShow(.waterButton, on: "2026-12-28", ownerID: other, defaults: defaults))
     }
+
+    // MARK: - What one finished workout earned
+
+    private let planDay = UUID()
+
+    private func session(_ date: String, at hour: Int = 9, notes: String = "") -> WorkoutSession {
+        WorkoutSession(
+            id: UUID(), userID: owner, date: date, programDayID: planDay, isLite: false, isDeload: false,
+            isEventRecovery: false, completed: true, qualityScore: 1,
+            startedAt: String(format: "%@T%02d:00:00Z", date, hour), completedAt: String(format: "%@T%02d:40:00Z", date, hour), notes: notes
+        )
+    }
+
+    private func set(_ movementID: String, in session: WorkoutSession, kg: Double? = nil, reps: Int? = nil,
+                     seconds: Int? = nil, number: Int = 1, skipped: Bool = false) -> WorkoutLog {
+        WorkoutLog(
+            id: UUID(), userID: owner, sessionID: session.id, exerciseID: nil,
+            exerciseName: MovementTiming.movement(named: movementID, movementID: movementID)?.name ?? movementID,
+            setNumber: number, weightKG: kg, reps: reps, rir: nil, movementID: movementID, durationSeconds: seconds,
+            skipped: skipped, overrideFlag: false, createdAt: session.date + "T09:30:00Z"
+        )
+    }
+
+    private func data(_ sessions: [WorkoutSession], _ logs: [WorkoutLog]) -> DashboardData {
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        data.workoutSessions = sessions
+        data.workoutLogs = logs
+        data.exercises = []
+        return data
+    }
+
+    private func events(_ workout: WorkoutSession, among sessions: [WorkoutSession], _ logs: [WorkoutLog],
+                        planned: Set<String> = [], awards: Bool = true) -> [Celebration.Event] {
+        Celebration.afterWorkout(workout.id, owner: owner, data: data(sessions, logs), awards: awards,
+                                 trainsOn: { planned.contains($0) })
+    }
+
+    private func best(_ events: [Celebration.Event]) -> (exercise: String, kg: Double, reps: Int?)? {
+        events.lazy.compactMap { if case .newBest(let exercise, let kg, let reps, _) = $0 { (exercise, kg, reps) } else { nil } }.first
+    }
+
+    private func ids(_ events: [Celebration.Event], _ kind: String) -> [String] {
+        events.map(\.id).filter { $0.hasPrefix(kind) }
+    }
+
+    func testABestNeedsAnEarlierLoadedSessionAndMoreThanATie() throws {
+        let first = session("2026-11-02"), second = session("2026-11-04")
+        func after(_ kg: Double, _ reps: Int, before: (Double, Int) = (40, 8)) -> (exercise: String, kg: Double, reps: Int?)? {
+            best(events(second, among: [first, second], [
+                set("goblet_squat", in: first, kg: before.0, reps: before.1), set("goblet_squat", in: second, kg: kg, reps: reps),
+            ]))
+        }
+        XCTAssertNil(best(events(first, among: [first], [set("goblet_squat", in: first, kg: 40, reps: 8)])), "A first time is a start")
+        XCTAssertNil(after(40, 8), "A tie")
+        XCTAssertNil(after(35, 20))
+        XCTAssertEqual(after(42.5, 5)?.kg, 42.5)
+        XCTAssertEqual(after(40, 9)?.reps, 9)
+        XCTAssertNil(after(20, 8, before: (0, 12)), "Without a weight before, this is the first load")
+    }
+
+    func testATieIsNoBestEvenWhenTheTiedWorkoutIsEnteredForAnEarlierDay() {
+        let late = session("2026-11-04"), entered = session("2026-11-02")
+        let logs = [late, entered].map { set("goblet_squat", in: $0, kg: 40, reps: 8) }
+        XCTAssertNil(best(events(entered, among: [late, entered], logs)))
+    }
+
+    func testOfSeveralBestsTheLargestStepUpIsNamed() {
+        let first = session("2026-11-02"), second = session("2026-11-04")
+        let found = events(second, among: [first, second], [
+            set("barbell_bench_press", in: first, kg: 80, reps: 5), set("goblet_squat", in: first, kg: 20, reps: 10),
+            set("barbell_bench_press", in: second, kg: 85, reps: 5), set("goblet_squat", in: second, kg: 24, reps: 10),
+        ])
+        XCTAssertEqual(ids(found, "best:").count, 1)
+        XCTAssertEqual(best(found)?.kg, 24, "20 to 24 is a fifth more, 80 to 85 is not")
+    }
+
+    func testTheBestIsTheAvatarsBestWorkingLoad() throws {
+        let sessions = ["2026-11-02", "2026-11-04", "2026-11-06"].map { session($0) }
+        let logs = zip(sessions, [40.0, 37.5, 45]).flatMap { session, kg in
+            [set("goblet_squat", in: session, kg: kg - 10, reps: 12), set("goblet_squat", in: session, kg: kg, reps: 6, number: 2)]
+        }
+        let history = try XCTUnwrap(StrengthProgress.exerciseHistory(ownerID: owner, sessions: sessions, logs: logs).first)
+        let shown = try XCTUnwrap(StrengthProgress.recordIndex(history.workingLoads.map { ($0.kg, $0.reps) }))
+        let found = try XCTUnwrap(best(events(sessions[2], among: sessions, logs)))
+        XCTAssertEqual(found.kg, history.workingLoads[shown].kg)
+        XCTAssertEqual(found.reps, history.workingLoads[shown].reps)
+        XCTAssertEqual(found.exercise, history.name)
+        XCTAssertNil(best(events(sessions[1], among: sessions, logs)))
+    }
+
+    func testTheNumberIsTheReceiptsVolumeOrElseItsSets() {
+        let done = session("2026-11-02")
+        func figure(_ logs: [WorkoutLog]) -> Celebration.Figure? {
+            events(done, among: [done], logs).lazy.compactMap { if case .workout(_, let figure) = $0 { figure } else { nil } }.first
+        }
+        let loaded = [set("goblet_squat", in: done, kg: 20, reps: 10), set("goblet_squat", in: done, kg: 24, reps: 8, number: 2)]
+        XCTAssertEqual(figure(loaded), .volume(kg: WorkoutReceipt.summarize(loaded).loadedVolumeKG))
+        XCTAssertEqual(figure(loaded), .volume(kg: 392))
+        let partial = loaded + [set("barbell_bench_press", in: done, reps: 8)]
+        XCTAssertTrue(WorkoutReceipt.summarize(partial).partialVolume)
+        XCTAssertEqual(figure(partial), .sets(3), "A number with a star is not shown as the achievement")
+        XCTAssertEqual(figure([set("barbell_bench_press", in: done, reps: 8)]), .sets(1))
+        XCTAssertEqual(figure([set("push_up", in: done, reps: 12)]), .sets(1), "Body weight is never the number")
+        XCTAssertEqual(figure([]), Celebration.Figure.none)
+        XCTAssertEqual(figure([set("goblet_squat", in: done, skipped: true)]), Celebration.Figure.none)
+    }
+
+    func testAWarmUpAloneEarnsNothingAndDoesNotUseUpTheFirstWorkout() throws {
+        let warmup = try XCTUnwrap(PlayerTimeline.WarmupOnly(total: 300, remaining: 60, text: "Walk"))
+        let walk = session("2026-11-02", notes: warmup.notes), real = session("2026-11-03")
+        XCTAssertEqual(events(walk, among: [walk], []), [])
+        XCTAssertEqual(ids(events(real, among: [walk, real], [set("push_up", in: real, reps: 5)]), "first"), ["first-workout"])
+    }
+
+    func testTheFirstWorkoutIsFirstOnceEvenAfterItWasDeleted() throws {
+        let first = session("2026-11-02"), other = session("2026-11-03")
+        let earned = events(first, among: [first], [set("goblet_squat", in: first, kg: 20, reps: 10)])
+        XCTAssertEqual(ids(earned, "first"), ["first-workout"])
+        XCTAssertEqual(ids(events(other, among: [first, other], [set("goblet_squat", in: other, kg: 20, reps: 10)]), "first"), [])
+        XCTAssertEqual(ids(events(first, among: [first], []), "first"), [], "Ticked as done without a set")
+
+        Celebration.remember(try XCTUnwrap(Celebration.moment(earned, shown: [])), today: "2026-11-02", ownerID: owner, defaults: defaults)
+        let again = events(other, among: [other], [set("goblet_squat", in: other, kg: 20, reps: 10)])
+        let moment = Celebration.moment(again, shown: Celebration.shown(ownerID: owner, defaults: defaults))
+        XCTAssertEqual(moment?.events.map(\.id), ["workout:\(other.id.uuidString.lowercased())"])
+    }
+
+    func testFirstWorkoutRankAndMedalAreOneMoment() throws {
+        let first = session("2026-11-02")
+        let logs = [set("push_up", in: first, reps: 30), set("l_sit", in: first, seconds: 12)]
+        let moment = try XCTUnwrap(Celebration.moment(events(first, among: [first], logs), shown: []))
+        XCTAssertEqual(moment.events.first, .firstWorkout(first.id))
+        let ranks = ids(moment.events, "rank:push_up:")
+        XCTAssertEqual(ranks.count, 1, "Only the highest of several ranks")
+        XCTAssertEqual(ranks.first, ExerciseRanks.raised(by: first.id, ownerID: owner, data: data([first], logs))
+            .first { $0.id == "push_up" }.map { "rank:push_up:\($0.tier)" })
+        XCTAssertEqual(ids(moment.events, "medal:"), ["medal:l_sit:2"], "Bronze and Silver at once are Silver")
+        XCTAssertEqual(ids(events(first, among: [first], logs, awards: false), "rank:"), [])
+        XCTAssertEqual(ids(events(first, among: [first], logs, awards: false), "medal:"), [])
+    }
+
+    func testAWeekIsFullWhenAsManyDaysWereTrainedAsThePlanAsksFor() {
+        let plan: Set = ["2026-11-02", "2026-11-04", "2026-11-06"]  // Monday, Wednesday, Friday
+        func week(_ dates: [String], planned: Set<String>, empty: Bool = false) -> [Celebration.Event] {
+            let sessions = dates.enumerated().map { session($1, at: 8 + $0) }
+            let logs = sessions.enumerated().map { set("push_up", in: $1, reps: 5, skipped: empty && $0 == 0) }
+            return events(sessions[sessions.count - 1], among: sessions, logs, planned: planned)
+                .filter { if case .fullWeek = $0 { true } else { false } }
+        }
+        let full = [Celebration.Event.fullWeek(monday: "2026-11-02", done: 3, planned: 3)]
+        XCTAssertEqual(week(["2026-11-02", "2026-11-05", "2026-11-06"], planned: plan), full, "Wednesday moved to Thursday")
+        XCTAssertEqual(week(["2026-11-06", "2026-11-05", "2026-11-02"], planned: plan), full, "Monday entered last")
+        XCTAssertEqual(week(["2026-11-02", "2026-11-04"], planned: plan), [])
+        XCTAssertEqual(week(["2026-11-02", "2026-11-04", "2026-11-04"], planned: plan), [], "Two workouts on one day are one day")
+        XCTAssertEqual(week(["2026-11-02", "2026-11-04", "2026-11-06", "2026-11-07"], planned: plan), [], "It was full before")
+        XCTAssertEqual(week(["2026-11-01", "2026-11-04", "2026-11-06"], planned: plan), [], "Sunday belongs to the week before")
+        XCTAssertEqual(week(["2026-11-02", "2026-11-04", "2026-11-06"], planned: plan, empty: true), [], "A day without a done set")
+        XCTAssertEqual(week(["2026-11-02"], planned: ["2026-11-02"]), [])
+        XCTAssertEqual(week(["2026-11-02", "2026-11-04", "2026-11-06"], planned: []), [])
+    }
+
+    func testTheWorkoutThatWinsTheLastMedalCompletesTheChapter() throws {
+        let all = APEXDebugFixture.skillMedalHistory(userID: owner, planDay: planDay, amount: "all")
+        let last = session(Date().apexDateKey)
+        let logs = all.logs.filter { $0.movementID != "l_sit" }
+        let gold = set("l_sit", in: last, seconds: 30), silver = set("l_sit", in: last, seconds: 29)
+        XCTAssertEqual(ids(events(last, among: all.sessions + [last], logs + [silver]), "chapter:"), [])
+        let won = events(last, among: all.sessions + [last], logs + [gold])
+        XCTAssertEqual(ids(won, "chapter:"), ["chapter:1"])
+        XCTAssertEqual(ids(won, "medal:"), ["medal:l_sit:3"])
+
+        let next = session(APEXDateMath.adding(days: 1, to: last.date))
+        let later = events(next, among: all.sessions + [last, next], logs + [gold, set("l_sit", in: next, seconds: 30)])
+        XCTAssertEqual(ids(later, "chapter:"), [], "The chapter was complete before")
+    }
+
+    func testACopyThatCameBySyncEarnsNothingAgain() {
+        let first = session("2026-11-02")
+        let mine = session("2026-11-04")
+        var copy = session("2026-11-04")
+        copy.completedAt = "2026-11-04T10:30:00Z"
+        let logs = [set("goblet_squat", in: first, kg: 20, reps: 10), set("l_sit", in: first, seconds: 4)]
+            + [mine, copy].flatMap { [set("goblet_squat", in: $0, kg: 24, reps: 10), set("l_sit", in: $0, seconds: 12)] }
+        let sessions = [first, mine, copy]
+        let plan: Set = ["2026-11-02", "2026-11-04"]
+        XCTAssertEqual(events(copy, among: sessions, logs, planned: plan).map(\.id), ["workout:\(copy.id.uuidString.lowercased())"])
+        let kept = events(mine, among: sessions, logs, planned: plan)
+        XCTAssertEqual(best(kept)?.kg, 24)
+        XCTAssertEqual(ids(kept, "medal:") + ids(kept, "week:"), ["medal:l_sit:2", "week:2026-11-02"])
+    }
 }
