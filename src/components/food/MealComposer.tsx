@@ -1,4 +1,3 @@
-import { estimateWaterContent } from '../../lib/hydration.ts'
 import { yesterdayMealItems } from '../../lib/mealYesterday.ts'
 import { sameFoods, usualMeals, usualReason } from '../../lib/usualMeal.ts'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
@@ -15,19 +14,22 @@ import {
   foodFromLoggedEntry,
   foodNeedsPrivateMaterialization,
   isFoodNutritionComplete,
+  isOwnFood,
   isPlannedPrescriptionFood,
   mealTotals,
   mergeExtendedFoodResults,
   normalizeFoodSearch,
-  parseDecimalInput,
   rankFoods,
+  relabelledItem,
   type ComposerFoodItem,
   type FoodRecord,
   type FoodSelectionDraft,
   type FoodUnit,
   type MealSlot,
 } from '../../lib/food'
+import { completeOwnFood, correctOwnFood, newOwnFood, type OwnFoodDraft } from '../../lib/ownFood'
 import { useFoodStore } from '../../store/FoodStore'
+import { OwnFoodSheet } from './OwnFoodSheet'
 import { DecimalInput } from '../DecimalInput'
 import { ErrorBoundary } from '../Recovery'
 import { DialogPanel, GlassCard } from '../ui'
@@ -349,7 +351,9 @@ export function MealComposer({
   const [searching, setSearching] = useState(false)
   const [scanner, setScanner] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [manualOpen, setManualOpen] = useState(false)
+  const [ownFood, setOwnFood] = useState<OwnFoodDraft | null>(null)
+  /** A scanned barcode no search knows, until something else is typed. */
+  const [unknownCode, setUnknownCode] = useState<string | null>(null)
   const [presetName, setPresetName] = useState('')
   const [presetSubtitle, setPresetSubtitle] = useState('')
   const [appliedPresetIds, setAppliedPresetIds] = useState<string[]>([])
@@ -361,7 +365,6 @@ export function MealComposer({
   const [selectedPresetDraft, setSelectedPresetDraft] = useState<{ title: string; subtitle: string } | null>(null)
   const [savingPreset, setSavingPreset] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [savingFood, setSavingFood] = useState(false)
   const [confirmEmptyMealDeletion, setConfirmEmptyMealDeletion] = useState(false)
   const [selection, setSelection] = useState<FoodSelectionDraft | null>(null)
   const [nutrientDetailFood, setNutrientDetailFood] = useState<FoodRecord | null>(null)
@@ -373,7 +376,6 @@ export function MealComposer({
   const remoteSearchCache = useRef(new Map<string, FoodRecord[]>())
   const quickAddedTimer = useRef<number | null>(null)
   const [controlHelp, setControlHelp] = useState<{ itemId: string; kind: 'adaptive' | 'lock' | 'role' } | null>(null)
-  const [manual, setManual] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '', preparation: 'as_sold' as FoodRecord['preparation_state'] })
   const [protocolOpen, setProtocolOpen] = useState(false)
   const [protocolEditing, setProtocolEditing] = useState(false)
   const [undoRemoval, setUndoRemoval] = useState<MealUndoState<ComposerFoodItem> | null>(null)
@@ -422,6 +424,7 @@ export function MealComposer({
     () => mergeExtendedFoodResults(query, ranked, remoteResults, alternateQueries).slice(0, 30),
     [alternateQueries, query, ranked, remoteResults],
   )
+  const typedName = query.trim()
   const visibleDisplayedFoods = useMemo(
     () => query.trim() || foodFinderExpanded ? displayedFoods : displayedFoods.slice(0, 2),
     [displayedFoods, foodFinderExpanded, query],
@@ -560,10 +563,11 @@ export function MealComposer({
     }
   }, [language, query, store.widerSearch])
 
+  // A deleted food, or a label the person typed for the same barcode, has other numbers than the product that was tapped.
   const privateFoodFor = (food: FoodRecord): FoodRecord | undefined => store.foods.find((candidate) => candidate.owner_user_id && (
     Boolean(food.provider_product_id && candidate.provider_product_id === food.provider_product_id)
-    || Boolean(food.barcode && candidate.barcode === food.barcode)
-  ))
+    || Boolean(food.barcode && candidate.barcode === food.barcode && candidate.confidence !== 'user_entered')
+  ) && !store.preferences.some((value) => value.food_id === candidate.id && value.hidden))
 
   const preferenceForFood = (food: FoodRecord) => {
     const storedFood = foodNeedsPrivateMaterialization(food) ? privateFoodFor(food) ?? food : food
@@ -697,19 +701,13 @@ export function MealComposer({
     try {
       const result = await store.lookupBarcode(barcode)
       if (result.food && isFoodNutritionComplete(result.food)) openFoodSelection(result.food)
-      else if (result.food) {
-        setManual({
-          name: result.food.name,
-          kcal: result.food.kcal_100 == null ? '' : String(result.food.kcal_100),
-          protein: result.food.protein_100 == null ? '' : String(result.food.protein_100),
-          carbs: result.food.carbs_100 == null ? '' : String(result.food.carbs_100),
-          fat: result.food.fat_100 == null ? '' : String(result.food.fat_100),
-          preparation: result.food.preparation_state,
-        })
-        setManualOpen(true)
-        setMessage('This provider record is incomplete. Review the missing values before saving your private corrected copy.')
-      } else setMessage(readableError(result, result.state === 'not_found' ? 'Product not found. Add it manually and keep it private.' : 'Nutrition is incomplete. Review it manually before logging.'))
+      else if (result.food) setOwnFood(completeOwnFood(result.food, barcode))
+      else {
+        setUnknownCode(barcode)
+        setMessage(readableError(result, 'This product is not in the nutrition database yet.'))
+      }
     } catch {
+      setUnknownCode(barcode)
       setMessage('Barcode lookup is temporarily unavailable. Search by name or create a private food instead.')
     } finally {
       setSearching(false)
@@ -725,16 +723,7 @@ export function MealComposer({
       await lookupCode(food.barcode)
       return
     }
-    setManual({
-      name: food.name,
-      kcal: food.kcal_100 == null ? '' : String(food.kcal_100),
-      protein: food.protein_100 == null ? '' : String(food.protein_100),
-      carbs: food.carbs_100 == null ? '' : String(food.carbs_100),
-      fat: food.fat_100 == null ? '' : String(food.fat_100),
-      preparation: food.preparation_state,
-    })
-    setManualOpen(true)
-    setMessage('This result is incomplete. Review all per-100 g values before saving it privately.')
+    setOwnFood(completeOwnFood(food, null))
   }
 
   const quickAddFood = async (food: FoodRecord) => {
@@ -807,35 +796,22 @@ export function MealComposer({
     setMessage(t('Predefined list saved for this goal.'))
   }
 
-  const createManual = async () => {
-    const values = [manual.kcal, manual.protein, manual.carbs, manual.fat].map(parseDecimalInput)
-    if (!manual.name.trim() || values.some((value) => value == null || value < 0)) {
-      setMessage('Name and all four per-100 g nutrition values are required.')
+  const saveOwnFood = async (food: FoodRecord) => {
+    await store.saveOwnFood(food)
+    setOwnFood(null)
+    if (!ownFood?.existing) {
+      openFoodSelection(food)
       return
     }
-    setSavingFood(true)
-    try {
-      const food = await store.savePrivateFood({
-        name: manual.name.trim(), names_i18n: { en: manual.name.trim() }, brand: null, barcode: null,
-        provider_product_id: null, external_image_url: null, package_quantity: null,
-        nutrition_basis: 'per_100g', preparation_state: manual.preparation,
-        kcal_100: values[0], protein_100: values[1], carbs_100: values[2], fat_100: values[3],
-        fibre_100: null, sugar_100: null, saturated_fat_100: null, salt_100: null,
-        water_ml_100: estimateWaterContent({
-          name: manual.name.trim(), nutrition_basis: 'per_100g',
-          kcal_100: values[0], protein_100: values[1],
-          carbs_100: values[2], fat_100: values[3],
-        })?.water_ml_100 ?? null,
-        serving_amount: null, serving_unit: null, serving_grams_or_ml: null, piece_grams_or_ml: null,
-        provider_updated_at: null, confidence: 'user_entered',
-      })
-      openFoodSelection(food)
-      setManualOpen(false)
-    } catch (error) {
-      setMessage(readableError(error, 'This food could not be added. Please try again.'))
-    } finally {
-      setSavingFood(false)
-    }
+    // What is already saved keeps the numbers it was logged with.
+    setItems((current) => current.map((item) => item.food.id === food.id && !editSnapshot?.entryIds.includes(item.id) ? relabelledItem(item, food) : item))
+    setSelection((current) => current?.food.id === food.id ? relabelledItem(current, food) : current)
+  }
+
+  const deleteOwnFood = async (food: FoodRecord) => {
+    await store.setPreference(food.id, { hidden: true, favourite: false })
+    setOwnFood(null)
+    setSelection(null)
   }
 
   const loadPreset = (id: string) => {
@@ -1195,6 +1171,7 @@ export function MealComposer({
                   setQuery(event.target.value)
                   setRemoteResults([])
                   setCompletedSearchKey('')
+                  setUnknownCode(null)
                 }}
                 autoCorrect="off"
                 placeholder={t('Search foods, aliases or brands')}
@@ -1217,28 +1194,8 @@ export function MealComposer({
                 const food = store.foods.find((value) => value.id === preference.food_id)
                 return food ? <button key={food.id} type="button" onClick={() => void selectFood(food)} className="shrink-0 rounded-full bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-700">★ {preference.personal_name || food.name}</button> : null
               })}
-              <button type="button" onClick={() => setManualOpen((value) => !value)} className="shrink-0 rounded-full bg-white/70 px-3 py-1.5 text-xs font-bold text-ink-soft">{t('+ Private food')}</button>
+              {!typedName && !unknownCode && <button type="button" onClick={() => setOwnFood(newOwnFood())} className="shrink-0 rounded-full bg-white/70 px-3 py-1.5 text-xs font-bold text-ink-soft">+ {t('Add your own food')}</button>}
             </div>
-            <AnimatePresence initial={false}>
-              {manualOpen && (
-                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-                  <div className="mt-3 rounded-2xl border border-amber-300/25 bg-amber-50/55 p-3">
-                    <h3 className="font-display text-sm font-bold text-ink">{t('Create a private food')}</h3>
-                    <p className="mt-1 text-[10px] text-ink-soft">{t('Values are per 100 g. Decimal commas are accepted. This record is visible only to you.')}</p>
-                    <input value={manual.name} onChange={(event) => setManual((value) => ({ ...value, name: event.target.value }))} placeholder={t('Food name')} className="mt-3 w-full rounded-xl bg-white/80 px-3 py-2 text-sm outline-none" />
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      {(['kcal', 'protein', 'carbs', 'fat'] as const).map((field) => (
-                        <input key={field} inputMode="decimal" value={manual[field]} onChange={(event) => setManual((value) => ({ ...value, [field]: event.target.value }))} placeholder={`${t(field)} / 100 g`} className="rounded-xl bg-white/80 px-3 py-2 text-sm outline-none" />
-                      ))}
-                    </div>
-                    <select value={manual.preparation} onChange={(event) => setManual((value) => ({ ...value, preparation: event.target.value as FoodRecord['preparation_state'] }))} className="mt-2 w-full rounded-xl bg-white/80 px-3 py-2 text-sm">
-                      <option value="as_sold">{t('As sold')}</option><option value="dry">{t('Dry')}</option><option value="cooked">{t('Cooked')}</option><option value="prepared">{t('Prepared')}</option><option value="drained">{t('Drained')}</option>
-                    </select>
-                    <button type="button" disabled={savingFood} onClick={() => void createManual()} className="mt-3 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-45">{t('Save privately and add')}</button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
             <p className="sr-only" aria-live="polite">{quickAddedLabel}</p>
             {(displayedFoods.length > 0 || query.trim().length >= 2) && (
               <div className={`mt-4 space-y-2 pr-1 ${query.trim() || foodFinderExpanded ? 'max-h-[min(32rem,52dvh)] overflow-y-auto' : 'overflow-hidden'}`}>
@@ -1335,10 +1292,17 @@ export function MealComposer({
                   && displayedFoods.length === 0 && (
                   <div className="rounded-2xl border border-amber-500/15 bg-amber-50/40 px-4 py-4 text-center">
                     <p className="text-sm font-bold text-ink">{t('No matching foods found')}</p>
-                    <p className="mt-1 text-xs font-medium text-ink-soft">{t('Try a brand, another spelling, or create a private food from the package label.')}</p>
+                    <p className="mt-1 text-xs font-medium text-ink-soft">{t('Try a brand or another spelling, or add your own food from the label.')}</p>
                   </div>
                 )}
               </div>
+            )}
+            {unknownCode && message && <p role="status" className="mt-3 text-sm font-semibold text-ink">{t(message)}</p>}
+            {(typedName || unknownCode) && (
+              <button type="button" onClick={() => setOwnFood(newOwnFood({ name: typedName, barcode: unknownCode }))} className="mt-3 block min-h-12 w-full rounded-2xl bg-amber-500/10 px-4 py-3 text-left">
+                <span className="block text-sm font-bold text-amber-800">{t('Add your own food')}</span>
+                <span className="mt-0.5 block text-xs font-medium break-words text-ink-soft">{typedName || unknownCode}</span>
+              </button>
             )}
           </GlassCard>
 
@@ -1599,7 +1563,7 @@ export function MealComposer({
             </motion.button>
           )}
 
-          {message && <p className="rounded-2xl bg-amber-500/10 px-4 py-3 text-xs font-semibold text-amber-800">{translateInterfaceText(message, language)}</p>}
+          {message && !unknownCode && <p className="rounded-2xl bg-amber-500/10 px-4 py-3 text-xs font-semibold text-amber-800">{translateInterfaceText(message, language)}</p>}
 
           {items.length > 0 && (
             <GlassCard className="p-4">
@@ -1830,6 +1794,9 @@ export function MealComposer({
                   {selection.food.brand && <p className="mt-1 text-sm font-semibold text-ink-soft">{selection.food.brand}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
+                  {isOwnFood(selection.food, activeOwnerId) && (
+                    <button type="button" disabled={addingSelection} onClick={() => setOwnFood(correctOwnFood(selection.food))} className="h-11 rounded-full bg-white/75 px-4 text-sm font-bold text-ink-soft disabled:opacity-40">{t('Edit')}</button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setNutrientDetailFood(selection.food)}
@@ -1929,6 +1896,7 @@ export function MealComposer({
           />
         )}
       </AnimatePresence>
+      {ownFood && activeOwnerId && <OwnFoodSheet start={ownFood} ownerId={activeOwnerId} onSave={saveOwnFood} onDelete={deleteOwnFood} onClose={() => setOwnFood(null)} />}
       {scanner && (
         <ErrorBoundary fallback={null} onError={() => { setScanner(false); setMessage(t('The barcode scanner could not open. Search for the food by name.')) }}>
           <Suspense fallback={null}><BarcodeScanner allowFrontCamera={data.settings?.addons.food_scanner_front_camera ?? false} onDetected={(code) => void lookupCode(code)} onClose={() => setScanner(false)} /></Suspense>

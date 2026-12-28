@@ -16,6 +16,7 @@ import {
   aggregateLoggedMeals,
   expandFoodSearchQueries,
   foodPreferenceUsageUpdates,
+  isOwnFood,
   mealTotals,
   mergeExtendedFoodResults,
   savedFoodIds,
@@ -29,6 +30,7 @@ import {
   type MealPresetItem,
   type MealSlot,
 } from '../lib/food'
+import { ownFoodRow, scannedOwnFood } from '../lib/ownFood'
 import type { IntroLanguage } from '../lib/introLanguage'
 import {
   canonicalMealPresetRPCPayload,
@@ -117,6 +119,8 @@ interface FoodStoreValue {
   lookupBarcode: (barcode: string) => Promise<FoodLookupResult>
   widerSearch: (query: string, language?: IntroLanguage) => Promise<FoodSearchResult>
   savePrivateFood: (food: Omit<FoodRecord, 'id' | 'owner_user_id' | 'source' | 'created_at' | 'updated_at'>) => Promise<FoodRecord>
+  /** A food the person typed in or corrected. Meals that were logged before keep their numbers. */
+  saveOwnFood: (food: FoodRecord) => Promise<void>
   setPreference: (foodId: string, patch: Partial<FoodPreference>) => Promise<void>
   logMeal: (input: LogMealInput) => Promise<LoggedMeal>
   setMealFinishedAt: (mealId: string, finishedAt: string) => Promise<LoggedMeal>
@@ -576,6 +580,11 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
       if (error) throw error
       return 'sent'
     }
+    if (op.operation === 'save_own_food') {
+      const { error } = await client.from('foods').upsert(ownFoodRow(op.payload as FoodRecord), { onConflict: 'id' })
+      if (error) throw error
+      return 'sent'
+    }
     if (op.operation === 'save_preference' || op.operation === 'save_usage_preference') {
       const preference = op.payload as FoodPreference
       const { error } = await client.from('food_preferences').upsert(preference, { onConflict: 'user_id,food_id' })
@@ -624,7 +633,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
         .sort((a, b) => {
           const byTime = a.created_at.localeCompare(b.created_at)
           if (byTime) return byTime
-          const priority: Record<string, number> = { save_food: 0, save_preference: 1, save_usage_preference: 1, save_preset: 2, log_meal: 3, delete_meal: 4, delete_preset: 4 }
+          const priority: Record<string, number> = { save_food: 0, save_own_food: 0, save_preference: 1, save_usage_preference: 1, save_preset: 2, log_meal: 3, delete_meal: 4, delete_preset: 4 }
           return (priority[a.operation] ?? 9) - (priority[b.operation] ?? 9)
         })
       for (const operation of operations) {
@@ -688,7 +697,9 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
   }, [flush])
 
   const lookupBarcode = useCallback(async (barcode: string): Promise<FoodLookupResult> => {
-    const cached = foods.find((food) => food.barcode === barcode)
+    // The server only knows shared products, so the person's own label is looked up here, also without a connection.
+    const cached = scannedOwnFood(barcode, userId, foods, preferencesRef.current)
+      ?? foods.find((food) => food.barcode === barcode && !isOwnFood(food, userId))
     if (cached) return { state: 'found', food: cached }
     if (!supabase) return { state: 'provider_error', message: 'Barcode lookup needs an internet connection.' }
     try {
@@ -705,7 +716,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     } catch {
       return { state: 'provider_error', message: 'The barcode provider is temporarily unavailable. Search by name or add a private food.' }
     }
-  }, [foods])
+  }, [foods, userId])
 
   const widerSearch = useCallback(async (query: string, language: IntroLanguage = 'en'): Promise<FoodSearchResult> => {
     const queries = expandFoodSearchQueries(query, language).slice(0, 3)
@@ -750,6 +761,19 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     if (!isLocalMode) setQueued(true)
     if (!isLocalMode && navigator.onLine) await flushAfterSave()
     return food
+  }, [flushAfterSave, userId])
+
+  const saveOwnFood = useCallback(async (food: FoodRecord): Promise<void> => {
+    if (!userId || !isOwnFood(food, userId) || !foodMutationBelongsToActiveUser(userId, userIdRef.current)) {
+      throw new Error('The active account changed. Please retry creating this food.')
+    }
+    mutationRevision.current += 1
+    await privatePut('foods', food)
+    if (!isLocalMode) await privatePut('private_outbox', outbox(userId, 'save_own_food', food.id, food))
+    if (!foodMutationBelongsToActiveUser(userId, userIdRef.current)) return
+    setFoods((current) => [food, ...current.filter((value) => value.id !== food.id)])
+    if (!isLocalMode) setQueued(true)
+    if (!isLocalMode && navigator.onLine) await flushAfterSave()
   }, [flushAfterSave, userId])
 
   const setPreference = useCallback(async (foodId: string, patch: Partial<FoodPreference>) => {
@@ -1020,9 +1044,9 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<FoodStoreValue>(() => ({
     ready, syncing, queued, foods, preferences, presets, presetItems, meals, entries,
-    lookupBarcode, widerSearch, savePrivateFood, setPreference, logMeal, setMealFinishedAt, deleteMeal,
+    lookupBarcode, widerSearch, savePrivateFood, saveOwnFood, setPreference, logMeal, setMealFinishedAt, deleteMeal,
     savePreset, deletePreset, mealsForDate, itemsForPreset,
-  }), [deleteMeal, deletePreset, entries, foods, itemsForPreset, logMeal, lookupBarcode, meals, mealsForDate, preferences, presetItems, presets, queued, ready, savePreset, savePrivateFood, setMealFinishedAt, setPreference, syncing, widerSearch])
+  }), [saveOwnFood, deleteMeal, deletePreset, entries, foods, itemsForPreset, logMeal, lookupBarcode, meals, mealsForDate, preferences, presetItems, presets, queued, ready, savePreset, savePrivateFood, setMealFinishedAt, setPreference, syncing, widerSearch])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

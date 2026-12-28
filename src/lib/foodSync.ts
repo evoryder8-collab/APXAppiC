@@ -273,6 +273,7 @@ export function isStaleFoodPreferenceReferenceError(error: unknown, foodId: stri
  * strict ordering so a later edit or delete can never overtake its meal. */
 export function foodSyncFailureCanYield(operation: string): boolean {
   return operation === 'save_food'
+    || operation === 'save_own_food'
     || operation === 'save_preference'
     || operation === 'save_usage_preference'
     || operation === 'save_preset'
@@ -324,7 +325,7 @@ export function replayFoodOutbox(
     (left.created_at ?? '').localeCompare(right.created_at ?? ''),
   )
   for (const operation of orderedOperations) {
-    if (operation.operation === 'save_food') {
+    if (operation.operation === 'save_food' || operation.operation === 'save_own_food') {
       const food = operation.payload as FoodRecord
       if (food?.id) foods.set(food.id, food)
       continue

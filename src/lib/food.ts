@@ -188,7 +188,8 @@ export function beginFoodSelection(
      exact equivalent mass remains available for gram-level adjustments. */
   const wholeItemRestaurantReference = /^(?:fsvo-v5\.3:10675|mcdonalds-ch:|burger-king-ch:|kfc-ch:|popeyes-ch:)/i
     .test(food.provider_product_id ?? '')
-  if (wholeItemRestaurantReference && food.serving_unit === 'serving' && units.includes('serving')) {
+  // A label that was typed in per serving is eaten in servings.
+  if ((wholeItemRestaurantReference || food.owner_user_id != null) && food.serving_unit === 'serving' && units.includes('serving')) {
     return { food, quantity: food.serving_amount ?? 1, unit: 'serving' }
   }
   /* Other new foods start on their measured nutrition-basis unit. A serving
@@ -226,7 +227,7 @@ export const isOwnFood = (food: FoodRecord, owner: string | null | undefined): b
   food.source === 'private' && owner != null && food.owner_user_id === owner
 
 /** The same portion with the numbers of a corrected label. */
-export function relabelledItem(item: ComposerFoodItem, food: FoodRecord): ComposerFoodItem {
+export function relabelledItem<Item extends Pick<ComposerFoodItem, 'food' | 'quantity' | 'unit'>>(item: Item, food: FoodRecord): Item {
   const kept = food.nutrition_basis === item.food.nutrition_basis && equivalentAmount(food, item.quantity, item.unit) != null
   // The new label no longer has this unit, so the weight counts.
   return kept ? { ...item, food } : {

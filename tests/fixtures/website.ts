@@ -109,6 +109,7 @@ export class Backend {
       this.writes.push({ table: name, method: 'RPC', body })
       return send(200, name === 'save_meal_preset' ? { ...body.p_preset, user_id: user, version: 1, created_at: NOW, updated_at: NOW } : null)
     }
+    if (url.pathname.startsWith('/functions/v1/') && name in this.replies) return send(200, this.replies[name])
     return this.table(name, url.searchParams, request.method(), body, user, (await request.headerValue('accept')) ?? '', send)
   }
 

@@ -6,6 +6,7 @@ import { COMMON_FOODS } from '../src/data/foodSeeds.ts'
 import { todaysNutrition } from '../src/lib/todaysNutrition.ts'
 import { UI_TRANSLATIONS } from '../src/lib/translations.ts'
 import { EMPTY_DATA, type AppData } from '../src/lib/types.ts'
+import { composerItemFromSelection, snapshotEntry } from '../src/lib/food.ts'
 import { createCampaign, EMPTY_INDUCTION_ANSWERS, generateCampaignSessions } from '../src/orbit/domain/campaign.ts'
 import { calculateRunMetrics } from '../src/orbit/domain/geo.ts'
 import type { MarathonInduction } from '../src/orbit/domain/types.ts'
@@ -289,6 +290,77 @@ describe('the website for a stranger', () => {
     assert.equal(await other.getByRole('button', { name: /^Add preset items/ }).count(), 0)
     await page.context().close()
     await other.context().close()
+  })
+
+  it('the usual breakfast is one tap, and an own food is typed once, corrected and deleted', async () => {
+    const account = newAccount(FIRST)
+    const eggs = composerItemFromSelection({ food: egg, quantity: 120, unit: 'g' }, 0)
+    for (const [index, day] of ['2026-12-10', '2026-12-13'].entries()) {
+      const meal = `00000000-0000-4000-8000-0000000000b${index}`
+      ;(account.rows.logged_meals ??= []).push({
+        id: meal, user_id: FIRST, local_date: day, meal_slot: 'breakfast', display_name: 'Breakfast', source_preset_id: null,
+        source_planned_meal_id: null, logged_at: `${day}T07:00:00Z`, client_idempotency_key: meal, logged_as: 'custom',
+        total_kcal: 172, total_protein_g: 15, total_carbs_g: 1, total_fat_g: 11, created_at: NOW, updated_at: NOW,
+      })
+      ;(account.rows.logged_food_entries ??= []).push({ ...snapshotEntry(eggs, FIRST, meal) })
+    }
+    const backend = new Backend({ [first]: account })
+    const code = '2000000000015'
+    backend.replies['food-lookup'] = { state: 'not_found', results: [] }
+    const page = await open(backend, { email: first, hash: '/nutrition' })
+    let meal = await openBreakfast(page)
+    await meal.getByRole('button', { name: /Your usual · 172\s?kcal/ }).click()
+    await meal.getByRole('button', { name: /^Save meal/ }).filter({ hasText: '172 kcal' }).waitFor()
+
+    const scan = async () => {
+      await meal.getByRole('button', { name: 'Scan a food barcode' }).click()
+      await page.getByPlaceholder('Enter barcode manually').fill(code)
+      await page.getByRole('button', { name: 'Look up' }).click()
+    }
+    const label = page.getByRole('dialog', { name: 'Your own food' })
+    const amount = page.getByRole('dialog', { name: 'Configure food amount' })
+    const type = async (values: Record<string, string>) => {
+      for (const [field, value] of Object.entries(values)) await label.getByLabel(field, { exact: true }).fill(value)
+    }
+    await scan()
+    await meal.getByText('This product is not in the nutrition database yet.').waitFor()
+    await meal.getByRole('button', { name: /^Add your own food/ }).click()
+    await label.getByText(`The next scan of barcode ${code} finds this food.`).waitFor()
+    await label.getByRole('button', { name: 'Save', exact: true }).click()
+    await label.getByText('Give the food a name.').waitFor()
+    assert.equal(await label.getByLabel('Name', { exact: true }).evaluate(field => field === document.activeElement), true)
+    await label.getByLabel('The label says').selectOption('Per serving')
+    await type({ Name: 'Oat bar', 'Weight of one serving': '40', Calories: '16', Protein: '4', Carbs: '24', Fat: '5,2' })
+    await label.getByRole('button', { name: 'Save', exact: true }).click()
+    await label.getByText('Protein, carbs and fat give about 159 kcal, not 16. Is this what the label says?').waitFor()
+    await type({ Calories: '160' })
+    await label.getByRole('button', { name: 'Save', exact: true }).click()
+    await amount.getByRole('button', { name: 'Add food · 160 kcal' }).click()
+    await meal.getByRole('button', { name: /^Save meal/ }).filter({ hasText: '332 kcal' }).waitFor()
+    await waitFor(() => backend.rows('foods').some(food => food.barcode === code))
+    const stored = () => backend.rows('foods').find(food => food.barcode === code)!
+    assert.deepEqual([stored().owner_user_id, stored().source, stored().kcal_100, stored().serving_unit, stored().serving_grams_or_ml], [FIRST, 'private', 400, 'serving', 40])
+
+    await scan()
+    await amount.getByRole('button', { name: 'Edit' }).click()
+    assert.equal(await label.getByLabel('Calories', { exact: true }).inputValue(), '160')
+    await type({ Calories: '180' })
+    await label.getByRole('button', { name: 'Save', exact: true }).click()
+    await amount.getByRole('button', { name: 'Add food · 180 kcal' }).waitFor()
+    await meal.getByRole('button', { name: /^Save meal/ }).filter({ hasText: '352 kcal' }).waitFor()
+    await waitFor(() => stored().kcal_100 === 450)
+
+    await amount.getByRole('button', { name: 'Edit' }).click()
+    await label.getByRole('button', { name: 'Delete this food' }).click()
+    await label.getByRole('button', { name: 'Delete', exact: true }).click()
+    await amount.waitFor({ state: 'detached' })
+    await waitFor(() => backend.rows('food_preferences').some(row => row.food_id === stored().id && row.hidden))
+    await scan()
+    await meal.getByText('This product is not in the nutrition database yet.').waitFor()
+    await meal.getByRole('button', { name: /^Save meal/ }).filter({ hasText: '352 kcal' }).click()
+    await meal.waitFor({ state: 'detached' })
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
   })
 
   it('180 pounds stay 180 pounds', async () => {
@@ -710,13 +782,13 @@ describe('the website for a stranger', () => {
     }
 
     const meal = await openBreakfast(page)
-    await meal.getByRole('button', { name: '+ Private food' }).click()
-    await meal.getByPlaceholder('Food name').fill('My bread')
-    for (const [field, amount] of [['kcal', '250'], ['protein', '9'], ['carbs', '48'], ['fat', '2']]) {
-      await meal.getByPlaceholder(`${field} / 100 g`).fill(amount)
+    await meal.getByRole('button', { name: '+ Add your own food' }).click()
+    const label = page.getByRole('dialog', { name: 'Your own food' })
+    for (const [field, amount] of [['Name', 'My bread'], ['Calories', '250'], ['Protein', '9'], ['Carbs', '48'], ['Fat', '2']]) {
+      await label.getByLabel(field, { exact: true }).fill(amount)
     }
     // The save is quick here and slow on an old phone, so the second tap follows at once.
-    await meal.getByRole('button', { name: 'Save privately and add' }).evaluate(async (button: HTMLButtonElement) => {
+    await label.getByRole('button', { name: 'Save', exact: true }).evaluate(async (button: HTMLButtonElement) => {
       button.click()
       await new Promise(resolve => setTimeout(resolve))
       button.click()
