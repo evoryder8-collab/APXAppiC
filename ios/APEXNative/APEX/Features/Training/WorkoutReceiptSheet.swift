@@ -260,7 +260,7 @@ struct WorkoutReceiptSheet: View {
                             .tracking(0.9)
                             .foregroundStyle(APEXColor.secondaryInk)
                         if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
-                        Text("≈ " + kilograms(work))
+                        Text("≈ " + WorkoutReceipt.kilograms(work))
                             .font(APEXFont.display(19))
                             .foregroundStyle(APEXColor.ink)
                     }
@@ -280,15 +280,8 @@ struct WorkoutReceiptSheet: View {
         }
     }
 
-    private func kilograms(_ value: Double) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 0
-        return (formatter.string(from: NSNumber(value: value.rounded())) ?? "0") + " kg"
-    }
-
     private var volumeText: String {
-        summary.volumeUnknown ? "—" : kilograms(summary.loadedVolumeKG) + summary.volumeMarker
+        summary.volumeUnknown ? "—" : WorkoutReceipt.kilograms(summary.loadedVolumeKG) + summary.volumeMarker
     }
 
     private func metric(_ label: String, value: String) -> some View {

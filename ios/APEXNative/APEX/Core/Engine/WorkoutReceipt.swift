@@ -102,6 +102,14 @@ enum WorkoutReceipt {
         return profile.weightKG
     }
 
+    /// The one way a workout's weight is written, on the receipt and on the card above it.
+    static func kilograms(_ value: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.maximumFractionDigits = 0
+        return (formatter.string(from: NSNumber(value: value.rounded())) ?? "0") + " kg"
+    }
+
     static func summarize(_ logs: [WorkoutLog], exercises: [Exercise] = [], bodyKG: Double? = nil) -> Summary {
         let working = logs.filter { !FocusT25.isFocusName($0.exerciseName) }
         // The receipt, Insights and the Avatar report share one volume rule: nominal band resistance,
