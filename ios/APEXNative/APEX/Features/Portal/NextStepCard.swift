@@ -88,23 +88,30 @@ struct NextStepCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let playing {
-                CelebrationCard(moment: playing, style: .light)
+            ZStack(alignment: .top) {
+                // The last face has its room from the first, so the page below stays where it is under a thumb.
+                if outcome == .allDone, receipt != nil || playing != nil {
+                    GlassCard(radius: 31, padding: 18) { done }.padding(.bottom, 15).hidden()
+                }
+                if let playing {
+                    // A little taller than the last face, which the gap below takes up.
+                    CelebrationCard(moment: playing, style: .light)
+                        .padding(.bottom, 8)
+                        .transition(.opacity)
+                } else if receipt != nil || outcome != nil {
+                    GlassCard(radius: 31, padding: 18) {
+                        ZStack(alignment: .topLeading) {
+                            content.id(faceID).transition(.opacity)
+                        }
+                        .animation(.easeOut(duration: 0.2), value: faceID)
+                    }
                     .padding(.bottom, 15)
                     .transition(.opacity)
-            } else if receipt != nil || outcome != nil {
-                GlassCard(radius: 31, padding: 18) {
-                    ZStack(alignment: .topLeading) {
-                        content.id(faceID).transition(.opacity)
-                    }
-                    .animation(.easeOut(duration: 0.2), value: faceID)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("next-card")
                 }
-                .padding(.bottom, 15)
-                .transition(.opacity)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("next-card")
-                if let hint { row(hint) }
             }
+            if playing == nil, let hint { row(hint) }
         }
         .onGeometryChange(for: Bool.self) { card in
             let middle = card.size.height / 2

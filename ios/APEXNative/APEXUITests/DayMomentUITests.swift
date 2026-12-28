@@ -56,6 +56,30 @@ final class DayMomentUITests: XCTestCase {
         XCTAssertTrue(nextCardSays("Everything essential is logged", in: app))
     }
 
+    /// The row under the card stays where it is while the card changes its face, so a tap on its way there lands.
+    func testNothingUnderTheCardMovesWhenTheMomentAppears() {
+        for (language, size) in [("en", "L"), ("ro", "XXXL"), ("de", "AccessibilityXXXL")] {
+            let app = openNextCard("evening", language: language,
+                                   arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+            let yes = app.buttons["next-card-yes"], below = app.buttons["morning-check-summary"]
+            XCTAssertTrue(scrollUntilVisible(yes, in: app, attempts: 12))
+            yes.tap()
+            XCTAssertTrue(app.buttons["next-card-undo"].waitForExistence(timeout: 4))
+            sleep(1)
+            XCTAssertFalse(element("next-card-words", in: app).exists, "The last face only keeps its room, VoiceOver does not meet it")
+            capture("still-receipt-\(language)-\(size)")
+            let receipt = below.frame.minY
+            XCTAssertTrue(moment(in: app).waitForExistence(timeout: 14))
+            sleep(1)
+            capture("still-moment-\(language)-\(size)")
+            XCTAssertEqual(below.frame.minY, receipt, accuracy: 1, "\(language) \(size)")
+            XCTAssertTrue(moment(in: app).waitForNonExistence(timeout: 12))
+            sleep(1)
+            capture("still-done-\(language)-\(size)")
+            XCTAssertEqual(below.frame.minY, receipt, accuracy: 1, "\(language) \(size)")
+        }
+    }
+
     func testTheMomentWaitsForTheWaterPageToClose() {
         let app = openNextCard("water")
         app.buttons["next-card-change"].tap()
