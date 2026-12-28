@@ -1789,8 +1789,9 @@ private struct MealFoodPicker: View {
                 configuring = food
             }) { food in
                 OwnFoodSheet(food) { saved in
-                    savedFood = saved
-                    show(saved, insteadOf: nil)
+                    show(saved, insteadOf: food.existing)
+                    // The amount page of a corrected food already stands below.
+                    if food.existing == nil { savedFood = saved } else { configuring = saved }
                 }
                 .environment(session)
                 .apexTaskSheet()
@@ -1801,10 +1802,7 @@ private struct MealFoodPicker: View {
                     preference: preference(for: food),
                     remembered: remembered[food.id.lowercased()],
                     onClose: { configuring = nil },
-                    onEdited: { edited in
-                        show(edited, insteadOf: food)
-                        configuring = edited
-                    }
+                    onEdit: { newFood = $0 }
                 ) { amount, unit in
                     add(food, amount, unit)
                     searchFocused = resumesTyping

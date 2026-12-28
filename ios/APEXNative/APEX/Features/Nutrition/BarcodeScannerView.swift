@@ -76,6 +76,7 @@ struct BarcodeScannerView: View {
     /// A product whose label is only partly known, so the rest is completed instead of typed again.
     @State private var incomplete: Food?
     @State private var newFood: OwnFood?
+    @State private var correcting: OwnFood?
     @State private var lookupTask: Task<Void, Never>?
 
     private var scannerPhase: BarcodeScannerPhase {
@@ -224,6 +225,7 @@ struct BarcodeScannerView: View {
         .onAppear { if let test = Self.testCode, code == nil { code = test } }
         .sheet(item: $newFood, onDismiss: { showPortion = food != nil }) { draft in
             OwnFoodSheet(draft) { saved in
+                if saved == nil { scanAgain() } // deleted
                 food = saved
                 lookupMessage = nil
             }
@@ -234,17 +236,14 @@ struct BarcodeScannerView: View {
             lookupTask?.cancel()
             lookupTask = nil
         }
-        .sheet(isPresented: $showPortion) {
+        .sheet(isPresented: $showPortion, onDismiss: { (newFood, correcting) = (correcting, nil) }) {
             if let food {
                 ScrollView {
                     FoodAmountSheet(
                         food: food,
                         preference: preference(for: food),
                         onClose: { showPortion = false },
-                        onEdited: { edited in
-                            self.food = edited
-                            if edited == nil { scanAgain() }
-                        }
+                        onEdit: { correcting = $0; showPortion = false }
                     ) { amount, unit in
                         onAdd?(food, amount, unit)
                         if onAdd != nil {

@@ -2295,7 +2295,7 @@ final class APEXSmokeUITests: XCTestCase {
 
     /// Opens a meal of the day from the Food page.
     private func openMeal(_ slot: String, in app: XCUIApplication) {
-        let meal = app.staticTexts["meal-dayline-title-\(slot)"]
+        let meal = app.buttons["meal-dayline-\(slot)"]
         if !meal.exists, app.buttons["portal.nutrition"].waitForExistence(timeout: 8) { app.buttons["portal.nutrition"].tap() }
         XCTAssertTrue(meal.waitForExistence(timeout: 8))
         XCTAssertTrue(scrollUntilVisible(meal, in: app))
@@ -2453,6 +2453,18 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["barcode-found-macros"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Corner shop bar"].firstMatch.exists)
         capture("barcode-found-again")
+
+        app.buttons["Choose portion"].tap()
+        app.buttons["own-food-edit"].tap()
+        fill([("kcal", "190")], in: app)
+        app.buttons["own-food-save"].tap()
+        XCTAssertTrue(becomes(confirm, "label == 'Add food · 190 kcal'"))
+        app.buttons["own-food-edit"].tap()
+        XCTAssertTrue(app.buttons["own-food-delete"].waitForExistence(timeout: 5))
+        app.buttons["own-food-delete"].tap()
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(app.staticTexts["Hold the barcode inside the frame"].waitForExistence(timeout: 5))
+        XCTAssertFalse(confirm.exists)
     }
 
     /// An empty new meal offers what is usually eaten then. One tap fills the page, and only Save logs it.
@@ -2505,8 +2517,12 @@ final class APEXSmokeUITests: XCTestCase {
             capture("usual-meal-largest-\(index)")
         }
         let scanner = app.buttons["meal-barcode-scanner-open"]
-        XCTAssertTrue(scrollUntilVisible(scanner, in: app, attempts: 30))
-        tapClearOfDock(scanner)
+        let saveBar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Änderungen speichern'")).firstMatch
+        for _ in 0..<30 where !scanner.exists || scanner.frame.maxY > saveBar.frame.minY {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.4)))
+        }
+        scanner.tap()
         let own = app.buttons["own-food-add"]
         XCTAssertTrue(own.waitForExistence(timeout: 6))
         XCTAssertTrue(becomes(own, "hittable == true"))

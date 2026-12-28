@@ -177,15 +177,15 @@ struct FoodAmountSheet: View {
     /// Last amount this food was confirmed at, read from logged history.
     var remembered: MealMemory.Selection?
     var onClose: () -> Void = {}
-    /// One of the person's own foods after it was corrected here, or nil once it was deleted.
-    var onEdited: (Food?) -> Void = { _ in }
+    /// The person wants to correct this food of their own. The page below opens it: a sheet opened from inside this card
+    /// started over with every question on it, so its answer was lost.
+    var onEdit: ((OwnFood) -> Void)?
     let onConfirm: (Double, String) -> Void
 
     @State private var quantity: Double = 100
     @State private var unit: FoodUnitKind = .grams
     @State private var quantityText = "100"
     @State private var showNutrientDetail = false
-    @State private var editing: OwnFood?
     @FocusState private var quantityFocused: Bool
 
     private var region: FoodRegion { FoodRegion.resolved(session.data.settings) }
@@ -211,11 +211,6 @@ struct FoodAmountSheet: View {
         .onAppear(perform: begin)
         .onChange(of: units) { _, units in
             if !units.contains(unit) { begin() } // the corrected label no longer has this unit
-        }
-        .sheet(item: $editing) { draft in
-            OwnFoodSheet(draft, onDone: onEdited)
-                .environment(session)
-                .apexTaskSheet()
         }
         .sheet(isPresented: $showNutrientDetail) {
             FoodNutrientDetailSheet(food: food)
@@ -269,10 +264,10 @@ struct FoodAmountSheet: View {
                 .accessibilityLabel(language.text("Detailed nutrition"))
                 .accessibilityHint(language.text("Shows reported vitamins, minerals and nutrient details"))
                 .accessibilityIdentifier("food-nutrient-info")
-                if food.isOwn(of: session.profile?.userID) {
+                if let onEdit, food.isOwn(of: session.profile?.userID) {
                     Button {
                         quantityFocused = false
-                        editing = OwnFood(correcting: food, locale: language.language.locale)
+                        onEdit(OwnFood(correcting: food, locale: language.language.locale))
                     } label: {
                         Label(language.text("Edit"), systemImage: "pencil")
                             .font(APEXFont.body(14, weight: .bold))
