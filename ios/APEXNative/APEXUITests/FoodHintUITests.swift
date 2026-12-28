@@ -133,6 +133,26 @@ final class FoodHintUITests: XCTestCase {
         }
     }
 
+    /// At the largest text both hints lie further down: one below the fold, the other behind the keyboard.
+    func testOnlyAHintThatCouldBeSeenTakesTheDay() {
+        for (size, isSeen) in [("AccessibilityXXXL", false), ("L", true)] {
+            for byHand in [true, false] {
+                let owner = UUID(), mark = ["-fitr-ui-test-built-by-hand"]
+                var app = launch(lunches: "123", (byHand ? mark : []) + [
+                    "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)",
+                ], owner: owner)
+                openMeal("lunch", in: app)
+                if !byHand { openPicker(in: app) }
+                capture("first-hint-\(byHand ? "usual" : "favourite")-\(size)")
+                sleep(3)
+                app = launch(lunches: "123", byHand ? [] : mark, owner: owner)
+                openMeal("lunch", in: app)
+                if byHand { openPicker(in: app) }
+                XCTAssertEqual(tip(in: app).exists, !isSeen, "\(byHand) \(size)")
+            }
+        }
+    }
+
     func testBothHintsAreWholeInEveryLanguageAndAtTheLargestText() {
         for (language, size) in [("en", "L"), ("de", "L"), ("ro", "L"), ("th", "L"), ("de", "AccessibilityXXXL")] {
             for byHand in [true, false] {
@@ -144,7 +164,17 @@ final class FoodHintUITests: XCTestCase {
                 capture("page-\(name)")
                 if !byHand { openPicker(in: app); capture("picker-\(name)") }
                 let close = app.buttons["tip-close"]
-                XCTAssertTrue(scrollUntilVisible(close, in: app, attempts: 25), name)
+                if byHand {
+                    XCTAssertTrue(scrollUntilVisible(close, in: app, attempts: 25), name)
+                } else {
+                    // The keyboard is up, so the finger stays above it.
+                    let search = app.textFields["food-memory-search"]
+                    for _ in 0..<12 where !close.exists || close.frame.maxY > search.frame.minY {
+                        app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.44))
+                            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.3)))
+                    }
+                    XCTAssertLessThanOrEqual(close.frame.maxY, search.frame.minY, name)
+                }
                 capture("hint-\(name)")
                 let frame = tip(in: app).frame
                 XCTAssertTrue(screen.minX <= frame.minX && frame.maxX <= screen.maxX, "\(name) \(frame)")
