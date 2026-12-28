@@ -3396,6 +3396,9 @@ const RECOVERY_PLANNER_TRANSLATIONS: Array<[string, string, string]> = [
   ['Distance m', 'Distanță m', 'ระยะทาง ม.'],
   ['Contacts', 'Contacte', 'ครั้งที่เท้าแตะพื้น'],
   ['WORK', 'LUCRU', 'ออกแรง'],
+  // Without these the lower-case "time" of a meal, "oră", stands above a set.
+  ['TIME', 'TIMP', 'เวลา'],
+  ['Time', 'Timp', 'เวลา'],
   ['shoulders', 'umeri', 'ไหล่'],
   ['elbows', 'coate', 'ข้อศอก'],
   ['wrists', 'încheieturi', 'ข้อมือ'],
