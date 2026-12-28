@@ -55,8 +55,9 @@ enum NextStep {
         let minute: Int
         /// From this minute on the step no longer makes sense.
         var until = 1_440
-        var isMeal = false
-        let kind: () -> Kind
+        /// Among the steps that are due, the lowest goes first.
+        var rank = 1
+        let kind: Kind
     }
 
     /// The steps put off with "Not now". They stay on this phone and only for one day of one account.
@@ -86,11 +87,10 @@ enum NextStep {
         let open = meals(input) + supplements(input) + workouts(input)
         let offered = open.filter { input.minute < $0.until && !input.skipped.contains($0.id) }
         func step(_ candidate: Candidate) -> Outcome {
-            .step(Step(id: candidate.id, minute: candidate.minute, isDue: candidate.minute <= input.minute, kind: candidate.kind()))
+            .step(Step(id: candidate.id, minute: candidate.minute, isDue: candidate.minute <= input.minute, kind: candidate.kind))
         }
-        // A due meal goes first: it is the step that expires, and an unticked supplement must not hide it.
         let due = offered.filter { $0.minute <= input.minute }
-        if let first = due.filter(\.isMeal).min(by: isEarlier) ?? due.min(by: isEarlier) { return step(first) }
+        if let first = due.min(by: { $0.rank == $1.rank ? isEarlier($0, $1) : $0.rank < $1.rank }) { return step(first) }
 
         let waterOpen = input.water.map { $0.intakeML < $0.targetML } ?? false
         let even = waterOpen ? input.water.flatMap { evenWater($0, input) } : nil
@@ -116,27 +116,41 @@ enum NextStep {
             .filter { $0.userID == input.ownerID && $0.date == input.day }
             .map(\.mealID))
         let planned = Dictionary(grouping: input.planned) { MealBlocks.kind(for: $0.source) }
-        func usual(_ kind: String) -> UsualMeal.Suggestion? {
-            UsualMeal.suggestions(block: kind, on: input.day, ownerID: input.ownerID, data: input.data, limit: 1).first
-        }
         func isDone(_ kind: String) -> Bool {
             logged.contains(kind) || planned[kind]?.contains { ticked.contains($0.id) } == true
         }
-        // Not everyone has a snack or an evening meal: those count only for a person who eats or plans them.
-        let blocks = MealBlocks.enabled(input.data.settings?.addons["meal_blocks"]).filter { block in
-            !["snack", "post_workout"].contains(block.kind) || isDone(block.kind)
-                || planned[block.kind] != nil || usual(block.kind) != nil
+        func offer(_ kind: String) -> MealOffer {
+            if let plan = planned[kind]?.min(by: { $0.source.time < $1.source.time }) { return .planned(plan) }
+            return UsualMeal.suggestions(block: kind, on: input.day, ownerID: input.ownerID, data: input.data, limit: 1)
+                .first.map(MealOffer.usual) ?? .unknown
         }
-        return blocks.filter { !isDone($0.kind) }.map { block in
+        // Not everyone has a snack or an evening meal: those count only for a person who eats or plans them.
+        let meals = MealBlocks.enabled(input.data.settings?.addons["meal_blocks"])
+            .map { (block: $0, offer: offer($0.kind)) }
+            .filter { !["snack", "post_workout"].contains($0.block.kind) || isDone($0.block.kind) || $0.offer != .unknown }
+        let leavesFoodOut = leavesFoodOut(input)
+        return meals.filter { !isDone($0.block.kind) && !($0.offer == .unknown && leavesFoodOut) }.map { block, offer in
             let start = minutes(block.time) ?? 0
             return Candidate(
                 id: "meal:\(block.kind)", minute: start,
-                until: blocks.compactMap { minutes($0.time) }.filter { $0 > start }.min() ?? 1_440, isMeal: true
-            ) {
-                let plan = planned[block.kind]?.min { $0.source.time < $1.source.time }
-                return .meal(block, plan.map(MealOffer.planned) ?? usual(block.kind).map(MealOffer.usual) ?? .unknown)
-            }
+                until: meals.compactMap { minutes($0.block.time) }.filter { $0 > start }.min() ?? 1_440,
+                // A known meal is one tap and soon too late. An unknown one must not hide what the person does use.
+                rank: offer == .unknown ? 2 : 0, kind: .meal(block, offer)
+            )
         }
+    }
+
+    /// Someone who has used the app for more than two weeks and logged no meal in them does not log food.
+    private static func leavesFoodOut(_ input: Input) -> Bool {
+        let (data, owner, start) = (input.data, input.ownerID, APEXDateMath.adding(days: -14, to: input.day))
+        let meals = data.loggedMeals.lazy.filter { $0.userID == owner }.map(\.localDate)
+        let ticks = data.mealLogs.lazy.filter { $0.userID == owner }.map(\.date)
+        if meals.contains(where: { $0 >= start }) || ticks.contains(where: { $0 >= start }) { return false }
+        // Workouts from Apple Health do not count: a new account receives them with old dates.
+        return !meals.isEmpty || !ticks.isEmpty
+            || data.workoutSessions.contains { $0.userID == owner && $0.date < start }
+            || data.orbitRuns.contains { $0.userID == owner && $0.localDate < start }
+            || data.supplementLogs.contains { $0.userID == owner && $0.date < start }
     }
 
     // MARK: - Supplements and training
@@ -168,16 +182,15 @@ enum NextStep {
             guard !open.isEmpty else { return nil }
             // Nobody is asked about the morning's supplements in the evening.
             return Candidate(id: "supplements:\(group.label)", minute: group.minute,
-                             until: group.isLoose ? 1_440 : group.minute + 360) {
-                .supplements(label: group.label, open: open)
-            }
+                             until: group.isLoose ? 1_440 : group.minute + 360,
+                             kind: .supplements(label: group.label, open: open))
         }
     }
 
     private static func workouts(_ input: Input) -> [Candidate] {
         guard let first = input.workouts.first(where: { !input.skipped.contains("workout:\($0)") }) ?? input.workouts.first
         else { return [] }
-        return [Candidate(id: "workout:\(first)", minute: trainingMinute(input)) { .workout(first) }]
+        return [Candidate(id: "workout:\(first)", minute: trainingMinute(input), kind: .workout(first))]
     }
 
     private static func trainingMinute(_ input: Input) -> Int {

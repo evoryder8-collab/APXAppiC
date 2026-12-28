@@ -146,6 +146,59 @@ final class NextStepTests: XCTestCase {
         XCTAssertEqual(id(outcome(data, at: "07:20", planned: [plan])), "meal:lunch")
     }
 
+    // MARK: - People who do not log food
+
+    /// Has trained for weeks and never logged a meal.
+    private func trainingOnly(since daysAgo: Int = 20) -> DashboardData {
+        var data = account()
+        for day in [daysAgo, 3] {
+            data.workoutSessions.append(WorkoutSession(
+                id: UUID(), userID: owner, date: APEXDateMath.adding(days: -day, to: today), programDayID: UUID(),
+                isLite: false, isDeload: false, isEventRecovery: false, completed: true, qualityScore: 1,
+                startedAt: nil, completedAt: nil, notes: ""
+            ))
+        }
+        data.profile?.trainingTime = "18:00"
+        return data
+    }
+
+    func testSomeoneWhoOnlyTrainsSeesTheWorkoutAndNoMeals() throws {
+        let data = trainingOnly(), workout = UUID()
+        XCTAssertEqual(id(outcome(data, at: "18:30", workouts: [workout])), "workout:\(workout)")
+        XCTAssertEqual(id(outcome(data, at: "19:30", workouts: [workout])), "workout:\(workout)", "Dinner has begun and stays out")
+        let coming = try step(outcome(data, at: "13:30", workouts: [workout]))
+        XCTAssertEqual(coming.id, "workout:\(workout)", "Lunch is not asked for")
+        XCTAssertFalse(coming.isDue)
+        XCTAssertEqual(outcome(data, at: "13:30"), .allDone, "Nothing else is open")
+        let behind = NextStep.Water(intakeML: 0, targetML: 2_700, glassML: 250)
+        XCTAssertEqual(id(outcome(data, at: "13:30", water: behind)), "water")
+    }
+
+    func testANewAccountIsAskedForBreakfastUntilItIsClearThatFoodIsLeftOut() {
+        XCTAssertEqual(id(outcome(account(), at: "07:20")), "meal:breakfast")
+        XCTAssertEqual(id(outcome(trainingOnly(since: 14), at: "07:20")), "meal:breakfast", "Not yet older than two weeks")
+        XCTAssertEqual(outcome(trainingOnly(since: 15), at: "07:20"), .allDone)
+
+        var data = trainingOnly()
+        eat(skyr, slot: "lunch", daysAgo: 14, in: &data)
+        XCTAssertEqual(id(outcome(data, at: "07:20")), "meal:breakfast", "One meal in two weeks is enough to be asked")
+        data = trainingOnly()
+        data.supplementLogs = [SupplementLog(id: UUID(), userID: UUID(), date: "2026-01-01", supplementID: UUID(), checkedAt: "")]
+        data.workoutSessions = []
+        XCTAssertEqual(id(outcome(data, at: "07:20")), "meal:breakfast", "Another account's past says nothing about this one")
+    }
+
+    func testAnUnknownMealWaitsForTheWorkoutAndAKnownOneGoesFirst() {
+        let workout = UUID()
+        var data = habits(["breakfast"])
+        data.supplements = [supplement("Creatine", group: "Lunch", clock: "13:00")]
+        XCTAssertEqual(id(outcome(data, at: "13:10")), "supplements:Lunch")
+        take(data.supplements, in: &data)
+        XCTAssertEqual(id(outcome(data, at: "13:10")), "meal:lunch", "It is still asked for when nothing else is due")
+        XCTAssertEqual(id(outcome(data, at: "19:10", workouts: [workout])), "workout:\(workout)")
+        XCTAssertEqual(id(outcome(habits(["dinner"]), at: "19:10", workouts: [workout])), "meal:dinner")
+    }
+
     // MARK: - Supplements, training and water
 
     func testADueMealComesBeforeAnUntickedSupplementAndTheSupplementComesNext() throws {
