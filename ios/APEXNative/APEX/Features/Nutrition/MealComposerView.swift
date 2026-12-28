@@ -398,7 +398,7 @@ struct MealComposerView: View {
             .onAppear {
                 if let ownerID = session.profile?.userID,
                    Tip.mayShow(.usualMeal, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults) {
-                    hintedMeal = UsualMeal.builtByHand(ownerID: ownerID, defaults: session.defaults)
+                    hintedMeal = UsualMeal.builtByHand(block: draft.mealSlot, ownerID: ownerID, data: session.data, defaults: session.defaults)
                 }
                 guard !hasFinishTime else { return }
                 hasFinishTime = true
@@ -407,6 +407,8 @@ struct MealComposerView: View {
                 )
             }
             .onChange(of: ownFoods) { _, foods in relabel(with: foods) }
+            // The food list may bring a hint of its own, and one visit shows one.
+            .onChange(of: showFoodPicker) { _, opens in if opens { hintedMeal = nil } }
         }
     }
 
@@ -459,9 +461,7 @@ struct MealComposerView: View {
     private func closeHint() {
         guard hintedMeal != nil, let ownerID = session.profile?.userID else { return }
         hintedMeal = nil
-        // Followed within its first second, it still was the hint of the day.
-        Tip.show(.usualMeal, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults)
-        Tip.close(ownerID: ownerID, defaults: session.defaults)
+        Tip.close(.usualMeal, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults)
     }
 
     private func usualMealRow(
@@ -1966,8 +1966,7 @@ private struct MealFoodPicker: View {
     private func closeHint() {
         guard hintedFood != nil, let ownerID = session.profile?.userID else { return }
         hintedFood = nil
-        Tip.show(.favourite, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults)
-        Tip.close(ownerID: ownerID, defaults: session.defaults)
+        Tip.close(.favourite, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults)
     }
 
     /// The results on screen are a copy, so a food that was typed in or corrected takes its place in them.

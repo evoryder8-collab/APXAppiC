@@ -126,6 +126,7 @@ enum ExerciseRanks {
         return ManualWorkout.ExerciseDraft(catalogID: item.id, name: item.name, movementID: movementID, sets: [set])
     }
 
+    static let movementIDs = Set(rules.tracks.flatMap(\.movements))
     private static let practiceIDs = Set((SkillMedals.drills + SkillMedals.chapterTwo)
         .filter { MedalQuest.input($0) == .practice }.map(\.movementID))
 

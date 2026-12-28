@@ -1481,7 +1481,7 @@ private struct WaterQuickAddSheet: View {
 
     private func closeHint() {
         guard let ownerID = session.data.profile?.userID else { return }
-        Tip.close(ownerID: ownerID, defaults: session.defaults)
+        Tip.close(.waterButton, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults)
         withAnimation(reduceMotion ? nil : .snappy) { hintML = nil }
     }
 

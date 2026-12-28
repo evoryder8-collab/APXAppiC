@@ -426,7 +426,13 @@ struct NextStepCard: View {
         } else {
             animate { (outcome, workout, isFirstStep) = (next, shown, isFirst) }
         }
-        if let hint, receipt != nil || hint.block.kind != meal?.kind { animate { self.hint = nil } }
+        if let hint, receipt != nil || !stillHolds(hint) { animate { self.hint = nil } }
+    }
+
+    /// The hint names an hour and offers a change. Both can happen elsewhere: on the day line below or in Settings.
+    private func stillHolds(_ hint: Hint) -> Bool {
+        guard hint.block == meal, let ownerID = session.data.profile?.userID else { return false }
+        return hint.tip != .mealReminder || NudgeCenter.shared.remindersWereNeverAsked(ownerID: ownerID)
     }
 
     /// The meal the card asks for now.
@@ -465,7 +471,7 @@ struct NextStepCard: View {
 
     private func close(_ hint: Hint) {
         guard let ownerID = session.data.profile?.userID else { return }
-        Tip.close(ownerID: ownerID, defaults: session.defaults)
+        Tip.close(hint.tip, on: day, ownerID: ownerID, defaults: session.defaults)
         animate { self.hint = nil }
     }
 

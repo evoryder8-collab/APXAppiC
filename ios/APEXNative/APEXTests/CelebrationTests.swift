@@ -45,12 +45,24 @@ final class CelebrationTests: XCTestCase {
         XCTAssertFalse(may(.mealTime, "2026-12-28"))
         Tip.show(.mealTime, on: "2026-12-28", ownerID: owner, defaults: defaults)
         XCTAssertTrue(may(.waterButton, "2026-12-28"), "A second hint cannot take the day.")
-        Tip.close(ownerID: owner, defaults: defaults)
+        Tip.close(.waterButton, on: "2026-12-28", ownerID: owner, defaults: defaults)
         XCTAssertFalse(may(.waterButton, "2026-12-28"))
         XCTAssertFalse(may(.mealTime, "2026-12-28"), "The day is used up.")
         XCTAssertFalse(may(.waterButton, "2026-12-29"))
         XCTAssertTrue(may(.mealTime, "2026-12-29"))
         XCTAssertTrue(Tip.mayShow(.waterButton, on: "2026-12-28", ownerID: other, defaults: defaults))
+    }
+
+    func testAClosedHintStaysAwayAlsoWhenAnotherOneHadTheDay() {
+        func may(_ tip: Tip, _ day: String) -> Bool { Tip.mayShow(tip, on: day, ownerID: owner, defaults: defaults) }
+        Tip.show(.usualMeal, on: "2026-12-28", ownerID: owner, defaults: defaults)
+        Tip.close(.favourite, on: "2026-12-28", ownerID: owner, defaults: defaults)
+        XCTAssertTrue(may(.usualMeal, "2026-12-28"), "The hint of the day is still open.")
+        XCTAssertFalse(may(.favourite, "2026-12-29"))
+        Tip.close(.mealTime, on: "2026-12-29", ownerID: owner, defaults: defaults)
+        XCTAssertFalse(may(.mealTime, "2026-12-30"), "Closed within its first second")
+        XCTAssertFalse(may(.waterButton, "2026-12-29"), "Its day is used up.")
+        XCTAssertTrue(may(.waterButton, "2026-12-30"))
     }
 
     // MARK: - What one finished workout earned
@@ -164,6 +176,45 @@ final class CelebrationTests: XCTestCase {
         let walk = session("2026-11-02", notes: warmup.notes), real = session("2026-11-03")
         XCTAssertEqual(events(walk, among: [walk], []), [])
         XCTAssertEqual(ids(events(real, among: [walk, real], [set("push_up", in: real, reps: 5)]), "first"), ["first-workout"])
+    }
+
+    /// A quest and a rank test are saved as quick logs with one set. They earn medals, not days of training.
+    func testAQuestOrARankTestIsNoDayOfTraining() throws {
+        let plan: Set = ["2026-11-02", "2026-11-04", "2026-11-06"]
+        let monday = session("2026-11-02"), wednesday = session("2026-11-04"), friday = session("2026-11-06")
+        let test = session("2026-11-03", notes: ManualWorkout.notes(title: "Challenge test"))
+        let sets = [monday, wednesday, friday].map { set("push_up", in: $0, reps: 5) }
+        for tested in [set("single_leg_stand", in: test, seconds: 20), set("push_up", in: test, reps: 20)] {
+            XCTAssertEqual(ids(events(wednesday, among: [monday, test, wednesday], sets + [tested], planned: plan), "week"), [])
+            XCTAssertEqual(ids(events(friday, among: [monday, test, wednesday, friday], sets + [tested], planned: plan), "week"),
+                           ["week:2026-11-02"])
+            XCTAssertEqual(ids(events(test, among: [test], [tested]), "first"), [])
+            XCTAssertEqual(ids(events(wednesday, among: [test, wednesday], sets + [tested]), "first"), ["first-workout"])
+        }
+        let run = set("run_outdoor", in: test, seconds: 1_800)
+        XCTAssertEqual(ids(events(wednesday, among: [monday, test, wednesday], sets + [run], planned: plan), "week"), ["week:2026-11-02"],
+                       "Any other quick log is training")
+    }
+
+    /// The sentence under the card never denies the record on it.
+    func testMoreRepsOrTheOtherDumbbellCountAreNotHeldSteadyOrBelow() throws {
+        func insight(_ name: String, _ sets: [(String, Double, Int)]) throws -> StrengthProgress.SessionInsight {
+            let workouts = sets.indices.map { session("2026-11-0\($0 + 2)") }
+            let logs = zip(workouts, sets).map { workout, done -> WorkoutLog in
+                var log = set("single_leg_romanian_deadlift", in: workout, kg: done.1, reps: done.2)
+                log.exerciseName = done.0
+                return log
+            }
+            return try XCTUnwrap(StrengthProgress.sessionInsights(sessions: workouts, logs: logs, sessionID: workouts[workouts.count - 1].id).first)
+        }
+        let names = ExerciseCatalog.choices.filter { $0.movementID == "single_leg_romanian_deadlift" }.map(\.name)
+        let one = try XCTUnwrap(names.first { StrengthProgress.oneDumbbellBase($0) != nil })
+        let two = try XCTUnwrap(names.first { StrengthProgress.oneDumbbellBase($0) == nil })
+        XCTAssertTrue(try insight(two, [(two, 10, 10), (two, 10, 12)]).gainedReps)
+        XCTAssertFalse(try insight(two, [(two, 10, 10), (two, 10, 10)]).gainedReps)
+        XCTAssertFalse(try insight(two, [(two, 10, 10), (two, 8, 12)]).gainedReps)
+        XCTAssertEqual(try insight(two, [(one, 20, 10), (two, 10, 10), (two, 12.5, 10)]).loadDelta, 2.5)
+        XCTAssertNil(try insight(two, [(one, 20, 10), (two, 10, 10)]).loadDelta)
     }
 
     func testTheFirstWorkoutIsFirstOnceEvenAfterItWasDeleted() throws {

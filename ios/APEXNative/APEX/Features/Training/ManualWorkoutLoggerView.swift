@@ -161,6 +161,7 @@ struct ManualWorkoutLoggerView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(APEXBackground())
+            .interactiveDismissDisabled(isSaving)
             .navigationTitle(language.text(editing == nil ? "Add Workout" : "Edit Workout"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

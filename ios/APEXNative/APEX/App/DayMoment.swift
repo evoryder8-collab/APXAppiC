@@ -32,11 +32,20 @@ extension AppSession {
         let open = openDay()
         let result = try await save()
         if let open, accountOperationIsCurrent(open.operation), let input = nextStepInput(), input.day == open.day,
-           NextStep.current(input) == .allDone {
+           NextStep.current(input) == .allDone, NextStep.steps(input) > 0, !skippedAWorkout(on: input.day, ownerID: input.ownerID) {
             dayMoment = Celebration.moment([.day(input.day, steps: NextStep.steps(input))],
                                            shown: Celebration.shown(ownerID: input.ownerID, defaults: defaults))
         }
         return result
+    }
+
+    /// A workout saved with every set skipped closes its step, but its day is not praised for something nobody did.
+    private func skippedAWorkout(on day: String, ownerID: UUID) -> Bool {
+        data.workoutSessions.contains { workout in
+            guard workout.userID == ownerID, workout.date == day, workout.completed else { return false }
+            let sets = data.workoutLogs.filter { $0.sessionID == workout.id }
+            return !sets.isEmpty && sets.allSatisfy(\.skipped)
+        }
     }
 
     /// Today while something is still open on it, or nil where no moment can come: only the Next card plays one.

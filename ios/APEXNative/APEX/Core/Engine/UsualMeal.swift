@@ -132,10 +132,10 @@ enum UsualMeal {
         }
     }
 
-    /// The last meal that was put together food by food although its row stood ready. A suggestion carries its newest
-    /// meal, so once that meal is logged any other way the two no longer match.
-    static func builtByHand(ownerID: UUID, defaults: UserDefaults = .standard) -> UUID? {
-        defaults.string(forKey: builtByHandKey(ownerID)).flatMap(UUID.init(uuidString:))
+    /// The newest meal of this block, today included, when it was put together food by food although its row stood ready.
+    static func builtByHand(block kind: String, ownerID: UUID, data: DashboardData, defaults: UserDefaults = .standard) -> UUID? {
+        let newest = data.loggedMeals.filter { $0.userID == ownerID && MealBlocks.kind(for: $0) == kind }.max { isNewer($1, $0) }
+        return newest.map(\.id).flatMap { $0.uuidString == defaults.string(forKey: builtByHandKey(ownerID)) ? $0 : nil }
     }
 
     static func rememberBuiltByHand(_ meal: UUID, ownerID: UUID, defaults: UserDefaults = .standard) {

@@ -4724,7 +4724,7 @@
 "Today’s signal" = "Das heutige Signal";
 "Toggle favourite" = "Favorit umschalten";
 "Make it a favourite and it is first next time." = "Mach es zum Favoriten, dann steht es nächstes Mal ganz oben.";
-"Make favourite" = "Favorisieren";
+"Make favourite" = "Zum Favoriten machen";
 "Tolerance and needs vary. FITR MAX does not automatically introduce new race-day products." = "Verträglichkeit und Bedarf sind individuell. FITR MAX führt nicht automatisch neue Produkte für den Wettkampftag ein.";
 "Tomorrow contains lower-body work, so today’s run should add aerobic volume without carrying avoidable fatigue forward." = "Morgen steht Unterkörpertraining an, daher sollte der heutige Lauf aerobes Volumen bringen, ohne vermeidbare Ermüdung mitzunehmen.";
 "Tongkat Ali" = "Tongkat Ali";
@@ -5635,7 +5635,7 @@
 "You eat lunch around %@. It is planned for %@." = "Du isst meist gegen %@ zu Mittag. Geplant ist %@.";
 "You eat dinner around %@. It is planned for %@." = "Du isst meist gegen %@ zu Abend. Geplant ist %@.";
 "You eat your snack around %@. It is planned for %@." = "Du isst deinen Snack meist gegen %@. Geplant ist %@.";
-"You eat your evening recovery around %@. It is planned for %@." = "Du nimmst deine abendliche Regeneration meist gegen %@ zu dir. Geplant ist %@.";
+"You eat your evening recovery around %@. It is planned for %@." = "Deine abendliche Regeneration nimmst du meist gegen %@. Geplant ist %@.";
 "Move it to %@" = "Auf %@ verschieben";
 "A reminder at %@ lets you log breakfast from the lock screen." = "Mit einer Erinnerung um %@ kannst du das Frühstück auf dem Sperrbildschirm erfassen.";
 "A reminder at %@ lets you log lunch from the lock screen." = "Mit einer Erinnerung um %@ kannst du das Mittagessen auf dem Sperrbildschirm erfassen.";

@@ -251,6 +251,21 @@ final class DayMomentUITests: XCTestCase {
         XCTAssertTrue(becomes(reminders, "value == '1'"))
     }
 
+    func testAReminderHintLeavesOnceRemindersAreSwitchedOnInSettings() {
+        let app = openNextCard("usual", arguments: ["-fitr-ui-test-hints", "reminder", "-fitr-ui-test-never-asked"])
+        XCTAssertTrue(tip(says: "A reminder at 07:00", in: app))
+        app.buttons["portal.settings"].tap()
+        let reminders = app.switches["Meal and supplement reminders"]
+        XCTAssertTrue(scrollUntilVisible(reminders, in: app))
+        reminders.tap()
+        let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if question.waitForExistence(timeout: 5) { question.buttons["Allow"].tap() }
+        XCTAssertTrue(becomes(reminders, "value == '1'"))
+        tapBack(in: app)
+        XCTAssertTrue(becomes(app.buttons["portal.settings"], "isHittable == true"))
+        XCTAssertTrue(tip(in: app).waitForNonExistence(timeout: 4), "What it offers is done")
+    }
+
     func testOnlyOneHintADayAndAClosedOneStaysAway() {
         let arguments = ["-fitr-ui-test-hints", "water+meal-time", "-fitr-ui-test-owner", UUID().uuidString]
         var app = openNextCard("usual", arguments: arguments)

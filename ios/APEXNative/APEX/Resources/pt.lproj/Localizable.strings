@@ -4723,7 +4723,7 @@
 "Today’s session" = "Sessão de hoje";
 "Today’s signal" = "O sinal de hoje";
 "Toggle favourite" = "Alternar favorito";
-"Make it a favourite and it is first next time." = "Torna-o favorito e da próxima vez aparece em primeiro.";
+"Make it a favourite and it is first next time." = "Torna-o favorito e da próxima vez aparece em primeiro lugar.";
 "Make favourite" = "Tornar favorito";
 "Tolerance and needs vary. FITR MAX does not automatically introduce new race-day products." = "A tolerância e as necessidades variam. A FITR MAX não introduz automaticamente produtos novos no dia da prova.";
 "Tomorrow contains lower-body work, so today’s run should add aerobic volume without carrying avoidable fatigue forward." = "Amanhã tens treino de pernas, por isso a corrida de hoje deve acrescentar volume aeróbio sem arrastar fadiga evitável.";
@@ -5637,11 +5637,11 @@
 "You eat your snack around %@. It is planned for %@." = "Costumas lanchar por volta das %@. O lanche está previsto para as %@.";
 "You eat your evening recovery around %@. It is planned for %@." = "Costumas fazer a recuperação noturna por volta das %@. Está prevista para as %@.";
 "Move it to %@" = "Mudar para as %@";
-"A reminder at %@ lets you log breakfast from the lock screen." = "Com um lembrete às %@, podes registar o pequeno-almoço no ecrã de bloqueio.";
-"A reminder at %@ lets you log lunch from the lock screen." = "Com um lembrete às %@, podes registar o almoço no ecrã de bloqueio.";
-"A reminder at %@ lets you log dinner from the lock screen." = "Com um lembrete às %@, podes registar o jantar no ecrã de bloqueio.";
-"A reminder at %@ lets you log your snack from the lock screen." = "Com um lembrete às %@, podes registar o lanche no ecrã de bloqueio.";
-"A reminder at %@ lets you log your evening recovery from the lock screen." = "Com um lembrete às %@, podes registar a recuperação noturna no ecrã de bloqueio.";
+"A reminder at %@ lets you log breakfast from the lock screen." = "Com um lembrete às %@, podes registar o pequeno-almoço a partir do ecrã de bloqueio.";
+"A reminder at %@ lets you log lunch from the lock screen." = "Com um lembrete às %@, podes registar o almoço a partir do ecrã de bloqueio.";
+"A reminder at %@ lets you log dinner from the lock screen." = "Com um lembrete às %@, podes registar o jantar a partir do ecrã de bloqueio.";
+"A reminder at %@ lets you log your snack from the lock screen." = "Com um lembrete às %@, podes registar o lanche a partir do ecrã de bloqueio.";
+"A reminder at %@ lets you log your evening recovery from the lock screen." = "Com um lembrete às %@, podes registar a recuperação noturna a partir do ecrã de bloqueio.";
 "Yes, log it" = "Sim, registar";
 "Log something else" = "Registar outra coisa";
 "Not now" = "Agora não";

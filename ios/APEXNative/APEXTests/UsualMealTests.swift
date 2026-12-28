@@ -145,13 +145,21 @@ final class UsualMealTests: XCTestCase {
     func testTheMealBuiltByHandIsKeptPerAccountAndFoundAgainOnItsRow() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: #function)), other = UUID()
         defaults.removePersistentDomain(forName: #function)
-        XCTAssertNil(UsualMeal.builtByHand(ownerID: owner, defaults: defaults))
         var data = DashboardData.empty
+        func byHand(_ block: String = "breakfast", of person: UUID? = nil) -> UUID? {
+            UsualMeal.builtByHand(block: block, ownerID: person ?? owner, data: data, defaults: defaults)
+        }
         for day in 1...3 { add([(skyr, 200)], daysAgo: day, to: &data) }
+        XCTAssertNil(byHand())
         let yesterday = try XCTUnwrap(data.loggedMeals.first).id
         UsualMeal.rememberBuiltByHand(yesterday, ownerID: owner, defaults: defaults)
-        XCTAssertEqual(UsualMeal.builtByHand(ownerID: owner, defaults: defaults), suggestions(data).first?.id)
-        XCTAssertNil(UsualMeal.builtByHand(ownerID: other, defaults: defaults))
+        XCTAssertEqual(byHand(), suggestions(data).first?.id)
+        XCTAssertNil(byHand("lunch"), "Another meal has its own row.")
+        XCTAssertNil(byHand(of: other))
+        add([(skyr, 200)], daysAgo: 0, slot: "dinner", to: &data)
+        XCTAssertNotNil(byHand())
+        add([(skyr, 200)], daysAgo: 0, to: &data)
+        XCTAssertNil(byHand(), "This morning it took one tap, so last time is another meal.")
     }
 
     func testADailyFoodWasEatenInThisMealOnEachOfTheLastThreeDays() {

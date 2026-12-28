@@ -373,6 +373,9 @@ enum StrengthProgress {
         let daysCompared: Int?
         let loadDelta: Double?
         let estimated1RMDelta: Double?
+
+        /// The same weight for more reps is progress, which "held steady" would deny.
+        var gainedReps: Bool { loadDelta == 0 && (current.topReps ?? 0) > (reference?.topReps ?? .max) }
     }
 
     struct JointCheckin: Hashable, Sendable {
@@ -418,7 +421,8 @@ enum StrengthProgress {
             named: log.exerciseName,
             movementID: log.movementID
         ) {
-            return "movement:\(movement.id.lowercased())"
+            // One dumbbell of 20 kg and two of 10 kg are two series, as in the records.
+            return "movement:\(movement.id.lowercased())" + (oneDumbbellBase(log.exerciseName) == nil ? "" : ":one")
         }
         return "name:\(log.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())"
     }

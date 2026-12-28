@@ -135,6 +135,17 @@ final class FoodHintUITests: XCTestCase {
         }
     }
 
+    /// Both conditions are met. Whoever goes on to the food list has seen the first hint or never will today.
+    func testOneVisitNeverShowsBothHints() {
+        let app = launch(lunches: "123", ["-fitr-ui-test-built-by-hand"])
+        openMeal("lunch", in: app)
+        openPicker(in: app)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["food-memory-search"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["usual-meal-0"].exists)
+        XCTAssertFalse(tip(in: app).exists)
+    }
+
     /// At the largest text both hints lie further down: one below the fold, the other behind the keyboard.
     func testOnlyAHintThatCouldBeSeenTakesTheDay() {
         for (size, isSeen) in [("AccessibilityXXXL", false), ("L", true)] {

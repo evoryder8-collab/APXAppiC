@@ -79,12 +79,16 @@ enum Celebration {
         let logs = data.workoutLogs.filter { $0.userID == owner && $0.sessionID == id }
         var events = [Event.workout(id, figure(WorkoutReceipt.summarize(logs, exercises: data.exercises)))]
         let finished = StrengthProgress.finishedWorkouts(of: owner, in: data.workoutSessions)
+        let sets = Dictionary(grouping: data.workoutLogs.filter { $0.userID == owner && !$0.skipped }, by: \.sessionID)
         // The other copy of a workout saved twice is the one that counts, and it brings nothing new.
-        guard logs.contains(where: { !$0.skipped }), finished.contains(where: { $0.id == id }) else { return events }
+        guard sets[id] != nil, finished.contains(where: { $0.id == id }) else { return events }
 
-        if finished.allSatisfy({ $0.id == id || isWarmUp($0) }) { events.append(.firstWorkout(id)) }
+        let training = finished.filter { !isWarmUp($0) && !isTest($0, sets[$0.id] ?? []) }
+        if training.contains(where: { $0.id == id }) {
+            if training.count == 1 { events.append(.firstWorkout(id)) }
+            if let week = fullWeek(workout, training: training.filter { sets[$0.id] != nil }, trainsOn: trainsOn) { events.append(week) }
+        }
         if let best = newBest(id, owner: owner, data: data) { events.append(best) }
-        if let week = fullWeek(workout, finished: finished, data: data, trainsOn: trainsOn) { events.append(week) }
         guard awards else { return events }
         events += ExerciseRanks.raised(by: id, ownerID: owner, data: data).map { .rank(track: $0.id, tier: $0.tier) }
         // shortcut: four movements are in both chapters and share one id, so their chapter 2 medals stay quiet here
@@ -101,6 +105,12 @@ enum Celebration {
     /// A warm-up done alone is stored as a finished workout.
     private static func isWarmUp(_ session: WorkoutSession) -> Bool {
         PlayerTimeline.WarmupOnly(notes: session.notes) != nil
+    }
+
+    /// A quest or a rank test is stored as a quick log with one set. It earns its medal, but it is no day of training.
+    private static func isTest(_ session: WorkoutSession, _ sets: [WorkoutLog]) -> Bool {
+        guard sets.count == 1, let movement = sets[0].movementID, ManualWorkout.title(fromNotes: session.notes) != nil else { return false }
+        return SkillMedals.challengeIDs.contains(movement) || ExerciseRanks.movementIDs.contains(movement)
     }
 
     /// A weight only when it is complete. Body weight is an estimate and never the number.
@@ -125,13 +135,11 @@ enum Celebration {
     }
 
     /// Counted over the week of the workout's date. A workout moved to another day of that week counts.
-    private static func fullWeek(_ workout: WorkoutSession, finished: [WorkoutSession], data: DashboardData,
-                                 trainsOn: (String) -> Bool) -> Event? {
+    private static func fullWeek(_ workout: WorkoutSession, training: [WorkoutSession], trainsOn: (String) -> Bool) -> Event? {
         let week = week(of: workout.date)
         let planned = week.filter(trainsOn).count
         guard planned >= 2 else { return nil }
-        let trained = Set(data.workoutLogs.lazy.filter { !$0.skipped }.map(\.sessionID))
-        let others = Set(finished.filter { $0.id != workout.id && trained.contains($0.id) && week.contains($0.date) }.map(\.date))
+        let others = Set(training.filter { $0.id != workout.id && week.contains($0.date) }.map(\.date))
         guard others.count < planned, others.union([workout.date]).count == planned else { return nil }
         return .fullWeek(monday: week[0], done: planned, planned: planned)
     }

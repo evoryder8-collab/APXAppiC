@@ -6240,8 +6240,8 @@
 "Couldn’t save the set. Try again." = "セットを保存できませんでした。もう一度お試しください。";
 "New personal record" = "自己ベスト更新";
 "Set saved" = "セットを保存しました";
-"Workout saved" = "トレーニングを保存しました";
-"First workout" = "はじめてのトレーニング";
+"Workout saved" = "ワークアウトを保存しました";
+"First workout" = "はじめてのワークアウト";
 "and %d more" = "ほか%d件";
 "Quest board" = "クエストボード";
 "Weekly quest" = "今週のクエスト";

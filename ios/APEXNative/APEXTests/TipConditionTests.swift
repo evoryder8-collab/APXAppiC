@@ -50,6 +50,14 @@ final class TipConditionTests: XCTestCase {
         XCTAssertEqual(water(data), 330)
     }
 
+    func testAButtonTheServerRefusesIsNotOffered() {
+        var data = account()
+        for day in 0...3 { drink(9, daysAgo: day, in: &data) }
+        XCTAssertNil(water(data))
+        for day in 0...2 { drink(10, daysAgo: day, in: &data) }
+        XCTAssertEqual(water(data), 10)
+    }
+
     func testOnlyWaterTypedOnThisPersonsPhoneCounts() {
         var data = account()
         for day in 0...2 {

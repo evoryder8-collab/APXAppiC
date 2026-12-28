@@ -29,9 +29,12 @@ extension AppSession {
                 }
             }.value
             let shown = Celebration.shown(ownerID: owner, defaults: defaults)
+            // A day completed yesterday and never played does not belong to this workout.
+            let today = Celebration.Event.day(data.accountDay(), steps: 0).id
             guard accountOperationIsCurrent(operation),
                   !onlyIfEarned || (Celebration.moment(events, shown: shown)?.events.count ?? 0) > 1,
-                  let moment = Celebration.moment(events + (dayMoment?.events ?? []), shown: shown) else { return nil }
+                  let moment = Celebration.moment(events + (dayMoment?.events ?? []).filter { $0.id == today }, shown: shown)
+            else { return nil }
             dayMoment = nil
             Celebration.remember(moment, today: data.accountDay(), ownerID: owner, defaults: defaults)
             return moment
@@ -122,7 +125,7 @@ struct WorkoutReceiptSheet: View {
             sessions: session.data.workoutSessions,
             logs: session.data.workoutLogs,
             sessionID: sessionID
-        )
+        ).filter { !$0.gainedReps }
     }
 
     @ViewBuilder private var details: some View {

@@ -519,7 +519,7 @@ enum SkillMedals {
     }
 
     private static let originalIDs = Set(drills.map(\.movementID))
-    private static let challengeIDs = originalIDs.union(chapterTwo.map(\.movementID))
+    static let challengeIDs = originalIDs.union(chapterTwo.map(\.movementID))
 
     private struct Effort {
         let day: String

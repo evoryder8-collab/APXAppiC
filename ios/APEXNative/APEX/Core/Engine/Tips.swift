@@ -22,10 +22,12 @@ enum Tip: String, Sendable {
                      forKey: key(ownerID))
     }
 
-    /// Closed or followed: today stays without another one.
-    static func close(ownerID: UUID, defaults: UserDefaults = .standard) {
+    /// Closed or followed: this hint never comes again, also when another one had taken the day, and today brings no new one.
+    static func close(_ tip: Tip, on day: String, ownerID: UUID, defaults: UserDefaults = .standard) {
         let memory = memory(ownerID, defaults)
-        defaults.set(["day": memory.day, "shown": memory.shown] as [String: Any], forKey: key(ownerID))
+        var stored: [String: Any] = ["day": day, "shown": memory.shown.filter { $0 != tip.rawValue } + [tip.rawValue]]
+        if memory.day == day, let open = memory.open, open != tip.rawValue { stored["open"] = open }
+        defaults.set(stored, forKey: key(ownerID))
     }
 
     private static func memory(_ ownerID: UUID, _ defaults: UserDefaults) -> (day: String, open: String?, shown: [String]) {
@@ -40,6 +42,7 @@ enum Tip: String, Sendable {
 
 extension Tip {
     /// The amount of plain water the person typed on three days of the last two weeks and has no button for.
+    /// A button starts at 10 ml: the server refuses a smaller one.
     static func waterButtonML(on day: String, ownerID: UUID, data: DashboardData) -> Int? {
         guard let presets = data.hydrationPresets else { return nil }
         let since = APEXDateMath.adding(days: -13, to: day)
@@ -47,7 +50,7 @@ extension Tip {
         let buttons = Set(presets.filter { $0.userID == ownerID }.map(\.amountML))
         var days: [Int: Set<String>] = [:]
         for drink in data.hydrationEvents ?? [] where drink.userID == ownerID && drink.source == .iPhone && drink.kind == .water
-            && (since...day).contains(drink.localDate) && !buttons.contains(drink.amountML) {
+            && (since...day).contains(drink.localDate) && drink.amountML >= 10 && !buttons.contains(drink.amountML) {
             days[drink.amountML, default: []].insert(drink.localDate)
         }
         return days.filter { $0.value.count >= 3 }
