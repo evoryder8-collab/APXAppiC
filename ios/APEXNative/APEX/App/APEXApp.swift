@@ -3,9 +3,15 @@ import SwiftUI
 
 @main
 struct APEXApp: App {
-    @State private var session = AppSession()
+    @State private var session: AppSession
     @State private var language = LanguageState.shared
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        let session = AppSession()
+        _session = State(initialValue: session)
+        ReminderRouter.shared.start(for: session)
+    }
 
     var body: some Scene {
         WindowGroup {

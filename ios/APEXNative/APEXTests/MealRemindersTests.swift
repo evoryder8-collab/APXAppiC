@@ -1,0 +1,442 @@
+import UserNotifications
+import XCTest
+@testable import APEX
+
+@MainActor
+final class MealRemindersTests: XCTestCase {
+    private let owner = UUID()
+    private let skyr = UUID(), oats = UUID()
+    /// Six in the morning in Zurich on Monday 28 December.
+    private let early = Date(timeIntervalSince1970: 1_798_434_000)
+    private let today = "2026-12-28", tomorrow = "2026-12-29"
+    private lazy var creatine = supplement("Creatine", timing: "training", group: "Any time")
+    private lazy var magnesium = supplement("Magnesium", timing: "clock", at: "21:30", group: "Before bed")
+    private lazy var zinc = supplement("Zinc", timing: "clock", at: "21:30", group: "Minerals")
+
+    override func setUp() async throws { LanguageState.shared.language = .english }
+
+    private func supplement(
+        _ name: String, timing: String, at clock: String? = nil, offset: Int? = nil, group: String, trainingDaysOnly: Bool = false
+    ) -> Supplement {
+        Supplement(
+            id: UUID(), userID: owner, name: name, dose: "", timing: timing, clockTime: clock, offsetMinutes: offset,
+            groupLabel: group, trainingDaysOnly: trainingDaysOnly, sortOrder: 0
+        )
+    }
+
+    private func account(_ supplements: [Supplement] = [], wantsReminders: Bool = true, zone: String = "Europe/Zurich") -> DashboardData {
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        data.profile?.trainingTime = "18:00"
+        data.settings?.notificationsOn = wantsReminders
+        data.settings?.addons["time_zone"] = .string(zone)
+        data.settings?.addons["meal_blocks"] = .object(["blocks": .array([
+            ("breakfast", "07:00", true), ("lunch", "12:30", true), ("dinner", "19:00", false),
+            ("snack", "16:00", false), ("post_workout", "21:00", false),
+        ].map { .object(["id": .string($0.0), "kind": .string($0.0), "time": .string($0.1), "enabled": .bool($0.2)]) })])
+        (data.loggedMeals, data.loggedFoodEntries, data.supplements, data.supplementLogs) = ([], [], supplements, [])
+        return data
+    }
+
+    @discardableResult
+    private func eat(_ foods: [(UUID, Double)], on day: String, slot: String = "breakfast", in data: inout DashboardData) -> UUID {
+        let id = UUID()
+        data.loggedMeals.append(LoggedMeal(
+            id: id, userID: owner, localDate: day, mealSlot: slot, displayName: slot.capitalized,
+            sourcePresetID: nil, sourcePlannedMealID: nil, loggedAt: "\(day)T06:10:00Z",
+            clientIdempotencyKey: "ios-meal-op-\(id)", loggedAs: "custom",
+            totalKcal: 0, totalProteinG: 0, totalCarbsG: 0, totalFatG: 0
+        ))
+        for (order, food) in foods.enumerated() {
+            data.loggedFoodEntries.append(LoggedFoodEntry(
+                id: UUID(), mealID: id, userID: owner, foodID: food.0, sortOrder: order,
+                snapshotName: food.0 == skyr ? "Skyr" : "Oats", snapshotBrand: nil, snapshotPreparationState: "as_sold",
+                snapshotNutritionBasis: "per_100g", snapshotKcal100: 100, snapshotProtein100: 10,
+                snapshotCarbs100: 10, snapshotFat100: 2, quantity: food.1, unit: "g", equivalentAmount: food.1,
+                kcal: food.1, proteinG: 0, carbsG: 0, fatG: 0
+            ))
+        }
+        return id
+    }
+
+    /// Skyr and oats on the last three mornings.
+    private func habit(in data: inout DashboardData, before day: String = "2026-12-28") {
+        for ago in 1...3 { eat([(skyr, 250), (oats, 60)], on: APEXDateMath.adding(days: -ago, to: day), in: &data) }
+    }
+
+    private func keys(_ data: DashboardData, now: Date? = nil, trainsOn: (String) -> Bool = { _ in true }) -> [String] {
+        MealReminders.open(ownerID: owner, data: data, now: now ?? early, trainsOn: trainsOn).map(\.key)
+    }
+
+    // MARK: Which reminders exist
+
+    func testEachMealAndEachSupplementTimeOfTodayAndTomorrowHasOne() {
+        let data = account([creatine, magnesium, zinc])
+        XCTAssertEqual(keys(data), [today, tomorrow].flatMap {
+            ["meal.\($0).breakfast", "meal.\($0).lunch", "stack.\($0).1080", "stack.\($0).1290"]
+        }, "a meal that is switched off has none, and two groups at one time share one")
+        let evening = MealReminders.open(ownerID: owner, data: data, now: early).first { $0.key == "stack.\(today).1290" }
+        guard case .supplements(let ids) = evening?.subject else { return XCTFail("no evening supplements") }
+        XCTAssertEqual(Set(ids), [magnesium.id, zinc.id])
+    }
+
+    func testWhatIsLoggedNeedsNoReminder() {
+        var data = account([creatine, magnesium, zinc])
+        eat([(skyr, 200)], on: today, in: &data)
+        for item in [creatine, magnesium] {
+            data.supplementLogs.append(SupplementLog(id: UUID(), userID: owner, date: today, supplementID: item.id, checkedAt: ""))
+        }
+        XCTAssertEqual(keys(data).filter { $0.contains(today) }, ["meal.\(today).lunch", "stack.\(today).1290"])
+        XCTAssertEqual(keys(data).filter { $0.contains(tomorrow) }.count, 4, "tomorrow is untouched")
+        let evening = MealReminders.open(ownerID: owner, data: data, now: early).first { $0.key == "stack.\(today).1290" }
+        XCTAssertEqual(evening?.subject, .supplements([zinc.id]), "only what is still open is named")
+    }
+
+    func testASupplementForTrainingDaysStaysQuietOnARestDay() {
+        let data = account([supplement("Citrulline", timing: "training", offset: -30, group: "Before training", trainingDaysOnly: true)])
+        XCTAssertEqual(keys(data) { $0 == self.tomorrow }.filter { $0.hasPrefix("stack") }, ["stack.\(tomorrow).1050"])
+    }
+
+    func testAnArchivedSupplementAndAnotherPersonsRowsAreNotReminded() {
+        var data = account([creatine])
+        data.supplements[0].archived = true
+        XCTAssertFalse(keys(data).contains { $0.hasPrefix("stack") })
+        XCTAssertTrue(MealReminders.open(ownerID: UUID(), data: data, now: early).isEmpty)
+        XCTAssertTrue(keys(account(wantsReminders: false)).isEmpty)
+    }
+
+    func testTheDaysAreThoseOfTheAccountsTimeZone() {
+        // Midnight has passed in Auckland while it is still the evening before in Zurich.
+        let late = early.addingTimeInterval(-10 * 3_600)
+        XCTAssertEqual(keys(account(), now: late).first, "meal.2026-12-27.breakfast")
+        XCTAssertEqual(keys(account(zone: "Pacific/Auckland"), now: late).first, "meal.2026-12-28.breakfast")
+    }
+
+    // MARK: What they say
+
+    func testTheTextNamesTheUsualMealAndItsCaloriesOrAsks() async {
+        var data = account([creatine, magnesium, zinc])
+        habit(in: &data)
+        eat([(oats, 90)], on: "2026-12-27", slot: "lunch", in: &data)
+        let slots = MealReminders.open(ownerID: owner, data: data, now: early).filter { $0.day == today }
+        let usual = await MealReminders.usualMeals(for: slots, ownerID: owner, data: data, language: .english)
+        func text(_ key: String) -> String? {
+            slots.first { $0.key == key }.map {
+                MealReminderCopy.title($0.subject, .shared) + ". "
+                    + MealReminderCopy.body($0, usual: usual[key], supplements: data.supplements, .shared)
+            }
+        }
+        XCTAssertEqual(text("meal.\(today).breakfast"), "Breakfast. Your usual: Skyr, Oats, 310 kcal")
+        XCTAssertEqual(text("meal.\(today).lunch"), "Lunch. What are you having?", "a lunch eaten once is no habit")
+        XCTAssertEqual(text("stack.\(today).1080"), "Supplements. Creatine")
+    }
+
+    func testALongMealShowsThreeFoodsAndHowManyMore() {
+        let slot = MealReminders.Slot(day: today, minute: 420, subject: .meal(kind: "breakfast"))
+        let usual = MealReminders.Usual(mealID: UUID(), kcal: 612, foods: ["Skyr", "Oats", "Banana", "Honey", "Milk"])
+        XCTAssertEqual(MealReminderCopy.body(slot, usual: usual, supplements: [], .shared), "Your usual: Skyr, Oats, Banana +2, 612 kcal")
+    }
+
+    // MARK: Handing them to iOS
+
+    private func centre(_ scheduler: RecordingNudgeNotificationScheduler, defaults: UserDefaults? = nil, agreed: Bool = true) -> NudgeCenter {
+        let centre = NudgeCenter(notificationScheduler: scheduler, defaults: defaults ?? isolatedDefaults())
+        centre.activate(ownerID: owner)
+        if agreed { centre.setMealReminders(agreed: true, ownerID: owner) }
+        return centre
+    }
+
+    @discardableResult
+    private func refresh(_ centre: NudgeCenter, _ data: DashboardData, now: Date? = nil) -> Task<Void, Never>? {
+        let now = now ?? early
+        return centre.refresh(
+            [], slots: MealReminders.open(ownerID: owner, data: data, now: now), data: data, now: now, timeZone: data.accountTimeZone
+        )
+    }
+
+    private func identifier(_ name: String) -> String { NudgeCenter.notificationIdentifier(ownerID: owner, name: name) }
+
+    private func isolatedDefaults() -> UserDefaults {
+        let suite = "MealRemindersTests.\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        return UserDefaults(suiteName: suite)!
+    }
+
+    func testTheReminderRingsAtThePersonsTimeWithItsButtonsAndWithoutASound() async throws {
+        var data = account([creatine])
+        habit(in: &data)
+        let scheduler = RecordingNudgeNotificationScheduler()
+        let centre = centre(scheduler)
+        await refresh(centre, data)?.value
+
+        func request(_ key: String) throws -> UNNotificationRequest {
+            try XCTUnwrap(scheduler.addedRequests.first { $0.identifier == identifier(key) }, key)
+        }
+        func buttons(_ request: UNNotificationRequest) -> [String] {
+            scheduler.categories.first { $0.identifier == request.content.categoryIdentifier }?.actions.map(\.title) ?? []
+        }
+        let breakfast = try request("meal.\(today).breakfast")
+        let trigger = try XCTUnwrap(breakfast.trigger as? UNCalendarNotificationTrigger)
+        XCTAssertFalse(trigger.repeats)
+        XCTAssertEqual(trigger.dateComponents.timeZone, TimeZone(identifier: "Europe/Zurich"))
+        XCTAssertEqual([trigger.dateComponents.month, trigger.dateComponents.day, trigger.dateComponents.hour, trigger.dateComponents.minute],
+                       [12, 28, 7, 0])
+        XCTAssertNil(breakfast.content.sound)
+        XCTAssertEqual(buttons(breakfast), ["Log it", "Change"])
+        XCTAssertEqual(try buttons(request("meal.\(today).lunch")), [], "nothing to log without a habit")
+        XCTAssertEqual(try buttons(request("stack.\(today).1080")), ["Taken", "Later"])
+        XCTAssertEqual(scheduler.categories.first { $0.identifier == breakfast.content.categoryIdentifier }?.hiddenPreviewsBodyPlaceholder,
+                       "Meal reminder")
+        let topic = try XCTUnwrap(ReminderTopic(userInfo: breakfast.content.userInfo))
+        XCTAssertEqual(topic.ownerID, owner)
+        guard case .meal(today, "breakfast", _?, 310) = topic.subject else { return XCTFail("\(topic.subject)") }
+        // Six in the morning: everything of both days is still ahead.
+        XCTAssertEqual(scheduler.pendingIdentifiers.count, 6)
+    }
+
+    func testANoteStaysOnlyWhileItIsTrue() async {
+        var data = account()
+        let scheduler = RecordingNudgeNotificationScheduler()
+        let centre = centre(scheduler)
+        await refresh(centre, data)?.value
+        let warning = identifier("warning.meal.\(today).breakfast"), receipt = identifier("receipt.meal.\(today).breakfast")
+        let asked = ReminderTopic(ownerID: owner, subject: .meal(day: today, kind: "breakfast", usual: UUID(), kcal: 310))
+        await centre.post(title: "Breakfast", body: "Not saved yet.", topic: asked, after: 25)
+        await refresh(centre, data)?.value
+        XCTAssertTrue(scheduler.pendingIdentifiers.contains(warning), "nothing is logged yet")
+
+        let meal = eat([(skyr, 250)], on: today, in: &data)
+        await refresh(centre, data)?.value
+        XCTAssertFalse(scheduler.pendingIdentifiers.contains(warning), "the meal is stored, however long the network takes")
+        XCTAssertTrue(scheduler.removedDelivered.contains(warning), "also when the person logged it in the app")
+
+        await centre.post(title: "Breakfast", body: "Logged", topic: ReminderTopic(
+            ownerID: owner, subject: .savedMeal(day: today, kind: "breakfast", id: meal)
+        ))
+        await refresh(centre, data)?.value
+        XCTAssertFalse(scheduler.removedDelivered.contains(receipt), "it stays with its way back")
+        data.loggedMeals = []
+        await refresh(centre, data)?.value
+        XCTAssertTrue(scheduler.removedDelivered.contains(receipt), "the meal was taken away again")
+    }
+
+    func testANoteShownAtOnceTakesTheWaitingOneAway() async {
+        let scheduler = RecordingNudgeNotificationScheduler()
+        let centre = centre(scheduler)
+        let asked = ReminderTopic(ownerID: owner, subject: .meal(day: today, kind: "breakfast", usual: UUID(), kcal: 310))
+        await centre.post(title: "Breakfast", body: "Not saved yet.", topic: asked, after: 25)
+        XCTAssertEqual(scheduler.pendingIdentifiers, [identifier("warning.meal.\(today).breakfast")])
+        await centre.post(title: "Breakfast", body: "Already logged.", topic: asked)
+        XCTAssertEqual(scheduler.addedRequests.last?.content.body, "Already logged.")
+        XCTAssertEqual(scheduler.pendingIdentifiers, [], "a warning that rings later would call a logged meal unsaved")
+    }
+
+    func testAPhoneThatNeverAgreedStaysQuietAlthoughTheAccountSaysYes() async {
+        let scheduler = RecordingNudgeNotificationScheduler()
+        let quiet = centre(scheduler, agreed: false)
+        await refresh(quiet, account([creatine]))?.value
+        XCTAssertTrue(scheduler.addedRequests.isEmpty)
+        XCTAssertEqual(MealReminders.delivery(wanted: true, agreedHere: false, allowed: true), .askHere)
+        XCTAssertEqual(MealReminders.delivery(wanted: true, agreedHere: true, allowed: false), .refused)
+        XCTAssertEqual(MealReminders.delivery(wanted: false, agreedHere: true, allowed: true), .off)
+        XCTAssertEqual(MealReminders.delivery(wanted: true, agreedHere: true, allowed: true), .on)
+
+        scheduler.permission = NudgeNotificationPermission(authorised: false, canAsk: false)
+        quiet.setMealReminders(agreed: true, ownerID: owner)
+        await refresh(quiet, account([creatine]))?.value
+        XCTAssertTrue(scheduler.addedRequests.isEmpty, "and iOS decides")
+    }
+
+    func testLoggingTakesTheReminderAwayAtOnceAlsoFromTheLockScreen() async {
+        var data = account([creatine])
+        let scheduler = RecordingNudgeNotificationScheduler(), centre = centre(scheduler)
+        await refresh(centre, data)?.value
+        // Ten past seven: breakfast has rung.
+        scheduler.pendingIdentifiers.removeAll { $0 == identifier("meal.\(today).breakfast") }
+        let after = early.addingTimeInterval(70 * 60)
+        await refresh(centre, data, now: after)?.value
+        XCTAssertFalse(scheduler.removedDelivered.contains(identifier("meal.\(today).breakfast")), "it still waits for an answer")
+
+        eat([(skyr, 200)], on: today, in: &data)
+        eat([(skyr, 200)], on: today, slot: "lunch", in: &data)
+        data.supplementLogs.append(SupplementLog(id: UUID(), userID: owner, date: today, supplementID: creatine.id, checkedAt: ""))
+        // Not awaited: the phone can be locked before iOS answers anything.
+        let renewing = refresh(centre, data, now: after)
+        XCTAssertEqual(scheduler.pendingIdentifiers.filter { $0.contains(today) }, [])
+        XCTAssertTrue(scheduler.removedDelivered.contains(identifier("meal.\(today).breakfast")))
+        await renewing?.value
+        XCTAssertEqual(scheduler.pendingIdentifiers.count, 3, "tomorrow's stay")
+    }
+
+    func testTheNewDayGetsItsOwnReminders() async {
+        let data = account(), scheduler = RecordingNudgeNotificationScheduler(), centre = centre(scheduler)
+        await refresh(centre, data)?.value
+        await refresh(centre, data, now: early.addingTimeInterval(86_400))?.value
+        XCTAssertEqual(Set(scheduler.pendingIdentifiers), Set([tomorrow, "2026-12-30"].flatMap {
+            [identifier("meal.\($0).breakfast"), identifier("meal.\($0).lunch")]
+        }))
+    }
+
+    func testSwitchingOffAndLeavingTheAccountRemoveEveryReminder() async {
+        let defaults = isolatedDefaults(), scheduler = RecordingNudgeNotificationScheduler()
+        let centre = centre(scheduler, defaults: defaults)
+        await refresh(centre, account())?.value
+        XCTAssertEqual(scheduler.pendingIdentifiers.count, 4)
+        centre.activate(ownerID: UUID())
+        XCTAssertEqual(scheduler.pendingIdentifiers, [], "before the other account becomes usable")
+        XCTAssertFalse(centre.mealRemindersAgreed, "the other account agreed to nothing")
+
+        centre.activate(ownerID: owner)
+        XCTAssertTrue(centre.mealRemindersAgreed)
+        await refresh(centre, account())?.value
+        XCTAssertEqual(scheduler.pendingIdentifiers.count, 4)
+        refresh(centre, account(wantsReminders: false))
+        XCTAssertEqual(scheduler.pendingIdentifiers, [])
+    }
+
+    func testAnotherAccountAfterARestartFindsNothingOfTheFormerOne() async {
+        let defaults = isolatedDefaults()
+        let former = centre(RecordingNudgeNotificationScheduler(), defaults: defaults)
+        await refresh(former, account())?.value
+
+        let scheduler = RecordingNudgeNotificationScheduler()
+        let restarted = NudgeCenter(notificationScheduler: scheduler, defaults: defaults)
+        restarted.activate(ownerID: UUID())
+        for _ in 0..<100 where scheduler.removedDelivered.isEmpty { await Task.yield() }
+        XCTAssertTrue(scheduler.removedDelivered.contains(identifier("meal.\(today).breakfast")))
+    }
+
+    func testAReminderCanBePutOffOnceForAnHour() async throws {
+        let data = account([creatine]), scheduler = RecordingNudgeNotificationScheduler(), centre = centre(scheduler)
+        await refresh(centre, data)?.value
+        let key = "stack.\(today).1080", evening = early.addingTimeInterval(12 * 3_600 + 60)
+        let rung = try XCTUnwrap(scheduler.addedRequests.first { $0.identifier == identifier(key) })
+        scheduler.pendingIdentifiers.removeAll { $0 == rung.identifier }
+        let topic = try XCTUnwrap(ReminderTopic(userInfo: rung.content.userInfo))
+        await centre.remindAgain(title: rung.content.title, body: rung.content.body, topic: topic, now: evening)
+        // The app is opened in between, and the second time is still an hour after the first answer.
+        await refresh(centre, data, now: evening.addingTimeInterval(600))?.value
+        let again = try XCTUnwrap(scheduler.addedRequests.last { $0.identifier == identifier(key + ".later") })
+        let trigger = try XCTUnwrap(again.trigger as? UNTimeIntervalNotificationTrigger)
+        XCTAssertEqual(trigger.timeInterval, 3_000, accuracy: 1)
+        XCTAssertEqual(again.content.body, "Creatine")
+        XCTAssertEqual(scheduler.categories.first { $0.identifier == again.content.categoryIdentifier }?.actions.map(\.title), ["Taken"])
+        XCTAssertFalse(scheduler.pendingIdentifiers.contains(identifier(key)))
+        // It rings, and nothing more follows that day.
+        let later = evening.addingTimeInterval(3_700)
+        scheduler.pendingIdentifiers.removeAll { $0 == again.identifier }
+        await refresh(centre, data, now: later)?.value
+        XCTAssertFalse(scheduler.pendingIdentifiers.contains { $0.contains("stack.\(today)") })
+    }
+
+    // MARK: Where a tap leads
+
+    func testEachReminderOpensItsOwnPlace() throws {
+        var data = account([creatine])
+        habit(in: &data)
+        let usual = try XCTUnwrap(MealReminders.usualMeal(kind: "breakfast", on: today, ownerID: owner, data: data))
+        func place(_ subject: ReminderTopic.Subject, _ data: DashboardData) throws -> ReminderTopic.Place {
+            // Through the notification and back, as after a cold start.
+            let info = ReminderTopic(ownerID: owner, subject: subject).userInfo
+            return try XCTUnwrap(ReminderTopic(userInfo: info)).place(in: data)
+        }
+        let breakfast = ReminderTopic.Subject.meal(day: today, kind: "breakfast", usual: usual.id, kcal: 310)
+        guard case .meal(today, "breakfast", let items) = try place(breakfast, data) else { return XCTFail("breakfast") }
+        XCTAssertEqual(items.map(\.foodID), [skyr, oats])
+        XCTAssertEqual(try place(.meal(day: today, kind: "lunch", usual: nil, kcal: nil), data), .meal(day: today, kind: "lunch", items: []))
+        XCTAssertEqual(try place(.supplements(day: tomorrow, slot: "", ids: [creatine.id]), data), .supplements(day: tomorrow))
+        XCTAssertEqual(try place(.evening(.creatineMissed), data), .supplements(day: data.accountDay()))
+        XCTAssertEqual(try place(.evening(.proteinShort), data), .reminders)
+
+        let logged = eat([(skyr, 200)], on: today, in: &data)
+        XCTAssertEqual(try place(breakfast, data), .day(today), "a second meal page would invite logging it twice")
+        XCTAssertEqual(try place(.savedMeal(day: today, kind: "breakfast", id: logged), data), .day(today))
+        XCTAssertNil(ReminderTopic(userInfo: ["aps": ["alert": "Hello"]]))
+    }
+
+    func testTheTapWaitsInTheSessionUntilTheAppIsOpen() async {
+        let session = AppSession(developerSandboxRole: .coach)
+        XCTAssertNil(session.reminderVisit)
+        let topic = ReminderTopic(ownerID: owner, subject: .meal(day: today, kind: "lunch", usual: nil, kcal: nil))
+        await session.answerReminder(topic, with: nil, title: "", body: "")
+        XCTAssertEqual(session.reminderVisit, topic)
+        session.reminderVisit = nil
+        await session.answerReminder(topic, with: .change, title: "", body: "")
+        XCTAssertEqual(session.reminderVisit, topic)
+    }
+
+    // MARK: Answers on the lock screen
+
+    private func signedIn(_ data: DashboardData) throws -> (AppSession, AccountOperationLease) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { @MainActor in
+            try? FileManager.default.removeItem(at: root)
+            EntitlementStore.shared.resetAccount()
+            NudgeCenter.shared.clearAccountBoundary()
+        }
+        let session = AppSession(offlineStore: OfflineStore(rootURL: root))
+        session.data = data
+        session.debugConfigureSignedInOwner(owner)
+        session.debugReplayOverride = { _ in }
+        return (session, try XCTUnwrap(session.accountOperationLease()))
+    }
+
+    func testLogItSavesTheMealOnceAndUndoTakesItBack() async throws {
+        let day = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: TimeZone(identifier: "Europe/Zurich")!).year().month().day())
+        var data = account()
+        habit(in: &data, before: day)
+        let (session, operation) = try signedIn(data)
+        let usual = try XCTUnwrap(MealReminders.usualMeal(kind: "breakfast", on: day, ownerID: owner, data: data))
+        let topic = ReminderTopic(ownerID: owner, subject: .meal(day: day, kind: "breakfast", usual: usual.id, kcal: 310))
+        func todaysMeals() -> [LoggedMeal] { session.data.loggedMeals.filter { $0.localDate == day } }
+
+        // The meal behind it was changed since: what the person read is not what would be saved.
+        let stale = ReminderTopic(ownerID: owner, subject: .meal(day: day, kind: "breakfast", usual: usual.id, kcal: 500))
+        do {
+            _ = try await session.saveReminderAnswer(stale, with: .log, body: "", operation: operation)
+            XCTFail("saved a meal the person did not read")
+        } catch {}
+        XCTAssertTrue(todaysMeals().isEmpty)
+
+        let receipt = try await session.saveReminderAnswer(topic, with: .log, body: "", operation: operation)
+        XCTAssertEqual(receipt?.body, "Logged, 310 kcal")
+        XCTAssertEqual(todaysMeals().count, 1)
+        let second = try await session.saveReminderAnswer(topic, with: .log, body: "", operation: operation)
+        XCTAssertEqual(second?.body, "Already logged. Nothing was added.")
+        XCTAssertEqual(second.map { ReminderTopic(ownerID: owner, subject: $0.subject).place(in: session.data) }, .day(day))
+        XCTAssertEqual(todaysMeals().count, 1)
+
+        let saved = ReminderTopic(ownerID: owner, subject: try XCTUnwrap(receipt).subject)
+        let undone = try await session.saveReminderAnswer(saved, with: .undo, body: "", operation: operation)
+        XCTAssertNil(undone)
+        XCTAssertTrue(todaysMeals().isEmpty)
+        XCTAssertEqual(session.data.loggedMeals.count, 3, "the earlier mornings stay")
+    }
+
+    func testTakenNeverUnticksAndUndoOnlyRemovesWhatItTicked() async throws {
+        var data = account([creatine, magnesium])
+        data.supplementLogs.append(SupplementLog(id: UUID(), userID: owner, date: today, supplementID: creatine.id, checkedAt: ""))
+        let (session, operation) = try signedIn(data)
+        func taken() -> Set<UUID> { Set(session.data.supplementLogs.map(\.supplementID)) }
+        let topic = ReminderTopic(ownerID: owner, subject: .supplements(day: today, slot: "stack", ids: [creatine.id, magnesium.id]))
+        let receipt = try await session.saveReminderAnswer(topic, with: .taken, body: "Creatine, Magnesium", operation: operation)
+        XCTAssertEqual(receipt?.subject, .takenSupplements(day: today, slot: "stack", ids: [magnesium.id]))
+        XCTAssertEqual(taken(), [creatine.id, magnesium.id])
+        let second = try await session.saveReminderAnswer(topic, with: .taken, body: "", operation: operation)
+        XCTAssertEqual(second?.body, "Already logged. Nothing was added.")
+        XCTAssertEqual(taken(), [creatine.id, magnesium.id])
+        _ = try await session.saveReminderAnswer(
+            ReminderTopic(ownerID: owner, subject: try XCTUnwrap(receipt).subject), with: .undo, body: "", operation: operation
+        )
+        XCTAssertEqual(taken(), [creatine.id])
+    }
+
+    func testAnAnswerForAnotherAccountSavesNothing() async throws {
+        let (session, operation) = try signedIn(account([creatine]))
+        let topic = ReminderTopic(ownerID: UUID(), subject: .supplements(day: today, slot: "stack", ids: [creatine.id]))
+        do {
+            _ = try await session.saveReminderAnswer(topic, with: .taken, body: "", operation: operation)
+            XCTFail("saved into the wrong account")
+        } catch {}
+        XCTAssertTrue(session.data.supplementLogs.isEmpty)
+    }
+}

@@ -293,11 +293,15 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(finishConsent.waitForExistence(timeout: 4), "baseline-only setup must advance to optional permissions")
         finishConsent.tap()
 
-        XCTAssertTrue(expandFitnessPlan(in: app))
-        let transition = app.buttons["portal.transition"]
-        XCTAssertTrue(transition.waitForExistence(timeout: 4))
-        XCTAssertTrue(scrollUntilVisible(transition, in: app, attempts: 4))
-        tapClearOfDock(transition)
+        // A new account starts in Simple, and its Training tile leads to the builder.
+        let training = app.buttons["simple-training-metric"]
+        XCTAssertTrue(training.waitForExistence(timeout: 8))
+        XCTAssertTrue(scrollUntilVisible(training, in: app))
+        tapClearOfDock(training)
+        let build = app.buttons["Build plan"]
+        XCTAssertTrue(build.waitForExistence(timeout: 4))
+        capture("simple-without-a-plan")
+        build.tap()
         XCTAssertTrue(
             app.buttons["induction-open"].waitForExistence(timeout: 4),
             "the same skipped account needs a route back with no generated rows"
@@ -1652,6 +1656,153 @@ final class APEXSmokeUITests: XCTestCase {
         summary.tap()
         XCTAssertTrue(weight.waitForExistence(timeout: 3))
         XCTAssertEqual(weight.value as? String, "87.4")
+    }
+
+    func testAMorningWithAWeightFromAppleHealthNeedsNoTypedNumber() {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-reminders"]
+        app.launch()
+        openSimpleHome(app)
+        let summary = app.buttons["morning-check-summary"]
+        XCTAssertTrue(scrollUntilVisible(summary, in: app, attempts: 6))
+        XCTAssertEqual(summary.value as? String, "70.0 kg from Apple Health", "known without a tap")
+        capture("morning-weight-from-health")
+        summary.tap()
+        XCTAssertTrue(app.staticTexts["70.0 kg from Apple Health"].waitForExistence(timeout: 3))
+        capture("morning-weight-from-health-open")
+        // Saved untouched: nothing is refused, and the day still shows the reading.
+        let save = app.buttons["morning-save"]
+        XCTAssertTrue(scrollUntilVisible(save, in: app, attempts: 4))
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(summary.value as? String, "70.0 kg from Apple Health")
+
+        // One step up, saved: what the person said wins.
+        summary.tap()
+        let up = app.buttons["morning-weight-up"]
+        XCTAssertTrue(up.waitForExistence(timeout: 3))
+        XCTAssertGreaterThanOrEqual(min(up.frame.width, up.frame.height), 44)
+        up.tap()
+        XCTAssertEqual(app.textFields["morning-weight"].value as? String, "70.1")
+        XCTAssertTrue(scrollUntilVisible(save, in: app, attempts: 4))
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(summary.value as? String, "70.1 kg")
+        capture("morning-weight-typed-wins")
+    }
+
+    /// Real reminders, answered on the home screen. They ring at full minutes, so this takes about four.
+    func testRemindersAreAnsweredWithoutOpeningTheApp() throws {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-reminders"]
+        app.launch()
+        let toggle = mealReminderSwitch(app)
+        XCTAssertEqual(toggle.value as? String, "0", "the account says yes, this phone was never asked")
+        XCTAssertTrue(app.staticTexts["meal-reminders-status"].label.contains("not on this iPhone yet"))
+        capture("meal-reminders-ask-here")
+        toggle.tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.alerts.buttons["Allow"]
+        if allow.waitForExistence(timeout: 6) { allow.tap() }
+        XCTAssertTrue(becomes(toggle, "value == '1'"), "on, now that iOS lets them through")
+        capture("meal-reminders-on")
+        XCUIDevice.shared.press(.home)
+
+        // iOS shows what the app was allowed to say, with the meal and its calories.
+        openReminder("Your usual: Swiss rolled oats", in: springboard, named: "meal-reminder")
+        XCTAssertTrue(springboard.buttons["Change"].exists)
+        springboard.buttons["Log it"].tap()
+        let receipt = reminder("Logged, 330 kcal", in: springboard)
+        openReminder("Taurine", in: springboard, named: "supplement-reminder")
+        XCTAssertTrue(springboard.buttons["Later"].exists)
+        springboard.buttons["Taken"].tap()
+        openNotificationList(springboard)
+        let taken = reminder("Taken: Taurine", in: springboard)
+        XCTAssertTrue(taken.waitForExistence(timeout: 8))
+        // iOS puts the notes of one app on a stack. The first tap spreads the list, the second the stack.
+        for _ in 0..<3 where !receipt.waitForExistence(timeout: 2) { taken.tap() }
+        XCTAssertTrue(receipt.exists, "the person is told that it is saved")
+        XCTAssertFalse(reminder("Not saved yet", in: springboard).exists)
+        capture("reminder-receipts")
+
+        // The receipt opens the day, and the meal is there once.
+        receipt.tap()
+        // In its list iOS answers the tap with its own Open.
+        let open = springboard.buttons["Open"]
+        if open.waitForExistence(timeout: 2) { open.tap() }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(app.staticTexts["330"].waitForExistence(timeout: 8), "eaten today")
+        capture("reminder-receipt-opens-the-day")
+    }
+
+    /// Only on a phone that was never asked: iOS shows its question once in the life of an installed app.
+    func testAPhoneThatRefusesNotificationsNeverShowsTheReminderSwitchOn() throws {
+        let app = configuredApp()
+        app.launch()
+        let toggle = mealReminderSwitch(app)
+        toggle.tap()
+        let refuse = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Don'")
+        ).firstMatch
+        guard refuse.waitForExistence(timeout: 6) else { throw XCTSkip("iOS has asked on this phone before") }
+        refuse.tap()
+        let settings = app.descendants(matching: .any)["meal-reminders-open-settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "the way to the phone's settings")
+        XCTAssertEqual(toggle.value as? String, "0", "never on while nothing can arrive")
+        XCTAssertTrue(scrollUntilVisible(settings, in: app, attempts: 4))
+        capture("meal-reminders-refused")
+    }
+
+    private func mealReminderSwitch(_ app: XCUIApplication) -> XCUIElement {
+        XCTAssertTrue(app.buttons["portal.settings"].waitForExistence(timeout: 12))
+        app.buttons["portal.settings"].tap()
+        let status = app.staticTexts["meal-reminders-status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 8))
+        // In whole swipes: the first reminder rings two to three minutes after the start.
+        for _ in 0..<30 where !isReachable(status) {
+            let below = status.frame.minY - app.frame.midY
+            if below > 0 { app.swipeUp(velocity: below > app.frame.height * 2 ? .fast : .slow) } else { app.swipeDown(velocity: .slow) }
+        }
+        XCTAssertTrue(isReachable(status))
+        return app.switches["Meal + stack reminders"]
+    }
+
+    private func reminder(_ text: String, in springboard: XCUIApplication) -> XCUIElement {
+        springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    private func openNotificationList(_ springboard: XCUIApplication) {
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.003)).press(
+            forDuration: 0.02, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.85)),
+            withVelocity: .fast, thenHoldForDuration: 0
+        )
+    }
+
+    private func openReminder(_ text: String, in springboard: XCUIApplication, named name: String) {
+        let banner = reminder(text, in: springboard)
+        XCTAssertTrue(banner.waitForExistence(timeout: 200), name)
+        capture(name)
+        banner.press(forDuration: 1.2)
+        XCTAssertTrue(springboard.buttons.matching(NSPredicate(format: "label IN {'Log it', 'Taken'}")).firstMatch.waitForExistence(timeout: 5))
+        capture("\(name)-buttons")
+    }
+
+    func testAReminderThatStartedTheAppOpensItsOwnPlace() {
+        for (visit, place) in [("breakfast", "meal-composer-name"), ("supplements", "Supplement stack"), ("evening", "Today only")] {
+            let app = configuredApp()
+            app.launchArguments += ["-fitr-ui-test-reminders", "-fitr-ui-test-visit", visit]
+            app.launch()
+            let opened = app.descendants(matching: .any).matching(
+                NSPredicate(format: "identifier == %@ OR label == %@", place, place)
+            ).firstMatch
+            XCTAssertTrue(opened.waitForExistence(timeout: 12), visit)
+            if visit == "breakfast" {
+                XCTAssertTrue(app.buttons["meal-item-select-Swiss rolled oats"].waitForExistence(timeout: 4)
+                    || app.staticTexts["Swiss rolled oats"].exists, "the usual breakfast is filled in")
+            }
+            capture("reminder-opens-\(visit)")
+            app.terminate()
+        }
     }
 
     func testASupplementDoseWithACommaIsTheDoseThatIsAdded() {

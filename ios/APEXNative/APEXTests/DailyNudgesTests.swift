@@ -707,11 +707,13 @@ extension DailyNudgesTests {
 }
 
 @MainActor
-private final class RecordingNudgeNotificationScheduler: NudgeNotificationScheduling {
+final class RecordingNudgeNotificationScheduler: NudgeNotificationScheduling {
     var permission = NudgeNotificationPermission(authorised: true, canAsk: false)
     var pendingIdentifiers: [String] = []
     var addedIdentifiers: [String] = []
     var addedRequests: [UNNotificationRequest] = []
+    var removedDelivered: Set<String> = []
+    var categories: Set<UNNotificationCategory> = []
     var onPendingRequests: (() -> Void)?
     var onRemoval: (([String]) -> Void)?
     var afterAdding: (() async -> Void)?
@@ -741,10 +743,22 @@ private final class RecordingNudgeNotificationScheduler: NudgeNotificationSchedu
         onRemoval?(identifiers)
     }
 
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
+        removedDelivered.formUnion(identifiers)
+    }
+
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
+        self.categories = categories
+    }
+
     func add(_ request: UNNotificationRequest) async throws {
         addedIdentifiers.append(request.identifier)
         addedRequests.append(request)
-        pendingIdentifiers.append(request.identifier)
+        // iOS keeps one waiting request for each identifier. One that is shown at once leaves the waiting one alone.
+        if request.trigger != nil {
+            pendingIdentifiers.removeAll { $0 == request.identifier }
+            pendingIdentifiers.append(request.identifier)
+        }
         let action = afterAdding
         afterAdding = nil
         await action?()
