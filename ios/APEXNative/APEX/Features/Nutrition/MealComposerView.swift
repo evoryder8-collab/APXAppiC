@@ -45,19 +45,23 @@ struct MealComposerRequest: Identifiable, Hashable {
     let displayName: String
     let existingMeal: LoggedMeal?
     let suggestedFinishedAt: Date?
+    /// Foods a new meal opens with. Nothing is logged until the person saves.
+    var startingItems: [MealComposerItem] = []
 
     static func create(
         date: Date,
         slot: String,
         name: String? = nil,
-        finishedAt: Date? = nil
+        finishedAt: Date? = nil,
+        startingItems: [MealComposerItem] = []
     ) -> MealComposerRequest {
         MealComposerRequest(
             date: date,
             mealSlot: slot,
             displayName: name ?? slot.replacingOccurrences(of: "_", with: " ").capitalized,
             existingMeal: nil,
-            suggestedFinishedAt: finishedAt
+            suggestedFinishedAt: finishedAt,
+            startingItems: startingItems
         )
     }
 
@@ -241,7 +245,7 @@ struct MealComposerView: View {
             sourcePlannedMealID: request.existingMeal?.sourcePlannedMealID,
             replaceMealID: request.existingMeal?.id,
             loggedAs: request.existingMeal.map { MealLogKind.normalized($0.loggedAs) } ?? "custom",
-            items: []
+            items: request.startingItems
         ))
     }
 

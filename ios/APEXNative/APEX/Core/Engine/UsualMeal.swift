@@ -1,0 +1,124 @@
+import Foundation
+
+/// What a person usually eats in one block of the day, complete enough to be logged with one tap.
+/// Meals are told apart by the foods in them: most are simply named after their block.
+enum UsualMeal {
+    enum Basis: Equatable, Sendable {
+        /// These foods were eaten together in this block on this many days of the last four weeks.
+        case usual(days: Int)
+        /// Nothing repeats yet. This is the block's newest meal, eaten on this day.
+        case last(day: String)
+    }
+
+    struct Suggestion: Identifiable, Equatable, Sendable {
+        /// The logged meal the foods and amounts come from.
+        let id: UUID
+        let blockKind: String
+        /// The name that meal was logged under, "Breakfast" for most.
+        let name: String
+        let items: [MealComposerItem]
+        let basis: Basis
+
+        var kcal: Double { items.reduce(0) { $0 + $1.nutrients.kcal } }
+        var proteinG: Double { items.reduce(0) { $0 + $1.nutrients.proteinG } }
+    }
+
+    static let memoryDays = 28
+    /// A single meal is only worth repeating while the person still remembers it.
+    static let lastMealDays = 7
+    /// Days until a meal counts half, so a new breakfast replaces an old habit within a week.
+    private static let halfLife = 5.0
+
+    /// The meals worth offering for a block on `day`, the most likely first. A meal that repeats always comes
+    /// before one that was eaten once, and a food without calories is never offered.
+    static func suggestions(
+        block kind: String,
+        on day: String,
+        ownerID: UUID,
+        data: DashboardData,
+        limit: Int = 3
+    ) -> [Suggestion] {
+        let from = APEXDateMath.adding(days: -memoryDays, to: day)
+        var history = data.loggedMeals.filter {
+            $0.userID == ownerID && $0.localDate >= from && $0.localDate < day && MealBlocks.kind(for: $0) == kind
+        }
+        guard !history.isEmpty else { return [] }
+        if MealMemory.normalizeMode(data.settings?.addons["meal_memory_mode"]) == .weekly {
+            let sameWeekday = history.filter { APEXDateMath.calendarDaysBetween(from: $0.localDate, to: day) % 7 == 0 }
+            if !sameWeekday.isEmpty { history = sameWeekday }
+        }
+
+        let mealIDs = Set(history.map(\.id))
+        let foodByID = Dictionary(data.foods.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+        var entriesByMeal: [UUID: [LoggedFoodEntry]] = [:]
+        for entry in data.loggedFoodEntries where entry.userID == ownerID && mealIDs.contains(entry.mealID) {
+            entriesByMeal[entry.mealID, default: []].append(entry)
+        }
+
+        struct Habit { var newest: LoggedMeal; var days: Set<String>; var weight: Double }
+        var habits: [Set<String>: Habit] = [:]
+        for meal in history.sorted(by: isNewer) {
+            guard let entries = entriesByMeal[meal.id],
+                  !entries.contains(where: { MealMemory.isPlannedPrescription($0, foodByID: foodByID) }) else { continue }
+            let age = APEXDateMath.calendarDaysBetween(from: meal.localDate, to: day)
+            let foods = Set(entries.map { $0.foodID?.uuidString.lowercased() ?? MealMemory.food(from: $0).id })
+            var habit = habits[foods] ?? Habit(newest: meal, days: [], weight: 0)
+            if habit.days.insert(meal.localDate).inserted { habit.weight += pow(0.5, Double(age) / halfLife) }
+            habits[foods] = habit
+        }
+
+        return habits.values
+            .sorted {
+                let (left, right) = ($0.days.count > 1, $1.days.count > 1)
+                if left != right { return left }
+                return $0.weight == $1.weight ? isNewer($0.newest, $1.newest) : $0.weight > $1.weight
+            }
+            .lazy
+            .compactMap { habit -> Suggestion? in
+                let repeats = habit.days.count > 1
+                guard repeats || APEXDateMath.calendarDaysBetween(from: habit.newest.localDate, to: day) <= lastMealDays else { return nil }
+                let items = (entriesByMeal[habit.newest.id] ?? [])
+                    .sorted { $0.sortOrder < $1.sortOrder }
+                    .map { entry in
+                        var item = MealComposerItem(entry: entry)
+                        item.id = UUID()
+                        item.recordedPortionMass = entry.quantity > 0 ? entry.equivalentAmount / entry.quantity : nil
+                        return item
+                    }
+                guard items.allSatisfy(\.isLoggablePortion), items.contains(where: { $0.nutrients.kcal > 0 }) else { return nil }
+                return Suggestion(
+                    id: habit.newest.id, blockKind: kind, name: habit.newest.displayName, items: items,
+                    basis: repeats ? .usual(days: habit.days.count) : .last(day: habit.newest.localDate)
+                )
+            }
+            .prefix(limit)
+            .map { $0 }
+    }
+
+    /// A new meal with the suggestion's foods. It is finished now, or at the block's own time when that is
+    /// more than three hours away, as on the Watch.
+    static func draft(
+        _ suggestion: Suggestion,
+        on day: String,
+        now: Date,
+        data: DashboardData
+    ) -> MealComposerDraft {
+        let time = MealBlocks.normalized(data.settings?.addons["meal_blocks"])
+            .first { $0.kind == suggestion.blockKind }?.time ?? "12:00"
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = data.accountTimeZone
+        return MealComposerDraft(
+            id: UUID(), localDate: day, mealSlot: suggestion.blockKind, displayName: suggestion.name,
+            finishedAt: WatchMealCompanion.finishedAt(addedAt: now, day: day, blockTime: time, calendar: calendar),
+            sourcePresetID: nil, sourcePlannedMealID: nil, replaceMealID: nil, loggedAs: "custom",
+            items: suggestion.items
+        )
+    }
+
+    private static func isNewer(_ left: LoggedMeal, _ right: LoggedMeal) -> Bool {
+        if left.localDate != right.localDate { return left.localDate > right.localDate }
+        return left.loggedAt == right.loggedAt
+            ? left.id.uuidString > right.id.uuidString
+            : left.loggedAt > right.loggedAt
+    }
+}

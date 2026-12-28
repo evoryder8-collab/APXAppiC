@@ -5728,6 +5728,19 @@ final class AppSession {
         scheduleRealtimeRefresh(operation: operation)
     }
 
+    /// Logs a usual meal in one step. The saved meal comes back so the person can undo it.
+    @discardableResult
+    func logUsualMeal(
+        _ suggestion: UsualMeal.Suggestion,
+        on day: String,
+        now: Date = .now,
+        operation: AccountOperationLease
+    ) async throws -> LoggedMeal? {
+        let draft = UsualMeal.draft(suggestion, on: day, now: now, data: data)
+        try await saveStructuredMeal(draft, operation: operation)
+        return data.loggedMeals.first { $0.id == draft.id }
+    }
+
     /// Copies the selected structured meals and legacy planned-meal checks to
     /// another date. The web client follows the same replacement rule: a
     /// copied planned meal replaces that planned meal on the destination day,
