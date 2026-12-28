@@ -41,18 +41,23 @@ struct PlanRevealView: View {
                         daily
                         if let points = reveal.points { avatar(points) }
                         if reveal.kind != .targets {
-                            Button(language.text("Plan guide")) { openGuide() }
-                                .font(APEXFont.body(14, weight: .semibold))
-                                .foregroundStyle(APEXColor.violet)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("reveal-plan-guide")
+                            Button { openGuide() } label: {
+                                Text(language.text("Plan guide"))
+                                    .font(APEXFont.body(14, weight: .semibold))
+                                    .foregroundStyle(APEXColor.violet)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("reveal-plan-guide")
                         }
                     }
                     .padding(.horizontal, 22)
                     .padding(.vertical, 18)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                // Otherwise the page scrolls through the clock.
+                .clipped()
                 Button(action: onContinue) {
                     HStack {
                         Text(language.text("Continue"))
@@ -107,7 +112,7 @@ struct PlanRevealView: View {
                     Text(dayNames).font(APEXFont.body(16, weight: .semibold)).accessibilityIdentifier("reveal-days")
                     Group {
                         if let minutes = minutesLine { Text(minutes) }
-                        if let length = lengthLine { Text(length) }
+                        if let length = reveal.lengthLine(language) { Text(length) }
                     }
                     .font(APEXFont.body(15))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -160,15 +165,6 @@ struct PlanRevealView: View {
                 ? language.format("About %d minutes each", $0.lowerBound)
                 : language.format("About %d to %d minutes each", $0.lowerBound, $0.upperBound)
         }
-    }
-
-    private var lengthLine: String? {
-        guard let weeks = reveal.weeks, let day = reveal.lastDay,
-              let date = ISO8601DateFormatter.apexDateOnly.date(from: day) else { return nil }
-        var style = Date.FormatStyle.dateTime.day().month(.wide).gregorian(language.language.locale)
-        style.timeZone = .gmt
-        return language.format("%@, until %@", weeks == 26 ? language.text("6 months") : language.format("%d weeks", weeks),
-                               date.formatted(style))
     }
 
     // MARK: - The day
@@ -225,7 +221,7 @@ struct PlanRevealView: View {
                         }
                     }
                 } else {
-                    AvatarPointsChart(points: points).frame(height: 250)
+                    AvatarPointsChart(points: points).frame(height: 250).padding(.top, 10)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

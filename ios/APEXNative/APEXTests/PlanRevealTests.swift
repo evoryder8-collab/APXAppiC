@@ -42,7 +42,7 @@ final class PlanRevealTests: XCTestCase {
         try XCTUnwrap(PlanReveal.make(from: data, today: start, waterML: 2_400, askedSessions: asked))
     }
 
-    func testAStandardPlanShowsItsOwnDaysMinutesAndEnd() throws {
+    @MainActor func testAStandardPlanShowsItsOwnDaysMinutesAndEnd() throws {
         let (data, input) = person()
         let page = try reveal(data)
         XCTAssertEqual(page.kind, .plan)
@@ -52,6 +52,8 @@ final class PlanRevealTests: XCTestCase {
         XCTAssertNil(page.askedSessions)
         // Eight weeks from Monday 28 December: the last day is a Sunday, and the Monday after it trains no more.
         XCTAssertEqual(page.lastDay, "2027-02-21")
+        let line = try XCTUnwrap(page.lengthLine(.shared))
+        XCTAssertTrue(line.contains("21") && !line.contains("20"), "The page writes the stored day in every time zone: \(line)")
         XCTAssertTrue(TrainingPlanEngine.isInsideInductionWindow(data, slug: "transition", date: "2027-02-21"))
         XCTAssertFalse(TrainingPlanEngine.isInsideInductionWindow(data, slug: "transition", date: "2027-02-22"))
         // The minutes of the saved sessions, not the answer of the setup.

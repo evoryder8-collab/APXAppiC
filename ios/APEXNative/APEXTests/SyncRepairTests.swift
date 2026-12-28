@@ -2030,7 +2030,9 @@ final class StubPhone {
             supabaseURL: URL(string: "https://\(server.host)")!, supabaseKey: "test",
             options: .init(auth: .init(storage: keychain, storageKey: "stub", autoRefreshToken: false,
                                        emitLocalSessionAsInitialSession: true),
-                           global: .init(session: URLSession(configuration: configuration))))))
+                           global: .init(session: URLSession(configuration: configuration)),
+                           // Nobody answers live updates here: give up at once, not after 15 seconds.
+                           realtime: .init(reconnectDelay: 0.01, timeoutInterval: 0.1, maxRetryAttempts: 1)))))
     }
 
     func access(state: AccountAccessEnvelope.State = .granted, expiresAt: String? = nil) -> AccountAccessEnvelope {

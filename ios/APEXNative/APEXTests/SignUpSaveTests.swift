@@ -31,7 +31,8 @@ final class StubTables: Sendable {
 
     func reply(path: String, method: String, body: String) -> StubServer.Reply? {
         state.withLockUnchecked { state in
-            guard !state.silent else { return .noNetwork }
+            // A read without a network is tried again for 7 seconds, so it fails here with an answer instead.
+            guard !state.silent else { return method == "GET" ? .json(400, #"{"message":"gone"}"#) : .noNetwork }
             guard path.contains("/rest/v1/"), let table = path.split(separator: "/").last.map(String.init) else { return nil }
             if method == "GET" {
                 guard state.defaults[table] != nil || state.rows[table] != nil else { return nil }

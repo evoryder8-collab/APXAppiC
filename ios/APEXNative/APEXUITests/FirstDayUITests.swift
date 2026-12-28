@@ -8,7 +8,13 @@ final class FirstDayUITests: XCTestCase {
     // MARK: One thing at a time
 
     /// A join link is tapped while the person is in the app.
-    private func openJoinLink(in app: XCUIApplication) { app.open(URL(string: "apex://join/ABC234")!) }
+    private func openJoinLink(in app: XCUIApplication) {
+        // Not `app.open`, which starts the app again.
+        XCUIDevice.shared.system.open(URL(string: "apex://join/ABC234")!)
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if ask.waitForExistence(timeout: 3) { ask.tap() }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 8))
+    }
 
     private func joinSheet(in app: XCUIApplication) -> XCUIElement { app.buttons["train-together-join-confirm"] }
 
@@ -19,19 +25,29 @@ final class FirstDayUITests: XCTestCase {
     private func assertJoinSheetOpens(_ app: XCUIApplication, after place: String) {
         XCTAssertTrue(joinSheet(in: app).waitForExistence(timeout: 6), "no sheet after \(place)")
         XCTAssertEqual(app.textFields["train-together-code"].value as? String, "ABC234")
+        XCTAssertFalse(joinSheet(in: app).waitForNonExistence(timeout: 2), "the sheet stays while it joins")
     }
 
     func testAJoinLinkWaitsForTheEndOfAWorkout() {
         let app = configuredApp()
-        app.launchArguments += ["-fitr-ui-test-posture", "-fitr-ui-test-player", "solo"]
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 10))
+        openSimpleHome(app)
+        // Started by hand: the player of the `-fitr-ui-test-player` fixture can never close.
+        let tile = app.buttons["simple-training-metric"]
+        XCTAssertTrue(scrollUntilVisible(tile, in: app))
+        tapClearOfDock(tile)
+        let start = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'simple-training-start-'")).firstMatch
+        XCTAssertTrue(scrollUntilVisible(start, in: app))
+        start.tap()
+        let phase = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'workout-phase-'")).firstMatch
+        XCTAssertTrue(phase.waitForExistence(timeout: 8))
         openJoinLink(in: app)
         assertNothingOpens(app, over: "a workout")
         capture("join-link-in-a-workout")
         app.buttons["Exit"].firstMatch.tap()
         let leave = app.buttons["Leave workout"]
         if leave.waitForExistence(timeout: 3) { leave.tap() }
+        XCTAssertTrue(phase.waitForNonExistence(timeout: 5))
         assertJoinSheetOpens(app, after: "the workout")
         capture("join-link-after-the-workout")
     }
@@ -60,9 +76,9 @@ final class FirstDayUITests: XCTestCase {
         let app = configuredApp()
         app.launch()
         openSimpleHome(app)
-        let supplements = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Supps'")).firstMatch
-        XCTAssertTrue(scrollUntilVisible(supplements, in: app))
-        tapClearOfDock(supplements)
+        let training = app.buttons["simple-training-metric"]
+        XCTAssertTrue(scrollUntilVisible(training, in: app))
+        tapClearOfDock(training)
         let close = app.buttons["Close"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5))
         openJoinLink(in: app)
@@ -107,16 +123,14 @@ final class FirstDayUITests: XCTestCase {
         let app = configuredApp()
         app.launchArguments.append("-fitr-ui-test-run")
         app.launch()
-        let orbit = app.buttons["portal.orbit"]
         XCTAssertTrue(app.buttons["portal.nutrition"].waitForExistence(timeout: 10))
         openJoinLink(in: app)
         assertNothingOpens(app, over: "the page behind a run")
-        XCTAssertTrue(scrollUntilVisible(orbit, in: app))
-        tapClearOfDock(orbit)
+        openOrbit(in: app)
         let location = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if location.waitForExistence(timeout: 3) { location.buttons.element(boundBy: 1).tap() }
         let run = app.buttons["Free run"].firstMatch
-        XCTAssertTrue(scrollUntilVisible(run, in: app))
+        scrollPastMap(to: run, in: app)
         tapClearOfDock(run)
         let close = app.buttons["Close"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 8))

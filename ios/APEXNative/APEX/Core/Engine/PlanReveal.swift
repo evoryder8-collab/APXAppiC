@@ -58,4 +58,12 @@ struct PlanReveal: Equatable, Sendable {
         if reveal.kind == .plan, let askedSessions, askedSessions > reveal.sessions { reveal.askedSessions = askedSessions }
         return reveal
     }
+
+    @MainActor func lengthLine(_ language: LanguageState) -> String? {
+        guard let weeks, let lastDay, let date = APEXDateMath.date(from: lastDay) else { return nil }
+        var style = Date.FormatStyle.dateTime.day().month(.wide).gregorian(language.language.locale)
+        style.timeZone = APEXDateMath.calendar.timeZone
+        return language.format("%@, until %@", weeks == 26 ? language.text("6 months") : language.format("%d weeks", weeks),
+                               date.formatted(style))
+    }
 }

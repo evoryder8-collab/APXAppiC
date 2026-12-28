@@ -1498,26 +1498,6 @@ final class APEXSmokeUITests: XCTestCase {
         capture("orbit-poster-without-heart-rate")
     }
 
-    private func openOrbit(in app: XCUIApplication) {
-        let orbit = app.buttons["portal.orbit"]
-        XCTAssertTrue(scrollUntilVisible(orbit, in: app))
-        tapClearOfDock(orbit)
-        XCTAssertTrue(app.staticTexts["FITR MAX ORBIT · RUN INTELLIGENCE"].waitForExistence(timeout: 5))
-    }
-
-    /// A map keeps a drag that starts on it. Two starting heights further apart than the map is high get past it.
-    private func scrollPastMap(to element: XCUIElement, in app: XCUIApplication) {
-        func isClear() -> Bool { isReachable(element) && element.frame.maxY < app.frame.height * 0.85 }
-        for attempt in 0..<40 where !isClear() {
-            let start = attempt.isMultiple(of: 2) ? 0.72 : 0.3
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: start)).press(
-                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: start - 0.2)),
-                withVelocity: 300, thenHoldForDuration: 0.1
-            )
-        }
-        XCTAssertTrue(isClear())
-    }
-
     /// Orbit asks for the location when it opens. `answer` gets that question while the choice is still open.
     private func openFreeRun(size: String, answer: (XCUIElement) -> Void) -> XCUIApplication {
         let app = configuredApp()
