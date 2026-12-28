@@ -1101,12 +1101,16 @@ enum GuidedWorkout {
             }
             .sorted { $0.sortOrder < $1.sortOrder }
             .flatMap { exercise in
-                (1...max(exercise.sets, 1)).map { set in
+                let last = LastTime.sets(
+                    for: exercise, ownerID: workout.userID, through: workout.date,
+                    sessions: data.workoutSessions, logs: data.workoutLogs
+                )
+                return (1...max(exercise.sets, 1)).map { set in
                     let input = setInput(
                         // A hold planned in minutes is recorded in seconds, as the player records it.
                         for: exercise, setNumber: set,
                         measuredWork: exercise.repUnit == "minutes" ? exercise.repMin * 60 : exercise.repMin,
-                        signedLoadKG: WorkoutPlayerView.suggestedWeight(for: exercise, in: data.workoutLogs),
+                        signedLoadKG: LastTime.weight(ofSet: set, in: last) ?? 0,
                         skipped: false
                     ).normalizedForPersistence()
                     var log = WorkoutLog(
@@ -1202,6 +1206,7 @@ struct TrackedWorkoutView: View {
     @State private var lastTime: [String: WorkoutLog] = [:]
     /// The set the buttons at the bottom belong to. None once every set is done or skipped.
     @State private var currentKey: String?
+    @State private var hadProgress = false
     @State private var lastDecision = Date.distantPast
     @State private var askOpenSets = false
     @State private var startedAt = Date()
@@ -1390,9 +1395,11 @@ struct TrackedWorkoutView: View {
     private func persistDraft() {
         guard !draftCleared, let ownerID = draftOwnerID else { return }
         guard hasProgress else {
-            PlayerTimeline.DraftStore.clearTracked(userID: ownerID, dayID: day.id, date: date, lite: lite)
+            // A draft that does not fit today's plan stays, in case the plan is changed back.
+            if hadProgress { PlayerTimeline.DraftStore.clearTracked(userID: ownerID, dayID: day.id, date: date, lite: lite) }
             return
         }
+        hadProgress = true
         PlayerTimeline.DraftStore.save(PlayerTimeline.TrackedDraft(
             userID: ownerID, dayID: day.id, date: date, lite: lite,
             setInputs: setInputs, startedAt: startedAt, marks: marks
@@ -1657,35 +1664,14 @@ struct TrackedWorkoutView: View {
         let key = TrackedWorkout.setKey(for: row)
         func index() -> Int? { setInputs.firstIndex { TrackedWorkout.setKey(for: $0) == key } }
         return Binding(
-            get: {
-                let input = index().map { setInputs[$0] } ?? row
-                return ExerciseFactValues(
-                    reps: input.reps,
-                    signedLoadKG: input.weightKG,
-                    rir: input.rir,
-                    durationSeconds: input.durationSeconds,
-                    distanceMeters: input.distanceMeters,
-                    contacts: input.contacts,
-                    rounds: input.rounds,
-                    workSeconds: input.workSeconds,
-                    recoverySeconds: input.recoverySeconds,
-                    rirDefaulted: input.rirDefaulted
-                )
-            },
+            get: { (index().map { setInputs[$0] } ?? row).facts },
             set: { values in
                 guard let index = index() else { return }
                 var input = setInputs[index]
-                input.reps = values.reps
-                input.weightKG = values.signedLoadKG
-                input.rir = values.rir
-                if values.rirWasEdited { input.rirDefaulted = false }
-                input.durationSeconds = values.durationSeconds
-                input.distanceMeters = values.distanceMeters
-                input.contacts = values.contacts
-                input.rounds = values.rounds
-                input.workSeconds = values.workSeconds
-                input.recoverySeconds = values.recoverySeconds
+                input.facts = values
                 guard input != setInputs[index] else { return }
+                // Numbers typed into a skipped set that was opened again are a set that was done after all.
+                if key == currentKey { input.skipped = false }
                 let newWeight = input.weightKG != setInputs[index].weightKG
                 if marks[key] == nil { marks[key] = .typed }
                 setInputs[index] = input
@@ -2073,8 +2059,8 @@ struct WorkoutPlayerView: View {
     @State private var keyboardUp = false
     @State private var actualReps = 0
     @State private var currentWeight = 0.0
-    /// The weight history suggests for each exercise, looked up once: the rest card is drawn every second.
-    @State private var lastWeights: [UUID: Double] = [:]
+    /// The sets of each exercise as they were last time, looked up once: the rest card is drawn every second.
+    @State private var lastTime: [UUID: [Int: WorkoutLog]] = [:]
     @State private var timerRemaining: Int
     @State private var timerTotal: Int
     @State private var paused = false
@@ -3503,8 +3489,10 @@ struct WorkoutPlayerView: View {
                                 Text("\(language.text(noun).capitalized) \(last.setNumber)")
                                     .font(APEXFont.body(14, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
-                                if let kg = last.exerciseID.flatMap({ lastWeights[$0] }), kg > 0 {
-                                    Text(language.format("Last time %@", ExerciseLogging.localized("\(NumericFactDraft.display(kg)) kg", language: language)))
+                                if let before = last.exerciseID.flatMap({ lastTime[$0]?[last.setNumber] }) {
+                                    Text(language.format("Last time %@", ExerciseLogging.short(
+                                        WorkoutReceipt.editInput(before), descriptor: ExerciseLogging.descriptor(for: last), language: language
+                                    )))
                                         .font(APEXFont.body(13, weight: .semibold))
                                         .foregroundStyle(APEXColor.secondaryInk)
                                 }
@@ -3683,15 +3671,13 @@ struct WorkoutPlayerView: View {
     }
 
     private var suggestedWeight: Double {
-        current.map(suggestedWeight(for:)) ?? 0
+        current.map { suggestedWeight(for: $0, set: currentSet) } ?? 0
     }
 
-    private func suggestedWeight(for exercise: Exercise) -> Double {
-        Self.startingWeight(for: exercise, recorded: setInputs, history: session.data.workoutLogs)
+    private func suggestedWeight(for exercise: Exercise, set: Int) -> Double {
+        Self.startingWeight(for: exercise, set: set, recorded: setInputs, last: lastTime[exercise.id] ?? [:])
     }
 
-    /// The load a set starts with: what this workout's last set of the exercise was saved at, typed or
-    /// corrected, and only before that what history suggests.
     /// A locked phone pauses the set and silences the rest cues, so a running workout keeps the screen on.
     static func keepsScreenOn(finished: Bool, paused: Bool) -> Bool { !finished && !paused }
 
@@ -3699,24 +3685,18 @@ struct WorkoutPlayerView: View {
         UIApplication.shared.isIdleTimerDisabled = Self.keepsScreenOn(finished: phase == .complete, paused: paused)
     }
 
-    static func startingWeight(for exercise: Exercise, recorded: [WorkoutSetInput], history: [WorkoutLog]) -> Double {
-        if let last = recorded.last(where: { $0.exerciseID == exercise.id && !$0.skipped }) {
-            // Saved with no load is a correction too: zero, not what history suggests.
-            return last.weightKG ?? 0
+    /// The load a set starts with: that of the same set last time. A weight changed in this workout goes on to its
+    /// later sets instead, as on the tracked page.
+    static func startingWeight(
+        for exercise: Exercise, set: Int, recorded: [WorkoutSetInput], last: [Int: WorkoutLog]
+    ) -> Double {
+        var changed: Double?
+        for done in recorded where done.exerciseID == exercise.id && !done.skipped {
+            // Saved with no load is a change too: zero, not what history suggests.
+            let load = done.weightKG ?? 0
+            if load != changed ?? LastTime.weight(ofSet: done.setNumber, in: last) ?? 0 { changed = load }
         }
-        return suggestedWeight(for: exercise, in: history)
-    }
-
-    nonisolated static func suggestedWeight(for exercise: Exercise, in logs: [WorkoutLog]) -> Double {
-        // The variants share a movement ID, but the load is per dumbbell.
-        let single = StrengthProgress.oneDumbbellBase(exercise.name) != nil
-        let logs = logs.filter {
-            !$0.skipped && $0.weightKG != nil && (StrengthProgress.oneDumbbellBase($0.exerciseName) != nil) == single
-        }.sorted { $0.createdAt > $1.createdAt }
-        if let own = logs.first(where: { $0.exerciseID == exercise.id }) { return own.weightKG ?? 0 }
-        // A dated plan or a room gives the exercise a new entry; the person's last weight for the movement fits.
-        guard let movementID = exercise.movementID else { return 0 }
-        return logs.first { $0.movementID == movementID }?.weightKG ?? 0
+        return changed ?? LastTime.weight(ofSet: set, in: last) ?? 0
     }
 
     private func weightStep(_ input: WorkoutSetInput) -> Double {
@@ -3777,8 +3757,15 @@ struct WorkoutPlayerView: View {
         didInitialize = true
         let now = Date()
         lastClockTick = now
+        if let ownerID = workoutOwnerID {
+            for exercise in exercises {
+                lastTime[exercise.id] = LastTime.sets(
+                    for: exercise, ownerID: ownerID, through: date,
+                    sessions: session.data.workoutSessions, logs: session.data.workoutLogs
+                )
+            }
+        }
         currentWeight = suggestedWeight
-        for exercise in exercises { lastWeights[exercise.id] = Self.suggestedWeight(for: exercise, in: session.data.workoutLogs) }
 
         if room != nil {
             // Only this person's own sets come back; the room says where it is.
@@ -4221,34 +4208,11 @@ struct WorkoutPlayerView: View {
             inputs.wrappedValue.firstIndex { $0.exerciseID == row.exerciseID && $0.setNumber == row.setNumber }
         }
         return Binding(
-            get: {
-                let input = index().map { inputs.wrappedValue[$0] } ?? row
-                return ExerciseFactValues(
-                    reps: input.reps,
-                    signedLoadKG: input.weightKG,
-                    rir: input.rir,
-                    durationSeconds: input.durationSeconds,
-                    distanceMeters: input.distanceMeters,
-                    contacts: input.contacts,
-                    rounds: input.rounds,
-                    workSeconds: input.workSeconds,
-                    recoverySeconds: input.recoverySeconds,
-                    rirDefaulted: input.rirDefaulted
-                )
-            },
+            get: { (index().map { inputs.wrappedValue[$0] } ?? row).facts },
             set: { values in
                 guard let index = index() else { return }
                 var input = inputs.wrappedValue[index]
-                input.reps = values.reps
-                input.weightKG = values.signedLoadKG
-                input.rir = values.rir
-                if values.rirWasEdited { input.rirDefaulted = false }
-                input.durationSeconds = values.durationSeconds
-                input.distanceMeters = values.distanceMeters
-                input.contacts = values.contacts
-                input.rounds = values.rounds
-                input.workSeconds = values.workSeconds
-                input.recoverySeconds = values.recoverySeconds
+                input.facts = values
                 inputs.wrappedValue[index] = input
             }
         )
@@ -4452,7 +4416,7 @@ struct WorkoutPlayerView: View {
                 setExecution.beginRightSide()
             } else {
                 setExecution = GuidedSetExecution(perSide: side != nil)
-                currentWeight = suggestedWeight(for: exercise)
+                currentWeight = suggestedWeight(for: exercise, set: position.setNumber)
             }
         }
         let fullCourse = room.timeline.duration(.work, index, side, extra: 0)

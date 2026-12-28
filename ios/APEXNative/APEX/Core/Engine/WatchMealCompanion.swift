@@ -41,18 +41,19 @@ enum WatchMealCompanion {
         var foods: [String: WatchMealFood] = [:]
         func remember(_ id: String) -> Bool {
             if foods[id] != nil { return true }
-            let named = catalogue[id]?.localizedName(language)
-            if let entry = latest[id] {
+            let food = catalogue[id]
+            // A label of the person's own that was corrected since counts as corrected, as on the phone.
+            if let food, latest[id] == nil || food.isOwn(of: ownerID), FoodPortionMath.isComplete(food) {
                 foods[id] = WatchMealFood(
-                    id: id, name: named ?? entry.snapshotName, kcal100: entry.snapshotKcal100,
-                    protein100: entry.snapshotProtein100, carbs100: entry.snapshotCarbs100, fat100: entry.snapshotFat100,
-                    basis: entry.snapshotNutritionBasis, preparation: entry.snapshotPreparationState
-                )
-            } else if let food = catalogue[id], FoodPortionMath.isComplete(food) {
-                foods[id] = WatchMealFood(
-                    id: id, name: named ?? food.name, kcal100: food.kcal100 ?? 0,
+                    id: id, name: food.localizedName(language), kcal100: food.kcal100 ?? 0,
                     protein100: food.protein100 ?? 0, carbs100: food.carbs100 ?? 0, fat100: food.fat100 ?? 0,
                     basis: food.nutritionBasis, preparation: food.preparationState
+                )
+            } else if let entry = latest[id] {
+                foods[id] = WatchMealFood(
+                    id: id, name: food?.localizedName(language) ?? entry.snapshotName, kcal100: entry.snapshotKcal100,
+                    protein100: entry.snapshotProtein100, carbs100: entry.snapshotCarbs100, fat100: entry.snapshotFat100,
+                    basis: entry.snapshotNutritionBasis, preparation: entry.snapshotPreparationState
                 )
             }
             return foods[id] != nil
@@ -117,6 +118,7 @@ enum WatchMealCompanion {
             favouritesByBlock[block.kind] = ids
         }
 
+        let deleted = Set(data.foodPreferences.filter { $0.userID == ownerID && $0.hidden }.map { $0.foodID.uuidString.lowercased() })
         var memory: [String: [WatchMealPortion]] = [:]
         for block in blocks {
             let ranked = MealMemory.rank(
@@ -126,7 +128,7 @@ enum WatchMealCompanion {
             )
             memory[block.kind] = ranked.foods.compactMap { food in
                 let id = UUID(uuidString: food.id) != nil ? food.id.lowercased() : food.id
-                guard let selection = ranked.selection(for: food.id),
+                guard !deleted.contains(id), let selection = ranked.selection(for: food.id),
                       let perUnit = gramsPerUnit(food, quantity: selection.quantity, unit: selection.unit, entry: latest[id]),
                       remember(id) else { return nil }
                 return WatchMealPortion(
@@ -180,7 +182,8 @@ enum WatchMealCompanion {
         let portion = item.portion
         var result: MealComposerItem
         if let entryID = portion.entryID, let entry = ownedEntries.first(where: { $0.id == entryID }) {
-            result = MealComposerItem(entry: entry)
+            let named = foods.first { $0.id.lowercased() == item.food.id }
+            result = MealComposerItem(repeating: entry, foods: named.map { [item.food.id: $0] } ?? [:])
         } else if let food = foods.first(where: { $0.id.lowercased() == item.food.id }) {
             result = MealComposerItem(food: food, quantity: portion.quantity, unit: portion.unit)
         } else if let foodID = UUID(uuidString: item.food.id),

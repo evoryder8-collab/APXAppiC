@@ -117,9 +117,23 @@ final class LastTimeTests: XCTestCase {
         let logs = [log(stranger, paired, set: 1, kg: 80, reps: 5), log(mine, single, set: 1, kg: 24, reps: 8, own: false)]
         XCTAssertTrue(last(paired, [stranger, mine], logs).isEmpty)
         XCTAssertEqual(last(single, [stranger, mine], logs)[1]?.weightKG, 24)
+        // 20 kg in a backpack must not become 20 kg in each hand.
+        let pack = exercise("Bulgarian Split Squat (backpack)", movementID: "bulgarian_split_squat")
+        let bells = exercise("Bulgarian Split Squat", movementID: "bulgarian_split_squat")
+        XCTAssertTrue(ExerciseLogging.descriptor(for: bells).loadIsPerDumbbell)
+        XCTAssertTrue(last(bells, [mine], [log(mine, pack, set: 1, kg: 20, reps: 8, own: false)]).isEmpty)
         let cable = exercise("Cable goblet squat"), bell = exercise("Kettlebell goblet squat")
         XCTAssertTrue(last(cable, [mine], [log(mine, bell, set: 1, kg: 24, reps: 8, own: false)]).isEmpty,
                       "the same movement id with other equipment is another exercise")
+    }
+
+    func testALiftWithoutItsWeightIsNotLastTimeButABodyweightSetIs() {
+        let squat = exercise(), push = exercise("Push-ups", movementID: "push_up")
+        let full = workout("2026-12-14"), short = workout("2026-12-21")
+        let sets = last(squat, [full, short], [log(full, squat, set: 1, kg: 30, reps: 12), log(short, squat, set: 1, reps: 9)])
+        XCTAssertEqual([sets[1]?.weightKG, sets[1]?.reps.map(Double.init)], [30, 12])
+        XCTAssertEqual(last(squat, [short], [log(short, squat, set: 1, reps: 9)])[1]?.reps, 9, "nothing better is known")
+        XCTAssertEqual(last(push, [full, short], [log(full, push, set: 1, kg: 5, reps: 8), log(short, push, set: 1, reps: 20)])[1]?.reps, 20)
     }
 
     func testTheExercisesOwnHistoryComesBeforeTheMovements() {
@@ -253,6 +267,8 @@ final class LastTimeTests: XCTestCase {
                        [10, 12.5, 10, 10, 9])
         XCTAssertEqual([step(nil, true, bar), step(40, true, bar), step(1, false, bar), step(40, true, bar, planned: 5)], [2.5, 42.5, 0, 45])
         XCTAssertEqual(step(0, false, body), -2.5, "only a bodyweight movement can be helped")
+        let lunge = ExerciseLogging.descriptor(for: exercise("Flying Lunge", movementID: "flying_lunge"))
+        XCTAssertEqual(step(0, false, lunge), 0, "its field says KG, so minus stops at nothing")
         XCTAssertEqual(step(22.3, true, bar), 24.8)
         XCTAssertEqual([LastTime.distance(nil, up: true, long: true), LastTime.distance(5_000, up: true, long: true),
                         LastTime.distance(40, up: false, long: false), LastTime.distance(5, up: false, long: false)], [1_000, 5_500, 35, 5])

@@ -978,7 +978,7 @@ actor OfflineStore {
     func acknowledge(_ accepted: OfflineOperation, for owner: UUID) throws {
         // Retrying an older full row after a later edit succeeded would undo the newer edit.
         if ["workout_sessions", "workout_logs", "imported_activities", "activity_logs",
-            "programs", "program_days", "exercises"].contains(accepted.table),
+            "programs", "program_days", "exercises", "foods", "food_preferences"].contains(accepted.table),
            fileManager.fileExists(atPath: failedOutboxURL(for: owner).path) {
             var failures = try failedOperations(for: owner)
             let writes = ReplayScope(accepted).writes

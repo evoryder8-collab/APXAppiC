@@ -462,6 +462,52 @@ enum APEXDebugFixture {
         }
     }
 
+    /// The same breakfast on the last three mornings and none today. Its reminder rings in two to three minutes, the one
+    /// for two supplements a minute later. Today's weight is the reading from Apple Health.
+    static func reminders(in data: inout DashboardData, now: Date = .now) {
+        guard let owner = data.profile?.userID, let oats = UUID(uuidString: data.foods[0].id),
+              let milk = UUID(uuidString: data.foods[1].id) else { return }
+        let today = data.accountDay(at: now)
+        data.loggedMeals = (1...3).map { ago in
+            let day = APEXDateMath.adding(days: -ago, to: today)
+            return LoggedMeal(
+                id: UUID(), userID: owner, localDate: day, mealSlot: "breakfast", displayName: "Breakfast",
+                sourcePresetID: nil, sourcePlannedMealID: nil, loggedAt: "\(day)T07:00:00Z",
+                clientIdempotencyKey: "ui-habit-\(ago)", loggedAs: "custom",
+                totalKcal: 330, totalProteinG: 23.8, totalCarbsG: 46.4, totalFatG: 4.6
+            )
+        }
+        data.loggedFoodEntries = data.loggedMeals.flatMap { meal in
+            [
+                foodEntry(id: UUID(), mealID: meal.id, userID: owner, food: data.foods[0], foodID: oats, order: 0, quantity: 60),
+                foodEntry(id: UUID(), mealID: meal.id, userID: owner, food: data.foods[1], foodID: milk, order: 1, quantity: 200, unit: "ml"),
+            ]
+        }
+        func clock(inMinutes minutes: Double) -> String {
+            let time = now.addingTimeInterval(minutes * 60).formatted(
+                Date.ISO8601FormatStyle(timeZone: data.accountTimeZone).time(includingFractionalSeconds: false)
+            )
+            return String(time.prefix(5))
+        }
+        let breakfast = clock(inMinutes: 3), stack = clock(inMinutes: 4)
+        data.settings?.addons["meal_blocks"] = .object(["blocks": .array(MealBlocks.defaults.map { block in
+            .object([
+                "id": .string(block.id), "kind": .string(block.kind),
+                "time": .string(block.kind == "breakfast" ? breakfast : block.time), "enabled": .bool(block.kind == "breakfast"),
+            ])
+        })])
+        for index in data.supplements.indices {
+            data.supplements[index].timing = "clock"
+            data.supplements[index].clockTime = stack
+            data.supplements[index].archived = index > 1
+        }
+        data.supplementLogs = []
+        data.dailyLogs.removeAll { $0.date == today }
+        // As the website stores it. This phone was never asked.
+        data.settings?.notificationsOn = true
+        data.settings?.addons["uiMode"] = .string(PortalUIMode.simple.rawValue)
+    }
+
     /// Finished skill and balance drill workouts for an invented person, to look at the Avatar's medals:
     /// "few" earns a handful, "all" earns every medal, anything else earns none.
     static func skillMedalHistory(userID: UUID, planDay: UUID, amount: String) -> (sessions: [WorkoutSession], logs: [WorkoutLog]) {

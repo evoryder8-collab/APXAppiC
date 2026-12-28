@@ -511,7 +511,7 @@ final class HydrationDayTests: XCTestCase {
         XCTAssertEqual(session.browsingDate.apexDateKey, Date().apexDateKey)
     }
 
-    func testMarkGroupDoneTicksTheDayOnScreenAndLeavesTodayAlone() async throws {
+    func testAGroupIsTickedAndClearedOnTheNamedDayOnly() async throws {
         let (session, operation) = try sandbox()
         let group = Array(session.activeSupplements.prefix(2))
         XCTAssertEqual(group.count, 2)
@@ -525,17 +525,20 @@ final class HydrationDayTests: XCTestCase {
         XCTAssertTrue(todayBefore.isSuperset(of: ids))
 
         // Nothing ticked on the browsed day: the group is ticked there.
-        try await session.toggleSupplementGroup(group, on: browsed, operation: operation)
+        let all = group.map(\.id)
+        var changed = try await session.setSupplements(all, taken: true, on: emptyDay, operation: operation)
+        XCTAssertEqual(changed, all)
         XCTAssertEqual(ticked(session, on: emptyDay), ids)
         XCTAssertEqual(ticked(session, on: today.apexDateKey), todayBefore, "today's ticks are untouched")
 
-        // One still open on the browsed day: the group completes it.
+        // One still open on the browsed day: the group completes it and names only that one, for Undo.
         try await session.toggleSupplement(group[0], on: browsed, operation: operation)
-        try await session.toggleSupplementGroup(group, on: browsed, operation: operation)
+        changed = try await session.setSupplements(all, taken: true, on: emptyDay, operation: operation)
+        XCTAssertEqual(changed, [group[0].id])
         XCTAssertEqual(ticked(session, on: emptyDay), ids)
 
-        // All ticked: the group clears that day and only that day.
-        try await session.toggleSupplementGroup(group, on: browsed, operation: operation)
+        // Clearing is for that day and only that day.
+        try await session.setSupplements(all, taken: false, on: emptyDay, operation: operation)
         XCTAssertTrue(ticked(session, on: emptyDay).isEmpty)
         XCTAssertEqual(ticked(session, on: today.apexDateKey), todayBefore)
     }

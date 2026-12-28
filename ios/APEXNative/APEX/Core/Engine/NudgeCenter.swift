@@ -12,7 +12,14 @@ protocol NudgeNotificationScheduling: AnyObject {
     func requestPermission() async -> Bool
     func pendingNotificationIdentifiers() async -> [String]
     func removePendingNotificationRequests(withIdentifiers identifiers: [String])
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String])
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
     func add(_ request: UNNotificationRequest) async throws
+}
+
+/// The buttons a reminder can carry.
+enum ReminderAction: String, Sendable {
+    case log, change, taken, later, undo
 }
 
 /// Every call runs on a queue of its own, in order. iOS answers a removal on the thread that asks, and on a busy phone
@@ -58,6 +65,18 @@ private final class SystemNudgeNotificationScheduler: NudgeNotificationSchedulin
         }
     }
 
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
+        queue.async {
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
+        }
+    }
+
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
+        queue.async {
+            UNUserNotificationCenter.current().setNotificationCategories(categories)
+        }
+    }
+
     func add(_ request: UNNotificationRequest) async throws {
         try await withCheckedThrowingContinuation { (answer: CheckedContinuation<Void, any Error>) in
             queue.async {
@@ -70,7 +89,8 @@ private final class SystemNudgeNotificationScheduler: NudgeNotificationSchedulin
 }
 
 /// Decides what today deserves a reminder about, and delivers it two ways:
-/// a local notification in the evening, and a bell inside the app.
+/// a local notification in the evening, and a bell inside the app. Whoever asks
+/// for them also gets one at each of their own meal and supplement times.
 ///
 /// There is no server here, so the evening notification is rescheduled from
 /// live data every time the app is opened or something is logged. If the day
@@ -101,6 +121,9 @@ final class NudgeCenter {
     private var scheduling: Task<Void, Never>?
     private var accountCleanup: Task<Void, Never>?
     private(set) var authorised = false
+    /// The person switched meal and supplement reminders on on this phone. The account's switch alone may have been
+    /// set in a browser, and no phone rings because of that.
+    private(set) var mealRemindersAgreed = false
 
     /// Nudges the user has already opened, so the bell stops claiming they are new.
     private var readIDs: Set<String> {
@@ -132,6 +155,7 @@ final class NudgeCenter {
         invalidateScheduling()
         invalidateAccountCleanup()
         activeOwnerID = ownerID
+        mealRemindersAgreed = defaults.bool(forKey: Self.agreementKey(for: ownerID))
         pending = []
         if let previousOwnerID {
             removeKnownScheduledNotifications(for: previousOwnerID)
@@ -147,6 +171,7 @@ final class NudgeCenter {
         invalidateScheduling()
         invalidateAccountCleanup()
         activeOwnerID = nil
+        mealRemindersAgreed = false
         pending = []
         if let previousOwnerID {
             removeKnownScheduledNotifications(for: previousOwnerID)
@@ -155,7 +180,18 @@ final class NudgeCenter {
     }
 
     static func notificationIdentifier(ownerID: UUID, kind: DailyNudges.Kind) -> String {
-        identifierPrefix + ownerID.uuidString.lowercased() + "." + kind.rawValue
+        notificationIdentifier(ownerID: ownerID, name: kind.rawValue)
+    }
+
+    /// `name` is a slot's key, the same with ".later" for the second time, or a note's name.
+    static func notificationIdentifier(ownerID: UUID, name: String) -> String {
+        identifierPrefix + ownerID.uuidString.lowercased() + "." + name
+    }
+
+    func setMealReminders(agreed: Bool, ownerID: UUID) {
+        guard activeOwnerID == ownerID else { return }
+        defaults.set(agreed, forKey: Self.agreementKey(for: ownerID))
+        mealRemindersAgreed = agreed
     }
 
     var unreadCount: Int { pending.filter { !readIDs.contains($0.id) }.count }
@@ -179,7 +215,7 @@ final class NudgeCenter {
         let generation = schedulingGeneration
         guard await requestPermission(ownerID: ownerID) else { return }
         guard schedulingIsCurrent(ownerID: ownerID, generation: generation) else { return }
-        await reschedule(pending, ownerID: ownerID, generation: generation)
+        await schedule(eveningRequests(pending, ownerID: ownerID), ownerID: ownerID, generation: generation)
     }
 
     /// Whether the system prompt has never been shown, so the sheet knows to
@@ -215,11 +251,13 @@ final class NudgeCenter {
         return authorised
     }
 
-    /// Show the day's reminders and re-register the evening one. The caller never waits for iOS to do the second part:
-    /// that can take a minute on a busy phone, and a saved meal would keep its window open that long.
+    /// Show the day's reminders and re-register the evening one, and those for the open meal and supplement `slots`.
+    /// The caller never waits for iOS to do the second part: that can take a minute on a busy phone, and a saved meal
+    /// would keep its window open that long.
     @discardableResult
     func refresh(
-        _ nudges: [DailyNudges.Nudge], now: Date = .now, timeZone: TimeZone = .current
+        _ nudges: [DailyNudges.Nudge], slots: [MealReminders.Slot] = [], data: DashboardData = .empty,
+        now: Date = .now, timeZone: TimeZone = .current
     ) -> Task<Void, Never>? {
         /* Set without suspending, so what the bell shows is always the
            newest answer even if the scheduling below is overtaken. */
@@ -229,6 +267,9 @@ final class NudgeCenter {
         guard let ownerID = activeOwnerID else { return nil }
         // Withdrawn at once. If the phone is locked before iOS answers, a reminder for a target already met would ring.
         removeKnownScheduledNotifications(for: ownerID, except: Set(nudges.map(\.kind)))
+        let slots = mealRemindersAgreed ? slots : []
+        let due = dueReminders(slots, ownerID: ownerID, now: now)
+        withdrawAnswered(open: slots, due: Set(due.map(\.identifier)), ownerID: ownerID, now: now)
         // The overtaken one ends first, so its clean-up cannot take away the reminder set here.
         let overtaken = scheduling
         invalidateScheduling()
@@ -236,8 +277,8 @@ final class NudgeCenter {
         let work = Task { @MainActor [weak self, nudges, ownerID, generation] in
             await overtaken?.value
             guard let self, !Task.isCancelled else { return }
-            guard !nudges.isEmpty else {
-                await self.clearScheduled(for: ownerID, generation: generation)
+            guard !nudges.isEmpty || !due.isEmpty else {
+                await self.schedule([], ownerID: ownerID, generation: generation)
                 return
             }
             /* Only ever schedules against permission the user has already
@@ -245,7 +286,15 @@ final class NudgeCenter {
                app never costs the user a dialog they did not ask for. */
             await self.readPermission(ownerID: ownerID)
             guard self.schedulingIsCurrent(ownerID: ownerID, generation: generation), self.authorised else { return }
-            await self.reschedule(nudges, ownerID: ownerID, generation: generation, now: now)
+            var requests = self.eveningRequests(nudges, ownerID: ownerID, now: now)
+            if !due.isEmpty {
+                self.registerCategories()
+                let usual = await MealReminders.usualMeals(
+                    for: due.map(\.slot), ownerID: ownerID, data: data, language: LanguageState.shared.language
+                )
+                requests += due.map { self.request($0, usual: usual[$0.slot.key], supplements: data.supplements, ownerID: ownerID) }
+            }
+            await self.schedule(requests, ownerID: ownerID, generation: generation)
         }
         scheduling = work
         return work
@@ -253,19 +302,10 @@ final class NudgeCenter {
 
     // MARK: - Delivery
 
-    private func reschedule(
-        _ nudges: [DailyNudges.Nudge],
-        ownerID: UUID,
-        generation: UInt64,
-        now: Date = .now
-    ) async {
-        guard schedulingIsCurrent(ownerID: ownerID, generation: generation) else { return }
-        await clearScheduled(for: ownerID, generation: generation)
-        guard schedulingIsCurrent(ownerID: ownerID, generation: generation) else { return }
-
-        for nudge in nudges {
+    private func eveningRequests(_ nudges: [DailyNudges.Nudge], ownerID: UUID, now: Date = .now) -> [UNNotificationRequest] {
+        nudges.compactMap { nudge in
             // Registered for the nudge's own evening, and not at all once it has passed.
-            guard var components = DailyNudges.eveningTrigger(for: nudge.date, now: now, calendar: reminderCalendar) else { continue }
+            guard var components = DailyNudges.eveningTrigger(for: nudge.date, now: now, calendar: reminderCalendar) else { return nil }
             components.timeZone = reminderCalendar.timeZone
             let content = UNMutableNotificationContent()
             /* Composed here rather than stored on the nudge, so the reminder
@@ -273,45 +313,58 @@ final class NudgeCenter {
             content.title = NudgeCopy.title(nudge, LanguageState.shared)
             content.body = NudgeCopy.body(nudge, LanguageState.shared)
             content.sound = .default
-            content.userInfo = [
-                "kind": nudge.kind.rawValue,
-                "owner_id": ownerID.uuidString.lowercased()
-            ]
+            content.userInfo = ReminderTopic(ownerID: ownerID, subject: .evening(nudge.kind)).userInfo
 
-            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-            let identifier = Self.notificationIdentifier(ownerID: ownerID, kind: nudge.kind)
-            let request = UNNotificationRequest(
-                identifier: identifier,
+            return UNNotificationRequest(
+                identifier: Self.notificationIdentifier(ownerID: ownerID, kind: nudge.kind),
                 content: content,
-                trigger: trigger
+                trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             )
+        }
+    }
+
+    /// Hands the requests to iOS. A request replaces the one with its name, so nothing is taken away first: the app can
+    /// be suspended at any point here, right after a meal was saved, and the later reminders would be gone.
+    private func schedule(_ requests: [UNNotificationRequest], ownerID: UUID, generation: UInt64) async {
+        guard schedulingIsCurrent(ownerID: ownerID, generation: generation) else { return }
+        await clearScheduled(
+            for: ownerID, generation: generation,
+            except: Set(requests.map(\.identifier)).union(registered(for: ownerID))
+        )
+        for request in requests {
             guard schedulingIsCurrent(ownerID: ownerID, generation: generation) else { return }
             try? await notificationScheduler.add(request)
             guard schedulingIsCurrent(ownerID: ownerID, generation: generation) else {
-                notificationScheduler.removePendingNotificationRequests(withIdentifiers: [identifier])
+                notificationScheduler.removePendingNotificationRequests(withIdentifiers: [request.identifier])
                 return
             }
         }
     }
 
-    private func clearScheduled(for ownerID: UUID, generation: UInt64? = nil) async {
+    private func clearScheduled(for ownerID: UUID, generation: UInt64, except kept: Set<String>) async {
         let existing = await notificationScheduler.pendingNotificationIdentifiers()
-        guard generation == nil || schedulingIsCurrent(ownerID: ownerID, generation: generation!) else { return }
+        guard schedulingIsCurrent(ownerID: ownerID, generation: generation) else { return }
         let prefix = Self.identifierPrefix + ownerID.uuidString.lowercased() + "."
-        let mine = existing.filter { $0.hasPrefix(prefix) }
-        notificationScheduler.removePendingNotificationRequests(withIdentifiers: mine)
+        let stale = existing.filter { $0.hasPrefix(prefix) && !kept.contains($0) }
+        notificationScheduler.removePendingNotificationRequests(withIdentifiers: stale)
     }
 
     /// Account boundaries cannot wait for an asynchronous notification-centre
     /// inventory: the old process may terminate or a due reminder may fire
     /// before that query returns. Remove every currently supported identifier
     /// immediately; reconciliation still follows for legacy and future IDs.
-    private func removeKnownScheduledNotifications(for ownerID: UUID, except kept: Set<DailyNudges.Kind> = []) {
-        let identifiers = [
+    /// One that already rang leaves the lock screen as well.
+    private func removeKnownScheduledNotifications(for ownerID: UUID, except kept: Set<DailyNudges.Kind>? = nil) {
+        var identifiers = [
             DailyNudges.Kind.proteinShort,
             DailyNudges.Kind.creatineMissed
-        ].filter { !kept.contains($0) }.map { Self.notificationIdentifier(ownerID: ownerID, kind: $0) }
+        ].filter { kept?.contains($0) != true }.map { Self.notificationIdentifier(ownerID: ownerID, kind: $0) }
+        if kept == nil {
+            identifiers += registered(for: ownerID)
+            defaults.removeObject(forKey: Self.registeredKey(for: ownerID))
+        }
         notificationScheduler.removePendingNotificationRequests(withIdentifiers: identifiers)
+        notificationScheduler.removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 
     private func invalidateScheduling() {
@@ -348,6 +401,12 @@ final class NudgeCenter {
             activeOwnerID: expectedOwnerID,
             generation: generation
         ) else { return }
+        // What another account was shown before the app was last closed can still be on the lock screen.
+        let activeKey = expectedOwnerID.map(Self.registeredKey)
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.registeredPrefix) && key != activeKey {
+            notificationScheduler.removeDeliveredNotifications(withIdentifiers: defaults.stringArray(forKey: key) ?? [])
+            defaults.removeObject(forKey: key)
+        }
         let activePrefix = expectedOwnerID.map {
             Self.identifierPrefix + $0.uuidString.lowercased() + "."
         }
@@ -371,5 +430,205 @@ final class NudgeCenter {
 
     private static func readKey(for ownerID: UUID) -> String {
         "apex.nudges.read." + ownerID.uuidString.lowercased()
+    }
+
+    private static func agreementKey(for ownerID: UUID) -> String {
+        "apex.nudges.meals-agreed." + ownerID.uuidString.lowercased()
+    }
+
+    private static let registeredPrefix = "apex.nudges.registered."
+
+    private static func registeredKey(for ownerID: UUID) -> String {
+        registeredPrefix + ownerID.uuidString.lowercased()
+    }
+
+    private static func laterKey(for ownerID: UUID) -> String {
+        "apex.nudges.later." + ownerID.uuidString.lowercased()
+    }
+}
+
+// MARK: - Meals and supplements
+
+extension NudgeCenter {
+    private struct Due {
+        let slot: MealReminders.Slot
+        let identifier: String
+        let trigger: UNNotificationTrigger
+        /// The second and last time, an hour after "Later".
+        let again: Bool
+    }
+
+    private static let mealCategory = "apex.meal"
+    private static let emptyMealCategory = "apex.meal.open"
+    private static let stackCategory = "apex.stack"
+    private static let stackAgainCategory = "apex.stack.again"
+    private static let mealReceiptCategory = "apex.receipt.meal"
+    private static let stackReceiptCategory = "apex.receipt.stack"
+
+    /// The reminders for meals and supplements iOS was given, kept across launches so they can be withdrawn without
+    /// asking iOS first which ones it has.
+    private func registered(for ownerID: UUID) -> Set<String> {
+        Set(defaults.stringArray(forKey: Self.registeredKey(for: ownerID)) ?? [])
+    }
+
+    private func setRegistered(_ identifiers: Set<String>, for ownerID: UUID) {
+        defaults.set(identifiers.sorted(), forKey: Self.registeredKey(for: ownerID))
+    }
+
+    /// When a slot that was put off rings again. It stays here after that: "Later" works once.
+    private func later(for ownerID: UUID) -> [String: Date] {
+        defaults.dictionary(forKey: Self.laterKey(for: ownerID)) as? [String: Date] ?? [:]
+    }
+
+    private func dueReminders(_ slots: [MealReminders.Slot], ownerID: UUID, now: Date) -> [Due] {
+        let later = later(for: ownerID)
+        return slots.compactMap { slot in
+            if let again = later[slot.key] {
+                guard again > now else { return nil }
+                return Due(
+                    slot: slot, identifier: Self.notificationIdentifier(ownerID: ownerID, name: slot.key + ".later"),
+                    trigger: UNTimeIntervalNotificationTrigger(timeInterval: again.timeIntervalSince(now), repeats: false),
+                    again: true
+                )
+            }
+            guard var components = DailyNudges.trigger(for: slot.day, minute: slot.minute, now: now, calendar: reminderCalendar)
+            else { return nil }
+            components.timeZone = reminderCalendar.timeZone
+            return Due(
+                slot: slot, identifier: Self.notificationIdentifier(ownerID: ownerID, name: slot.key),
+                trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false), again: false
+            )
+        }
+    }
+
+    /// A reminder about something logged since goes at once, on the lock screen too. One that rang and still waits for
+    /// an answer stays there. A note stays for as long as it is true.
+    private func withdrawAnswered(open slots: [MealReminders.Slot], due: Set<String>, ownerID: UUID, now: Date) {
+        let known = registered(for: ownerID), keys = Set(slots.map(\.key))
+        let today = now.formatted(Date.ISO8601FormatStyle(timeZone: reminderCalendar.timeZone).year().month().day())
+        let yesterday = APEXDateMath.adding(days: -1, to: today)
+        let notes = known.filter { identifier in
+            let name = identifier.dropFirst(Self.notificationIdentifier(ownerID: ownerID, name: "").count)
+            let isWarning = name.hasPrefix(ReminderTopic.warning)
+            guard isWarning || name.hasPrefix(ReminderTopic.receipt) else { return false }
+            // Last night's reminder can be answered after midnight, when its slot is no longer among the open ones.
+            if name.contains(".\(yesterday).") { return true }
+            let isOpen = keys.contains(String(name.drop { $0 != "." }.dropFirst()))
+            return isWarning ? isOpen : !isOpen && name.contains(".\(today).")
+        }
+        let open = Set(slots.flatMap { slot in
+            [slot.key, slot.key + ".later"].map { Self.notificationIdentifier(ownerID: ownerID, name: $0) }
+        })
+        let silenced = known.subtracting(due).subtracting(notes)
+        if !silenced.isEmpty { notificationScheduler.removePendingNotificationRequests(withIdentifiers: silenced.sorted()) }
+        let answered = known.subtracting(open).subtracting(notes)
+        if !answered.isEmpty { notificationScheduler.removeDeliveredNotifications(withIdentifiers: answered.sorted()) }
+        setRegistered(known.intersection(open).union(due).union(notes), for: ownerID)
+
+        defaults.set(later(for: ownerID).filter { keys.contains($0.key) }, forKey: Self.laterKey(for: ownerID))
+    }
+
+    private func request(
+        _ due: Due, usual: MealReminders.Usual?, supplements: [Supplement], ownerID: UUID
+    ) -> UNNotificationRequest {
+        let slot = due.slot, language = LanguageState.shared
+        let subject: ReminderTopic.Subject, category: String
+        switch slot.subject {
+        case .meal(let kind):
+            subject = .meal(day: slot.day, kind: kind, usual: usual?.mealID, kcal: usual?.kcal)
+            category = usual == nil ? Self.emptyMealCategory : Self.mealCategory
+        case .supplements(let ids):
+            subject = .supplements(day: slot.day, slot: slot.key, ids: ids)
+            category = due.again ? Self.stackAgainCategory : Self.stackCategory
+        }
+        return UNNotificationRequest(
+            identifier: due.identifier,
+            content: content(
+                title: MealReminderCopy.title(slot.subject, language),
+                body: MealReminderCopy.body(slot, usual: usual, supplements: supplements, language),
+                category: category, topic: ReminderTopic(ownerID: ownerID, subject: subject)
+            ),
+            trigger: due.trigger
+        )
+    }
+
+    /// Quiet: it shows on the lock screen and makes no sound.
+    private func content(title: String, body: String, category: String, topic: ReminderTopic) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.categoryIdentifier = category
+        content.userInfo = topic.userInfo
+        return content
+    }
+
+    /// Before every use, because the buttons follow the language the app is set to.
+    private func registerCategories() {
+        let language = LanguageState.shared
+        func button(_ action: ReminderAction, _ title: String, opensTheApp: Bool = false) -> UNNotificationAction {
+            UNNotificationAction(identifier: action.rawValue, title: language.text(title), options: opensTheApp ? .foreground : [])
+        }
+        func category(_ identifier: String, _ actions: [UNNotificationAction], hidden: String) -> UNNotificationCategory {
+            UNNotificationCategory(
+                identifier: identifier, actions: actions, intentIdentifiers: [],
+                hiddenPreviewsBodyPlaceholder: language.text(hidden), options: []
+            )
+        }
+        let taken = button(.taken, "Taken"), undo = button(.undo, "Undo")
+        notificationScheduler.setNotificationCategories([
+            category(Self.mealCategory, [button(.log, "Log it"), button(.change, "Change", opensTheApp: true)], hidden: "Meal reminder"),
+            category(Self.emptyMealCategory, [], hidden: "Meal reminder"),
+            category(Self.stackCategory, [taken, button(.later, "Later")], hidden: "Supplement reminder"),
+            category(Self.stackAgainCategory, [taken], hidden: "Supplement reminder"),
+            category(Self.mealReceiptCategory, [undo], hidden: "Meal reminder"),
+            category(Self.stackReceiptCategory, [undo], hidden: "Supplement reminder"),
+        ])
+    }
+
+    /// "Later": the same words again in one hour, and that time without the button.
+    func remindAgain(title: String, body: String, topic: ReminderTopic, now: Date = .now) async {
+        guard case .supplements(_, let slot, _) = topic.subject else { return }
+        let ownerID = topic.ownerID, hour: TimeInterval = 3_600
+        let identifier = Self.notificationIdentifier(ownerID: ownerID, name: slot + ".later")
+        defaults.set(
+            later(for: ownerID).merging([slot: now.addingTimeInterval(hour)]) { first, _ in first },
+            forKey: Self.laterKey(for: ownerID)
+        )
+        setRegistered(registered(for: ownerID).union([identifier]), for: ownerID)
+        registerCategories()
+        try? await notificationScheduler.add(UNNotificationRequest(
+            identifier: identifier,
+            content: content(title: title, body: body, category: Self.stackAgainCategory, topic: topic),
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: hour, repeats: false)
+        ))
+    }
+
+    /// Tells the person what became of an answer given without opening the app. A warning waits in case the app is stopped
+    /// halfway, and goes as soon as the meal is stored.
+    func post(title: String, body: String, topic: ReminderTopic, after delay: TimeInterval? = nil) async {
+        let category: String, quiet: Bool
+        switch topic.subject {
+        case .savedMeal: (category, quiet) = (Self.mealReceiptCategory, true)
+        case .takenSupplements: (category, quiet) = (Self.stackReceiptCategory, true)
+        case .supplements: (category, quiet) = ("", false)
+        case .meal, .evening: (category, quiet) = (Self.emptyMealCategory, false)
+        }
+        let identifier = Self.notificationIdentifier(ownerID: topic.ownerID, name: topic.noteName)
+        setRegistered(registered(for: topic.ownerID).union([identifier]), for: topic.ownerID)
+        registerCategories()
+        let content = content(title: title, body: body, category: category, topic: topic)
+        content.interruptionLevel = quiet ? .passive : .active
+        try? await notificationScheduler.add(UNNotificationRequest(
+            identifier: identifier, content: content,
+            trigger: delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
+        ))
+        // What is shown at once does not replace the waiting one of the same name. That would ring later and be wrong.
+        if delay == nil { notificationScheduler.removePendingNotificationRequests(withIdentifiers: [identifier]) }
+    }
+
+    func withdrawNote(about topic: ReminderTopic) {
+        let identifier = Self.notificationIdentifier(ownerID: topic.ownerID, name: topic.noteName)
+        notificationScheduler.removePendingNotificationRequests(withIdentifiers: [identifier])
+        notificationScheduler.removeDeliveredNotifications(withIdentifiers: [identifier])
     }
 }

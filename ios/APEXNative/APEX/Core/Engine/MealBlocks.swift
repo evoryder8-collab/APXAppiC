@@ -61,15 +61,17 @@ enum MealBlocks {
         var time: String
         var enabled: Bool
 
-        var label: String {
-            switch kind {
-            case "breakfast": "Breakfast"
-            case "lunch": "Lunch"
-            case "dinner": "Dinner"
-            case "snack": "Snack"
-            case "post_workout": "Evening recovery"
-            default: kind.capitalized
-            }
+        var label: String { MealBlocks.label(for: kind) }
+    }
+
+    static func label(for kind: String) -> String {
+        switch kind {
+        case "breakfast": "Breakfast"
+        case "lunch": "Lunch"
+        case "dinner": "Dinner"
+        case "snack": "Snack"
+        case "post_workout": "Evening recovery"
+        default: kind.capitalized
         }
     }
 
@@ -84,8 +86,7 @@ enum MealBlocks {
     /// The meal's name over the foods in it, in the person's language.
     @MainActor
     static func intakeHeading(_ kind: String, language: LanguageState) -> String {
-        let label = defaults.first { $0.kind == kind }?.label ?? kind.capitalized
-        return "\(language.shortText("Actual intake")) · \(language.text(label))"
+        "\(language.shortText("Actual intake")) · \(language.text(label(for: kind)))"
             .uppercased(with: language.language.locale)
     }
 
@@ -152,14 +153,14 @@ enum MealBlocks {
         let time = time(of: kind, data: data)
         if time == nil, data.accountDay(at: now) == day { return now }
         return WatchMealCompanion.finishedAt(
-            addedAt: now, day: day, blockTime: time ?? "12:00", calendar: accountCalendar(data)
+            addedAt: now, day: day, blockTime: time ?? "12:00", calendar: data.accountCalendar
         )
     }
 
     /// The moment behind a clock time picked for a meal of `day`. A late meal can end after midnight, so the
     /// following night counts too once it has passed.
     static func finishTime(of kind: String, on day: String, picked: Date, now: Date, data: DashboardData) -> Date {
-        let calendar = accountCalendar(data)
+        let calendar = data.accountCalendar
         let clock = calendar.dateComponents([.hour, .minute], from: picked)
         let zone = CompanionDayClock(zoneID: calendar.timeZone.identifier)
         func moment(_ day: String) -> Date? { zone.time(on: day, hour: clock.hour ?? 12, minute: clock.minute ?? 0) }
@@ -174,12 +175,6 @@ enum MealBlocks {
 
     private static func time(of kind: String, data: DashboardData) -> String? {
         normalized(data.settings?.addons["meal_blocks"]).first { $0.kind == kind }?.time
-    }
-
-    private static func accountCalendar(_ data: DashboardData) -> Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = data.accountTimeZone
-        return calendar
     }
 
     /// One meal's share of the day's protein, carbs and fat in grams, the guide the meal composer and the Watch

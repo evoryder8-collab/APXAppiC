@@ -310,10 +310,10 @@ final class WatchMealTests: XCTestCase {
 
     // MARK: - Phone fixtures
 
-    private func catalogueFood(_ id: UUID, _ name: String, kcal: Double, piece: Double? = nil) -> Food {
+    private func catalogueFood(_ id: UUID, _ name: String, kcal: Double, piece: Double? = nil, isOwn: Bool = false) -> Food {
         Food(
-            id: id.uuidString.lowercased(), ownerUserID: nil, name: name, namesI18n: [:], brand: nil, barcode: nil,
-            source: "test", providerProductID: nil, externalImageURL: nil, packageQuantity: nil,
+            id: id.uuidString.lowercased(), ownerUserID: isOwn ? owner : nil, name: name, namesI18n: [:], brand: nil, barcode: nil,
+            source: isOwn ? "private" : "test", providerProductID: nil, externalImageURL: nil, packageQuantity: nil,
             nutritionBasis: "per_100g", preparationState: "as_sold",
             kcal100: kcal, protein100: 10, carbs100: 10, fat100: 5,
             fibre100: nil, sugar100: nil, saturatedFat100: nil, salt100: nil,
@@ -467,6 +467,36 @@ final class WatchMealTests: XCTestCase {
         XCTAssertEqual(Set(published.favouritesByBlock?["dinner"] ?? []), [id(potato), id(whey)])
         XCTAssertEqual(published.favouritesByBlock?["lunch"], [id(whey)])
         XCTAssertEqual(published.favourites.count, 3, "A food saved to several meals travels once")
+    }
+
+    func testTheWatchOffersACorrectedLabelAsCorrectedAndADeletedFoodNoMore() throws {
+        let bar = UUID(), rice = UUID(), yesterdaysMeal = UUID()
+        var data = DashboardData.empty
+        data.foods = [catalogueFood(bar, "My bar", kcal: 410, isOwn: true), catalogueFood(rice, "Rice", kcal: 350)]
+        data.loggedMeals = [meal(yesterdaysMeal, day: yesterday, slot: "breakfast")]
+        // Logged with a mistyped 41 kcal, and a rice whose catalogue entry has changed since.
+        data.loggedFoodEntries = [
+            entry(meal: yesterdaysMeal, food: bar, name: "My bar", kcal100: 41, quantity: 50),
+            entry(meal: yesterdaysMeal, food: rice, name: "Rice", kcal100: 130, quantity: 200, order: 1),
+        ]
+        func published() -> WatchMealSnapshot {
+            WatchMealCompanion.snapshot(ownerID: owner, day: today, data: data, language: .english,
+                                        localize: { $0 }, revision: 1, acknowledgedIDs: [])
+        }
+        let id = bar.uuidString.lowercased()
+        let offered = published()
+        XCTAssertEqual(offered.foods.first { $0.id == id }?.kcal100, 410)
+        XCTAssertEqual(offered.foods.first { $0.id == rice.uuidString.lowercased() }?.kcal100, 130, "only the person's own label")
+        let portion = try XCTUnwrap(offered.memory["breakfast"]?.first { $0.foodID == id })
+        let item = WatchMealItem(id: UUID(), food: try XCTUnwrap(offered.foods.first { $0.id == id }), portion: portion)
+        let added = try XCTUnwrap(WatchMealCompanion.composerItem(item, foods: data.foods, ownedEntries: data.loggedFoodEntries))
+        XCTAssertEqual(added.nutrients.kcal, 205)
+        XCTAssertEqual(added.foodID, bar)
+
+        data.foodPreferences = [FoodPreference(id: UUID(), userID: owner, foodID: bar, personalName: nil, aliases: [], favourite: true,
+                                               usualAmount: 50, usualUnit: "g", usageCount: 1, lastUsedAt: nil, hidden: true)]
+        XCTAssertFalse(published().memory.values.joined().contains { $0.foodID == id })
+        XCTAssertFalse(published().favourites.contains { $0.foodID == id })
     }
 
     func testAFoodOnlyHistoryKnowsIsOneFoodSoTodaysServingIsNotOfferedAgain() {

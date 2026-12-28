@@ -14,6 +14,26 @@ struct ExerciseFactValues: Equatable {
     var rirWasEdited = false
 }
 
+extension WorkoutSetInput {
+    /// The numbers of the set as the fields show and change them.
+    var facts: ExerciseFactValues {
+        get {
+            ExerciseFactValues(
+                reps: reps, signedLoadKG: weightKG, rir: rir, durationSeconds: durationSeconds, distanceMeters: distanceMeters,
+                contacts: contacts, rounds: rounds, workSeconds: workSeconds, recoverySeconds: recoverySeconds,
+                rirDefaulted: rirDefaulted
+            )
+        }
+        set {
+            (reps, weightKG, rir) = (newValue.reps, newValue.signedLoadKG, newValue.rir)
+            if newValue.rirWasEdited { rirDefaulted = false }
+            (durationSeconds, distanceMeters) = (newValue.durationSeconds, newValue.distanceMeters)
+            (contacts, rounds) = (newValue.contacts, newValue.rounds)
+            (workSeconds, recoverySeconds) = (newValue.workSeconds, newValue.recoverySeconds)
+        }
+    }
+}
+
 /// One fact editor used by manual, guided and tracked sessions. The descriptor
 /// decides what exists; the screens only bridge their draft into these values.
 struct ExerciseFactFieldsView: View {
@@ -591,7 +611,7 @@ private struct NumericFactField: View {
         }
         .onDisappear {
             pendingCommit?.cancel()
-            if focused, edited { commit(text) }
+            if edited { commit(text) }
         }
     }
 

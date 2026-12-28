@@ -1000,6 +1000,20 @@ final class AppSession {
                 navigationPath = [.nutrition]
             }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-last-time") { APEXDebugFixture.lastTime(in: &data) }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-reminders") {
+                APEXDebugFixture.reminders(in: &data)
+                // Launch with `-fitr-ui-test-visit breakfast|supplements|evening` as if that reminder had started the app.
+                if let owner = data.profile?.userID, let visit = defaults.string(forKey: "fitr-ui-test-visit") {
+                    let today = data.accountDay()
+                    let usual = MealReminders.usualMeal(kind: "breakfast", on: today, ownerID: owner, data: data)
+                    let subject: ReminderTopic.Subject = switch visit {
+                    case "supplements": .supplements(day: today, slot: "", ids: [])
+                    case "evening": .evening(.proteinShort)
+                    default: .meal(day: today, kind: "breakfast", usual: usual?.id, kcal: nil)
+                    }
+                    reminderVisit = ReminderTopic(ownerID: owner, subject: subject)
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-player") {
                 navigationPath = [.transition]
                 data.settings?.voiceOn = false
@@ -1640,6 +1654,8 @@ final class AppSession {
         do {
             var settings = try await service.createSettingsIfNeeded(userID: userID).rebound(to: userID)
             try requireCurrentAccountOperation(operation)
+            // Before the plan is marked, which makes the account look set up.
+            settings = TrainingInduction.startingInSimple(settings, profile: data.profile)
 
             let plan = submission.generatedPlan(
                 userID: userID,
@@ -1749,6 +1765,7 @@ final class AppSession {
         let fixture = APEXDebugFixture.dashboard(userID: userID)
         var settings = fixture.settings!
         settings.addons = [:]
+        settings = TrainingInduction.startingInSimple(settings, profile: data.profile)
         let plan = submission.generatedPlan(userID: userID, existingPrograms: [])
         settings = submission.applyingAccountMetadata(to: settings, plan: plan, existingData: data)
 
@@ -2853,8 +2870,10 @@ final class AppSession {
     func followTodayAcrossMidnight(now: Date = .now) {
         guard !browsingDateHeld else { return }
         let today = data.accountDay(at: now)
-        if followedToday != today, browsingDate.apexDateKey == followedToday { browsingDate = data.accountCalendarDate(at: now) }
+        guard followedToday != today else { return }
+        if browsingDate.apexDateKey == followedToday { browsingDate = data.accountCalendarDate(at: now) }
         followedToday = today
+        refreshNudges()
     }
 
     /// An open workout is built from the shared date, so the date holds while it is open
@@ -3279,25 +3298,30 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
     }
 
-    /// "Mark group done" for one day: ticks what is still open, or clears the group once all of it is ticked.
-    /// The day is read and written from the same value, the day the screen shows.
-    func toggleSupplementGroup(
-        _ supplements: [Supplement],
-        on date: Date,
-        operation: AccountOperationLease
-    ) async throws {
+    /// Sets the named supplements of one day to one value. Repeating it changes nothing.
+    /// Returns the ones that changed.
+    @discardableResult
+    func setSupplements(
+        _ ids: [UUID], taken: Bool, on day: String, operation: AccountOperationLease
+    ) async throws -> [UUID] {
         try requireCurrentAccountOperation(operation)
-        let day = date.apexDateKey
-        func taken(_ supplement: Supplement) -> Bool {
-            data.supplementLogs.contains {
-                $0.userID == operation.ownerID && $0.date == day && $0.supplementID == supplement.id
-            }
+        func isTaken(_ id: UUID) -> Bool {
+            data.supplementLogs.contains { $0.userID == operation.ownerID && $0.date == day && $0.supplementID == id }
         }
-        let completed = !supplements.isEmpty && supplements.allSatisfy(taken)
-        for supplement in supplements where completed || !taken(supplement) {
-            try Task.checkCancellation()
-            try await toggleSupplement(supplement, on: date, operation: operation)
+        let changing = ids.filter { id in
+            data.supplements.contains { $0.id == id && $0.userID == operation.ownerID } && isTaken(id) != taken
         }
+        for id in changing {
+            try await supplementMutationQueue.enqueue(requireCurrent: {
+                try self.requireCurrentAccountOperation(operation)
+            }) {
+                try await self.persistSupplementTaken(id, taken: taken, day: day, operation: operation)
+            }.value
+            try requireCurrentAccountOperation(operation)
+        }
+        publishHydrationState()
+        try refreshNudges(operation: operation)
+        return changing
     }
 
     /// Explicit values make the immediate and durable Watch delivery paths
@@ -3532,6 +3556,7 @@ final class AppSession {
         )
         try requireCurrentAccountOperation(operation)
         publishHydrationState()
+        try refreshNudges(operation: operation)
     }
 
     /// Retires a supplement from the plan, keeping what it recorded.
@@ -3584,6 +3609,7 @@ final class AppSession {
         )
         try requireCurrentAccountOperation(operation)
         publishHydrationState()
+        try refreshNudges(operation: operation)
     }
 
     /// Re-evaluate today's reminders from live data.
@@ -3595,10 +3621,13 @@ final class AppSession {
     func refreshNudges(operation: AccountOperationLease) throws {
         if isDeveloperSandbox { return }
         try requireCurrentAccountOperation(operation)
-        guard profile?.userID == operation.ownerID else { throw CancellationError() }
+        // An account may have its meals and supplements without a body profile.
+        guard TrainingInduction.belongsToAccount(data, userID: operation.ownerID) else { throw CancellationError() }
         NudgeCenter.shared.activate(ownerID: operation.ownerID)
         NudgeCenter.shared.refresh(
             DailyNudges.nudges(ownerID: operation.ownerID, data: data, today: data.accountDay()),
+            slots: MealReminders.open(ownerID: operation.ownerID, data: data, trainsOn: trains(on:)),
+            data: data,
             timeZone: data.accountTimeZone
         )
     }
@@ -3970,6 +3999,8 @@ final class AppSession {
         settings = settings.rebound(to: operation.ownerID)
         transform(&settings)
         data.settings = settings
+        // Meal times and the reminders themselves are settings.
+        try? refreshNudges(operation: operation)
         await persistUpsert(
             settings,
             table: "settings",
@@ -6336,6 +6367,8 @@ final class AppSession {
         transform(&profile)
         profile.updatedAt = Date().ISO8601Format()
         data.profile = profile
+        // The training time sets the time of the supplements around it.
+        try? refreshNudges(operation: operation)
         await persistUpsert(
             profile,
             table: "profile",
@@ -6620,6 +6653,8 @@ final class AppSession {
             /* The deletion and hydration convergence are already durable via
                their server or outbox operations; this cache is recoverable. */
         }
+        // The block is open again, and so is its reminder.
+        try refreshNudges(operation: operation)
     }
 
     func saveProgressPhoto(
@@ -8571,6 +8606,29 @@ final class AppSession {
     /// While any workout screen is open, an access change waits until it closes.
     var openWorkoutScreens = 0
 
+    /// The reminder the person tapped. It waits here until the app is open for the account it belongs to.
+    var reminderVisit: ReminderTopic?
+
+    /// The account's data, loaded and allowed, for an answer that may just have started the app in the background.
+    /// Newer data comes first, so a meal logged on the website is seen, but a slow network holds it for 8 seconds at most.
+    func operationForReminder(ownerID: UUID) async throws -> AccountOperationLease {
+        let loading = Task {
+            if bootstrapped {
+                while route == .launching { try? await Task.sleep(for: .milliseconds(100)) }
+                if !APEXRuntimeEnvironment.usesLocalUITestFixture() { await refresh(includeAccess: false) }
+            } else {
+                await bootstrap()
+            }
+        }
+        let (enough, signal) = AsyncStream<Void>.makeStream()
+        Task { await loading.value; signal.yield() }
+        Task { try? await Task.sleep(for: .seconds(8)); signal.yield() }
+        for await _ in enough { break }
+        guard accountAccessAllowsPrivateWork(for: ownerID), TrainingInduction.belongsToAccount(data, userID: ownerID),
+              let operation = accountOperationLease() else { throw CancellationError() }
+        return operation
+    }
+
     /// Puts a joined room's workout into this account as an inactive day, so
     /// the normal player and the normal save run on it. Joining again rewrites
     /// the same rows.
@@ -9634,6 +9692,8 @@ final class AppSession {
                   self.accountOperationIsCurrent(operation) else { return }
             do {
                 try await self.refreshDashboard(expectedUserID: operation.ownerID)
+                // What was logged on another device needs no reminder here.
+                try self.refreshNudges(operation: operation)
             } catch is CancellationError {
                 // Account transitions intentionally revoke realtime work.
             } catch let error as URLError where error.code == .cancelled {

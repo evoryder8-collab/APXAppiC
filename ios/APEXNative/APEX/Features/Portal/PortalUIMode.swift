@@ -338,13 +338,15 @@ enum MorningCheckLogic {
         recovery: String,
         weight: String,
         source: String,
-        weightUnit: WeightUnit
+        weightUnit: WeightUnit,
+        weightIsMeasured: Bool = false
     ) -> Entry {
         let needsRecovery = source == "other"
         let sleepText = trimmed(sleep)
         let recoveryText = needsRecovery ? trimmed(recovery) : ""
         let weightText = trimmed(weight)
-        let nothingTyped = sleepText.isEmpty && recoveryText.isEmpty && weightText.isEmpty
+        // With a weight from Apple Health the morning is complete, and an empty card may simply be closed.
+        let nothingTyped = sleepText.isEmpty && recoveryText.isEmpty && weightText.isEmpty && !weightIsMeasured
         var entry = Entry()
 
         // A watch or app that gives a recovery score is only read with it, so the two scores are saved together.
@@ -370,6 +372,35 @@ enum MorningCheckLogic {
     /// A stored weight as the weight fields show it, in the account's unit.
     static func weightText(kilograms: Double, unit: WeightUnit, locale: Locale) -> String {
         unit.value(fromKilograms: kilograms).formatted(.number.precision(.fractionLength(1)).locale(locale))
+    }
+
+    /// The weight a day has before the person types one.
+    enum DayWeight: Equatable, Sendable {
+        case typed(Double)
+        /// Apple Health measured it on this day. It is shown and never stored as typed.
+        case measured(Double)
+        /// Nothing for this day yet. The last weight known is where typing can start.
+        case last(Double)
+    }
+
+    static func weight(on day: String, data: DashboardData) -> DayWeight? {
+        guard let ownerID = data.profile?.userID ?? data.settings?.userID else { return nil }
+        if let typed = data.dailyLogs.last(where: { $0.userID == ownerID && $0.date == day })?.weightKG { return .typed(typed) }
+        // Not from `Bodyweight.weighIns`, which reads the same weight on two mornings as one reading.
+        if day >= Bodyweight.firstDatedDay,
+           let measured = data.healthMetrics.last(where: { $0.userID == ownerID && $0.date == day })?.weightKG,
+           weightLimitsKG.contains(measured) { return .measured(measured) }
+        return data.profile.map { .last(Bodyweight.current(profile: $0, data: data, on: day)) }
+    }
+
+    /// One tap on minus or plus: from what stands in the field, or else from the last weight known.
+    static func steppedWeight(_ typed: String, up: Bool, from kilograms: Double?, unit: WeightUnit, locale: Locale) -> String? {
+        guard let current = Double(typed: trimmed(typed)) ?? kilograms.map(unit.value(fromKilograms:)) else { return nil }
+        // Counted in tenths, or adding 0.1 again and again drifts.
+        let tenths = (current * 10).rounded() + (up ? 1 : -1) * (unit == .pounds ? 2 : 1)
+        let lowest = (unit.value(fromKilograms: weightLimitsKG.lowerBound) * 10).rounded(.up)
+        let highest = (unit.value(fromKilograms: weightLimitsKG.upperBound) * 10).rounded(.down)
+        return (min(max(tenths, lowest), highest) / 10).formatted(.number.precision(.fractionLength(1)).locale(locale))
     }
 
     struct WeightWrite: Codable, Sendable {

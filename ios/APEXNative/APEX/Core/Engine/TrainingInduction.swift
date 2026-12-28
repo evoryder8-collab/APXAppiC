@@ -434,6 +434,14 @@ enum TrainingInduction {
             addons[generationRevisionKey]?.numberValue != nil
     }
 
+    /// A new account starts on the Simple page. One that was set up before keeps what it has, stored or not.
+    static func startingInSimple(_ settings: UserSettings, profile: Profile?) -> UserSettings {
+        guard settings.addons["uiMode"] == nil, !shouldEnterPortal(profile: profile, settings: settings) else { return settings }
+        var started = settings
+        started.addons["uiMode"] = .string(PortalUIMode.simple.rawValue)
+        return started
+    }
+
     static func belongsToAccount(_ data: DashboardData, userID: UUID) -> Bool {
         let owners = [data.profile?.userID, data.settings?.userID].compactMap { $0 }
         return !owners.isEmpty && owners.allSatisfy { $0 == userID }

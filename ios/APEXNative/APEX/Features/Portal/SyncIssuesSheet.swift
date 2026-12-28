@@ -187,7 +187,8 @@ private struct SyncIssueRow: View {
 
     private var subjectKey: String {
         switch failure.operation.rpcFunction ?? failure.operation.table {
-        case "log_structured_meal", "save_meal_preset", "delete_meal_preset", "logged_meals", "logged_food_entries", "meal_logs":
+        case "log_structured_meal", "save_meal_preset", "delete_meal_preset", "logged_meals", "logged_food_entries", "meal_logs",
+             "foods", "food_preferences":
             "Meal change"
         case "workout_sessions", "workout_logs":
             "Workout change"

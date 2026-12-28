@@ -62,6 +62,11 @@ struct MealComposerRequest: Identifiable, Hashable {
         )
     }
 
+    /// A meal the person usually eats, to change before it is logged.
+    static func usual(_ suggestion: UsualMeal.Suggestion, date: Date) -> MealComposerRequest {
+        create(date: date, slot: suggestion.blockKind, name: suggestion.name, startingItems: suggestion.items)
+    }
+
     static func edit(_ meal: LoggedMeal) -> MealComposerRequest {
         MealComposerRequest(
             date: ISO8601DateFormatter.apexDateOnly.date(from: meal.localDate) ?? .now,
@@ -419,7 +424,7 @@ struct MealComposerView: View {
             VStack(spacing: 10) {
                 ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
                     usualMealRow(
-                        suggestion.items, reason: reason(for: suggestion), identifier: "usual-meal-\(index)",
+                        suggestion.items, reason: suggestion.reason(on: draft.localDate, language: language), identifier: "usual-meal-\(index)",
                         name: suggestion.name
                     )
                 }
@@ -433,18 +438,6 @@ struct MealComposerView: View {
     private func sameFoods(_ left: [MealComposerItem], _ right: [MealComposerItem]) -> Bool {
         func foods(_ items: [MealComposerItem]) -> Set<String> { Set(items.map { $0.foodID?.uuidString ?? $0.name }) }
         return foods(left) == foods(right)
-    }
-
-    private func reason(for suggestion: UsualMeal.Suggestion) -> String {
-        switch suggestion.basis {
-        case .usual: return language.text("Your usual")
-        case .last(let day):
-            guard let date = APEXDateMath.date(from: day) else { return language.text("Your usual") }
-            let weekday = date.formatted(
-                Date.FormatStyle(locale: language.language.locale, calendar: APEXDateMath.calendar, timeZone: .gmt).weekday(.wide)
-            )
-            return language.format("Last time, %@", weekday)
-        }
     }
 
     private func usualMealRow(
@@ -1248,7 +1241,7 @@ struct MealComposerView: View {
     }
 
     private func close() {
-        if draft.items.isEmpty, request.existingMeal == nil { dismiss() }
+        if draft.items == request.startingItems, request.existingMeal == nil { dismiss() }
         else { showDiscardConfirmation = true }
     }
 

@@ -150,9 +150,9 @@ final class NextStepTests: XCTestCase {
     // MARK: - People who do not log food
 
     /// Has trained for weeks and never logged a meal.
-    private func trainingOnly(since daysAgo: Int = 20) -> DashboardData {
+    private func trainingOnly(since daysAgo: Int = 20, lastTime: Int = 3) -> DashboardData {
         var data = account()
-        for day in [daysAgo, 3] {
+        for day in [daysAgo, lastTime] {
             data.workoutSessions.append(WorkoutSession(
                 id: UUID(), userID: owner, date: APEXDateMath.adding(days: -day, to: today), programDayID: UUID(),
                 isLite: false, isDeload: false, isEventRecovery: false, completed: true, qualityScore: 1,
@@ -170,7 +170,8 @@ final class NextStepTests: XCTestCase {
         let coming = try step(outcome(data, at: "13:30", workouts: [workout]))
         XCTAssertEqual(coming.id, "workout:\(workout)", "Lunch is not asked for")
         XCTAssertFalse(coming.isDue)
-        XCTAssertEqual(outcome(data, at: "13:30"), .allDone, "Nothing else is open")
+        XCTAssertNil(outcome(data, at: "13:30"), "A rest day that asks for nothing is not praised for it")
+        XCTAssertEqual(outcome(trainingOnly(lastTime: 0), at: "19:30"), .allDone)
         let behind = NextStep.Water(intakeML: 0, targetML: 2_700, glassML: 250)
         XCTAssertEqual(id(outcome(data, at: "13:30", water: behind)), "water")
     }
@@ -178,7 +179,7 @@ final class NextStepTests: XCTestCase {
     func testANewAccountIsAskedForBreakfastUntilItIsClearThatFoodIsLeftOut() {
         XCTAssertEqual(id(outcome(account(), at: "07:20")), "meal:breakfast")
         XCTAssertEqual(id(outcome(trainingOnly(since: 14), at: "07:20")), "meal:breakfast", "Not yet older than two weeks")
-        XCTAssertEqual(outcome(trainingOnly(since: 15), at: "07:20"), .allDone)
+        XCTAssertNil(outcome(trainingOnly(since: 15), at: "07:20"))
 
         var data = trainingOnly()
         eat(skyr, slot: "lunch", daysAgo: 14, in: &data)
@@ -193,7 +194,7 @@ final class NextStepTests: XCTestCase {
         let workout = UUID()
         var data = habits(["breakfast"])
         data.supplements = [supplement("Creatine", group: "Lunch", clock: "13:00")]
-        XCTAssertEqual(id(outcome(data, at: "13:10")), "supplements:Lunch")
+        XCTAssertEqual(id(outcome(data, at: "13:10")), "supplements:780:Lunch")
         take(data.supplements, in: &data)
         XCTAssertEqual(id(outcome(data, at: "13:10")), "meal:lunch", "It is still asked for when nothing else is due")
         XCTAssertEqual(id(outcome(data, at: "19:10", workouts: [workout])), "workout:\(workout)")
@@ -206,7 +207,7 @@ final class NextStepTests: XCTestCase {
         var data = habits(["breakfast"])
         let wake = [supplement("Creatine", group: "Wake", clock: "06:30"), supplement("Zinc", group: "Wake", clock: "06:30")]
         data.supplements = wake
-        XCTAssertEqual(id(outcome(data, at: "06:45")), "supplements:Wake")
+        XCTAssertEqual(id(outcome(data, at: "06:45")), "supplements:390:Wake")
         XCTAssertEqual(id(outcome(data, at: "07:20")), "meal:breakfast")
         eat(skyr, slot: "breakfast", daysAgo: 0, in: &data)
         take([wake[0]], in: &data)
@@ -220,9 +221,9 @@ final class NextStepTests: XCTestCase {
         var data = habits([])
         for slot in ["breakfast", "lunch", "dinner"] { eat(skyr, slot: slot, daysAgo: 0, in: &data) }
         data.supplements = [supplement("Caffeine", group: "Wake", clock: "06:30"), supplement("Magnesium", group: "Before sleep", clock: "22:30")]
-        XCTAssertEqual(id(outcome(data, at: "10:00")), "supplements:Wake")
+        XCTAssertEqual(id(outcome(data, at: "10:00")), "supplements:390:Wake")
         XCTAssertEqual(try step(outcome(data, at: "20:00")).isDue, false, "The next one to come is shown instead")
-        XCTAssertEqual(id(outcome(data, at: "22:40")), "supplements:Before sleep")
+        XCTAssertEqual(id(outcome(data, at: "22:40")), "supplements:1350:Before sleep")
     }
 
     func testASupplementWithoutAClockFollowsThePartOfTheDayItIsFor() {
@@ -230,9 +231,21 @@ final class NextStepTests: XCTestCase {
         data.supplements = [supplement("Vitamin D", group: "Morning", offset: 0), supplement("Glycine", group: "Before bed", offset: 0)]
         for slot in ["breakfast", "lunch", "dinner"] { eat(skyr, slot: slot, daysAgo: 0, in: &data) }
         XCTAssertEqual(try step(outcome(data, at: "07:00")).minute, 480, "A morning supplement does not wait for the training time")
-        XCTAssertEqual(id(outcome(data, at: "14:00")), "supplements:Morning")
+        XCTAssertEqual(id(outcome(data, at: "14:00")), "supplements:480:Morning")
         take([data.supplements[0]], in: &data)
         XCTAssertEqual(try step(outcome(data, at: "14:00")).minute, 1_230)
+    }
+
+    func testAMorningAndAnEveningDoseUnderOneLabelAreAskedForOnTheirOwn() throws {
+        var data = account()
+        for slot in ["breakfast", "lunch", "dinner"] { eat(skyr, slot: slot, daysAgo: 0, in: &data) }
+        let creatine = supplement("Creatine", group: "Daily core", clock: "07:00"), zinc = supplement("Zinc", group: "Daily core", clock: "07:30")
+        let salt = supplement("Salt", group: "Daily core", clock: "13:00")
+        data.supplements = [salt, zinc, creatine]
+        guard case .supplements("Daily core", let morning) = try step(outcome(data, at: "07:10")).kind else { return XCTFail("no group") }
+        XCTAssertEqual(Set(morning.map(\.name)), ["Creatine", "Zinc"], "what lies within the hour is taken together")
+        XCTAssertEqual(id(outcome(data, at: "13:10")), "supplements:780:Daily core", "the one of 13:00 waits for its own time")
+        XCTAssertEqual(id(outcome(data, at: "07:10", skipped: ["supplements:420:Daily core"])), "supplements:780:Daily core")
     }
 
     func testASupplementForTrainingDaysIsLeftOutOnARestDay() {
@@ -240,7 +253,7 @@ final class NextStepTests: XCTestCase {
         for slot in ["breakfast", "lunch", "dinner"] { eat(skyr, slot: slot, daysAgo: 0, in: &data) }
         data.supplements = [supplement("Citrulline", group: "Pre-workout", offset: -30)]
         data.supplements[0].trainingDaysOnly = true
-        XCTAssertEqual(id(outcome(data, at: "18:40")), "supplements:Pre-workout")
+        XCTAssertEqual(id(outcome(data, at: "18:40")), "supplements:1110:Pre-workout")
         XCTAssertEqual(outcome(data, at: "18:40", trains: false), .allDone)
     }
 

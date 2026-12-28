@@ -20,6 +20,10 @@ struct SettingsView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var showsWaterAccessHelp = false
     @State private var isRequestingWaterAccess = false
+    @State private var reminders = NudgeCenter.shared
+    @State private var reminderPermissionRead = false
+    /// The person switched reminders on and iOS said no. Nothing is stored for that.
+    @State private var remindersRefused = false
     @State private var previewRole: DeveloperSandboxRole?
     @Environment(AppSession.self) private var session
     @State private var health = HealthKitManager.shared
@@ -83,12 +87,14 @@ struct SettingsView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, !session.isDeveloperSandbox else { return }
             // Permission changes are local; do not wait for a network refresh.
+            Task { await readReminderPermission() }
             Task {
                 await health.refreshWaterWriteState()
                 if health.waterWriteState == .authorized { showsWaterAccessHelp = false }
             }
         }
         .sheet(isPresented: $showsWaterAccessHelp) { HealthWaterAccessHelpView() }
+        .task { await readReminderPermission() }
         .task(id: profile?.userID) {
             timeZoneDraft = addonString("time_zone", default: TimeZone.current.identifier)
             measuredBMRDraft = profile
@@ -676,11 +682,69 @@ struct SettingsView: View {
                     mutateSettings { $0.ticksOn = next }
                 }
                 Divider()
-                settingsToggle("Meal + stack reminders", icon: "bell", value: settings?.notificationsOn ?? false) { next in
-                    mutateSettings { $0.notificationsOn = next }
-                }
+                settingsToggle("Meal and supplement reminders", icon: "bell", value: reminderDelivery == .on, onChange: setMealReminders)
+                reminderStatus
             }
         }
+    }
+
+    private var reminderDelivery: MealReminders.Delivery {
+        let wanted = settings?.notificationsOn ?? false
+        if session.isDeveloperSandbox { return wanted ? .on : .off }
+        if remindersRefused { return .refused }
+        // Until iOS has answered, what was agreed counts, or the switch would jump as the page opens.
+        return MealReminders.delivery(
+            wanted: wanted, agreedHere: reminders.mealRemindersAgreed, allowed: reminders.authorised || !reminderPermissionRead
+        )
+    }
+
+    @ViewBuilder
+    private var reminderStatus: some View {
+        let delivery = reminderDelivery
+        HStack(alignment: .top, spacing: 8) {
+            if delivery == .refused {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+            }
+            Text(language.text(delivery.explanation))
+                .font(APEXFont.body(11, weight: .medium, cap: 24))
+                .foregroundStyle(APEXColor.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("meal-reminders-status")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if delivery == .refused, let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            Link(destination: url) {
+                Label(language.text("Open Settings"), systemImage: "gear").frame(maxWidth: .infinity, minHeight: 30)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(APEXColor.violet)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .padding(.top, 8)
+            .accessibilityIdentifier("meal-reminders-open-settings")
+        }
+    }
+
+    private func setMealReminders(_ on: Bool) {
+        guard let operation = session.accountOperationLease() else { return }
+        Task {
+            do {
+                remindersRefused = try await session.setMealReminders(on, operation: operation) == false
+            } catch is CancellationError {
+                return
+            } catch {
+                guard session.accountOperationIsCurrent(operation) else { return }
+                session.showAlert(for: error)
+            }
+        }
+    }
+
+    private func readReminderPermission() async {
+        guard !session.isDeveloperSandbox, let operation = session.accountOperationLease() else { return }
+        await reminders.readPermission(ownerID: operation.ownerID)
+        guard session.accountOperationIsCurrent(operation) else { return }
+        reminderPermissionRead = true
+        // The person switched it on, was sent to the phone's settings and comes back with the permission.
+        if remindersRefused, reminders.authorised { setMealReminders(true) }
     }
 
     private var addOnCard: some View {

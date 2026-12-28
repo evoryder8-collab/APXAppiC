@@ -84,8 +84,9 @@ struct NextStepCard: View {
                 refresh()
             }
         }
-        .task(id: receipt?.id) {
-            guard receipt != nil else { return }
+        // The time stands still while Undo is on its way.
+        .task(id: isBusy ? nil : receipt?.id) {
+            guard receipt != nil, !isBusy else { return }
             // VoiceOver needs time to read the result and to reach Undo.
             do { try await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 20 : 6)) } catch { return }
             animate { receipt = nil }
@@ -195,7 +196,7 @@ struct NextStepCard: View {
                     .foregroundStyle(APEXColor.green)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(language.text("Saved")).font(APEXFont.display(18, cap: 37)).foregroundStyle(APEXColor.ink)
+                    Text(language.text("Logged")).font(APEXFont.display(18, cap: 37)).foregroundStyle(APEXColor.ink)
                     Text(receipt.what)
                         .font(APEXFont.body(14, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
@@ -277,17 +278,18 @@ struct NextStepCard: View {
         var face = Face(eyebrow: name, icon: "fork.knife", color: APEXColor.amber, title: name)
         switch offer {
         case .usual(let suggestion):
-            face.eyebrow = switch suggestion.basis {
-            case .usual: language.text(block.usualTitle)
-            case .last(let day):
-                "\(name) · \(language.text(day == APEXDateMath.adding(days: -1, to: self.day) ? "Same as yesterday" : "Same as last time"))"
-            }
+            face.eyebrow = if case .usual = suggestion.basis { language.text(block.usualTitle) }
+                else { "\(name) · \(suggestion.reason(on: day, language: language))" }
             face.title = list(suggestion.items.foodNames(in: session.data.foods, language: language.language))
             face.detail = language.format("%d kcal", Int(suggestion.kcal.rounded()))
         case .planned(let meal):
             face.eyebrow = "\(language.text("Planned meal")) · \(name)"
             face.title = language.text(meal.source.foods.isEmpty ? meal.source.name : meal.source.foods)
             face.detail = language.format("%d kcal", meal.kcal)
+            // A plan names its meal in words, without foods that could be changed.
+            face.primary = language.text("Yes, log it")
+            face.secondary = language.text("Log something else")
+            return face
         case .unknown:
             face.eyebrow = language.text("Next meal")
             face.detail = language.text("Log it once and next time it takes one tap.")
@@ -349,12 +351,8 @@ struct NextStepCard: View {
 
     private func change(_ step: NextStep.Step) {
         switch step.kind {
-        case .meal(let block, .usual(let suggestion)):
-            let draft = UsualMeal.draft(suggestion, on: day, now: .now, data: session.data)
-            open(.meal(.create(date: date, slot: block.kind, name: suggestion.name, finishedAt: draft.finishedAt,
-                               startingItems: suggestion.items)))
-        case .meal(let block, _):
-            open(.meal(.create(date: date, slot: block.kind, name: language.text(block.label))))
+        case .meal(_, .usual(let suggestion)): open(.meal(.usual(suggestion, date: date)))
+        case .meal(let block, _): open(.meal(.create(date: date, slot: block.kind, name: block.label)))
         case .supplements: open(.supplements)
         case .workout(let id): open(.workoutPreview(id))
         case .water: open(.water)
@@ -382,7 +380,7 @@ struct NextStepCard: View {
                 animate { receipt = result }
                 refresh()
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                UIAccessibility.post(notification: .announcement, argument: "\(language.text("Saved")). \(result.what)")
+                UIAccessibility.post(notification: .announcement, argument: "\(language.text("Logged")). \(result.what)")
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
                 fail("That could not be saved. Please try again.")
@@ -440,13 +438,9 @@ struct NextStepCard: View {
                 if isLogged() { try await session.togglePlannedMeal(prescription, on: date, operation: operation) }
             }
         case .supplements(_, let supplements):
-            func isTaken(_ supplement: Supplement) -> Bool {
-                session.data.supplementLogs.contains { $0.date == day && $0.supplementID == supplement.id }
-            }
-            let ticked = supplements.filter { !isTaken($0) }
-            try await session.toggleSupplementGroup(ticked, on: date, operation: operation)
+            let ticked = try await session.setSupplements(supplements.map(\.id), taken: true, on: day, operation: operation)
             return Receipt(what: list(supplements.map { language.text($0.name) })) { operation in
-                try await session.toggleSupplementGroup(ticked.filter(isTaken), on: date, operation: operation)
+                try await session.setSupplements(ticked, taken: false, on: day, operation: operation)
             }
         case .water:
             let (id, amount) = (UUID(), glassML)

@@ -24,11 +24,16 @@ enum LastTime {
             // Historical aliases sometimes point different implements at the same movement.
             let used = StrengthProgress.equipment(in: log.exerciseName)
             guard kit.isEmpty || used.isEmpty || !kit.isDisjoint(with: used) else { return false }
+            // 20 kg in a backpack are not 20 kg in each hand.
+            guard ExerciseLogging.descriptor(for: log).loadIsPerDumbbell == descriptor.loadIsPerDumbbell else { return false }
             return ExerciseLogging.isValid(WorkoutReceipt.editInput(log), descriptor: descriptor)
                 && (!descriptor.fields.contains(.completion) || (log.durationSeconds ?? 0) > 0)
         }
-        let own = exerciseID.map { id in done.filter { $0.exerciseID == id } } ?? []
-        let pool = own.isEmpty ? done : own
+        // A lift or a carry without a weight was not fully typed, so the last one with a weight counts.
+        let weighed = [.strength, .carry].contains(descriptor.kind) ? done.filter { $0.weightKG != nil } : []
+        let known = weighed.isEmpty ? done : weighed
+        let own = exerciseID.map { id in known.filter { $0.exerciseID == id } } ?? []
+        let pool = own.isEmpty ? known : own
         func ended(_ session: WorkoutSession) -> (String, Date) {
             (session.date, ExternalWorkoutImport.parseTimestamp(session.completedAt ?? session.startedAt) ?? .distantPast)
         }
@@ -52,9 +57,13 @@ enum LastTime {
 
     // MARK: - What a set starts with
 
+    /// The weight of the same set last time. A set that last time did not have takes the weight of the set before it.
+    static func weight(ofSet number: Int, in last: [Int: WorkoutLog]) -> Double? {
+        (last.keys.filter { $0 <= number }.max() ?? last.keys.min()).flatMap { last[$0]?.weightKG }
+    }
+
     /// The planned sets of one exercise: each starts with what was done in the same set last time, else with the
-    /// plan's number. A set that last time did not have takes the weight of the set before it. How hard a set was
-    /// is never filled in, because nobody has reported it yet.
+    /// plan's number. How hard a set was is never filled in, because nobody has reported it yet.
     static func start(_ exercise: Exercise, last: [Int: WorkoutLog]) -> [WorkoutSetInput] {
         let descriptor = ExerciseLogging.descriptor(for: exercise)
         return TrackedWorkout.setInputs(for: [exercise]).map { blank in
@@ -72,9 +81,7 @@ enum LastTime {
                 for: exercise, setNumber: blank.setNumber,
                 measuredWork: timed ?? PlayerTimeline.repTarget(exercise) ?? 0, signedLoadKG: 0, skipped: false
             )
-            if let near = last.keys.filter({ $0 < blank.setNumber }).max() ?? last.keys.min() {
-                input.weightKG = last[near]?.weightKG
-            }
+            if !last.isEmpty { input.weightKG = weight(ofSet: blank.setNumber, in: last) }
             return numbers(of: ExerciseLogging.normalized(input, descriptor: descriptor), in: blank)
         }
     }
@@ -174,7 +181,7 @@ enum LastTime {
         var next = up ? from + step : from - step
         if light, !up, from > 10 { next = max(10, next) }
         // Below zero is help from a band or a machine, which only a bodyweight movement knows.
-        if descriptor.kind != .bodyweight, from >= 0 { next = max(0, next) }
+        if descriptor.loadTip != .bodyweight, from >= 0 { next = max(0, next) }
         return (next * 100).rounded() / 100
     }
 

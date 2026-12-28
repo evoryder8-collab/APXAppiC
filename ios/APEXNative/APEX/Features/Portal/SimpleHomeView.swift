@@ -35,6 +35,7 @@ private struct CoachSimpleShortcut: View {
 
 struct SimpleHomeView: View {
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
     @State private var nudges = NudgeCenter.shared
@@ -320,114 +321,122 @@ struct SimpleHomeView: View {
                 .padding(.horizontal, 18)
             }
 
-            ScrollView {
-                /* The Dayline is taller than the viewport and owns a fixed-height
-                   geometry canvas. Keeping that canvas in a lazy stack can make
-                   SwiftUI repeatedly evict and remeasure it while a fast scroll
-                   crosses the viewport boundary, pinning the main thread in an
-                   AttributeGraph layout cycle. This screen has only a handful
-                   of cards, so eager layout is both bounded and stable. */
-                VStack(spacing: 0) {
-                    if showNextCard {
-                        // It keeps its own space below, because a card with nothing to offer takes none.
-                        NextStepCard(
-                            date: selectedDate,
-                            planned: { adaptivePlan },
-                            workouts: { nextWorkouts },
-                            open: open
-                        )
-                        .id("\(profile?.userID.uuidString ?? "") \(today)")
-                    }
-                    VStack(spacing: 15) {
-                        // A card for each day, so nothing typed or loaded for one day is saved on another.
-                        if !isFocused { RecoveryMorningCard(date: selectedDate).id(today) }
-
-                        if let targets {
-                            NutritionGlanceCard(
+            ScrollViewReader { page in
+                ScrollView {
+                    /* The Dayline is taller than the viewport and owns a fixed-height
+                       geometry canvas. Keeping that canvas in a lazy stack can make
+                       SwiftUI repeatedly evict and remeasure it while a fast scroll
+                       crosses the viewport boundary, pinning the main thread in an
+                       AttributeGraph layout cycle. This screen has only a handful
+                       of cards, so eager layout is both bounded and stable. */
+                    VStack(spacing: 0) {
+                        if showNextCard {
+                            // It keeps its own space below, because a card with nothing to offer takes none.
+                            NextStepCard(
                                 date: selectedDate,
-                                targets: targets,
-                                onEditTargets: { showTargetEditor = true },
-                                canEditTargets: session.coachClientPolicy.canRebuildFitnessPlan,
-                                onOpenCalendar: { showCalendar = true },
-                                completion: completion
+                                planned: { adaptivePlan },
+                                workouts: { nextWorkouts },
+                                open: open
                             )
-                            APEXDaylineView(
-                                date: selectedDate,
-                                onOpenComposer: { composerRequest = $0 },
-                                onAddMeal: { showMealSlotPicker = true },
-                                compact: false
-                            )
+                            .id("\(profile?.userID.uuidString ?? "") \(today)")
                         }
-
-                        metrics
-                        // A finished session leaves the page; the Training tile above still opens it.
-                        let unfinishedTraining = dailyTrainingSessions.filter { $0.completedSessionID == nil }
-                        if !unfinishedTraining.isEmpty {
-                            dailyTrainingList(unfinishedTraining)
-                        }
-                        if !isFocused {
-                            GroupWorkoutCard()
-                            if session.coachClientPolicy.canCreateCustomWorkouts {
-                                Button { showManualLogger = true } label: {
-                                    Label(language.text("Quick log"), systemImage: "square.and.pencil")
-                                        .font(APEXFont.body(14, weight: .semibold, cap: 32))
-                                        .frame(maxWidth: .infinity, minHeight: 44)
+                        VStack(spacing: 15) {
+                            // A card for each day, so nothing typed or loaded for one day is saved on another.
+                            if !isFocused {
+                                RecoveryMorningCard(date: selectedDate) {
+                                    // At the top of the page, or the number pad covers the weight.
+                                    withAnimation(reduceMotion ? nil : .snappy) { page.scrollTo(today, anchor: .top) }
                                 }
-                                .buttonStyle(.bordered)
-                                .tint(APEXColor.teal)
-                                .accessibilityIdentifier("simple-quick-log")
+                                .id(today)
                             }
-                        }
-                        CompletedWorkoutHistoryCards(date: selectedDate.apexDateKey, accent: APEXColor.teal)
-                        if !isFocused {
-                            WearableActivityCard(date: selectedDate)
-                            WorkoutInsightsCard(
-                                anchorDate: selectedDate.apexDateKey,
-                                accent: APEXColor.teal,
-                                collapsedInitially: true
-                            )
 
-                            if showGuidedPlan {
-                                ForEach(workoutPlans.compactMap(\.programDay)) { day in
-                                    if SimpleHomeLogic.completedSessionID(
-                                        sessions: session.data.workoutSessions,
-                                        ownerID: day.userID,
-                                        date: today,
-                                        programDayID: day.id
-                                    ) == nil,
-                                       workoutPlans.first(where: { $0.programDay?.id == day.id })?.exercises.isEmpty == false {
-                                        workoutShortcut(day: day)
+                            if let targets {
+                                NutritionGlanceCard(
+                                    date: selectedDate,
+                                    targets: targets,
+                                    onEditTargets: { showTargetEditor = true },
+                                    canEditTargets: session.coachClientPolicy.canRebuildFitnessPlan,
+                                    onOpenCalendar: { showCalendar = true },
+                                    completion: completion
+                                )
+                                APEXDaylineView(
+                                    date: selectedDate,
+                                    onOpenComposer: { composerRequest = $0 },
+                                    onAddMeal: { showMealSlotPicker = true },
+                                    compact: false
+                                )
+                            }
+
+                            metrics
+                            // A finished session leaves the page; the Training tile above still opens it.
+                            let unfinishedTraining = dailyTrainingSessions.filter { $0.completedSessionID == nil }
+                            if !unfinishedTraining.isEmpty {
+                                dailyTrainingList(unfinishedTraining)
+                            }
+                            if !isFocused {
+                                GroupWorkoutCard()
+                                if session.coachClientPolicy.canCreateCustomWorkouts {
+                                    Button { showManualLogger = true } label: {
+                                        Label(language.text("Quick log"), systemImage: "square.and.pencil")
+                                            .font(APEXFont.body(14, weight: .semibold, cap: 32))
+                                            .frame(maxWidth: .infinity, minHeight: 44)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .tint(APEXColor.teal)
+                                    .accessibilityIdentifier("simple-quick-log")
+                                }
+                            }
+                            CompletedWorkoutHistoryCards(date: selectedDate.apexDateKey, accent: APEXColor.teal)
+                            if !isFocused {
+                                WearableActivityCard(date: selectedDate)
+                                WorkoutInsightsCard(
+                                    anchorDate: selectedDate.apexDateKey,
+                                    accent: APEXColor.teal,
+                                    collapsedInitially: true
+                                )
+
+                                if showGuidedPlan {
+                                    ForEach(workoutPlans.compactMap(\.programDay)) { day in
+                                        if SimpleHomeLogic.completedSessionID(
+                                            sessions: session.data.workoutSessions,
+                                            ownerID: day.userID,
+                                            date: today,
+                                            programDayID: day.id
+                                        ) == nil,
+                                           workoutPlans.first(where: { $0.programDay?.id == day.id })?.exercises.isEmpty == false {
+                                            workoutShortcut(day: day)
+                                        }
+                                    }
+                                }
+
+                                if showOrbitShortcut, session.coachClientPolicy.canUseOrbit { orbitShortcut }
+                                if showBodyIndexShortcut { avatarShortcut }
+                            }
+
+                            SyncFooterLayout {
+                                PortalLanguagePicker()
+                                if session.failedSyncCount > 0 {
+                                    SyncIssuesButton(count: session.failedSyncCount) {
+                                        showingSyncIssues = true
+                                    }
+                                } else {
+                                    SyncStatus(pending: session.pendingSyncCount > 0) {
+                                        Label(language.text("Synced"), systemImage: "checkmark.icloud")
+                                            .font(APEXFont.mono(9))
+                                            .foregroundStyle(APEXColor.secondaryInk)
                                     }
                                 }
                             }
-
-                            if showOrbitShortcut, session.coachClientPolicy.canUseOrbit { orbitShortcut }
-                            if showBodyIndexShortcut { avatarShortcut }
+                            .padding(.top, 4)
                         }
-
-                        SyncFooterLayout {
-                            PortalLanguagePicker()
-                            if session.failedSyncCount > 0 {
-                                SyncIssuesButton(count: session.failedSyncCount) {
-                                    showingSyncIssues = true
-                                }
-                            } else {
-                                SyncStatus(pending: session.pendingSyncCount > 0) {
-                                    Label(language.text("Synced"), systemImage: "checkmark.icloud")
-                                        .font(APEXFont.mono(9))
-                                        .foregroundStyle(APEXColor.secondaryInk)
-                                }
-                            }
-                        }
-                        .padding(.top, 4)
                     }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 2)
+                    .padding(.bottom, 38)
+                    .dockClearance()
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 2)
-                .padding(.bottom, 38)
-.dockClearance()
+                .refreshable { await session.refresh() }
             }
-            .refreshable { await session.refresh() }
         }
         .apexEdgeDateSwipe(onPrevious: { changeDate(-1) }, onNext: { changeDate(1) })
         .sheet(isPresented: $showNudges) {
@@ -2640,10 +2649,28 @@ private struct RecoveryMorningCard: View {
     @State private var saving = false
     @FocusState private var focusedField: MorningCheckLogic.Field?
     let date: Date
+    let onOpen: () -> Void
     private var source: String { session.data.settings?.addons["recovery_data_source"]?.stringValue ?? "apple" }
     private var weightUnit: WeightUnit { .current(session.data.settings) }
     private var importedSleepHours: Double? {
         RecoveryAssessment.sleepDurationHours(session.data, date: date.apexDateKey)
+    }
+
+    private var dayWeight: MorningCheckLogic.DayWeight? {
+        MorningCheckLogic.weight(on: date.apexDateKey, data: session.data)
+    }
+
+    private func weightWithUnit(_ kilograms: Double) -> String {
+        MorningCheckLogic.weightText(kilograms: kilograms, unit: weightUnit, locale: language.language.locale) + " " + weightUnit.suffix
+    }
+
+    /// The day's weight for the closed card. A weight nobody typed says who measured it.
+    private var weightLine: String? {
+        switch dayWeight {
+        case .typed(let kilograms): weightWithUnit(kilograms)
+        case .measured(let kilograms): language.format("%@ from Apple Health", weightWithUnit(kilograms))
+        case .last, nil: nil
+        }
     }
 
     /* Today's explicit vendor score, if one was recorded. */
@@ -2684,6 +2711,7 @@ private struct RecoveryMorningCard: View {
         }
         .onAppear { load() }
         .animation(.snappy(duration: 0.22), value: expanded)
+        .onChange(of: expanded) { _, opened in if opened { onOpen() } }
     }
 
     private var summary: some View {
@@ -2691,71 +2719,81 @@ private struct RecoveryMorningCard: View {
         return Button {
             expanded.toggle()
         } label: {
-            StackingRow(spacing: 9, from: stacksFrom) {
-                Text(language.text("Morning check"))
-                    .font(APEXFont.display(expanded ? 17 : 14))
-                    .foregroundStyle(APEXColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                StackingRow(spacing: 9, from: stacksFrom) {
+                    Text(language.text("Morning check"))
+                        .font(APEXFont.display(expanded ? 17 : 14))
+                        .foregroundStyle(APEXColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                /* Collapsed, the line carries only what it can prove: the
-                   score if the watch supplied one, and nothing at all if it
-                   did not. The subtitle moves inside the editor, where there
-                   is room for it. */
-                if expanded {
-                    Text(collapsedSubtitle)
-                        .font(APEXFont.body(9, weight: .semibold))
+                    /* Collapsed, the line carries only what it can prove: the
+                       score if the watch supplied one, and nothing at all if it
+                       did not. The subtitle moves inside the editor, where there
+                       is room for it. */
+                    if expanded {
+                        Text(collapsedSubtitle)
+                            .font(APEXFont.body(9, weight: .semibold))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if textSize < stacksFrom { Spacer(minLength: 6) }
+
+                    if let headlineScore {
+                        Text("\(headlineScore)")
+                            .font(APEXFont.mono(15, weight: .bold))
+                            .foregroundStyle(statusTint)
+                        if let state = verdict?.state {
+                            /* One word at a glance. The full verdict sentence keeps
+                               its place in the body signals panel. */
+                            Text(language.text(stateLabel(state)).uppercased())
+                                .font(APEXFont.mono(8))
+                                .tracking(0.9)
+                                .foregroundStyle(statusTint)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(statusTint.opacity(0.12), in: Capsule())
+                        }
+                    } else if let importedSleepHours {
+                        Text(language.format("%.1f h", importedSleepHours))
+                            .font(APEXFont.mono(15, weight: .bold))
+                            .foregroundStyle(APEXColor.cyan)
+                        Text(language.text("Sleep").uppercased(with: language.language.locale))
+                            .font(APEXFont.mono(8))
+                            .tracking(0.9)
+                            .foregroundStyle(APEXColor.cyan)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(APEXColor.cyan.opacity(0.12), in: Capsule())
+                    } else {
+                        /* No score or measured sleep fact yet. Say so in one word
+                           rather than opening a form nobody asked for. */
+                        Text(language.text(!session.isDeveloperSandbox && health.isAuthorized ? "Waiting" : "Tap to add"))
+                            .font(APEXFont.mono(8))
+                            .tracking(0.9)
+                            .foregroundStyle(APEXColor.secondaryInk)
+                    }
+
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                }
+                if !expanded, let weightLine {
+                    Text(weightLine)
+                        .font(APEXFont.body(11, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-
-                if textSize < stacksFrom { Spacer(minLength: 6) }
-
-                if let headlineScore {
-                    Text("\(headlineScore)")
-                        .font(APEXFont.mono(15, weight: .bold))
-                        .foregroundStyle(statusTint)
-                    if let state = verdict?.state {
-                        /* One word at a glance. The full verdict sentence keeps
-                           its place in the body signals panel. */
-                        Text(language.text(stateLabel(state)).uppercased())
-                            .font(APEXFont.mono(8))
-                            .tracking(0.9)
-                            .foregroundStyle(statusTint)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(statusTint.opacity(0.12), in: Capsule())
-                    }
-                } else if let importedSleepHours {
-                    Text(language.format("%.1f h", importedSleepHours))
-                        .font(APEXFont.mono(15, weight: .bold))
-                        .foregroundStyle(APEXColor.cyan)
-                    Text(language.text("Sleep").uppercased(with: language.language.locale))
-                        .font(APEXFont.mono(8))
-                        .tracking(0.9)
-                        .foregroundStyle(APEXColor.cyan)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(APEXColor.cyan.opacity(0.12), in: Capsule())
-                } else {
-                    /* No score or measured sleep fact yet. Say so in one word
-                       rather than opening a form nobody asked for. */
-                    Text(language.text(!session.isDeveloperSandbox && health.isAuthorized ? "Waiting" : "Tap to add"))
-                        .font(APEXFont.mono(8))
-                        .tracking(0.9)
-                        .foregroundStyle(APEXColor.secondaryInk)
-                }
-
-                Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(APEXColor.secondaryInk)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            // The line stays thin, the finger gets its 44 points.
+            .contentShape(Rectangle().inset(by: -14))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("morning-check-summary")
         .accessibilityLabel(summaryAccessibilityLabel)
+        .accessibilityValue(weightLine ?? "")
         .accessibilityHint(headlineScore == nil ? "" : language.text(expanded ? "Collapse" : "Edit the score"))
     }
 
@@ -2806,29 +2844,36 @@ private struct RecoveryMorningCard: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(language.text("Morning weight"))
                     .font(APEXFont.body(9, weight: .bold))
-                HStack(spacing: 8) {
+                StackingRow(spacing: 8) {
                     HStack(spacing: 8) {
-                        if !textSize.isAccessibilitySize {
-                            Image(systemName: "scalemass")
-                                .foregroundStyle(APEXColor.cyan)
+                        HStack(spacing: 8) {
+                            if !textSize.isAccessibilitySize {
+                                Image(systemName: "scalemass")
+                                    .foregroundStyle(APEXColor.cyan)
+                            }
+                            TextField(language.text("Weight"), text: $weight, prompt: textSize.isAccessibilitySize ? Text(verbatim: "0") : nil)
+                                .keyboardType(.decimalPad)
+                                .focused($focusedField, equals: .weight)
+                                .accessibilityIdentifier("morning-weight")
+                                .font(APEXFont.mono(15))
+                            Text(weightUnit.suffix)
+                                .font(APEXFont.mono(11, weight: .bold))
+                                .fixedSize()
+                                .foregroundStyle(APEXColor.secondaryInk)
                         }
-                        TextField(language.text("Weight"), text: $weight, prompt: textSize.isAccessibilitySize ? Text(verbatim: "0") : nil)
-                            .keyboardType(.decimalPad)
-                            .focused($focusedField, equals: .weight)
-                            .accessibilityIdentifier("morning-weight")
-                            .font(APEXFont.mono(15))
-                        Text(weightUnit.suffix)
-                            .font(APEXFont.mono(11, weight: .bold))
-                            .fixedSize()
-                            .foregroundStyle(APEXColor.secondaryInk)
+                        .padding([.leading, .vertical], 11)
+                        .tapFocusesField()
+                        hideKeyboard(in: .weight)
                     }
-                    .padding([.leading, .vertical], 11)
-                    .tapFocusesField()
-                    hideKeyboard(in: .weight)
+                    .padding(.trailing, 11)
+                    .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
+                    .overlay { refusedOutline(.weight) }
+                    HStack(spacing: 8) {
+                        weightStep(up: false)
+                        weightStep(up: true)
+                    }
                 }
-                .padding(.trailing, 11)
-                .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
-                .overlay { refusedOutline(.weight) }
+                if weight.isEmpty { weightSource }
                 if refused.contains(.weight) { refusal(MorningCheckLogic.weightRefusal(weightUnit)) }
             }
             Text(language.text(source == "other" ? "Enter the 0 to 100 score your own watch or app gives you. Apple Health context is still imported automatically." : "HealthKit exposes measured sleep duration and stages, but not Apple's Sleep Score to third-party apps. Enter the score shown in the Sleep app to use it in FITR MAX."))
@@ -2841,9 +2886,64 @@ private struct RecoveryMorningCard: View {
                 .accessibilityIdentifier("morning-save")
                 .buttonStyle(.borderedProminent)
                 .tint(APEXColor.green)
-                .controlSize(.small)
+                .controlSize(.large)
+                // A capsule on one line, but three lines of large text need straight corners.
+                .buttonBorderShape(.roundedRectangle(radius: 25))
         }
     }
+    /// The weight an empty field already has: measured, so nothing is left to do, or the last one, one tap away.
+    @ViewBuilder
+    private var weightSource: some View {
+        switch dayWeight {
+        case .measured(let kilograms):
+            Label(language.format("%@ from Apple Health", weightWithUnit(kilograms)), systemImage: "heart.fill")
+                .font(APEXFont.body(11, weight: .semibold))
+                .foregroundStyle(APEXColor.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("morning-weight-measured")
+        case .last(let kilograms):
+            Button {
+                weight = MorningCheckLogic.weightText(kilograms: kilograms, unit: weightUnit, locale: language.language.locale)
+            } label: {
+                Text(language.format("Same as last time, %@", weightWithUnit(kilograms)))
+                    .font(APEXFont.body(11, weight: .bold))
+                    .foregroundStyle(APEXColor.violet)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("morning-weight-same")
+        case .typed, nil: EmptyView()
+        }
+    }
+
+    private func weightStep(up: Bool) -> some View {
+        let next = steppedWeight(up: up)
+        return Button {
+            if let next { weight = next }
+        } label: {
+            Group { if up { Image(systemName: "plus") } else { MinusSymbol() } }
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(APEXColor.ink)
+                .frame(width: 44, height: 44)
+                .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .disabled(next == nil)
+        .accessibilityLabel(language.stepLabel("Weight", up: up))
+        .accessibilityValue(weight.isEmpty ? "" : "\(weight) \(weightUnit.suffix)")
+        .accessibilityIdentifier(up ? "morning-weight-up" : "morning-weight-down")
+    }
+
+    private func steppedWeight(up: Bool) -> String? {
+        let start: Double? = switch dayWeight {
+        case .typed(let kilograms), .measured(let kilograms), .last(let kilograms): kilograms
+        case nil: nil
+        }
+        return MorningCheckLogic.steppedWeight(weight, up: up, from: start, unit: weightUnit, locale: language.language.locale)
+    }
+
     @ViewBuilder
     private func hideKeyboard(in field: MorningCheckLogic.Field) -> some View {
         if focusedField == field {
@@ -2903,16 +3003,21 @@ private struct RecoveryMorningCard: View {
         recovery = row["recovery_pct"]?.numberValue.map { String(Int($0)) } ?? ""
     }
     private func save() {
+        let measured = if case .measured = dayWeight { true } else { false }
         let entry = MorningCheckLogic.entry(
             sleep: sleep,
             recovery: recovery,
             weight: weight,
             source: source,
-            weightUnit: weightUnit
+            weightUnit: weightUnit,
+            weightIsMeasured: measured
         )
         refused = entry.refused
-        guard entry.sleepScore != nil || entry.weightKG != nil,
-              let operation = session.accountOperationLease() else { return }
+        guard entry.sleepScore != nil || entry.weightKG != nil else {
+            expanded = !entry.refused.isEmpty
+            return
+        }
+        guard let operation = session.accountOperationLease() else { return }
         saving = true
         Task {
             defer { saving = false }

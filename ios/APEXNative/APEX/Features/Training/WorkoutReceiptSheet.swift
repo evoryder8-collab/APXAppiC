@@ -538,36 +538,13 @@ struct WorkoutReceiptSheet: View {
 
     private func factValues(_ log: WorkoutLog) -> Binding<ExerciseFactValues> {
         Binding(
-            get: {
-                let current = currentLog(log.id) ?? log
-                return ExerciseFactValues(
-                    reps: current.reps,
-                    signedLoadKG: current.weightKG,
-                    rir: current.rir,
-                    durationSeconds: current.durationSeconds,
-                    distanceMeters: current.distanceMeters,
-                    contacts: current.contacts,
-                    rounds: current.rounds,
-                    workSeconds: current.workSeconds,
-                    recoverySeconds: current.recoverySeconds,
-                    rirDefaulted: current.rirDefaulted
-                )
-            },
+            get: { WorkoutReceipt.editInput(currentLog(log.id) ?? log).facts },
             set: { values in
                 guard let current = currentLog(log.id) else { return }
                 var draft = WorkoutReceipt.editInput(current, plannedUnit: plannedUnit(current))
                 // Emptying a time or a count to type a new one keeps its field.
                 retypedUnits[log.id] = draft.repUnit ?? "reps"
-                draft.reps = values.reps
-                draft.weightKG = values.signedLoadKG
-                draft.rir = values.rir
-                if values.rirWasEdited { draft.rirDefaulted = false }
-                draft.durationSeconds = values.durationSeconds
-                draft.distanceMeters = values.distanceMeters
-                draft.contacts = values.contacts
-                draft.rounds = values.rounds
-                draft.workSeconds = values.workSeconds
-                draft.recoverySeconds = values.recoverySeconds
+                draft.facts = values
                 saveSetEdit(current.id, draft: draft)
             }
         )

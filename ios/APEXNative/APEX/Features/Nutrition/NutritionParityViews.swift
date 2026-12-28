@@ -965,7 +965,7 @@ struct APEXDaylineView: View {
             /* A saved schedule can move a block's time; the block keeps its
                place either way. */
             let planned = session.data.meals
-                .first { normalize(slot(for: $0)) == normalize(block.kind) }
+                .first { MealBlocks.kind(for: $0) == block.kind }
             let scheduledMinute = minute(ofClock: block.time)
             let timing = MealTimingEngine.daylineMealTiming(
                 loggedAt: match?.loggedAt,
@@ -1704,16 +1704,6 @@ struct APEXDaylineView: View {
         String(format: "%02d:%02d", minute / 60, minute % 60)
     }
 
-    private func slot(for meal: Meal) -> String {
-        let name = meal.name.lowercased()
-        if name.contains("breakfast") { return "breakfast" }
-        if name.contains("lunch") { return "lunch" }
-        if name.contains("dinner") { return "dinner" }
-        if name.contains("post") { return "post_workout" }
-        if name.contains("snack") { return "snack" }
-        return normalize(meal.name)
-    }
-
     private func normalize(_ value: String) -> String {
         value.lowercased()
             .replacingOccurrences(of: "-", with: "_")
@@ -2033,27 +2023,22 @@ struct MealSlotPickerSheet: View {
     @State private var customName = ""
     @State private var customTime = Date()
 
-    private var slots: [MealSlotChoice] {
-        MealBlocks.normalized(session.data.settings?.addons["meal_blocks"]).map {
-            MealSlotChoice(name: $0.kind == "post_workout" ? "Post-workout" : $0.label, slot: $0.kind, time: $0.time)
-        }
-    }
-
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 11) {
-                    ForEach(slots) { slot in
+                    ForEach(MealBlocks.normalized(session.data.settings?.addons["meal_blocks"])) { block in
+                        let name = block.kind == "post_workout" ? "Post-workout" : block.label
                         Button {
-                            onSelect(.create(date: date, slot: slot.slot, name: slot.name))
+                            onSelect(.create(date: date, slot: block.kind, name: name))
                             dismiss()
                         } label: {
                             HStack {
                                 StackingRow {
-                                    Text(language.text(slot.name))
+                                    Text(language.text(name))
                                         .font(APEXFont.display(19))
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                    Text(slot.time)
+                                    Text(block.time)
                                         .font(APEXFont.mono(11))
                                         .foregroundStyle(APEXColor.secondaryInk)
                                 }
@@ -2103,13 +2088,6 @@ struct MealSlotPickerSheet: View {
             }
         }
     }
-}
-
-private struct MealSlotChoice: Identifiable {
-    let name: String
-    let slot: String
-    let time: String
-    var id: String { slot }
 }
 
 struct NutritionCalendarSheet: View {

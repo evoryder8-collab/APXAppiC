@@ -2263,6 +2263,12 @@ struct DashboardData: Codable, Sendable {
         return zone
     }
 
+    var accountCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = accountTimeZone
+        return calendar
+    }
+
     func companionDayClock(supportsAccountDay: Bool) -> CompanionDayClock {
         let usesAccountZone = supportsAccountDay && settings?.addons["time_zone"]?.stringValue != nil
         return CompanionDayClock(zoneID: usesAccountZone ? accountTimeZone.identifier : nil)

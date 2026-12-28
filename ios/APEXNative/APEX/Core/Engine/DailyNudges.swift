@@ -151,12 +151,17 @@ enum DailyNudges {
     /// from `calendar`, the phone's own, and the components carry a Gregorian calendar for
     /// the system to read them with. Read on a Buddhist calendar, 2026 ended centuries ago.
     static func eveningTrigger(for day: String, now: Date, calendar: Calendar = .current) -> DateComponents? {
+        trigger(for: day, minute: eveningHour * 60 + eveningMinute, now: now, calendar: calendar)
+    }
+
+    /// The same for any minute of a day, which the reminders for meals and supplements use.
+    static func trigger(for day: String, minute: Int, now: Date, calendar: Calendar) -> DateComponents? {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         var gregorian = Calendar(identifier: .gregorian)
         gregorian.timeZone = calendar.timeZone
         let slot = DateComponents(
-            calendar: gregorian, year: parts[0], month: parts[1], day: parts[2], hour: eveningHour, minute: eveningMinute
+            calendar: gregorian, year: parts[0], month: parts[1], day: parts[2], hour: minute / 60, minute: minute % 60
         )
         guard let moment = gregorian.date(from: slot), moment > now else { return nil }
         return slot

@@ -566,33 +566,48 @@ final class StandardAccountPlanTests: XCTestCase {
         return (friday, tuesday)
     }
 
-    private func loggedSet(_ exercise: Exercise, _ weightKG: Double?, at createdAt: String) -> WorkoutLog {
+    private func loggedSet(
+        _ exercise: Exercise, _ weightKG: Double?, at createdAt: String, set: Int = 1, session: UUID = UUID()
+    ) -> WorkoutLog {
         WorkoutLog(
-            id: UUID(), userID: owner, sessionID: UUID(), exerciseID: exercise.id, exerciseName: exercise.name,
-            setNumber: 1, weightKG: weightKG, reps: 12, rir: nil, movementID: exercise.movementID,
+            id: UUID(), userID: owner, sessionID: session, exerciseID: exercise.id, exerciseName: exercise.name,
+            setNumber: set, weightKG: weightKG, reps: 12, rir: nil, movementID: exercise.movementID,
             skipped: false, overrideFlag: false, createdAt: createdAt
         )
     }
 
+    /// The finished workout a logged set belongs to: without it the set is nobody's last time.
+    private func workout(of log: WorkoutLog) -> WorkoutSession {
+        WorkoutSession(
+            id: log.sessionID, userID: owner, date: String(log.createdAt.prefix(10)), programDayID: UUID(), isLite: false,
+            isDeload: false, isEventRecovery: false, completed: true, qualityScore: 1, startedAt: nil,
+            completedAt: log.createdAt, notes: ""
+        )
+    }
+
+    private func startingWeight(
+        _ exercise: Exercise, set: Int = 1, recorded: [WorkoutSetInput] = [], after logs: [WorkoutLog]
+    ) -> Double {
+        WorkoutPlayerView.startingWeight(for: exercise, set: set, recorded: recorded, last: LastTime.sets(
+            for: exercise, ownerID: owner, through: "2026-12-28", sessions: logs.map(workout(of:)), logs: logs
+        ))
+    }
+
     func testAnEntryWithItsOwnLoggedWeightStartsThereEvenAfterAHeavierSetOfTheSameMovementElsewhere() throws {
         let curl = try curlOnBothDays()
-        let logs = [
+        XCTAssertEqual(startingWeight(curl.friday, after: [
             loggedSet(curl.friday, 10, at: "2026-11-27T07:00:00Z"),
             loggedSet(curl.friday, 12.5, at: "2026-12-04T07:00:00Z"),
             loggedSet(curl.tuesday, 20, at: "2026-12-08T07:00:00Z"),
-        ]
-
-        XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.friday, in: logs), 12.5)
+        ]), 12.5)
     }
 
     func testAnEntryNeverLoggedStartsAtTheLastWeightUsedForTheSameMovement() throws {
         let curl = try curlOnBothDays()
-        let logs = [
+        XCTAssertEqual(startingWeight(curl.tuesday, after: [
             loggedSet(curl.friday, 12.5, at: "2026-12-04T07:00:00Z"),
             loggedSet(curl.friday, 10, at: "2026-11-27T07:00:00Z"),
-        ]
-
-        XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.tuesday, in: logs), 12.5)
+        ]), 12.5)
     }
 
     func testASetLoggedWithoutAWeightIsNotTheLastWeight() throws {
@@ -602,31 +617,40 @@ final class StandardAccountPlanTests: XCTestCase {
             loggedSet(curl.friday, nil, at: "2026-12-04T07:00:00Z"),
             loggedSet(curl.tuesday, nil, at: "2026-12-08T07:00:00Z"),
         ]
-
-        XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.friday, in: logs), 12.5)
-        XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.tuesday, in: logs), 12.5)
+        XCTAssertEqual(startingWeight(curl.friday, after: logs), 12.5)
+        XCTAssertEqual(startingWeight(curl.tuesday, after: logs), 12.5)
     }
 
-    func testALoadCorrectedInThisWorkoutCarriesToTheNextSet() throws {
+    func testEachSetStartsAtItsOwnLastWeightUntilOneIsChanged() throws {
         let curl = try curlOnBothDays()
         let history = [loggedSet(curl.friday, 10, at: "2026-11-27T07:00:00Z")]
-        func typed(_ weightKG: Double?, skipped: Bool = false) -> WorkoutSetInput {
+        func typed(_ weightKG: Double?, set: Int = 1, skipped: Bool = false) -> WorkoutSetInput {
             WorkoutSetInput(
-                exerciseID: curl.tuesday.id, exerciseName: curl.tuesday.name, setNumber: 1,
+                exerciseID: curl.tuesday.id, exerciseName: curl.tuesday.name, setNumber: set,
                 weightKG: weightKG, reps: skipped ? nil : 10, rir: nil,
                 movementID: curl.tuesday.movementID, skipped: skipped
             )
         }
-        XCTAssertEqual(WorkoutPlayerView.startingWeight(for: curl.tuesday, recorded: [], history: history), 10)
-        XCTAssertEqual(WorkoutPlayerView.startingWeight(for: curl.tuesday, recorded: [typed(12.5)], history: history), 12.5)
+        func next(_ set: Int, _ recorded: [WorkoutSetInput], after logs: [WorkoutLog]) -> Double {
+            startingWeight(curl.tuesday, set: set, recorded: recorded, after: logs)
+        }
+        XCTAssertEqual(next(1, [], after: history), 10)
+        XCTAssertEqual(next(2, [typed(12.5)], after: history), 12.5)
+        XCTAssertEqual(next(2, [typed(nil, skipped: true)], after: history), 10, "A skipped set says nothing about the load.")
         XCTAssertEqual(
-            WorkoutPlayerView.startingWeight(for: curl.tuesday, recorded: [typed(nil, skipped: true)], history: history), 10,
-            "A skipped set says nothing about the load."
-        )
-        XCTAssertEqual(
-            WorkoutPlayerView.startingWeight(for: curl.tuesday, recorded: [typed(nil)], history: history), 0,
+            next(2, [typed(nil)], after: history), 0,
             "A set saved with no load is a correction too: the next one must not go back to history."
         )
+
+        // 10, 12.5 and 15 kg last time, all in one workout.
+        let first = history[0]
+        let steps = [first] + [12.5, 15].enumerated().map {
+            loggedSet(curl.friday, $1, at: first.createdAt, set: $0 + 2, session: first.sessionID)
+        }
+        XCTAssertEqual(next(2, [typed(10)], after: steps), 12.5, "the same start keeps last time's steps")
+        XCTAssertEqual(next(3, [typed(12.5), typed(12.5, set: 2)], after: steps), 12.5, "a changed weight stays until it is changed again")
+        XCTAssertEqual(next(3, [typed(11), typed(12.5, set: 2)], after: steps), 12.5, "back at last time's number is a choice too")
+        XCTAssertEqual(next(4, [typed(10)], after: steps), 15)
     }
 
     func testAFocusT25SessionCanBeSavedOnceItsTimeIsUp() {
@@ -698,6 +722,7 @@ final class StandardAccountPlanTests: XCTestCase {
         let curl = try XCTUnwrap(planned.first { $0.movementID == "dumbbell_curl" })
         let squat = try XCTUnwrap(planned.first { $0.movementID == "bodyweight_squat" })
         data.workoutLogs = [loggedSet(curl, 5, at: "2026-11-27T07:00:00Z")]
+        data.workoutSessions += data.workoutLogs.map(workout(of:))
 
         let added = GuidedWorkout.missingPlannedLogs(for: finished, in: data, now: "2026-12-04T09:00:00Z")
 
@@ -742,21 +767,17 @@ final class StandardAccountPlanTests: XCTestCase {
         let curl = try curlOnBothDays()
         let squat = try XCTUnwrap(data().exercises.first { $0.movementID == "bodyweight_squat" })
 
-        XCTAssertEqual(WorkoutPlayerView.suggestedWeight(for: curl.tuesday, in: []), 0)
-        XCTAssertEqual(
-            WorkoutPlayerView.suggestedWeight(for: curl.tuesday, in: [loggedSet(squat, 40, at: "2026-12-04T07:00:00Z")]), 0
-        )
+        XCTAssertEqual(startingWeight(curl.tuesday, after: []), 0)
+        XCTAssertEqual(startingWeight(curl.tuesday, after: [loggedSet(squat, 40, at: "2026-12-04T07:00:00Z")]), 0)
     }
 
-    func testAnEntryWithNoMovementAndNoHistoryStartsAtZero() throws {
+    func testAnEntryWithNoMovementStartsAtTheLastWeightUnderItsName() throws {
         var curl = try curlOnBothDays()
         curl.friday.movementID = nil
         curl.tuesday.movementID = nil
-
-        XCTAssertEqual(
-            WorkoutPlayerView.suggestedWeight(
-                for: curl.tuesday, in: [loggedSet(curl.friday, 12.5, at: "2026-12-04T07:00:00Z")]
-            ), 0
-        )
+        let logs = [loggedSet(curl.friday, 12.5, at: "2026-12-04T07:00:00Z")]
+        XCTAssertEqual(startingWeight(curl.tuesday, after: logs), 12.5, "the same name, as on the tracked page")
+        curl.tuesday.name = "Something of my own"
+        XCTAssertEqual(startingWeight(curl.tuesday, after: logs), 0)
     }
 }

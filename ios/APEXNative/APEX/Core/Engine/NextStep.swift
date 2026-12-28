@@ -78,9 +78,7 @@ enum NextStep {
 
     /// The minute of the account's day, wherever the phone is.
     static func minute(at now: Date, in data: DashboardData) -> Int {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = data.accountTimeZone
-        let clock = calendar.dateComponents([.hour, .minute], from: now)
+        let clock = data.accountCalendar.dateComponents([.hour, .minute], from: now)
         return (clock.hour ?? 0) * 60 + (clock.minute ?? 0)
     }
 
@@ -101,7 +99,16 @@ enum NextStep {
             return .step(Step(id: "water", minute: input.minute, isDue: true, kind: .water(evenML: even)))
         }
         if let coming { return step(coming) }
-        return open.isEmpty && !waterOpen ? .allDone : nil
+        return open.isEmpty && !waterOpen && hasLogged(input) ? .allDone : nil
+    }
+
+    /// A day that asked for nothing is not a day on which everything was logged.
+    private static func hasLogged(_ input: Input) -> Bool {
+        let (data, owner, day) = (input.data, input.ownerID, input.day)
+        return (input.water?.intakeML ?? 0) > 0
+            || !MealBlocks.answered(on: day, ownerID: owner, data: data).isEmpty
+            || data.supplementLogs.contains { $0.userID == owner && $0.date == day }
+            || data.workoutSessions.contains { $0.userID == owner && $0.date == day && $0.completed }
     }
 
     private static func isEarlier(_ left: Candidate, _ right: Candidate) -> Bool {
@@ -157,7 +164,7 @@ enum NextStep {
             let open = group.items.filter { !taken.contains($0.id) }
             guard !open.isEmpty else { return nil }
             // Nobody is asked about the morning's supplements in the evening.
-            return Candidate(id: "supplements:\(group.label)", minute: group.minute,
+            return Candidate(id: ["supplements", String(group.minute), group.label].joined(separator: ":"), minute: group.minute,
                              until: group.isLoose ? 1_440 : group.minute + 360,
                              kind: .supplements(label: group.label, open: open))
         }

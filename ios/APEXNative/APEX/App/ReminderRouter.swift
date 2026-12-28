@@ -1,0 +1,115 @@
+import Foundation
+@preconcurrency import UserNotifications
+
+/// The app's one notification delegate. It reads what the person answered and hands it to the session, which may still
+/// be starting.
+@MainActor
+final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = ReminderRouter()
+    private weak var session: AppSession?
+
+    /// Before the app has finished launching, or iOS drops the answer that launched it.
+    func start(for session: AppSession) {
+        self.session = session
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    /// With the app open a reminder goes to the notification list and never over what the person is doing.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler present: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        present(.list)
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler finished: @escaping () -> Void
+    ) {
+        let content = response.notification.request.content
+        let topic = ReminderTopic(userInfo: content.userInfo), action = ReminderAction(rawValue: response.actionIdentifier)
+        let title = content.title, body = content.body
+        nonisolated(unsafe) let finished = finished
+        Task { @MainActor in
+            if let topic { await self.session?.answerReminder(topic, with: action, title: title, body: body) }
+            finished()
+        }
+    }
+}
+
+extension AppSession {
+    /// "Log it", "Taken", "Later" and "Undo" work without opening the app. Everything else opens the reminder's own place.
+    func answerReminder(_ topic: ReminderTopic, with action: ReminderAction?, title: String, body: String) async {
+        switch action {
+        case .change, nil: reminderVisit = topic
+        case .later: await NudgeCenter.shared.remindAgain(title: title, body: body, topic: topic)
+        case let action?: await answerInBackground(topic, with: action, title: title, body: body)
+        }
+    }
+
+    /// The person walks away believing it is done, so silence is only allowed when it is. The warning is set first and
+    /// arrives by itself if iOS stops the app halfway.
+    private func answerInBackground(_ topic: ReminderTopic, with action: ReminderAction, title: String, body: String) async {
+        let centre = NudgeCenter.shared
+        let warning = LanguageState.shared.text(
+            action == .undo ? "Still logged. Open FITR MAX to change it." : "Not saved yet. Open FITR MAX to finish."
+        )
+        await centre.post(title: title, body: warning, topic: topic, after: 25)
+        do {
+            let operation = try await operationForReminder(ownerID: topic.ownerID)
+            let receipt = try await saveReminderAnswer(topic, with: action, body: body, operation: operation)
+            centre.withdrawNote(about: topic)
+            guard let receipt else { return }
+            await centre.post(title: title, body: receipt.body, topic: ReminderTopic(ownerID: topic.ownerID, subject: receipt.subject))
+        } catch {
+            await centre.post(title: title, body: warning, topic: topic)
+            reminderVisit = topic
+        }
+    }
+
+    /// Saves the answer and returns what to tell the person, with the subject the note then has. Nothing after "Undo".
+    func saveReminderAnswer(
+        _ topic: ReminderTopic, with action: ReminderAction, body: String, operation: AccountOperationLease
+    ) async throws -> (body: String, subject: ReminderTopic.Subject)? {
+        guard operation.ownerID == topic.ownerID, accountOperationIsCurrent(operation) else { throw CancellationError() }
+        let language = LanguageState.shared
+        switch (action, topic.subject) {
+        case (.log, .meal(let day, let kind, let usual?, let kcal)):
+            // The website or another device may have logged this meal since.
+            guard !MealBlocks.answered(on: day, ownerID: operation.ownerID, data: data).contains(kind) else {
+                return (language.text("Already logged. Nothing was added."), topic.subject)
+            }
+            // Exactly the meal the person read, or none.
+            guard let suggestion = UsualMeal.suggestions(block: kind, on: day, ownerID: operation.ownerID, data: data)
+                .first(where: { $0.id == usual && Int($0.kcal.rounded()) == kcal }),
+                let meal = try await logUsualMeal(suggestion, on: day, operation: operation)
+            else { throw CancellationError() }
+            return (language.format("Logged, %d kcal", Int(suggestion.kcal.rounded())), .savedMeal(day: day, kind: kind, id: meal.id))
+        case (.taken, .supplements(let day, let slot, let ids)):
+            let ticked = try await setSupplements(ids, taken: true, on: day, operation: operation)
+            guard !ticked.isEmpty else { return (language.text("Already logged. Nothing was added."), topic.subject) }
+            return (language.format("Taken: %@", body), .takenSupplements(day: day, slot: slot, ids: ticked))
+        case (.undo, .savedMeal(_, _, let id)):
+            if let meal = data.loggedMeals.first(where: { $0.id == id && $0.userID == operation.ownerID }) {
+                try await deleteLoggedMeal(meal, operation: operation)
+            }
+            return nil
+        case (.undo, .takenSupplements(let day, _, let ids)):
+            try await setSupplements(ids, taken: false, on: day, operation: operation)
+            return nil
+        default: throw CancellationError()
+        }
+    }
+
+    /// Meal and supplement reminders ring only after iOS agreed. False: it did not, and nothing was switched on.
+    func setMealReminders(_ on: Bool, operation: AccountOperationLease) async throws -> Bool {
+        let centre = NudgeCenter.shared
+        if on, !isDeveloperSandbox {
+            guard await centre.requestPermission(ownerID: operation.ownerID) else { return false }
+            guard accountOperationIsCurrent(operation) else { throw CancellationError() }
+        }
+        centre.setMealReminders(agreed: on, ownerID: operation.ownerID)
+        try await updateSettings({ $0.notificationsOn = on }, operation: operation)
+        return true
+    }
+}

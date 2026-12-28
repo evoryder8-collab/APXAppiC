@@ -20,7 +20,16 @@ enum UsualMeal {
         let basis: Basis
 
         var kcal: Double { items.reduce(0) { $0 + $1.nutrients.kcal } }
-        var proteinG: Double { items.reduce(0) { $0 + $1.nutrients.proteinG } }
+
+        /// Why this meal is offered on `day`, the same words on the Next card and on the meal page.
+        @MainActor
+        func reason(on day: String, language: LanguageState) -> String {
+            guard case .last(let eaten) = basis, let date = APEXDateMath.date(from: eaten) else { return language.text("Your usual") }
+            if eaten == APEXDateMath.adding(days: -1, to: day) { return language.text("Same as yesterday") }
+            return language.format("Last time, %@", date.formatted(
+                Date.FormatStyle(locale: language.language.locale, calendar: APEXDateMath.calendar, timeZone: .gmt).weekday(.wide)
+            ))
+        }
     }
 
     static let memoryDays = 28

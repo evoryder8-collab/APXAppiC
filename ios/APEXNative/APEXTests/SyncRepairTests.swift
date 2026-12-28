@@ -317,6 +317,23 @@ final class SyncRepairTests: XCTestCase {
         XCTAssertEqual(failed.map(\.id), [edit.id])
     }
 
+    func testAnOldRefusedFoodCorrectionCannotUndoANewerOne() async throws {
+        let owner = UUID(), food = UUID(), root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineStore(rootURL: root)
+        for table in ["foods", "food_preferences"] {
+            let old = try OfflineOperation.upsert(["id": food], table: table, onConflict: nil)
+            try await store.enqueue(old, for: owner)
+            try await store.quarantine(old, reason: "Invalid", for: owner)
+            let newer = try OfflineOperation.upsert(["id": food], table: table, onConflict: nil)
+            try await store.enqueue(newer, for: owner)
+            try await store.acknowledge(newer, for: owner)
+            try await store.resolveFailure(old.id, retry: true, for: owner)
+            let pending = try await store.pendingOperations(for: owner)
+            XCTAssertTrue(pending.isEmpty, table)
+        }
+    }
+
     func testRemovedSetsStayRetryableAfterNewerSessionEditSyncs() async throws {
         let owner = UUID(), session = UUID(), root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

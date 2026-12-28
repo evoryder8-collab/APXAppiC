@@ -24,12 +24,19 @@ struct SupplementGroup {
             }
         }
         let due = data.supplements.filter { $0.userID == ownerID && !$0.archived && (trains || !$0.trainingDaysOnly) }
-        return Dictionary(grouping: due, by: \.groupLabel).map { label, items in
-            let times = items.map(time)
-            return SupplementGroup(
-                label: label, items: items.sorted { $0.sortOrder < $1.sortOrder },
-                minute: min(1_439, max(0, times.map(\.minute).min() ?? 0)), isLoose: times.contains(where: \.isLoose)
-            )
+        return Dictionary(grouping: due, by: \.groupLabel).flatMap { label, items in
+            // One label can hold a morning and an evening dose: more than an hour later is a time of its own.
+            var parts: [[(item: Supplement, minute: Int, isLoose: Bool)]] = []
+            for next in items.map({ (item: $0, minute: time($0).minute, isLoose: time($0).isLoose) }).sorted(by: { $0.minute < $1.minute }) {
+                if let first = parts.last?.first, next.minute - first.minute <= 60 { parts[parts.count - 1].append(next) }
+                else { parts.append([next]) }
+            }
+            return parts.map { part in
+                SupplementGroup(
+                    label: label, items: part.map(\.item).sorted { $0.sortOrder < $1.sortOrder },
+                    minute: min(1_439, max(0, part[0].minute)), isLoose: part.contains(where: \.isLoose)
+                )
+            }
         }
     }
 }

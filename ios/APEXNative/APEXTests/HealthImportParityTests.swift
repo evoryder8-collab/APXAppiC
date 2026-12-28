@@ -1138,7 +1138,7 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
     func testRemindersNeverHoldTheMainThread() throws {
         let centre = "UNUserNotificationCenter.current()"
         let phone = withoutWhitespace(try source("APEX/Core/Engine/NudgeCenter.swift")).components(separatedBy: centre)
-        XCTAssertEqual(phone.count, 6)
+        XCTAssertEqual(phone.count, 8)
         for before in phone.dropLast() { XCTAssertTrue(before.hasSuffix("queue.async{"), String(before.suffix(80))) }
 
         // On the Watch every call stands in a function that no actor holds.
