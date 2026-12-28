@@ -93,6 +93,11 @@ final class CelebrationCardUITests: XCTestCase {
             spoken[kind] = card.label
             sleep(2)
             capture("\(name)-\(kind)")
+            if card.frame.maxY > next.frame.minY {
+                app.swipeUp()
+                capture("\(name)-\(kind)-end")
+                app.swipeDown()
+            }
             next.tap()
         }
         // Past the page with the tick and the hint, back to the first kind.

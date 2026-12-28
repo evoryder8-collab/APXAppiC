@@ -96,7 +96,8 @@ struct TipRow: View {
                 }
             }
             .padding(.vertical, isLarge ? 0 : 13)
-            .padding(.bottom, action == nil ? 0 : -10)
+            // The action's 44 points already hold the air under it.
+            .padding(.bottom, action == nil || isLarge ? 0 : -10)
             .frame(maxWidth: .infinity, alignment: .leading)
             if !isLarge { closeButton }
         }
@@ -110,16 +111,16 @@ struct TipRow: View {
 
     private var bulb: some View {
         Image(systemName: "lightbulb.fill")
-            .font(.system(size: 15, weight: .semibold))
+            .font(APEXFont.body(15, weight: .semibold, cap: 28))
             .foregroundStyle(APEXColor.amber)
-            .frame(width: 20, height: 44)
+            .frame(minWidth: 20, minHeight: 44)
             .accessibilityHidden(true)
     }
 
     private var closeButton: some View {
         Button(language.text("Close"), systemImage: "xmark", action: close)
             .labelStyle(.iconOnly)
-            .font(.system(size: 13, weight: .semibold))
+            .font(APEXFont.body(13, weight: .semibold, cap: 22))
             .foregroundStyle(APEXColor.secondaryInk)
             .frame(width: 44, height: 44)
             .contentShape(.rect)
