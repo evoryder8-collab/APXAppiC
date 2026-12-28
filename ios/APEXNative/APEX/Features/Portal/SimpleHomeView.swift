@@ -3069,6 +3069,8 @@ private struct RecoveryMorningCard: View {
                 .buttonStyle(.borderedProminent)
                 .tint(APEXColor.green)
                 .controlSize(.large)
+                // A capsule on one line, but three lines of large text need straight corners.
+                .buttonBorderShape(.roundedRectangle(radius: 25))
         }
     }
     /// The weight an empty field already has: measured, so nothing is left to do, or the last one, one tap away.
