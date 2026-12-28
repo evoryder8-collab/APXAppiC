@@ -420,7 +420,7 @@ struct ManualWorkoutLoggerView: View {
                     }
                     ExerciseFactFieldsView(
                         descriptor: descriptor,
-                        values: factValues(set),
+                        values: factValues(set.wrappedValue),
                         weightStepKG: ExerciseCatalog.item(named: draft.wrappedValue.name)?.incrementKG ?? 0
                     )
                 }
@@ -442,10 +442,19 @@ struct ManualWorkoutLoggerView: View {
         }
     }
 
-    private func factValues(
-        _ set: Binding<ManualWorkout.SetDraft>
-    ) -> Binding<ExerciseFactValues> {
-        Binding(
+    /// Found by its id, not by its place in the list: a time field stores its number when it goes, and by then its
+    /// set may be removed.
+    private func factValues(_ shown: ManualWorkout.SetDraft) -> Binding<ExerciseFactValues> {
+        let set = Binding<ManualWorkout.SetDraft>(
+            get: { exercises.lazy.flatMap(\.sets).first { $0.id == shown.id } ?? shown },
+            set: { next in
+                for index in exercises.indices {
+                    guard let place = exercises[index].sets.firstIndex(where: { $0.id == next.id }) else { continue }
+                    exercises[index].sets[place] = next
+                }
+            }
+        )
+        return Binding(
             get: {
                 ExerciseFactValues(
                     reps: set.wrappedValue.reps > 0 ? set.wrappedValue.reps : nil,

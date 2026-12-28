@@ -3913,6 +3913,24 @@ final class APEXSmokeUITests: XCTestCase {
         capture("quick-log-largest-walk")
     }
 
+    /// The time of a set is stored when its field goes. The field must not look for an exercise that was just removed.
+    func testAnExerciseWithATimeCanBeRemovedFromTheQuickLog() {
+        let app = openQuickLog(["-fitr-ui-test-last-time"])
+        let walk = app.buttons["manual-workout-recent-walk"], minutes = app.textFields["exercise-fact-duration-minutes"]
+        for typed in [false, true] {
+            XCTAssertTrue(scrollUntilVisible(walk, in: app))
+            tapClearOfDock(walk)
+            XCTAssertTrue(minutes.waitForExistence(timeout: 4))
+            if typed {
+                minutes.tap()
+                minutes.typeText("5")
+            }
+            app.buttons["Remove Walking"].tap()
+            XCTAssertTrue(minutes.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(walk.waitForExistence(timeout: 4), "the quick log is still open")
+        }
+    }
+
     /// The player suggests last time's weight. Heavier and one rep more is two taps, no number typed.
     func testAChangedSetInThePlayerTakesPlusAndMinusOnly() {
         let app = configuredApp()

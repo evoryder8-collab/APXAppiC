@@ -20,9 +20,12 @@ Base build 479, commit `3d6ab5f8`. Build 480 is about the right moment. It rewar
 
 Five independent reviews read the code: the workout card, the day with its tips and the Watch, the meals and texts, the sign-up with the pop-ups and all parts together, and last the structure with the repairs. Every finding was checked against the code. The real ones are repaired, with a test where a test can show them.
 
-## Found by the tests, before anybody had it
+## Found by the tests
 
-The sign-up of 480 saves the typed numbers before the plan, so a lost connection never leaves a plan beside a body nobody described. That order opened a gap. As soon as the app knows the body, it keeps the daily goals in the settings and sent the whole settings row for them in the background. When this older copy arrived after the plan's row, or waited in the queue until the next start, it took the plan's marks away, and the plan was gone. One test that cuts the connection before every single write met it in three of the runs on a busy Mac. While a plan is being saved, no other copy of the settings is sent now. The same holds for a plan built later in the app, where the way of saving is older than 480.
+**A plan that could vanish. Nobody had this build yet.** 
+The sign-up of 480 saves the typed numbers before the plan, so a lost connection never leaves a plan beside a body nobody described. That order opened a gap. As soon as the app knows the body, it keeps the daily goals in the settings and sent the whole settings row for them in the background. When this older copy arrived after the plan's row, or waited in the queue until the next start, it took the plan's marks away, and the plan was gone. One test that cuts the connection before every single write met it in several runs on a busy Mac. While a plan is being saved, no other copy of the settings is sent now. The same holds for a plan built later in the app, where the way of saving is older than 480.
+
+**A crash that build 479 has too.** Removing an exercise with minutes and seconds, such as a walk, from the quick log closed the app. The time field stores its number when it goes, and looked for its set by the place in the list, which was gone. It now looks for the set itself. The workout page, the player and the receipt already did. Before the repair the new test closed the app, now the quick log stays open.
 
 ## What changes for people who already use the app
 
