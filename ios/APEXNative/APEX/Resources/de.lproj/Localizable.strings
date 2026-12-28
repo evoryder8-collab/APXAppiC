@@ -6195,6 +6195,7 @@
 "Chapter 1" = "Kapitel 1";
 "Chapter 2" = "Kapitel 2";
 "Chapter 2 unlocked" = "Kapitel 2 freigeschaltet";
+"Chapter %d complete" = "Kapitel %d geschafft";
 "Earn all 87 medals to unlock Chapter 2." = "Sammle alle 87 Medaillen für Kapitel 2.";
 "Playback speed" = "Wiedergabetempo";
 "Play demo" = "Demo abspielen";
@@ -6235,6 +6236,9 @@
 "Couldn’t save the set. Try again." = "Satz konnte nicht gespeichert werden. Versuche es erneut.";
 "New personal record" = "Neuer persönlicher Rekord";
 "Set saved" = "Satz gespeichert";
+"Workout saved" = "Training gespeichert";
+"First workout" = "Erstes Training";
+"and %d more" = "und noch %d";
 "Quest board" = "Missionen";
 "Weekly quest" = "Wochenmission";
 "Weekly quest complete" = "Wochenmission geschafft";

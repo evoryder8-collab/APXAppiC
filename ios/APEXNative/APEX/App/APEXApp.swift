@@ -16,6 +16,9 @@ struct APEXApp: App {
     var body: some Scene {
         WindowGroup {
             AppRootView()
+                #if DEBUG
+                .overlay { if CelebrationGallery.first != nil { CelebrationGallery() } }
+                #endif
                 .environment(session)
                 .environment(\.locale, language.language.locale)
                 .environment(\.calendar, .apexGregorian)

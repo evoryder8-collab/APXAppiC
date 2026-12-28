@@ -28,6 +28,17 @@ struct WatchHydrationFillState: Equatable, Sendable {
     }
 }
 
+/// The Watch celebrates the water goal once per account and day. A drink removed and added again crosses the line in silence.
+enum WatchHydrationGoal {
+    /// True for the first ask of the day, which takes it.
+    static func take(day: String, ownerID: UUID?, defaults: UserDefaults) -> Bool {
+        let key = "ch.apexperformance.APEX.watch.hydration.goal-celebrated.v1.\(ownerID?.uuidString.lowercased() ?? "")"
+        guard defaults.string(forKey: key) != day else { return false }
+        defaults.set(day, forKey: key)
+        return true
+    }
+}
+
 enum HydrationComplicationReadingSource: Equatable, Sendable {
     case sharedState
     case healthKit
