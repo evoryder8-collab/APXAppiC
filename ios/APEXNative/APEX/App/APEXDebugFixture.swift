@@ -411,11 +411,27 @@ enum APEXDebugFixture {
             data.workoutSessions = []
             data.workoutLogs = []
             data.profile?.trainingTime = hour
+        } else {
+            for day in data.programDays where !data.workoutSessions.contains(where: { $0.programDayID == day.id }) {
+                data.workoutSessions.append(WorkoutSession(
+                    id: UUID(), userID: owner, date: today, programDayID: day.id, isLite: false, isDeload: false,
+                    isEventRecovery: false, completed: true, qualityScore: 1, startedAt: nil,
+                    completedAt: "\(today)T05:30:00Z", notes: ""
+                ))
+            }
+        }
+        for index in data.dailyLogs.indices {
+            // The day's total comes from its meals here.
+            data.dailyLogs[index].kcal = nil
+            data.dailyLogs[index].proteinG = nil
+            data.dailyLogs[index].carbsG = nil
+            data.dailyLogs[index].fatG = nil
         }
         if kind == "water" {
+            let awake = NextStep.minute(at: .now, in: data)
             data.hydrationPreferences = HydrationAccountPreferences(
                 userID: owner, targetML: 2_500, targetMode: "custom", displayUnit: "liters", remindersEnabled: false,
-                reminderIntervalMinutes: 90, quietHoursStartMinutes: 1, quietHoursEndMinutes: 0, showsPresetNames: true,
+                reminderIntervalMinutes: 90, quietHoursStartMinutes: awake + 60, quietHoursEndMinutes: max(0, awake - 540), showsPresetNames: true,
                 confirmationHaptics: true, motionIntensity: "subtle", createdAt: "\(today)T00:00:00Z", updatedAt: "\(today)T00:00:00Z"
             )
         }

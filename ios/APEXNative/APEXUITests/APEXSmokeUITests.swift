@@ -62,7 +62,7 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["next-card-yes"].tap()
         let saved = app.descendants(matching: .any)["next-card-saved"].firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 4))
-        XCTAssertTrue(becomes(saved, "label CONTAINS %@", "Breakfast · 330 kcal".replacingOccurrences(of: "330 kcal", with: "330\u{00A0}kcal")), saved.label)
+        XCTAssertTrue(becomes(saved, "label CONTAINS %@", "Breakfast · 330\u{00A0}kcal"), saved.label)
         capture("next-saved")
         app.buttons["next-card-undo"].tap()
         XCTAssertTrue(nextCardSays("Your usual breakfast", in: app), "The breakfast is gone, so it is offered again")
@@ -78,8 +78,9 @@ final class APEXSmokeUITests: XCTestCase {
     func testChangeOpensTheUsualBreakfastOnTheMealPageAndLogsNothingYet() {
         let app = openNextCard("usual")
         app.buttons["next-card-change"].tap()
-        let oats = app.descendants(matching: .any)["meal-item-select-Swiss rolled oats"].firstMatch
-        XCTAssertTrue(oats.waitForExistence(timeout: 6))
+        let foods = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "meal-item-delete-"))
+        XCTAssertTrue(foods.firstMatch.waitForExistence(timeout: 6))
+        XCTAssertEqual(foods.count, 2, "Both foods of the usual breakfast are filled in")
         capture("next-change")
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["next-card-words"].firstMatch.waitForExistence(timeout: 6))
@@ -132,11 +133,30 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(nextCardSays("1.25 of 2.50 L", in: app), "Exactly that glass is gone again")
 
         app = openNextCard("workout")
-        XCTAssertTrue(nextCardSays("Push-ups, Goblet squats, Chest-supported rows", in: app), "The exercises are shown before Start")
+        XCTAssertTrue(nextCardSays("Dumbbell overhead press, Feet-elevated push-ups, Lateral raises", in: app), "The exercises are shown before Start")
         capture("next-workout")
         app.buttons["next-card-change"].tap()
-        XCTAssertTrue(app.buttons["next-card-yes"].exists)
+        XCTAssertTrue(app.buttons["start-full"].waitForExistence(timeout: 6), "The preview, not the running workout")
         capture("next-workout-preview")
+    }
+
+    func testTheNextCardFitsEveryTextSizeAndLongLanguages() {
+        for (language, size) in [("de", "L"), ("ro", "XXXL"), ("de", "AccessibilityXXXL")] {
+            for kind in ["usual", "supplements", "water", "workout"] {
+                let app = openNextCard(kind, language: language,
+                                       arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+                capture("next-\(kind)-\(language)-\(size)")
+                for id in ["next-card-yes", "next-card-change", "next-card-not-now"] {
+                    let button = app.buttons[id]
+                    XCTAssertTrue(scrollUntilVisible(button, in: app, attempts: 12), "\(kind) \(id) \(language) \(size)")
+                    XCTAssertGreaterThanOrEqual(button.frame.height, 43.9, id)
+                    XCTAssertGreaterThanOrEqual(button.frame.width, 43.9, id)
+                    XCTAssertGreaterThanOrEqual(button.frame.minX, 0, id)
+                    XCTAssertLessThanOrEqual(button.frame.maxX, app.frame.maxX, id)
+                }
+                capture("next-\(kind)-\(language)-\(size)-buttons")
+            }
+        }
     }
 
     func testADHDModeLeavesOnlyWhatItsSentenceNames() {
@@ -1754,6 +1774,8 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(score.waitForExistence(timeout: 3))
         score.tap()
         score.typeText("170")
+        // Below the Next card the number pad covers the weight.
+        app.buttons["morning-keyboard-dismiss"].tap()
         retype(weight, "87,4")
         app.buttons["morning-keyboard-dismiss"].tap()
         let save = app.buttons["morning-save"]
