@@ -98,10 +98,10 @@ struct OwnFoodSheet: View {
                     .padding(18)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                // The next field stays in sight over the keyboard.
+                // The next field and the words under it stay in sight over the keyboard.
                 .onChange(of: focus) { _, field in
                     guard let field else { return }
-                    withAnimation(reduceMotion ? nil : .snappy) { page.scrollTo(field, anchor: .center) }
+                    withAnimation(reduceMotion ? nil : .snappy) { page.scrollTo(field, anchor: textSize.isAccessibilitySize ? .top : .center) }
                 }
             }
             .background(APEXBackground())
@@ -128,7 +128,8 @@ struct OwnFoodSheet: View {
                 .font(APEXFont.body(12, weight: .bold))
                 .foregroundStyle(APEXColor.secondaryInk)
                 .accessibilityHidden(true)
-            TextField(language.text("Food name"), text: text(.name), axis: .vertical)
+            // The heading above says the same, and at the largest sizes the words here would be cut off.
+            TextField(textSize.isAccessibilitySize ? "" : language.text("Food name"), text: text(.name), axis: .vertical)
                 .font(APEXFont.display(20, cap: 40))
                 .focused($focus, equals: .name)
                 .submitLabel(.next)

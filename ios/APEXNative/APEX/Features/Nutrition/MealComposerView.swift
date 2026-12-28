@@ -414,16 +414,18 @@ struct MealComposerView: View {
         let suggestions = session.profile.map {
             UsualMeal.suggestions(block: draft.mealSlot, on: draft.localDate, ownerID: $0.userID, data: session.data)
         } ?? []
-        VStack(spacing: 10) {
-            ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
-                usualMealRow(
-                    suggestion.items, reason: reason(for: suggestion), identifier: "usual-meal-\(index)",
-                    name: suggestion.name
-                )
-            }
-            let yesterday = yesterdayItems
-            if !yesterday.isEmpty, !suggestions.contains(where: { sameFoods($0.items, yesterday) }) {
-                usualMealRow(yesterday, reason: language.text("Same as yesterday"), identifier: "same-as-yesterday")
+        let yesterday = yesterdayItems
+        if !suggestions.isEmpty || !yesterday.isEmpty {
+            VStack(spacing: 10) {
+                ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
+                    usualMealRow(
+                        suggestion.items, reason: reason(for: suggestion), identifier: "usual-meal-\(index)",
+                        name: suggestion.name
+                    )
+                }
+                if !yesterday.isEmpty, !suggestions.contains(where: { sameFoods($0.items, yesterday) }) {
+                    usualMealRow(yesterday, reason: language.text("Same as yesterday"), identifier: "same-as-yesterday")
+                }
             }
         }
     }

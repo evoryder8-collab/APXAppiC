@@ -2333,7 +2333,10 @@ final class APEXSmokeUITests: XCTestCase {
     private func fill(_ values: [(String, String)], in app: XCUIApplication) {
         for (field, value) in values {
             let input = app.textFields["own-food-\(field)"]
-            XCTAssertTrue(scrollUntilVisible(input, in: app, attempts: 8), field)
+            XCTAssertTrue(input.waitForExistence(timeout: 4), field)
+            let bar = app.navigationBars.firstMatch.frame.maxY
+            XCTAssertTrue(input.frame.minY < bar ? scrollUpUntilVisible(input, in: app, attempts: 8, minimumY: bar)
+                : scrollUntilVisible(input, in: app, attempts: 8), field)
             // At its right edge, so the cursor stands behind the number.
             input.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
             XCTAssertTrue(becomes(input, "hasKeyboardFocus == true"), field)
@@ -2404,7 +2407,8 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["own-food-edit"].tap()
         let delete = app.buttons["own-food-delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 4))
-        XCTAssertTrue(scrollUntilVisible(delete, in: app, attempts: 8))
+        // On a small phone it starts under the save button.
+        while delete.frame.maxY > save.frame.minY { app.swipeUp() }
         capture("own-food-correct")
         delete.tap()
         XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 3))

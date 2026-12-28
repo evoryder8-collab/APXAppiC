@@ -131,7 +131,8 @@ struct BarcodeScannerView: View {
 
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
                     .stroke(APEXColor.amber, style: StrokeStyle(lineWidth: 3, dash: [25, 8]))
-                    .frame(width: 304, height: 194)
+                    .frame(width: 304)
+                    .frame(minHeight: 100, maxHeight: 194)
                     .overlay {
                         Image(systemName: "barcode")
                             .font(.system(size: 88, weight: .ultraLight))
@@ -210,6 +211,7 @@ struct BarcodeScannerView: View {
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2) // the page is the camera and does not scroll
                 .padding(18)
                 .padding(.bottom, 8)
+                .layoutPriority(1) // on a small phone the frame gives way, not the words
             }
         }
         .onChange(of: code) { _, newCode in
