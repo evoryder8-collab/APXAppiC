@@ -323,6 +323,10 @@ final class AppSession {
     var route: AppRoute = .launching
     /// The signed-in account waiting to say whether this iPhone's Apple Health and Watch are its own.
     var healthLinkQuestion: UUID?
+    /// Apple Health has something new to ask. Its sheet waits for a quiet moment.
+    var healthAccessWaits = false
+    /// The one thing that may open by itself now (`PopUps`). Only the portal's `popUpFlow` sets it.
+    var popUp: PopUp?
     /// Shown briefly after a bespoke account signs in by email.
     var greetingPersona: Persona?
     /// The address a confirmation link was just sent to, if any. Held so the
@@ -437,7 +441,12 @@ final class AppSession {
     @ObservationIgnored private let outboxWrites = SupplementMutationQueue()
     // A save can enter and leave the outbox entirely during a server read.
     @ObservationIgnored private var writesDuringRefresh: [UUID: DashboardRefreshWrites] = [:]
-    @ObservationIgnored private var authenticatedOwnerID: UUID?
+    @ObservationIgnored private var authenticatedOwnerID: UUID? {
+        // A waiting workout code belongs to one account.
+        didSet { if authenticatedOwnerID != oldValue { pendingTrainTogetherCode = PopUps.joinCode(for: authenticatedOwnerID, defaults: defaults) } }
+    }
+    /// The account whose profile this setup has already sent, so a corrected answer replaces it.
+    @ObservationIgnored private var inductionProfileOwnerID: UUID?
     #if DEBUG
     @ObservationIgnored var debugReplayOverride: (@Sendable (OfflineOperation) async throws -> Void)?
     @ObservationIgnored var debugOfflineDirectWrites = false
@@ -472,6 +481,8 @@ final class AppSession {
     @ObservationIgnored private var serverSettings = ServerSettingsGate()
     @ObservationIgnored private var lastShadowObservationSignature: String?
     @ObservationIgnored private var suspendedAccessOwnerID: UUID?
+    /// A refusal of access that waits for the end of a run.
+    @ObservationIgnored private var accessRefusalWait: Task<Void, Never>?
     @ObservationIgnored private var accessServiceSuspensionTask: Task<Void, Never>?
     /// Live updates could not start, for example without signal. The next return to the app starts them.
     @ObservationIgnored private var liveSyncWaiting = false
@@ -520,14 +531,12 @@ final class AppSession {
             }
             return
         }
+        pendingTrainTogetherCode = PopUps.joinCode(for: nil, defaults: defaults)
         EntitlementStore.shared.setAccessDeniedHandler { [weak self] ownerID in
             self?.routeToAccessRecoveryBoundary(for: ownerID)
         }
         EntitlementStore.shared.setAccessEndingHandler { [weak self] ownerID in
-            // A run being recorded is finished first, as in leaveEndedSignIn.
-            while ![.idle, .finished].contains(OrbitLocationManager.shared.state) {
-                guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
-            }
+            guard await Self.runHasEnded() else { return }
             try? await self?.refreshAccountAccess(expectedUserID: ownerID)
         }
         hydrationConnectivity?.mutationHandler = { [weak self] mutation in
@@ -551,8 +560,12 @@ final class AppSession {
             return accountGeneration.token
         }
         accountGeneration.advance()
+        accessRefusalWait?.cancel()
+        accessRefusalWait = nil
         authenticatedOwnerID = nil
         healthLinkQuestion = nil
+        healthAccessWaits = false
+        popUp = nil
         dayMoment = nil
         liveSyncWaiting = false
         browsingDate = .now
@@ -786,6 +799,18 @@ final class AppSession {
     /// root can present recovery without exposing or loading private content.
     private func routeToAccessRecoveryBoundary(for ownerID: UUID) {
         guard authenticatedOwnerID == ownerID else { return }
+        // A run being recorded is finished first, as when access ends on its day.
+        guard !Self.isRunOpen else {
+            guard accessRefusalWait == nil else { return }
+            accessRefusalWait = Task { [weak self] in
+                guard await Self.runHasEnded(), let self else { return }
+                accessRefusalWait = nil
+                // Access can have come back meanwhile.
+                guard !accountAccessAllowsPrivateWork(for: ownerID) else { return }
+                routeToAccessRecoveryBoundary(for: ownerID)
+            }
+            return
+        }
         if suspendedAccessOwnerID != ownerID {
             suspendedAccessOwnerID = ownerID
             accountGeneration.advance()
@@ -954,7 +979,12 @@ final class AppSession {
                 route = .welcome
             case "induction": route = .induction
             case "load-failed": route = .loadFailed
-            case "consent": route = .consent
+            case "consent":
+                route = .consent
+                // One of the persons the first look at the plan is different for.
+                if let person = defaults.string(forKey: "fitr-ui-test-reveal"), let operation = accountOperationLease() {
+                    submitInductionToFirstRunFixture(APEXDebugFixture.setup(of: person), operation: operation)
+                }
             case "persona": route = .persona
             case "access-recovery":
                 route = .persona
@@ -1306,6 +1336,10 @@ final class AppSession {
                     userID: debugProfile.userID,
                     sponsoredSeatActive: sponsored
                 )
+                // What waits for its turn in the pop-up order.
+                pendingTrainTogetherCode = defaults.string(forKey: "fitr-ui-test-join-code")
+                if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-health-question") { healthLinkQuestion = debugProfile.userID }
+                if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-run") { OrbitLocationManager.shared.state = .running }
             }
             route = .portal
             return
@@ -1625,21 +1659,14 @@ final class AppSession {
             data.profile = submission.requiresProfile ? baseline.profile : nil
             data.profile?.avatarStartingPointsRequired = true
             data.profile?.avatarStartingPoints = submission.avatarStartingPoints
-            if let goal = submission.profileGoal.flatMap(Goal.init(rawValue:)) { data.profile?.goal = goal }
-            if let facts = submission.profileBaseline {
-                data.profile?.sex = facts.sex
-                data.profile?.weightKG = facts.weightKG
-                data.profile?.heightCM = facts.heightCM
-                data.profile?.birthdate = facts.birthdate
-            }
-            if let activity = submission.profileActivityLevel { data.profile?.activityLevel = activity }
+            data.profile = data.profile.map(submission.applyingTyped)
             data.settings = settings
             if let plan { applyInductionPlan(plan, settings: settings) }
             try? await recordSignUpWeighIn(submission, operation: operation)
             await persistInductionEvidence(submission, operation: operation)
             guard accountOperationIsCurrent(operation) else { return }
             InductionView.clearDraft(operation.ownerID)
-            route = .consent
+            openPlanReveal(after: submission, ownerID: operation.ownerID)
             return
         }
         do { try requireCurrentAccountOperation(operation) }
@@ -1665,33 +1692,25 @@ final class AppSession {
         do {
             var settings = try await service.createSettingsIfNeeded(userID: userID).rebound(to: userID)
             try requireCurrentAccountOperation(operation)
-            // Before the plan is marked, which makes the account look set up.
+            // Before anything is marked, which makes the account look set up.
             settings = TrainingInduction.startingInSimple(settings, profile: data.profile)
-
             let plan = submission.generatedPlan(
                 userID: userID,
                 existingPrograms: data.programs,
                 generationRevision: TrainingInduction.generationRevision(settings)
             )
-            if let plan {
-                settings = TrainingInduction.markingPendingPlan(settings, plan: plan)
-                try await service.upsert(settings, table: "settings", onConflict: "user_id")
-                try requireCurrentAccountOperation(operation)
-                data.settings = settings
-                try await saveLocalSnapshot(operation: operation)
-                try await service.saveInductionPlan(plan)
-                try requireCurrentAccountOperation(operation)
-            }
-            settings = submission.applyingAccountMetadata(
-                to: settings,
-                plan: plan,
-                existingData: data
-            )
+            /* The typed numbers are saved before the plan. Whatever stops the
+               rest leaves a person with these numbers and a way to build the
+               plan, never a plan beside a body nobody described. */
+            settings = plan == nil
+                ? submission.applyingAccountMetadata(to: settings, plan: nil, existingData: data)
+                : submission.markingPlanToCome(in: settings)
             try await service.upsert(settings, table: "settings", onConflict: "user_id")
             try requireCurrentAccountOperation(operation)
-            if let plan { applyInductionPlan(plan, settings: settings) }
-            else { data.settings = settings }
+            data.settings = settings
             if submission.requiresProfile {
+                let isAnotherTry = inductionProfileOwnerID == userID
+                inductionProfileOwnerID = userID
                 let profile = try await service.createProfileIfNeeded(
                     userID: userID,
                     goal: submission.profileGoal,
@@ -1702,8 +1721,24 @@ final class AppSession {
                 try requireCurrentAccountOperation(operation)
                 guard profile.userID == operation.ownerID else { throw CancellationError() }
                 data.profile = profile
+                if isAnotherTry, submission.applyingTyped(to: profile) != profile {
+                    try await updateProfile({ $0 = submission.applyingTyped(to: $0) }, operation: operation)
+                }
                 try await adoptAppleName(operation: operation)
                 try await recordSignUpWeighIn(submission, operation: operation)
+            }
+            if let plan {
+                settings = TrainingInduction.markingPendingPlan(data.settings ?? settings, plan: plan)
+                try await service.upsert(settings, table: "settings", onConflict: "user_id")
+                try requireCurrentAccountOperation(operation)
+                data.settings = settings
+                try await saveLocalSnapshot(operation: operation)
+                try await service.saveInductionPlan(plan)
+                try requireCurrentAccountOperation(operation)
+                settings = submission.applyingAccountMetadata(to: settings, plan: plan)
+                try await service.upsert(settings, table: "settings", onConflict: "user_id")
+                try requireCurrentAccountOperation(operation)
+                applyInductionPlan(plan, settings: settings)
             }
             await persistInductionEvidence(submission, operation: operation)
             try await saveLocalSnapshot(operation: operation)
@@ -1716,13 +1751,35 @@ final class AppSession {
             await resolveEntitlements()
             try requireCurrentAccountOperation(operation)
             InductionView.clearDraft(operation.ownerID)
-            route = .consent
+            openPlanReveal(after: submission, ownerID: operation.ownerID)
         } catch is CancellationError {
             return
         } catch {
             guard accountOperationIsCurrent(operation) else { return }
             showAlert(for: error)
         }
+    }
+
+    /// The page after the questions. The mark outlives a quit on that page, and closing the reveal clears it.
+    private func openPlanReveal(after submission: TrainingInduction.Submission, ownerID: UUID) {
+        PopUps.keepReveal(submission.askedSessions, ownerID: ownerID, defaults: defaults)
+        route = .consent
+    }
+
+    /// The first look at the own plan, for as long as nobody has closed it.
+    var planReveal: PlanReveal? {
+        guard let ownerID = accountOperationLease()?.ownerID, data.profile?.userID == ownerID,
+              let asked = PopUps.reveal(ownerID: ownerID, defaults: defaults) else { return nil }
+        return PlanReveal.make(
+            from: data, today: data.accountDay(),
+            waterML: hydrationTargetResolution(on: data.accountCalendarDate()).targetML, askedSessions: asked
+        )
+    }
+
+    func closePlanReveal() {
+        guard let ownerID = accountOperationLease()?.ownerID else { return }
+        PopUps.keepReveal(nil, ownerID: ownerID, defaults: defaults)
+        if popUp == .reveal { popUp = nil }
     }
 
     private func persistInductionEvidence(
@@ -1783,18 +1840,7 @@ final class AppSession {
         data.profile = submission.requiresProfile ? fixture.profile : nil
         data.profile?.avatarStartingPointsRequired = true
         data.profile?.avatarStartingPoints = submission.avatarStartingPoints
-        if let goal = submission.profileGoal.flatMap(Goal.init(rawValue:)) {
-            data.profile?.goal = goal
-        }
-        if let baseline = submission.profileBaseline {
-            data.profile?.sex = baseline.sex
-            data.profile?.weightKG = baseline.weightKG
-            data.profile?.heightCM = baseline.heightCM
-            data.profile?.birthdate = baseline.birthdate
-        }
-        if let activityLevel = submission.profileActivityLevel {
-            data.profile?.activityLevel = activityLevel
-        }
+        data.profile = data.profile.map(submission.applyingTyped)
         data.settings = settings
         data.programs = plan?.programs ?? []
         data.programDays = plan?.programDays ?? []
@@ -1804,7 +1850,7 @@ final class AppSession {
         if let profile = data.profile {
             EntitlementStore.shared.resolveDebugFixture(userID: profile.userID)
         }
-        route = .consent
+        openPlanReveal(after: submission, ownerID: userID)
     }
     #endif
 
@@ -1875,8 +1921,7 @@ final class AppSession {
     /// The server ended this sign-in, so nothing can be read or saved any more: back to Welcome. The phone keeps
     /// the account's copy and its unsent changes for the next sign-in. An open workout or run is finished first.
     private func leaveEndedSignIn() async -> Bool {
-        guard openWorkoutScreens == 0,
-              [.idle, .finished].contains(OrbitLocationManager.shared.state) else { return false }
+        guard !isTraining else { return false }
         beginAccountBoundary()
         let accountToken = completeAccountBoundary()
         route = .welcome
@@ -2143,8 +2188,22 @@ final class AppSession {
         if isDeveloperSandbox { return }
         guard accountAccessAllowsPrivateWork(for: operation.ownerID),
               healthImportIsEnabled(operation: operation) else { return }
+        let hasNewQuestion = await HealthKitManager.shared.hasNewReadAccessToAsk()
+        guard accountOperationIsCurrent(operation) else { return }
+        if hasNewQuestion { healthAccessWaits = true }
+        await importGrantedHealth(operation: operation)
+    }
+
+    /// Apple's own permission sheet, once its turn has come (`PopUp.healthAccess`).
+    func askForHealthAccess(operation: AccountOperationLease) async {
         await HealthKitManager.shared.requestNewReadAccessIfNeeded()
         guard accountOperationIsCurrent(operation) else { return }
+        healthAccessWaits = false
+        // Not the import above: after an error it would ask again at once.
+        await importGrantedHealth(operation: operation)
+    }
+
+    private func importGrantedHealth(operation: AccountOperationLease) async {
         await mirrorFoodWaterToHealth(on: data.accountCalendarDate(), operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
         HealthKitManager.shared.waterClock = data.companionDayClock(supportsAccountDay: true)
@@ -8608,8 +8667,9 @@ final class AppSession {
 
     /// A code from a link or the welcome screen, kept until the room opens so it
     /// survives signing up and relaunching.
-    var pendingTrainTogetherCode: String? = UserDefaults.standard.string(forKey: "fitr.train-together.pending-code") {
-        didSet { UserDefaults.standard.set(pendingTrainTogetherCode, forKey: "fitr.train-together.pending-code") }
+    /// It is kept for the account it was opened in, or for the next one that signs in.
+    var pendingTrainTogetherCode: String? {
+        didSet { PopUps.keepJoinCode(pendingTrainTogetherCode, for: authenticatedOwnerID, defaults: defaults) }
     }
 
     /// "Join a workout" asked for the code sheet without a code.
@@ -8620,8 +8680,27 @@ final class AppSession {
 
     /// While any workout screen is open, an access change waits until it closes.
     var openWorkoutScreens = 0
+    /// A workout on screen or a run that is not over. Access changes and everything that opens by itself wait for it.
+    var isTraining: Bool { openWorkoutScreens > 0 || Self.isRunOpen }
+    private static var isRunOpen: Bool { ![.idle, .finished].contains(OrbitLocationManager.shared.state) }
+
+    /// True once no run is being recorded any more, false when the wait was cancelled.
+    private static func runHasEnded() async -> Bool {
+        guard isRunOpen else { return true }
+        do {
+            repeat { try await Task.sleep(for: .seconds(5)) } while isRunOpen
+            // The run that was just finished is saved first.
+            try await Task.sleep(for: .seconds(2))
+        } catch { return false }
+        return true
+    }
+
     /// The day the last save completed, until the page that shows it has played it.
-    var dayMoment: Celebration.Moment?
+    var dayMoment: Celebration.Moment? {
+        didSet { if dayMoment == nil, oldValue != nil { dayMomentBegan = .now } }
+    }
+    /// When that page took it to play it.
+    @ObservationIgnored private(set) var dayMomentBegan = Date.distantPast
 
     /// The reminder the person tapped. It waits here until the app is open for the account it belongs to.
     var reminderVisit: ReminderTopic?

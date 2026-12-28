@@ -14,7 +14,7 @@ private struct ReminderFlow: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .task(id: session.reminderVisit) { await open() }
+            .onChange(of: session.popUp) { _, popUp in if popUp == .reminderVisit { open() } }
             .fullScreenCover(item: $meal) { MealComposerView(request: $0) }
             .apexPopover(item: $stack) { day in
                 SupplementStackEditor(date: day.date, onClose: { stack = nil })
@@ -25,12 +25,8 @@ private struct ReminderFlow: ViewModifier {
             }
     }
 
-    private func open() async {
+    private func open() {
         guard let topic = session.reminderVisit else { return }
-        // A workout or a half-typed meal stays open. The reminder's place follows once the person closes it.
-        while session.openWorkoutScreens > 0 || UIApplication.shared.somethingIsOpen || session.accountOperationLease() == nil {
-            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
-        }
         session.reminderVisit = nil
         guard session.accountOperationLease()?.ownerID == topic.ownerID else { return }
         switch topic.place(in: session.data) {

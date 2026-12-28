@@ -17,6 +17,7 @@
 "Apple did not return a usable sign-in. Please try again." = "Apple non ha restituito un accesso utilizzabile. Riprova.";
 "Continue" = "Continua";
 "Build my plan" = "Crea il mio piano";
+"Your plan is ready" = "Il tuo piano è pronto";
 "What are you training for?" = "Per cosa ti alleni?";
 "When did you last train regularly?" = "Quando ti sei allenato regolarmente l'ultima volta?";
 "Where will you train?" = "Dove ti allenerai?";
@@ -38,9 +39,8 @@
 "Hip" = "Anca";
 "Ankle" = "Caviglia";
 "Wrist" = "Polso";
-"Two permissions, both optional" = "Due autorizzazioni, entrambe facoltative";
+"One permission, optional" = "Un'autorizzazione, facoltativa";
 "Allow Health access" = "Consenti accesso a Salute";
-"Allow reminders" = "Consenti i promemoria";
 "Asked" = "Richiesto";
 "Reminders" = "Promemoria";
 "Nutrition" = "Nutrizione";
@@ -520,6 +520,7 @@
 "Daily" = "Giornaliero";
 "Daily log" = "Diario giornaliero";
 "Daily targets" = "Obiettivi giornalieri";
+"Your targets are ready" = "I tuoi obiettivi sono pronti";
 "Daily completion" = "Completamento giornaliero";
 "Daily calorie target" = "Obiettivo calorico giornaliero";
 "Date" = "Data";
@@ -1482,6 +1483,9 @@
 /* Chrome: format strings, where placeholders may need to move */
 "%d steps" = "%d passi";
 "%d sessions a week" = "%d sessioni a settimana";
+"%d easy sessions a week" = "%d sessioni leggere a settimana";
+"About %d minutes each" = "Circa %d minuti ciascuna";
+"About %d to %d minutes each" = "Da %d a %d minuti ciascuna";
 "%d foods" = "%d alimenti";
 "%d supplements" = "%d integratori";
 "%d selected" = "%d selezionati";
@@ -1858,6 +1862,7 @@
 "%d movements" = "%d movimenti";
 "%d training days per week" = "%d giorni di allenamento a settimana";
 "%d weeks" = "%d settimane";
+"%@, until %@" = "%@, fino al %@";
 "%d working sets" = "%d serie di lavoro";
 "%d-week plan" = "Piano di %d settimane";
 ", RIR  " = ", RIR  ";
@@ -2038,6 +2043,7 @@
 "Build a balanced, repeatable training rhythm" = "Costruisci un ritmo di allenamento equilibrato e ripetibile";
 "Build a plan before FITR MAX labels any day as training or recovery." = "Crea un piano prima che FITR MAX segni un giorno come allenamento o recupero.";
 "Build plan" = "Crea il piano";
+"Build a plan when you want one" = "Crea un piano quando vuoi";
 "Build skill and preserve muscle while trimming slowly." = "Migliora la tecnica e preserva i muscoli mentre dimagrisci lentamente.";
 "Build your plan above before FITR MAX labels any day as training or rest." = "Crea il tuo piano qui sopra prima che FITR MAX segni un giorno come allenamento o riposo.";
 "Build your starting point" = "Definisci il tuo punto di partenza";
@@ -2252,6 +2258,7 @@
 "%d more strength days this week would lift Health the most." = "%d giorni di forza in più questa settimana farebbero salire di più la tua Salute.";
 "Your week is complete, so Health grows every day, rest days too." = "La tua settimana è completa, quindi la tua Salute cresce ogni giorno, anche nei giorni di riposo.";
 "I accept the Terms of Use" = "Accetto i Termini di utilizzo";
+"Tick both boxes to continue." = "Spunta entrambe le caselle per continuare.";
 "I don't accept" = "Non accetto";
 "I explicitly consent to the processing of my health and fitness data described in the Privacy Policy" = "Acconsento esplicitamente al trattamento dei miei dati sanitari e di fitness come descritto nell'Informativa sulla privacy";
 "IN PROGRESS" = "IN CORSO";
@@ -2401,7 +2408,6 @@
 "Off route by about %d m. Return to the violet line when practical." = "Fuori percorso di circa %d m. Torna sulla linea viola appena possibile.";
 "One leg at a time exposes the side that has been quietly doing less, and asks the hip to stabilise rather than just extend. Both sides get the same work regardless of which is stronger." = "Lavorare una gamba alla volta fa emergere il lato che contribuiva meno e costringe l’anca a stabilizzare, non solo a estendersi. Entrambi i lati ricevono lo stesso lavoro, qualunque sia il più forte.";
 "Daily estimates based on what you log. The line shows your overall index over time. Missing logs can affect the estimate." = "Stime giornaliere basate sui dati che registri. La linea mostra l’andamento del tuo indice complessivo. I dati non registrati possono influire sulla stima.";
-"One quiet reminder in the evening, only on days you are short on protein or have not taken your creatine. Without it, the same reminders wait for you inside the app." = "Un solo promemoria discreto la sera, solo nei giorni in cui sei indietro con le proteine o non hai preso la creatina. Senza, gli stessi promemoria ti aspettano nell'app.";
 "One set removed from each exercise. Keep 3 to 4 reps in reserve and use lighter loads." = "Una serie in meno per ogni esercizio. Mantieni 3-4 ripetizioni di margine e usa carichi più leggeri.";
 "One-Arm" = "Un braccio";
 "Online search is unavailable. Your saved Food Memory remains usable." = "La ricerca online non è disponibile. La tua Memoria alimentare salvata resta utilizzabile.";
@@ -2783,7 +2789,7 @@
 "You are %d g under. Do not try to repay all of it in one go: a single sitting can use about %d g for muscle, and the rest is mostly burned for energy instead. Have around %d g now and start tomorrow on target rather than behind." = "Ti mancano %d g. Non provare a recuperarli tutti in una volta: in un solo pasto, circa %d g sono utili alla sintesi muscolare; il resto viene usato soprattutto come energia. Assumine circa %d g ora e domani torna al tuo obiettivo abituale, senza compensare.";
 "You can correct entries, revoke Apple Health access, export records and request account deletion. Withdrawing consent stops future optional processing but cannot undo processing already required to deliver your request." = "Puoi correggere le voci, revocare l'accesso ad Apple Health, esportare i dati e chiedere l'eliminazione dell'account. Revocare il consenso interrompe i trattamenti facoltativi futuri, ma non annulla quelli già necessari per soddisfare la tua richiesta.";
 "You can leave setup without sharing these details. A personalised plan, calories and macros require the measurements and goal you choose to provide." = "Puoi uscire dalla configurazione senza condividere questi dati. Un piano personalizzato, calorie e macro richiedono le misure e l'obiettivo che scegli di fornire.";
-"You can say no to either and everything still works. You can change both later in Settings." = "Puoi dire no a entrambi e tutto continua a funzionare. Puoi cambiarli in seguito in Impostazioni.";
+"You can say no and everything still works. You can change it later in Settings." = "Puoi dire no e tutto continua a funzionare. Puoi cambiarlo in seguito in Impostazioni.";
 "You selected %d days. Your recovery answers currently set the starting plan to %d." = "Hai selezionato %d giorni. Le tue risposte sul recupero impostano per ora il piano di partenza a %d.";
 "Your account" = "Il tuo account";
 "Your account setup is not complete yet. Please try again." = "La configurazione del tuo account non è ancora completa. Riprova.";
@@ -5341,6 +5347,7 @@
 "How FITR MAX estimated this" = "Come FITR MAX ha effettuato la stima";
 "These are broad early bands from your answers, not measured test results. Self-report stays low confidence. Overall Fitness stays at Building your baseline until each of your six training signals has evidence." = "Sono stime indicative basate sulle tue risposte. Il punteggio complessivo appare quando tutti e sei gli indicatori di allenamento hanno dati.";
 "Your plan will stay in clearance mode until a qualified clinician says loaded training is appropriate." = "Il piano resterà in modalità autorizzazione finché un professionista sanitario qualificato non confermerà che l’allenamento con carichi è adatto.";
+"Your plan waits for your clinician." = "Il tuo piano aspetta il via libera del tuo medico.";
 "Upper body strength" = "Forza della parte superiore";
 "Lower body strength" = "Forza della parte inferiore";
 "Overall Fitness" = "Forma fisica generale";
@@ -5870,6 +5877,7 @@
 "%d / 300 points" = "%d / 300 punti";
 "Save starting points" = "Salva i punti iniziali";
 "Self-selected starting points" = "Punti iniziali scelti da te";
+"You start with the points you chose" = "Inizi con i punti che hai scelto";
 "Points remaining" = "Punti rimanenti";
 "Set up later" = "Configura più tardi";
 "You can save your starting points once." = "Puoi salvare i punti iniziali una sola volta.";

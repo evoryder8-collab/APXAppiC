@@ -63,7 +63,7 @@ struct AppRootView: View {
                     && protectedRoute
                     && entitlements.resolution != .resolving
                     && !entitlements.isUnlocked
-                    && session.openWorkoutScreens == 0
+                    && !session.isTraining
             },
             set: { _ in }
         )) {
@@ -74,7 +74,10 @@ struct AppRootView: View {
         // Its own view, so it never competes with the app's general alert below.
         .background {
             Color.clear.alert(healthLinkTitle, isPresented: Binding(
-                get: { session.healthLinkQuestion != nil && session.route == .portal && session.alertMessage == nil },
+                get: {
+                    session.popUp == .healthLink && session.healthLinkQuestion != nil
+                        && session.route == .portal && session.alertMessage == nil
+                },
                 set: { _ in }
             )) {
                 Button(language.text("Link Apple Health")) { session.answerHealthLink(link: true) }
@@ -113,8 +116,8 @@ struct AppRootView: View {
     private func accessProtected<Content: View>(
         @ViewBuilder content: () -> Content
     ) -> some View {
-        // An open workout finishes and saves before an access change takes over the screen.
-        if !accessGateEnabled || entitlements.isUnlocked || session.openWorkoutScreens > 0 {
+        // An open workout or run finishes and saves before an access change takes over the screen.
+        if !accessGateEnabled || entitlements.isUnlocked || session.isTraining {
             content()
         } else if entitlements.resolution == .resolving {
             APEXLaunchView()

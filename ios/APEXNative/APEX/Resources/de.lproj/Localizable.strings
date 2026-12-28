@@ -17,6 +17,7 @@
 "Apple did not return a usable sign-in. Please try again." = "Apple hat keine verwendbare Anmeldung zurückgegeben. Bitte versuche es erneut.";
 "Continue" = "Weiter";
 "Build my plan" = "Plan erstellen";
+"Your plan is ready" = "Dein Plan ist fertig";
 "What are you training for?" = "Wofür trainierst du?";
 "When did you last train regularly?" = "Wann hast du zuletzt regelmäßig trainiert?";
 "Where will you train?" = "Wo trainierst du?";
@@ -38,9 +39,8 @@
 "Hip" = "Hüfte";
 "Ankle" = "Sprunggelenk";
 "Wrist" = "Handgelenk";
-"Two permissions, both optional" = "Zwei Berechtigungen, beide freiwillig";
+"One permission, optional" = "Eine Berechtigung, freiwillig";
 "Allow Health access" = "Health-Zugriff erlauben";
-"Allow reminders" = "Erinnerungen erlauben";
 "Asked" = "Angefragt";
 "Reminders" = "Erinnerungen";
 "Nutrition" = "Ernährung";
@@ -520,6 +520,7 @@
 "Daily" = "Täglich";
 "Daily log" = "Tagesprotokoll";
 "Daily targets" = "Tagesziele";
+"Your targets are ready" = "Deine Ziele stehen";
 "Daily completion" = "Tagesabschluss";
 "Daily calorie target" = "Tägliches Kalorienziel";
 "Date" = "Datum";
@@ -1482,6 +1483,9 @@
 /* Chrome: format strings, where placeholders may need to move */
 "%d steps" = "%d Schritte";
 "%d sessions a week" = "%d Einheiten pro Woche";
+"%d easy sessions a week" = "%d leichte Einheiten pro Woche";
+"About %d minutes each" = "Je etwa %d Minuten";
+"About %d to %d minutes each" = "Je etwa %d bis %d Minuten";
 "%d foods" = "%d Lebensmittel";
 "%d supplements" = "%d Supplements";
 "%d selected" = "%d ausgewählt";
@@ -1858,6 +1862,7 @@
 "%d movements" = "%d Bewegungen";
 "%d training days per week" = "%d Trainingstage pro Woche";
 "%d weeks" = "%d Wochen";
+"%@, until %@" = "%@, bis zum %@";
 "%d working sets" = "%d Arbeitssätze";
 "%d-week plan" = "%d-Wochen-Plan";
 ", RIR  " = ", RIR  ";
@@ -2038,6 +2043,7 @@
 "Build a balanced, repeatable training rhythm" = "Baue einen ausgewogenen, wiederholbaren Trainingsrhythmus auf";
 "Build a plan before FITR MAX labels any day as training or recovery." = "Erstelle einen Plan, bevor FITR MAX Tage als Training oder Erholung markiert.";
 "Build plan" = "Plan erstellen";
+"Build a plan when you want one" = "Einen Plan erstellst du, wann du willst";
 "Build skill and preserve muscle while trimming slowly." = "Technik aufbauen und Muskeln erhalten, während du langsam abnimmst.";
 "Build your plan above before FITR MAX labels any day as training or rest." = "Erstelle oben deinen Plan, bevor FITR MAX Tage als Training oder Ruhetag markiert.";
 "Build your starting point" = "Lege deinen Ausgangspunkt fest";
@@ -2252,6 +2258,7 @@
 "%d more strength days this week would lift Health the most." = "%d weitere Krafttage diese Woche würden diesen Wert am meisten steigern.";
 "Your week is complete, so Health grows every day, rest days too." = "Deine Woche ist komplett. Dieser Wert wächst jetzt jeden Tag, auch an Ruhetagen.";
 "I accept the Terms of Use" = "Ich akzeptiere die Nutzungsbedingungen";
+"Tick both boxes to continue." = "Hake beide Kästchen an, um fortzufahren.";
 "I don't accept" = "Ich akzeptiere nicht";
 "I explicitly consent to the processing of my health and fitness data described in the Privacy Policy" = "Ich stimme ausdrücklich der Verarbeitung meiner in der Datenschutzerklärung beschriebenen Gesundheits- und Fitnessdaten zu";
 "IN PROGRESS" = "LÄUFT";
@@ -2401,7 +2408,6 @@
 "Off route by about %d m. Return to the violet line when practical." = "Etwa %d m abseits der Route. Kehr zur violetten Linie zurück, sobald es geht.";
 "One leg at a time exposes the side that has been quietly doing less, and asks the hip to stabilise rather than just extend. Both sides get the same work regardless of which is stronger." = "Wenn jedes Bein für sich arbeitet, merkst du sofort, welche Seite bisher weniger geleistet hat. Gleichzeitig muss die Hüfte stabilisieren statt nur Kraft zu erzeugen – und beide Seiten bekommen dieselbe Arbeit.";
 "Daily estimates based on what you log. The line shows your overall index over time. Missing logs can affect the estimate." = "Tägliche Schätzungen auf Basis deiner Einträge. Die Linie zeigt deinen Gesamtindex im Zeitverlauf. Fehlende Einträge können die Schätzung beeinflussen.";
-"One quiet reminder in the evening, only on days you are short on protein or have not taken your creatine. Without it, the same reminders wait for you inside the app." = "Eine dezente Erinnerung am Abend, nur an Tagen, an denen dir Protein fehlt oder du dein Kreatin noch nicht genommen hast. Ohne sie warten dieselben Erinnerungen in der App auf dich.";
 "One set removed from each exercise. Keep 3 to 4 reps in reserve and use lighter loads." = "Pro Übung ein Satz weniger. Halte 3 bis 4 Wiederholungen in Reserve und nimm leichtere Gewichte.";
 "One-Arm" = "Einarmig";
 "Online search is unavailable. Your saved Food Memory remains usable." = "Die Online-Suche ist nicht verfügbar. Dein gespeichertes Ernährungsgedächtnis bleibt nutzbar.";
@@ -2783,7 +2789,7 @@
 "You are %d g under. Do not try to repay all of it in one go: a single sitting can use about %d g for muscle, and the rest is mostly burned for energy instead. Have around %d g now and start tomorrow on target rather than behind." = "Dir fehlen %d g. Versuch nicht, alles auf einmal nachzuholen: Für den Muskelaufbau sind pro Mahlzeit etwa %d g sinnvoll; was darüber hinausgeht, nutzt der Körper überwiegend als Energie. Nimm jetzt rund %d g zu dir und peile morgen wieder ganz normal dein Tagesziel an.";
 "You can correct entries, revoke Apple Health access, export records and request account deletion. Withdrawing consent stops future optional processing but cannot undo processing already required to deliver your request." = "Du kannst Einträge korrigieren, den Zugriff auf Apple Health widerrufen, Daten exportieren und die Löschung deines Kontos beantragen. Ein Widerruf der Einwilligung stoppt künftige optionale Verarbeitung, macht aber Verarbeitung, die für deine Anfrage bereits nötig war, nicht rückgängig.";
 "You can leave setup without sharing these details. A personalised plan, calories and macros require the measurements and goal you choose to provide." = "Du kannst die Einrichtung verlassen, ohne diese Angaben zu teilen. Für einen persönlichen Plan, Kalorien und Makros brauchen wir die Messwerte und das Ziel, die du angibst.";
-"You can say no to either and everything still works. You can change both later in Settings." = "Du kannst beides ablehnen und alles funktioniert trotzdem. Du kannst beides später in den Einstellungen ändern.";
+"You can say no and everything still works. You can change it later in Settings." = "Du kannst ablehnen und alles funktioniert trotzdem. Du kannst es später in den Einstellungen ändern.";
 "You selected %d days. Your recovery answers currently set the starting plan to %d." = "Du hast %d Tage gewählt. Deine Antworten zur Erholung setzen den Startplan derzeit auf %d.";
 "Your account" = "Dein Konto";
 "Your account setup is not complete yet. Please try again." = "Deine Kontoeinrichtung ist noch nicht abgeschlossen. Bitte versuch es erneut.";
@@ -5340,6 +5346,7 @@
 "How FITR MAX estimated this" = "Wie FITR MAX das eingeschätzt hat";
 "These are broad early bands from your answers, not measured test results. Self-report stays low confidence. Overall Fitness stays at Building your baseline until each of your six training signals has evidence." = "Das sind grobe Bereiche aus deinen Antworten. Der Gesamtwert erscheint, sobald für alle sechs Trainingssignale Daten vorliegen.";
 "Your plan will stay in clearance mode until a qualified clinician says loaded training is appropriate." = "Dein Plan bleibt im Freigabemodus, bis eine qualifizierte Fachperson belastetes Training für geeignet erklärt.";
+"Your plan waits for your clinician." = "Dein Plan wartet auf die ärztliche Freigabe.";
 "Upper body strength" = "Oberkörperkraft";
 "Lower body strength" = "Unterkörperkraft";
 "Overall Fitness" = "Gesamtfitness";
@@ -5869,6 +5876,7 @@
 "%d / 300 points" = "%d / 300 Punkte";
 "Save starting points" = "Startpunkte speichern";
 "Self-selected starting points" = "Selbst gewählte Startpunkte";
+"You start with the points you chose" = "Du startest mit den Punkten, die du gewählt hast";
 "Points remaining" = "Verfügbare Punkte";
 "Set up later" = "Später einrichten";
 "You can save your starting points once." = "Du kannst deine Startpunkte einmal festlegen.";

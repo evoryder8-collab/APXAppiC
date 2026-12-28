@@ -1041,6 +1041,17 @@ private struct AvatarStatRow: View {
     }
 }
 
+/// The points a person chose at the start, in the drawing the Avatar page uses.
+struct AvatarPointsChart: View {
+    let points: [String: Int]
+
+    var body: some View {
+        AvatarRadarChart(stats: AvatarStartingPoints.domains.map { key, name in
+            AvatarStat(key: key, name: name, value: Double(points[key, default: 0]), previous: nil, color: APEXColor.violet, icon: "")
+        })
+    }
+}
+
 private struct AvatarRadarChart: View {
     @State private var language = LanguageState.shared
     let stats: [AvatarStat]

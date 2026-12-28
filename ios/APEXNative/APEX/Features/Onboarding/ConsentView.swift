@@ -1,74 +1,71 @@
 import SwiftUI
 
-/// The permissions, explained before they are asked for.
+/// The page after the questions: first the own plan, then the one permission, explained before it is asked for.
 ///
-/// iOS gives one chance at each of these, and a prompt that arrives with no
-/// context gets declined. Each one says what it buys and what happens if it is
-/// refused, and every one of them can be refused without breaking the app.
+/// iOS gives one chance at Apple Health, and a prompt that arrives with no context gets declined. So the page
+/// says what it buys and what happens without it. Reminders are asked for where they are switched on.
 struct ConsentView: View {
     @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
-    @State private var nudges = NudgeCenter.shared
+    @State private var page: Page?
     @State private var healthAsked = false
-    @State private var notificationsAsked = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private enum Page {
+        case reveal(PlanReveal), health
+    }
 
     var body: some View {
         ZStack {
             AuroraField(animated: !reduceMotion)
                 .ignoresSafeArea()
-            VStack(spacing: 0) {
+            switch page {
+            case .reveal(let reveal):
+                PlanRevealView(reveal: reveal) {
+                    session.closePlanReveal()
+                    showHealth()
+                }
+            case .health: health
+            case nil: EmptyView()
+            }
+        }
+        .onAppear {
+            if let reveal = session.planReveal { page = .reveal(reveal) } else { showHealth() }
+        }
+    }
+
+    /// Without Apple Health on the device there is nothing to ask for.
+    private func showHealth() {
+        if HealthKitManager.shared.isAvailable { page = .health } else { finish() }
+    }
+
+    private func finish() {
+        guard let operation = session.accountOperationLease() else { return }
+        Task { await session.finishOnboarding(operation: operation) }
+    }
+
+    private var health: some View {
+        VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(language.text("Two permissions, both optional"))
+                        Text(language.text("One permission, optional"))
                             .font(APEXFont.display(27))
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(language.text("You can say no to either and everything still works. You can change both later in Settings."))
+                        Text(language.text("You can say no and everything still works. You can change it later in Settings."))
                             .font(APEXFont.body(13))
                             .foregroundStyle(APEXColor.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-
-                    consentCard(
-                        icon: "heart.text.square.fill",
-                        title: language.text("Apple Health"),
-                        body: language.text("Reads the steps, workouts and sleep you already record, so your targets follow the week you actually had. Without it, you enter activity by hand."),
-                        buttonTitle: healthAsked ? language.text("Asked") : language.text("Allow Health access"),
-                        done: healthAsked
-                    ) {
-                        guard !session.isDeveloperSandbox, let operation = session.accountOperationLease() else { return }
-                        healthAsked = true
-                        Task { _ = await session.connectHealth(operation: operation) }
-                    }
-
-                    consentCard(
-                        icon: "bell.badge.fill",
-                        title: language.text("Reminders"),
-                        body: language.text("One quiet reminder in the evening, only on days you are short on protein or have not taken your creatine. Without it, the same reminders wait for you inside the app."),
-                        buttonTitle: notificationsAsked ? language.text("Asked") : language.text("Allow reminders"),
-                        done: notificationsAsked
-                    ) {
-                        guard !session.isDeveloperSandbox, let operation = session.accountOperationLease() else { return }
-                        notificationsAsked = true
-                        Task {
-                            guard session.accountOperationIsCurrent(operation) else { return }
-                            _ = await nudges.requestPermission(ownerID: operation.ownerID)
-                            guard session.accountOperationIsCurrent(operation) else { return }
-                            notificationsAsked = true
-                        }
-                    }
+                    healthCard
                 }
                 .disabled(session.isDeveloperSandbox)
                 .padding(22)
                 if session.isDeveloperSandbox { DeveloperSandboxNotice() }
             }
 
-            Button {
-                guard let operation = session.accountOperationLease() else { return }
-                Task { await session.finishOnboarding(operation: operation) }
-            } label: {
+            Button(action: finish) {
                 HStack {
                     Text(language.text("Continue"))
                     Image(systemName: "arrow.right")
@@ -77,37 +74,35 @@ struct ConsentView: View {
             .buttonStyle(APEXPrimaryButtonStyle())
             .accessibilityIdentifier("consent-finish")
             .padding(22)
-            }
         }
     }
 
-    private func consentCard(
-        icon: String,
-        title: String,
-        body: String,
-        buttonTitle: String,
-        done: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
+    private var healthCard: some View {
         GlassCard(radius: 26, padding: 19) {
             VStack(alignment: .leading, spacing: 11) {
                 HStack(spacing: 10) {
-                    Image(systemName: icon)
+                    Image(systemName: "heart.text.square.fill")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(APEXColor.violet)
-                    Text(title).font(APEXFont.body(17, weight: .bold, cap: 38))
+                    Text(language.text("Apple Health")).font(APEXFont.body(17, weight: .bold, cap: 38))
                 }
-                Text(body)
+                Text(language.text("Reads the steps, workouts and sleep you already record, so your targets follow the week you actually had. Without it, you enter activity by hand."))
                     .font(APEXFont.body(13))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(action: action) {
-                    Text(buttonTitle)
+                Button {
+                    guard !session.isDeveloperSandbox, let operation = session.accountOperationLease() else { return }
+                    healthAsked = true
+                    Task { _ = await session.connectHealth(operation: operation) }
+                } label: {
+                    Text(healthAsked ? language.text("Asked") : language.text("Allow Health access"))
                         .font(APEXFont.body(14, weight: .bold))
-                        .foregroundStyle(done ? APEXColor.secondaryInk : APEXColor.violet)
+                        .foregroundStyle(healthAsked ? APEXColor.secondaryInk : APEXColor.violet)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(done)
+                .disabled(healthAsked)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

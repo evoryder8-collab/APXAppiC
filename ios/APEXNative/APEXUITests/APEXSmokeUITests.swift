@@ -384,6 +384,14 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertEqual(app.buttons["induction-next"].label, "Build my plan")
         capture("distilled-onboarding-starting-map")
         app.buttons["induction-next"].tap()
+        // The own plan first, with what was chosen and typed a minute ago, then Apple Health, and no more questions.
+        let reveal = app.buttons["reveal-continue"]
+        XCTAssertTrue(reveal.waitForExistence(timeout: 8))
+        XCTAssertEqual(app.staticTexts["reveal-title"].label, "Your plan is ready")
+        XCTAssertTrue(app.staticTexts["3 sessions a week"].exists)
+        XCTAssertFalse(app.staticTexts["reveal-fewer-sessions"].exists)
+        capture("the-own-plan")
+        reveal.tap()
         let permissionsDone = app.buttons["consent-finish"]
         XCTAssertTrue(permissionsDone.waitForExistence(timeout: 8))
         permissionsDone.tap()
@@ -428,6 +436,10 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(becomes(skip, "hittable == true"))
         skip.tap()
 
+        XCTAssertTrue(app.staticTexts["reveal-title"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.staticTexts["reveal-title"].label, "Your targets are ready", "no plan is claimed")
+        XCTAssertFalse(app.descendants(matching: .any)["reveal-week"].exists)
+        app.buttons["reveal-continue"].tap()
         let finishConsent = app.buttons["consent-finish"]
         XCTAssertTrue(finishConsent.waitForExistence(timeout: 4), "baseline-only setup must advance to optional permissions")
         finishConsent.tap()
@@ -1486,26 +1498,6 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Prepare share"].waitForExistence(timeout: 3), "the picture with the heart rate must not stay shareable")
         XCTAssertFalse(app.buttons["Share"].exists)
         capture("orbit-poster-without-heart-rate")
-    }
-
-    private func openOrbit(in app: XCUIApplication) {
-        let orbit = app.buttons["portal.orbit"]
-        XCTAssertTrue(scrollUntilVisible(orbit, in: app))
-        tapClearOfDock(orbit)
-        XCTAssertTrue(app.staticTexts["FITR MAX ORBIT · RUN INTELLIGENCE"].waitForExistence(timeout: 5))
-    }
-
-    /// A map keeps a drag that starts on it. Two starting heights further apart than the map is high get past it.
-    private func scrollPastMap(to element: XCUIElement, in app: XCUIApplication) {
-        func isClear() -> Bool { isReachable(element) && element.frame.maxY < app.frame.height * 0.85 }
-        for attempt in 0..<40 where !isClear() {
-            let start = attempt.isMultiple(of: 2) ? 0.72 : 0.3
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: start)).press(
-                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: start - 0.2)),
-                withVelocity: 300, thenHoldForDuration: 0.1
-            )
-        }
-        XCTAssertTrue(isClear())
     }
 
     /// Orbit asks for the location when it opens. `answer` gets that question while the choice is still open.

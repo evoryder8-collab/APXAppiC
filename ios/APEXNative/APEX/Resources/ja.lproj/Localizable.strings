@@ -17,6 +17,7 @@
 "Apple did not return a usable sign-in. Please try again." = "Appleから有効なログイン情報が返されませんでした。もう一度お試しください。";
 "Continue" = "次へ";
 "Build my plan" = "プランを作成";
+"Your plan is ready" = "プランができました";
 "What are you training for?" = "何のために鍛えますか";
 "When did you last train regularly?" = "最後に定期的に運動したのはいつですか";
 "Where will you train?" = "どこで鍛えますか";
@@ -38,9 +39,8 @@
 "Hip" = "股関節";
 "Ankle" = "足首";
 "Wrist" = "手首";
-"Two permissions, both optional" = "2つの許可、どちらも任意です";
+"One permission, optional" = "許可は1つ、任意です";
 "Allow Health access" = "ヘルスケアへのアクセスを許可";
-"Allow reminders" = "リマインダーを許可";
 "Asked" = "確認済み";
 "Reminders" = "リマインダー";
 "Nutrition" = "栄養";
@@ -520,6 +520,7 @@
 "Daily" = "毎日";
 "Daily log" = "日々の記録";
 "Daily targets" = "1日の目標";
+"Your targets are ready" = "目標ができました";
 "Daily completion" = "1日の達成率";
 "Daily calorie target" = "1日のカロリー目標";
 "Date" = "日付";
@@ -1482,6 +1483,9 @@
 /* Chrome: format strings, where placeholders may need to move */
 "%d steps" = "%d 歩";
 "%d sessions a week" = "週 %d セッション";
+"%d easy sessions a week" = "週 %d 回の軽いセッション";
+"About %d minutes each" = "1回あたり約 %d 分";
+"About %d to %d minutes each" = "1回あたり約 %d〜%d 分";
 "%d foods" = "%d 件の食品";
 "%d supplements" = "%d 種のサプリメント";
 "%d selected" = "%d 件を選択";
@@ -1858,6 +1862,7 @@
 "%d movements" = "%d 種目";
 "%d training days per week" = "週 %d 日のトレーニング";
 "%d weeks" = "%d 週間";
+"%@, until %@" = "%@、%@まで";
 "%d working sets" = "%d ワーキングセット";
 "%d-week plan" = "%d 週間プラン";
 ", RIR  " = ", RIR  ";
@@ -2038,6 +2043,7 @@
 "Build a balanced, repeatable training rhythm" = "バランスがよく、続けやすいトレーニングのリズムをつくる";
 "Build a plan before FITR MAX labels any day as training or recovery." = "FITR MAXが各日をトレーニング日か回復日に振り分ける前に、プランを作成してください。";
 "Build plan" = "プランを作成";
+"Build a plan when you want one" = "プランはいつでも作成できます";
 "Build skill and preserve muscle while trimming slowly." = "ゆっくり減量しながら、技術を磨き筋肉を維持します。";
 "Build your plan above before FITR MAX labels any day as training or rest." = "FITR MAXが各日をトレーニング日か休養日に振り分ける前に、上でプランを作成してください。";
 "Build your starting point" = "スタート地点を設定";
@@ -2252,6 +2258,7 @@
 "%d more strength days this week would lift Health the most." = "今週あと%d日筋トレをすると、健康が最も伸びます。";
 "Your week is complete, so Health grows every day, rest days too." = "今週の目標は達成済みです。休養日も含めて、健康は毎日伸びます。";
 "I accept the Terms of Use" = "利用規約に同意する";
+"Tick both boxes to continue." = "続けるには、両方にチェックを入れてください。";
 "I don't accept" = "同意しない";
 "I explicitly consent to the processing of my health and fitness data described in the Privacy Policy" = "プライバシーポリシーに記載されている健康とフィットネスデータの処理に明示的に同意します";
 "IN PROGRESS" = "進行中";
@@ -2401,7 +2408,6 @@
 "Off route by about %d m. Return to the violet line when practical." = "ルートから約 %d m 外れています。可能なときに紫のラインへ戻ってください。";
 "One leg at a time exposes the side that has been quietly doing less, and asks the hip to stabilise rather than just extend. Both sides get the same work regardless of which is stronger." = "片脚ずつ行うと左右差が見えやすくなり、股関節を支える力も鍛えられます。強い側に任せず、両脚に同じだけ仕事をさせましょう。";
 "Daily estimates based on what you log. The line shows your overall index over time. Missing logs can affect the estimate." = "記録した情報に基づく日々の推定値です。線は総合指数の変化を示します。記録がない日は、推定値に影響することがあります。";
-"One quiet reminder in the evening, only on days you are short on protein or have not taken your creatine. Without it, the same reminders wait for you inside the app." = "タンパク質が足りない日やクレアチンをまだ飲んでいない日だけ、夕方に控えめな通知を1回送ります。オフにしても、同じリマインダーはアプリ内に表示されます。";
 "One set removed from each exercise. Keep 3 to 4 reps in reserve and use lighter loads." = "各種目のセットを1つ減らしました。余力3〜4レップを残し、軽めの重量を使ってください。";
 "One-Arm" = "ワンアーム";
 "Online search is unavailable. Your saved Food Memory remains usable." = "オンライン検索は利用できません。保存した食事の記憶は引き続き使えます。";
@@ -2783,7 +2789,7 @@
 "You are %d g under. Do not try to repay all of it in one go: a single sitting can use about %d g for muscle, and the rest is mostly burned for energy instead. Have around %d g now and start tomorrow on target rather than behind." = "目標まであと%d gです。一度に全部埋め合わせる必要はありません。1食で筋肉づくりに活かせる目安は約%d gで、それを超えた分の多くはエネルギーとして使われます。今は%d gほど取り、明日は最初から目標どおりに進めましょう。";
 "You can correct entries, revoke Apple Health access, export records and request account deletion. Withdrawing consent stops future optional processing but cannot undo processing already required to deliver your request." = "入力の修正、Apple Healthへのアクセスの取り消し、記録の書き出し、アカウント削除の依頼ができます。同意を撤回すると今後の任意の処理は止まりますが、すでに依頼に応じて行った処理を取り消すことはできません。";
 "You can leave setup without sharing these details. A personalised plan, calories and macros require the measurements and goal you choose to provide." = "これらの情報を共有せずにセットアップを終えることもできます。個別のプラン、カロリー、マクロには、入力した計測値と目標が必要です。";
-"You can say no to either and everything still works. You can change both later in Settings." = "どちらを断っても、すべての機能は使えます。どちらもあとで設定から変更できます。";
+"You can say no and everything still works. You can change it later in Settings." = "断っても、すべての機能は使えます。あとで設定から変更できます。";
 "You selected %d days. Your recovery answers currently set the starting plan to %d." = "%d 日を選びましたが、回復に関する回答から、現在の開始プランは %d 日になっています。";
 "Your account" = "あなたのアカウント";
 "Your account setup is not complete yet. Please try again." = "アカウントの設定がまだ完了していません。もう一度お試しください。";
@@ -5341,6 +5347,7 @@
 "How FITR MAX estimated this" = "FITR MAXの推定方法";
 "These are broad early bands from your answers, not measured test results. Self-report stays low confidence. Overall Fitness stays at Building your baseline until each of your six training signals has evidence." = "回答に基づく大まかな目安です。6つのトレーニング指標すべてに記録がそろうと総合スコアが表示されます。";
 "Your plan will stay in clearance mode until a qualified clinician says loaded training is appropriate." = "資格を持つ医療専門家が負荷トレーニングを行ってよいと判断するまで、プランは許可確認モードのままです。";
+"Your plan waits for your clinician." = "プランは医師の許可を待っています。";
 "Upper body strength" = "上半身の筋力";
 "Lower body strength" = "下半身の筋力";
 "Overall Fitness" = "総合フィットネス";
@@ -5869,6 +5876,7 @@
 "%d / 300 points" = "%d / 300 ポイント";
 "Save starting points" = "初期ポイントを保存";
 "Self-selected starting points" = "自分で設定した初期ポイント";
+"You start with the points you chose" = "選んだポイントからスタートします";
 "Points remaining" = "残りポイント";
 "Set up later" = "後で設定";
 "You can save your starting points once." = "初期ポイントを確定できるのは一度だけです。";

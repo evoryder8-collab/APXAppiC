@@ -1294,45 +1294,19 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         XCTAssertEqual(session.components(separatedBy: ".syncFoodWater(").count, 2, "food water leaves in one place")
     }
 
-    func testNotificationConsentCapturesItsOwnerBeforeSchedulingAndRejectsStaleUI() throws {
-        let consent = withoutWhitespace(try source("APEX/Features/Onboarding/ConsentView.swift"))
-        let request = try XCTUnwrap(
-            consent.range(of: "nudges.requestPermission(ownerID:operation.ownerID)")
-        )
-        let lease = try XCTUnwrap(
-            consent.range(
-                of: "letoperation=session.accountOperationLease()else{return}",
-                options: .backwards,
-                range: consent.startIndex..<request.lowerBound
-            )
-        )
-        let preflightGuard = try XCTUnwrap(
-            consent.range(
-                of: "guardsession.accountOperationIsCurrent(operation)else{return}",
-                options: .backwards,
-                range: lease.upperBound..<request.lowerBound
-            )
-        )
-        let staleGuard = try XCTUnwrap(
-            consent.range(
-                of: "guardsession.accountOperationIsCurrent(operation)else{return}",
-                range: request.upperBound..<consent.endIndex
-            )
-        )
+    func testTheSetupAsksForNoReminders() throws {
+        // A permission is asked for where the person switches the thing on.
+        XCTAssertFalse(withoutWhitespace(try source("APEX/Features/Onboarding/ConsentView.swift")).contains("requestPermission("))
+    }
 
-        XCTAssertLessThan(
-            consent.distance(from: consent.startIndex, to: lease.lowerBound),
-            consent.distance(from: consent.startIndex, to: request.lowerBound)
-        )
-        XCTAssertLessThan(
-            consent.distance(from: consent.startIndex, to: preflightGuard.lowerBound),
-            consent.distance(from: consent.startIndex, to: request.lowerBound)
-        )
-        XCTAssertGreaterThan(
-            consent.distance(from: consent.startIndex, to: staleGuard.lowerBound),
-            consent.distance(from: consent.startIndex, to: request.lowerBound)
-        )
-        XCTAssertFalse(consent.contains("session.profile?.userID"))
+    func testAppleHealthsOwnSheetOpensOnlyWhenItsTurnHasCome() throws {
+        let session = withoutWhitespace(try source("APEX/App/AppSession.swift"))
+        let start = try XCTUnwrap(session.range(of: "funcimportHealthQuietly("))
+        let end = try XCTUnwrap(session.range(of: "funcaskForHealthAccess(", range: start.upperBound..<session.endIndex))
+        XCTAssertFalse(session[start.lowerBound..<end.lowerBound].contains("requestNewReadAccessIfNeeded"))
+        XCTAssertEqual(session.components(separatedBy: "requestNewReadAccessIfNeeded()").count, 2)
+        XCTAssertTrue(withoutWhitespace(try source("APEX/Features/Portal/PopUpFlow.swift"))
+            .contains("guardpopUp==.healthAccess,letoperation=session.accountOperationLease()else{return}"))
     }
 
     func testHealthAndWatchHydrationPersistenceUsesTheOriginalOperationLease() throws {

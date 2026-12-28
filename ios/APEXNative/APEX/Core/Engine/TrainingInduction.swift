@@ -252,6 +252,29 @@ enum TrainingInduction {
             }
         }
 
+        /// The sessions a week the person asked for, 0 when no plan was. Nil when nothing about the body was told either.
+        var askedSessions: Int? {
+            switch self {
+            case .answered(let input): input.sessionsPerWeek
+            case .baselineOnly(_): 0
+            case .skipped: nil
+            }
+        }
+
+        /// The profile with every number typed in this setup.
+        func applyingTyped(to profile: Profile) -> Profile {
+            var typed = profile
+            if let goal = profileGoal.flatMap(Goal.init(rawValue:)) { typed.goal = goal }
+            if let facts = profileBaseline {
+                typed.sex = facts.sex
+                typed.weightKG = facts.weightKG
+                typed.heightCM = facts.heightCM
+                typed.birthdate = facts.birthdate
+            }
+            if let activity = profileActivityLevel { typed.activityLevel = activity }
+            return typed
+        }
+
         func fitnessEvidenceDrafts(userID: UUID, importedAt: String) -> [FitnessEvidenceDraft] {
             let input: Input
             switch self {
@@ -347,6 +370,34 @@ enum TrainingInduction {
             }
         }
 
+        /// What is saved with the profile, before the first plan. Until the plan is complete the account is one
+        /// that can still build it, in this build and in every earlier one.
+        func markingPlanToCome(in settings: UserSettings) -> UserSettings {
+            guard case .answered(let input) = self else { return settings }
+            var updated = settings
+            markBaselineOnly(input, in: &updated)
+            writeConsent(to: &updated)
+            return updated
+        }
+
+        private func markBaselineOnly(_ input: Input, in settings: inout UserSettings) {
+            settings.addons["newbie_mode"] = .bool(false)
+            settings.addons[TrainingInduction.skippedMarkerKey] = .bool(true)
+            settings.addons[TrainingInduction.baselineMarkerKey] = .object([
+                "goal": .string(TrainingInduction.canonicalTrainingGoal(input.goal)),
+                "plan_weeks": .number(Double(TrainingInduction.canonicalPlanWeeks(input.planWeeks))),
+            ])
+        }
+
+        private func writeConsent(to settings: inout UserSettings) {
+            guard let dataConsent else { return }
+            settings.addons[TrainingInduction.legalAcceptanceKey] = .object([
+                "terms_version": .string(dataConsent.termsVersion),
+                "privacy_version": .string(dataConsent.privacyVersion),
+                "accepted_at": .string(dataConsent.acceptedAt),
+            ])
+        }
+
         func applyingAccountMetadata(
             to settings: UserSettings,
             plan: GeneratedPlan?,
@@ -378,12 +429,7 @@ enum TrainingInduction {
                     additionalDayIDs: generatedDayIDs
                 )
                 updated.addons.removeValue(forKey: TrainingInduction.pendingMarkerKey)
-                updated.addons["newbie_mode"] = .bool(false)
-                updated.addons[TrainingInduction.skippedMarkerKey] = .bool(true)
-                updated.addons[TrainingInduction.baselineMarkerKey] = .object([
-                    "goal": .string(TrainingInduction.canonicalTrainingGoal(input.goal)),
-                    "plan_weeks": .number(Double(TrainingInduction.canonicalPlanWeeks(input.planWeeks))),
-                ])
+                markBaselineOnly(input, in: &updated)
             case .skipped:
                 var generatedDayIDs = TrainingInduction.pendingDayIDs(settings)
                 if let existingData {
@@ -403,13 +449,7 @@ enum TrainingInduction {
                 updated.addons["newbie_mode"] = .bool(false)
                 updated.addons[TrainingInduction.skippedMarkerKey] = .bool(true)
             }
-            if let dataConsent {
-                updated.addons[TrainingInduction.legalAcceptanceKey] = .object([
-                    "terms_version": .string(dataConsent.termsVersion),
-                    "privacy_version": .string(dataConsent.privacyVersion),
-                    "accepted_at": .string(dataConsent.acceptedAt),
-                ])
-            }
+            writeConsent(to: &updated)
             return updated
         }
     }
@@ -426,12 +466,14 @@ enum TrainingInduction {
            prevent. Legacy settings-only skips have no baseline marker and keep
            their existing recovery path. */
         if addons[baselineMarkerKey]?.objectValue != nil { return false }
+        /* Builds up to 479 marked the first plan before the profile was saved.
+           A pending mark alone is such a setup cut off in between: it is asked
+           again instead of opening without a single number of its own. */
         return addons[skippedMarkerKey]?.boolValue == true ||
             addons["training_induction"]?.objectValue != nil ||
             addons["newbie_mode"]?.boolValue == true ||
-            addons[pendingMarkerKey]?.arrayValue != nil ||
             addons[archivedMarkerKey]?.arrayValue != nil ||
-            addons[generationRevisionKey]?.numberValue != nil
+            (addons[generationRevisionKey]?.numberValue != nil && addons[pendingMarkerKey]?.arrayValue == nil)
     }
 
     /// A new account starts on the Simple page. One that was set up before keeps what it has, stored or not.
@@ -1736,9 +1778,11 @@ enum TrainingInduction {
         case "endurance": goal = "endurance"
         default: goal = "general fitness"
         }
+        // What the plan holds: right after a build the answers still carry the number that was asked for.
+        let sessions = assess(input).sessionsPerWeek
         let title = planWeeks == 26
-            ? String(format: text("6-month %@ · %d sessions/week"), locale: locale, text(goal), input.sessionsPerWeek)
-            : String(format: text("%d-week %@ · %d sessions/week"), locale: locale, planWeeks, text(goal), input.sessionsPerWeek)
+            ? String(format: text("6-month %@ · %d sessions/week"), locale: locale, text(goal), sessions)
+            : String(format: text("%d-week %@ · %d sessions/week"), locale: locale, planWeeks, text(goal), sessions)
         let venue: String
         switch input.venue {
         case "gym": venue = "in the gym"

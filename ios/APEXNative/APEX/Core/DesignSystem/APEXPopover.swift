@@ -45,6 +45,12 @@ private struct APEXPopoverContentHeightKey: PreferenceKey {
     }
 }
 
+/// The cards on screen. They lie in the page, so UIKit does not count them as something presented.
+@MainActor
+enum APEXPopoverCount {
+    static var open = 0
+}
+
 /*
  * A real popup, not a sheet pretending to be one.
  *
@@ -94,6 +100,8 @@ struct APEXPopover<PopoverContent: View>: ViewModifier {
                     .frame(width: containerSize.width, height: containerSize.height)
                 }
                 .zIndex(100)
+                .onAppear { APEXPopoverCount.open += 1 }
+                .onDisappear { APEXPopoverCount.open -= 1 }
             }
         }
         .animation(.spring(response: 0.32, dampingFraction: 0.86), value: isPresented)
