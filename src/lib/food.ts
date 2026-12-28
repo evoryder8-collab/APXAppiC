@@ -221,6 +221,20 @@ export function composerItemFromSelection(
   }
 }
 
+/** A food only this person can see and correct. */
+export const isOwnFood = (food: FoodRecord, owner: string | null | undefined): boolean =>
+  food.source === 'private' && owner != null && food.owner_user_id === owner
+
+/** The same portion with the numbers of a corrected label. */
+export function relabelledItem(item: ComposerFoodItem, food: FoodRecord): ComposerFoodItem {
+  const kept = food.nutrition_basis === item.food.nutrition_basis && equivalentAmount(food, item.quantity, item.unit) != null
+  // The new label no longer has this unit, so the weight counts.
+  return kept ? { ...item, food } : {
+    ...item, food, unit: food.nutrition_basis === 'per_100ml' ? 'ml' : 'g',
+    quantity: equivalentAmount(item.food, item.quantity, item.unit) ?? item.quantity,
+  }
+}
+
 export function commitFoodSelection(
   items: ComposerFoodItem[],
   selection: FoodSelectionDraft,

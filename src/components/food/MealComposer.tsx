@@ -1,5 +1,6 @@
 import { estimateWaterContent } from '../../lib/hydration.ts'
 import { yesterdayMealItems } from '../../lib/mealYesterday.ts'
+import { sameFoods, usualMeals, usualReason } from '../../lib/usualMeal.ts'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ACCENTS } from '../../lib/theme'
@@ -32,10 +33,10 @@ import { ErrorBoundary } from '../Recovery'
 import { DialogPanel, GlassCard } from '../ui'
 import { BarcodeIcon } from '../Icons'
 import { readableError, translateInterfaceText, useLanguage } from '../../lib/i18n'
-import { mealBlockIdempotencyKey, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
+import { mealBlockIdempotencyKey, mealBlockLabel, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
 import { useStore } from '../../store/AppStore'
 import { rankMealHistoryRecommendations } from '../../lib/mealExperience'
-import { timeZoneFromSettings, zonedClock, zonedDateTimeToIso } from '../../lib/mealTiming'
+import { mealFinishTime, pickedFinishTime, timeZoneFromSettings, zonedClock } from '../../lib/mealTiming'
 import { scoreGoalHistory, targetsOnDay } from '../../lib/nutrition'
 import { todaysNutrition } from '../../lib/todaysNutrition'
 import { ATHLETE_SUPPORT_PROTOCOLS } from '../../lib/personalProtocol'
@@ -240,6 +241,20 @@ function NutrientDetailDialog({
   )
 }
 
+function UsualMealRow({ items, reason, onPick }: { items: ComposerFoodItem[]; reason: string; onPick: () => void }) {
+  const { language } = useLanguage()
+  const kcal = translateInterfaceText('kcal', language)
+  return (
+    <button type="button" onClick={onPick} className="flex w-full items-center gap-3 rounded-2xl border border-white/90 bg-white/76 p-3.5 text-left shadow-sm active:scale-[.99]">
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-[15px] leading-snug font-bold text-ink">{items.map((item) => displayFoodName(item.food, language)).join(', ')}</span>
+        <span className="mt-1 block text-xs font-medium text-ink-soft">{reason} · {mealTotals(items).kcal}{'\u00a0'}{kcal}</span>
+      </span>
+      <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-amber-500/10 text-2xl font-bold text-amber-700">+</span>
+    </button>
+  )
+}
+
 const MEAL_PROTOCOL_INDEX: Record<MealSlot, number> = {
   breakfast: 0,
   lunch: 1,
@@ -305,19 +320,30 @@ export function MealComposer({
   const mealDate = date ?? currentClock.date
   const activeOwnerId = data.profile?.user_id ?? data.settings?.user_id ?? null
   const replacedMeal = replaceMealId ? store.meals.find((meal) => meal.id === replaceMealId) : null
-  const defaultFinishedTime = replacedMeal
-    ? zonedClock(replacedMeal.logged_at, timeZone).time
-    : planning || mealDate !== currentClock.date
-      ? targetTime ?? currentClock.time
-      : currentClock.time
+  const mealBlockSettings = useMemo(() => normalizeMealBlockSettings(data.settings?.addons.meal_blocks), [data.settings?.addons.meal_blocks])
+  const mealKind: MealBlockKind = mealBlockId ?? slot
+  const tappedTime = !mealIdentity && !mealBlockId && !plannedMealId ? targetTime : null
+  const usualTime = (tappedTime ? null : targetTime) ?? mealBlockSettings.blocks.find((block) => block.id === mealKind)!.time
+  const [openedFinish] = useState(() => replacedMeal?.logged_at ?? (tappedTime
+    ? pickedFinishTime(mealDate, tappedTime, usualTime, new Date(), timeZone)
+    : mealFinishTime(mealDate, usualTime, new Date(), timeZone)))
+  const openedTime = zonedClock(openedFinish, timeZone).time
   const [items, setItems] = useState<ComposerFoodItem[]>(initialItems)
   const [editSnapshot] = useState(() => replacedMeal ? {
     version: replacedMeal.client_idempotency_key,
     entryIds: initialItems.map(item => item.id),
   } : undefined)
-  const yesterdayItems = useMemo(() => yesterdayMealItems(mealDate, slot, activeOwnerId, store.meals, store.entries), [mealDate, slot, activeOwnerId, store.meals, store.entries])
+  const usualChoices = useMemo(() => {
+    const foods = new Map(store.foods.map((food) => [food.id, food]))
+    const usual = usualMeals({
+      kind: mealKind, date: mealDate, owner: activeOwnerId, meals: store.meals, entries: store.entries, foods,
+      preferences: store.preferences, weekly: data.settings?.addons.meal_memory_mode === 'weekly',
+    })
+    const yesterday = yesterdayMealItems(mealDate, mealKind, activeOwnerId, store.meals, store.entries, foods)
+    return { usual, yesterday: usual.some((meal) => sameFoods(meal.items, yesterday)) ? [] : yesterday }
+  }, [mealDate, mealKind, activeOwnerId, store.meals, store.entries, store.foods, store.preferences, data.settings?.addons.meal_memory_mode])
   const [name, setName] = useState(title ?? slotLabel)
-  const [finishedTime, setFinishedTime] = useState(defaultFinishedTime)
+  const [finishedTime, setFinishedTime] = useState(openedTime)
   const [query, setQuery] = useState('')
   const [remoteResults, setRemoteResults] = useState<FoodRecord[]>([])
   const [searching, setSearching] = useState(false)
@@ -353,7 +379,6 @@ export function MealComposer({
   const [undoRemoval, setUndoRemoval] = useState<MealUndoState<ComposerFoodItem> | null>(null)
   const [undoClock, setUndoClock] = useState(() => Date.now())
 
-  const mealBlockSettings = useMemo(() => normalizeMealBlockSettings(data.settings?.addons.meal_blocks), [data.settings?.addons.meal_blocks])
   const effectiveTargetTime = targetTime
     ?? (mealBlockId ? mealBlockSettings.blocks.find((block) => block.id === mealBlockId)?.time ?? null : null)
   const sequenceIndex = mealBlockId
@@ -844,6 +869,14 @@ export function MealComposer({
     setMessage(t('Preset items added to this meal.'))
   }
 
+  /** One tap fills the page, and only Save logs it. A name the person gave this meal before comes with it. */
+  const startWith = (next: ComposerFoodItem[], mealName?: string) => {
+    setItems((current) => current.length ? current : next)
+    const isBlockName = (value: string) => [...mealBlockSettings.blocks.map((block) => mealBlockLabel(block.kind)), 'Evening recovery']
+      .some((label) => label === value || t(label) === value)
+    if (mealName && name === (title ?? slotLabel) && !isBlockName(mealName)) setName(mealName)
+  }
+
   const loadRecent = (mealId: string) => {
     const meal = store.meals.find((value) => value.id === mealId)
     if (!meal) return
@@ -966,7 +999,8 @@ export function MealComposer({
         slot,
         name: name.trim() || 'Meal',
         items,
-        finishedAt: zonedDateTimeToIso(mealDate, finishedTime, timeZone),
+        finishedAt: finishedTime === openedTime
+          ? openedFinish : pickedFinishTime(mealDate, finishedTime, usualTime, new Date(), timeZone),
         sourcePresetId,
         sourcePlannedMealId: plannedMealId,
         replaceMealId, editSnapshot, loggedAs: planning ? 'planned' : plannedMealId ? (initialItems.length ? 'changed' : 'planned') : 'custom',
@@ -994,9 +1028,15 @@ export function MealComposer({
 
         <div className="mt-4 space-y-4">
           {!replaceMealId && items.length === 0 && (
-            <button type="button" disabled={!yesterdayItems.length} onClick={() => setItems(current => current.length ? current : yesterdayItems)} className="w-full rounded-2xl bg-amber-100 px-4 py-3 font-bold text-amber-900 disabled:opacity-40">
-              {t('Same as yesterday')}
-            </button>
+            <>
+              {usualChoices.usual.map((meal) => (
+                <UsualMealRow key={meal.mealId} items={meal.items} reason={usualReason(meal, mealDate, language, t)}
+                  onPick={() => startWith(meal.items, meal.name)} />
+              ))}
+              {usualChoices.yesterday.length > 0 && (
+                <UsualMealRow items={usualChoices.yesterday} reason={t('Same as yesterday')} onPick={() => startWith(usualChoices.yesterday)} />
+              )}
+            </>
           )}
           <GlassCard accent={amber} className="p-4">
             <div className="flex items-start gap-3">
@@ -1010,6 +1050,7 @@ export function MealComposer({
                   type="time"
                   value={finishedTime}
                   onChange={(event) => setFinishedTime(event.target.value)}
+                  onBlur={() => setFinishedTime((current) => current || openedTime)}
                   aria-label={t('Meal finished at')}
                   className="mt-0.5 block w-[5.6rem] bg-transparent font-mono text-sm font-black text-ink outline-none"
                 />

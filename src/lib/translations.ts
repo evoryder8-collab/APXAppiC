@@ -26,6 +26,8 @@ const rows: Array<[string, string, string]> = [
   ["Daily estimates based on what you log. The line shows your overall index over time. Missing logs can affect the estimate.", "Estimări zilnice bazate pe ceea ce înregistrezi. Linia arată evoluția indicelui tău general. Înregistrările lipsă pot influența estimarea.", "ค่าประมาณรายวันจากข้อมูลที่คุณบันทึก เส้นกราฟแสดงแนวโน้มดัชนีโดยรวมของคุณ ข้อมูลที่ไม่ได้บันทึกอาจมีผลต่อค่าประมาณ"],
   ['Morning circles, strength and Focus T25, with planned deload weeks.', 'Circuite matinale, forță și Focus T25, cu săptămâni de descărcare planificate.', 'วงจรฝึกตอนเช้า เวทเทรนนิง และ Focus T25 พร้อมสัปดาห์ลดภาระการฝึกที่วางแผนไว้'],
   ['Same as yesterday', 'La fel ca ieri', 'เหมือนเมื่อวาน'],
+  ['Your usual', 'Ca de obicei', 'มื้อประจำของคุณ'],
+  ['Last time, {day}', 'Ultima dată, {day}', 'ครั้งล่าสุด {day}'],
   // Global navigation, actions and states
   ['Portal', 'Portal', 'หน้าหลัก'],
   ['FITR MAX ORBIT', 'FITR MAX ORBIT', 'FITR MAX ORBIT'],

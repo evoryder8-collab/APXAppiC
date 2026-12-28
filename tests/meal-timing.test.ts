@@ -26,6 +26,8 @@ import {
   timedWorkout,
   zonedClock,
   zonedDateTimeToIso,
+  mealFinishTime,
+  pickedFinishTime,
 } from '../src/lib/mealTiming.ts'
 import { EMPTY_DATA, type WorkoutSession } from '../src/lib/types.ts'
 
@@ -129,6 +131,26 @@ test('IANA timezone conversion round-trips a Zurich summer clock', () => {
     time: '14:30',
     minute: 14 * 60 + 30,
   })
+})
+
+// The moments are those of the iPhone's UsualMealTests.swift.
+test('a new meal is finished now near its own time and at its own time otherwise', () => {
+  const finished = (blockTime: string, now: string, day = '2026-12-28', zone = 'Asia/Tokyo') =>
+    mealFinishTime(day, blockTime, new Date(now), zone)
+  assert.equal(finished('09:30', '2026-12-28T03:20:00Z'), '2026-12-28T03:20:00.000Z')
+  assert.equal(finished('09:30', '2026-12-28T04:00:00Z'), '2026-12-28T00:30:00.000Z')
+  assert.equal(finished('09:30', '2026-12-28T00:30:00Z', '2026-12-26'), '2026-12-26T00:30:00.000Z')
+  assert.equal(finished('22:00', '2026-12-28T23:40:00Z', '2026-12-28', 'Europe/Zurich'), '2026-12-28T23:40:00.000Z', 'a late dinner after midnight')
+  assert.equal(finished('07:00', '2027-03-28T18:00:00Z', '2027-03-28', 'Europe/Zurich'), '2027-03-28T05:00:00.000Z', 'the clock change')
+})
+
+test('a clock time picked after midnight means the right night', () => {
+  const picked = (clock: string, blockTime: string, now = '2026-12-28T23:40:00Z') =>
+    pickedFinishTime('2026-12-28', clock, blockTime, new Date(now), 'Europe/Zurich')
+  assert.equal(picked('23:50', '22:00'), '2026-12-28T22:50:00.000Z', 'never tomorrow evening')
+  assert.equal(picked('00:10', '22:00'), '2026-12-28T23:10:00.000Z', '00:10 is this night')
+  assert.equal(picked('00:10', '07:00'), '2026-12-27T23:10:00.000Z', '00:10 is before breakfast')
+  assert.equal(picked('00:10', '22:00', '2026-12-28T20:00:00Z'), '2026-12-27T23:10:00.000Z', 'a night still to come was not eaten in')
 })
 
 test('the selected Dayline owns next-calendar-day events until 02:59', () => {
