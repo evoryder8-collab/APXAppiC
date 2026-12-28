@@ -3189,7 +3189,8 @@ final class APEXSmokeUITests: XCTestCase {
            the lower sections without turning this one regression into a
            five-minute crawl of tiny accessibility drags. */
         XCTAssertTrue(scrollUntilReachableSettled(vitamins, in: app, attempts: 6))
-        XCTAssertTrue(scrollUntilReachableSettled(vitaminC, in: app, attempts: 4))
+        // One row under the heading: a full swipe on a small phone jumps over it.
+        XCTAssertTrue(scrollUntilVisible(vitaminC, in: app, attempts: 6))
         XCTAssertTrue(scrollUntilReachableSettled(minerals, in: app, attempts: 4))
         XCTAssertTrue(scrollUntilReachableSettled(iron, in: app, attempts: 4))
         XCTAssertFalse(app.staticTexts.matching(

@@ -12,7 +12,9 @@ final class FirstDayUITests: XCTestCase {
         // Not `app.open`, which starts the app again.
         XCUIDevice.shared.system.open(URL(string: "apex://join/ABC234")!)
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
-        if ask.waitForExistence(timeout: 3) { ask.tap() }
+        // iOS asks only the first time on a phone. A longer wait for nothing would miss the six seconds of a moment.
+        let patience: TimeInterval = 3
+        if ask.waitForExistence(timeout: patience) { ask.tap() }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 8))
     }
 
@@ -150,9 +152,11 @@ final class FirstDayUITests: XCTestCase {
         openJoinLink(in: app)
         let moment = app.descendants(matching: .any)["celebration"].firstMatch
         XCTAssertTrue(moment.waitForExistence(timeout: 12), "the day's moment came first")
-        assertNothingOpens(app, over: "the day's moment")
         capture("join-link-in-the-day-moment")
-        XCTAssertTrue(moment.waitForNonExistence(timeout: 12))
+        while moment.exists {
+            let opened = joinSheet(in: app).exists
+            XCTAssertFalse(opened && moment.exists, "a sheet opened over the day's moment")
+        }
         assertJoinSheetOpens(app, after: "the day's moment")
         app.terminate()
 
