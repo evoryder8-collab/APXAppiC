@@ -141,12 +141,6 @@ enum SimpleHomeLogic {
     }
 
     /// Plans must already be resolved through the active programme and calendar.
-    /// The session a "start" shortcut opens: the chosen one while it is still open, else the first not yet done.
-    static func nextSession(_ sessions: [DailyGuidedSession], selected: UUID?) -> DailyGuidedSession? {
-        sessions.first { $0.id == selected && $0.completedSessionID == nil }
-            ?? sessions.first { $0.completedSessionID == nil }
-    }
-
     static func dailyGuidedSessions(
         plans: [PlannedDay], sessions: [WorkoutSession], ownerID: UUID?, date: String,
         resumableModes: [UUID: Bool] = [:]
@@ -293,14 +287,6 @@ enum SimpleHomeLogic {
     private static func boundedRatio(_ value: Double, _ target: Double) -> Double? {
         guard target.isFinite, target > 0 else { return nil }
         return min(max(value.isFinite ? value / target : 0, 0), 1)
-    }
-
-    static func nextCandidateIndex(times: [Int], nowMinutes: Int) -> Int? {
-        let ordered = times.enumerated().sorted { left, right in
-            if left.element == right.element { return left.offset < right.offset }
-            return left.element < right.element
-        }
-        return ordered.last(where: { $0.element <= nowMinutes })?.offset ?? ordered.first?.offset
     }
 
     static func completedSessionID(

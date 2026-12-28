@@ -312,21 +312,23 @@ struct SettingsView: View {
                     }
                 }
                 VStack(spacing: 0) {
-                    if session.coachClientPolicy.canUseOrbit {
-                        simpleToggle("Show FITR MAX Orbit shortcut", key: "simple_show_orbit", default: true)
-                        Divider()
+                    simpleToggle("Show the Next card", key: "simple_show_next_card", default: true)
+                    if addonBool("simple_show_next_card", default: true) {
+                        Divider(); simpleToggle("Offer water in the Next card", key: "simple_next_card_water", default: true)
                     }
-                    simpleToggle("Show Body Index shortcut", key: "simple_show_body_index", default: true)
-                    Divider(); simpleToggle("Show guided workout card", key: "simple_show_guided_plan", default: true)
-                    Divider(); simpleToggle("Show hydration reminder card", key: "simple_show_hydration_reminder", default: false)
-                    if session.coachClientPolicy.canCreateCustomWorkouts {
-                        Divider(); simpleToggle("Show workout summary card", key: "simple_show_manual_workout", default: false)
+                    // ADHD mode hides these three, so their switches would do nothing.
+                    if !addonBool("adhd_mode", default: false) {
+                        if session.coachClientPolicy.canUseOrbit {
+                            Divider(); simpleToggle("Show FITR MAX Orbit shortcut", key: "simple_show_orbit", default: true)
+                        }
+                        Divider(); simpleToggle("Show Body Index shortcut", key: "simple_show_body_index", default: true)
+                        Divider(); simpleToggle("Show guided workout card", key: "simple_show_guided_plan", default: true)
                     }
-                    Divider(); simpleToggle("Show next action card", key: "simple_show_next_action", default: false)
                 }
-                settingGroup(title: "ADHD mode", subtitle: "Only nutrition, four quick actions and your editable workout stay visible. Everything else is hidden from Simple Mode.", tint: APEXColor.violet) {
+                settingGroup(title: "ADHD mode", subtitle: "Only the Next card, nutrition, the four quick tiles and your workout stay visible. Everything else is hidden from Simple Mode.", tint: APEXColor.violet) {
                     Toggle(language.text("ADHD mode"), isOn: addonBinding("adhd_mode", default: false))
                         .labelsHidden().tint(APEXColor.teal)
+                        .accessibilityIdentifier("settings-adhd-mode")
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }

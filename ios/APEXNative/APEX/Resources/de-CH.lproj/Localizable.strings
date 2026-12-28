@@ -220,6 +220,8 @@
 "Add food" = "Zuegeh";
 "Food or activity changed?" = "Ässe oder Aktivität gänderet?";
 "Add water" = "Wasser zuegeh";
+"Time for some water" = "Ziit für chli Wasser";
+"Spread evenly over the day, it would be %.2f L by now." = "Gliichmässig über de Tag verteilt wäred s jetzt %.2f l.";
 "WATER" = "WASSER";
 "KCAL" = "KCAL";
 "PROTEIN" = "PROTEIN";
@@ -372,7 +374,6 @@
 "%.2f km" = "%.2f km";
 "%.2f km · %@" = "%.2f km · %@";
 "%@ · %@" = "%@ · %@";
-"%@ · %d kcal" = "%@ · %d kcal";
 "%@ %@" = "%@ %@";
 "%@%d m" = "%@%d m";
 "%d" = "%d";
@@ -503,6 +504,8 @@
 "Create a custom meal" = "Eigeni Mahlzit erstelle";
 "Create your own workout" = "Eigets Workout erstelle";
 "Could not save meal" = "Mahlzit nöd gsicheret";
+"That could not be saved. Please try again." = "Das hät nöd chöne gspeicheret werde. Bitte probier’s nomal.";
+"That could not be undone. Please try again." = "Das hät nöd chöne rückgängig gmacht werde. Bitte probier’s nomal.";
 "Could not save preset" = "Vorlag nöd gsicheret";
 "Could not save checkpoint" = "Ufnahm nöd gsicheret";
 "Current week" = "Aktuelli Wuche";
@@ -688,7 +691,6 @@
 "Large meal" = "Grossi Mahlzit";
 "Lock" = "Sperre";
 "Log out" = "Abmelde";
-"Log as planned" = "Wie plant erfasse";
 "Log what you actually ate" = "Erfass, was du würklich ggässe häsch";
 "Log the same meal on two different days to compare timing." = "Träg di gliich Mahlziit a zwei verschiedene Täg ii, zum d Ziit vergliiche.";
 "Long" = "Lang";
@@ -800,7 +802,7 @@
 "New capture" = "Nöii Ufnahm";
 "Next day" = "Nächste Tag";
 "Next meal" = "Nächsti Mahlzit";
-"Next supplements" = "Nächsti Supplements";
+"Next at %@" = "Als Nächschts am %@";
 "No" = "Nei";
 "N/A" = "Nöd verfüegbar";
 "NOW" = "JETZ";
@@ -874,7 +876,6 @@
 "Once per week" = "Eimal i de Wuche";
 "One marathon" = "En Marathon";
 "One to three months" = "Ei bis drü Monet";
-"One glass takes one tap" = "Es Glas, ei Tippe";
 "NEXT UNLOCK" = "NÄCHSTI FREISCHALTIG";
 "NET ACTIVITY KCAL" = "NETTO-AKTIVITÄTS-KCAL";
 "NUTRITION · FOOD MEMORY" = "ERNÄHRIG · ERNÄHRIGSGEDÄCHTNIS";
@@ -1144,9 +1145,8 @@
 "Short note (optional)" = "Churzi Notiz (optional)";
 "Show Body Index shortcut" = "Verchnüpfig zum Körperindex zeige";
 "Show guided workout card" = "Charte für gfüehrts Workout zeige";
-"Show hydration reminder card" = "Charte für Trinkerinnerig zeige";
-"Show next action card" = "Charte für nächsti Aktion zeige";
-"Show workout summary card" = "Charte mit Workout-Zämefassig zeige";
+"Offer water in the Next card" = "I «Als Nächschts» au Wasser aabüte";
+"Show the Next card" = "Charte «Als Nächschts» zeige";
 "Standard meal" = "Normali Mahlzit";
 "Standard start" = "Normale Start";
 "Start session" = "Einheit starte";
@@ -1251,7 +1251,7 @@
 "Training preview" = "Trainingsvorschau";
 "Training report" = "Trainingsbricht";
 "Today's Activities" = "Hütigi Aktivitäte";
-"Today’s movement" = "Hütigi Bewegig";
+"Today’s workout" = "Hütigs Training";
 "Turn on starter mode?" = "Startmodus iischalte?";
 "Unavailable" = "Nöd verfüegbar";
 "UNLOCKED" = "FREI";
@@ -1358,7 +1358,6 @@
 "Work: hands-on therapy" = "Arbet: manuelli Therapie";
 "Write anything you like" = "Schrib, was du wotsch";
 "Write and assign plans to the people you train" = "Plän schriibe und de Betreute zuewiise";
-"You kept the promise today" = "Du häsch dis Verspräche hüt ghalte";
 "Your body, as a living stat sheet" = "Din Körper als lebends Datenblatt";
 "Your first route becomes your baseline" = "Dini erschti Route wird zur Uusgangsbasis";
 "Your next run, already reasoned through" = "Din nächste Lauf, scho durchdänkt";
@@ -1442,6 +1441,7 @@
 "%d sessions a week" = "%d Einheite i de Wuche";
 "%d foods" = "%d Läbesmittel";
 "%d supplements" = "%d Supplements";
+"Taken" = "Gnoh";
 "%d selected" = "%d uusgwählt";
 "%d recorded" = "%d erfasst";
 "%d queued" = "%d i de Warteschlange";
@@ -2357,7 +2357,7 @@
 "One-Arm" = "Einarmig";
 "Online search is unavailable. Your saved Food Memory remains usable." = "Die Online-Suche ist nicht verfügbar. Dein gespeichertes Ernährungsgedächtnis bleibt nutzbar.";
 "Only data needed for the feature is requested. Optional permissions remain off until you choose them, and health or fitness data is never made a public profile by default." = "Es werden nur Daten angefragt, die für die jeweilige Funktion nötig sind. Optionale Berechtigungen bleiben aus, bis du sie aktivierst, und Gesundheits- oder Fitnessdaten werden standardmässig nie öffentlich gemacht.";
-"Only nutrition, four quick actions and your editable workout stay visible. Everything else is hidden from Simple Mode." = "Nur Ernährung, vier Schnellaktionen und dein bearbeitbares Workout bleiben sichtbar. Alles andere wird im einfachen Modus ausgeblendet.";
+"Only the Next card, nutrition, the four quick tiles and your workout stay visible. Everything else is hidden from Simple Mode." = "Nur d Charte «Als Nächschts», d Ernährig, di vier Schnällchachle und dis Training bliibed sichtbar. Alles andere wird im eifache Modus usblendet.";
 "Open my plan" = "Meinen Plan öffnen";
 "Open-air training with portable equipment" = "Training im Freien mit mobiler Ausrüstung";
 "Opening-week ramp selected: reduced Light prescription" = "Einstiegswoche gewählt: reduzierte Leicht-Vorgabe";
@@ -3833,6 +3833,9 @@
 "Log exercises, sets, reps and weight after training." = "Erfasse Übungen, Sätze, Wiederholungen und Gewicht nach dem Training.";
 "Log history" = "Protokollverlauf";
 "Log meal" = "Mahlzeit erfassen";
+"Log breakfast" = "Zmorge erfasse";
+"Log lunch" = "Zmittag erfasse";
+"Log dinner" = "Znacht erfasse";
 "Log the weight used for this set." = "Erfasse das Gewicht für diesen Satz.";
 "Log this set during the break" = "Erfasse diesen Satz während der Pause";
 "Logged" = "Erfasst";
@@ -5569,6 +5572,15 @@
 "Invitation ready" = "D Iiladig isch parat";
 "Share this private link with your client. No email has been sent automatically." = "Teil de privat Link mit dim Chund. Es isch nöd automatisch es E-Mail verschickt worde.";
 "Same as yesterday" = "Wie geschter";
+"Same as last time" = "Wie s letscht Mal";
+"Your usual breakfast" = "Dis übliche Zmorge";
+"Your usual lunch" = "Dis übliche Zmittag";
+"Your usual dinner" = "Dis übliche Znacht";
+"Your usual snack" = "Dis übliche Zvieri";
+"Your usual evening recovery" = "Dini üblichi abendlichi Regeneration";
+"Yes, log it" = "Ja, erfasse";
+"Not now" = "Nöd jetzt";
+"Log it once and next time it takes one tap." = "Erfass es eimal, s nächscht Mal langet eis Tippe.";
 "UI Mode" = "UI-Modus";
 "Individual subscribed user" = "Einzelperson mit Abo";
 "Coach/PT Interface" = "Coach/PT-Aasicht";
@@ -6449,7 +6461,6 @@
 "You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg." = "Du häsch %1$@ über %3$@ um %2$@ kg gsteigeret. D gschätzti Chraft isch um %4$.1f kg gstige.";
 "%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase." = "%1$@ isch %2$@ kg under dim Verglichswärt gläge (%3$@ vorhär). Vor de nächschte Steigerig zelled Deload, Widerholige und RIR.";
 "%@ held steady across %@. The next increase is earned through clean reps and controlled RIR." = "%1$@ isch über %2$@ stabil blibe. Di nächscht Steigerig verdiensch dir mit suubere Widerholige und kontrolliertem RIR.";
-"%@ · 1 item" = "%@ · 1 Position";
 "1 day remaining · %@" = "No 1 Tag · %@";
 "Training completed with 1 recorded set." = "Training mit 1 erfasste Satz abgschlosse.";
 "1 structured meal recorded · %.0f kcal." = "1 strukturierti Mahlziit erfasst · %.0f kcal.";

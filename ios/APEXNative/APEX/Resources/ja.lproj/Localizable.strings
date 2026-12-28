@@ -220,6 +220,8 @@
 "Add food" = "食品を追加";
 "Food or activity changed?" = "食事や活動に変更がありますか";
 "Add water" = "水分を追加";
+"Time for some water" = "水を飲む時間です";
+"Spread evenly over the day, it would be %.2f L by now." = "1日に均等に分けると、今ごろは%.2f Lです。";
 "WATER" = "水分";
 "KCAL" = "kcal";
 "PROTEIN" = "タンパク質";
@@ -372,7 +374,6 @@
 "%.2f km" = "%.2f km";
 "%.2f km · %@" = "%.2f km · %@";
 "%@ · %@" = "%@ · %@";
-"%@ · %d kcal" = "%@ · %d kcal";
 "%@ %@" = "%@ %@";
 "%@%d m" = "%@%d m";
 "%d" = "%d";
@@ -503,6 +504,8 @@
 "Create a custom meal" = "カスタムの食事を作成";
 "Create your own workout" = "自分のワークアウトを作成";
 "Could not save meal" = "食事を保存できませんでした";
+"That could not be saved. Please try again." = "保存できませんでした。もう一度お試しください。";
+"That could not be undone. Please try again." = "元に戻せませんでした。もう一度お試しください。";
 "Could not save preset" = "プリセットを保存できませんでした";
 "Could not save checkpoint" = "チェックポイントを保存できませんでした";
 "Current week" = "今週";
@@ -688,7 +691,6 @@
 "Large meal" = "大きめの食事";
 "Lock" = "ロック";
 "Log out" = "ログアウト";
-"Log as planned" = "予定どおり記録";
 "Log what you actually ate" = "実際に食べたものを記録";
 "Log the same meal on two different days to compare timing." = "同じ種類の食事を別々の2日間に記録すると、時間を比較できます。";
 "Long" = "ロング";
@@ -800,7 +802,7 @@
 "New capture" = "新しい撮影";
 "Next day" = "翌日";
 "Next meal" = "次の食事";
-"Next supplements" = "次のサプリメント";
+"Next at %@" = "次は%@";
 "No" = "いいえ";
 "N/A" = "データなし";
 "NOW" = "現在";
@@ -874,7 +876,6 @@
 "Once per week" = "週1回";
 "One marathon" = "マラソン1回";
 "One to three months" = "1〜3か月";
-"One glass takes one tap" = "コップ1杯はワンタップ";
 "NEXT UNLOCK" = "次の解除";
 "NET ACTIVITY KCAL" = "正味の活動kcal";
 "NUTRITION · FOOD MEMORY" = "栄養・食事の記憶";
@@ -1144,9 +1145,8 @@
 "Short note (optional)" = "短いメモ（任意）";
 "Show Body Index shortcut" = "ボディ指数のショートカットを表示";
 "Show guided workout card" = "ガイド付きワークアウトのカードを表示";
-"Show hydration reminder card" = "水分補給のカードを表示";
-"Show next action card" = "次のアクションのカードを表示";
-"Show workout summary card" = "ワークアウトの要約カードを表示";
+"Offer water in the Next card" = "「次」のカードで水分も提案";
+"Show the Next card" = "「次」のカードを表示";
 "Standard meal" = "通常の食事";
 "Standard start" = "通常のスタート";
 "Start session" = "セッションを開始";
@@ -1251,7 +1251,7 @@
 "Training preview" = "トレーニングのプレビュー";
 "Training report" = "トレーニングのレポート";
 "Today's Activities" = "今日の活動";
-"Today’s movement" = "今日の運動";
+"Today’s workout" = "今日のトレーニング";
 "Turn on starter mode?" = "スターターモードを有効にしますか";
 "Unavailable" = "利用できません";
 "UNLOCKED" = "ロック解除";
@@ -1358,7 +1358,6 @@
 "Work: hands-on therapy" = "仕事：手技療法";
 "Write anything you like" = "自由に書いてください";
 "Write and assign plans to the people you train" = "指導している人にプランを書いて割り当てる";
-"You kept the promise today" = "今日は約束を守りました";
 "Your body, as a living stat sheet" = "あなたの身体を、リアルタイムのデータシートに";
 "Your first route becomes your baseline" = "最初のルートが基準になります";
 "Your next run, already reasoned through" = "次のランは、もう考え抜かれています";
@@ -1442,6 +1441,7 @@
 "%d sessions a week" = "週 %d セッション";
 "%d foods" = "%d 件の食品";
 "%d supplements" = "%d 種のサプリメント";
+"Taken" = "飲みました";
 "%d selected" = "%d 件を選択";
 "%d recorded" = "%d 件を記録";
 "%d queued" = "%d 件が待機中";
@@ -2357,7 +2357,7 @@
 "One-Arm" = "ワンアーム";
 "Online search is unavailable. Your saved Food Memory remains usable." = "オンライン検索は利用できません。保存した食事の記憶は引き続き使えます。";
 "Only data needed for the feature is requested. Optional permissions remain off until you choose them, and health or fitness data is never made a public profile by default." = "機能に必要なデータだけを求めます。任意の許可は自分で選ぶまでオフのままで、健康やフィットネスのデータが初期設定で公開プロフィールになることはありません。";
-"Only nutrition, four quick actions and your editable workout stay visible. Everything else is hidden from Simple Mode." = "表示されるのは栄養、4つのクイック操作、編集できるワークアウトだけです。それ以外はシンプルモードでは非表示になります。";
+"Only the Next card, nutrition, the four quick tiles and your workout stay visible. Everything else is hidden from Simple Mode." = "表示されるのは「次」のカード、栄養、4つのクイックタイル、トレーニングだけです。それ以外はシンプルモードでは非表示になります。";
 "Open my plan" = "プランを開く";
 "Open-air training with portable equipment" = "持ち運べる器具を使った屋外トレーニング";
 "Opening-week ramp selected: reduced Light prescription" = "最初の週の慣らしを選択: 「軽め」のメニューをさらに軽減";
@@ -3833,6 +3833,9 @@
 "Log exercises, sets, reps and weight after training." = "トレーニング後に種目、セット、レップ、重量を記録します。";
 "Log history" = "記録履歴";
 "Log meal" = "食事を記録";
+"Log breakfast" = "朝食を記録";
+"Log lunch" = "昼食を記録";
+"Log dinner" = "夕食を記録";
 "Log the weight used for this set." = "このセットで使った重量を記録してください。";
 "Log this set during the break" = "休憩中にこのセットを記録";
 "Logged" = "記録済み";
@@ -5569,6 +5572,15 @@
 "Invitation ready" = "招待の準備ができました";
 "Share this private link with your client. No email has been sent automatically." = "この専用リンクをクライアントに共有してください。メールは自動送信されていません。";
 "Same as yesterday" = "昨日と同じ";
+"Same as last time" = "前回と同じ";
+"Your usual breakfast" = "いつもの朝食";
+"Your usual lunch" = "いつもの昼食";
+"Your usual dinner" = "いつもの夕食";
+"Your usual snack" = "いつもの間食";
+"Your usual evening recovery" = "いつもの夜のリカバリー";
+"Yes, log it" = "はい、記録する";
+"Not now" = "今はしない";
+"Log it once and next time it takes one tap." = "一度記録すると、次からは1タップで済みます。";
 "UI Mode" = "画面モード";
 "Individual subscribed user" = "個人の有料会員";
 "Coach/PT Interface" = "コーチ・トレーナー画面";
@@ -6449,7 +6461,6 @@
 "You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg." = "%1$@の重量が%3$@で%2$@ kg増えました。推定筋力は%4$.1f kg上がりました。";
 "%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase." = "%1$@は%3$@前の基準より%2$@ kg低めでした。次に増やす前に、ディロードの状況、レップ数、RIRを確認しましょう。";
 "%@ held steady across %@. The next increase is earned through clean reps and controlled RIR." = "%1$@は%2$@間、同じ重量を維持しています。次の増量は、きれいなレップとコントロールしたRIRで達成できます。";
-"%@ · 1 item" = "%@・1 件";
 "1 day remaining · %@" = "残り 1 日・%@";
 "Training completed with 1 recorded set." = "1 セットを記録してトレーニングを完了しました。";
 "1 structured meal recorded · %.0f kcal." = "詳細を記録した食事 1 件・%.0f kcal。";

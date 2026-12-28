@@ -9,7 +9,6 @@
 "%.2f of %.2f L" = "%.2f จาก %.2f ลิตร";
 "%@ · %@" = "%@ · %@";
 "%@ · %d items" = "%@ · %d รายการ";
-"%@ · %d kcal" = "%@ · %d กิโลแคลอรี";
 "%@ %@" = "%@ %@";
 "%@ is currently your clearest asset. %@ is the most useful next opportunity, not a failure. FITR MAX will improve it through consistent training, recovery and nutrition signals while preserving what is already strong." = "%@ เป็นจุดแข็งที่ชัดที่สุดตอนนี้ %@ คือโอกาสพัฒนาต่อ ไม่ใช่ความล้มเหลว FITR MAX จะช่วยพัฒนาด้วยการฝึก การฟื้นตัว และโภชนาการที่สม่ำเสมอ พร้อมรักษาจุดแข็งเดิมไว้";
 "%@%d m" = "%@%d เมตร";
@@ -46,6 +45,7 @@
 "%d sets · %d–%d · rest %d s" = "%d เซต · %d–%d · พัก %d วินาที";
 "%d steps" = "%d ก้าว";
 "%d supplements" = "อาหารเสริม %d รายการ";
+"Taken" = "กินแล้ว";
 "%d-minute minimum" = "แบบขั้นต่ำ %d นาที";
 "%d:%02d /km" = "%d:%02d /กม.";
 "← Exit" = "← ออก";
@@ -213,6 +213,8 @@
 "Add to today" = "เพิ่มในวันนี้";
 "Add two short mobility exposures this week, especially after long work blocks or repetitive positions." = "เพิ่มการฝึกความคล่องตัวแบบสั้น 2 ครั้งในสัปดาห์นี้ โดยเฉพาะหลังทำงานนานหรืออยู่ท่าเดิมซ้ำๆ";
 "Add water" = "เพิ่มน้ำ";
+"Time for some water" = "ได้เวลาดื่มน้ำแล้ว";
+"Spread evenly over the day, it would be %.2f L by now." = "ถ้าแบ่งดื่มเท่ากันทั้งวัน ตอนนี้จะอยู่ที่ %.2f ลิตร";
 "Add Workout" = "เพิ่มการฝึก";
 "Added" = "เพิ่มแล้ว";
 "Adding this meal changes only the selected date. Saved presets remain unchanged." = "การเพิ่มมื้อนี้เปลี่ยนเฉพาะวันที่เลือก พรีเซ็ตที่บันทึกไว้จะไม่เปลี่ยน";
@@ -1406,11 +1408,13 @@
 "Locked amount" = "ปริมาณที่ล็อกไว้";
 "Locked amount information" = "ข้อมูลปริมาณที่ล็อกไว้";
 "Log" = "บันทึก";
-"Log as planned" = "บันทึกตามแผน";
 "Log at least five of the next seven days; more intake and hydration evidence will make this assessment materially sharper." = "บันทึกอย่างน้อย 5 ใน 7 วันข้างหน้า ข้อมูลอาหารและน้ำที่มากขึ้นจะทำให้ประเมินได้แม่นขึ้น";
 "Log exercises, sets, reps and weight after training." = "บันทึกท่า เซต จำนวนครั้ง และน้ำหนักหลังฝึก";
 "Log history" = "ประวัติบันทึก";
 "Log meal" = "บันทึกมื้อนี้";
+"Log breakfast" = "บันทึกอาหารเช้า";
+"Log lunch" = "บันทึกอาหารกลางวัน";
+"Log dinner" = "บันทึกมื้อเย็น";
 "Log out" = "ออกจากระบบ";
 "Log the weight used for this set." = "บันทึกน้ำหนักที่ใช้ในเซตนี้";
 "Log this set during the break" = "บันทึกเซตนี้ระหว่างพัก";
@@ -1634,8 +1638,8 @@
 "Next" = "ถัดไป";
 "Next day" = "วันถัดไป";
 "Next meal" = "มื้อถัดไป";
+"Next at %@" = "ถัดไปเวลา %@";
 "Next month" = "เดือนถัดไป";
-"Next supplements" = "อาหารเสริมถัดไป";
 "Next unlock" = "ปลดล็อกถัดไป";
 "Night map" = "แผนที่กลางคืน";
 "No" = "ไม่";
@@ -1735,7 +1739,6 @@
 "Once per week" = "สัปดาห์ละครั้ง";
 "One clear question at a time. FITR MAX reuses what it already knows." = "ทีละคำถามอย่างชัดเจน FITR MAX ใช้ข้อมูลที่มีอยู่แล้ว";
 "One FocusT25 session restores the trend. Saturday is the slot." = "ฝึก FocusT25 หนึ่งครั้งก็ช่วยให้แนวโน้มกลับมาได้ ลงไว้วันเสาร์";
-"One glass takes one tap" = "น้ำหนึ่งแก้ว แตะครั้งเดียว";
 "One marathon" = "มาราธอนหนึ่งครั้ง";
 "One purpose, one clear action." = "หนึ่งเป้าหมาย หนึ่งการกระทำที่ชัดเจน";
 "One set removed from each exercise. Keep 3 to 4 reps in reserve and use lighter loads." = "ลดทุกท่าลงหนึ่งเซต เหลือแรงสำรอง 3-4 ครั้ง และใช้น้ำหนักเบาลง";
@@ -1750,7 +1753,7 @@
 "Only add activity beyond the normal daily floor." = "เพิ่มเฉพาะกิจกรรมที่เกินจากค่าพื้นฐานประจำวัน";
 "Only as needed to close the daily protein gap" = "ใช้เมื่อจำเป็นเพื่อให้โปรตีนครบเป้ารายวัน";
 "Only for heat, high sweat or unusually long sessions" = "ใช้เฉพาะเมื่ออากาศร้อน เหงื่อออกมาก หรือฝึกนานผิดปกติ";
-"Only nutrition, four quick actions and your editable workout stay visible. Everything else is hidden from Simple Mode." = "จะแสดงเฉพาะโภชนาการ ทางลัดสี่รายการ และการฝึกที่แก้ไขได้ ส่วนอื่นจะซ่อนจากโหมดเรียบง่าย";
+"Only the Next card, nutrition, the four quick tiles and your workout stay visible. Everything else is hidden from Simple Mode." = "จะแสดงเฉพาะการ์ด “ถัดไป” โภชนาการ ปุ่มลัดทั้งสี่ และการฝึกของคุณ ส่วนอื่นจะซ่อนจากโหมดเรียบง่าย";
 "Only the Health categories you allow are copied to your private FITR MAX account so iPhone and web stay aligned. FITR MAX never sells them or uses them for advertising." = "เฉพาะข้อมูล Health ที่คุณอนุญาตเท่านั้นที่จะถูกคัดลอกไปยังบัญชี FITR MAX ส่วนตัว เพื่อให้ iPhone และเว็บซิงก์กัน FITR MAX จะไม่ขายหรือใช้ข้อมูลนี้เพื่อโฆษณา";
 "Only when food timing or session demand requires it" = "ใช้เมื่อเวลาอาหารหรือความหนักของเซสชันจำเป็นเท่านั้น";
 "Open" = "เปิด";
@@ -2402,12 +2405,11 @@
 "Show Body Index shortcut" = "แสดงทางลัดดัชนีร่างกาย";
 "show daily food contributors" = "แสดงอาหารที่มีส่วนต่อสารอาหารวันนี้";
 "Show guided workout card" = "แสดงการ์ดแผนการฝึกแบบมีไกด์";
-"Show hydration reminder card" = "แสดงการ์ดเตือนดื่มน้ำ";
-"Show next action card" = "แสดงการ์ดสิ่งถัดไป";
+"Offer water in the Next card" = "แนะนำให้ดื่มน้ำในการ์ด “ถัดไป”";
+"Show the Next card" = "แสดงการ์ด “ถัดไป”";
 "Show private routes" = "แสดงเส้นทางส่วนตัว";
 "Show the editable workout list and Add Workout card below the four quick actions." = "แสดงรายการฝึกที่แก้ไขได้และการ์ดเพิ่มการฝึกใต้ปุ่มลัดทั้งสี่";
 "Show the next meal or supplement shortcut below the four quick actions." = "แสดงทางลัดมื้อหรืออาหารเสริมถัดไปใต้ปุ่มด่วนทั้งสี่";
-"Show workout summary card" = "แสดงการ์ดสรุปการฝึก";
 "Shown only with enough heart-rate data." = "แสดงเมื่อมีข้อมูลชีพจรเพียงพอเท่านั้น";
 "Side" = "ด้านข้าง";
 "Side Delts" = "หัวไหล่ด้านข้าง";
@@ -2721,7 +2723,7 @@
 "Today’s context" = "ข้อมูลวันนี้";
 "Today's energy model places you at %@ with a %d kcal target." = "แบบจำลองพลังงานวันนี้อยู่ที่ระดับ%@ โดยมีเป้าหมาย %d กิโลแคลอรี";
 "Today’s exercises" = "ท่าฝึกวันนี้";
-"Today’s movement" = "การเคลื่อนไหววันนี้";
+"Today’s workout" = "การฝึกวันนี้";
 "Today's record" = "บันทึกวันนี้";
 "Today’s record" = "บันทึกของวันนี้";
 "Today’s session" = "การฝึกวันนี้";
@@ -2993,7 +2995,6 @@
 "Yesterday included demanding lower-body work, so Orbit protects adaptation with a short, controlled run." = "เมื่อวานฝึกช่วงล่างหนัก Orbit จึงให้วิ่งสั้นและคุมแรงเพื่อรักษาการฟื้นตัว";
 "You can still draw a route, import GPX or begin a free run." = "คุณยังวาดเส้นทาง นำเข้า GPX หรือเริ่มวิ่งอิสระได้";
 "You have completed the useful planned stimulus. There is no need to extend today’s session." = "คุณได้รับการกระตุ้นที่จำเป็นตามแผนครบแล้ว ไม่ต้องฝึกนานกว่านี้ในวันนี้";
-"You kept the promise today" = "วันนี้คุณทำตามที่ตั้งใจไว้";
 "You’re about to log out. Are you sure?" = "คุณกำลังจะออกจากระบบ แน่ใจหรือไม่?";
 "Your active GPS track was recovered on this iPhone. Continue when ready or discard it from the live run screen." = "กู้เส้นทาง GPS ที่กำลังบันทึกบน iPhone เครื่องนี้แล้ว พร้อมเมื่อไรก็วิ่งต่อหรือทิ้งจากหน้าวิ่งสด";
 "Your baseline plus only the movement you log. No double counting." = "ค่าพื้นฐานบวกเฉพาะการเคลื่อนไหวที่คุณบันทึก ไม่นับซ้ำ";
@@ -3892,6 +3893,8 @@
 "Collapse" = "ย่อ";
 "Core" = "แกนกลางลำตัว";
 "Could not save meal" = "บันทึกมื้ออาหารไม่สำเร็จ";
+"That could not be saved. Please try again." = "บันทึกไม่สำเร็จ โปรดลองอีกครั้ง";
+"That could not be undone. Please try again." = "ย้อนกลับไม่สำเร็จ โปรดลองอีกครั้ง";
 "Could not save preset" = "บันทึกพรีเซ็ตไม่สำเร็จ";
 "Custom meal" = "มื้อที่กำหนดเอง";
 "DURATION" = "ระยะเวลา";
@@ -5548,6 +5551,15 @@
 "Invitation ready" = "คำเชิญพร้อมแล้ว";
 "Share this private link with your client. No email has been sent automatically." = "แชร์ลิงก์ส่วนตัวนี้ให้ลูกค้าของคุณ ระบบยังไม่ได้ส่งอีเมลโดยอัตโนมัติ";
 "Same as yesterday" = "เหมือนเมื่อวาน";
+"Same as last time" = "เหมือนครั้งก่อน";
+"Your usual breakfast" = "อาหารเช้าประจำของคุณ";
+"Your usual lunch" = "อาหารกลางวันประจำของคุณ";
+"Your usual dinner" = "มื้อเย็นประจำของคุณ";
+"Your usual snack" = "ของว่างประจำของคุณ";
+"Your usual evening recovery" = "มื้อฟื้นตัวตอนเย็นประจำของคุณ";
+"Yes, log it" = "ใช่ บันทึกเลย";
+"Not now" = "ไว้ก่อน";
+"Log it once and next time it takes one tap." = "บันทึกไว้ครั้งหนึ่ง ครั้งต่อไปแตะเพียงครั้งเดียว";
 "UI Mode" = "โหมดหน้าจอ";
 "Individual subscribed user" = "ผู้ใช้ส่วนบุคคลที่สมัครสมาชิก";
 "Coach/PT Interface" = "หน้าจอโค้ช/เทรนเนอร์";
@@ -6428,7 +6440,6 @@
 "You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg." = "น้ำหนักฝึก %1$@ เพิ่มขึ้น %2$@ กก. ใน %3$@ ความแข็งแรงโดยประมาณเพิ่ม %4$.1f กก.";
 "%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase." = "%1$@ ต่ำกว่าค่าอ้างอิงเมื่อ %3$@ก่อน %2$@ กก. ควรดูช่วงลดโหลด จำนวนครั้ง และ RIR ก่อนเพิ่มครั้งถัดไป";
 "%@ held steady across %@. The next increase is earned through clean reps and controlled RIR." = "%1$@ คงที่ตลอด %2$@ เพิ่มระดับเมื่อทำซ้ำได้คมชัดและควบคุม RIR ได้";
-"%@ · 1 item" = "%@ · 1 รายการ";
 "1 day remaining · %@" = "เหลือ 1 วัน · %@";
 "Training completed with 1 recorded set." = "ฝึกเสร็จพร้อมบันทึก 1 เซต";
 "1 structured meal recorded · %.0f kcal." = "บันทึกมื้อแบบมีโครงสร้าง 1 มื้อ · %.0f kcal";

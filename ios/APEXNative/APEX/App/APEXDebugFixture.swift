@@ -359,6 +359,68 @@ enum APEXDebugFixture {
         ]
     }
 
+    /// A plain account on the Simple page whose Next card shows one kind of step, at whatever hour the test runs:
+    /// "usual", "yesterday", "first", "planned", "coming", "supplements", "workout", "water" or "done".
+    static func nextCard(_ kind: String, in data: inout DashboardData) {
+        guard let owner = data.profile?.userID, let breakfast = data.loggedMeals.first else { return }
+        let today = data.accountDay()
+        let hour = String(format: "%02d:00", NextStep.minute(at: .now, in: data) / 60)
+        func block(_ id: String, _ time: String, _ enabled: Bool) -> JSONValue {
+            .object(["id": .string(id), "time": .string(time), "enabled": .bool(enabled)])
+        }
+        // Breakfast lasts all day, so no other meal can end it. Only the coming lunch follows it.
+        data.settings?.addons["meal_blocks"] = .object(["blocks": .array([
+            block("breakfast", "00:00", true), block("lunch", "23:59", kind == "coming"),
+            block("snack", "16:00", false), block("dinner", "19:00", false), block("post_workout", "21:00", false),
+        ])])
+        data.settings?.addons["uiMode"] = .string(PortalUIMode.simple.rawValue)
+        data.settings?.addons["simple_next_card_water"] = .bool(kind == "water")
+        data.loggedMeals = []
+        data.loggedFoodEntries = []
+        func eat(_ slot: String, daysAgo: Int) {
+            let id = UUID(), day = APEXDateMath.adding(days: -daysAgo, to: today)
+            data.loggedMeals.append(LoggedMeal(
+                id: id, userID: owner, localDate: day, mealSlot: slot, displayName: slot.capitalized, sourcePresetID: nil,
+                sourcePlannedMealID: nil, loggedAt: "\(day)T06:10:00Z", clientIdempotencyKey: "ui-next-\(id)", loggedAs: "custom",
+                totalKcal: breakfast.totalKcal, totalProteinG: breakfast.totalProteinG,
+                totalCarbsG: breakfast.totalCarbsG, totalFatG: breakfast.totalFatG
+            ))
+            for (order, food) in data.foods.prefix(2).enumerated() {
+                data.loggedFoodEntries.append(foodEntry(
+                    id: UUID(), mealID: id, userID: owner, food: food, foodID: UUID(uuidString: food.id), order: order,
+                    quantity: order == 0 ? 60 : 200, unit: order == 0 ? "g" : "ml"
+                ))
+            }
+        }
+        if kind != "planned" { data.meals = [] }
+        for day in 1...4 where kind == "usual" || kind == "coming" || (kind == "yesterday" && day == 1) {
+            eat("breakfast", daysAgo: day)
+            if kind == "coming" { eat("lunch", daysAgo: day) }
+        }
+        if !["usual", "yesterday", "first", "planned"].contains(kind) { eat("breakfast", daysAgo: 0) }
+        if kind == "supplements" {
+            data.supplements = data.supplements.prefix(2).map { item in
+                var item = item
+                (item.clockTime, item.groupLabel) = (hour, "Breakfast")
+                return item
+            }
+        } else {
+            data.supplements = []
+        }
+        if kind == "workout" {
+            data.workoutSessions = []
+            data.workoutLogs = []
+            data.profile?.trainingTime = hour
+        }
+        if kind == "water" {
+            data.hydrationPreferences = HydrationAccountPreferences(
+                userID: owner, targetML: 2_500, targetMode: "custom", displayUnit: "liters", remindersEnabled: false,
+                reminderIntervalMinutes: 90, quietHoursStartMinutes: 1, quietHoursEndMinutes: 0, showsPresetNames: true,
+                confirmationHaptics: true, motionIntensity: "subtle", createdAt: "\(today)T00:00:00Z", updatedAt: "\(today)T00:00:00Z"
+            )
+        }
+    }
+
     /// Finished skill and balance drill workouts for an invented person, to look at the Avatar's medals:
     /// "few" earns a handful, "all" earns every medal, anything else earns none.
     static func skillMedalHistory(userID: UUID, planDay: UUID, amount: String) -> (sessions: [WorkoutSession], logs: [WorkoutLog]) {

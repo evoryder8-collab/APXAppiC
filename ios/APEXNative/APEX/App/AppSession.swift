@@ -336,6 +336,11 @@ final class AppSession {
             recomputeBrain()
         }
     }
+    /// Changes whenever `data` does, so a view can wait for new data without comparing it.
+    var dataRevision: UInt64 {
+        _ = data
+        return dashboardMutationRevision
+    }
     private var coachRefreshRevision: UInt64 = 0
     var coachContext: CoachAccountContext = .empty
     /* Receipts from the interconnection engine, for the Avatar feed */
@@ -986,6 +991,9 @@ final class AppSession {
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-food-gaps") {
                 APEXDebugFixture.foodGaps(in: &data)
                 navigationPath = [.nutrition]
+            }
+            if let step = defaults.string(forKey: "fitr-ui-test-next-card") {
+                APEXDebugFixture.nextCard(step, in: &data)
             }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-player") {
                 navigationPath = [.transition]
@@ -3147,7 +3155,7 @@ final class AppSession {
         let request = StructuredMealRequest(
             id: mealID,
             localDate: day,
-            mealSlot: plannedMealSlot(meal),
+            mealSlot: MealBlocks.plannedSlot(meal),
             displayName: meal.name,
             sourcePresetID: nil,
             sourcePlannedMealID: meal.id,
@@ -3183,7 +3191,7 @@ final class AppSession {
             id: mealID,
             userID: operation.ownerID,
             localDate: day,
-            mealSlot: plannedMealSlot(meal),
+            mealSlot: MealBlocks.plannedSlot(meal),
             displayName: meal.name,
             sourcePresetID: nil,
             sourcePlannedMealID: meal.id,
@@ -9321,15 +9329,6 @@ final class AppSession {
             try requireCurrentAccountOperation(operation)
             sendFoodWaterToHealth(on: resolvedDate, operation: operation)
         }
-    }
-
-    private func plannedMealSlot(_ meal: Meal) -> String {
-        let lower = meal.name.lowercased()
-        if lower.contains("snack") || lower.contains("shake") { return "snack" }
-        let hour = Int(meal.time.split(separator: ":").first ?? "0") ?? 0
-        if hour < 11 { return "breakfast" }
-        if hour < 16 { return "lunch" }
-        return "dinner"
     }
 
     private func considerWeeklyCalibration(operation: AccountOperationLease) async throws {

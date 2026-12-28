@@ -39,6 +39,131 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["Cancel"].tap()
     }
 
+    /// Opens the Simple page of an account whose Next card shows one kind of step.
+    private func openNextCard(_ kind: String, language: String = "en", arguments: [String] = []) -> XCUIApplication {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-next-card", kind, "-apex.ui-test-language", language] + arguments
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["next-card-words"].firstMatch.waitForExistence(timeout: 10), kind)
+        return app
+    }
+
+    private func nextCardSays(_ words: String, in app: XCUIApplication) -> Bool {
+        becomes(app.descendants(matching: .any)["next-card-words"].firstMatch, "label CONTAINS %@", words)
+    }
+
+    func testOneTapLogsTheUsualBreakfastAndUndoTakesItBack() {
+        let app = openNextCard("usual")
+        XCTAssertTrue(nextCardSays("Your usual breakfast", in: app))
+        XCTAssertTrue(nextCardSays("Swiss rolled oats and High protein milk", in: app))
+        XCTAssertTrue(nextCardSays("330 kcal", in: app))
+        capture("next-usual")
+
+        app.buttons["next-card-yes"].tap()
+        let saved = app.descendants(matching: .any)["next-card-saved"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 4))
+        XCTAssertTrue(becomes(saved, "label CONTAINS %@", "Breakfast · 330 kcal".replacingOccurrences(of: "330 kcal", with: "330\u{00A0}kcal")), saved.label)
+        capture("next-saved")
+        app.buttons["next-card-undo"].tap()
+        XCTAssertTrue(nextCardSays("Your usual breakfast", in: app), "The breakfast is gone, so it is offered again")
+
+        // Left alone, the card moves on by itself, and the breakfast stays.
+        app.buttons["next-card-yes"].tap()
+        XCTAssertTrue(saved.waitForExistence(timeout: 4))
+        XCTAssertTrue(saved.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(nextCardSays("Everything essential is logged", in: app))
+        capture("next-done")
+    }
+
+    func testChangeOpensTheUsualBreakfastOnTheMealPageAndLogsNothingYet() {
+        let app = openNextCard("usual")
+        app.buttons["next-card-change"].tap()
+        let oats = app.descendants(matching: .any)["meal-item-select-Swiss rolled oats"].firstMatch
+        XCTAssertTrue(oats.waitForExistence(timeout: 6))
+        capture("next-change")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["next-card-words"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(nextCardSays("Your usual breakfast", in: app))
+    }
+
+    func testEveryKindOfNextCardSaysWhyAndDoesWhatItSays() {
+        var app = openNextCard("yesterday")
+        XCTAssertTrue(nextCardSays("Same as yesterday", in: app))
+        capture("next-yesterday")
+        app.buttons["next-card-not-now"].tap()
+        XCTAssertTrue(app.buttons["next-card-yes"].waitForNonExistence(timeout: 4), "Put off, it is not asked again today")
+
+        app = openNextCard("first")
+        capture("next-first")
+        XCTAssertEqual(app.buttons["next-card-yes"].label, "Log breakfast")
+        app.buttons["next-card-yes"].tap()
+        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 6))
+        capture("next-first-page")
+
+        app = openNextCard("planned")
+        XCTAssertTrue(nextCardSays("Planned meal", in: app))
+        capture("next-planned")
+        app.buttons["next-card-yes"].tap()
+        XCTAssertTrue(app.buttons["next-card-undo"].waitForExistence(timeout: 4))
+        app.buttons["next-card-undo"].tap()
+        XCTAssertTrue(nextCardSays("Planned meal", in: app))
+
+        app = openNextCard("coming")
+        XCTAssertTrue(nextCardSays("Next at 23:59 · Your usual lunch", in: app))
+        capture("next-coming")
+
+        app = openNextCard("supplements")
+        XCTAssertTrue(nextCardSays("Taurine and Fish oil", in: app))
+        capture("next-supplements")
+        app.buttons["next-card-yes"].tap()
+        XCTAssertTrue(app.buttons["next-card-undo"].waitForExistence(timeout: 4))
+        app.buttons["next-card-undo"].tap()
+        XCTAssertTrue(nextCardSays("Taurine and Fish oil", in: app))
+        XCTAssertTrue(nextCardSays("2 supplements", in: app))
+
+        app = openNextCard("water")
+        XCTAssertTrue(nextCardSays("1.25 of 2.50 L", in: app))
+        capture("next-water")
+        app.buttons["next-card-yes"].tap()
+        XCTAssertTrue(app.buttons["next-card-undo"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["simple-water-metric"].label.contains("Water"))
+        capture("next-water-saved")
+        app.buttons["next-card-undo"].tap()
+        XCTAssertTrue(nextCardSays("1.25 of 2.50 L", in: app), "Exactly that glass is gone again")
+
+        app = openNextCard("workout")
+        XCTAssertTrue(nextCardSays("Push-ups, Goblet squats, Chest-supported rows", in: app), "The exercises are shown before Start")
+        capture("next-workout")
+        app.buttons["next-card-change"].tap()
+        XCTAssertTrue(app.buttons["next-card-yes"].exists)
+        capture("next-workout-preview")
+    }
+
+    func testADHDModeLeavesOnlyWhatItsSentenceNames() {
+        let app = openNextCard("usual")
+        let extras = ["morning-check-summary", "simple-quick-log"].map { app.buttons[$0] }
+        XCTAssertTrue(extras[0].exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Your body index")).firstMatch.exists)
+
+        app.buttons["portal.settings"].tap()
+        let toggle = app.switches["settings-adhd-mode"]
+        XCTAssertTrue(scrollUntilVisible(toggle, in: app))
+        capture("settings-simple-mode")
+        XCTAssertTrue(app.switches["Show the Next card"].exists)
+        XCTAssertTrue(app.switches["Show Body Index shortcut"].exists)
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        XCTAssertTrue(becomes(toggle, "value == '1'"))
+        XCTAssertTrue(app.switches["Show Body Index shortcut"].waitForNonExistence(timeout: 4), "It would do nothing now")
+        capture("settings-simple-mode-adhd")
+        tapBack(in: app)
+
+        XCTAssertTrue(app.buttons["next-card-yes"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["simple-water-metric"].exists)
+        for extra in extras { XCTAssertFalse(extra.exists) }
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Your body index")).firstMatch.exists)
+        capture("next-adhd")
+    }
+
     func testQuickLogRIRAllowsTypingTappingAndClearing() {
         let app = configuredApp()
         app.launch()

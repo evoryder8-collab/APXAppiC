@@ -24,10 +24,28 @@ enum MealBlocks {
     static func kind(for meal: LoggedMeal) -> String {
         if let marked = MealMemory.markedBlock(meal), defaults.contains(where: { $0.kind == marked }) { return marked }
         if meal.mealSlot == "post_workout" { return "post_workout" }
-        let name = meal.displayName.lowercased()
-        if ["post-workout", "post workout", "after training", "recovery", "după antrenament", "หลังฝึก"]
-            .contains(where: name.contains) { return "post_workout" }
-        return meal.mealSlot
+        return isRecovery(meal.displayName) ? "post_workout" : meal.mealSlot
+    }
+
+    /// The block a planned meal belongs to: the one its logged copy is shown in.
+    static func kind(for meal: Meal) -> String {
+        isRecovery(meal.name) ? "post_workout" : plannedSlot(meal)
+    }
+
+    /// The slot a planned meal is saved under.
+    static func plannedSlot(_ meal: Meal) -> String {
+        let lower = meal.name.lowercased()
+        if lower.contains("snack") || lower.contains("shake") { return "snack" }
+        let hour = Int(meal.time.split(separator: ":").first ?? "0") ?? 0
+        if hour < 11 { return "breakfast" }
+        if hour < 16 { return "lunch" }
+        return "dinner"
+    }
+
+    private static func isRecovery(_ name: String) -> Bool {
+        let name = name.lowercased()
+        return ["post-workout", "post workout", "after training", "recovery", "după antrenament", "หลังฝึก"]
+            .contains(where: name.contains)
     }
 
     struct Block: Identifiable, Hashable, Sendable {

@@ -146,7 +146,6 @@ final class CoachPlatformTests: XCTestCase {
             .contains("coachManaged: coachContext.activelyCoached && !policy.canCreateCustomWorkouts"))
         let settings = try source("APEX/Features/Settings/SettingsView.swift")
         XCTAssertTrue(settings.contains("session.coachClientPolicy.canUseOrbit"))
-        XCTAssertTrue(settings.contains("session.coachClientPolicy.canCreateCustomWorkouts"))
         XCTAssertTrue(settings.contains("session.coachClientPolicy.canRebuildFitnessPlan"))
         XCTAssertTrue(settings.contains("session.coachClientPolicy.canViewVisualProgress"))
         XCTAssertTrue(try source("APEX/Features/Avatar/AvatarView.swift")

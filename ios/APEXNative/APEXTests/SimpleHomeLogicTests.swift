@@ -184,9 +184,6 @@ final class SimpleHomeLogicTests: XCTestCase {
         XCTAssertEqual(rows.map(\.statusLabel), ["Completed", "Start", "Continue"])
         XCTAssertEqual(rows[0].completedSessionID, morningReceipt.id)
         XCTAssertEqual(rows[2].resumeLite, true)
-        XCTAssertEqual(SimpleHomeLogic.nextSession(rows, selected: ids[0])?.id, ids[1], "A finished session is not offered again.")
-        XCTAssertEqual(SimpleHomeLogic.nextSession(rows, selected: ids[2])?.id, ids[2])
-        XCTAssertNil(SimpleHomeLogic.nextSession(Array(rows.prefix(1)), selected: nil))
         XCTAssertFalse(rows.allSatisfy { $0.completedSessionID != nil })
         XCTAssertTrue(SimpleHomeLogic.dailyGuidedSessions(plans: plans, sessions: ids.map { receipt($0) }, ownerID: owner, date: date)
             .allSatisfy { $0.completedSessionID != nil })
@@ -393,12 +390,6 @@ final class SimpleHomeLogicTests: XCTestCase {
 
         XCTAssertEqual(resolved.activeCalories, 90)
         XCTAssertEqual(resolved.level, .moderate)
-    }
-
-    func testNextActionPrefersLatestDueThenEarliestUpcoming() {
-        XCTAssertEqual(SimpleHomeLogic.nextCandidateIndex(times: [420, 720, 1_140], nowMinutes: 800), 1)
-        XCTAssertEqual(SimpleHomeLogic.nextCandidateIndex(times: [420, 720, 1_140], nowMinutes: 300), 0)
-        XCTAssertNil(SimpleHomeLogic.nextCandidateIndex(times: [], nowMinutes: 800))
     }
 
     func testBespokeAccountsProjectMainPhaseWithoutChangingOrdinaryAccounts() {

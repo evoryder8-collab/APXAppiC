@@ -91,22 +91,6 @@ struct SimpleHomeView: View {
     // Whole millilitres, the comparison the score engine makes.
     private var waterDone: Bool { waterML >= waterTargetML }
 
-    private var supplementGroups: [SimpleSupplementGroup] {
-        let grouped = Dictionary(grouping: session.activeSupplements, by: \.groupLabel)
-        return grouped.map { label, items in
-            let sorted = items.sorted { $0.sortOrder < $1.sortOrder }
-            return SimpleSupplementGroup(
-                label: label,
-                timeMinutes: sorted.map(supplementTime).min() ?? 0,
-                supplements: sorted
-            )
-        }
-        .sorted { left, right in
-            if left.timeMinutes == right.timeMinutes { return left.label < right.label }
-            return left.timeMinutes < right.timeMinutes
-        }
-    }
-
     private var schedule: SimpleHomeLogic.TrainingSchedule { session.trainingSchedule(on: today) }
     private var guidedProgramSlug: String { schedule.primary }
     private var guidedProgramRoute: PortalDestination {
@@ -274,7 +258,9 @@ struct SimpleHomeView: View {
     private func flag(_ key: String, default fallback: Bool) -> Bool {
         addons[key]?.boolValue ?? fallback
     }
-    private var showNextAction: Bool { flag("simple_show_next_action", default: false) }
+    private var showNextCard: Bool { flag("simple_show_next_card", default: true) }
+    /// Leaves the Next card, nutrition, the four tiles and the workout.
+    private var isFocused: Bool { flag("adhd_mode", default: false) }
     private var showGuidedPlan: Bool { flag("simple_show_guided_plan", default: true) }
     private var showOrbitShortcut: Bool { flag("simple_show_orbit", default: true) }
     private var showBodyIndexShortcut: Bool { flag("simple_show_body_index", default: true) }
@@ -341,96 +327,100 @@ struct SimpleHomeView: View {
                    crosses the viewport boundary, pinning the main thread in an
                    AttributeGraph layout cycle. This screen has only a handful
                    of cards, so eager layout is both bounded and stable. */
-                VStack(spacing: 15) {
-                    // A card for each day, so nothing typed or loaded for one day is saved on another.
-                    RecoveryMorningCard(date: selectedDate).id(today)
-
-                    if let targets {
-                        NutritionGlanceCard(
+                VStack(spacing: 0) {
+                    if showNextCard {
+                        // It keeps its own space below, because a card with nothing to offer takes none.
+                        NextStepCard(
                             date: selectedDate,
-                            targets: targets,
-                            onEditTargets: { showTargetEditor = true },
-                            canEditTargets: session.coachClientPolicy.canRebuildFitnessPlan,
-                            onOpenCalendar: { showCalendar = true },
-                            completion: completion
+                            planned: { adaptivePlan },
+                            workouts: { nextWorkouts },
+                            open: open
                         )
-                        APEXDaylineView(
-                            date: selectedDate,
-                            onOpenComposer: { composerRequest = $0 },
-                            onAddMeal: { showMealSlotPicker = true },
-                            compact: false
-                        )
+                        .id("\(profile?.userID.uuidString ?? "") \(today)")
                     }
+                    VStack(spacing: 15) {
+                        // A card for each day, so nothing typed or loaded for one day is saved on another.
+                        if !isFocused { RecoveryMorningCard(date: selectedDate).id(today) }
 
-                    /* The web keeps this card behind a preference that is off
-                       by default, because the metric tiles below already
-                       cover water, supplements, stats and training. iOS was
-                       rendering it unconditionally, which is why a large
-                       hydration block sat above tiles that do the same job
-                       and why the settings switch appeared to do nothing. */
-                    if showNextAction, let action = nextAction {
-                        NextActionCard(action: action) {
-                            perform(action.kind)
+                        if let targets {
+                            NutritionGlanceCard(
+                                date: selectedDate,
+                                targets: targets,
+                                onEditTargets: { showTargetEditor = true },
+                                canEditTargets: session.coachClientPolicy.canRebuildFitnessPlan,
+                                onOpenCalendar: { showCalendar = true },
+                                completion: completion
+                            )
+                            APEXDaylineView(
+                                date: selectedDate,
+                                onOpenComposer: { composerRequest = $0 },
+                                onAddMeal: { showMealSlotPicker = true },
+                                compact: false
+                            )
                         }
-                    }
 
-                    metrics
-                    // A finished session leaves the page; the Training tile above still opens it.
-                    let unfinishedTraining = dailyTrainingSessions.filter { $0.completedSessionID == nil }
-                    if !unfinishedTraining.isEmpty {
-                        dailyTrainingList(unfinishedTraining)
-                    }
-                    GroupWorkoutCard()
-                    if session.coachClientPolicy.canCreateCustomWorkouts {
-                        Button { showManualLogger = true } label: {
-                            Label(language.text("Quick log"), systemImage: "square.and.pencil")
-                                .font(APEXFont.body(14, weight: .semibold, cap: 32))
-                                .frame(maxWidth: .infinity, minHeight: 44)
+                        metrics
+                        // A finished session leaves the page; the Training tile above still opens it.
+                        let unfinishedTraining = dailyTrainingSessions.filter { $0.completedSessionID == nil }
+                        if !unfinishedTraining.isEmpty {
+                            dailyTrainingList(unfinishedTraining)
                         }
-                        .buttonStyle(.bordered)
-                        .tint(APEXColor.teal)
-                        .accessibilityIdentifier("simple-quick-log")
-                    }
-                    CompletedWorkoutHistoryCards(date: selectedDate.apexDateKey, accent: APEXColor.teal)
-                    WearableActivityCard(date: selectedDate)
-                    WorkoutInsightsCard(
-                        anchorDate: selectedDate.apexDateKey,
-                        accent: APEXColor.teal,
-                        collapsedInitially: true
-                    )
-
-                    if showGuidedPlan {
-                        ForEach(workoutPlans.compactMap(\.programDay)) { day in
-                            if SimpleHomeLogic.completedSessionID(
-                                sessions: session.data.workoutSessions,
-                                ownerID: day.userID,
-                                date: today,
-                                programDayID: day.id
-                            ) == nil,
-                               workoutPlans.first(where: { $0.programDay?.id == day.id })?.exercises.isEmpty == false {
-                                workoutShortcut(day: day)
+                        if !isFocused {
+                            GroupWorkoutCard()
+                            if session.coachClientPolicy.canCreateCustomWorkouts {
+                                Button { showManualLogger = true } label: {
+                                    Label(language.text("Quick log"), systemImage: "square.and.pencil")
+                                        .font(APEXFont.body(14, weight: .semibold, cap: 32))
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(APEXColor.teal)
+                                .accessibilityIdentifier("simple-quick-log")
                             }
                         }
-                    }
+                        CompletedWorkoutHistoryCards(date: selectedDate.apexDateKey, accent: APEXColor.teal)
+                        if !isFocused {
+                            WearableActivityCard(date: selectedDate)
+                            WorkoutInsightsCard(
+                                anchorDate: selectedDate.apexDateKey,
+                                accent: APEXColor.teal,
+                                collapsedInitially: true
+                            )
 
-                    if showOrbitShortcut, session.coachClientPolicy.canUseOrbit { orbitShortcut }
-                    if showBodyIndexShortcut { avatarShortcut }
-
-                    SyncFooterLayout {
-                        PortalLanguagePicker()
-                        if session.failedSyncCount > 0 {
-                            SyncIssuesButton(count: session.failedSyncCount) {
-                                showingSyncIssues = true
+                            if showGuidedPlan {
+                                ForEach(workoutPlans.compactMap(\.programDay)) { day in
+                                    if SimpleHomeLogic.completedSessionID(
+                                        sessions: session.data.workoutSessions,
+                                        ownerID: day.userID,
+                                        date: today,
+                                        programDayID: day.id
+                                    ) == nil,
+                                       workoutPlans.first(where: { $0.programDay?.id == day.id })?.exercises.isEmpty == false {
+                                        workoutShortcut(day: day)
+                                    }
+                                }
                             }
-                        } else {
-                            SyncStatus(pending: session.pendingSyncCount > 0) {
-                                Label(language.text("Synced"), systemImage: "checkmark.icloud")
-                                    .font(APEXFont.mono(9))
-                                    .foregroundStyle(APEXColor.secondaryInk)
+
+                            if showOrbitShortcut, session.coachClientPolicy.canUseOrbit { orbitShortcut }
+                            if showBodyIndexShortcut { avatarShortcut }
+                        }
+
+                        SyncFooterLayout {
+                            PortalLanguagePicker()
+                            if session.failedSyncCount > 0 {
+                                SyncIssuesButton(count: session.failedSyncCount) {
+                                    showingSyncIssues = true
+                                }
+                            } else {
+                                SyncStatus(pending: session.pendingSyncCount > 0) {
+                                    Label(language.text("Synced"), systemImage: "checkmark.icloud")
+                                        .font(APEXFont.mono(9))
+                                        .foregroundStyle(APEXColor.secondaryInk)
+                                }
                             }
                         }
+                        .padding(.top, 4)
                     }
-                    .padding(.top, 4)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 2)
@@ -810,159 +800,31 @@ struct SimpleHomeView: View {
         return language.text("Your next run, already reasoned through")
     }
 
-    private var nextAction: SimpleAction? {
-        var candidates: [SimpleAction] = []
-        for prescription in adaptivePlan where !mealDone(prescription.source) {
-            let meal = prescription.source
-            candidates.append(.init(
-                time: minutes(meal.time), kind: .meal(meal.id), eyebrow: "Next meal",
-                title: language.text(meal.name), meta: language.format("%@ · %d kcal", meal.time, prescription.kcal),
-                button: "Log as planned", color: APEXColor.amber
-            ))
+    private var nextWorkouts: [NextStepCard.Workout] {
+        dailyTrainingSessions.filter { $0.completedSessionID == nil }.map {
+            .init(day: $0.day, exercises: workoutExercises(for: $0.id, lite: $0.resumeLite ?? false), isStarted: $0.resumeLite != nil)
         }
-        for group in supplementGroups where !groupDone(group) {
-            candidates.append(.init(
-                time: group.timeMinutes, kind: .supplements(group.id), eyebrow: "Next supplements",
-                title: language.text(group.label), meta: group.supplements.count == 1
-                    ? language.format("%@ · 1 item", clock(group.timeMinutes))
-                    : language.format("%@ · %d items", clock(group.timeMinutes), group.supplements.count),
-                button: "Mark group done", color: APEXColor.cyan
-            ))
-        }
-        // The first session still open: on a two-session day a finished morning is not offered again.
-        if let next = SimpleHomeLogic.nextSession(dailyTrainingSessions, selected: selectedProgramDayID),
-           let planned = workoutPlans.first(where: { $0.programDay?.id == next.id })?.exercises, !planned.isEmpty {
-            candidates.append(.init(
-                time: minutes(profile?.trainingTime ?? "19:00"), kind: .workout, eyebrow: "Today’s movement",
-                title: language.text(next.day.name), meta: planned.count == 1
-                    ? language.format("~%d min · 1 exercise", next.day.estimatedMinutes)
-                    : language.format("~%d min · %d exercises", next.day.estimatedMinutes, planned.count),
-                button: "Start session", color: APEXColor.teal
-            ))
-        }
-        if !waterDone {
-            candidates.append(.init(
-                time: 21 * 60, kind: .water, eyebrow: "Hydration",
-                title: language.format("%.2f of %.2f L", waterL, waterTargetL), meta: "One glass takes one tap",
-                button: "+ 250 ml", color: APEXColor.cyan
-            ))
-        }
-        if candidates.isEmpty {
-            return .init(
-                time: nowMinutes, kind: .progress, eyebrow: "Routine complete",
-                title: "You kept the promise today", meta: "Everything essential is logged",
-                button: "View progress", color: APEXColor.green
-            )
-        }
-        guard let index = SimpleHomeLogic.nextCandidateIndex(times: candidates.map(\.time), nowMinutes: nowMinutes) else { return nil }
-        return candidates[index]
     }
 
-    private var nowMinutes: Int {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = session.data.accountTimeZone
-        let components = calendar.dateComponents([.hour, .minute], from: .now)
-        return (components.hour ?? 0) * 60 + (components.minute ?? 0)
-    }
-
-    private func perform(_ kind: SimpleAction.Kind) {
-        switch kind {
-        case .meal(let id):
-            guard let prescription = adaptivePlan.first(where: { $0.id == id }) else { return }
-            guard let operation = session.accountOperationLease() else { return }
-            // Read and written from one value: the day the screen shows.
-            let date = selectedDate
-            Task {
-                do {
-                    try await session.togglePlannedMeal(prescription, on: date, operation: operation)
-                } catch is CancellationError {
-                    return
-                } catch {
-                    return
-                }
-            }
-        case .supplements(let id):
-            guard let group = supplementGroups.first(where: { $0.id == id }) else { return }
-            toggle(group)
-        case .workout:
-            guard let next = SimpleHomeLogic.nextSession(dailyTrainingSessions, selected: selectedProgramDayID) else { return }
-            openDailyTrainingSession(next)
-        case .water:
-            addWater()
-        case .progress:
-            session.openPortalDestination(.avatar)
+    private func open(_ opening: NextStepCard.Opening) {
+        switch opening {
+        case .meal(let request): composerRequest = request
+        case .supplements: quickPanel = .supplements
+        case .workout(let id):
+            guard let item = dailyTrainingSessions.first(where: { $0.id == id }) else { return }
+            openDailyTrainingSession(item)
+        case .workoutPreview(let id):
+            selectedProgramDayID = id
+            showDailyTrainingChooser = false
+            quickPanel = .training
+        case .water: quickPanel = .water
+        case .progress: session.openPortalDestination(.avatar)
         }
     }
 
     private func mealDone(_ meal: Meal) -> Bool {
         session.data.mealLogs.contains { $0.date == today && $0.mealID == meal.id }
     }
-
-    private func groupDone(_ group: SimpleSupplementGroup) -> Bool {
-        !group.supplements.isEmpty && group.supplements.allSatisfy { supplement in
-            session.data.supplementLogs.contains { $0.date == today && $0.supplementID == supplement.id }
-        }
-    }
-
-    private func toggle(_ group: SimpleSupplementGroup) {
-        guard let operation = session.accountOperationLease() else { return }
-        let date = selectedDate
-        Task {
-            do {
-                try await session.toggleSupplementGroup(group.supplements, on: date, operation: operation)
-            } catch is CancellationError {
-                return
-            } catch {
-                guard session.accountOperationIsCurrent(operation) else { return }
-                session.showAlert(for: error)
-            }
-        }
-    }
-
-    /* Single owner of water writes: keeps the HealthKit watermark honest so a
-       later reduction is never undone by the next sync. */
-    private func addWater(_ liters: Double = 0.25) {
-        guard let operation = session.accountOperationLease() else { return }
-        Task {
-            do {
-                _ = try await session.adjustWater(
-                    deltaLiters: liters,
-                    on: selectedDate,
-                    operation: operation
-                )
-            } catch is CancellationError {
-                return
-            } catch {
-                guard session.accountOperationIsCurrent(operation) else { return }
-                session.showAlert(for: error)
-            }
-        }
-    }
-
-    private func supplementTime(_ supplement: Supplement) -> Int {
-        if supplement.timing == "clock", let clockTime = supplement.clockTime {
-            return minutes(clockTime)
-        }
-        return minutes(profile?.trainingTime ?? "19:00") + (supplement.offsetMinutes ?? 0)
-    }
-
-    private func minutes(_ clock: String) -> Int {
-        let components = clock.split(separator: ":").compactMap { Int($0) }
-        guard components.count == 2 else { return 0 }
-        return components[0] * 60 + components[1]
-    }
-
-    private func clock(_ rawMinutes: Int) -> String {
-        let safe = (rawMinutes % 1_440 + 1_440) % 1_440
-        return String(format: "%02d:%02d", safe / 60, safe % 60)
-    }
-}
-
-private struct SimpleSupplementGroup: Identifiable {
-    let label: String
-    let timeMinutes: Int
-    let supplements: [Supplement]
-    var id: String { label }
 }
 
 private func hydrationColor(_ token: String) -> Color {
@@ -977,61 +839,6 @@ private func hydrationColor(_ token: String) -> Color {
     case "legacy": Color(red: 0.32, green: 0.52, blue: 0.72)
     case "blue": Color(red: 0.11, green: 0.39, blue: 0.98)
     default: APEXColor.cyan
-    }
-}
-
-private struct SimpleAction {
-    enum Kind {
-        case meal(UUID)
-        case supplements(String)
-        case workout
-        case water
-        case progress
-    }
-
-    let time: Int
-    let kind: Kind
-    let eyebrow: String
-    let title: String
-    let meta: String
-    let button: String
-    let color: Color
-}
-
-private struct NextActionCard: View {
-    @Environment(\.dynamicTypeSize) private var textSize
-    @State private var language = LanguageState.shared
-    let action: SimpleAction
-    let perform: () -> Void
-
-    var body: some View {
-        GlassCard(radius: 31, padding: 20) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(language.text(action.eyebrow).uppercased(with: language.language.locale))
-                    .font(APEXFont.mono(9))
-                    .tracking(1.7)
-                    .foregroundStyle(action.color)
-                StackingRow(alignment: .bottom, spacing: 13, from: .xxxLarge) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(language.text(action.title))
-                            .font(APEXFont.display(23, cap: 37))
-                        Text(language.text(action.meta))
-                            .font(APEXFont.body(11, weight: .semibold))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                    }
-                    if textSize < .xxxLarge { Spacer(minLength: 4) }
-                    Button(language.text(action.button), action: perform)
-                        .font(APEXFont.body(12, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .frame(minHeight: 42)
-                        .background(action.color.gradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .shadow(color: action.color.opacity(0.12), radius: 23, y: 12)
     }
 }
 

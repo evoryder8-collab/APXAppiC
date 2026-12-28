@@ -578,14 +578,16 @@ final class NutritionDayTests: XCTestCase {
 
     func testTheHomeMealTapNamesTheDayOnScreen() throws {
         let nativeRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let home = try String(
-            contentsOf: nativeRoot.appending(path: "APEX/Features/Portal/SimpleHomeView.swift"), encoding: .utf8
-        ).filter { !$0.isWhitespace }
+        func source(_ file: String) throws -> String {
+            try String(contentsOf: nativeRoot.appending(path: "APEX/Features/Portal/\(file)"), encoding: .utf8).filter { !$0.isWhitespace }
+        }
+        let card = try source("NextStepCard.swift")
         XCTAssertTrue(
-            home.contains("session.togglePlannedMeal(prescription,on:date,operation:operation)"),
-            "The tap reads the browsed day, so it must write that day"
+            card.contains("session.togglePlannedMeal(prescription,on:date,operation:operation)"),
+            "The tap reads the card's day, so it must write that day"
         )
-        XCTAssertTrue(home.contains("letdate=selectedDateTask{do{tryawaitsession.togglePlannedMeal("))
+        XCTAssertTrue(card.contains("guard!isBusy,isToday,letoperation=session.accountOperationLease()"))
+        XCTAssertTrue(try source("SimpleHomeView.swift").contains("NextStepCard(date:selectedDate,"))
 
         // No caller can fall back to today: the session asks for the day.
         let session = try String(

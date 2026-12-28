@@ -9,7 +9,6 @@
 "%.2f of %.2f L" = "%.2f din %.2f L";
 "%@ · %@" = "%@ · %@";
 "%@ · %d items" = "%@ · %d elemente";
-"%@ · %d kcal" = "%@ · %d kcal";
 "%@ %@" = "%@ %@";
 "%@ is currently your clearest asset. %@ is the most useful next opportunity, not a failure. FITR MAX will improve it through consistent training, recovery and nutrition signals while preserving what is already strong." = "%@ este acum punctul tău forte. %@ este următoarea oportunitate utilă, nu un eșec. FITR MAX o va îmbunătăți prin antrenament, recuperare și nutriție consecvente, păstrând ceea ce este deja puternic.";
 "%@%d m" = "%@%d m";
@@ -46,6 +45,7 @@
 "%d sets · %d–%d · rest %d s" = "%d seturi · %d–%d · pauză %d s";
 "%d steps" = "%d pași";
 "%d supplements" = "%d suplimente";
+"Taken" = "Luat";
 "%d-minute minimum" = "Varianta minimă de %d minute";
 "%d:%02d /km" = "%d:%02d /km";
 "← Exit" = "← Ieșire";
@@ -213,6 +213,8 @@
 "Add to today" = "Adaugă la ziua de azi";
 "Add two short mobility exposures this week, especially after long work blocks or repetitive positions." = "Adaugă două sesiuni scurte de mobilitate săptămâna aceasta, mai ales după perioade lungi de lucru sau poziții repetitive.";
 "Add water" = "Adaugă apă";
+"Time for some water" = "E timpul pentru puțină apă";
+"Spread evenly over the day, it would be %.2f L by now." = "Împărțit egal pe toată ziua, acum ar fi %.2f L.";
 "Add Workout" = "Adaugă antrenament";
 "Added" = "Adăugat";
 "Adding this meal changes only the selected date. Saved presets remain unchanged." = "Adăugarea acestei mese modifică doar ziua selectată. Presetările salvate rămân neschimbate.";
@@ -1406,11 +1408,13 @@
 "Locked amount" = "Cantitate blocată";
 "Locked amount information" = "Informații despre cantitatea blocată";
 "Log" = "Înregistrează";
-"Log as planned" = "Înregistrează conform planului";
 "Log at least five of the next seven days; more intake and hydration evidence will make this assessment materially sharper." = "Înregistrează cel puțin cinci din următoarele șapte zile. Mai multe date despre hrană și apă vor face evaluarea mai precisă.";
 "Log exercises, sets, reps and weight after training." = "Înregistrează exercițiile, seturile, repetările și greutatea după antrenament.";
 "Log history" = "Istoric jurnal";
 "Log meal" = "Înregistrează masa";
+"Log breakfast" = "Înregistrează micul dejun";
+"Log lunch" = "Înregistrează prânzul";
+"Log dinner" = "Înregistrează cina";
 "Log out" = "Deconectare";
 "Log the weight used for this set." = "Înregistrează greutatea folosită pentru acest set.";
 "Log this set during the break" = "Înregistrează setul în pauză";
@@ -1634,8 +1638,8 @@
 "Next" = "Înainte";
 "Next day" = "Ziua următoare";
 "Next meal" = "Următoarea masă";
+"Next at %@" = "Urmează la %@";
 "Next month" = "Luna următoare";
-"Next supplements" = "Următoarele suplimente";
 "Next unlock" = "Următorul prag";
 "Night map" = "Hartă de noapte";
 "No" = "Nu";
@@ -1735,7 +1739,6 @@
 "Once per week" = "O dată pe săptămână";
 "One clear question at a time. FITR MAX reuses what it already knows." = "Câte o întrebare clară. FITR MAX folosește ce știe deja.";
 "One FocusT25 session restores the trend. Saturday is the slot." = "O sesiune FocusT25 te readuce pe drumul bun. Sâmbăta este ziua potrivită.";
-"One glass takes one tap" = "Un pahar, o singură atingere";
 "One marathon" = "Un maraton";
 "One purpose, one clear action." = "Un singur scop și o acțiune clară.";
 "One set removed from each exercise. Keep 3 to 4 reps in reserve and use lighter loads." = "Se elimină un set din fiecare exercițiu. Păstrează 3-4 repetări în rezervă și folosește greutăți mai mici.";
@@ -1750,7 +1753,7 @@
 "Only add activity beyond the normal daily floor." = "Adaugă doar activitatea care depășește baza zilnică normală.";
 "Only as needed to close the daily protein gap" = "Doar la nevoie pentru a completa ținta zilnică de proteine";
 "Only for heat, high sweat or unusually long sessions" = "Doar pe căldură, la transpirație abundentă sau în sesiuni neobișnuit de lungi";
-"Only nutrition, four quick actions and your editable workout stay visible. Everything else is hidden from Simple Mode." = "Rămân vizibile doar nutriția, cele patru acțiuni rapide și antrenamentul editabil. Restul este ascuns din Modul simplu.";
+"Only the Next card, nutrition, the four quick tiles and your workout stay visible. Everything else is hidden from Simple Mode." = "Rămân vizibile doar cardul „Urmează”, nutriția, cele patru dale rapide și antrenamentul tău. Restul este ascuns din Modul simplu.";
 "Only the Health categories you allow are copied to your private FITR MAX account so iPhone and web stay aligned. FITR MAX never sells them or uses them for advertising." = "Doar categoriile Health pe care le permiți sunt copiate în contul tău privat FITR MAX, astfel încât iPhone-ul și versiunea web să rămână sincronizate. FITR MAX nu le vinde și nu le folosește pentru publicitate.";
 "Only when food timing or session demand requires it" = "Doar când ora mesei sau solicitarea antrenamentului o cere";
 "Open" = "Deschide";
@@ -2402,12 +2405,11 @@
 "Show Body Index shortcut" = "Afișează scurtătura Indice corporal";
 "show daily food contributors" = "arată alimentele care contribuie azi";
 "Show guided workout card" = "Afișează cardul antrenamentului ghidat";
-"Show hydration reminder card" = "Afișează cardul de hidratare";
-"Show next action card" = "Arată cardul următoarei acțiuni";
+"Offer water in the Next card" = "Propune apă în cardul „Urmează”";
+"Show the Next card" = "Arată cardul „Urmează”";
 "Show private routes" = "Arată traseele private";
 "Show the editable workout list and Add Workout card below the four quick actions." = "Afișează lista editabilă a antrenamentului și cardul Adaugă antrenament sub cele patru acțiuni rapide.";
 "Show the next meal or supplement shortcut below the four quick actions." = "Arată scurtătura pentru următoarea masă sau următorul supliment sub cele patru acțiuni rapide.";
-"Show workout summary card" = "Afișează cardul cu rezumatul antrenamentului";
 "Shown only with enough heart-rate data." = "Afișat doar când există suficiente date de puls.";
 "Side" = "Lateral";
 "Side Delts" = "Deltoizi laterali";
@@ -2721,7 +2723,7 @@
 "Today’s context" = "Contextul de azi";
 "Today's energy model places you at %@ with a %d kcal target." = "Modelul energetic de azi te plasează la %@, cu o țintă de %d kcal.";
 "Today’s exercises" = "Exercițiile de azi";
-"Today’s movement" = "Mișcarea de azi";
+"Today’s workout" = "Antrenamentul de azi";
 "Today's record" = "Înregistrarea de azi";
 "Today’s record" = "Înregistrarea de azi";
 "Today’s session" = "Sesiunea de azi";
@@ -2993,7 +2995,6 @@
 "Yesterday included demanding lower-body work, so Orbit protects adaptation with a short, controlled run." = "Ieri ai avut un antrenament solicitant pentru partea inferioară, așa că Orbit îți protejează adaptarea printr-o alergare scurtă și controlată.";
 "You can still draw a route, import GPX or begin a free run." = "Poți desena un traseu, importa GPX sau începe o alergare liberă.";
 "You have completed the useful planned stimulus. There is no need to extend today’s session." = "Ai realizat stimulul util planificat. Nu este nevoie să prelungești sesiunea de azi.";
-"You kept the promise today" = "Ți-ai respectat promisiunea de azi";
 "You’re about to log out. Are you sure?" = "Urmează să te deconectezi. Ești sigur?";
 "Your active GPS track was recovered on this iPhone. Continue when ready or discard it from the live run screen." = "Traseul GPS activ a fost recuperat pe acest iPhone. Continuă când ești pregătit sau șterge-l din ecranul alergării.";
 "Your baseline plus only the movement you log. No double counting." = "Nivelul tău de bază plus doar mișcarea pe care o înregistrezi. Fără dublări.";
@@ -3892,6 +3893,8 @@
 "Collapse" = "Restrânge";
 "Core" = "Zona centrală";
 "Could not save meal" = "Masa nu a putut fi salvată";
+"That could not be saved. Please try again." = "Nu s-a putut salva. Încearcă din nou.";
+"That could not be undone. Please try again." = "Nu s-a putut anula. Încearcă din nou.";
 "Could not save preset" = "Presetarea nu a putut fi salvată";
 "Custom meal" = "Masă personalizată";
 "DURATION" = "DURATĂ";
@@ -5548,6 +5551,15 @@
 "Invitation ready" = "Invitația este gata";
 "Share this private link with your client. No email has been sent automatically." = "Trimite acest link privat clientului tău. Nu s-a trimis automat niciun e-mail.";
 "Same as yesterday" = "La fel ca ieri";
+"Same as last time" = "La fel ca data trecută";
+"Your usual breakfast" = "Micul tău dejun obișnuit";
+"Your usual lunch" = "Prânzul tău obișnuit";
+"Your usual dinner" = "Cina ta obișnuită";
+"Your usual snack" = "Gustarea ta obișnuită";
+"Your usual evening recovery" = "Recuperarea ta obișnuită de seară";
+"Yes, log it" = "Da, înregistrează";
+"Not now" = "Nu acum";
+"Log it once and next time it takes one tap." = "Înregistreaz-o o dată, iar data viitoare ajunge o atingere.";
 "UI Mode" = "Mod interfață";
 "Individual subscribed user" = "Utilizator individual abonat";
 "Coach/PT Interface" = "Interfață antrenor/PT";
@@ -6428,7 +6440,6 @@
 "You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg." = "Ai crescut greutatea de lucru pentru %1$@ cu %2$@ kg în %3$@. Forța estimată a urcat cu %4$.1f kg.";
 "%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase." = "%1$@ a fost cu %2$@ kg sub reperul de acum %3$@. Contextul de deload, repetările și RIR-ul contează înainte de următoarea creștere.";
 "%@ held steady across %@. The next increase is earned through clean reps and controlled RIR." = "%1$@ a rămas stabil timp de %2$@. Următoarea creștere se câștigă prin repetări curate și RIR controlat.";
-"%@ · 1 item" = "%@ · 1 element";
 "1 day remaining · %@" = "A rămas 1 zi · %@";
 "Training completed with 1 recorded set." = "Antrenament finalizat cu 1 set înregistrat.";
 "1 structured meal recorded · %.0f kcal." = "1 masă structurată înregistrată · %.0f kcal.";

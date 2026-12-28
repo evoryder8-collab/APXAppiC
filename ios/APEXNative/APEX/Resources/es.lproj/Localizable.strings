@@ -220,6 +220,8 @@
 "Add food" = "Añadir alimento";
 "Food or activity changed?" = "¿Cambió la comida o la actividad?";
 "Add water" = "Añadir agua";
+"Time for some water" = "Hora de beber agua";
+"Spread evenly over the day, it would be %.2f L by now." = "Repartido por igual durante el día, a esta hora serían %.2f L.";
 "WATER" = "AGUA";
 "KCAL" = "KCAL";
 "PROTEIN" = "PROTEÍNA";
@@ -372,7 +374,6 @@
 "%.2f km" = "%.2f km";
 "%.2f km · %@" = "%.2f km · %@";
 "%@ · %@" = "%@ · %@";
-"%@ · %d kcal" = "%@ · %d kcal";
 "%@ %@" = "%@ %@";
 "%@%d m" = "%@%d m";
 "%d" = "%d";
@@ -503,6 +504,8 @@
 "Create a custom meal" = "Crear una comida personalizada";
 "Create your own workout" = "Crea tu entrenamiento";
 "Could not save meal" = "No se pudo guardar la comida";
+"That could not be saved. Please try again." = "No se ha podido guardar. Inténtalo de nuevo.";
+"That could not be undone. Please try again." = "No se ha podido deshacer. Inténtalo de nuevo.";
 "Could not save preset" = "No se pudo guardar el preajuste";
 "Could not save checkpoint" = "No se pudo guardar el punto de control";
 "Current week" = "Semana actual";
@@ -688,7 +691,6 @@
 "Large meal" = "Comida grande";
 "Lock" = "Bloquear";
 "Log out" = "Cerrar sesión";
-"Log as planned" = "Registrar según lo previsto";
 "Log what you actually ate" = "Registra lo que realmente comiste";
 "Log the same meal on two different days to compare timing." = "Registra la misma comida en dos días distintos para comparar los horarios.";
 "Long" = "Largo";
@@ -800,7 +802,7 @@
 "New capture" = "Nueva captura";
 "Next day" = "Día siguiente";
 "Next meal" = "Próxima comida";
-"Next supplements" = "Próximos suplementos";
+"Next at %@" = "Siguiente a las %@";
 "No" = "No";
 "N/A" = "No disponible";
 "NOW" = "AHORA";
@@ -874,7 +876,6 @@
 "Once per week" = "Una vez por semana";
 "One marathon" = "Un maratón";
 "One to three months" = "De uno a tres meses";
-"One glass takes one tap" = "Un vaso, un toque";
 "NEXT UNLOCK" = "PRÓXIMO DESBLOQUEO";
 "NET ACTIVITY KCAL" = "KCAL NETAS DE ACTIVIDAD";
 "NUTRITION · FOOD MEMORY" = "NUTRICIÓN · MEMORIA DE COMIDAS";
@@ -1144,9 +1145,8 @@
 "Short note (optional)" = "Nota breve (opcional)";
 "Show Body Index shortcut" = "Mostrar el acceso al índice corporal";
 "Show guided workout card" = "Mostrar la tarjeta de entrenamiento guiado";
-"Show hydration reminder card" = "Mostrar el recordatorio de hidratación";
-"Show next action card" = "Mostrar la tarjeta de la siguiente acción";
-"Show workout summary card" = "Mostrar el resumen del entrenamiento";
+"Offer water in the Next card" = "Ofrecer agua en la tarjeta «Siguiente»";
+"Show the Next card" = "Mostrar la tarjeta «Siguiente»";
 "Standard meal" = "Comida estándar";
 "Standard start" = "Inicio estándar";
 "Start session" = "Empezar la sesión";
@@ -1251,7 +1251,7 @@
 "Training preview" = "Vista previa del entrenamiento";
 "Training report" = "Informe de entrenamiento";
 "Today's Activities" = "Actividades de hoy";
-"Today’s movement" = "Movimiento de hoy";
+"Today’s workout" = "Entrenamiento de hoy";
 "Turn on starter mode?" = "¿Activar el modo inicial?";
 "Unavailable" = "No disponible";
 "UNLOCKED" = "DESBLOQUEADO";
@@ -1358,7 +1358,6 @@
 "Work: hands-on therapy" = "Trabajo: terapia manual";
 "Write anything you like" = "Escribe lo que quieras";
 "Write and assign plans to the people you train" = "Escribe y asigna planes a quienes entrenas";
-"You kept the promise today" = "Hoy cumpliste la promesa";
 "Your body, as a living stat sheet" = "Tu cuerpo, como una ficha viva";
 "Your first route becomes your baseline" = "Tu primera ruta se convierte en tu referencia";
 "Your next run, already reasoned through" = "Tu próxima carrera, ya pensada";
@@ -1442,6 +1441,7 @@
 "%d sessions a week" = "%d sesiones por semana";
 "%d foods" = "%d alimentos";
 "%d supplements" = "%d suplementos";
+"Taken" = "Tomado";
 "%d selected" = "%d seleccionados";
 "%d recorded" = "%d registrados";
 "%d queued" = "%d en cola";
@@ -2357,7 +2357,7 @@
 "One-Arm" = "A una mano";
 "Online search is unavailable. Your saved Food Memory remains usable." = "La búsqueda en línea no está disponible. Tu memoria de comidas guardada sigue disponible.";
 "Only data needed for the feature is requested. Optional permissions remain off until you choose them, and health or fitness data is never made a public profile by default." = "Solo se solicitan los datos necesarios para cada función. Los permisos opcionales siguen desactivados hasta que los elijas, y los datos de salud o fitness nunca se hacen públicos por defecto.";
-"Only nutrition, four quick actions and your editable workout stay visible. Everything else is hidden from Simple Mode." = "Solo la nutrición, cuatro acciones rápidas y tu entrenamiento editable quedan visibles. Todo lo demás se oculta en el modo simple.";
+"Only the Next card, nutrition, the four quick tiles and your workout stay visible. Everything else is hidden from Simple Mode." = "Solo quedan visibles la tarjeta «Siguiente», la nutrición, los cuatro accesos rápidos y tu entrenamiento. Todo lo demás se oculta en el modo simple.";
 "Open my plan" = "Abrir mi plan";
 "Open-air training with portable equipment" = "Entrenamiento al aire libre con equipo portátil";
 "Opening-week ramp selected: reduced Light prescription" = "Rampa de la semana inicial seleccionada: prescripción Ligera reducida";
@@ -3833,6 +3833,9 @@
 "Log exercises, sets, reps and weight after training." = "Registra ejercicios, series, repeticiones y peso después de entrenar.";
 "Log history" = "Historial de registro";
 "Log meal" = "Registrar comida";
+"Log breakfast" = "Registrar el desayuno";
+"Log lunch" = "Registrar la comida";
+"Log dinner" = "Registrar la cena";
 "Log the weight used for this set." = "Registra el peso usado en esta serie.";
 "Log this set during the break" = "Registra esta serie durante el descanso";
 "Logged" = "Registrado";
@@ -5570,6 +5573,15 @@
 "Invitation ready" = "Invitación lista";
 "Share this private link with your client. No email has been sent automatically." = "Comparte este enlace privado con tu cliente. No se ha enviado ningún correo automáticamente.";
 "Same as yesterday" = "Igual que ayer";
+"Same as last time" = "Igual que la última vez";
+"Your usual breakfast" = "Tu desayuno habitual";
+"Your usual lunch" = "Tu comida habitual";
+"Your usual dinner" = "Tu cena habitual";
+"Your usual snack" = "Tu tentempié habitual";
+"Your usual evening recovery" = "Tu recuperación nocturna habitual";
+"Yes, log it" = "Sí, registrar";
+"Not now" = "Ahora no";
+"Log it once and next time it takes one tap." = "Regístralo una vez y la próxima bastará con un toque.";
 "UI Mode" = "Modo de interfaz";
 "Individual subscribed user" = "Usuario individual suscrito";
 "Coach/PT Interface" = "Interfaz de entrenador/PT";
@@ -6450,7 +6462,6 @@
 "You increased %@ by %@ kg across %@. Estimated strength rose %.1f kg." = "Aumentaste %1$@ %2$@ kg en %3$@. La fuerza estimada subió %4$.1f kg.";
 "%@ was %@ kg below your reference from %@ ago. Deload context, reps and RIR matter before the next increase." = "%1$@ quedó %2$@ kg por debajo de tu referencia de hace %3$@. La descarga, las repeticiones y el RIR cuentan antes de la próxima subida.";
 "%@ held steady across %@. The next increase is earned through clean reps and controlled RIR." = "%1$@ se ha mantenido estable durante %2$@. La próxima subida se gana con repeticiones limpias y un RIR controlado.";
-"%@ · 1 item" = "%@ · 1 elemento";
 "1 day remaining · %@" = "Queda 1 día · %@";
 "Training completed with 1 recorded set." = "Entrenamiento completado con 1 serie registrada.";
 "1 structured meal recorded · %.0f kcal." = "1 comida estructurada registrada · %.0f kcal.";

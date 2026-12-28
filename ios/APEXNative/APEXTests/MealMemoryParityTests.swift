@@ -886,7 +886,7 @@ final class MealMemoryParityTests: XCTestCase {
         let body = try sourceSlice(
             source,
             from: "private func recalculateLocalStructuredDay(",
-            to: "private func plannedMealSlot"
+            to: "private func considerWeeklyCalibration"
         )
         let compactBody = body
             .split(whereSeparator: { $0.isWhitespace })
@@ -1026,6 +1026,7 @@ final class MealMemoryParityTests: XCTestCase {
             "APEX/Features/Nutrition/NutritionView.swift",
             "APEX/Features/Nutrition/NutritionParityViews.swift",
             "APEX/Features/Portal/SimpleHomeView.swift",
+            "APEX/Features/Portal/NextStepCard.swift",
             "APEX/Features/Training/TrainingInductionPanel.swift",
         ].map { path in
             (path, compact(try String(contentsOf: root.appendingPathComponent(path))))
@@ -1154,6 +1155,7 @@ final class MealMemoryParityTests: XCTestCase {
             .deletingLastPathComponent()
         let paths = [
             "APEX/Features/Portal/SimpleHomeView.swift",
+            "APEX/Features/Portal/NextStepCard.swift",
             "APEX/Features/Nutrition/NutritionView.swift",
             "APEX/Features/Nutrition/NutritionParityViews.swift",
             "APEX/Features/Avatar/AvatarView.swift",
