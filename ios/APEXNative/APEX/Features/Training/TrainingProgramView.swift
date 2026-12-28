@@ -3532,9 +3532,13 @@ struct WorkoutPlayerView: View {
                             }
                             VStack(alignment: .leading, spacing: 3) {
                                 wholeWords(language.text(last.exerciseName), size: 23, smallest: 15)
-                                Text("\(language.text(noun).capitalized) \(last.setNumber)")
-                                    .font(APEXFont.body(14, weight: .bold))
-                                    .foregroundStyle(APEXColor.secondaryInk)
+                                // Beside the short line: next to the name it would take the width its size depends on.
+                                HStack(spacing: 8) {
+                                    Text("\(language.text(noun).capitalized) \(last.setNumber)")
+                                        .font(APEXFont.body(14, weight: .bold))
+                                        .foregroundStyle(APEXColor.secondaryInk)
+                                    FinishedSetTick(tint: accent)
+                                }
                                 if let before = last.exerciseID.flatMap({ lastTime[$0]?[last.setNumber] }) {
                                     Text(language.format("Last time %@", ExerciseLogging.short(
                                         WorkoutReceipt.editInput(before), descriptor: ExerciseLogging.descriptor(for: last), language: language
@@ -3543,8 +3547,6 @@ struct WorkoutPlayerView: View {
                                         .foregroundStyle(APEXColor.secondaryInk)
                                 }
                             }
-                            Spacer(minLength: 0)
-                            FinishedSetTick(tint: accent)
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("workout-rest-logged-set")
@@ -3577,23 +3579,23 @@ struct WorkoutPlayerView: View {
     private var finalSetReviewCard: some View {
         GlassCard(radius: 34, padding: 22) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(language.text("REVIEW FINAL SET"))
-                    .font(APEXFont.mono(10, weight: .bold))
-                    .tracking(1.5)
-                    .foregroundStyle(APEXColor.violet)
+                HStack {
+                    Text(language.text("REVIEW FINAL SET"))
+                        .font(APEXFont.mono(10, weight: .bold))
+                        .tracking(1.5)
+                        .foregroundStyle(APEXColor.violet)
+                    if setInputs.last?.skipped == false {
+                        Spacer(minLength: 0)
+                        FinishedSetTick(tint: accent)
+                    }
+                }
                 if let lastIndex = setInputs.indices.last {
                     let last = setInputs[lastIndex]
-                    HStack(alignment: .top, spacing: 12) {
-                        wholeWords(language.format(
-                            "%@ · SET %d",
-                            language.text(last.exerciseName),
-                            last.setNumber
-                        ), size: 21, smallest: 21)
-                        if !last.skipped {
-                            Spacer(minLength: 0)
-                            FinishedSetTick(tint: accent)
-                        }
-                    }
+                    wholeWords(language.format(
+                        "%@ · SET %d",
+                        language.text(last.exerciseName),
+                        last.setNumber
+                    ), size: 21, smallest: 21)
                     if last.skipped {
                         Text(language.text("This set is explicitly skipped and will store no measurements."))
                             .font(APEXFont.body(11, weight: .semibold))

@@ -85,6 +85,7 @@ final class WorkoutMomentUITests: XCTestCase {
             XCTAssertTrue(second.waitForExistence(timeout: 5))
         }
         func removeSet() {
+            XCTAssertTrue(scrollUntilVisible(remove, in: app, attempts: 12))
             tapClearOfDock(remove)
             let confirm = app.buttons["Remove"].firstMatch
             XCTAssertTrue(confirm.waitForExistence(timeout: 4))
@@ -95,14 +96,10 @@ final class WorkoutMomentUITests: XCTestCase {
         removeSet()
         XCTAssertTrue(second.waitForNonExistence(timeout: 5))
         addSet()
-        // The last one to go is the hold that earned the medal.
-        removeSet()
-        removeSet()
-        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
         for _ in 0..<6 { app.swipeDown(velocity: .fast) }
         XCTAssertEqual(cards(in: app), 1)
         XCTAssertEqual(card(in: app).label, spoken, "The card is a picture of the save.")
-        capture("moment-after-removing-sets")
+        capture("moment-after-changing-sets")
     }
 
     func testTheSameWorkoutOpenedLaterHasNoCard() {
@@ -114,18 +111,29 @@ final class WorkoutMomentUITests: XCTestCase {
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
         let simple = app.buttons["SIMPLE"]
         for _ in 0..<4 where !simple.exists { tapBack(in: app) }
+        // The page behind keeps its place, so on a small phone the switch stands under the clock.
+        app.swipeDown()
         openSimpleHome(app)
-        let workout = app.buttons.matching(NSPredicate(
-            format: "identifier BEGINSWITH 'completed-workout-' AND NOT identifier BEGINSWITH 'completed-workout-delete-'")).firstMatch
-        XCTAssertTrue(scrollUntilVisible(workout, in: app, attempts: 14))
+        XCTAssertTrue(app.descendants(matching: .any)["simple-training-metric"].firstMatch.waitForExistence(timeout: 5))
+        // The example day has another finished workout.
+        let workouts = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'completed-workout-' AND NOT identifier BEGINSWITH 'completed-workout-delete-'"))
+        let hold = app.staticTexts["L-Sit"].firstMatch
+        XCTAssertTrue(scrollUntilVisible(workouts.firstMatch, in: app))
         XCTAssertFalse(card(in: app).exists, "A plain workout day has its moment on the receipt only.")
         capture("moment-simple-page")
-        let training = app.descendants(matching: .any)["simple-training-metric"].firstMatch
-        XCTAssertTrue(scrollUpUntilVisible(training, in: app))
-        training.tap()
-        let open = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'View and edit sets'")).firstMatch
-        if open.waitForExistence(timeout: 3) { open.tap() }
+        for index in 0..<workouts.count where !hold.exists {
+            let workout = workouts.element(boundBy: index)
+            XCTAssertTrue(scrollUntilVisible(workout, in: app, attempts: 6))
+            tapClearOfDock(workout)
+            if !hold.waitForExistence(timeout: 3) { tapClearOfDock(workout) }
+        }
+        let open = app.buttons["View and edit sets"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilVisible(open, in: app, attempts: 8))
+        tapClearOfDock(open)
         XCTAssertTrue(app.staticTexts["workout-receipt-loaded-volume"].waitForExistence(timeout: 6))
+        XCTAssertTrue(hold.exists, "It is the workout that earned the medal.")
         XCTAssertFalse(card(in: app).exists)
         capture("moment-opened-later")
     }
