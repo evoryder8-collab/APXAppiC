@@ -39,6 +39,7 @@ struct PortalShellView: View {
         }
         .trainTogetherFlow()
         .reminderFlow()
+        .popUpFlow()
         .sheet(isPresented: $showBaselineCalibration) {
             BaselineCalibrationSheet()
                 .presentationDetents([.medium, .large])

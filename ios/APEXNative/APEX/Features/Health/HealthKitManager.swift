@@ -652,15 +652,16 @@ final class HealthKitManager {
     /// reading Apple's Activity Summary. HealthKit decides whether another
     /// system sheet is required, so this never manufactures an authorization
     /// state or repeatedly prompts after the user has answered.
+    func hasNewReadAccessToAsk() async -> Bool {
+        guard isAvailable else { return false }
+        return (try? await store.statusForAuthorizationRequest(toShare: Set(writeTypes), read: Set(readTypes))) == .shouldRequest
+    }
+
+    /// Raises Apple's sheet, so only the pop-up order calls it (`PopUp.healthAccess`).
     func requestNewReadAccessIfNeeded() async {
         let requestGeneration = accountGeneration
-        guard isAvailable else { return }
+        guard await hasNewReadAccessToAsk() else { return }
         do {
-            let status = try await store.statusForAuthorizationRequest(
-                toShare: Set(writeTypes),
-                read: Set(readTypes)
-            )
-            guard status == .shouldRequest else { return }
             try await store.requestAuthorization(
                 toShare: Set(writeTypes),
                 read: Set(readTypes)

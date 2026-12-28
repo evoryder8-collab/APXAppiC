@@ -1891,7 +1891,7 @@ private actor RulesDayWriteCount {
 }
 
 /// Stands in for the server. Every test gets a host of its own, so a late request of one never reaches another.
-private final class StubServer: Sendable {
+final class StubServer: Sendable {
     enum Reply: Sendable {
         case noNetwork
         case json(Int, String)
@@ -1900,7 +1900,12 @@ private final class StubServer: Sendable {
     }
     typealias Answer = @Sendable (_ path: String, _ method: String) -> Reply?
 
-    private struct State { var answer: Answer = { _, _ in .noNetwork }; var seen: [String] = []; var refusedRow: String? }
+    private struct State {
+        var answer: Answer = { _, _ in .noNetwork }
+        var seen: [String] = []
+        var refusedRow: String?
+        var tables: StubTables?
+    }
     private static let running = OSAllocatedUnfairLock(initialState: [String: StubServer]())
     let host = "\(UUID().uuidString.lowercased()).test"
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -1916,18 +1921,20 @@ private final class StubServer: Sendable {
     func goesDown() { answers { _, _ in .noNetwork } }
     /// Every write that names this row breaks a rule of its table.
     func refusesRowsNaming(_ id: UUID) { state.withLock { $0.refusedRow = id.uuidString } }
+    /// These tables answer before anything else does.
+    func keeps(_ tables: StubTables) { state.withLock { $0.tables = tables } }
 
     fileprivate func reply(to request: URLRequest, body: String) -> Reply {
         let path = request.url?.path ?? "", method = request.httpMethod ?? "GET"
         let query = request.url?.query(percentEncoded: false) ?? ""
-        let (answer, refusedRow) = state.withLock {
+        let (answer, refusedRow, tables) = state.withLock {
             $0.seen.append("\(method) \(path)?\(query) \(body)")
-            return ($0.answer, $0.refusedRow)
+            return ($0.answer, $0.refusedRow, $0.tables)
         }
         if let refusedRow, method == "POST", body.contains(refusedRow) {
             return .json(400, #"{"code":"23514","message":"new row violates check constraint"}"#)
         }
-        let reply = answer(path, method) ?? .json(200, "[]")
+        let reply = tables?.reply(path: path, method: method, body: body) ?? answer(path, method) ?? .json(200, "[]")
         // Every list here fits on its first page.
         if case .json(200, _) = reply, method == "GET", query.contains("offset="), !query.contains("offset=0") {
             return .json(200, "[]")
@@ -1936,7 +1943,7 @@ private final class StubServer: Sendable {
     }
 }
 
-private final class StubServerProtocol: URLProtocol, @unchecked Sendable {
+final class StubServerProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { StubServer.at(request.url?.host()) != nil }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
@@ -1971,7 +1978,7 @@ private final class StubServerProtocol: URLProtocol, @unchecked Sendable {
     }
 }
 
-private final class StubKeychain: AuthLocalStorage, Sendable {
+final class StubKeychain: AuthLocalStorage, Sendable {
     private let values = OSAllocatedUnfairLock(initialState: [String: Data]())
     /// Nothing can be read before the first unlock after a phone restart.
     let unlocked = OSAllocatedUnfairLock(initialState: true)
@@ -1985,7 +1992,7 @@ private final class StubKeychain: AuthLocalStorage, Sendable {
 
 /// A signed-in phone: its saved copy, its queue, its sign-in and the server it talks to.
 @MainActor
-private final class StubPhone {
+final class StubPhone {
     let owner = UUID()
     let server = StubServer()
     let keychain = StubKeychain()
@@ -2345,6 +2352,28 @@ final class SignedInStartTests: XCTestCase {
             XCTAssertEqual(app.route, .portal, name)
             await app.signOut()
         }
+    }
+
+    func testARefusedAccessWaitsForTheEndOfARunAndKeepsTheRunGoing() async throws {
+        let recorder = OrbitLocationManager.shared
+        let phone = try await StubPhone(signInAge: 60)
+        try phone.serverAnswers(access: phone.access(state: .revoked))
+        let (app, operation) = try openApp(phone, showing: APEXDebugFixture.dashboard(userID: phone.owner))
+        app.route = .portal
+        recorder.prepare(ownerID: phone.owner, mission: "easy", routeID: nil)
+        recorder.state = .running
+        defer { recorder.cancel() }
+
+        try await app.refreshAccountAccess(expectedUserID: phone.owner)
+        XCTAssertFalse(EntitlementStore.shared.isUnlocked)
+        XCTAssertEqual(recorder.state, .running, "The run goes on.")
+        XCTAssertTrue(app.isTraining)
+        XCTAssertTrue(app.accountOperationIsCurrent(operation), "It can still be saved.")
+
+        recorder.state = .finished
+        let closed = await eventually(within: 12) { !app.accountOperationIsCurrent(operation) }
+        XCTAssertTrue(closed, "Then the refusal counts.")
+        await app.signOut()
     }
 
     // MARK: A refresh

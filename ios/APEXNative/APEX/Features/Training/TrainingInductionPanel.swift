@@ -182,6 +182,13 @@ struct TrainingInductionPanel: View {
     }
 
     private func makeBriefing(for input: TrainingInduction.Input) -> TrainingInduction.PlanBriefing {
+        Self.briefing(for: input, session: session, language: language)
+    }
+
+    /// The five cards about a plan. The first look at the plan links to them too.
+    static func briefing(
+        for input: TrainingInduction.Input, session: AppSession, language: LanguageState
+    ) -> TrainingInduction.PlanBriefing {
         let profile = session.data.weighedProfile()
         let induction = session.data.settings?.addons["training_induction"]?.objectValue
         let claimedIDs = Set(

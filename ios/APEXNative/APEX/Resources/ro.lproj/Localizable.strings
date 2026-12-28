@@ -706,6 +706,7 @@
 "Daily food contributors" = "Contribuția alimentelor de azi";
 "Daily log" = "Jurnal zilnic";
 "Daily targets" = "Obiective zilnice";
+"Your targets are ready" = "Țintele tale sunt gata";
 "Day details" = "Detaliile zilei";
 "Day pasted" = "Ziua a fost lipită";
 "Day reconciled" = "Zi confirmată";
@@ -3717,6 +3718,9 @@
 "%d recorded · %d total reps" = "%d înregistrate · %d repetări în total";
 "%d sessions" = "%d sesiuni";
 "%d sessions a week" = "%d sesiuni pe săptămână";
+"%d easy sessions a week" = "%d sesiuni ușoare pe săptămână";
+"About %d minutes each" = "Cam %d minute fiecare";
+"About %d to %d minutes each" = "Între %d și %d minute fiecare";
 "%d-%d min" = "%d-%d min";
 "+ Item" = "+ Aliment";
 "AFTER" = "DUPĂ";
@@ -3726,6 +3730,7 @@
 "BEFORE THE CAMERA OPENS" = "ÎNAINTE SĂ PORNEASCĂ CAMERA";
 "BUILD YOUR OWN PLAN" = "CONSTRUIEȘTE-ȚI PLANUL";
 "Build my plan" = "Creează planul";
+"Your plan is ready" = "Planul tău este gata";
 "CAMERA ONLY · MICROPHONE OFF" = "DOAR CAMERA · MICROFON OPRIT";
 "Check" = "Verifică";
 "Chronic lower-back pain" = "Durere cronică lombară";
@@ -3907,13 +3912,11 @@
 "Shoulder" = "Umăr";
 "Elbow" = "Cot";
 "Wrist" = "Încheietură";
-"Two permissions, both optional" = "Două permisiuni, ambele opționale";
-"You can say no to either and everything still works. You can change both later in Settings." = "Poți refuza oricare dintre ele și totul funcționează în continuare. Le poți schimba oricând din Setări.";
+"One permission, optional" = "O permisiune, opțională";
+"You can say no and everything still works. You can change it later in Settings." = "Poți refuza și totul funcționează în continuare. Poți schimba asta oricând din Setări.";
 "Reads the steps, workouts and sleep you already record, so your targets follow the week you actually had. Without it, you enter activity by hand." = "Citește pașii, antrenamentele și somnul pe care deja le înregistrezi, ca țintele să urmeze săptămâna pe care chiar ai avut-o. Fără ea, introduci activitatea manual.";
 "Asked" = "Solicitat";
 "Allow Health access" = "Permite accesul la Health";
-"One quiet reminder in the evening, only on days you are short on protein or have not taken your creatine. Without it, the same reminders wait for you inside the app." = "Un singur memento discret seara, doar în zilele în care ești sub ținta de proteine sau nu ți-ai luat creatina. Fără el, aceleași mementouri te așteaptă în aplicație.";
-"Allow reminders" = "Permite mementourile";
 
 /* Interface coverage sweep */
 "1 hour" = "1 oră";
@@ -4202,6 +4205,7 @@
 "WEEKS" = "SĂPT.";
 "MONTHS" = "LUNI";
 "%d weeks" = "%d săptămâni";
+"%@, until %@" = "%@, până pe %@";
 "6 months" = "6 luni";
 "%d-week plan" = "Plan de %d săptămâni";
 "6-month plan" = "Plan de 6 luni";
@@ -4437,6 +4441,7 @@
 "Build a balanced, repeatable training rhythm" = "Construiește un ritm de antrenament echilibrat și repetabil";
 "Build a plan before FITR MAX labels any day as training or recovery." = "Creează un plan înainte ca FITR MAX să marcheze vreo zi ca zi de antrenament sau de recuperare.";
 "Build plan" = "Construiește planul";
+"Build a plan when you want one" = "Creează un plan când vrei";
 "Build skill and preserve muscle while trimming slowly." = "Lucrează la tehnică și păstrează masa musculară, slăbind încet.";
 "Build your plan above before FITR MAX labels any day as training or rest." = "Creează-ți planul mai sus înainte ca FITR MAX să marcheze vreo zi ca antrenament sau odihnă.";
 "Build your starting point" = "Construiește-ți punctul de plecare";
@@ -4574,6 +4579,7 @@
 "Hold body weight while progressive training drives recomposition." = "Menține greutatea corporală, în timp ce antrenamentul progresiv aduce recompunerea corporală.";
 "Hydration settings, presets and history" = "Setări de hidratare, presetări și istoric";
 "I accept the Terms of Use" = "Accept termenii de utilizare";
+"Tick both boxes to continue." = "Bifează ambele căsuțe pentru a continua.";
 "I don't accept" = "Nu accept";
 "I explicitly consent to the processing of my health and fitness data described in the Privacy Policy" = "Sunt de acord în mod explicit cu prelucrarea datelor mele de sănătate și fitness descrisă în Politica de confidențialitate";
 "IN PROGRESS" = "ÎN PROGRES";
@@ -5314,6 +5320,7 @@
 "How FITR MAX estimated this" = "Cum a făcut FITR MAX această estimare";
 "These are broad early bands from your answers, not measured test results. Self-report stays low confidence. Overall Fitness stays at Building your baseline until each of your six training signals has evidence." = "Acestea sunt estimări orientative din răspunsurile tale. Scorul general apare când există date pentru fiecare dintre cele șase semnale de antrenament.";
 "Your plan will stay in clearance mode until a qualified clinician says loaded training is appropriate." = "Planul va rămâne în modul de autorizare până când un cadru medical calificat confirmă că antrenamentul cu greutăți este potrivit.";
+"Your plan waits for your clinician." = "Planul tău așteaptă acordul medicului tău.";
 "Upper body strength" = "Forța părții superioare";
 "Lower body strength" = "Forța părții inferioare";
 "Overall Fitness" = "Forma fizică generală";
@@ -5828,6 +5835,7 @@
 "%d / 300 points" = "%d / 300 de puncte";
 "Save starting points" = "Salvează punctele de start";
 "Self-selected starting points" = "Puncte de start alese de tine";
+"You start with the points you chose" = "Începi cu punctele pe care le-ai ales";
 "Points remaining" = "Puncte rămase";
 "Set up later" = "Configurează mai târziu";
 "You can save your starting points once." = "Poți salva punctele de start o singură dată.";

@@ -199,8 +199,8 @@ private struct TrainTogetherJoinSheet: View {
     }
 }
 
-/// Presents the join sheet when a link, the welcome screen or "Join" asks
-/// for it, or the host sheet when "Start" does, then the room full screen.
+/// Presents the join sheet when "Join" asks for it or a waiting code has its
+/// turn, or the host sheet when "Start" does, then the room full screen.
 struct TrainTogetherFlow: ViewModifier {
     @Environment(AppSession.self) private var session
     @State private var opened: OpenedRoom?
@@ -217,23 +217,24 @@ struct TrainTogetherFlow: ViewModifier {
         var id: String { rawValue }
     }
 
-    /// A code from a link or "Join" wins over "Start".
     private var request: Sheet? {
         guard opened == nil, arrived == nil else { return nil }
-        if session.pendingTrainTogetherCode != nil || session.trainTogetherJoinRequested { return .join }
+        if session.trainTogetherJoinRequested { return .join }
         return session.trainTogetherStartRequested ? .start : nil
     }
 
     func body(content: Content) -> some View {
         content
+            .onChange(of: session.popUp) { _, popUp in if popUp == .joinWorkout { session.trainTogetherJoinRequested = true } }
             // Presented by item, so a closing sheet keeps showing what it was opened for.
             .sheet(item: Binding(
                 get: { request },
                 set: { sheet in
                     if sheet == nil {
+                        // A code that arrived behind the "Start" sheet still waits for its turn.
+                        if session.trainTogetherJoinRequested { session.pendingTrainTogetherCode = nil }
                         session.trainTogetherJoinRequested = false
                         session.trainTogetherStartRequested = false
-                        session.pendingTrainTogetherCode = nil
                     }
                 }
             ), onDismiss: {

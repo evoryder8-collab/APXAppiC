@@ -706,6 +706,7 @@
 "Daily food contributors" = "อาหารที่มีส่วนต่อสารอาหารวันนี้";
 "Daily log" = "บันทึกรายวัน";
 "Daily targets" = "เป้าหมายประจำวัน";
+"Your targets are ready" = "เป้าหมายของคุณพร้อมแล้ว";
 "Day details" = "รายละเอียดประจำวัน";
 "Day pasted" = "วางข้อมูลของวันแล้ว";
 "Day reconciled" = "ยืนยันข้อมูลวันนี้แล้ว";
@@ -3717,6 +3718,9 @@
 "%d recorded · %d total reps" = "บันทึกแล้ว %d · รวม %d ครั้ง";
 "%d sessions" = "%d เซสชัน";
 "%d sessions a week" = "%d เซสชันต่อสัปดาห์";
+"%d easy sessions a week" = "%d เซสชันเบา ๆ ต่อสัปดาห์";
+"About %d minutes each" = "ครั้งละประมาณ %d นาที";
+"About %d to %d minutes each" = "ครั้งละประมาณ %d ถึง %d นาที";
 "%d-%d min" = "%d-%d นาที";
 "+ Item" = "+ รายการ";
 "AFTER" = "หลัง";
@@ -3726,6 +3730,7 @@
 "BEFORE THE CAMERA OPENS" = "ก่อนเปิดกล้อง";
 "BUILD YOUR OWN PLAN" = "สร้างแผนของคุณเอง";
 "Build my plan" = "สร้างแผนของฉัน";
+"Your plan is ready" = "แผนของคุณพร้อมแล้ว";
 "CAMERA ONLY · MICROPHONE OFF" = "กล้องเท่านั้น · ปิดไมโครโฟน";
 "Check" = "ตรวจสอบ";
 "Chronic lower-back pain" = "ปวดหลังส่วนล่างเรื้อรัง";
@@ -3907,13 +3912,11 @@
 "Shoulder" = "ไหล่";
 "Elbow" = "ข้อศอก";
 "Wrist" = "ข้อมือ";
-"Two permissions, both optional" = "สองสิทธิ์ ทั้งคู่ไม่บังคับ";
-"You can say no to either and everything still works. You can change both later in Settings." = "คุณปฏิเสธได้ทั้งสองอย่างและทุกอย่างยังใช้งานได้ เปลี่ยนภายหลังได้ในการตั้งค่า";
+"One permission, optional" = "สิทธิ์เดียว ไม่บังคับ";
+"You can say no and everything still works. You can change it later in Settings." = "คุณปฏิเสธได้และทุกอย่างยังใช้งานได้ เปลี่ยนภายหลังได้ในการตั้งค่า";
 "Reads the steps, workouts and sleep you already record, so your targets follow the week you actually had. Without it, you enter activity by hand." = "อ่านก้าวเดิน การออกกำลังกาย และการนอนที่คุณบันทึกอยู่แล้ว เพื่อให้เป้าหมายตรงกับสัปดาห์จริงของคุณ หากไม่อนุญาต คุณต้องกรอกกิจกรรมเอง";
 "Asked" = "ขอแล้ว";
 "Allow Health access" = "อนุญาตให้เข้าถึง Health";
-"One quiet reminder in the evening, only on days you are short on protein or have not taken your creatine. Without it, the same reminders wait for you inside the app." = "การเตือนเบา ๆ ครั้งเดียวในตอนเย็น เฉพาะวันที่โปรตีนขาดหรือยังไม่ได้กินครีเอทีน หากไม่อนุญาต การเตือนเดียวกันจะรออยู่ในแอป";
-"Allow reminders" = "อนุญาตการแจ้งเตือน";
 
 /* Interface coverage sweep */
 "1 hour" = "1 ชั่วโมง";
@@ -4202,6 +4205,7 @@
 "WEEKS" = "สัปดาห์";
 "MONTHS" = "เดือน";
 "%d weeks" = "%d สัปดาห์";
+"%@, until %@" = "%@ จนถึง %@";
 "6 months" = "6 เดือน";
 "%d-week plan" = "แผน %d สัปดาห์";
 "6-month plan" = "แผน 6 เดือน";
@@ -4437,6 +4441,7 @@
 "Build a balanced, repeatable training rhythm" = "สร้างจังหวะการฝึกที่สมดุลและทำต่อเนื่องได้";
 "Build a plan before FITR MAX labels any day as training or recovery." = "สร้างแผนก่อน แล้ว FITR MAX จึงจะระบุว่าวันไหนเป็นวันฝึกหรือวันฟื้นตัว";
 "Build plan" = "สร้างแผน";
+"Build a plan when you want one" = "สร้างแผนได้เมื่อคุณต้องการ";
 "Build skill and preserve muscle while trimming slowly." = "พัฒนาทักษะและรักษากล้ามเนื้อ ระหว่างค่อย ๆ ลดไขมัน";
 "Build your plan above before FITR MAX labels any day as training or rest." = "สร้างแผนด้านบนก่อน แล้ว FITR MAX จึงจะระบุว่าวันไหนเป็นวันฝึกหรือวันพัก";
 "Build your starting point" = "สร้างจุดเริ่มต้นของคุณ";
@@ -4574,6 +4579,7 @@
 "Hold body weight while progressive training drives recomposition." = "คงน้ำหนักตัวไว้ ขณะที่การฝึกแบบเพิ่มระดับช่วยปรับองค์ประกอบร่างกาย";
 "Hydration settings, presets and history" = "การตั้งค่าการดื่มน้ำ พรีเซ็ต และประวัติ";
 "I accept the Terms of Use" = "ฉันยอมรับข้อกำหนดการใช้งาน";
+"Tick both boxes to continue." = "ติ๊กทั้งสองช่องเพื่อดำเนินการต่อ";
 "I don't accept" = "ฉันไม่ยอมรับ";
 "I explicitly consent to the processing of my health and fitness data described in the Privacy Policy" = "ฉันยินยอมอย่างชัดแจ้งให้ประมวลผลข้อมูลสุขภาพและการออกกำลังกายของฉันตามที่อธิบายไว้ในนโยบายความเป็นส่วนตัว";
 "IN PROGRESS" = "กำลังดำเนินการ";
@@ -5314,6 +5320,7 @@
 "How FITR MAX estimated this" = "FITR MAX ประเมินอย่างไร";
 "These are broad early bands from your answers, not measured test results. Self-report stays low confidence. Overall Fitness stays at Building your baseline until each of your six training signals has evidence." = "ช่วงคะแนนเป็นการประมาณจากคำตอบของคุณ คะแนนรวมจะแสดงเมื่อมีข้อมูลครบทั้งหกด้านของการฝึก";
 "Your plan will stay in clearance mode until a qualified clinician says loaded training is appropriate." = "แผนจะอยู่ในโหมดรอการอนุญาตจนกว่าผู้เชี่ยวชาญทางการแพทย์ที่มีคุณสมบัติเหมาะสมจะยืนยันว่าการฝึกแบบมีแรงต้านปลอดภัยสำหรับคุณ";
+"Your plan waits for your clinician." = "แผนของคุณรอการอนุญาตจากแพทย์";
 "Upper body strength" = "กำลังร่างกายส่วนบน";
 "Lower body strength" = "กำลังร่างกายส่วนล่าง";
 "Overall Fitness" = "สมรรถภาพโดยรวม";
@@ -5828,6 +5835,7 @@
 "%d / 300 points" = "%d / 300 คะแนน";
 "Save starting points" = "บันทึกคะแนนเริ่มต้น";
 "Self-selected starting points" = "คะแนนเริ่มต้นที่เลือกเอง";
+"You start with the points you chose" = "คุณเริ่มด้วยคะแนนที่เลือกไว้";
 "Points remaining" = "คะแนนที่เหลือ";
 "Set up later" = "ตั้งค่าภายหลัง";
 "You can save your starting points once." = "บันทึกคะแนนเริ่มต้นได้ครั้งเดียว";

@@ -1088,6 +1088,12 @@ final class TrainingInductionTests: XCTestCase {
         settings.addons = [:]
         XCTAssertFalse(TrainingInduction.shouldEnterPortal(profile: nil, settings: settings))
 
+        // The mark of a first plan whose saving was cut off, with no profile beside it: the setup is asked again.
+        settings.addons[TrainingInduction.pendingMarkerKey] = .array([.string(UUID().uuidString)])
+        settings.addons[TrainingInduction.generationRevisionKey] = .number(0)
+        XCTAssertFalse(TrainingInduction.shouldEnterPortal(profile: nil, settings: settings))
+        settings.addons.removeValue(forKey: TrainingInduction.pendingMarkerKey)
+
         settings.addons[TrainingInduction.archivedMarkerKey] = .array([.string(UUID().uuidString)])
         settings.addons[TrainingInduction.generationRevisionKey] = .number(3)
         XCTAssertTrue(TrainingInduction.shouldEnterPortal(profile: nil, settings: settings))
@@ -1610,13 +1616,12 @@ final class TrainingInductionTests: XCTestCase {
         let bestEffortFallback = try XCTUnwrap(submit.range(of: "lastSyncAt = .now"))
         XCTAssertLessThan(finalSnapshot.lowerBound, refresh.lowerBound)
         XCTAssertLessThan(refresh.lowerBound, bestEffortFallback.lowerBound)
-        let finalMetadata = try XCTUnwrap(submit.range(of: "submission.applyingAccountMetadata"))
-        let profileCreation = try XCTUnwrap(submit.range(of: "service.createProfileIfNeeded"))
-        XCTAssertLessThan(
-            finalMetadata.lowerBound,
-            profileCreation.lowerBound,
-            "a failed plan write must never strand a synthetic profile before Skip can recover"
-        )
+        // Whatever stops the setup leaves the typed numbers and a way to build the plan (SignUpSaveTests).
+        let order = try [
+            "submission.markingPlanToCome", "service.createProfileIfNeeded", "TrainingInduction.markingPendingPlan",
+            "service.saveInductionPlan(plan)", "submission.applyingAccountMetadata(to: settings, plan: plan)",
+        ].map { try XCTUnwrap(submit.range(of: $0), $0).lowerBound }
+        XCTAssertEqual(order, order.sorted(), "the profile is saved before the plan is marked")
         let installStart = try XCTUnwrap(appSession.range(of: "func installInductionPlan"))
         let installEnd = try XCTUnwrap(
             appSession.range(of: "private func applyInductionPlan", range: installStart.upperBound..<appSession.endIndex)

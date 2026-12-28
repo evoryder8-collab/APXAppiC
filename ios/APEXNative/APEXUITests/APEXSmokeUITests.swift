@@ -382,6 +382,14 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertEqual(app.buttons["induction-next"].label, "Build my plan")
         capture("distilled-onboarding-starting-map")
         app.buttons["induction-next"].tap()
+        // The own plan first, with what was chosen and typed a minute ago, then Apple Health, and no more questions.
+        let reveal = app.buttons["reveal-continue"]
+        XCTAssertTrue(reveal.waitForExistence(timeout: 8))
+        XCTAssertEqual(app.staticTexts["reveal-title"].label, "Your plan is ready")
+        XCTAssertTrue(app.staticTexts["3 sessions a week"].exists)
+        XCTAssertFalse(app.staticTexts["reveal-fewer-sessions"].exists)
+        capture("the-own-plan")
+        reveal.tap()
         let permissionsDone = app.buttons["consent-finish"]
         XCTAssertTrue(permissionsDone.waitForExistence(timeout: 8))
         permissionsDone.tap()
@@ -426,6 +434,10 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(becomes(skip, "hittable == true"))
         skip.tap()
 
+        XCTAssertTrue(app.staticTexts["reveal-title"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.staticTexts["reveal-title"].label, "Your targets are ready", "no plan is claimed")
+        XCTAssertFalse(app.descendants(matching: .any)["reveal-week"].exists)
+        app.buttons["reveal-continue"].tap()
         let finishConsent = app.buttons["consent-finish"]
         XCTAssertTrue(finishConsent.waitForExistence(timeout: 4), "baseline-only setup must advance to optional permissions")
         finishConsent.tap()

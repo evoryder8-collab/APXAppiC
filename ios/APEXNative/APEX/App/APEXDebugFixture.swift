@@ -547,6 +547,24 @@ enum APEXDebugFixture {
         return (sessions, logs)
     }
 
+    /// The answers of one of the five persons the first look at the plan is different for.
+    static func setup(of person: String) -> TrainingInduction.Submission {
+        var input = TrainingInduction.Input(startDate: Date().apexDateKey)
+        input.goal = "fat_loss"
+        input.planWeeks = 8
+        input.availableMinutes = 45
+        input.bodyBaseline = .init(sex: "female", weightKG: 64.5, heightCM: 169,
+                                   birthdate: person == "blocked" ? "2012-01-01" : "1994-03-18")
+        input.avatarStartingPoints = ["health": 60, "joint": 45, "flexibility": 40, "endurance": 65, "strength_upper": 35, "strength_lower": 55]
+        switch person {
+        case "cautious": (input.sessionsPerWeek, input.painAreas) = (5, ["knee"])
+        case "clearance": input.recentOperation = true
+        case "skipped": return .baselineOnly(input)
+        default: break
+        }
+        return .answered(input)
+    }
+
     /// Today's workout as five exercises of three sets, all done four days ago, and a quick-logged walk the day after.
     static func lastTime(in data: inout DashboardData) {
         guard let owner = data.profile?.userID, let dayID = data.exercises.first?.programDayID,

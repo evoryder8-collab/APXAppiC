@@ -142,6 +142,7 @@ struct InductionView: View {
         }
         .onAppear { shown = true; restoreDraft() }
         .onChange(of: termsAccepted && privacyAccepted) { _, accepted in
+            if accepted { validationPrompt = nil }
             if !accepted, let owner = draftOwner, session.accountOperationLease()?.ownerID == owner {
                 input.dataConsent = nil
                 Self.clearDraft(owner)
@@ -303,7 +304,7 @@ struct InductionView: View {
             }
         }
         .buttonStyle(APEXPrimaryButtonStyle())
-        .disabled(session.isBusy || (step < 3 && !canContinue))
+        .disabled(session.isBusy || ((1...2).contains(step) && !canContinue))
         .accessibilityIdentifier("induction-next")
     }
 
@@ -331,6 +332,10 @@ struct InductionView: View {
     private func revealRequiredAnswer() {
         validationTarget = "induction-content"
         switch step {
+        case 0:
+            // On the smallest iPhone the second box lies below the fold.
+            validationPrompt = language.text("Tick both boxes to continue.")
+            validationTarget = termsAccepted ? "induction-privacy-consent" : "induction-terms-consent"
         case 3:
             if OnboardingActivityPattern(rawValue: input.baselineAnswers.activityPattern) == nil {
                 validationPrompt = language.text("Most days, I am…")
@@ -522,6 +527,7 @@ struct InductionView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
+        .id(identifier)
     }
 
     private var bodyDetails: some View {
