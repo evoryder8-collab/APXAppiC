@@ -223,6 +223,10 @@ final class CelebrationTests: XCTestCase {
         XCTAssertEqual(ids(earned, "first"), ["first-workout"])
         XCTAssertEqual(ids(events(other, among: [first, other], [set("goblet_squat", in: other, kg: 20, reps: 10)]), "first"), [])
         XCTAssertEqual(ids(events(first, among: [first], []), "first"), [], "Ticked as done without a set")
+        let sets = [set("goblet_squat", in: other, kg: 20, reps: 10)]
+        XCTAssertEqual(ids(events(other, among: [first, other], sets), "first"), [], "Its sets may not be on this phone")
+        XCTAssertEqual(ids(events(other, among: [first, other], sets + [set("goblet_squat", in: first, skipped: true)]), "first"),
+                       ["first-workout"], "Nothing was done in the one before")
 
         Celebration.remember(try XCTUnwrap(Celebration.moment(earned, shown: [])), today: "2026-11-02", ownerID: owner, defaults: defaults)
         let again = events(other, among: [other], [set("goblet_squat", in: other, kg: 20, reps: 10)])

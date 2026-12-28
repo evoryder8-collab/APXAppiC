@@ -11,6 +11,7 @@ final class StubTables: Sendable {
         var lastWrite: Int?
         var silent = false
         var refused: String?
+        var sent: [(table: String, row: [String: Any])] = []
     }
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
 
@@ -27,6 +28,11 @@ final class StubTables: Sendable {
 
     func rows(_ table: String) -> [[String: Any]] {
         state.withLockUnchecked { $0.rows[table].map { Array($0.values) } ?? [] }
+    }
+
+    /// Every row the app sent to a table, in the order of arrival.
+    func sent(_ table: String) -> [[String: Any]] {
+        state.withLockUnchecked { $0.sent.filter { $0.table == table }.map(\.row) }
     }
 
     func reply(path: String, method: String, body: String) -> StubServer.Reply? {
@@ -53,6 +59,7 @@ final class StubTables: Sendable {
                 let before = state.rows[table]?[id] ?? state.defaults[table] ?? [:]
                 let after = before.merging(row) { _, new in new }
                 state.rows[table, default: [:]][id] = after
+                state.sent.append((table, row))
                 written.append(after)
             }
             return Self.json(written)
@@ -162,6 +169,22 @@ final class SignUpSaveTests: XCTestCase {
         }
         XCTAssertGreaterThan(writes, 5, "Every write of the setup was cut off once")
         XCTAssertGreaterThan(stoppedInPortal, 0)
+    }
+
+    /// The app keeps the daily goals in the settings row as soon as it knows the body. An own copy sent for them while
+    /// the plan is saved can arrive after the plan's row and take its marks away, now or from the queue at the next start.
+    func testNoOlderCopyOfTheSettingsIsSentWhileThePlanIsSaved() async throws {
+        let (phone, tables) = try await newAccount()
+        let (app, operation) = try await started(phone)
+        await app.completeInduction(answers, operation: operation)
+        let rows = tables.sent("settings").compactMap { $0["addons"] as? [String: Any] }.filter { $0[ScoreGoalHistory.addonKey] != nil }
+        XCTAssertFalse(rows.isEmpty, "The goals reach the server")
+        for row in rows {
+            XCTAssertTrue(row["training_induction"] != nil || row[TrainingInduction.pendingMarkerKey] != nil, "\(row.keys.sorted())")
+        }
+        let waiting = try await phone.store.pendingOperations(for: phone.owner).filter { $0.table == "settings" }
+        XCTAssertTrue(waiting.isEmpty, "Nothing older waits for the next start")
+        await app.signOut()
     }
 
     /// The plan could not be saved, the person corrects a number and taps "Build my plan" again.

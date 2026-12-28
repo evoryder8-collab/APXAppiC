@@ -4874,7 +4874,7 @@
 /* Translation coverage closure 596-630 · 2026-08-27 */
 "These measured facts calculate your starting calories and macros. You can change them later." = "ข้อมูลที่วัดได้เหล่านี้ใช้คำนวณแคลอรีและสารอาหารหลักเริ่มต้นของคุณ เปลี่ยนภายหลังได้";
 "This clears today's detailed activity blocks and uses the manual level you selected." = "การดำเนินการนี้จะล้างข้อมูลกิจกรรมโดยละเอียดของวันนี้ และใช้ระดับกิจกรรมที่คุณเลือกเอง";
-"This includes drinks and water in food. Recorded activity can adjust it later." = "รวมเครื่องดื่มและน้ำในอาหาร กิจกรรมที่บันทึกไว้สามารถปรับค่านี้ได้ภายหลัง";
+"This includes drinks and water in food. The automatic target rises on training days and with recorded activity." = "รวมเครื่องดื่มและน้ำในอาหาร เป้าหมายอัตโนมัติจะเพิ่มขึ้นในวันฝึกและตามกิจกรรมที่บันทึกไว้";
 "This is a broad recovery window, not a minute-by-minute anabolic cliff. If another hard session starts within four hours, prioritize faster carbohydrate replacement." = "นี่คือช่วงฟื้นตัวแบบกว้าง ไม่ใช่เส้นตายแบบนาทีต่อนาที หากต้องฝึกหนักอีกครั้งภายในสี่ชั่วโมง ให้เน้นเติมคาร์โบไฮเดรตที่ดูดซึมเร็ว";
 "This is a training day, not another hard day. Keep breathing conversational and every movement pain-free." = "นี่คือวันฝึก แต่ไม่ใช่อีกวันที่ฝึกหนัก หายใจในระดับที่ยังคุยได้ และทุกท่าต้องไม่เจ็บ";
 "This lowers avoidable load stacking, but it cannot guarantee recovery or prevent overtraining." = "วิธีนี้ช่วยลดการสะสมความหนักที่เลี่ยงได้ แต่ไม่สามารถรับประกันการฟื้นตัวหรือป้องกันการฝึกหนักเกินได้";

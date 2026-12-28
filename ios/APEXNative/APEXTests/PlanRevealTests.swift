@@ -138,7 +138,7 @@ final class PlanRevealTests: XCTestCase {
             let days = try (1...7).map { offset in
                 let day = APEXDateMath.adding(days: offset, to: data.accountDay())
                 return (trains: session.trains(on: day),
-                        ml: session.hydrationTargetResolution(on: try XCTUnwrap(APEXDateMath.date(from: day))).targetML)
+                        ml: session.hydrationTargetResolution(on: try XCTUnwrap(ISO8601DateFormatter.apexDateOnly.date(from: day))).targetML)
             }
             XCTAssertEqual(days.filter(\.trains).count, 3)
             XCTAssertEqual(Set(days.filter { !$0.trains }.map(\.ml)), [page.water.lowerBound])

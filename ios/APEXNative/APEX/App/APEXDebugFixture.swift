@@ -404,7 +404,8 @@ enum APEXDebugFixture {
             eat("lunch", daysAgo: 0)
             eat("dinner", daysAgo: 0)
             data.programDays = []
-            for index in data.dailyLogs.indices where data.dailyLogs[index].date == today { data.dailyLogs[index].waterL = 6 }
+            // The account's day, which is not always the day of this phone.
+            data.dailyLogs = [DailyLog(id: UUID(), userID: owner, date: today, waterL: 6, activityMode: "quick", weightKG: 70)]
         }
         if kind == "supplements" || kind == "evening" {
             data.supplements = data.supplements.prefix(2).map { item in

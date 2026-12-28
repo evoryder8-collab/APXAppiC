@@ -4874,7 +4874,7 @@
 /* Translation coverage closure 596-630 · 2026-08-27 */
 "These measured facts calculate your starting calories and macros. You can change them later." = "Aceste date măsurate calculează caloriile și macronutrienții de pornire. Le poți schimba mai târziu.";
 "This clears today's detailed activity blocks and uses the manual level you selected." = "Astfel se șterg blocurile detaliate de activitate de azi și se folosește nivelul manual pe care l-ai selectat.";
-"This includes drinks and water in food. Recorded activity can adjust it later." = "Include băuturile și apa din alimente. Activitatea înregistrată o poate ajusta ulterior.";
+"This includes drinks and water in food. The automatic target rises on training days and with recorded activity." = "Include băuturile și apa din alimente. Obiectivul automat crește în zilele de antrenament și cu activitatea înregistrată.";
 "This is a broad recovery window, not a minute-by-minute anabolic cliff. If another hard session starts within four hours, prioritize faster carbohydrate replacement." = "Aceasta este o fereastră largă de recuperare, nu un termen anabolic strict, la minut. Dacă o altă sesiune grea începe în mai puțin de patru ore, prioritizează refacerea mai rapidă a carbohidraților.";
 "This is a training day, not another hard day. Keep breathing conversational and every movement pain-free." = "Aceasta este o zi de antrenament, nu încă o zi grea. Păstrează respirația la nivel de conversație și fiecare mișcare fără durere.";
 "This lowers avoidable load stacking, but it cannot guarantee recovery or prevent overtraining." = "Astfel se reduce acumularea evitabilă de efort, dar nu se poate garanta recuperarea și nici preveni supraantrenamentul.";

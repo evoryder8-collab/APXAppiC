@@ -1840,7 +1840,7 @@ enum TrainingInduction {
                     kind: .hydration,
                     eyebrow: "HYDRATION",
                     title: String(format: text("Your starting target: %@"), target),
-                    body: "This includes drinks and water in food. Recorded activity can adjust it later.",
+                    body: "This includes drinks and water in food. The automatic target rises on training days and with recorded activity.",
                     bullets: [
                         PlanBriefingBullet(text: "Plain water and regular meals cover most shorter sessions.", icon: .water),
                         PlanBriefingBullet(text: "Long, hot, or very sweaty training may warrant a formulated electrolyte drink.", icon: .electrolytes),

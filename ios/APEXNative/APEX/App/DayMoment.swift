@@ -41,11 +41,8 @@ extension AppSession {
 
     /// A workout saved with every set skipped closes its step, but its day is not praised for something nobody did.
     private func skippedAWorkout(on day: String, ownerID: UUID) -> Bool {
-        data.workoutSessions.contains { workout in
-            guard workout.userID == ownerID, workout.date == day, workout.completed else { return false }
-            let sets = data.workoutLogs.filter { $0.sessionID == workout.id }
-            return !sets.isEmpty && sets.allSatisfy(\.skipped)
-        }
+        let skipped = Celebration.skippedThroughout(data.workoutLogs, owner: ownerID)
+        return data.workoutSessions.contains { $0.userID == ownerID && $0.date == day && $0.completed && skipped.contains($0.id) }
     }
 
     /// Today while something is still open on it, or nil where no moment can come: only the Next card plays one.

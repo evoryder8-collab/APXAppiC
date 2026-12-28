@@ -2418,13 +2418,14 @@ final class SignedInStartTests: XCTestCase {
         app.healthAccessWaits = true
         app.popUp = .healthAccess
         app.trainTogetherJoinRequested = true
+        app.trainTogetherStartRequested = true
         try phone.serverAnswers(access: phone.access(state: .revoked))
         try await app.refreshAccountAccess(expectedUserID: phone.owner)
         XCTAssertFalse(app.accountOperationIsCurrent(operation))
         XCTAssertNil(app.popUp)
         XCTAssertFalse(app.healthAccessWaits)
         await app.signOut()
-        XCTAssertFalse(app.trainTogetherJoinRequested, "The next account asked for no sheet")
+        XCTAssertFalse(app.trainTogetherJoinRequested || app.trainTogetherStartRequested, "The next account asked for no sheet")
     }
 
     // MARK: A refresh

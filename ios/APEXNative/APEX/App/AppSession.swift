@@ -27,13 +27,16 @@ struct ServerSettingsGate: Sendable {
     // shortcut: reads wait one by one, a few an hour while the server's row is not in memory;
     // merge them per day if a session ever stays that way for weeks.
     private var waitingReads: [HealthRead] = []
+    /// A plan is saved in several writes, each with its own settings row. A copy sent beside them is older, and
+    /// when it arrives last the plan's marks are gone. It waits for the next load.
+    var savesPlan = false
 
     /// Opens the gate for the account whose server row is now in memory. Health reads that
     /// waited are re-applied to that row; the addons to send come back, or nil when nothing changed.
     @discardableResult
     mutating func serverCopyLoaded(for ownerID: UUID?, addons: [String: JSONValue]? = nil) -> [String: JSONValue]? {
         self.ownerID = ownerID
-        guard ownerID != nil, let addons, !waitingReads.isEmpty else { return nil }
+        guard ownerID != nil, !savesPlan, let addons, !waitingReads.isEmpty else { return nil }
         var carried = addons
         for read in waitingReads { read(&carried) }
         waitingReads = []
@@ -41,8 +44,7 @@ struct ServerSettingsGate: Sendable {
     }
 
     mutating func reset() {
-        ownerID = nil
-        waitingReads = []
+        self = ServerSettingsGate()
     }
 
     /// Changes made elsewhere stop arriving once the app is off screen, so the row in memory
@@ -52,7 +54,7 @@ struct ServerSettingsGate: Sendable {
     }
 
     func allowsSave(for ownerID: UUID) -> Bool {
-        self.ownerID == ownerID
+        self.ownerID == ownerID && !savesPlan
     }
 
     /// Whether a Health read already applied in memory is sent now. Over an older row it waits,
@@ -569,6 +571,7 @@ final class AppSession {
         healthAccessWaits = false
         popUp = nil
         trainTogetherJoinRequested = false
+        trainTogetherStartRequested = false
         dayMoment = nil
         liveSyncWaiting = false
         browsingDate = .now
@@ -1695,6 +1698,8 @@ final class AppSession {
             return
         }
         guard accountOperationIsCurrent(operation), userID == operation.ownerID else { return }
+        serverSettings.savesPlan = true
+        defer { serverSettings.savesPlan = false }
         do {
             var settings = try await service.createSettingsIfNeeded(userID: userID).rebound(to: userID)
             try requireCurrentAccountOperation(operation)
@@ -1746,6 +1751,7 @@ final class AppSession {
                 try requireCurrentAccountOperation(operation)
                 applyInductionPlan(plan, settings: settings)
             }
+            serverSettings.savesPlan = false
             // Everything typed is saved. Whoever quits during the rest still sees the plan at the next start.
             PopUps.keepReveal(submission.askedSessions, ownerID: userID, defaults: defaults)
             await persistInductionEvidence(submission, operation: operation)
@@ -1780,7 +1786,7 @@ final class AppSession {
               let asked = PopUps.reveal(ownerID: ownerID, defaults: defaults) else { return nil }
         // The coming days hold every weekday, and nothing done today raises them.
         let today = data.accountDay()
-        let water = (1...7).compactMap { APEXDateMath.date(from: APEXDateMath.adding(days: $0, to: today)) }
+        let water = (1...7).compactMap { ISO8601DateFormatter.apexDateOnly.date(from: APEXDateMath.adding(days: $0, to: today)) }
             .map { hydrationTargetResolution(on: $0).targetML }
         guard let least = water.min(), let most = water.max() else { return nil }
         return PlanReveal.make(from: data, today: today, water: least...most, askedSessions: asked)
@@ -8851,6 +8857,8 @@ final class AppSession {
             return
         }
         guard accountOperationIsCurrent(operation), userID == operation.ownerID else { return }
+        serverSettings.savesPlan = true
+        defer { serverSettings.savesPlan = false }
         do {
             var settings = try await service.createSettingsIfNeeded(userID: userID)
                 .rebound(to: userID)
@@ -8892,6 +8900,7 @@ final class AppSession {
                 .applyingAccountMetadata(to: settings, plan: plan)
             try await service.upsert(settings, table: "settings", onConflict: "user_id")
             try requireCurrentAccountOperation(operation)
+            serverSettings.savesPlan = false
             applyInductionPlan(plan, settings: settings)
             try await saveLocalSnapshot(operation: operation)
         } catch is CancellationError {

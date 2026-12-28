@@ -83,7 +83,8 @@ enum Celebration {
         // The other copy of a workout saved twice is the one that counts, and it brings nothing new.
         guard sets[id] != nil, finished.contains(where: { $0.id == id }) else { return events }
 
-        let training = finished.filter { !isWarmUp($0) && !isTest($0, sets[$0.id] ?? []) }
+        let skipped = skippedThroughout(data.workoutLogs, owner: owner)
+        let training = finished.filter { !isWarmUp($0) && !isTest($0, sets[$0.id] ?? []) && !skipped.contains($0.id) }
         if training.contains(where: { $0.id == id }) {
             if training.count == 1 { events.append(.firstWorkout(id)) }
             if let week = fullWeek(workout, training: training.filter { sets[$0.id] != nil }, trainsOn: trainsOn) { events.append(week) }
@@ -100,6 +101,12 @@ enum Celebration {
         }
         if medals.contains(where: { $0.gained.contains(.gold) }) { events += chapters(without: id, owner: owner, data: data) }
         return events
+    }
+
+    /// The workouts saved with every set skipped. One whose sets are not on the phone is not among them.
+    static func skippedThroughout(_ logs: [WorkoutLog], owner: UUID) -> Set<UUID> {
+        let mine = logs.filter { $0.userID == owner }
+        return Set(mine.filter(\.skipped).map(\.sessionID)).subtracting(mine.filter { !$0.skipped }.map(\.sessionID))
     }
 
     /// A warm-up done alone is stored as a finished workout.

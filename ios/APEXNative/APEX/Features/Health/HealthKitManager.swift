@@ -648,10 +648,6 @@ final class HealthKitManager {
         return snapshot
     }
 
-    /// Existing users may have approved Health access before APEX started
-    /// reading Apple's Activity Summary. HealthKit decides whether another
-    /// system sheet is required, so this never manufactures an authorization
-    /// state or repeatedly prompts after the user has answered.
     func hasNewReadAccessToAsk() async -> Bool {
         guard isAvailable else { return false }
         return (try? await store.statusForAuthorizationRequest(toShare: Set(writeTypes), read: Set(readTypes))) == .shouldRequest
@@ -663,7 +659,11 @@ final class HealthKitManager {
         return (try? await store.statusForAuthorizationRequest(toShare: [], read: [HKQuantityType(.stepCount)])) == .shouldRequest
     }
 
-    /// Raises Apple's sheet, so only the pop-up order calls it (`PopUp.healthAccess`).
+    /// Existing users may have approved Health access before APEX started
+    /// reading Apple's Activity Summary. HealthKit decides whether another
+    /// system sheet is required, so this never manufactures an authorization
+    /// state or repeatedly prompts after the user has answered.
+    /// It raises Apple's sheet, so only the pop-up order calls it (`PopUp.healthAccess`).
     func requestNewReadAccessIfNeeded() async {
         let requestGeneration = accountGeneration
         guard await hasNewReadAccessToAsk() else { return }

@@ -1,0 +1,44 @@
+# FITR MAX 1.0.1 (480) verification
+
+Base build 479, commit `3d6ab5f8`. Build 480 is about the right moment. It rewards a person with their own true number, teaches one small shortcut on the day it helps, and never interrupts. No server change. Builds from 402 on keep working with the same data. The scoring rules are unchanged.
+
+## What is new
+
+| For the person | How it works |
+|---|---|
+| The plan right after the questions | Training days, minutes, last day, calories, protein, water and the Avatar's starting points, read from the saved plan. Then Apple Health, the only permission asked for at sign-up. |
+| One card on top of the workout receipt | What this workout earned: a record, a rank, a medal, the first workout, a full week. The kilograms and the rest of the receipt follow at a touch or after 1.65 seconds. |
+| "5 of 5, Routine complete" | The Next card counts the day once, for six seconds, when the last step is saved. |
+| The first day | "Welcome. Start with this." with one glass of water. |
+| Ticks that are drawn | A finished set, a drink, a supplement and a saved meal answer with a tick and one tap in the hand. The Watch celebrates the water goal once a day. |
+| Tips | Save an amount you often type as a button, move breakfast to the hour you eat it, turn on reminders, make a meal a favourite, use the meal you built by hand last time. At most one a day, and a closed one stays closed. |
+| Pop-ups one at a time | Nothing opens by itself over a workout, a run, an open page, the keyboard or the count of the day. |
+
+## Checks
+
+@CHECKS@
+
+Five independent reviews read the code: the workout card, the day with its tips and the Watch, the meals and texts, the sign-up with the pop-ups and all parts together, and last the structure with the repairs. Every finding was checked against the code. The real ones are repaired, with a test where a test can show them.
+
+## Found by the tests, before anybody had it
+
+The sign-up of 480 saves the typed numbers before the plan, so a lost connection never leaves a plan beside a body nobody described. That order opened a gap. As soon as the app knows the body, it keeps the daily goals in the settings and sent the whole settings row for them in the background. When this older copy arrived after the plan's row, or waited in the queue until the next start, it took the plan's marks away, and the plan was gone. One test that cuts the connection before every single write met it in three of the runs on a busy Mac. While a plan is being saved, no other copy of the settings is sent now. The same holds for a plan built later in the app, where the way of saving is older than 480.
+
+## What changes for people who already use the app
+
+- The way into the app after the setup takes two taps instead of one, because the plan has its own page.
+- Reminders are no longer asked for at sign-up. A tip offers them after a meal was logged at its hour on several days.
+- A quick log that earned something opens its receipt, one tap more than before. A quick log that earned nothing closes as before.
+- Praise is spoken after the workout is saved. Before that the page says "Check and save".
+- A workout moved to another weekday counts for the full week. A rank or quest test is not counted as a training day.
+- The count of the day belongs to the Simple page. Advanced does not show it.
+- Access that ends during a run waits until the run is saved.
+- The plan guide names the water of a day without training, on the website too, and says that it rises on training days. It named an average that no day asked for.
+
+## Not checked
+
+- Nothing was tried on a real iPhone or Watch: the taps in the hand, Apple's own Health sheet, VoiceOver by ear, one water goal on the wrist.
+- The new order of saving at sign-up was cut off before every single write against a stand-in server, not against the real one.
+- The new sentences by native speakers. Swiss German, Japanese and Thai deserve one look.
+- With 600 logged workouts the sums for the card take 0.8 seconds on this busy Mac. The receipt does not wait for them, the card fades in later.
+- iOS 27.
