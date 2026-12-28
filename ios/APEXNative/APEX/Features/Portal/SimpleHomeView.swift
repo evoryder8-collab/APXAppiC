@@ -2839,6 +2839,23 @@ private struct RecoveryMorningCard: View {
         RecoveryAssessment.sleepDurationHours(session.data, date: date.apexDateKey)
     }
 
+    private var dayWeight: MorningCheckLogic.DayWeight? {
+        MorningCheckLogic.weight(on: date.apexDateKey, data: session.data)
+    }
+
+    private func weightWithUnit(_ kilograms: Double) -> String {
+        MorningCheckLogic.weightText(kilograms: kilograms, unit: weightUnit, locale: language.language.locale) + " " + weightUnit.suffix
+    }
+
+    /// The day's weight for the closed card. A weight nobody typed says who measured it.
+    private var weightLine: String? {
+        switch dayWeight {
+        case .typed(let kilograms): weightWithUnit(kilograms)
+        case .measured(let kilograms): language.format("%@ from Apple Health", weightWithUnit(kilograms))
+        case .last, nil: nil
+        }
+    }
+
     /* Today's explicit vendor score, if one was recorded. */
     private var checkin: RecoveryAssessment.Checkin? {
         RecoveryAssessment.todaysCheckin(session.data, date: date.apexDateKey)
@@ -2884,63 +2901,71 @@ private struct RecoveryMorningCard: View {
         return Button {
             expanded.toggle()
         } label: {
-            StackingRow(spacing: 9, from: stacksFrom) {
-                Text(language.text("Morning check"))
-                    .font(APEXFont.display(expanded ? 17 : 14))
-                    .foregroundStyle(APEXColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                StackingRow(spacing: 9, from: stacksFrom) {
+                    Text(language.text("Morning check"))
+                        .font(APEXFont.display(expanded ? 17 : 14))
+                        .foregroundStyle(APEXColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                /* Collapsed, the line carries only what it can prove: the
-                   score if the watch supplied one, and nothing at all if it
-                   did not. The subtitle moves inside the editor, where there
-                   is room for it. */
-                if expanded {
-                    Text(collapsedSubtitle)
-                        .font(APEXFont.body(9, weight: .semibold))
+                    /* Collapsed, the line carries only what it can prove: the
+                       score if the watch supplied one, and nothing at all if it
+                       did not. The subtitle moves inside the editor, where there
+                       is room for it. */
+                    if expanded {
+                        Text(collapsedSubtitle)
+                            .font(APEXFont.body(9, weight: .semibold))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if textSize < stacksFrom { Spacer(minLength: 6) }
+
+                    if let headlineScore {
+                        Text("\(headlineScore)")
+                            .font(APEXFont.mono(15, weight: .bold))
+                            .foregroundStyle(statusTint)
+                        if let state = verdict?.state {
+                            /* One word at a glance. The full verdict sentence keeps
+                               its place in the body signals panel. */
+                            Text(language.text(stateLabel(state)).uppercased())
+                                .font(APEXFont.mono(8))
+                                .tracking(0.9)
+                                .foregroundStyle(statusTint)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(statusTint.opacity(0.12), in: Capsule())
+                        }
+                    } else if let importedSleepHours {
+                        Text(language.format("%.1f h", importedSleepHours))
+                            .font(APEXFont.mono(15, weight: .bold))
+                            .foregroundStyle(APEXColor.cyan)
+                        Text(language.text("Sleep").uppercased(with: language.language.locale))
+                            .font(APEXFont.mono(8))
+                            .tracking(0.9)
+                            .foregroundStyle(APEXColor.cyan)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(APEXColor.cyan.opacity(0.12), in: Capsule())
+                    } else {
+                        /* No score or measured sleep fact yet. Say so in one word
+                           rather than opening a form nobody asked for. */
+                        Text(language.text(!session.isDeveloperSandbox && health.isAuthorized ? "Waiting" : "Tap to add"))
+                            .font(APEXFont.mono(8))
+                            .tracking(0.9)
+                            .foregroundStyle(APEXColor.secondaryInk)
+                    }
+
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                }
+                if !expanded, let weightLine {
+                    Text(weightLine)
+                        .font(APEXFont.body(11, weight: .semibold))
                         .foregroundStyle(APEXColor.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-
-                if textSize < stacksFrom { Spacer(minLength: 6) }
-
-                if let headlineScore {
-                    Text("\(headlineScore)")
-                        .font(APEXFont.mono(15, weight: .bold))
-                        .foregroundStyle(statusTint)
-                    if let state = verdict?.state {
-                        /* One word at a glance. The full verdict sentence keeps
-                           its place in the body signals panel. */
-                        Text(language.text(stateLabel(state)).uppercased())
-                            .font(APEXFont.mono(8))
-                            .tracking(0.9)
-                            .foregroundStyle(statusTint)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(statusTint.opacity(0.12), in: Capsule())
-                    }
-                } else if let importedSleepHours {
-                    Text(language.format("%.1f h", importedSleepHours))
-                        .font(APEXFont.mono(15, weight: .bold))
-                        .foregroundStyle(APEXColor.cyan)
-                    Text(language.text("Sleep").uppercased(with: language.language.locale))
-                        .font(APEXFont.mono(8))
-                        .tracking(0.9)
-                        .foregroundStyle(APEXColor.cyan)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(APEXColor.cyan.opacity(0.12), in: Capsule())
-                } else {
-                    /* No score or measured sleep fact yet. Say so in one word
-                       rather than opening a form nobody asked for. */
-                    Text(language.text(!session.isDeveloperSandbox && health.isAuthorized ? "Waiting" : "Tap to add"))
-                        .font(APEXFont.mono(8))
-                        .tracking(0.9)
-                        .foregroundStyle(APEXColor.secondaryInk)
-                }
-
-                Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(APEXColor.secondaryInk)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -2949,6 +2974,7 @@ private struct RecoveryMorningCard: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("morning-check-summary")
         .accessibilityLabel(summaryAccessibilityLabel)
+        .accessibilityValue(weightLine ?? "")
         .accessibilityHint(headlineScore == nil ? "" : language.text(expanded ? "Collapse" : "Edit the score"))
     }
 
@@ -2999,29 +3025,36 @@ private struct RecoveryMorningCard: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(language.text("Morning weight"))
                     .font(APEXFont.body(9, weight: .bold))
-                HStack(spacing: 8) {
+                StackingRow(spacing: 8) {
                     HStack(spacing: 8) {
-                        if !textSize.isAccessibilitySize {
-                            Image(systemName: "scalemass")
-                                .foregroundStyle(APEXColor.cyan)
+                        HStack(spacing: 8) {
+                            if !textSize.isAccessibilitySize {
+                                Image(systemName: "scalemass")
+                                    .foregroundStyle(APEXColor.cyan)
+                            }
+                            TextField(language.text("Weight"), text: $weight, prompt: textSize.isAccessibilitySize ? Text(verbatim: "0") : nil)
+                                .keyboardType(.decimalPad)
+                                .focused($focusedField, equals: .weight)
+                                .accessibilityIdentifier("morning-weight")
+                                .font(APEXFont.mono(15))
+                            Text(weightUnit.suffix)
+                                .font(APEXFont.mono(11, weight: .bold))
+                                .fixedSize()
+                                .foregroundStyle(APEXColor.secondaryInk)
                         }
-                        TextField(language.text("Weight"), text: $weight, prompt: textSize.isAccessibilitySize ? Text(verbatim: "0") : nil)
-                            .keyboardType(.decimalPad)
-                            .focused($focusedField, equals: .weight)
-                            .accessibilityIdentifier("morning-weight")
-                            .font(APEXFont.mono(15))
-                        Text(weightUnit.suffix)
-                            .font(APEXFont.mono(11, weight: .bold))
-                            .fixedSize()
-                            .foregroundStyle(APEXColor.secondaryInk)
+                        .padding([.leading, .vertical], 11)
+                        .tapFocusesField()
+                        hideKeyboard(in: .weight)
                     }
-                    .padding([.leading, .vertical], 11)
-                    .tapFocusesField()
-                    hideKeyboard(in: .weight)
+                    .padding(.trailing, 11)
+                    .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
+                    .overlay { refusedOutline(.weight) }
+                    HStack(spacing: 8) {
+                        weightStep(up: false)
+                        weightStep(up: true)
+                    }
                 }
-                .padding(.trailing, 11)
-                .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
-                .overlay { refusedOutline(.weight) }
+                if weight.isEmpty { weightSource }
                 if refused.contains(.weight) { refusal(MorningCheckLogic.weightRefusal(weightUnit)) }
             }
             Text(language.text(source == "other" ? "Enter the 0 to 100 score your own watch or app gives you. Apple Health context is still imported automatically." : "HealthKit exposes measured sleep duration and stages, but not Apple's Sleep Score to third-party apps. Enter the score shown in the Sleep app to use it in FITR MAX."))
@@ -3037,6 +3070,59 @@ private struct RecoveryMorningCard: View {
                 .controlSize(.small)
         }
     }
+    /// The weight an empty field already has: measured, so nothing is left to do, or the last one, one tap away.
+    @ViewBuilder
+    private var weightSource: some View {
+        switch dayWeight {
+        case .measured(let kilograms):
+            Label(language.format("%@ from Apple Health", weightWithUnit(kilograms)), systemImage: "heart.fill")
+                .font(APEXFont.body(11, weight: .semibold))
+                .foregroundStyle(APEXColor.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("morning-weight-measured")
+        case .last(let kilograms):
+            Button {
+                weight = MorningCheckLogic.weightText(kilograms: kilograms, unit: weightUnit, locale: language.language.locale)
+            } label: {
+                Text(language.format("Same as last time, %@", weightWithUnit(kilograms)))
+                    .font(APEXFont.body(11, weight: .bold))
+                    .foregroundStyle(APEXColor.violet)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("morning-weight-same")
+        case .typed, nil: EmptyView()
+        }
+    }
+
+    private func weightStep(up: Bool) -> some View {
+        let next = steppedWeight(up: up)
+        return Button {
+            if let next { weight = next }
+        } label: {
+            Group { if up { Image(systemName: "plus") } else { MinusSymbol() } }
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(APEXColor.ink)
+                .frame(width: 44, height: 44)
+                .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .disabled(next == nil)
+        .accessibilityLabel(language.stepLabel("Weight", up: up))
+        .accessibilityValue(weight.isEmpty ? "" : "\(weight) \(weightUnit.suffix)")
+        .accessibilityIdentifier(up ? "morning-weight-up" : "morning-weight-down")
+    }
+
+    private func steppedWeight(up: Bool) -> String? {
+        let start: Double? = switch dayWeight {
+        case .typed(let kilograms), .measured(let kilograms), .last(let kilograms): kilograms
+        case nil: nil
+        }
+        return MorningCheckLogic.steppedWeight(weight, up: up, from: start, unit: weightUnit, locale: language.language.locale)
+    }
+
     @ViewBuilder
     private func hideKeyboard(in field: MorningCheckLogic.Field) -> some View {
         if focusedField == field {
@@ -3096,16 +3182,21 @@ private struct RecoveryMorningCard: View {
         recovery = row["recovery_pct"]?.numberValue.map { String(Int($0)) } ?? ""
     }
     private func save() {
+        let measured = if case .measured = dayWeight { true } else { false }
         let entry = MorningCheckLogic.entry(
             sleep: sleep,
             recovery: recovery,
             weight: weight,
             source: source,
-            weightUnit: weightUnit
+            weightUnit: weightUnit,
+            weightIsMeasured: measured
         )
         refused = entry.refused
-        guard entry.sleepScore != nil || entry.weightKG != nil,
-              let operation = session.accountOperationLease() else { return }
+        guard entry.sleepScore != nil || entry.weightKG != nil else {
+            expanded = !entry.refused.isEmpty
+            return
+        }
+        guard let operation = session.accountOperationLease() else { return }
         saving = true
         Task {
             defer { saving = false }

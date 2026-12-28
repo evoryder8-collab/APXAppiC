@@ -1573,6 +1573,8 @@
 "Morning Strength A" = "ฝึกแรงตอนเช้า A";
 "Morning Strength B" = "ฝึกแรงตอนเช้า B";
 "Morning weight" = "น้ำหนักตอนเช้า";
+"%@ from Apple Health" = "%@ จาก Apple Health";
+"Same as last time, %@" = "เหมือนครั้งก่อน %@";
 "Morning weight in kilograms" = "น้ำหนักตอนเช้าเป็นกิโลกรัม";
 "Morning weight in pounds" = "น้ำหนักตอนเช้าเป็นปอนด์";
 "Morning weight saved" = "บันทึกน้ำหนักตอนเช้าแล้ว";

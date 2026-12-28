@@ -564,6 +564,52 @@ final class SimpleHomeLogicTests: XCTestCase {
         XCTAssertEqual(entry("", "", ""), .init(refused: [.sleep, .recovery, .weight]))
     }
 
+    func testTheDaysWeightIsTypedOrMeasuredOrTheLastOneKnown() {
+        let owner = UUID(), day = "2026-12-28"
+        func measured(_ kg: Double, _ date: String, of user: UUID) -> HealthMetric {
+            HealthMetric(id: UUID(), userID: user, date: date, weightKG: kg, vo2Max: nil, restingHeartRate: nil)
+        }
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        (data.dailyLogs, data.healthMetrics) = ([], [])
+        data.profile?.weightKG = 80
+        XCTAssertEqual(MorningCheckLogic.weight(on: day, data: data), .last(80), "from the first setup")
+        data.healthMetrics = [measured(72.4, "2026-12-27", of: owner), measured(99, day, of: UUID())]
+        XCTAssertEqual(MorningCheckLogic.weight(on: day, data: data), .last(72.4), "yesterday's reading is not today's weight")
+        data.healthMetrics.append(measured(72.4, day, of: owner))
+        XCTAssertEqual(MorningCheckLogic.weight(on: day, data: data), .measured(72.4), "the same weight on two mornings is still a reading")
+        data.dailyLogs = [MorningCheckLogic.applyingWeight(73, to: nil, userID: owner, date: day, activityMode: "quick")]
+        XCTAssertEqual(MorningCheckLogic.weight(on: day, data: data), .typed(73), "what the person typed wins")
+        XCTAssertEqual(MorningCheckLogic.weight(on: "2026-12-27", data: data), .measured(72.4))
+    }
+
+    func testAWeightFromAppleHealthLeavesNothingToEnterAndNothingToStore() {
+        func entry(_ sleep: String, _ weight: String) -> MorningCheckLogic.Entry {
+            MorningCheckLogic.entry(
+                sleep: sleep, recovery: "", weight: weight, source: "apple", weightUnit: .kilograms, weightIsMeasured: true
+            )
+        }
+        XCTAssertEqual(entry("", ""), .init())
+        XCTAssertEqual(entry("70", ""), .init(sleepScore: 70))
+        XCTAssertEqual(entry("", "72.9"), .init(weightKG: 72.9))
+    }
+
+    func testMinusAndPlusStartFromTheFieldOrTheLastWeightKnown() {
+        func step(_ typed: String, _ up: Bool, _ unit: WeightUnit = .kilograms, from: Double? = 72.4, _ locale: String = "en_US") -> String? {
+            MorningCheckLogic.steppedWeight(typed, up: up, from: from, unit: unit, locale: Locale(identifier: locale))
+        }
+        XCTAssertEqual(step("", true), "72.5")
+        XCTAssertEqual(step("", false), "72.3")
+        XCTAssertEqual(step("80", true), "80.1", "what stands in the field counts")
+        XCTAssertEqual(step("72,5", true, .kilograms, from: nil, "de_DE"), "72,6")
+        XCTAssertEqual(step("", true, .pounds), "159.8")
+        XCTAssertEqual(step("300", true), "300.0")
+        XCTAssertEqual(step("30", false), "30.0")
+        XCTAssertNil(step("", true, from: nil))
+        var weight = "72.4"
+        for _ in 0..<30 { weight = step(weight, true) ?? "" }
+        XCTAssertEqual(weight, "75.4", "thirty taps are three kilograms")
+    }
+
     @MainActor
     func testEveryWeightFieldTakesTheWeightsTheTargetsAccept() async throws {
         func weight(_ typed: String, _ unit: WeightUnit) -> Double? {

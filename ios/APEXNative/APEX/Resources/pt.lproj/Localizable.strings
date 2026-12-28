@@ -808,6 +808,8 @@
 "Monday" = "Segunda-feira";
 "Mon" = "Seg";
 "Morning weight" = "Peso da manhã";
+"%@ from Apple Health" = "%@ do Apple Health";
+"Same as last time, %@" = "Igual à última vez, %@";
 "Mostly flat" = "Sobretudo plano";
 "Mostly continuous running" = "Corrida quase sempre contínua";
 "Mostly run-walk" = "Sobretudo correr e caminhar";

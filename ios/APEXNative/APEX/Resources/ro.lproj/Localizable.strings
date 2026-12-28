@@ -1573,6 +1573,8 @@
 "Morning Strength A" = "Forță de dimineață A";
 "Morning Strength B" = "Forță de dimineață B";
 "Morning weight" = "Greutatea de dimineață";
+"%@ from Apple Health" = "%@ din Apple Health";
+"Same as last time, %@" = "La fel ca data trecută, %@";
 "Morning weight in kilograms" = "Greutatea de dimineață în kilograme";
 "Morning weight in pounds" = "Greutatea de dimineață în livre";
 "Morning weight saved" = "Greutatea de dimineață a fost salvată";

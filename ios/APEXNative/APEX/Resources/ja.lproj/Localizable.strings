@@ -808,6 +808,8 @@
 "Monday" = "月曜日";
 "Mon" = "月";
 "Morning weight" = "朝の体重";
+"%@ from Apple Health" = "Apple Healthから %@";
+"Same as last time, %@" = "前回と同じ %@";
 "Mostly flat" = "ほぼ平坦";
 "Mostly continuous running" = "ほぼ続けて走る";
 "Mostly run-walk" = "走りと歩きの併用が中心";
