@@ -312,7 +312,10 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["induction-terms-consent"].waitForExistence(timeout: 5))
 
         app.buttons["induction-terms-consent"].tap()
-        app.buttons["induction-privacy-consent"].tap()
+        // Below the fold on the smallest iPhone.
+        let privacy = app.buttons["induction-privacy-consent"]
+        if privacy.frame.midY > app.buttons["induction-next"].frame.minY { app.swipeUp() }
+        privacy.tap()
         app.buttons["induction-next"].tap()
 
         app.buttons["induction-baseline-sex-female"].tap()
@@ -1442,7 +1445,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 8))
         func choose(_ text: String) {
             let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
-            for _ in 0..<12 where !(row.waitForExistence(timeout: 1) && row.isHittable) { settings.swipeUp() }
+            for _ in 0..<12 where !(row.waitForExistence(timeout: 1) && row.isHittable) { settings.swipeUp(velocity: .slow) }
             XCTAssertTrue(becomes(row, "hittable == true"), settings.debugDescription)
             row.tap()
         }
@@ -2121,7 +2124,7 @@ final class APEXSmokeUITests: XCTestCase {
 
         let build = app.buttons["custom-workout-build"]
         XCTAssertTrue(build.waitForExistence(timeout: 4))
-        XCTAssertTrue(scrollUntilVisible(build, in: app, attempts: 12))
+        XCTAssertTrue(scrollUntilVisible(build, in: app))
         tapClearOfDock(build)
 
         let count = app.staticTexts["custom-workout-result-count"]
@@ -2159,7 +2162,7 @@ final class APEXSmokeUITests: XCTestCase {
                 if build.exists && build.frame.midY < app.frame.midY {
                     XCTAssertTrue(scrollUpUntilVisible(build, in: app, attempts: 14))
                 } else {
-                    XCTAssertTrue(scrollUntilVisible(build, in: app, attempts: 14))
+                    XCTAssertTrue(scrollUntilVisible(build, in: app))
                 }
             }
             XCTAssertTrue(isReachable(build))
@@ -2525,11 +2528,8 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["ACTUAL INTAKE · BREAKFAST"].waitForExistence(timeout: 4))
 
         // A preset cannot keep a food that only came from an online search, and says so before it is saved.
-        let select = app.buttons["Select"].firstMatch
-        XCTAssertTrue(scrollUntilVisible(select, in: app, attempts: 10))
-        select.tap()
-        for name in ["Swiss rolled oats", "Online muesli bar"] {
-            let item = app.buttons["meal-item-select-\(name)"].firstMatch
+        for name in ["Select", "meal-item-select-Swiss rolled oats", "meal-item-select-Online muesli bar"] {
+            let item = app.buttons[name].firstMatch
             // The save bar floats over the end of the list, so a row counts once it stands clear of it.
             for _ in 0..<10 where item.exists == false || item.frame.maxY > app.frame.height * 0.7 {
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
@@ -2905,7 +2905,8 @@ final class APEXSmokeUITests: XCTestCase {
         amount.tap()
         app.buttons["food-amount-keyboard-done"].tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3))
-        app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last(where: \.isHittable)?.tap()
+        // On the smallest iPhone the keyboard leaves the page scrolled, with its X out of sight.
+        (app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last(where: \.isHittable) ?? app.buttons["Cancel"].firstMatch).tap()
         XCTAssertTrue(amount.waitForNonExistence(timeout: 3))
         search.tap()
         XCTAssertTrue(keyboard.waitForExistence(timeout: 3))
@@ -4162,9 +4163,7 @@ final class APEXSmokeUITests: XCTestCase {
             tapOnceSettled(app.buttons["workout-end-set"])
             XCTAssertTrue(rest.waitForExistence(timeout: 4))
             XCTAssertTrue(scrollUntilVisible(field, in: app))
-            // Two taps select the number that is there, so typing replaces it.
-            field.doubleTap()
-            field.typeText(reps)
+            retype(field, reps)
             XCTAssertEqual(field.value as? String, reps)
         }
         func circle(_ set: Int) {
@@ -4853,7 +4852,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["medals.tier.3"].label.contains("30"))
         XCTAssertTrue(app.descendants(matching: .any)["medals.tier.2"].label.contains("10"))
         capture("medal-detail")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars["Chapter 1"].buttons.firstMatch.tap()
         let dynamic = app.buttons["medals.drill.turkish_get_up"]
         XCTAssertTrue(dynamic.waitForExistence(timeout: 5))
         dynamic.tap()
