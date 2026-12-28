@@ -78,7 +78,7 @@ interface MealComposerProps {
 
 function foodProvenanceLabel(food: FoodRecord): string {
   if (food.reference_note) return food.reference_note
-  if (food.source === 'private') return 'Your private food'
+  if (food.source === 'private') return 'Your own food'
   if (food.source === 'open_food_facts') return 'Check the package label.'
   if (food.confidence === 'provider_verified') return 'Verified label or nutrition-provider reference'
   return 'Curated reference profile. Product labels can vary.'
@@ -353,7 +353,7 @@ export function MealComposer({
   const [message, setMessage] = useState<string | null>(null)
   const [ownFood, setOwnFood] = useState<OwnFoodDraft | null>(null)
   /** A scanned barcode no search knows, until something else is typed. */
-  const [unknownCode, setUnknownCode] = useState<string | null>(null)
+  const [unknownScan, setUnknownScan] = useState<{ code: string; message: string } | null>(null)
   const [presetName, setPresetName] = useState('')
   const [presetSubtitle, setPresetSubtitle] = useState('')
   const [appliedPresetIds, setAppliedPresetIds] = useState<string[]>([])
@@ -634,6 +634,7 @@ export function MealComposer({
   const openFoodSelection = (food: FoodRecord) => {
     setSelection(selectionDraftForFood(food))
     setMessage(null)
+    setUnknownScan(null)
   }
 
   const confirmFoodSelection = async () => {
@@ -698,17 +699,14 @@ export function MealComposer({
   const lookupCode = async (barcode: string) => {
     setScanner(false)
     setSearching(true)
+    setUnknownScan(null)
     try {
       const result = await store.lookupBarcode(barcode)
       if (result.food && isFoodNutritionComplete(result.food)) openFoodSelection(result.food)
       else if (result.food) setOwnFood(completeOwnFood(result.food, barcode))
-      else {
-        setUnknownCode(barcode)
-        setMessage(readableError(result, 'This product is not in the nutrition database yet.'))
-      }
+      else setUnknownScan({ code: barcode, message: readableError(result, 'This product is not in the nutrition database yet.') })
     } catch {
-      setUnknownCode(barcode)
-      setMessage('Barcode lookup is temporarily unavailable. Search by name or create a private food instead.')
+      setUnknownScan({ code: barcode, message: 'Barcode lookup is temporarily unavailable. Search by name or add your own food.' })
     } finally {
       setSearching(false)
     }
@@ -1171,7 +1169,7 @@ export function MealComposer({
                   setQuery(event.target.value)
                   setRemoteResults([])
                   setCompletedSearchKey('')
-                  setUnknownCode(null)
+                  setUnknownScan(null)
                 }}
                 autoCorrect="off"
                 placeholder={t('Search foods, aliases or brands')}
@@ -1194,7 +1192,7 @@ export function MealComposer({
                 const food = store.foods.find((value) => value.id === preference.food_id)
                 return food ? <button key={food.id} type="button" onClick={() => void selectFood(food)} className="shrink-0 rounded-full bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-700">★ {preference.personal_name || food.name}</button> : null
               })}
-              {!typedName && !unknownCode && <button type="button" onClick={() => setOwnFood(newOwnFood())} className="shrink-0 rounded-full bg-white/70 px-3 py-1.5 text-xs font-bold text-ink-soft">+ {t('Add your own food')}</button>}
+              {!typedName && !unknownScan && <button type="button" onClick={() => setOwnFood(newOwnFood())} className="shrink-0 rounded-full bg-white/70 px-3 py-1.5 text-xs font-bold text-ink-soft">+ {t('Add your own food')}</button>}
             </div>
             <p className="sr-only" aria-live="polite">{quickAddedLabel}</p>
             {(displayedFoods.length > 0 || query.trim().length >= 2) && (
@@ -1297,11 +1295,11 @@ export function MealComposer({
                 )}
               </div>
             )}
-            {unknownCode && message && <p role="status" className="mt-3 text-sm font-semibold text-ink">{t(message)}</p>}
-            {(typedName || unknownCode) && (
-              <button type="button" onClick={() => setOwnFood(newOwnFood({ name: typedName, barcode: unknownCode }))} className="mt-3 block min-h-12 w-full rounded-2xl bg-amber-500/10 px-4 py-3 text-left">
+            {unknownScan && <p role="status" className="mt-3 text-sm font-semibold text-ink">{t(unknownScan.message)}</p>}
+            {(typedName || unknownScan) && (
+              <button type="button" onClick={() => setOwnFood(newOwnFood({ name: typedName, barcode: unknownScan?.code }))} className="mt-3 block min-h-12 w-full rounded-2xl bg-amber-500/10 px-4 py-3 text-left">
                 <span className="block text-sm font-bold text-amber-800">{t('Add your own food')}</span>
-                <span data-no-translate className="mt-0.5 block text-xs font-medium break-words text-ink-soft">{typedName || unknownCode}</span>
+                <span data-no-translate className="mt-0.5 block text-xs font-medium break-words text-ink-soft">{typedName || unknownScan?.code}</span>
               </button>
             )}
           </GlassCard>
@@ -1563,7 +1561,7 @@ export function MealComposer({
             </motion.button>
           )}
 
-          {message && !unknownCode && <p className="rounded-2xl bg-amber-500/10 px-4 py-3 text-xs font-semibold text-amber-800">{translateInterfaceText(message, language)}</p>}
+          {message && <p className="rounded-2xl bg-amber-500/10 px-4 py-3 text-xs font-semibold text-amber-800">{translateInterfaceText(message, language)}</p>}
 
           {items.length > 0 && (
             <GlassCard className="p-4">

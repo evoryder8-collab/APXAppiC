@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { ACCENTS } from '../../lib/theme'
 import type { FoodRecord } from '../../lib/food'
@@ -37,9 +37,12 @@ export function OwnFoodSheet({ start, ownerId, onSave, onDelete, onClose }: {
   const problems = showsProblems ? ownFoodProblems(draft) : {}
   const focusField = (field: OwnFoodField) => document.getElementById(`${id}-${field}`)?.focus()
 
-  useEffect(() => {
-    dialog.current?.showModal()
+  useLayoutEffect(() => {
+    const sheet = dialog.current
+    sheet?.showModal()
     if (!start.existing) focusField(start.text.name ? 'kcal' : 'name')
+    // Closed before it leaves the page, the browser gives the focus back to the button that opened it.
+    return () => sheet?.close()
   }, [])
 
   const edit = (change: Partial<OwnFoodDraft>) => {

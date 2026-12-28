@@ -156,7 +156,8 @@ describe('the website for a stranger', () => {
     await page.getByRole('button', { name: 'Done, Controlled Chair Squat, Set 1, 13 kg × 12' }).click()
     await page.getByText('Last time 12 kg × 11').waitFor()
 
-    // The page before this one wrote every set, without saying which was confirmed.
+    // The page before this one wrote every set, without saying which was confirmed, and under a name of its own:
+    // still open in another tab, it would save the suggestions of this page as sets that were lifted.
     const storage = await page.evaluate(() => ({ ...localStorage }))
     const [key, text] = Object.entries(storage).find(([name]) => name.startsWith('apex.tracked.'))!
     const draft = JSON.parse(text)
@@ -164,11 +165,33 @@ describe('the website for a stranger', () => {
     draft.entries = Object.fromEntries(Object.entries(draft.entries as Record<string, { sets: unknown[] }>).map(([index, entry]) => [index, {
       ...entry, sets: entry.sets.map((_, set) => index === '0' && set === 0 ? { ...empty, weight: 20, reps: 9 } : index === '0' ? { ...empty, weight: 25 } : { ...empty, weight: null }),
     }]))
-    const older = await open(backend, { email: first, hash: form, storage: { ...storage, [key]: JSON.stringify(draft) } })
+    delete storage[key]
+    const older = await open(backend, { email: first, hash: form, storage: { ...storage, [key.replace('.v2.', '.v1.')]: JSON.stringify(draft) } })
     await older.getByRole('button', { name: 'Controlled Chair Squat, Set 1, 20 kg × 9, Done' }).waitFor()
     assert.equal(await older.getByLabel('Load kg (+/−)', { exact: true }).inputValue(), '25')
     assert.deepEqual([...page.errors, ...older.errors], [])
     await older.context().close()
+    await page.context().close()
+  })
+
+  it('a plan that gets another set does not stop the workout that is open', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST) })
+    const plan = (sets: number) => { for (const row of backend.rows('exercises')) if (row.name === 'Knee Push-Up') row.sets = sets }
+    plan(1)
+    const page = await open(backend, { email: first, hash: `/log/transition/${TODAY}` })
+    await page.getByRole('button', { name: /^Done, Controlled Chair Squat, Set 1/ }).click()
+    await page.waitForFunction(owner => localStorage.getItem(`apex.cache.v2.${owner}`)?.includes('Knee Push-Up'), FIRST)
+    // The browser opens with the plan it remembers, and the server then sends the new one.
+    plan(2)
+    backend.latency = 900
+    const arrived = page.waitForResponse(response => response.url().includes('/rest/v1/exercises'))
+    await page.reload()
+    const confirmed = page.getByRole('button', { name: /^Controlled Chair Squat, Set 1, .*Done$/ })
+    await confirmed.waitFor()
+    await (await arrived).finished()
+    await page.waitForTimeout(2_000)
+    assert.equal(await confirmed.isVisible(), true)
+    assert.deepEqual(page.errors, [])
     await page.context().close()
   })
 
@@ -292,6 +315,48 @@ describe('the website for a stranger', () => {
     await other.context().close()
   })
 
+  it('an own food typed without a connection waits as a step every open tab can send', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST) })
+    const page = await open(backend, { email: first, hash: '/nutrition' })
+    // Reads what waits to be sent, after adding a step if one is given.
+    const queue = (step?: object) => page.evaluate(step => new Promise<string[]>((resolve, reject) => {
+      const request = indexedDB.open('apex-private-v1')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const store = request.result.transaction('private_outbox', 'readwrite').objectStore('private_outbox')
+        if (step) store.put(step)
+        const all = store.getAll()
+        all.onsuccess = () => { request.result.close(); resolve(all.result.map(value => value.operation)) }
+      }
+    }), step)
+    const meal = await openBreakfast(page)
+    const add = meal.getByRole('button', { name: '+ Add your own food' })
+    await add.waitFor()
+    await page.context().setOffline(true)
+    await add.click()
+    const label = page.getByRole('dialog', { name: 'Your own food' })
+    for (const [field, amount] of [['Name', 'My bread'], ['Calories', '250'], ['Protein', '9'], ['Carbs', '48'], ['Fat', '2']]) {
+      await label.getByLabel(field, { exact: true }).fill(amount)
+    }
+    await label.getByRole('button', { name: 'Save', exact: true }).click()
+    await label.waitFor({ state: 'detached' })
+    assert.deepEqual(await queue(), ['save_food'], 'a tab from before own foods knows this step and drops any other')
+    await page.context().setOffline(false)
+    await waitFor(() => backend.rows('foods').some(food => food.name === 'My bread' && food.kcal_100 === 250))
+
+    // The other way round, this page keeps a step it does not know.
+    await page.waitForTimeout(500)
+    assert.deepEqual(await queue({
+      id: 'newer', user_id: FIRST, domain: 'food', operation: 'from_a_newer_page', entity_id: 'x', payload: {}, created_at: NOW, attempts: 0,
+    }), ['from_a_newer_page'])
+    await page.reload()
+    await page.getByRole('button', { name: /^Breakfast/ }).first().waitFor()
+    await page.waitForTimeout(1_500)
+    assert.deepEqual(await queue(), ['from_a_newer_page'])
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('the usual breakfast is one tap, and an own food is typed once, corrected and deleted', async () => {
     const account = newAccount(FIRST)
     const eggs = composerItemFromSelection({ food: egg, quantity: 120, unit: 'g' }, 0)
@@ -324,7 +389,12 @@ describe('the website for a stranger', () => {
     }
     await scan()
     await meal.getByText('This product is not in the nutrition database yet.').waitFor()
-    await meal.getByRole('button', { name: /^Add your own food/ }).click()
+    const add = meal.getByRole('button', { name: /^Add your own food/ })
+    await add.press('Enter')
+    await page.keyboard.press('Escape')
+    await label.waitFor({ state: 'detached' })
+    assert.equal(await add.evaluate(button => button === document.activeElement), true, 'the keyboard goes on where it was')
+    await add.click()
     await label.getByText(`The next scan of barcode ${code} finds this food.`).waitFor()
     await label.getByRole('button', { name: 'Save', exact: true }).click()
     await label.getByText('Give the food a name.').waitFor()
@@ -337,6 +407,7 @@ describe('the website for a stranger', () => {
     await label.getByRole('button', { name: 'Save', exact: true }).click()
     await amount.getByRole('button', { name: 'Add food · 160 kcal' }).click()
     await meal.getByRole('button', { name: /^Save meal/ }).filter({ hasText: '332 kcal' }).waitFor()
+    assert.equal(await add.count(), 0, 'the answer to the scan is over')
     await waitFor(() => backend.rows('foods').some(food => food.barcode === code))
     const stored = () => backend.rows('foods').find(food => food.barcode === code)!
     assert.deepEqual([stored().owner_user_id, stored().source, stored().kcal_100, stored().serving_unit, stored().serving_grams_or_ml], [FIRST, 'private', 400, 'serving', 40])

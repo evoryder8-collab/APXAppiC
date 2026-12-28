@@ -41,7 +41,6 @@ test('only reference failures detach a meal and optional catalogue failures yiel
   assert.equal(foodSyncFailureCanYield('save_preference'), true)
   assert.equal(foodSyncFailureCanYield('save_usage_preference'), true)
   assert.equal(foodSyncFailureCanYield('save_food'), true)
-  assert.equal(foodSyncFailureCanYield('save_own_food'), true)
   assert.equal(foodSyncFailureCanYield('log_meal'), false)
   assert.equal(foodSyncFailureCanYield('delete_meal'), false)
 })
@@ -155,13 +154,20 @@ test('food replay retains preferences when an incomplete food snapshot omits the
 
 test('food replay retains a preference when its queued food is created first', () => {
   const base = { foods: [], preferences: [], presets: [], presetItems: [], meals: [], entries: [] }
-  for (const operation of ['save_food', 'save_own_food']) {
-    const result = replayFoodOutbox(base, [
-      { operation, entity_id: 'food-new', payload: { id: 'food-new' }, created_at: '2026-08-21T05:00:00.000Z' },
-      { operation: 'save_preference', entity_id: 'preference-new', payload: { id: 'preference-new', food_id: 'food-new' }, created_at: '2026-08-21T05:00:00.001Z' },
-    ])
+  const result = replayFoodOutbox(base, [
+    { operation: 'save_food', entity_id: 'food-new', payload: { id: 'food-new' }, created_at: '2026-08-21T05:00:00.000Z' },
+    { operation: 'save_preference', entity_id: 'preference-new', payload: { id: 'preference-new', food_id: 'food-new' }, created_at: '2026-08-21T05:00:00.001Z' },
+  ])
 
-    assert.deepEqual(result.foods.map((food) => food.id), ['food-new'], operation)
-    assert.deepEqual(result.preferences.map((preference) => preference.id), ['preference-new'])
-  }
+  assert.deepEqual(result.foods.map((food) => food.id), ['food-new'])
+  assert.deepEqual(result.preferences.map((preference) => preference.id), ['preference-new'])
+})
+
+test('a queued correction of an own food keeps the fields it does not carry', () => {
+  const known = { id: 'bread', name: 'Bread', kcal_100: 250, piece_grams_or_ml: 40 }
+  const base = { foods: [known], preferences: [], presets: [], presetItems: [], meals: [], entries: [] }
+  const result = replayFoodOutbox(base as never, [
+    { operation: 'save_food', entity_id: 'bread', payload: { id: 'bread', name: 'Bread', kcal_100: 270 }, created_at: '2026-08-21T05:00:00.000Z' },
+  ])
+  assert.deepEqual(result.foods, [{ ...known, kcal_100: 270 }])
 })

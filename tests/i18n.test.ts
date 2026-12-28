@@ -194,7 +194,7 @@ test('critical app surfaces have complete Romanian and Thai copy', () => {
     'This product is not in the nutrition database yet.',
     'Type the numbers from the label. Only you can see this food.',
     'The next scan of barcode {code} finds this food.',
-    'Barcode lookup is temporarily unavailable. Search by name or create a private food instead.',
+    'Barcode lookup is temporarily unavailable. Search by name or add your own food.',
     'Protein, carbs and fat give about {macros} kcal, not {typed}. Is this what the label says?',
     'It no longer appears in your searches. Meals you already logged keep it.',
     'Planned meal',

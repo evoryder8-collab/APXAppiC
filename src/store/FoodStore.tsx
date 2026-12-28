@@ -586,11 +586,6 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
       if (error) throw error
       return 'sent'
     }
-    if (op.operation === 'save_own_food') {
-      const { error } = await client.from('foods').upsert(ownFoodRow(op.payload as FoodRecord), { onConflict: 'id' })
-      if (error) throw error
-      return 'sent'
-    }
     if (op.operation === 'save_preference' || op.operation === 'save_usage_preference') {
       const preference = op.payload as FoodPreference
       const { error } = await client.from('food_preferences').upsert(preference, { onConflict: 'user_id,food_id' })
@@ -617,7 +612,8 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
       if (error) throw error
       return 'sent'
     }
-    return 'sent'
+    // Queued by a newer page in another tab: it stays there until that page sends it.
+    throw new Error(`This page cannot send "${op.operation}".`)
   }, [])
 
   const flush = useCallback(async () => {
@@ -639,7 +635,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
         .sort((a, b) => {
           const byTime = a.created_at.localeCompare(b.created_at)
           if (byTime) return byTime
-          const priority: Record<string, number> = { save_food: 0, save_own_food: 0, save_preference: 1, save_usage_preference: 1, save_preset: 2, log_meal: 3, delete_meal: 4, delete_preset: 4 }
+          const priority: Record<string, number> = { save_food: 0, save_preference: 1, save_usage_preference: 1, save_preset: 2, log_meal: 3, delete_meal: 4, delete_preset: 4 }
           return (priority[a.operation] ?? 9) - (priority[b.operation] ?? 9)
         })
       for (const operation of operations) {
@@ -710,7 +706,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     if (!supabase) return { state: 'provider_error', message: 'Barcode lookup needs an internet connection.' }
     try {
       const { data: result, error } = await supabase.functions.invoke('food-lookup', { body: { barcode } })
-      if (error || !result) return { state: 'provider_error', message: 'The barcode provider is temporarily unavailable. Search by name or add a private food.' }
+      if (error || !result) return { state: 'provider_error', message: 'The barcode provider is temporarily unavailable. Search by name or add your own food.' }
       const value = result as FoodLookupResult
       if (value.food) {
         const food = normalizeRemoteFood(value.food as unknown as Record<string, unknown>)
@@ -720,7 +716,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
       }
       return value
     } catch {
-      return { state: 'provider_error', message: 'The barcode provider is temporarily unavailable. Search by name or add a private food.' }
+      return { state: 'provider_error', message: 'The barcode provider is temporarily unavailable. Search by name or add your own food.' }
     }
   }, [foods, userId])
 
@@ -747,7 +743,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     return {
       state: 'results',
       results: relevant,
-      message: relevant.length ? undefined : 'No matching products found yet. You can still create a private food from its label.',
+      message: relevant.length ? undefined : 'No matching products found yet. You can still add your own food from its label.',
     }
   }, [])
 
@@ -775,7 +771,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     }
     mutationRevision.current += 1
     await privatePut('foods', food)
-    if (!isLocalMode) await privatePut('private_outbox', outbox(userId, 'save_own_food', food.id, food))
+    if (!isLocalMode) await privatePut('private_outbox', outbox(userId, 'save_food', food.id, ownFoodRow(food)))
     if (!foodMutationBelongsToActiveUser(userId, userIdRef.current)) return
     setFoods((current) => [food, ...current.filter((value) => value.id !== food.id)])
     if (!isLocalMode) setQueued(true)

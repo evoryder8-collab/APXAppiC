@@ -273,7 +273,6 @@ export function isStaleFoodPreferenceReferenceError(error: unknown, foodId: stri
  * strict ordering so a later edit or delete can never overtake its meal. */
 export function foodSyncFailureCanYield(operation: string): boolean {
   return operation === 'save_food'
-    || operation === 'save_own_food'
     || operation === 'save_preference'
     || operation === 'save_usage_preference'
     || operation === 'save_preset'
@@ -325,9 +324,10 @@ export function replayFoodOutbox(
     (left.created_at ?? '').localeCompare(right.created_at ?? ''),
   )
   for (const operation of orderedOperations) {
-    if (operation.operation === 'save_food' || operation.operation === 'save_own_food') {
+    if (operation.operation === 'save_food') {
+      // An own food is queued with the fields a person can type. The others stay as they are.
       const food = operation.payload as FoodRecord
-      if (food?.id) foods.set(food.id, food)
+      if (food?.id) foods.set(food.id, { ...foods.get(food.id), ...food })
       continue
     }
     if (operation.operation === 'save_preference' || operation.operation === 'save_usage_preference') {

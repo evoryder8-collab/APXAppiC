@@ -74,8 +74,9 @@ export function guidedPlayerDraftKey(identity: Omit<WorkoutDraftIdentity, 'exerc
   return `apex.player.v2.${draftScope(identity)}`
 }
 
-export function trackedSessionDraftKey(identity: Omit<WorkoutDraftIdentity, 'exerciseIds'>): string {
-  return `apex.tracked.v1.${draftScope(identity)}`
+/** The pages before version 2 take every number in a draft as a set that was done, so they must not find a newer one. */
+export function trackedSessionDraftKey(identity: Omit<WorkoutDraftIdentity, 'exerciseIds'>, version: 1 | 2 = 2): string {
+  return `apex.tracked.v${version}.${draftScope(identity)}`
 }
 
 export function workoutDraftMatches(value: unknown, identity: WorkoutDraftIdentity): boolean {

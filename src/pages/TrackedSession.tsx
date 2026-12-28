@@ -28,7 +28,7 @@ interface TrackedDraft extends WorkoutDraftIdentity {
 
 function readDraft(identity: WorkoutDraftIdentity, sessions: readonly WorkoutSession[]): TrackedDraft | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(trackedSessionDraftKey(identity)) ?? 'null') as TrackedDraft | null
+    const saved = JSON.parse(localStorage.getItem(trackedSessionDraftKey(identity)) ?? localStorage.getItem(trackedSessionDraftKey(identity, 1)) ?? 'null') as TrackedDraft | null
     return saved && workoutDraftMatches(saved, identity) && Number.isFinite(Date.parse(saved.startedAt))
       && !guidedPlayerDraftSaved(saved, sessions) ? saved : null
   } catch {
@@ -98,7 +98,8 @@ function TrackedForm({ identity, plan }: { identity: WorkoutDraftIdentity; plan:
   const [startedAt] = useState(() => draft?.startedAt ?? new Date().toISOString())
   const savedRef = useRef(false)
   // Linked exercises alternate round by round, so the sets are walked in the order they are done.
-  const order = useMemo(() => buildWorkSequence(plan.exercises), [plan.exercises])
+  // Like the sets themselves it stays as the page opened: a plan that changes meanwhile counts from the next opening.
+  const [order] = useState(() => buildWorkSequence(plan.exercises))
   const openIn = (list: TrackedEntry[]): boolean[] =>
     order.map(({ exIdx, setNo }) => isOpenSet(list[exIdx].sets[setNo - 1], descriptors[exIdx]))
   /** The set the buttons at the bottom belong to. None once every set is done or skipped. */
@@ -179,6 +180,7 @@ function TrackedForm({ identity, plan }: { identity: WorkoutDraftIdentity; plan:
     upsert('workout_sessions', session)
     bulkUpsert('workout_logs', logs)
     localStorage.removeItem(trackedSessionDraftKey(identity))
+    localStorage.removeItem(trackedSessionDraftKey(identity, 1))
     navigate('/')
   }
 
