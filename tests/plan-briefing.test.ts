@@ -18,7 +18,6 @@ const input: PlanBriefingInput = {
   caution: 'standard',
   sex: 'male',
   weightKg: 80,
-  plannedExerciseMinutes: 60,
   hydrationMode: 'automatic',
   customHydrationTargetML: null,
   displayUnit: 'liters',
@@ -53,9 +52,9 @@ test('hydration briefing uses the shared personalized target and chosen unit', (
   const liters = buildPlanBriefing(input)
   const gallons = buildPlanBriefing({ ...input, displayUnit: 'gallons' })
 
-  assert.equal(liters.hydrationTargetML, 3_250)
-  assert.match(liters.slides[2].title, /3\.25 L/)
-  assert.match(gallons.slides[2].title, /0\.86 US gal/)
+  assert.equal(liters.hydrationTargetML, 2_850)
+  assert.match(liters.slides[2].title, /2\.85 L/)
+  assert.match(gallons.slides[2].title, /0\.75 US gal/)
   assert.match(liters.slides[2].body, /drinks and water in food/i)
   assert.match(liters.slides[2].bullets.map((bullet) => bullet.text).join(' '), /long, hot, or very sweaty/i)
   assert.match(liters.slides[2].bullets.map((bullet) => bullet.text).join(' '), /sodium-restricted/i)

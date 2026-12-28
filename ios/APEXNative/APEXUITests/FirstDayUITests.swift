@@ -223,6 +223,8 @@ final class FirstDayUITests: XCTestCase {
             if note.exists { XCTAssertLessThan(note.frame.maxY, element("reveal-week", in: app).frame.minY) }
             let kcal = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'kcal'")).firstMatch
             XCTAssertEqual(kcal.exists, person != "blocked", person)
+            let water = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'More water on training days, up to'")).firstMatch
+            XCTAssertEqual(water.exists, person != "skipped", person)
             app.terminate()
         }
     }
@@ -273,6 +275,27 @@ final class FirstDayUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Apple Health"].exists)
         XCTAssertFalse(app.staticTexts["Evening reminder"].exists)
         capture("health-page")
+    }
+
+    func testAnEnergyChoiceInTheGuideReachesThePage() {
+        let app = openReveal("plan")
+        let kcal = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'kcal'")).firstMatch
+        XCTAssertTrue(kcal.waitForExistence(timeout: 4))
+        let before = kcal.label
+        let guide = app.buttons["reveal-plan-guide"]
+        XCTAssertTrue(scrollUntilVisible(guide, in: app, attempts: 8))
+        guide.tap()
+        let close = app.buttons["plan-briefing-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        let others = app.buttons.matching(NSPredicate(format: "label CONTAINS '%' AND NOT label CONTAINS 'SELECTED'"))
+        guard let other = others.allElementsBoundByIndex.last else { return XCTFail("The guide offers no other energy choice") }
+        XCTAssertTrue(scrollUntilVisible(other, in: app, attempts: 6))
+        other.tap()
+        XCTAssertTrue(becomes(others.element(boundBy: 0), "exists == true"))
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(becomes(kcal, "label != '\(before)'"), "The page keeps \(before)")
+        capture("reveal-after-energy-choice")
     }
 
     func testWhoeverQuitsOnTheRevealSeesItOnceMoreInTheApp() {

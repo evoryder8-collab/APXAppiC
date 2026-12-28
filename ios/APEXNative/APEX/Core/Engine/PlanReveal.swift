@@ -30,13 +30,14 @@ struct PlanReveal: Equatable, Sendable {
     var daily: Daily?
     /// Why the daily numbers are missing.
     var dailyBlocked: [NutritionReviewReason] = []
-    var waterML: Int
+    /// From a day without training to the training day that asks for the most.
+    var water: ClosedRange<Int>
     var points: [String: Int]?
 
     /// Nil when there is no profile: then no number on the page would be this person's own.
-    static func make(from data: DashboardData, today: String, waterML: Int, askedSessions: Int?) -> PlanReveal? {
+    static func make(from data: DashboardData, today: String, water: ClosedRange<Int>, askedSessions: Int?) -> PlanReveal? {
         guard let profile = data.weighedProfile() else { return nil }
-        var reveal = PlanReveal(kind: .targets, waterML: waterML, points: profile.avatarStartingPoints)
+        var reveal = PlanReveal(kind: .targets, water: water, points: profile.avatarStartingPoints)
         if let targets = data.nutritionTargets(on: today) {
             if targets.isPublishable {
                 reveal.daily = Daily(calories: targets.targetCalories, proteinG: targets.proteinG, notes: targets.calorieNotes)

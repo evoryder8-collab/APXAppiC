@@ -1754,19 +1754,18 @@ enum TrainingInduction {
         caution: String,
         sex: String,
         weightKG: Double,
-        plannedExerciseMinutes: Int,
         hydrationMode: HydrationTargetMode,
         customHydrationTargetML: Int?,
         displayUnit: String,
         locale: Locale = AppLanguage.english.locale,
         text: (String) -> String = { $0 }
     ) -> PlanBriefing {
+        // A day without training. Home adds what a planned session needs on its own day.
         let hydration = HydrationTargetPolicy.resolve(
             sex: sex,
             weightKG: weightKG,
             mode: hydrationMode,
-            customTargetML: customHydrationTargetML,
-            plannedExerciseMinutes: plannedExerciseMinutes
+            customTargetML: customHydrationTargetML
         )
         let planWeeks = canonicalPlanWeeks(input.planWeeks)
         let trainingGoal = canonicalTrainingGoal(input.goal)

@@ -417,13 +417,9 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
     setStep(0)
     setOpen(true)
   }
-  const briefingFor = (input: TrainingInductionInput, plannedMinutes: number[]): PlanBriefing => {
+  const briefingFor = (input: TrainingInductionInput): PlanBriefing => {
     const profile = weighedProfile(data, accountDay(data))
     const hydration = data.hydration_preferences
-    const usableMinutes = plannedMinutes.filter((minutes) => Number.isFinite(minutes) && minutes > 0)
-    const plannedExerciseMinutes = usableMinutes.length > 0
-      ? Math.round(usableMinutes.reduce((total, minutes) => total + minutes, 0) / usableMinutes.length)
-      : 45
     return buildPlanBriefing({
       language: lang,
       planWeeks: input.plan_weeks,
@@ -433,7 +429,6 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
       caution: assessTrainingInput(input).caution,
       sex: profile?.sex ?? 'male',
       weightKg: profile?.weight_kg ?? 87,
-      plannedExerciseMinutes,
       hydrationMode: hydration?.target_mode === 'custom' ? 'custom' : 'automatic',
       customHydrationTargetML: hydration?.target_ml ?? null,
       displayUnit: hydration?.display_unit ?? 'liters',
@@ -442,8 +437,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
   const openCurrentBriefing = (): void => {
     if (!current) return
     const input = trainingInputFromProfile(current, accountDay(data))
-    const claimedDayIds = new Set([...current.transition_day_ids, ...current.main_day_ids])
-    setBriefing(briefingFor(input, data.program_days.filter((day) => claimedDayIds.has(day.id)).map((day) => day.est_minutes)))
+    setBriefing(briefingFor(input))
     setBriefingOpen(true)
   }
   const install = (): void => {
@@ -481,7 +475,7 @@ export function TrainingInductionPanel({ slug }: { slug: ProgramSlug }) {
     bulkUpsert('exercises', generated.exercises, { syncGroup })
     setSettings({ addons: commitTrainingPlanAddons(addons, generated) }, { syncGroup })
     setProfile({ goal: recommendedGoalForTrainingGoal(draft.goal) })
-    setBriefing(briefingFor(draft, generated.program_days.map((day) => day.est_minutes)))
+    setBriefing(briefingFor(draft))
     toast(copy.installed, 'ok')
     setOpen(false)
     setStep(0)

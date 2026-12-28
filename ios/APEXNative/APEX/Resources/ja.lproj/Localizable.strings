@@ -1486,6 +1486,7 @@
 "%d easy sessions a week" = "週 %d 回の軽いセッション";
 "About %d minutes each" = "1回あたり約 %d 分";
 "About %d to %d minutes each" = "1回あたり約 %d〜%d 分";
+"More water on training days, up to %@" = "トレーニング日は水分を多めに。最大 %@";
 "%d foods" = "%d 件の食品";
 "%d supplements" = "%d 種のサプリメント";
 "%d selected" = "%d 件を選択";

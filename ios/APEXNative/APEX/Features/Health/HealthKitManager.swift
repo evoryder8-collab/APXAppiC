@@ -657,6 +657,12 @@ final class HealthKitManager {
         return (try? await store.statusForAuthorizationRequest(toShare: Set(writeTypes), read: Set(readTypes))) == .shouldRequest
     }
 
+    /// Steps are part of every permission this app asked for, so a phone that was never asked for them was never asked at all.
+    func wasNeverAsked() async -> Bool {
+        guard isAvailable else { return false }
+        return (try? await store.statusForAuthorizationRequest(toShare: [], read: [HKQuantityType(.stepCount)])) == .shouldRequest
+    }
+
     /// Raises Apple's sheet, so only the pop-up order calls it (`PopUp.healthAccess`).
     func requestNewReadAccessIfNeeded() async {
         let requestGeneration = accountGeneration

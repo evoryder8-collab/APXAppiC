@@ -26,6 +26,9 @@ final class PopUpTests: XCTestCase {
         }
         XCTAssertNil(PopUps.next([.healthAccess], at: .init(isBusy: false, secondsOpen: 119)))
         XCTAssertEqual(PopUps.next([.healthAccess], at: .init(isBusy: false, secondsOpen: 120)), .healthAccess)
+        // A phone that was never asked reads nothing at all, and may only ever be opened for a minute.
+        XCTAssertEqual(PopUps.next([.healthAccess], at: .init(isBusy: false, secondsOpen: 0, healthWasNeverAsked: true)), .healthAccess)
+        XCTAssertNil(PopUps.next([.healthAccess], at: .init(isBusy: true, secondsOpen: 0, healthWasNeverAsked: true)))
     }
 
     func testTheOneThatIsOpenKeepsItsTurnUntilItIsAnswered() {

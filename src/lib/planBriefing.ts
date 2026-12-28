@@ -32,7 +32,6 @@ export interface PlanBriefingInput {
   caution: 'standard' | 'cautious' | 'clearance'
   sex: 'male' | 'female'
   weightKg: number
-  plannedExerciseMinutes: number
   hydrationMode: HydrationTargetMode
   customHydrationTargetML: number | null
   displayUnit: 'liters' | 'gallons'
@@ -134,12 +133,12 @@ function targetLabel(targetML: number, unit: PlanBriefingInput['displayUnit']): 
 
 export function buildPlanBriefing(input: PlanBriefingInput): PlanBriefing {
   const copy = COPY[input.language]
+  // A day without training. Home adds what a planned session needs on its own day.
   const hydration = resolveHydrationTarget({
     sex: input.sex,
     weightKg: input.weightKg,
     mode: input.hydrationMode,
     customTargetML: input.customHydrationTargetML,
-    plannedExerciseMinutes: input.plannedExerciseMinutes,
   })
   const goal = copy.goals[input.goal]
   const venue = copy.venues[input.venue]

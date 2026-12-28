@@ -107,6 +107,8 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
     var currentLocation: CLLocation?
     var samples: [OrbitLocationSample] = []
     var state: RunState = .idle
+    /// The run was cut off with the app and waits for Resume or Finish. Nobody is running.
+    private(set) var isInterrupted = false
     var startedAt: Date?
     var elapsedSeconds: TimeInterval = 0
     var movingSeconds: TimeInterval = 0
@@ -214,6 +216,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
             pauseIntervals.append(.init(startedAt: draft.savedAt, endedAt: nil))
         }
         state = .paused
+        isInterrupted = true
 
         if sourceURL == legacyDraftURL {
             try? data.write(to: scopedURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -309,6 +312,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
         guard state == .paused else { return }
         closeOpenPause()
         lastTick = .now
+        isInterrupted = false
         state = .running
         manager.startUpdatingLocation()
         startTimer()
@@ -378,6 +382,7 @@ final class OrbitLocationManager: NSObject, @preconcurrency CLLocationManagerDel
         currentLocation = nil
         weakGPS = false
         errorMessage = nil
+        isInterrupted = false
     }
 
     func clearCompletedRun() {

@@ -3724,6 +3724,7 @@
 "%d easy sessions a week" = "%d เซสชันเบา ๆ ต่อสัปดาห์";
 "About %d minutes each" = "ครั้งละประมาณ %d นาที";
 "About %d to %d minutes each" = "ครั้งละประมาณ %d ถึง %d นาที";
+"More water on training days, up to %@" = "วันฝึกต้องดื่มน้ำมากขึ้น สูงสุด %@";
 "%d-%d min" = "%d-%d นาที";
 "+ Item" = "+ รายการ";
 "AFTER" = "หลัง";

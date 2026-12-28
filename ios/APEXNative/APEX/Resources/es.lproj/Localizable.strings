@@ -1486,6 +1486,7 @@
 "%d easy sessions a week" = "%d sesiones suaves por semana";
 "About %d minutes each" = "Unos %d minutos cada una";
 "About %d to %d minutes each" = "Entre %d y %d minutos cada una";
+"More water on training days, up to %@" = "Más agua los días de entrenamiento, hasta %@";
 "%d foods" = "%d alimentos";
 "%d supplements" = "%d suplementos";
 "%d selected" = "%d seleccionados";

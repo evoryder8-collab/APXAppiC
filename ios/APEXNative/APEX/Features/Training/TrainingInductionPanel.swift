@@ -190,28 +190,12 @@ struct TrainingInductionPanel: View {
         for input: TrainingInduction.Input, session: AppSession, language: LanguageState
     ) -> TrainingInduction.PlanBriefing {
         let profile = session.data.weighedProfile()
-        let induction = session.data.settings?.addons["training_induction"]?.objectValue
-        let claimedIDs = Set(
-            ["transition_day_ids", "main_day_ids"].flatMap { key in
-                induction?[key]?.arrayValue?
-                    .compactMap(\.stringValue)
-                    .compactMap(UUID.init(uuidString:)) ?? []
-            }
-        )
-        let minutes = session.data.programDays
-            .filter { claimedIDs.contains($0.id) }
-            .map(\.estimatedMinutes)
-            .filter { $0 > 0 }
-        let plannedMinutes = minutes.isEmpty
-            ? 45
-            : Int((Double(minutes.reduce(0, +)) / Double(minutes.count)).rounded())
         let preferences = session.hydrationPreferences
         return TrainingInduction.planBriefing(
             input: input,
             caution: TrainingInduction.assess(input).caution,
             sex: profile?.sex ?? "unspecified",
             weightKG: profile?.weightKG ?? .nan,
-            plannedExerciseMinutes: plannedMinutes,
             hydrationMode: preferences?.effectiveTargetMode ?? .automatic,
             customHydrationTargetML: preferences?.targetML,
             displayUnit: preferences?.displayUnit ?? "liters",

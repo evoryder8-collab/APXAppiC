@@ -325,6 +325,8 @@ final class AppSession {
     var healthLinkQuestion: UUID?
     /// Apple Health has something new to ask. Its sheet waits for a quiet moment.
     var healthAccessWaits = false
+    /// This phone reads nothing from Apple Health yet, so its sheet does not wait two minutes.
+    @ObservationIgnored private(set) var healthWasNeverAsked = false
     /// The one thing that may open by itself now (`PopUps`). Only the portal's `popUpFlow` sets it.
     var popUp: PopUp?
     /// Shown briefly after a bespoke account signs in by email.
@@ -566,6 +568,7 @@ final class AppSession {
         healthLinkQuestion = nil
         healthAccessWaits = false
         popUp = nil
+        trainTogetherJoinRequested = false
         dayMoment = nil
         liveSyncWaiting = false
         browsingDate = .now
@@ -814,6 +817,9 @@ final class AppSession {
         if suspendedAccessOwnerID != ownerID {
             suspendedAccessOwnerID = ownerID
             accountGeneration.advance()
+            // Whatever is open belongs to the generation that ends here and can no longer give its turn back.
+            healthAccessWaits = false
+            popUp = nil
             OrbitLocationManager.shared.releaseForAccountBoundary()
             HealthKitManager.shared.suspendPrivateWorkForAccessDenial()
             hydrationConnectivity?.publishDisconnected()
@@ -1740,6 +1746,8 @@ final class AppSession {
                 try requireCurrentAccountOperation(operation)
                 applyInductionPlan(plan, settings: settings)
             }
+            // Everything typed is saved. Whoever quits during the rest still sees the plan at the next start.
+            PopUps.keepReveal(submission.askedSessions, ownerID: userID, defaults: defaults)
             await persistInductionEvidence(submission, operation: operation)
             try await saveLocalSnapshot(operation: operation)
             do { try await refreshDashboard(expectedUserID: userID) }
@@ -1770,10 +1778,12 @@ final class AppSession {
     var planReveal: PlanReveal? {
         guard let ownerID = accountOperationLease()?.ownerID, data.profile?.userID == ownerID,
               let asked = PopUps.reveal(ownerID: ownerID, defaults: defaults) else { return nil }
-        return PlanReveal.make(
-            from: data, today: data.accountDay(),
-            waterML: hydrationTargetResolution(on: data.accountCalendarDate()).targetML, askedSessions: asked
-        )
+        // The coming days hold every weekday, and nothing done today raises them.
+        let today = data.accountDay()
+        let water = (1...7).compactMap { APEXDateMath.date(from: APEXDateMath.adding(days: $0, to: today)) }
+            .map { hydrationTargetResolution(on: $0).targetML }
+        guard let least = water.min(), let most = water.max() else { return nil }
+        return PlanReveal.make(from: data, today: today, water: least...most, askedSessions: asked)
     }
 
     func closePlanReveal() {
@@ -2190,7 +2200,11 @@ final class AppSession {
               healthImportIsEnabled(operation: operation) else { return }
         let hasNewQuestion = await HealthKitManager.shared.hasNewReadAccessToAsk()
         guard accountOperationIsCurrent(operation) else { return }
-        if hasNewQuestion { healthAccessWaits = true }
+        if hasNewQuestion {
+            healthWasNeverAsked = await HealthKitManager.shared.wasNeverAsked()
+            guard accountOperationIsCurrent(operation) else { return }
+            healthAccessWaits = true
+        }
         await importGrantedHealth(operation: operation)
     }
 
@@ -8682,7 +8696,10 @@ final class AppSession {
     var openWorkoutScreens = 0
     /// A workout on screen or a run that is not over. Access changes and everything that opens by itself wait for it.
     var isTraining: Bool { openWorkoutScreens > 0 || Self.isRunOpen }
-    private static var isRunOpen: Bool { ![.idle, .finished].contains(OrbitLocationManager.shared.state) }
+    private static var isRunOpen: Bool {
+        let recorder = OrbitLocationManager.shared
+        return ![.idle, .finished].contains(recorder.state) && !recorder.isInterrupted
+    }
 
     /// True once no run is being recorded any more, false when the wait was cancelled.
     private static func runHasEnded() async -> Bool {

@@ -178,7 +178,13 @@ struct PlanRevealView: View {
                         figure(language.format("%d kcal", daily.calories), "Calories")
                         figure(language.format("%d g", daily.proteinG), "Protein")
                     }
-                    figure(language.format("%.1f L", Double(reveal.waterML) / 1_000), "Water")
+                    figure(litres(reveal.water.lowerBound), "Water")
+                }
+                if reveal.water.upperBound > reveal.water.lowerBound {
+                    Text(language.format("More water on training days, up to %@", litres(reveal.water.upperBound).unbroken))
+                        .font(APEXFont.body(13))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(reveal.daily?.notes ?? reveal.dailyBlocked, id: \.self) { reason in
                     Text(language.text(reason.message))
@@ -192,6 +198,9 @@ struct PlanRevealView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reveal-daily")
     }
+
+    /// Two places, as on the water page: a goal goes in steps of 50 mL.
+    private func litres(_ ml: Int) -> String { language.format("%.2f L", Double(ml) / 1_000) }
 
     private func figure(_ value: String, _ name: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {

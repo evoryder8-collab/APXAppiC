@@ -34,7 +34,8 @@ private struct PopUpFlow: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in isTyping = false }
             .fullScreenCover(isPresented: Binding(get: { session.popUp == .reveal && reveal != nil }, set: { _ in })) {
                 if let reveal {
-                    PlanRevealView(reveal: reveal) {
+                    // The guide can change the energy choice, so the numbers are read again.
+                    PlanRevealView(reveal: session.planReveal ?? reveal) {
                         session.closePlanReveal()
                         self.reveal = nil
                     }
@@ -61,7 +62,8 @@ private struct PopUpFlow: ViewModifier {
                 waitedForTheDay += 0.3
             }
             let next = PopUps.next(waiting, showing: session.popUp,
-                                   at: .init(isBusy: isBusy, secondsOpen: Date.now.timeIntervalSince(openedAt)))
+                                   at: .init(isBusy: isBusy, secondsOpen: Date.now.timeIntervalSince(openedAt),
+                                             healthWasNeverAsked: session.healthWasNeverAsked))
             if session.popUp != next { session.popUp = next }
             // It keeps its turn until it is answered, and the answer changes what waits.
             if next != nil { return }

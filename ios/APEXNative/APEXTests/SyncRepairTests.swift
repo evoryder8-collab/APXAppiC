@@ -2378,6 +2378,55 @@ final class SignedInStartTests: XCTestCase {
         await app.signOut()
     }
 
+    /// The battery died in a run. The next day the person opens the Orbit page, sees the run and goes back.
+    func testARunThatWasCutOffHoldsNothingBackUntilItIsResumed() async throws {
+        let recorder = OrbitLocationManager.shared
+        let phone = try await StubPhone(signInAge: 60)
+        let begun = Date().addingTimeInterval(-20 * 3_600)
+        recorder.prepare(ownerID: phone.owner, mission: "easy", routeID: nil)
+        recorder.startedAt = begun
+        recorder.samples = [OrbitLocationSample(latitude: 47.3769, longitude: 8.5417, altitude: 408, horizontalAccuracy: 4, timestamp: begun)]
+        recorder.state = .running
+        recorder.releaseForAccountBoundary()
+        defer { recorder.restoreDraft(for: phone.owner); recorder.cancel() }
+
+        let (app, operation) = try openApp(phone, showing: APEXDebugFixture.dashboard(userID: phone.owner))
+        app.route = .portal
+        recorder.restoreDraft(for: phone.owner)
+        XCTAssertTrue(recorder.hasRecoverableRun(for: phone.owner))
+        XCTAssertFalse(app.isTraining, "Nobody is running, so a tapped reminder opens")
+        recorder.resume()
+        XCTAssertTrue(app.isTraining)
+        recorder.pause()
+        XCTAssertTrue(app.isTraining, "A pause the person made is part of the run")
+
+        recorder.releaseForAccountBoundary()
+        recorder.restoreDraft(for: phone.owner)
+        try phone.serverAnswers(access: phone.access(state: .revoked))
+        try await app.refreshAccountAccess(expectedUserID: phone.owner)
+        XCTAssertFalse(app.accountOperationIsCurrent(operation), "The refusal counts at once")
+        recorder.restoreDraft(for: phone.owner)
+        XCTAssertTrue(recorder.hasRecoverableRun(for: phone.owner), "The run stays on the phone")
+        await app.signOut()
+    }
+
+    /// Access ends while Apple's own sheet is open. The sheet can no longer give its turn back.
+    func testAfterRefusedAccessOtherThingsMayOpenAgain() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        let (app, operation) = try openApp(phone, showing: APEXDebugFixture.dashboard(userID: phone.owner))
+        app.route = .portal
+        app.healthAccessWaits = true
+        app.popUp = .healthAccess
+        app.trainTogetherJoinRequested = true
+        try phone.serverAnswers(access: phone.access(state: .revoked))
+        try await app.refreshAccountAccess(expectedUserID: phone.owner)
+        XCTAssertFalse(app.accountOperationIsCurrent(operation))
+        XCTAssertNil(app.popUp)
+        XCTAssertFalse(app.healthAccessWaits)
+        await app.signOut()
+        XCTAssertFalse(app.trainTogetherJoinRequested, "The next account asked for no sheet")
+    }
+
     // MARK: A refresh
 
     /// The app open on this account, with these rows on screen.

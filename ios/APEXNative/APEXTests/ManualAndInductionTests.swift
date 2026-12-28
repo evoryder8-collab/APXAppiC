@@ -839,7 +839,6 @@ final class TrainingInductionTests: XCTestCase {
                 caution: "standard",
                 sex: "male",
                 weightKG: 80,
-                plannedExerciseMinutes: 45,
                 hydrationMode: .automatic,
                 customHydrationTargetML: nil,
                 displayUnit: "liters"
@@ -2233,7 +2232,6 @@ final class TrainingInductionTests: XCTestCase {
             caution: "standard",
             sex: "male",
             weightKG: 80,
-            plannedExerciseMinutes: 60,
             hydrationMode: .automatic,
             customHydrationTargetML: nil,
             displayUnit: "liters"
@@ -2248,8 +2246,8 @@ final class TrainingInductionTests: XCTestCase {
             ["Strength recomp", "Strength base", "Power surplus"]
         )
         XCTAssertEqual(briefing.slides[0].recommendedGoal, .maintain)
-        XCTAssertEqual(briefing.hydrationTargetML, 3_250)
-        XCTAssertTrue(briefing.slides[2].title.contains("3.25 L"))
+        XCTAssertEqual(briefing.hydrationTargetML, 2_850)
+        XCTAssertTrue(briefing.slides[2].title.contains("2.85 L"))
         XCTAssertTrue(briefing.slides[2].body.localizedCaseInsensitiveContains("drinks and water in food"))
         XCTAssertTrue(briefing.slides[2].bullets.map(\.text).joined(separator: " ").localizedCaseInsensitiveContains("sodium-restricted"))
 
@@ -2259,7 +2257,6 @@ final class TrainingInductionTests: XCTestCase {
             caution: "standard",
             sex: "male",
             weightKG: 80,
-            plannedExerciseMinutes: 60,
             hydrationMode: .custom,
             customHydrationTargetML: 3_800,
             displayUnit: "gallons"
@@ -2276,7 +2273,6 @@ final class TrainingInductionTests: XCTestCase {
             caution: "cautious",
             sex: "female",
             weightKG: 66,
-            plannedExerciseMinutes: 45,
             hydrationMode: .automatic,
             customHydrationTargetML: nil,
             displayUnit: "liters"
@@ -2301,7 +2297,6 @@ final class TrainingInductionTests: XCTestCase {
             caution: "standard",
             sex: "female",
             weightKG: 66,
-            plannedExerciseMinutes: 45,
             hydrationMode: .automatic,
             customHydrationTargetML: nil,
             displayUnit: "liters"
@@ -2514,7 +2509,7 @@ final class TrainingInductionTests: XCTestCase {
         }
         func guide(_ input: TrainingInduction.Input) -> [[String]] {
             TrainingInduction.planBriefing(
-                input: input, caution: "standard", sex: "male", weightKG: 80, plannedExerciseMinutes: 45,
+                input: input, caution: "standard", sex: "male", weightKG: 80,
                 hydrationMode: .custom, customHydrationTargetML: 2_550, displayUnit: "liters",
                 locale: language.language.locale, text: { language.text($0) }
             ).slides.map { slide in

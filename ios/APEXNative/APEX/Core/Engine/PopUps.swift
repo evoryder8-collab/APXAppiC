@@ -16,6 +16,8 @@ enum PopUps {
         /// A workout, a run, something open, something being typed.
         var isBusy: Bool
         var secondsOpen: TimeInterval
+        /// Without its first permission Apple Health gives nothing at all.
+        var healthWasNeverAsked = false
     }
 
     static let quietSeconds: TimeInterval = 120
@@ -24,7 +26,9 @@ enum PopUps {
     static func next(_ waiting: Set<PopUp>, showing: PopUp? = nil, at moment: Moment) -> PopUp? {
         if let showing, waiting.contains(showing) { return showing }
         guard !moment.isBusy else { return nil }
-        return waiting.sorted().first { !$0.waitsAfterOpening || moment.secondsOpen >= quietSeconds }
+        return waiting.sorted().first {
+            !$0.waitsAfterOpening || moment.secondsOpen >= quietSeconds || moment.healthWasNeverAsked
+        }
     }
 
     /// The moment of a completed day comes once, so nothing opens before it or over it. The receipt stays in front of it

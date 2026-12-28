@@ -39,7 +39,7 @@ final class PlanRevealTests: XCTestCase {
     }
 
     private func reveal(_ data: DashboardData, asked: Int? = 3) throws -> PlanReveal {
-        try XCTUnwrap(PlanReveal.make(from: data, today: start, waterML: 2_400, askedSessions: asked))
+        try XCTUnwrap(PlanReveal.make(from: data, today: start, water: 2_400...2_600, askedSessions: asked))
     }
 
     @MainActor func testAStandardPlanShowsItsOwnDaysMinutesAndEnd() throws {
@@ -63,7 +63,7 @@ final class PlanRevealTests: XCTestCase {
         XCTAssertLessThanOrEqual(minutes.upperBound, input.availableMinutes)
         let targets = try XCTUnwrap(data.nutritionTargets(on: start))
         XCTAssertEqual(page.daily, .init(calories: targets.targetCalories, proteinG: targets.proteinG, notes: []))
-        XCTAssertEqual(page.waterML, 2_400)
+        XCTAssertEqual(page.water, 2_400...2_600)
         XCTAssertEqual(page.points, AvatarStartingPoints.balanced)
     }
 
@@ -114,7 +114,39 @@ final class PlanRevealTests: XCTestCase {
     func testWithoutAProfileThereIsNothingToShow() {
         var data = person().data
         data.profile = nil
-        XCTAssertNil(PlanReveal.make(from: data, today: start, waterML: 2_400, askedSessions: 3))
+        XCTAssertNil(PlanReveal.make(from: data, today: start, water: 2_400...2_600, askedSessions: 3))
+    }
+
+    /// The page named the water of the day of the setup as the daily one, and its guide an average no day asks for.
+    @MainActor func testTheWaterIsWhatTheAppAsksForOnDaysWithAndWithoutTraining() throws {
+        for (sex, weight, minutes) in [("female", 64.5, 30), ("female", 64.5, 60), ("male", 82, 45)] {
+            var (data, input) = person { $0.startDate = Date().apexDateKey; $0.availableMinutes = minutes }
+            data.profile?.sex = sex
+            data.profile?.weightKG = weight
+            let owner = try XCTUnwrap(data.profile?.userID)
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer {
+                try? FileManager.default.removeItem(at: root)
+                EntitlementStore.shared.resetAccount()
+                PopUps.keepReveal(nil, ownerID: owner)
+            }
+            let session = AppSession(offlineStore: OfflineStore(rootURL: root))
+            session.data = data
+            session.debugConfigureSignedInOwner(owner)
+            PopUps.keepReveal(3, ownerID: owner)
+            let page = try XCTUnwrap(session.planReveal)
+            let days = try (1...7).map { offset in
+                let day = APEXDateMath.adding(days: offset, to: data.accountDay())
+                return (trains: session.trains(on: day),
+                        ml: session.hydrationTargetResolution(on: try XCTUnwrap(APEXDateMath.date(from: day))).targetML)
+            }
+            XCTAssertEqual(days.filter(\.trains).count, 3)
+            XCTAssertEqual(Set(days.filter { !$0.trains }.map(\.ml)), [page.water.lowerBound])
+            XCTAssertEqual(days.filter(\.trains).map(\.ml).max(), page.water.upperBound)
+            XCTAssertLessThan(page.water.lowerBound, page.water.upperBound)
+            let guide = TrainingInductionPanel.briefing(for: input, session: session, language: .shared)
+            XCTAssertEqual(guide.hydrationTargetML, page.water.lowerBound, "The guide is one tap away")
+        }
     }
 
     /// The deck after a rebuild said "5 sessions/week" to a person whose plan holds three.
@@ -124,7 +156,7 @@ final class PlanRevealTests: XCTestCase {
         input.sessionsPerWeek = 5
         input.painAreas = ["knee"]
         let briefing = TrainingInduction.planBriefing(
-            input: input, caution: "cautious", sex: "female", weightKG: 64.5, plannedExerciseMinutes: 45,
+            input: input, caution: "cautious", sex: "female", weightKG: 64.5,
             hydrationMode: .automatic, customHydrationTargetML: nil, displayUnit: "liters"
         )
         XCTAssertEqual(briefing.slides.first?.title, "12-week muscle-building · 3 sessions/week")

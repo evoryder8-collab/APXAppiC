@@ -3724,6 +3724,7 @@
 "%d easy sessions a week" = "%d sesiuni ușoare pe săptămână";
 "About %d minutes each" = "Cam %d minute fiecare";
 "About %d to %d minutes each" = "Între %d și %d minute fiecare";
+"More water on training days, up to %@" = "Mai multă apă în zilele de antrenament, până la %@";
 "%d-%d min" = "%d-%d min";
 "+ Item" = "+ Aliment";
 "AFTER" = "DUPĂ";

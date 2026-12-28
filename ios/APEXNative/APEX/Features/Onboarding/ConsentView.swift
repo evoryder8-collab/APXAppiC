@@ -22,7 +22,8 @@ struct ConsentView: View {
                 .ignoresSafeArea()
             switch page {
             case .reveal(let reveal):
-                PlanRevealView(reveal: reveal) {
+                // The guide can change the energy choice, so the numbers are read again.
+                PlanRevealView(reveal: session.planReveal ?? reveal) {
                     session.closePlanReveal()
                     showHealth()
                 }
