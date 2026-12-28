@@ -473,6 +473,28 @@ enum MealMemory {
         return provider.hasPrefix("apex-plan:")
     }
 
+    /// What the food picker lists before a word is typed: this meal's favourites, its history, then what else was used.
+    /// The website and the Watch share the order of `rank`, so the favourites are put first here and not there.
+    static func startingFoods(
+        ranked: [Food], foods: [Food], preferences: [String: FoodPreference], favourites: Set<String>, mode: Mode
+    ) -> [Food] {
+        /* Weekly memory means "what I eat on this weekday", so a populated
+           history is not diluted by generally-used foods. */
+        let onlyFavourites = mode == .weekly && !ranked.isEmpty
+        let rest = foods.filter { food in
+            if favourites.contains(food.id.lowercased()) { return true }
+            let preference = preferences[food.id.lowercased()]
+            return !onlyFavourites && (preference?.favourite == true || (preference?.usageCount ?? 0) > 0)
+        }.sorted { lhs, rhs in
+            let left = preferences[lhs.id.lowercased()]?.usageCount ?? 0, right = preferences[rhs.id.lowercased()]?.usageCount ?? 0
+            return left == right ? lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending : left > right
+        }
+        var seen: Set<String> = []
+        let memory = (ranked + rest).filter { seen.insert($0.id.lowercased()).inserted }
+        return memory.filter { favourites.contains($0.id.lowercased()) }
+            + memory.filter { !favourites.contains($0.id.lowercased()) }
+    }
+
     // MARK: - Ranking
 
     static func rank(

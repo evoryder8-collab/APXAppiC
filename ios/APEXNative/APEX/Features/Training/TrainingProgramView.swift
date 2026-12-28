@@ -1208,6 +1208,9 @@ struct TrackedWorkoutView: View {
     @State private var currentKey: String?
     @State private var hadProgress = false
     @State private var lastDecision = Date.distantPast
+    /// The set that was confirmed last: its tick draws itself, and the hand feels it once.
+    @State private var finishedKey: String?
+    @State private var finishedSets = 0
     @State private var askOpenSets = false
     @State private var startedAt = Date()
     @State private var didRestoreDraft = false
@@ -1316,6 +1319,7 @@ struct TrackedWorkoutView: View {
         } message: {
             Text(language.text("Could not save workout. Your progress is saved on this device. Try again."))
         }
+        .sensoryFeedback(.impact(weight: .medium), trigger: finishedSets)
         .onChange(of: setInputs) { _, _ in persistDraft() }
         .onChange(of: marks) { _, _ in persistDraft() }
         .alert(
@@ -1326,7 +1330,7 @@ struct TrackedWorkoutView: View {
             Button(language.text("Keep training"), role: .cancel) {}
         }
         .fullScreenCover(item: $completedSession) { finished in
-            WorkoutReceiptSheet(sessionID: finished.id, justFinished: true) {
+            WorkoutReceiptSheet(sessionID: finished.id, moment: finished.moment) {
                 completedSession = nil
                 dismiss()
             }
@@ -1470,9 +1474,13 @@ struct TrackedWorkoutView: View {
             currentKey = TrackedWorkout.setKey(for: input)
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: open ? "circle" : input.skipped ? "minus.circle" : "checkmark.circle.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(open || input.skipped ? APEXColor.secondaryInk : accent)
+                if input.skipped, !open {
+                    Image(systemName: "minus.circle")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                } else {
+                    FinishedSetTick(isDone: !open, draws: TrackedWorkout.setKey(for: input) == finishedKey, tint: accent)
+                }
                 StackingRow(from: .xxxLarge) {
                     Text(setName(input))
                         .font(APEXFont.mono(11, weight: .bold))
@@ -1637,6 +1645,8 @@ struct TrackedWorkoutView: View {
             }
             setInputs[index].skipped = false
             marks[key] = .done
+            finishedKey = key
+            finishedSets += 1
         }
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
             currentKey = LastTime.next(after: key, order: setOrder, inputs: setInputs, marks: marks)
@@ -1688,20 +1698,23 @@ struct TrackedWorkoutView: View {
         Task {
             defer { isSaving = false }
             do {
-                let finished = try await session.completeWorkout(
-                    day: day,
-                    setInputs: sets,
-                    lite: lite,
-                    startedAt: startedAt,
-                    qualityScore: PlayerTimeline.completionQuality(exercises: exercises, recorded: sets),
-                    completionDate: date,
-                    operation: operation
-                )
+                let finished = try await session.countingTheDay {
+                    try await session.completeWorkout(
+                        day: day,
+                        setInputs: sets,
+                        lite: lite,
+                        startedAt: startedAt,
+                        qualityScore: PlayerTimeline.completionQuality(exercises: exercises, recorded: sets),
+                        completionDate: date,
+                        operation: operation
+                    )
+                }
                 guard session.accountOperationIsCurrent(operation) else { return }
                 guard let finished else {
                     completionError = true
                     return
                 }
+                let earned = session.moment(after: finished, operation: operation)
                 clearDraft()
                 watchWorkoutStartTask?.cancel()
                 watchWorkoutStartTask = nil
@@ -1711,7 +1724,11 @@ struct TrackedWorkoutView: View {
                 }
                 watchWorkoutOperation = nil
                 watchWorkoutLaunchID = nil
+                await earned.wait(atMost: FinishedSession.patience)
+                guard session.accountOperationIsCurrent(operation) else { return }
                 completedSession = FinishedSession(id: finished)
+                let moment = await earned.value
+                completedSession?.moment = moment
             } catch is CancellationError {
                 if session.accountOperationIsCurrent(operation) { completionError = true }
                 return
@@ -2000,6 +2017,24 @@ struct WorkoutDayView: View {
     }
 }
 
+/// The tick of a set. The one just finished draws itself as its row appears; an older one stands there done.
+private struct FinishedSetTick: View {
+    let isDone: Bool
+    let tint: Color
+    @State private var drawn: Bool
+
+    init(isDone: Bool = true, draws: Bool = true, tint: Color) {
+        self.isDone = isDone
+        self.tint = tint
+        _drawn = State(initialValue: !draws)
+    }
+
+    var body: some View {
+        DrawnTick(isOn: isDone && drawn, tint: tint, size: 24)
+            .onAppear { drawn = true }
+    }
+}
+
 private enum WorkoutPlayerPhase: String, Codable {
     case warmup
     case active
@@ -2042,6 +2077,7 @@ struct WorkoutPlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .caption) private var restRingDiameter: CGFloat = 116
     @ScaledMetric(relativeTo: .caption) private var holdRingDiameter: CGFloat = 80
     @State private var language = LanguageState.shared
@@ -2102,6 +2138,8 @@ struct WorkoutPlayerView: View {
     @State private var setExecution = GuidedSetExecution(perSide: false)
     @State private var cadenceGate = GuidedCadenceGate()
     @State private var announcementFallback: Task<Void, Never>?
+    /// Sets this phone saw being finished, a skipped one left out: the hand feels each once.
+    @State private var finishedSets = 0
 
     /* Train together: when a room is attached, roomTick shows where the room
        is and presses go to the room instead of moving this player. */
@@ -2480,6 +2518,7 @@ struct WorkoutPlayerView: View {
         .background { APEXBackground() }
         .interactiveDismissDisabled()
         .onReceive(timer) { _ in tick() }
+        .sensoryFeedback(.impact(weight: .medium), trigger: finishedSets)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
         .onAppear {
@@ -2588,7 +2627,7 @@ struct WorkoutPlayerView: View {
         /* The receipt is the task now, not a glance, so it takes the screen
            and closing it closes the finished session with it. */
         .fullScreenCover(item: $completedSession) { finished in
-            WorkoutReceiptSheet(sessionID: finished.id, justFinished: true) {
+            WorkoutReceiptSheet(sessionID: finished.id, moment: finished.moment) {
                 completedSession = nil
                 dismiss()
             }
@@ -2796,18 +2835,21 @@ struct WorkoutPlayerView: View {
         finishingExternalSession = true
         Task {
             do {
-                let finished = try await session.completeWorkout(
-                    day: day,
-                    setInputs: recordedInputs,
-                    lite: lite,
-                    startedAt: startedAt,
-                    wearableLinkRequest: linkRequest,
-                    completionDate: date,
-                    operation: operation
-                )
+                let finished = try await session.countingTheDay {
+                    try await session.completeWorkout(
+                        day: day,
+                        setInputs: recordedInputs,
+                        lite: lite,
+                        startedAt: startedAt,
+                        wearableLinkRequest: linkRequest,
+                        completionDate: date,
+                        operation: operation
+                    )
+                }
                 guard session.accountOperationIsCurrent(operation) else { return }
                 isSaving = false
                 if let finished {
+                    let earned = session.moment(after: finished, operation: operation)
                     clearDraft()
                     watchWorkoutStartTask?.cancel()
                     watchWorkoutStartTask = nil
@@ -2818,7 +2860,11 @@ struct WorkoutPlayerView: View {
                     watchWorkoutOperation = nil
                     watchWorkoutLaunchID = nil
                     showAlreadyFinished = false
+                    await earned.wait(atMost: FinishedSession.patience)
+                    guard session.accountOperationIsCurrent(operation) else { return }
                     completedSession = FinishedSession(id: finished)
+                    let moment = await earned.value
+                    completedSession?.moment = moment
                 } else {
                     finishingExternalSession = false
                     showAlreadyFinished = false
@@ -2909,7 +2955,7 @@ struct WorkoutPlayerView: View {
                         .trim(from: 0, to: progressFraction)
                         .stroke(accent.gradient, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                        .animation(.snappy, value: progressFraction)
+                        .animation(reduceMotion ? nil : .snappy, value: progressFraction)
                 }
                 .frame(width: 26, height: 26)
                 Text("\(Int((progressFraction * 100).rounded()))%")
@@ -3005,7 +3051,7 @@ struct WorkoutPlayerView: View {
     }
 
     private func scrollToCurrent(_ proxy: ScrollViewProxy) {
-        withAnimation(.snappy) { proxy.scrollTo("\(currentIndex)-\(currentSet)", anchor: .center) }
+        withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo("\(currentIndex)-\(currentSet)", anchor: .center) }
     }
 
     /// Go back to a set that was missed, or forward to one being skipped.
@@ -3486,9 +3532,13 @@ struct WorkoutPlayerView: View {
                             }
                             VStack(alignment: .leading, spacing: 3) {
                                 wholeWords(language.text(last.exerciseName), size: 23, smallest: 15)
-                                Text("\(language.text(noun).capitalized) \(last.setNumber)")
-                                    .font(APEXFont.body(14, weight: .bold))
-                                    .foregroundStyle(APEXColor.secondaryInk)
+                                // Beside the short line: next to the name it would take the width its size depends on.
+                                HStack(spacing: 8) {
+                                    Text("\(language.text(noun).capitalized) \(last.setNumber)")
+                                        .font(APEXFont.body(14, weight: .bold))
+                                        .foregroundStyle(APEXColor.secondaryInk)
+                                    FinishedSetTick(tint: accent)
+                                }
                                 if let before = last.exerciseID.flatMap({ lastTime[$0]?[last.setNumber] }) {
                                     Text(language.format("Last time %@", ExerciseLogging.short(
                                         WorkoutReceipt.editInput(before), descriptor: ExerciseLogging.descriptor(for: last), language: language
@@ -3529,10 +3579,16 @@ struct WorkoutPlayerView: View {
     private var finalSetReviewCard: some View {
         GlassCard(radius: 34, padding: 22) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(language.text("REVIEW FINAL SET"))
-                    .font(APEXFont.mono(10, weight: .bold))
-                    .tracking(1.5)
-                    .foregroundStyle(APEXColor.violet)
+                HStack {
+                    Text(language.text("REVIEW FINAL SET"))
+                        .font(APEXFont.mono(10, weight: .bold))
+                        .tracking(1.5)
+                        .foregroundStyle(APEXColor.violet)
+                    if setInputs.last?.skipped == false {
+                        Spacer(minLength: 0)
+                        FinishedSetTick(tint: accent)
+                    }
+                }
                 if let lastIndex = setInputs.indices.last {
                     let last = setInputs[lastIndex]
                     wholeWords(language.format(
@@ -3554,9 +3610,6 @@ struct WorkoutPlayerView: View {
                     Button(language.text("Finish review")) {
                         guard lastSetResolved else { return }
                         phase = .complete
-                        let celebration = voiceOn ? VoicePart.boost(.done) : nil
-                        WorkoutAudioCoach.shared.speak([.line("cue.complete", fallback: language.text("Session complete"))] + [celebration].compactMap { $0 },
-                                                       enabled: voiceOn)
                     }
                     .buttonStyle(APEXPrimaryButtonStyle(color: accent))
                     .disabled(!lastSetResolved)
@@ -3572,11 +3625,9 @@ struct WorkoutPlayerView: View {
     private var completionCard: some View {
         GlassCard(radius: 34, padding: 24) {
             VStack(spacing: 18) {
-                Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 58))
-                    .foregroundStyle(accent)
-                Text(language.text(exercises.isEmpty ? (warmupOnly?.title ?? "Rest") : "Session complete"))
+                Text(language.text(exercises.isEmpty ? (warmupOnly?.title ?? "Rest") : "Check and save"))
                     .font(APEXFont.display(31))
+                    .multilineTextAlignment(.center)
                 if !exercises.isEmpty || warmupOnly != nil {
                     Text(completionSummary)
                         .font(APEXFont.body(13, weight: .semibold))
@@ -4142,6 +4193,7 @@ struct WorkoutPlayerView: View {
             skipped: recordSkipped
         )
         setInputs = GuidedWorkout.recording(input, pressedDone: !ranOut, in: setInputs)
+        if !recordSkipped { finishedSets += 1 }
 
         let finalSet = nextWorkPosition == nil
         subSecond = 0
@@ -4251,22 +4303,34 @@ struct WorkoutPlayerView: View {
         Task {
             defer { isSaving = false }
             do {
-                let finished = try await session.completeWorkout(
-                    day: day,
-                    setInputs: setInputs,
-                    lite: lite,
-                    startedAt: startedAt,
-                    finishedAt: performedFinish,
-                    qualityScore: PlayerTimeline.completionQuality(exercises: exercises, recorded: setInputs),
-                    warmupOnly: warmupOnly,
-                    completionDate: date,
-                    operation: operation
-                )
+                let finished = try await session.countingTheDay {
+                    try await session.completeWorkout(
+                        day: day,
+                        setInputs: setInputs,
+                        lite: lite,
+                        startedAt: startedAt,
+                        finishedAt: performedFinish,
+                        qualityScore: PlayerTimeline.completionQuality(exercises: exercises, recorded: setInputs),
+                        warmupOnly: warmupOnly,
+                        completionDate: date,
+                        operation: operation
+                    )
+                }
                 guard session.accountOperationIsCurrent(operation) else { return }
                 if let finished {
+                    let earned = session.moment(after: finished, operation: operation)
                     clearDraft()
                     stopWatchSession()
+                    if setInputs.contains(where: { !$0.skipped }) {
+                        let praise = voiceOn ? VoicePart.boost(.done) : nil
+                        WorkoutAudioCoach.shared.speak([.line("cue.complete", fallback: language.text("Session complete"))] + [praise].compactMap { $0 },
+                                                       enabled: voiceOn)
+                    }
+                    await earned.wait(atMost: FinishedSession.patience)
+                    guard session.accountOperationIsCurrent(operation) else { return }
                     completedSession = FinishedSession(id: finished)
+                    let moment = await earned.value
+                    completedSession?.moment = moment
                 } else {
                     completionError = true
                 }
@@ -4432,6 +4496,7 @@ struct WorkoutPlayerView: View {
             for: exercise, setNumber: position.setNumber, measuredWork: work,
             signedLoadKG: currentWeight, skipped: skipped
         ))
+        if !skipped, lastSeen != nil { finishedSets += 1 }
     }
 
     /// Skipping is this person's own; the room carries on.

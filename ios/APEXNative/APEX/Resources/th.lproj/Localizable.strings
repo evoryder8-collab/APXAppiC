@@ -2778,6 +2778,8 @@
 "TODAY'S SIGNAL" = "สัญญาณวันนี้";
 "Today’s signal" = "สัญญาณวันนี้";
 "Toggle favourite" = "สลับรายการโปรด";
+"Make it a favourite and it is first next time." = "เพิ่มเป็นรายการโปรด แล้วครั้งหน้าจะขึ้นเป็นรายการแรก";
+"Make favourite" = "เพิ่มเป็นรายการโปรด";
 "Tolerance and needs vary. FITR MAX does not automatically introduce new race-day products." = "การยอมรับและความต้องการแตกต่างกัน FITR MAX จะไม่เพิ่มผลิตภัณฑ์ใหม่ในวันแข่งโดยอัตโนมัติ";
 "tolerance-based" = "ปรับตามที่ร่างกายรับได้";
 "Tomatoes" = "มะเขือเทศ";
@@ -4540,6 +4542,7 @@
 "Female" = "ผู้หญิง";
 "Final 72 h: heavy pulling and spinal loading swapped for thoracic work" = "72 ชม. สุดท้าย: เปลี่ยนท่าดึงหนักและท่าที่กดทับกระดูกสันหลังเป็นการฝึกหลังส่วนบน";
 "Finish review" = "เสร็จสิ้นการตรวจทาน";
+"Check and save" = "ตรวจสอบแล้วบันทึก";
 "First clean baseline recorded. This becomes the comparison point for your next session." = "บันทึกค่าพื้นฐานแรกที่สมบูรณ์แล้ว ค่านี้จะใช้เป็นจุดเปรียบเทียบสำหรับเซสชันถัดไปของคุณ";
 "First session, pick a comfortable load" = "เซสชันแรก เลือกน้ำหนักที่ทำได้สบาย ๆ";
 "Five quick cards before you begin" = "การ์ดสั้น ๆ 5 ใบก่อนเริ่ม";
@@ -5606,6 +5609,7 @@
 "Invitation ready" = "คำเชิญพร้อมแล้ว";
 "Share this private link with your client. No email has been sent automatically." = "แชร์ลิงก์ส่วนตัวนี้ให้ลูกค้าของคุณ ระบบยังไม่ได้ส่งอีเมลโดยอัตโนมัติ";
 "Same as yesterday" = "เหมือนเมื่อวาน";
+"You built this one by hand last time. Tap it and every food is filled in." = "ครั้งก่อนคุณใส่อาหารมื้อนี้ทีละอย่าง แตะแถวนั้นแล้วอาหารทุกอย่างจะถูกใส่ให้ครบ";
 "Your usual breakfast" = "อาหารเช้าประจำของคุณ";
 "Your usual lunch" = "อาหารกลางวันประจำของคุณ";
 "Your usual dinner" = "มื้อเย็นประจำของคุณ";

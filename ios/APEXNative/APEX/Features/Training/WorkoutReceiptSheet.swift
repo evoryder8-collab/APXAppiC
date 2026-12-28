@@ -3,8 +3,40 @@ import SwiftUI
 /// Identifies the session a receipt belongs to. A named type rather than
 /// conforming UUID itself, which would be a retroactive conformance on a
 /// standard library type.
-struct FinishedSession: Identifiable, Hashable, Sendable {
+struct FinishedSession: Identifiable, Equatable, Sendable {
     let id: UUID
+    /// What the save earned. Only the line after a person's own save fills it. Await it before that line, never in it:
+    /// the assignment holds the old item while it waits, and would open a receipt again that was closed meanwhile.
+    var moment: Celebration.Moment?
+
+    /// Seconds a receipt waits for its moment. One that takes longer arrives on the open page.
+    static let patience = 0.4
+}
+
+extension AppSession {
+    /// What a workout saved a moment ago earned, together with a day it completed. It is remembered here, so it is
+    /// shown once. The history is read beside the main thread: it grows with every year of training.
+    /// `onlyIfEarned` gives none, and leaves a completed day to its own card, when the workout has nothing but its number.
+    func moment(after workoutID: UUID, operation: AccountOperationLease, onlyIfEarned: Bool = false) -> Task<Celebration.Moment?, Never> {
+        let snapshot = data, owner = operation.ownerID
+        let awards = portalDestinationIsAllowed(.avatar)
+        let week = snapshot.workoutSessions.first { $0.id == workoutID }.map { Celebration.week(of: $0.date) } ?? []
+        let schedules = Dictionary(week.map { ($0, trainingSchedule(on: $0)) }, uniquingKeysWith: { first, _ in first })
+        return Task {
+            let events = await Task.detached(priority: .userInitiated) {
+                Celebration.afterWorkout(workoutID, owner: owner, data: snapshot, awards: awards) { date in
+                    schedules[date]?.plans(in: snapshot, on: date, lite: false).contains { !$0.exercises.isEmpty } ?? false
+                }
+            }.value
+            let shown = Celebration.shown(ownerID: owner, defaults: defaults)
+            guard accountOperationIsCurrent(operation),
+                  !onlyIfEarned || (Celebration.moment(events, shown: shown)?.events.count ?? 0) > 1,
+                  let moment = Celebration.moment(events + (dayMoment?.events ?? []), shown: shown) else { return nil }
+            dayMoment = nil
+            Celebration.remember(moment, today: data.accountDay(), ownerID: owner, defaults: defaults)
+            return moment
+        }
+    }
 }
 
 /*
@@ -18,10 +50,12 @@ struct FinishedSession: Identifiable, Hashable, Sendable {
 struct WorkoutReceiptSheet: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var language = LanguageState.shared
     let sessionID: UUID
-    /// Shown straight after the workout was finished, the one moment a new medal is announced.
-    var justFinished = false
+    /// What this workout earned, given only straight after it was saved. A set changed here never plays it again.
+    var moment: Celebration.Moment?
     var onClose: () -> Void = {}
     @State private var showTimingEditor = false
     @State private var timingSaved = false
@@ -35,6 +69,9 @@ struct WorkoutReceiptSheet: View {
     @State private var plannedSetsAdded = false
     @State private var showMovementPicker = false
     @State private var movementQuery = ""
+    /// The receipt under a card that opens with the page comes in when the card has played, or at the first touch.
+    /// Done stands there from the start.
+    @State private var isLaidOut = false
 
     private var ownedReceipt: WorkoutSession? {
         guard let owner = session.accountOperationLease()?.ownerID else { return nil }
@@ -80,18 +117,6 @@ struct WorkoutReceiptSheet: View {
         return WorkoutReceipt.summarize(logs, exercises: session.data.exercises, bodyKG: body)
     }
 
-    /// Medals this workout raised. A medal held before it, earned before this build included, is never new here.
-    private var newMedals: [SkillMedals.Award] {
-        guard justFinished, session.portalDestinationIsAllowed(.avatar), let receipt = ownedReceipt else { return [] }
-        return SkillMedals.raised(by: receipt.id, ownerID: receipt.userID, sessions: session.data.workoutSessions,
-                                  logs: session.data.workoutLogs, exercises: session.data.exercises)
-    }
-
-    private var newRanks: [ExerciseRanks.Standing] {
-        guard justFinished, session.portalDestinationIsAllowed(.avatar), let receipt = ownedReceipt else { return [] }
-        return ExerciseRanks.raised(by: receipt.id, ownerID: receipt.userID, data: session.data)
-    }
-
     private var insights: [StrengthProgress.SessionInsight] {
         StrengthProgress.sessionInsights(
             sessions: session.data.workoutSessions,
@@ -100,69 +125,72 @@ struct WorkoutReceiptSheet: View {
         )
     }
 
+    @ViewBuilder private var details: some View {
+        if let receipt = ownedReceipt {
+            let watch = WearableWorkoutLinking.receiptRecordings(of: receipt, in: session.data)
+            ReceiptWatchSummary(workoutID: receipt.id, recordings: watch.linked,
+                                available: watch.available, editable: true)
+            Button {
+                timingSaved = false
+                showTimingEditor = true
+            } label: {
+                StackingRow(spacing: 12, from: .xxxLarge) {
+                    Image(systemName: "calendar.badge.clock")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(language.text("Workout date and time"))
+                            .font(APEXFont.body(14, weight: .bold, cap: 39))
+                        Text(WorkoutReceipt.externalDateText(receipt.date, locale: language.language.locale, timeZone: timeZone))
+                            .font(APEXFont.body(12))
+                        appTiming(receipt, linked: !watch.linked.isEmpty)
+                            .font(APEXFont.body(12, weight: .semibold))
+                    }
+                    if textSize < .xxxLarge { Spacer(minLength: 8) }
+                    Text(language.text("Edit"))
+                        .font(APEXFont.body(13, weight: .semibold))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(APEXColor.violet)
+                .padding(16)
+                .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("workout-edit-timing")
+        }
+        if timingSaved {
+            Label(language.text("Workout date and time saved."), systemImage: "checkmark.circle.fill")
+                .font(APEXFont.body(12, weight: .semibold))
+                .foregroundStyle(APEXColor.green)
+                .accessibilityIdentifier("workout-timing-saved")
+        }
+        if let receipt = ownedReceipt, let warmup = PlayerTimeline.WarmupOnly(notes: receipt.notes) {
+            Label("\(language.text(warmup.title)) · \(String(format: "%d:%02d", warmup.seconds / 60, warmup.seconds % 60))", systemImage: "timer")
+                .font(APEXFont.display(24))
+                .accessibilityIdentifier("workout-warmup-duration")
+        } else {
+            metrics
+            if !insights.isEmpty { signal }
+            missingSets
+            if plannedSetsAdded {
+                Label(language.text("These sets come from the plan. Change any set to what was really done."), systemImage: "info.circle")
+                    .font(APEXFont.body(12, weight: .semibold))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .accessibilityIdentifier("workout-planned-sets-added")
+            }
+            breakdown
+        }
+    }
+
+    private func layOut(_ animation: Animation = APEXMotion.calm) {
+        guard !isLaidOut else { return }
+        withAnimation(animation) { isLaidOut = true }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                let medals = newMedals
-                if !medals.isEmpty {
-                    NewMedalsCard(medals: medals)
-                }
-                ForEach(newRanks) { rank in
-                    RankPromotion(row: rank)
-                }
-                if let receipt = ownedReceipt {
-                    let watch = WearableWorkoutLinking.receiptRecordings(of: receipt, in: session.data)
-                    ReceiptWatchSummary(workoutID: receipt.id, recordings: watch.linked,
-                                        available: watch.available, editable: true)
-                    Button {
-                        timingSaved = false
-                        showTimingEditor = true
-                    } label: {
-                        StackingRow(spacing: 12, from: .xxxLarge) {
-                            Image(systemName: "calendar.badge.clock")
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(language.text("Workout date and time"))
-                                    .font(APEXFont.body(14, weight: .bold, cap: 39))
-                                Text(WorkoutReceipt.externalDateText(receipt.date, locale: language.language.locale, timeZone: timeZone))
-                                    .font(APEXFont.body(12))
-                                appTiming(receipt, linked: !watch.linked.isEmpty)
-                                    .font(APEXFont.body(12, weight: .semibold))
-                            }
-                            if textSize < .xxxLarge { Spacer(minLength: 8) }
-                            Text(language.text("Edit"))
-                                .font(APEXFont.body(13, weight: .semibold))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .foregroundStyle(APEXColor.violet)
-                        .padding(16)
-                        .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("workout-edit-timing")
-                }
-                if timingSaved {
-                    Label(language.text("Workout date and time saved."), systemImage: "checkmark.circle.fill")
-                        .font(APEXFont.body(12, weight: .semibold))
-                        .foregroundStyle(APEXColor.green)
-                        .accessibilityIdentifier("workout-timing-saved")
-                }
-                if let receipt = ownedReceipt, let warmup = PlayerTimeline.WarmupOnly(notes: receipt.notes) {
-                    Label("\(language.text(warmup.title)) · \(String(format: "%d:%02d", warmup.seconds / 60, warmup.seconds % 60))", systemImage: "timer")
-                        .font(APEXFont.display(24))
-                        .accessibilityIdentifier("workout-warmup-duration")
-                } else {
-                    metrics
-                    if !insights.isEmpty { signal }
-                    missingSets
-                    if plannedSetsAdded {
-                        Label(language.text("These sets come from the plan. Change any set to what was really done."), systemImage: "info.circle")
-                            .font(APEXFont.body(12, weight: .semibold))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                            .accessibilityIdentifier("workout-planned-sets-added")
-                    }
-                    breakdown
-                }
+                if let moment { CelebrationCard(moment: moment) }
+                details.opacity(isLaidOut ? 1 : 0)
                 Button(action: onClose) {
                     Text(language.text("Done"))
                         .font(APEXFont.body(15, weight: .bold))
@@ -175,6 +203,15 @@ struct WorkoutReceiptSheet: View {
                 .accessibilityIdentifier("workout-receipt-done")
             }
             .padding(18)
+            .animation(APEXMotion.calm, value: moment)
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -8 } action: { if $0 { layOut() } }
+        }
+        .simultaneousGesture(TapGesture().onEnded { layOut() }, including: isLaidOut ? .subviews : .all)
+        .onAppear { if moment == nil || reduceMotion || voiceOver { isLaidOut = true } }
+        .task {
+            // The cover takes 0.35 seconds to come to rest, the number and its lines 1.3.
+            try? await Task.sleep(for: .seconds(1.65))
+            layOut(.easeOut(duration: 0.6))
         }
         .background(APEXBackground())
         .confirmationDialog(
@@ -235,7 +272,7 @@ struct WorkoutReceiptSheet: View {
     private var metrics: some View {
         VStack(alignment: .leading, spacing: 6) {
             TileRow(spacing: 9) {
-                metric(language.text("Loaded volume"), value: volumeText)
+                metric(language.text("Loaded volume"), value: volumeText, identifier: "workout-receipt-loaded-volume")
                 metric(language.text("Working sets"), value: String(summary.workingSets))
                 metric(language.text("Movements"), value: String(summary.movements))
             }
@@ -284,7 +321,7 @@ struct WorkoutReceiptSheet: View {
         summary.volumeUnknown ? "—" : WorkoutReceipt.kilograms(summary.loadedVolumeKG) + summary.volumeMarker
     }
 
-    private func metric(_ label: String, value: String) -> some View {
+    private func metric(_ label: String, value: String, identifier: String = "") -> some View {
         VStack(alignment: .leading, spacing: 3) {
             WholeWordText(text: label.uppercased())
                 .font(APEXFont.mono(8))
@@ -296,6 +333,7 @@ struct WorkoutReceiptSheet: View {
                 .foregroundStyle(APEXColor.ink)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
+                .accessibilityIdentifier(identifier)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -1510,95 +1548,4 @@ struct CompletedWorkoutHistoryCards: View {
         return formatter.string(from: finished)
     }
 
-}
-
-/// The reward moment on a fresh receipt: each medal the workout earned lands once, with a gleam across the metal.
-/// Reduce Motion shows the same medals still.
-private struct NewMedalsCard: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var language = LanguageState.shared
-    @State private var landed = false
-    @State private var gleam: CGFloat = -1
-    let medals: [SkillMedals.Award]
-
-    private var top: SkillMedals.Level { medals.compactMap { $0.gained.last }.max() ?? .bronze }
-
-    var body: some View {
-        // A medal's name never breaks inside a word: when it does not fit beside its disc, every disc sits above,
-        // and at the largest text sizes, where "Bronzemedaille" is wider than any phone, the metal alone is named.
-        ViewThatFits(in: .horizontal) {
-            rows(AnyLayout(HStackLayout(spacing: 16)), name: \.medalName)
-            rows(AnyLayout(VStackLayout(alignment: .leading, spacing: 10)), name: \.medalName)
-            rows(AnyLayout(VStackLayout(alignment: .leading, spacing: 10)), name: \.name)
-        }
-        .foregroundStyle(.white)
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MedalGlass(glow: top.metal.mid, cornerRadius: 28))
-        .accessibilityIdentifier("workout-receipt-new-medals")
-        .sensoryFeedback(.success, trigger: landed)
-        .onAppear {
-            guard !reduceMotion else {
-                landed = true
-                return
-            }
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.6)) { landed = true }
-            withAnimation(.easeInOut(duration: 0.9).delay(0.45)) { gleam = 1 }
-        }
-    }
-
-    private func rows(_ row: AnyLayout, name: KeyPath<SkillMedals.Level, String>) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ForEach(medals, id: \.standing.drill.movementID) { award in
-                let medal = award.standing
-                if let level = award.gained.last {
-                    row {
-                        VStack(spacing: -5) {
-                            MedalDisc(level: level, size: 76, movementID: medal.drill.movementID)
-                                .overlay {
-                                    LinearGradient(colors: [.clear, .white.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
-                                        .frame(width: 22)
-                                        .rotationEffect(.degrees(18))
-                                        .offset(x: gleam * 76)
-                                        .frame(width: 76, height: 76)
-                                        .mask(Circle())
-                                        .blendMode(.plusLighter)
-                                }
-                                .scaleEffect(landed ? 1 : 0.5)
-                                .opacity(landed ? 1 : 0)
-                            if award.gained.count > 1 {
-                                HStack(spacing: -3) {
-                                    ForEach(award.gained.dropLast(), id: \.self) { tier in
-                                        MedalDisc(level: tier, size: 30)
-                                    }
-                                }
-                            }
-                        }
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(language.text(level[keyPath: name]))
-                                .font(APEXFont.display(22))
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityLabel(language.text(level.medalName))
-                            if award.gained.count > 1 {
-                                Text("+ " + award.gained.dropLast().map { language.text($0.name) }.joined(separator: " · "))
-                                    .font(APEXFont.body(14, weight: .bold))
-                                    .foregroundStyle(level.metal.light)
-                            }
-                            Text((medal.drill.bronze == nil ? "" : language.text("Chapter 2") + " · ") + language.text(medal.drill.name))
-                                .font(APEXFont.body(16, weight: .bold))
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
-                            Text(medal.current(language))
-                                .font(APEXFont.body(14, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.74))
-                                .fixedSize(horizontal: false, vertical: true)
-                                // Wraps in the width left, so only the medal's name picks the layout.
-                                .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-    }
 }

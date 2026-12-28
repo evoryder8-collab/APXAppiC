@@ -2188,6 +2188,7 @@
 "Female" = "Weiblich";
 "Final 72 h: heavy pulling and spinal loading swapped for thoracic work" = "Letzte 72 h: schweres Ziehen und Wirbelsäulenbelastung durch Übungen für die Brustwirbelsäule ersetzt";
 "Finish review" = "Prüfung abschliessen";
+"Check and save" = "Prüefe und sichere";
 "Finish workout" = "Workout beenden";
 "Save as skipped" = "Als übersprunge speichere";
 "%d sets are still open. Save them as skipped?" = "%d Sätz sind no offe. Als übersprunge speichere?";
@@ -4728,6 +4729,8 @@
 "Today’s session" = "Heutige Einheit";
 "Today’s signal" = "Das heutige Signal";
 "Toggle favourite" = "Favorit umschalten";
+"Make it a favourite and it is first next time." = "Mach s zum Favorit, denn staht s s nächscht Mal zoberscht.";
+"Make favourite" = "Favorisiere";
 "Tolerance and needs vary. FITR MAX does not automatically introduce new race-day products." = "Verträglichkeit und Bedarf sind individuell. FITR MAX führt nicht automatisch neue Produkte für den Wettkampftag ein.";
 "Tomorrow contains lower-body work, so today’s run should add aerobic volume without carrying avoidable fatigue forward." = "Morgen steht Unterkörpertraining an, daher sollte der heutige Lauf aerobes Volumen bringen, ohne vermeidbare Ermüdung mitzunehmen.";
 "Tongkat Ali" = "Tongkat Ali";
@@ -5627,6 +5630,7 @@
 "Invitation ready" = "D Iiladig isch parat";
 "Share this private link with your client. No email has been sent automatically." = "Teil de privat Link mit dim Chund. Es isch nöd automatisch es E-Mail verschickt worde.";
 "Same as yesterday" = "Wie geschter";
+"You built this one by hand last time. Tap it and every food is filled in." = "S letscht Mal hesch das vo Hand zämegstellt. Tipp druf und alli Läbesmittel sind iitreit.";
 "Your usual breakfast" = "Dis übliche Zmorge";
 "Your usual lunch" = "Dis übliche Zmittag";
 "Your usual dinner" = "Dis übliche Znacht";

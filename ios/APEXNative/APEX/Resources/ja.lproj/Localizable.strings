@@ -2188,6 +2188,7 @@
 "Female" = "女性";
 "Final 72 h: heavy pulling and spinal loading swapped for thoracic work" = "最後の72時間: 高重量のプル系と背骨に負荷のかかる種目を、胸椎のエクササイズに変更";
 "Finish review" = "レビューを完了";
+"Check and save" = "確認して保存";
 "Finish workout" = "ワークアウトを終了";
 "Save as skipped" = "スキップとして保存";
 "%d sets are still open. Save them as skipped?" = "あと%dセット残っています。スキップとして保存しますか？";
@@ -4728,6 +4729,8 @@
 "Today’s session" = "今日のセッション";
 "Today’s signal" = "今日の指標";
 "Toggle favourite" = "お気に入りを切り替え";
+"Make it a favourite and it is first next time." = "お気に入りにすると、次回は一番上に表示されます。";
+"Make favourite" = "お気に入りにする";
 "Tolerance and needs vary. FITR MAX does not automatically introduce new race-day products." = "許容量や必要量には個人差があります。FITR MAXがレース当日に新しい補給食を自動で取り入れることはありません。";
 "Tomorrow contains lower-body work, so today’s run should add aerobic volume without carrying avoidable fatigue forward." = "明日は下半身のトレーニングがあるため、今日のランは避けられる疲労を残さずに有酸素の量を積みましょう。";
 "Tongkat Ali" = "トンカット・アリ";
@@ -5627,6 +5630,7 @@
 "Invitation ready" = "招待の準備ができました";
 "Share this private link with your client. No email has been sent automatically." = "この専用リンクをクライアントに共有してください。メールは自動送信されていません。";
 "Same as yesterday" = "昨日と同じ";
+"You built this one by hand last time. Tap it and every food is filled in." = "前回はこの食事を1品ずつ入力しました。タップすると、すべての食品がまとめて入ります。";
 "Your usual breakfast" = "いつもの朝食";
 "Your usual lunch" = "いつもの昼食";
 "Your usual dinner" = "いつもの夕食";

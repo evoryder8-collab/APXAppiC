@@ -332,4 +332,56 @@ extension XCTestCase {
     }
 
     /// Every tap of a new meal with two foods, from its open page to the saved meal.
+
+    /// The second of the two ways to train, on the day's page and in the calendar alike.
+    func trackedButton(in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier IN %@", ["workout-start-session", "day-sheet-start"]))
+            .element(boundBy: 1)
+    }
+
+    func openTrackedForm(_ app: XCUIApplication) {
+        let start = trackedButton(in: app)
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilVisible(start, in: app))
+        if start.frame.maxY > app.frame.height * 0.8 { app.swipeUp() }
+        tapClearOfDock(start)
+        XCTAssertTrue(app.textFields["exercise-fact-reps"].firstMatch.waitForExistence(timeout: 6))
+    }
+
+    func openTrackedDay(_ app: XCUIApplication) {
+        openFirstTrainingDay(app)
+        openTrackedForm(app)
+    }
+
+    func openQuickLog(_ arguments: [String] = []) -> XCUIApplication {
+        let app = configuredApp()
+        app.launchArguments += arguments
+        app.launch()
+        let simple = app.buttons[arguments.contains("de") ? "EINFACH" : "SIMPLE"]
+        XCTAssertTrue(simple.waitForExistence(timeout: 8))
+        simple.tap()
+        let quickLog = app.buttons["simple-quick-log"]
+        XCTAssertTrue(scrollUntilVisible(quickLog, in: app, attempts: 30))
+        quickLog.tap()
+        XCTAssertTrue(app.buttons["manual-workout-add"].waitForExistence(timeout: 4))
+        return app
+    }
+
+    func openFinishedLSitReceipt(_ flags: [String] = []) -> XCUIApplication {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-medal-receipt"] + flags
+        app.launch()
+        openFirstTrainingDay(app)
+        let start = app.buttons["workout-start-session"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilVisible(start, in: app))
+        app.swipeUp()
+        tapClearOfDock(start)
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-complete"].waitForExistence(timeout: 8))
+        let save = app.buttons["workout-save"]
+        XCTAssertTrue(scrollUntilVisible(save, in: app))
+        tapClearOfDock(save)
+        XCTAssertTrue(app.buttons["workout-receipt-done"].waitForExistence(timeout: 8))
+        return app
+    }
 }

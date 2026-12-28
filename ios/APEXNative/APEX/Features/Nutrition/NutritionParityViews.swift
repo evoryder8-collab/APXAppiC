@@ -2485,12 +2485,9 @@ struct NutritionCalendarSheet: View {
         isWorking = true
         Task {
             do {
-                try await session.copyNutritionDay(
-                    from: source,
-                    to: destination,
-                    mealIDs: mealIDs,
-                    operation: operation
-                )
+                try await session.countingTheDay {
+                    try await session.copyNutritionDay(from: source, to: destination, mealIDs: mealIDs, operation: operation)
+                }
                 guard session.accountOperationIsCurrent(operation) else { return }
                 onSelect(destination)
                 copiedSource = nil

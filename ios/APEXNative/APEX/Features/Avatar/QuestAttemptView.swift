@@ -18,6 +18,7 @@ struct QuestAttemptView: View {
     struct Score {
         let row: SkillMedals.Standing
         let earned: [SkillMedals.Level]
+        let record: Bool
         let headline: String
         let submitted: String?
         let week: Int
@@ -165,9 +166,11 @@ struct QuestAttemptView: View {
         Task { @MainActor in
             defer { saving = false }
             do {
-                guard try await session.saveManualWorkout(date: date, title: language.text("Challenge test") + " · " + language.text(drill.name),
-                    exercises: [set], draftID: attempt.id, operation: operation), session.accountOperationIsCurrent(operation)
-                else { failed = true; return }
+                let saved = try await session.countingTheDay {
+                    try await session.saveManualWorkout(date: date, title: language.text("Challenge test") + " · " + language.text(drill.name),
+                                                        exercises: [set], draftID: attempt.id, operation: operation)
+                }
+                guard saved, session.accountOperationIsCurrent(operation) else { failed = true; return }
                 let rows = session.medalStandings(for: operation.ownerID)
                 guard let row = rows.first(where: { $0.drill == drill }), row.practiceDates.contains(date)
                 else { failed = true; return }
@@ -178,10 +181,14 @@ struct QuestAttemptView: View {
                 let submitted = ExerciseRanks.testReps(raw).map { value in
                     input == .reps ? (value == 1 ? language.text("1 rep") : language.format("%d reps", value)) : row.amount(value, language)
                 }
-                result = Score(row: row, earned: gains, headline: headline,
+                let unlocked = rows.count > history.count
+                Celebration.remember(Celebration.Moment(
+                    events: gains.map { .medal(movementID: drill.movementID, level: $0) } + (unlocked ? [.chapter(1)] : [])
+                ), today: date, ownerID: operation.ownerID, defaults: session.defaults)
+                result = Score(row: row, earned: gains, record: record, headline: headline,
                                submitted: input == .seconds && row.bestHoldSeconds == ExerciseRanks.testReps(raw) ? nil : submitted,
                                week: session.questHistory(for: operation.ownerID).current.count,
-                               unlocked: rows.count > history.count)
+                               unlocked: unlocked)
             } catch { failed = true }
         }
     }
@@ -190,13 +197,14 @@ struct QuestAttemptView: View {
 private struct QuestVictory: View {
     let score: QuestAttemptView.Score
     @State private var language = LanguageState.shared
-    @State private var show = false
-    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         VStack(spacing: 18) {
             if score.earned.isEmpty {
-                Image(systemName: "checkmark.seal.fill").font(.system(size: 58)).foregroundStyle(rankMint)
+                Image(systemName: score.record ? "trophy.fill" : "checkmark.circle.fill")
+                    .font(.system(size: 58)).foregroundStyle(score.record ? Color.yellow : rankMint)
+                    .modifier(EarnedLanding(earned: score.record))
+                    .accessibilityHidden(true)
             } else {
                 TileRow(spacing: 6) {
                     ForEach(score.earned, id: \.self) { level in
@@ -208,11 +216,9 @@ private struct QuestVictory: View {
                         .frame(maxWidth: .infinity)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("quest.medal.\(level.rawValue)")
-                        .scaleEffect(show || reduced ? 1 : 0.25)
-                        .rotationEffect(.degrees(show || reduced ? 0 : -18))
-                        .animation(reduced ? nil : .spring(duration: 0.58, bounce: 0.38).delay(Double(level.rawValue - 1) * 0.18), value: show)
                     }
                 }
+                .modifier(EarnedLanding(earned: true))
             }
             Text(language.text(score.headline)).font(.title.bold())
             if let submitted = score.submitted { Text(submitted).font(.title.bold()) }
@@ -227,7 +233,5 @@ private struct QuestVictory: View {
             QuestTrail(count: score.week).padding(16).background(.white.opacity(0.06), in: .rect(cornerRadius: 22))
         }
         .multilineTextAlignment(.center)
-        .onAppear { show = true }
-        .sensoryFeedback(.success, trigger: show)
     }
 }

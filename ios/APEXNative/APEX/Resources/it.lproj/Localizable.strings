@@ -2188,6 +2188,7 @@
 "Female" = "Femmina";
 "Final 72 h: heavy pulling and spinal loading swapped for thoracic work" = "Ultime 72 h: tirate pesanti e carico sulla colonna sostituiti da lavoro toracico";
 "Finish review" = "Termina revisione";
+"Check and save" = "Controlla e salva";
 "Finish workout" = "Termina allenamento";
 "Save as skipped" = "Salva come saltato";
 "%d sets are still open. Save them as skipped?" = "%d serie sono ancora aperte. Salvarle come saltate?";
@@ -4728,6 +4729,8 @@
 "Today’s session" = "Sessione di oggi";
 "Today’s signal" = "Segnale di oggi";
 "Toggle favourite" = "Attiva/disattiva preferito";
+"Make it a favourite and it is first next time." = "Rendilo preferito e la prossima volta sarà il primo.";
+"Make favourite" = "Rendi preferito";
 "Tolerance and needs vary. FITR MAX does not automatically introduce new race-day products." = "Tolleranza e necessità variano. FITR MAX non introduce automaticamente nuovi prodotti da gara.";
 "Tomorrow contains lower-body work, so today’s run should add aerobic volume without carrying avoidable fatigue forward." = "Domani c'è lavoro per la parte inferiore, quindi la corsa di oggi dovrebbe aggiungere volume aerobico senza portarsi dietro fatica evitabile.";
 "Tongkat Ali" = "Tongkat Ali";
@@ -5628,6 +5631,7 @@
 "Invitation ready" = "Invito pronto";
 "Share this private link with your client. No email has been sent automatically." = "Condividi questo link privato con il tuo cliente. Non è stata inviata alcuna email automaticamente.";
 "Same as yesterday" = "Come ieri";
+"You built this one by hand last time. Tap it and every food is filled in." = "L'ultima volta hai aggiunto questi alimenti uno per uno. Tocca la riga e vengono inseriti tutti.";
 "Your usual breakfast" = "La tua colazione abituale";
 "Your usual lunch" = "Il tuo pranzo abituale";
 "Your usual dinner" = "La tua cena abituale";

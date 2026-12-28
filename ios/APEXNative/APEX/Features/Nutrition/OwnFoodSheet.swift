@@ -270,7 +270,8 @@ struct OwnFoodSheet: View {
             do {
                 let food = try await work(operation)
                 guard session.accountOperationIsCurrent(operation) else { return }
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                // A deleted food comes back as nothing.
+                if food != nil { UINotificationFeedbackGenerator().notificationOccurred(.success) }
                 onDone(food)
                 dismiss()
             } catch is CancellationError {

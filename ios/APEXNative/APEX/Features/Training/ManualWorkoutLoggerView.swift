@@ -29,6 +29,7 @@ struct ManualWorkoutLoggerView: View {
     @State private var problem: String?
     @State private var draftReceiptID = UUID()
     @State private var isSaving = false
+    @State private var receipt: FinishedSession?
     @State private var watchChoice: WearableLinkRequest = .automatic
     @State private var watchOffers = WatchOffers()
 
@@ -189,6 +190,13 @@ struct ManualWorkoutLoggerView: View {
                 get: { problem != nil }, set: { if !$0 { problem = nil } }
             )) {
                 Button(language.text("OK"), role: .cancel) {}
+            }
+            .fullScreenCover(item: $receipt) { saved in
+                WorkoutReceiptSheet(sessionID: saved.id, moment: saved.moment) {
+                    receipt = nil
+                    close()
+                }
+                .environment(session)
             }
             .onAppear(perform: load)
             .onChange(of: offerInputs, initial: true) { watchOffers = freshWatchOffers() }
@@ -466,6 +474,11 @@ struct ManualWorkoutLoggerView: View {
         )
     }
 
+    private func close() {
+        onSaved()
+        dismiss()
+    }
+
     private func save() {
         guard !isSaving, let operation = session.accountOperationLease() else { return }
         isSaving = true
@@ -478,15 +491,17 @@ struct ManualWorkoutLoggerView: View {
             defer { isSaving = false }
             do {
                 try await Task.sleep(for: .milliseconds(50))
-                let saved = try await session.saveManualWorkout(
-                    date: day,
-                    title: title,
-                    exercises: exercises,
-                    draftID: draftReceiptID,
-                    editing: editing?.id,
-                    recording: attached?.id,
-                    operation: operation
-                )
+                let saved = try await session.countingTheDay {
+                    try await session.saveManualWorkout(
+                        date: day,
+                        title: title,
+                        exercises: exercises,
+                        draftID: draftReceiptID,
+                        editing: editing?.id,
+                        recording: attached?.id,
+                        operation: operation
+                    )
+                }
                 guard session.accountOperationIsCurrent(operation) else { return }
                 if saved, removed, !offers.fitting.isEmpty {
                     // Removed by the person: none of these recordings is this workout, so none is paired with it later. One
@@ -494,8 +509,13 @@ struct ManualWorkoutLoggerView: View {
                     try await session.separateWatchRecordings(offers.fitting.map(\.id), from: receiptID, operation: operation)
                 }
                 if saved {
-                    onSaved()
-                    dismiss()
+                    // A correction of an old workout never celebrates.
+                    if editing == nil,
+                       let moment = await session.moment(after: receiptID, operation: operation, onlyIfEarned: true).value {
+                        receipt = FinishedSession(id: receiptID, moment: moment)
+                    } else {
+                        close()
+                    }
                 } else {
                     problem = "Add reps or cardio time before saving."
                 }

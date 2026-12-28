@@ -2778,6 +2778,8 @@
 "TODAY'S SIGNAL" = "SEMNALUL DE AZI";
 "Today’s signal" = "Semnalul de azi";
 "Toggle favourite" = "Adaugă sau scoate din favorite";
+"Make it a favourite and it is first next time." = "Fă-l favorit și data viitoare apare primul.";
+"Make favourite" = "Fă-l favorit";
 "Tolerance and needs vary. FITR MAX does not automatically introduce new race-day products." = "Toleranța și nevoile diferă. FITR MAX nu introduce automat produse noi în ziua cursei.";
 "tolerance-based" = "după toleranță";
 "Tomatoes" = "Roșii";
@@ -4540,6 +4542,7 @@
 "Female" = "Feminin";
 "Final 72 h: heavy pulling and spinal loading swapped for thoracic work" = "Ultimele 72 h: tracțiunile grele și încărcarea coloanei sunt înlocuite cu exerciții pentru zona toracică";
 "Finish review" = "Finalizează verificarea";
+"Check and save" = "Verifică și salvează";
 "First clean baseline recorded. This becomes the comparison point for your next session." = "Primul reper curat a fost înregistrat. Acesta devine punctul de comparație pentru următoarea sesiune.";
 "First session, pick a comfortable load" = "Prima sesiune: alege o greutate confortabilă";
 "Five quick cards before you begin" = "Cinci carduri rapide înainte să începi";
@@ -5606,6 +5609,7 @@
 "Invitation ready" = "Invitația este gata";
 "Share this private link with your client. No email has been sent automatically." = "Trimite acest link privat clientului tău. Nu s-a trimis automat niciun e-mail.";
 "Same as yesterday" = "La fel ca ieri";
+"You built this one by hand last time. Tap it and every food is filled in." = "Data trecută ai adăugat aceste alimente unul câte unul. Atinge rândul și se adaugă toate.";
 "Your usual breakfast" = "Micul tău dejun obișnuit";
 "Your usual lunch" = "Prânzul tău obișnuit";
 "Your usual dinner" = "Cina ta obișnuită";

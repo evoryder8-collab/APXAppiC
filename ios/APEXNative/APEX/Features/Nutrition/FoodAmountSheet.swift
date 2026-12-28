@@ -543,7 +543,7 @@ struct FoodAmountSheet: View {
             Button {
                 guard let portion else { return }
                 onConfirm(quantity, unit.rawValue)
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 _ = portion
                 onClose()
             } label: {
