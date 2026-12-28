@@ -3499,7 +3499,7 @@
 "Full prescription" = "Volle Vorgabe";
 "Full strength ends here. Speed 1.0 is not included." = "Hier endet das Krafttraining. Speed 1.0 ist nicht enthalten.";
 "Full training programme" = "Komplettes Trainingsprogramm";
-"Full week" = "Volle Woche";
+"Full week" = "Volli Wuche";
 "Functional stretch flow (saved YouTube favorite)" = "Funktioneller Stretch-Flow (gespeicherter YouTube-Favorit)";
 "Future meal plan" = "Künftiger Speiseplan";
 "GABA" = "GABA";
@@ -6179,6 +6179,7 @@
 "Chapter 1" = "Kapitel 1";
 "Chapter 2" = "Kapitel 2";
 "Chapter 2 unlocked" = "Kapitel 2 freigschaltet";
+"Chapter %d complete" = "Kapitel %d gschafft";
 "Earn all 87 medals to unlock Chapter 2." = "Sammle alli 87 Medaille für Kapitel 2.";
 "Playback speed" = "Abspieltempo";
 "Play demo" = "Demo abspiele";
@@ -6219,6 +6220,9 @@
 "Couldn’t save the set. Try again." = "De Satz isch nöd gspeicheret worde. Probier’s nomal.";
 "New personal record" = "Neie persönliche Rekord";
 "Set saved" = "Satz gspeicheret";
+"Workout saved" = "Training gspeicheret";
+"First workout" = "Ersts Training";
+"and %d more" = "und no %d";
 "Quest board" = "Missione";
 "Weekly quest" = "Wuchemission";
 "Weekly quest complete" = "Wuchemission gschafft";

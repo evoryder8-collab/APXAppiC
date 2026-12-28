@@ -151,9 +151,10 @@ struct WatchHydrationView: View {
         let target = hydration.targetLiters
         let reached = WatchHydrationFillState(liters: previous, targetLiters: target).progress < 1
             && WatchHydrationFillState(liters: now, targetLiters: target).progress >= 1
-        guard reached, scenePhase == .active else { return }
-        // The drink that completes the day gets a second, different tap after the store's own.
-        if hydration.preferences.confirmationHaptics { WKInterfaceDevice.current().play(.notification) }
+        guard reached, scenePhase == .active, previewLiters != nil || hydration.takesGoalOfToday() else { return }
+        AccessibilityNotification.Announcement(
+            "\(String(localized: "Goal reached")). \(String(localized: "\(hydration.preferences.formattedAmount(liters: now)) today"))"
+        ).post()
         celebrate()
     }
 
@@ -171,8 +172,7 @@ struct WatchHydrationView: View {
             withAnimation(.smooth(duration: 0.75)) { celebrating = true }
             try? await Task.sleep(for: .seconds(WatchVesselRenderer.burstTime))
             guard !Task.isCancelled else { return }
-            // The tap lands with the flare at the head.
-            if hydration.preferences.confirmationHaptics { WKInterfaceDevice.current().play(.success) }
+            // No tap with the flare: the store gave the drink its one when it was saved.
             try? await Task.sleep(for: .seconds(0.15))
             guard !Task.isCancelled else { return }
             celebrationTitleShown = true

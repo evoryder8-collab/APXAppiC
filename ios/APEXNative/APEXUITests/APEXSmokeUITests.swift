@@ -39,19 +39,6 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["Cancel"].tap()
     }
 
-    /// Opens the Simple page of an account whose Next card shows one kind of step.
-    private func openNextCard(_ kind: String, language: String = "en", arguments: [String] = []) -> XCUIApplication {
-        let app = configuredApp()
-        app.launchArguments += ["-fitr-ui-test-next-card", kind, "-apex.ui-test-language", language] + arguments
-        app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["next-card-words"].firstMatch.waitForExistence(timeout: 10), kind)
-        return app
-    }
-
-    private func nextCardSays(_ words: String, in app: XCUIApplication) -> Bool {
-        becomes(app.descendants(matching: .any)["next-card-words"].firstMatch, "label CONTAINS %@", words)
-    }
-
     func testOneTapLogsTheUsualBreakfastAndUndoTakesItBack() {
         let app = openNextCard("usual")
         XCTAssertTrue(nextCardSays("Your usual breakfast", in: app))
@@ -2594,16 +2581,6 @@ final class APEXSmokeUITests: XCTestCase {
     }
 
     /// Opens a meal of the day from the Food page.
-    private func openMeal(_ slot: String, in app: XCUIApplication) {
-        let meal = app.buttons["meal-dayline-\(slot)"]
-        if !meal.exists, app.buttons["portal.nutrition"].waitForExistence(timeout: 8) { app.buttons["portal.nutrition"].tap() }
-        XCTAssertTrue(meal.waitForExistence(timeout: 8))
-        XCTAssertTrue(scrollUntilVisible(meal, in: app))
-        tapClearOfDock(meal)
-        XCTAssertTrue(app.buttons["meal-food-picker-open"].waitForExistence(timeout: 5))
-    }
-
-    /// Every tap of a new meal with two foods, from its open page to the saved meal.
     func testANewMealOfTwoFoodsNeedsFiveTaps() {
         let app = configuredApp()
         app.launch()
@@ -3155,13 +3132,6 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertEqual(oats.value as? String, shown, typed)
         }
         capture("meal-amount-keeps-its-half")
-    }
-
-    /// Replaces a short number: the caret goes behind it first.
-    private func retype(_ field: XCUIElement, _ text: String) {
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
-        XCTAssertTrue(becomes(field, "hasKeyboardFocus == true"))
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + text)
     }
 
     func testFoodAmountDecimalPadHasDoneAndCanAddFood() {
@@ -3766,24 +3736,6 @@ final class APEXSmokeUITests: XCTestCase {
         openTrackedForm(app)
     }
 
-    private func openFirstTrainingDay(_ app: XCUIApplication) {
-        openPlan("portal.transition", in: app)
-        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "training-day-")).firstMatch
-        XCTAssertTrue(scrollUntilVisible(day, in: app))
-        tapClearOfDock(day)
-    }
-
-    /// Not `expandFitnessPlan`, which reads the toggle's English value.
-    private func openPlan(_ identifier: String, in app: XCUIApplication) {
-        let toggle = app.buttons["portal.fitness-plan"], plan = app.buttons[identifier]
-        XCTAssertTrue(scrollUntilVisible(toggle, in: app))
-        if !plan.exists { tapClearOfDock(toggle) }
-        XCTAssertTrue(plan.waitForExistence(timeout: 4))
-        XCTAssertTrue(scrollUntilVisible(plan, in: app))
-        tapClearOfDock(plan)
-    }
-
-    /// Scrolls in the part of the form the keyboard leaves free.
     private func scrollAboveKeyboard(_ field: XCUIElement, in app: XCUIApplication) {
         let keyboard = app.keyboards.firstMatch
         for _ in 0..<40 {
@@ -4541,11 +4493,6 @@ final class APEXSmokeUITests: XCTestCase {
     }
 
     /// Done, Next and Continue take no tap in the first moment after they appear, so a double tap presses only one.
-    private func tapOnceSettled(_ button: XCUIElement) {
-        sleep(1)
-        button.tap()
-    }
-
     private func finishCircuitRound(in app: XCUIApplication) {
         let next = app.buttons["workout-next-movement"], done = app.buttons["workout-end-set"]
         for step in 2...5 {
@@ -5203,262 +5150,6 @@ final class APEXSmokeUITests: XCTestCase {
             "Advanced mode must expose the same quarantined-write details"
         )
         XCTAssertFalse(app.staticTexts["Synced"].exists)
-    }
-
-    private func openSimpleHome(_ app: XCUIApplication) {
-        let simpleMode = app.buttons["SIMPLE"]
-        XCTAssertTrue(simpleMode.waitForExistence(timeout: 8))
-        tapClearOfDock(simpleMode)
-        let syncAlert = app.alerts["FITR MAX"]
-        if syncAlert.waitForExistence(timeout: 2) { syncAlert.buttons["OK"].tap() }
-    }
-
-    /// Opens a day or time and turns its wheels, in the order they stand.
-    private func chooseDate(_ identifier: String, _ values: [String], in app: XCUIApplication) {
-        let row = app.buttons[identifier]
-        XCTAssertTrue(scrollUntilVisible(row, in: app), identifier)
-        tapClearOfDock(row)
-        let save = app.buttons["stored-date-save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 4), identifier)
-        XCTAssertTrue(save.isEnabled, "\(identifier): the wheels open on a value that can be saved")
-        for (index, value) in values.enumerated() {
-            app.pickerWheels.element(boundBy: index).adjust(toPickerWheelValue: value)
-        }
-        save.tap()
-        XCTAssertTrue(save.waitForNonExistence(timeout: 4), identifier)
-    }
-
-    private func configuredApp() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-apex-ui-test", "-AppleLanguages", "(en)"]
-        app.launchEnvironment["APEX_UI_TESTING"] = "1"
-        return app
-    }
-
-    private func calendarKey(offset: Int) -> String {
-        let date = Calendar.current.date(byAdding: .day, value: offset, to: .now) ?? .now
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
-    }
-
-    /// Opens the Fitness Plan disclosure and leaves it open.
-    @discardableResult
-    private func expandFitnessPlan(in app: XCUIApplication) -> Bool {
-        let toggle = app.buttons["portal.fitness-plan"]
-        guard scrollUntilVisible(toggle, in: app), isReachable(toggle) else { return false }
-        if toggle.value as? String == "Expanded" { return true }
-        tapClearOfDock(toggle)
-        let expanded = NSPredicate(format: "value == %@", "Expanded")
-        return XCTWaiter().wait(
-            for: [XCTNSPredicateExpectation(predicate: expanded, object: toggle)],
-            timeout: 4
-        ) == .completed
-    }
-
-    /// Opens a collapsible section and leaves it open. The disclosure's unique
-    /// accessibility identifier and value are a stable contract; visible copy
-    /// can be duplicated or remain outside the accessibility viewport.
-    @discardableResult
-    private func expandSection(
-        _ id: String,
-        in app: XCUIApplication
-    ) -> Bool {
-        let toggle = app.buttons["section-toggle-\(id)"]
-        guard scrollUntilVisible(toggle, in: app), isReachable(toggle) else { return false }
-        /* The open/closed state persists between launches, so never blind-tap:
-           that would close a section a previous run left open. */
-        if toggle.value as? String == "Expanded" { return true }
-        toggle.tap()
-        let expanded = NSPredicate(format: "value == %@", "Expanded")
-        return XCTWaiter().wait(
-            for: [XCTNSPredicateExpectation(predicate: expanded, object: toggle)],
-            timeout: 4
-        ) == .completed
-    }
-
-    @discardableResult
-    private func collapseSection(_ id: String, in app: XCUIApplication) -> Bool {
-        let toggle = app.buttons["section-toggle-\(id)"]
-        let scrollViewport = app.scrollViews.firstMatch
-        let clearTop = scrollViewport.exists
-            ? scrollViewport.frame.minY + 8
-            : CGFloat(320)
-        /* SwiftUI can clamp an expanded disclosure's accessibility frame to
-           the top of the scroll viewport even after its header has moved
-           behind the pinned date controls. Move the real header clear of that
-           clipping boundary before tapping it. */
-        guard scrollUpUntilVisible(toggle, in: app, minimumY: clearTop), isReachable(toggle) else {
-            return false
-        }
-        if toggle.value as? String == "Collapsed" { return true }
-        /* The persistent profile dock can cover the centre of a disclosure
-           that has just moved after its content was scrolled. Use the same
-           settled upper-half tap as other dock-adjacent controls. */
-        tapClearOfDock(toggle)
-        let collapsed = NSPredicate(format: "value == %@", "Collapsed")
-        let result = XCTWaiter().wait(
-            for: [XCTNSPredicateExpectation(predicate: collapsed, object: toggle)],
-            timeout: 4
-        )
-        if result != .completed {
-            print("Disclosure \(id) failed to collapse; value=\(String(describing: toggle.value)); \(toggle.debugDescription)")
-        }
-        return result == .completed
-    }
-
-    /*
-     * Asking XCUITest about an element off the screen raises rather than
-     * answering, and so does asking about a query that matches more than one
-     * element. Resolve to a single match and check it has a real frame before
-     * asking anything else.
-     */
-    private func isReachable(_ element: XCUIElement) -> Bool {
-        let target = element.firstMatch
-        guard target.exists else { return false }
-        let frame = target.frame
-        guard frame.width > 0, frame.height > 0 else { return false }
-        return target.isHittable
-    }
-
-    /*
-     * A centred flick lands on whatever card happens to be mid-screen, and a
-     * card that runs its own gestures gives up less of the scroll. Alternate a
-     * plain flick with a drag along the left gutter, which on every screen is
-     * label space rather than anything interactive.
-     */
-    private func scrollUntilVisible(_ element: XCUIElement, in app: XCUIApplication, attempts: Int = 60) -> Bool {
-        if isReachable(element) { return true }
-        for _ in 0..<attempts {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.68))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.48))
-            start.press(
-                forDuration: 0.05,
-                thenDragTo: end,
-                withVelocity: 200,
-                thenHoldForDuration: 0
-            )
-            let settled = XCTestExpectation(description: "incremental scroll settled")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { settled.fulfill() }
-            _ = XCTWaiter().wait(for: [settled], timeout: 1)
-            if isReachable(element) { return true }
-        }
-        return element.firstMatch.exists
-    }
-
-    private func scrollUpUntilVisible(
-        _ element: XCUIElement,
-        in app: XCUIApplication,
-        attempts: Int = 20,
-        minimumY: CGFloat = 0
-    ) -> Bool {
-        let isClearOfTopClipping: () -> Bool = {
-            self.isReachable(element) && element.firstMatch.frame.minY >= minimumY
-        }
-        if isClearOfTopClipping() { return true }
-        for _ in 0..<attempts {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.48))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.68))
-            start.press(
-                forDuration: 0.05,
-                thenDragTo: end,
-                withVelocity: 200,
-                thenHoldForDuration: 0
-            )
-            let settled = XCTestExpectation(description: "incremental reverse scroll settled")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { settled.fulfill() }
-            _ = XCTWaiter().wait(for: [settled], timeout: 1)
-            if isClearOfTopClipping() { return true }
-        }
-        return isClearOfTopClipping()
-    }
-
-    /// Large phase cards need each drag to settle before the next one starts;
-    /// otherwise XCTest queues flicks faster than the outer ScrollView can move.
-    private func scrollUntilReachableSettled(
-        _ element: XCUIElement,
-        in app: XCUIApplication,
-        attempts: Int
-    ) -> Bool {
-        if isReachable(element) { return true }
-        let outerScrollView = app.scrollViews.firstMatch
-        for _ in 0..<attempts {
-            outerScrollView.swipeUp()
-            let settled = XCTestExpectation(description: "phase scroll settled")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { settled.fulfill() }
-            _ = XCTWaiter().wait(for: [settled], timeout: 1)
-            if isReachable(element) { return true }
-        }
-        return isReachable(element)
-    }
-
-    /// The profile dock floats over the bottom of every screen and takes any
-    /// tap that lands on it, so tap a control through its own upper half.
-    /// A flick keeps travelling after the swipe ends, so a tap issued straight
-    /// away lands wherever the content has drifted to. Wait for the frame to
-    /// stop moving, then aim at the control's upper half to clear the dock.
-    private func tapClearOfDock(_ element: XCUIElement) {
-        let target = element.firstMatch
-        var previous = target.exists ? target.frame : .zero
-        for _ in 0..<10 {
-            let expectation = XCTestExpectation(description: "settle")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { expectation.fulfill() }
-            _ = XCTWaiter().wait(for: [expectation], timeout: 1)
-            guard target.exists else { break }
-            let current = target.frame
-            if current == previous { break }
-            previous = current
-        }
-        target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
-    }
-
-    private func scrollToTop(in app: XCUIApplication) {
-        let firstPortalTile = app.buttons["portal.avatar"]
-        func firstTileIsOnScreen() -> Bool {
-            guard firstPortalTile.exists else { return false }
-            let frame = firstPortalTile.frame
-            return frame.width > 0
-                && frame.height > 0
-                && frame.minY >= app.frame.minY
-                && frame.maxY <= app.frame.maxY
-        }
-
-        if firstTileIsOnScreen() { return }
-        for _ in 0..<8 {
-            app.swipeDown()
-            if firstTileIsOnScreen() { return }
-        }
-        XCTFail("Avatar must become reachable when returning to the top of Advanced")
-    }
-
-    /// A slow Mac shows what a tap did seconds later: wait for the new state, never read it once.
-    private func becomes(_ element: XCUIElement, _ state: String, _ arguments: Any...) -> Bool {
-        let predicate = NSPredicate(format: state, argumentArray: arguments)
-        // A wait looks for the first time after a full second.
-        if element.exists && predicate.evaluate(with: element) { return true }
-        let reached = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        return XCTWaiter().wait(for: [reached], timeout: 4) == .completed
-    }
-
-    /// A run that starts asks for the location in the background, and that question covers the screen.
-    private func answerBackgroundLocation() {
-        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if alert.waitForExistence(timeout: 8) { alert.buttons.element(boundBy: 0).tap() }
-    }
-
-    private func tapBack(in app: XCUIApplication) {
-        let back = app.navigationBars.buttons.firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 2))
-        back.tap()
-    }
-
-    private func capture(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 
     /// The app in German on a phone set to English and the Islamic calendar: the supplement row said "13 Rajab",

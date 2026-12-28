@@ -1094,7 +1094,7 @@
 "Full shoot day or four to six massages." = "Zi întreagă de filmare sau patru până la șase masaje.";
 "Full strength ends here. Speed 1.0 is not included." = "Planul complet se încheie după forță. Speed 1.0 nu este inclus.";
 "Full training programme" = "Program complet de antrenament";
-"Full week" = "Săptămâna completă";
+"Full week" = "Săptămână completă";
 "Full-body readiness" = "Pregătire pentru întregul corp";
 "Fully returned with no current symptoms" = "Am revenit complet, fără simptome actuale";
 "Functional stretch flow (saved YouTube favorite)" = "Flux de stretching funcțional (favoritul salvat de pe YouTube)";
@@ -6158,6 +6158,7 @@
 "Chapter 1" = "Capitolul 1";
 "Chapter 2" = "Capitolul 2";
 "Chapter 2 unlocked" = "Ai deblocat capitolul 2";
+"Chapter %d complete" = "Capitolul %d finalizat";
 "Earn all 87 medals to unlock Chapter 2." = "Câștigă toate cele 87 de medalii pentru a debloca al doilea capitol.";
 "Playback speed" = "Viteza de redare";
 "Play demo" = "Redă demonstrația";
@@ -6198,6 +6199,9 @@
 "Couldn’t save the set. Try again." = "Seria nu a putut fi salvată. Încearcă din nou.";
 "New personal record" = "Nou record personal";
 "Set saved" = "Serie salvată";
+"Workout saved" = "Antrenament salvat";
+"First workout" = "Primul antrenament";
+"and %d more" = "și încă %d";
 "Quest board" = "Misiuni";
 "Weekly quest" = "Misiunea săptămânii";
 "Weekly quest complete" = "Misiunea săptămânii îndeplinită";

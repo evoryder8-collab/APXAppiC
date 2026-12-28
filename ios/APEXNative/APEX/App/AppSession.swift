@@ -553,6 +553,7 @@ final class AppSession {
         accountGeneration.advance()
         authenticatedOwnerID = nil
         healthLinkQuestion = nil
+        dayMoment = nil
         liveSyncWaiting = false
         browsingDate = .now
         followedToday = browsingDate.apexDateKey
@@ -8610,6 +8611,8 @@ final class AppSession {
 
     /// While any workout screen is open, an access change waits until it closes.
     var openWorkoutScreens = 0
+    /// The day the last save completed, until the page that shows it has played it.
+    var dayMoment: Celebration.Moment?
 
     /// The reminder the person tapped. It waits here until the app is open for the account it belongs to.
     var reminderVisit: ReminderTopic?

@@ -28,7 +28,7 @@ private struct ReminderFlow: ViewModifier {
     private func open() async {
         guard let topic = session.reminderVisit else { return }
         // A workout or a half-typed meal stays open. The reminder's place follows once the person closes it.
-        while session.openWorkoutScreens > 0 || Self.somethingIsOpen || session.accountOperationLease() == nil {
+        while session.openWorkoutScreens > 0 || UIApplication.shared.somethingIsOpen || session.accountOperationLease() == nil {
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
         }
         session.reminderVisit = nil
@@ -48,9 +48,12 @@ private struct ReminderFlow: ViewModifier {
     private func date(_ day: String) -> Date {
         ISO8601DateFormatter.apexDateOnly.date(from: day) ?? session.data.accountCalendarDate()
     }
+}
 
-    private static var somethingIsOpen: Bool {
-        UIApplication.shared.connectedScenes.contains { scene in
+extension UIApplication {
+    /// A sheet, a cover or an alert lies over the page.
+    var somethingIsOpen: Bool {
+        connectedScenes.contains { scene in
             (scene as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController != nil
         }
     }
