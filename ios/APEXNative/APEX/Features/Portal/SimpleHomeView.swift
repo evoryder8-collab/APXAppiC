@@ -2969,7 +2969,8 @@ private struct RecoveryMorningCard: View {
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            // The line stays thin, the finger gets its 44 points.
+            .contentShape(Rectangle().inset(by: -14))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("morning-check-summary")
@@ -3067,7 +3068,7 @@ private struct RecoveryMorningCard: View {
                 .accessibilityIdentifier("morning-save")
                 .buttonStyle(.borderedProminent)
                 .tint(APEXColor.green)
-                .controlSize(.small)
+                .controlSize(.large)
         }
     }
     /// The weight an empty field already has: measured, so nothing is left to do, or the last one, one tap away.
