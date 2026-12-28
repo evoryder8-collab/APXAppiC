@@ -203,7 +203,7 @@ struct NextStepCard: View {
         VStack(alignment: .leading, spacing: 5) {
             if let welcome = face.welcome {
                 Text(welcome)
-                    .font(APEXFont.body(16, weight: .bold))
+                    .font(APEXFont.body(16, weight: .bold, cap: 37))
                     .foregroundStyle(APEXColor.ink)
                     .padding(.bottom, 5)
             }
