@@ -1049,6 +1049,35 @@ final class TrainingInductionTests: XCTestCase {
         )
     }
 
+    func testANewAccountStartsInSimpleAndAnOlderOneKeepsWhatItHas() throws {
+        let fixture = APEXDebugFixture.dashboard(userID: user)
+        var fresh = try XCTUnwrap(fixture.settings)
+        fresh.addons = [:]
+        let started = TrainingInduction.startingInSimple(fresh, profile: nil)
+        XCTAssertEqual(PortalUIMode.current(from: started), .simple)
+        // Every way the first setup can end keeps it.
+        let answered = input()
+        let plan = try XCTUnwrap(TrainingInduction.Submission.answered(answered).generatedPlan(userID: user, existingPrograms: []))
+        let marked = TrainingInduction.markingPendingPlan(started, plan: plan)
+        for ended in [
+            TrainingInduction.Submission.answered(answered).applyingAccountMetadata(to: marked, plan: plan),
+            TrainingInduction.Submission.baselineOnly(answered).applyingAccountMetadata(to: started, plan: nil),
+            TrainingInduction.Submission.skipped.applyingAccountMetadata(to: started, plan: nil),
+        ] {
+            XCTAssertEqual(PortalUIMode.current(from: ended), .simple)
+            XCTAssertEqual(TrainingInduction.startingInSimple(ended, profile: nil), ended)
+        }
+        // A mode that is stored stays, and an account that was set up before gets none.
+        var chosen = fresh
+        chosen.addons["uiMode"] = .string("advanced")
+        XCTAssertEqual(TrainingInduction.startingInSimple(chosen, profile: nil), chosen)
+        XCTAssertEqual(TrainingInduction.startingInSimple(fresh, profile: fixture.profile), fresh)
+        var older = fresh
+        older.addons[TrainingInduction.skippedMarkerKey] = .bool(true)
+        XCTAssertEqual(TrainingInduction.startingInSimple(older, profile: nil), older)
+        XCTAssertEqual(PortalUIMode.current(from: older), .advanced)
+    }
+
     func testProfilelessWebInstalledPlanStillEntersPortal() throws {
         var settings = try XCTUnwrap(APEXDebugFixture.dashboard().settings?.rebound(to: user))
         settings.addons.removeValue(forKey: TrainingInduction.skippedMarkerKey)

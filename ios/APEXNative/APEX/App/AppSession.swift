@@ -1627,6 +1627,8 @@ final class AppSession {
         do {
             var settings = try await service.createSettingsIfNeeded(userID: userID).rebound(to: userID)
             try requireCurrentAccountOperation(operation)
+            // Before the plan is marked, which makes the account look set up.
+            settings = TrainingInduction.startingInSimple(settings, profile: data.profile)
 
             let plan = submission.generatedPlan(
                 userID: userID,
@@ -1736,6 +1738,7 @@ final class AppSession {
         let fixture = APEXDebugFixture.dashboard(userID: userID)
         var settings = fixture.settings!
         settings.addons = [:]
+        settings = TrainingInduction.startingInSimple(settings, profile: data.profile)
         let plan = submission.generatedPlan(userID: userID, existingPrograms: [])
         settings = submission.applyingAccountMetadata(to: settings, plan: plan, existingData: data)
 
