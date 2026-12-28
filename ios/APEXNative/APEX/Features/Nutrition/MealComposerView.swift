@@ -202,6 +202,13 @@ struct MealComposerView: View {
     @State private var showDiscardConfirmation = false
     @State private var showMealRemovalConfirmation = false
     @State private var isSaving = false
+    /// The save came back and the page is closing.
+    @State private var isSaved = false
+    /// The middle of the save button on the screen.
+    @State private var saveCentre = CGPoint.zero
+    @State private var usedReadyRow = false
+    /// The meal whose ready row carries the hint, decided as the page opens.
+    @State private var hintedMeal: UUID?
     @State private var errorMessage: String?
     @State private var hydrated = false
     @State private var hydrationFailed = false
@@ -389,6 +396,10 @@ struct MealComposerView: View {
             }
             .task { await hydrateExistingMeal() }
             .onAppear {
+                if let ownerID = session.profile?.userID,
+                   Tip.mayShow(.usualMeal, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults) {
+                    hintedMeal = UsualMeal.builtByHand(ownerID: ownerID, defaults: session.defaults)
+                }
                 guard !hasFinishTime else { return }
                 hasFinishTime = true
                 draft.finishedAt = MealBlocks.finishTime(
@@ -413,12 +424,16 @@ struct MealComposerView: View {
         }
     }
 
+    private var suggestions: [UsualMeal.Suggestion] {
+        session.profile.map {
+            UsualMeal.suggestions(block: draft.mealSlot, on: draft.localDate, ownerID: $0.userID, data: session.data)
+        } ?? []
+    }
+
     /// What this person usually eats now. One tap fills the page, and only Save logs it.
     @ViewBuilder
     private var usualMeals: some View {
-        let suggestions = session.profile.map {
-            UsualMeal.suggestions(block: draft.mealSlot, on: draft.localDate, ownerID: $0.userID, data: session.data)
-        } ?? []
+        let suggestions = self.suggestions
         let yesterday = yesterdayItems
         if !suggestions.isEmpty || !yesterday.isEmpty {
             VStack(spacing: 10) {
@@ -427,17 +442,26 @@ struct MealComposerView: View {
                         suggestion.items, reason: suggestion.reason(on: draft.localDate, language: language), identifier: "usual-meal-\(index)",
                         name: suggestion.name
                     )
+                    if suggestion.id == hintedMeal {
+                        TipRow(text: language.text("You built this one by hand last time. Tap it and every food is filled in."),
+                               close: closeHint)
+                            .padding(.top, -5)
+                            .modifier(TakesTheDay(tip: .usualMeal))
+                    }
                 }
-                if !yesterday.isEmpty, !suggestions.contains(where: { sameFoods($0.items, yesterday) }) {
+                if !yesterday.isEmpty, !suggestions.contains(where: { $0.items.hasSameFoods(as: yesterday) }) {
                     usualMealRow(yesterday, reason: language.text("Same as yesterday"), identifier: "same-as-yesterday")
                 }
             }
         }
     }
 
-    private func sameFoods(_ left: [MealComposerItem], _ right: [MealComposerItem]) -> Bool {
-        func foods(_ items: [MealComposerItem]) -> Set<String> { Set(items.map { $0.foodID?.uuidString ?? $0.name }) }
-        return foods(left) == foods(right)
+    private func closeHint() {
+        guard hintedMeal != nil, let ownerID = session.profile?.userID else { return }
+        hintedMeal = nil
+        // Followed within its first second, it still was the hint of the day.
+        Tip.show(.usualMeal, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults)
+        Tip.close(ownerID: ownerID, defaults: session.defaults)
     }
 
     private func usualMealRow(
@@ -447,6 +471,8 @@ struct MealComposerView: View {
         return Button {
             guard draft.items.isEmpty else { return }
             draft.items = items
+            usedReadyRow = true
+            closeHint()
             if let name, draft.displayName == request.displayName, !isBlockName(name) { draft.displayName = name }
         } label: {
             HStack(spacing: 12) {
@@ -995,8 +1021,8 @@ struct MealComposerView: View {
                 }
                 Task { await save(operation: operation) }
             } label: {
-                if isSaving {
-                    ProgressView().tint(.white)
+                if isSaving || isSaved {
+                    ProgressView().tint(.white).opacity(isSaved ? 0 : 1)
                 } else if commitIntent == .confirmRemoval {
                     Text(language.shortText("Remove meal"))
                 } else if commitIntent == .unavailable {
@@ -1008,6 +1034,11 @@ struct MealComposerView: View {
             .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.amber))
             .disabled(isSaving || commitIntent == .unavailable)
             .disabled(request.existingMeal != nil && !hydrated)
+            .allowsHitTesting(!isSaved)
+            .onGeometryChange(for: CGPoint.self) { button in
+                let frame = button.frame(in: .global)
+                return CGPoint(x: frame.midX, y: frame.midY)
+            } action: { saveCentre = $0 }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .confirmationDialog(
@@ -1205,10 +1236,17 @@ struct MealComposerView: View {
                 isSaving = false
             }
         }
+        let stoodReady = request.existingMeal == nil && request.startingItems.isEmpty && !usedReadyRow
+            && draft.sourcePresetID == nil && UsualMeal.offers(draft.items, in: suggestions)
         do {
-            try await session.saveStructuredMeal(draft, operation: operation)
+            try await session.countingTheDay {
+                try await session.saveStructuredMeal(draft, operation: operation)
+            }
             guard session.accountOperationIsCurrent(operation) else { return }
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            if stoodReady { UsualMeal.rememberBuiltByHand(draft.id, ownerID: operation.ownerID, defaults: session.defaults) }
+            isSaved = true
+            SavedTick.show(at: saveCentre)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
             dismiss()
         } catch is CancellationError {
             return
@@ -1230,7 +1268,6 @@ struct MealComposerView: View {
         do {
             try await session.deleteLoggedMeal(existingMeal, operation: operation)
             guard session.accountOperationIsCurrent(operation) else { return }
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
             dismiss()
         } catch is CancellationError {
             return
@@ -1536,6 +1573,54 @@ private struct MealComposerItemCard: View {
     }
 }
 
+/// A hint takes its day once it stood in view for a second, not while it lies below the fold or behind the keyboard.
+private struct TakesTheDay: ViewModifier {
+    @Environment(AppSession.self) private var session
+    @State private var isInView = false
+    let tip: Tip
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: Bool.self) { hint in
+                hint.bounds(of: .scrollView)?.contains(CGPoint(x: hint.size.width / 2, y: hint.size.height / 2)) == true
+            } action: { isInView = $0 }
+            .task(id: isInView) {
+                guard isInView, let ownerID = session.profile?.userID else { return }
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                Tip.show(tip, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults)
+            }
+    }
+}
+
+/// The tick of a saved meal. It lies above the pages and stays where the save button was, because the button is the
+/// first thing to leave the screen when the page closes. It takes no touches and nothing waits for it.
+private struct SavedTick: View {
+    @State private var isOn = false
+
+    var body: some View {
+        DrawnTick(isOn: isOn, size: 44)
+            .opacity(isOn ? 1 : 0)
+            .animation(APEXMotion.calm, value: isOn)
+            .task {
+                isOn = true
+                try? await Task.sleep(for: .milliseconds(900))
+                isOn = false
+            }
+    }
+
+    static func show(at centre: CGPoint) {
+        let window = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        let tick = UIHostingConfiguration { SavedTick() }.margins(.all, 0).makeContentView()
+        tick.frame = CGRect(x: centre.x - 40, y: centre.y - 40, width: 80, height: 80)
+        tick.isUserInteractionEnabled = false
+        window?.addSubview(tick)
+        Task {
+            try? await Task.sleep(for: .milliseconds(1200))
+            tick.removeFromSuperview()
+        }
+    }
+}
+
 private struct MealFoodPicker: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -1558,11 +1643,15 @@ private struct MealFoodPicker: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var searchGate = FoodSearchRequestGate()
     @FocusState private var searchFocused: Bool
-    /* Food whose amount is being configured, and per-food burst counters
-       that drive the quick-add confirmation animation. */
     @State private var configuring: Food?
-    @State private var burstCounts: [String: Int] = [:]
+    /// The food whose plus is a tick for a moment, because it just joined the meal.
+    @State private var ticked: String?
+    @State private var tick: Task<Void, Never>?
     @State private var opened = false
+    /// This meal's favourites as the picker opened. A star set now counts the next time, so no row moves under a thumb.
+    @State private var favourites: Set<String> = []
+    /// The food that carries the hint about favourites, decided as the picker opens.
+    @State private var hintedFood: String?
     /// The food that just went into the meal, named until the next one is searched.
     @State private var addedName: String?
     /// Whether the keyboard was up when a food was opened, so it is there again for the next one.
@@ -1622,24 +1711,10 @@ private struct MealFoodPicker: View {
                 userID: session.profile?.userID
             ))
         }
-        let ranked = visible(history.foods)
-        /* Weekly memory means "what I eat on this weekday", so a populated
-           history is not diluted by generally-used foods. */
-        let backfill = memoryMode == .weekly && ranked.isEmpty == false
-            ? []
-            : visible(accountFoods).filter { food in
-                let preference = prefs[food.id.lowercased()]
-                return preference?.favourite == true || (preference?.usageCount ?? 0) > 0
-            }.sorted { lhs, rhs in
-                let left = prefs[lhs.id.lowercased()]
-                let right = prefs[rhs.id.lowercased()]
-                let (leftStar, rightStar) = (left?.isFavourite(in: slot) == true, right?.isFavourite(in: slot) == true)
-                if leftStar != rightStar { return leftStar }
-                if (left?.usageCount ?? 0) != (right?.usageCount ?? 0) { return (left?.usageCount ?? 0) > (right?.usageCount ?? 0) }
-                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
-            }
-        var seen: Set<String> = []
-        let memory = (ranked + backfill).filter { seen.insert($0.id.lowercased()).inserted }
+        let memory = MealMemory.startingFoods(
+            ranked: visible(history.foods), foods: visible(accountFoods), preferences: prefs,
+            favourites: favourites, mode: memoryMode
+        )
         /* A brand-new account has no history to rank, so the catalogue stays
            browsable instead of showing an empty list before the first search. */
         if memory.isEmpty {
@@ -1711,15 +1786,17 @@ private struct MealFoodPicker: View {
                             ) { toggleFavourite(food) }
 
                             Button { quickAdd(food, remembered: remembered[food.id.lowercased()]) } label: {
-                                ZStack {
-                                    Image(systemName: "plus")
-                                        .font(.system(size: 18, weight: .bold))
-                                        .foregroundStyle(APEXColor.amberDeep)
-                                        .frame(width: 48, height: 48)
-                                        .background(APEXColor.amber.opacity(0.1), in: Circle())
-                                        .quickAddKick(trigger: burstCounts[food.id] ?? 0)
-                                    QuickAddBurst(trigger: burstCounts[food.id] ?? 0)
-                                }
+                                Image(systemName: "plus")
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundStyle(APEXColor.amberDeep)
+                                    .opacity(ticked == food.id ? 0 : 1)
+                                    .frame(width: 48, height: 48)
+                                    .background(APEXColor.amber.opacity(0.1), in: Circle())
+                                    .overlay {
+                                        DrawnTick(isOn: ticked == food.id, tint: APEXColor.amberDeep, size: 48)
+                                            .opacity(ticked == food.id ? 1 : 0)
+                                    }
+                                    .animation(APEXMotion.calm, value: ticked)
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("food-quick-add-\(food.id)")
@@ -1727,6 +1804,17 @@ private struct MealFoodPicker: View {
                         }
                         .padding(14)
                         .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+
+                        if food.id == hintedFood, typedName.isEmpty {
+                            TipRow(
+                                text: language.text("Make it a favourite and it is first next time."),
+                                action: (language.text("Make favourite"), { toggleFavourite(food) }),
+                                close: closeHint
+                            )
+                            // Closer to its own food than to the next one, which "it" could also mean.
+                            .padding(.top, -6)
+                            .modifier(TakesTheDay(tip: .favourite))
+                        }
                     }
 
                     if !typedName.isEmpty { ownFoodRow }
@@ -1766,7 +1854,10 @@ private struct MealFoodPicker: View {
                 guard !opened else { return }
                 opened = true
                 query = initialQuery
-                if initialQuery.isEmpty { searchFocused = true }
+                favourites = Set(session.data.foodPreferences.filter { $0.isFavourite(in: slot) }.map { $0.foodID.uuidString.lowercased() })
+                guard initialQuery.isEmpty else { return }
+                hintedFood = foodForTheHint()
+                searchFocused = true
             }
             .onDisappear { cancelSearch() }
             .toolbar {
@@ -1847,6 +1938,36 @@ private struct MealFoodPicker: View {
         let name = food.localizedName(language.language)
         addedName = name
         UIAccessibility.post(notification: .announcement, argument: language.format("%@ added", name))
+        tick?.cancel()
+        tick = Task {
+            if ticked == food.id {
+                // The same food again draws a new tick.
+                ticked = nil
+                try? await Task.sleep(for: .milliseconds(120))
+                guard !Task.isCancelled else { return }
+            }
+            ticked = food.id
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            ticked = nil
+        }
+    }
+
+    /// The first food of the list that was eaten in this meal on the last three days. Only while the meal has no
+    /// favourite at all: beside another star it would not be first next time.
+    private func foodForTheHint() -> String? {
+        guard favourites.isEmpty, let ownerID = session.profile?.userID,
+              Tip.mayShow(.favourite, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults) else { return nil }
+        let daily = UsualMeal.dailyFoods(block: slot, before: date.apexDateKey, ownerID: ownerID, data: session.data)
+        guard !daily.isEmpty else { return nil }
+        return displayedFoods(history).first { daily.contains($0.id.lowercased()) }?.id
+    }
+
+    private func closeHint() {
+        guard hintedFood != nil, let ownerID = session.profile?.userID else { return }
+        hintedFood = nil
+        Tip.show(.favourite, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults)
+        Tip.close(ownerID: ownerID, defaults: session.defaults)
     }
 
     /// The results on screen are a copy, so a food that was typed in or corrected takes its place in them.
@@ -1866,6 +1987,7 @@ private struct MealFoodPicker: View {
     private func toggleFavourite(_ food: Food) {
         guard let operation = session.accountOperationLease() else { return }
         let nextValue = preference(for: food)?.isFavourite(in: slot) != true
+        if food.id == hintedFood { closeHint() }
         Task {
             do {
                 try await session.setFoodFavourite(food, favourite: nextValue, in: slot, operation: operation)
@@ -1900,8 +2022,7 @@ private struct MealFoodPicker: View {
             return
         }
         add(food, start.quantity, start.unit.rawValue)
-        burstCounts[food.id, default: 0] += 1
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     /* The row states the amount the + button will actually log: the grams this

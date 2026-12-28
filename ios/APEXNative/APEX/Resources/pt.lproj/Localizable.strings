@@ -4723,6 +4723,8 @@
 "Today’s session" = "Sessão de hoje";
 "Today’s signal" = "O sinal de hoje";
 "Toggle favourite" = "Alternar favorito";
+"Make it a favourite and it is first next time." = "Torna-o favorito e da próxima vez aparece em primeiro.";
+"Make favourite" = "Tornar favorito";
 "Tolerance and needs vary. FITR MAX does not automatically introduce new race-day products." = "A tolerância e as necessidades variam. A FITR MAX não introduz automaticamente produtos novos no dia da prova.";
 "Tomorrow contains lower-body work, so today’s run should add aerobic volume without carrying avoidable fatigue forward." = "Amanhã tens treino de pernas, por isso a corrida de hoje deve acrescentar volume aeróbio sem arrastar fadiga evitável.";
 "Tongkat Ali" = "Tongkat Ali";
@@ -5621,6 +5623,7 @@
 "Invitation ready" = "Convite pronto";
 "Share this private link with your client. No email has been sent automatically." = "Partilha este link privado com o teu cliente. Não foi enviado nenhum email automaticamente.";
 "Same as yesterday" = "Igual a ontem";
+"You built this one by hand last time. Tap it and every food is filled in." = "Da última vez adicionaste estes alimentos um a um. Toca na linha e entram todos de uma vez.";
 "Your usual breakfast" = "O teu pequeno-almoço habitual";
 "Your usual lunch" = "O teu almoço habitual";
 "Your usual dinner" = "O teu jantar habitual";

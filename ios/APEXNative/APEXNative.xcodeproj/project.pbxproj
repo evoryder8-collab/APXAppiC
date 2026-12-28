@@ -338,7 +338,6 @@
 		DFB080706D6D8C6A5BB0F0A7 /* exercise-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 48785B712B6C1FBAD4D945AE /* exercise-catalog.json */; };
 		E0237E5C79F9711A20499E8A /* MealMacroGuidance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 741F4FF917AA63ADBC33F2F2 /* MealMacroGuidance.swift */; };
 		E17507E2B0EF745D03AD6DC9 /* hydration-female.html in Resources */ = {isa = PBXBuildFile; fileRef = 4211E4F924B1006E215C67A3 /* hydration-female.html */; };
-		E1C4AC10D8DE82ABC3E6B6F3 /* QuickAddBurst.swift in Sources */ = {isa = PBXBuildFile; fileRef = 075B064EF7BC1D0506579361 /* QuickAddBurst.swift */; };
 		E227F2278FD58892015DA6B1 /* MarathonInductionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD96EE9719E0D9D7C05FD9D /* MarathonInductionView.swift */; };
 		E26EF9F3303A85464243B2CF /* AdaptiveMealPlanEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3155391EAD03EBC5E9C93E63 /* AdaptiveMealPlanEngine.swift */; };
 		E56AE4DFDCB1970EE8214CFE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E95C814C0119931140528180 /* SettingsView.swift */; };
@@ -384,6 +383,7 @@
 		39B89D836C3EF11539AEABB3 /* UITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A690C4A7DEE7152FC637C226 /* UITestSupport.swift */; };
 		4F871D11610A9F922F76CEB3 /* WorkoutMomentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */; };
 		59E5DA34DF412F5DBE01C519 /* CelebrationCardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */; };
+		8EAD296BFA9F68485F79678C /* FoodHintUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15C5222FD66D239D216A45B6 /* FoodHintUITests.swift */; };
 		FC25F1FF3CA76633FA57F300 /* APEXWaterWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61AFE9BFC5E92652BD0408A7 /* APEXWaterWatchApp.swift */; };
 		FC31480410336E25CA18D631 /* ProfileIntegrityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E57834DE4B1A26AF783A875 /* ProfileIntegrityTests.swift */; };
 		FC9C4D867763DE1704CE4368 /* WeightUnitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E36AEE45AC15E32CF3C6C779 /* WeightUnitTests.swift */; };
@@ -459,7 +459,6 @@
 		05CB1AA98B9C36622C166748 /* ProgressionEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressionEngineTests.swift; sourceTree = "<group>"; };
 		067BAB2A24F0C58C5BDE038E /* RecoveryPlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryPlannerTests.swift; sourceTree = "<group>"; };
 		06A527BACE95DC1F98A6D69D /* ManualWorkoutLoggerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualWorkoutLoggerView.swift; sourceTree = "<group>"; };
-		075B064EF7BC1D0506579361 /* QuickAddBurst.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAddBurst.swift; sourceTree = "<group>"; };
 		08B4C8EC48F6819E0F9551D6 /* FitnessBrainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessBrainService.swift; sourceTree = "<group>"; };
 		08E9E5DC16B951C102E971DA /* SyncRepairTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncRepairTests.swift; sourceTree = "<group>"; };
 		099D94337B0DA86B7416910A /* WatchSupplements.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = WatchSupplements.xcstrings; sourceTree = "<group>"; };
@@ -826,6 +825,7 @@
 		A690C4A7DEE7152FC637C226 /* UITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestSupport.swift; sourceTree = "<group>"; };
 		2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutMomentUITests.swift; sourceTree = "<group>"; };
 		FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationCardUITests.swift; sourceTree = "<group>"; };
+		15C5222FD66D239D216A45B6 /* FoodHintUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodHintUITests.swift; sourceTree = "<group>"; };
 		FBFC41CAA72D609132D9F23C /* MuscleMapCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuscleMapCard.swift; sourceTree = "<group>"; };
 		FC1E568F9FFFF6AD4CC7A7DB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		FCA69789408B0833425C9ADB /* OrbitCampaignEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCampaignEngineTests.swift; sourceTree = "<group>"; };
@@ -998,6 +998,7 @@
 				A690C4A7DEE7152FC637C226 /* UITestSupport.swift */,
 				2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */,
 				FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */,
+				15C5222FD66D239D216A45B6 /* FoodHintUITests.swift */,
 			);
 			path = APEXUITests;
 			sourceTree = "<group>";
@@ -1318,7 +1319,6 @@
 				69246314EF923E1ADFC12E85 /* MealComposerView.swift */,
 				8B4BE4E6417FAD8287CE7592 /* NutritionParityViews.swift */,
 				946DC4125357F8D2D3ACEFE8 /* NutritionView.swift */,
-				075B064EF7BC1D0506579361 /* QuickAddBurst.swift */,
 			);
 			path = Nutrition;
 			sourceTree = "<group>";
@@ -1914,7 +1914,6 @@
 				002E4BE70CF5D1D92C5D4094 /* ProgressPhotoEngine.swift in Sources */,
 				AF4E8F4AB8D7467F66FC6DB7 /* ProgressPosterRenderer.swift in Sources */,
 				C80416FA0BE7E74B2C4562E9 /* ProgressionEngine.swift in Sources */,
-				E1C4AC10D8DE82ABC3E6B6F3 /* QuickAddBurst.swift in Sources */,
 				B8CD544B73B80EB85057D2D0 /* RecoveryAssessment.swift in Sources */,
 				98D81437EF2F300999B806BD /* RecoveryPlanner.swift in Sources */,
 				44A9BA8D5B2DC84102D97B59 /* RecoveryPlannerView.swift in Sources */,
@@ -2073,6 +2072,7 @@
 				39B89D836C3EF11539AEABB3 /* UITestSupport.swift in Sources */,
 				4F871D11610A9F922F76CEB3 /* WorkoutMomentUITests.swift in Sources */,
 				59E5DA34DF412F5DBE01C519 /* CelebrationCardUITests.swift in Sources */,
+				8EAD296BFA9F68485F79678C /* FoodHintUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

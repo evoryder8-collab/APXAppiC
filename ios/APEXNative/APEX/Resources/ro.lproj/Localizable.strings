@@ -2777,6 +2777,8 @@
 "TODAY'S SIGNAL" = "SEMNALUL DE AZI";
 "Today’s signal" = "Semnalul de azi";
 "Toggle favourite" = "Adaugă sau scoate din favorite";
+"Make it a favourite and it is first next time." = "Fă-l favorit și data viitoare apare primul.";
+"Make favourite" = "Fă-l favorit";
 "Tolerance and needs vary. FITR MAX does not automatically introduce new race-day products." = "Toleranța și nevoile diferă. FITR MAX nu introduce automat produse noi în ziua cursei.";
 "tolerance-based" = "după toleranță";
 "Tomatoes" = "Roșii";
@@ -5600,6 +5602,7 @@
 "Invitation ready" = "Invitația este gata";
 "Share this private link with your client. No email has been sent automatically." = "Trimite acest link privat clientului tău. Nu s-a trimis automat niciun e-mail.";
 "Same as yesterday" = "La fel ca ieri";
+"You built this one by hand last time. Tap it and every food is filled in." = "Data trecută ai adăugat aceste alimente unul câte unul. Atinge rândul și se adaugă toate.";
 "Your usual breakfast" = "Micul tău dejun obișnuit";
 "Your usual lunch" = "Prânzul tău obișnuit";
 "Your usual dinner" = "Cina ta obișnuită";

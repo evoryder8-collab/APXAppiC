@@ -122,6 +122,42 @@ enum UsualMeal {
         )
     }
 
+    // MARK: - What the hints ask
+
+    /// These foods stood ready as a meal the person repeats. Amounts may differ.
+    static func offers(_ items: [MealComposerItem], in suggestions: [Suggestion]) -> Bool {
+        suggestions.contains {
+            guard case .usual = $0.basis else { return false }
+            return $0.items.hasSameFoods(as: items)
+        }
+    }
+
+    /// The last meal that was put together food by food although its row stood ready. A suggestion carries its newest
+    /// meal, so once that meal is logged any other way the two no longer match.
+    static func builtByHand(ownerID: UUID, defaults: UserDefaults = .standard) -> UUID? {
+        defaults.string(forKey: builtByHandKey(ownerID)).flatMap(UUID.init(uuidString:))
+    }
+
+    static func rememberBuiltByHand(_ meal: UUID, ownerID: UUID, defaults: UserDefaults = .standard) {
+        defaults.set(meal.uuidString, forKey: builtByHandKey(ownerID))
+    }
+
+    private static func builtByHandKey(_ ownerID: UUID) -> String {
+        "apex.usual-meal.by-hand.v1.\(ownerID.uuidString.lowercased())"
+    }
+
+    /// The foods eaten in this block on each of the three days before `day`, by their lowercase id.
+    static func dailyFoods(block kind: String, before day: String, ownerID: UUID, data: DashboardData) -> Set<String> {
+        let days = (1...3).map { ago in
+            let date = APEXDateMath.adding(days: -ago, to: day)
+            let meals = Set(data.loggedMeals.filter {
+                $0.userID == ownerID && $0.localDate == date && MealBlocks.kind(for: $0) == kind
+            }.map(\.id))
+            return Set(data.loggedFoodEntries.filter { meals.contains($0.mealID) }.compactMap { $0.foodID?.uuidString.lowercased() })
+        }
+        return days.dropFirst().reduce(days[0]) { $0.intersection($1) }
+    }
+
     private static func isNewer(_ left: LoggedMeal, _ right: LoggedMeal) -> Bool {
         if left.localDate != right.localDate { return left.localDate > right.localDate }
         return left.loggedAt == right.loggedAt
@@ -131,6 +167,11 @@ enum UsualMeal {
 }
 
 extension [MealComposerItem] {
+    func hasSameFoods(as other: [MealComposerItem]) -> Bool {
+        func foods(_ items: [MealComposerItem]) -> Set<String> { Set(items.map { $0.foodID?.uuidString ?? $0.name }) }
+        return foods(self) == foods(other)
+    }
+
     /// The foods in the person's language, or under the name the person gave them.
     func foodNames(in foods: [Food], language: AppLanguage) -> [String] {
         let ids = Set(compactMap(\.foodID))

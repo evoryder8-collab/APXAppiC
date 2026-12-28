@@ -128,6 +128,76 @@ final class UsualMealTests: XCTestCase {
         XCTAssertNotEqual(near.clientIdempotencyKey, late.clientIdempotencyKey)
     }
 
+    // MARK: - The two hints of the meal page
+
+    func testOnlyAMealThatRepeatsCountsAsReady() throws {
+        var data = DashboardData.empty
+        add([(skyr, 200), (oats, 50)], daysAgo: 2, to: &data)
+        let built = try XCTUnwrap(suggestions(data).first).items
+        XCTAssertFalse(UsualMeal.offers(built, in: suggestions(data)), "Eaten on one day before this one")
+        add([(oats, 60), (skyr, 180)], daysAgo: 4, to: &data)
+        XCTAssertTrue(UsualMeal.offers(built, in: suggestions(data)))
+        XCTAssertTrue(UsualMeal.offers(built.reversed(), in: suggestions(data)), "In any order, with any amounts")
+        XCTAssertFalse(UsualMeal.offers(Array(built.prefix(1)), in: suggestions(data)))
+        XCTAssertFalse(UsualMeal.offers([], in: suggestions(data)))
+    }
+
+    func testTheMealBuiltByHandIsKeptPerAccountAndFoundAgainOnItsRow() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: #function)), other = UUID()
+        defaults.removePersistentDomain(forName: #function)
+        XCTAssertNil(UsualMeal.builtByHand(ownerID: owner, defaults: defaults))
+        var data = DashboardData.empty
+        for day in 1...3 { add([(skyr, 200)], daysAgo: day, to: &data) }
+        let yesterday = try XCTUnwrap(data.loggedMeals.first).id
+        UsualMeal.rememberBuiltByHand(yesterday, ownerID: owner, defaults: defaults)
+        XCTAssertEqual(UsualMeal.builtByHand(ownerID: owner, defaults: defaults), suggestions(data).first?.id)
+        XCTAssertNil(UsualMeal.builtByHand(ownerID: other, defaults: defaults))
+    }
+
+    func testADailyFoodWasEatenInThisMealOnEachOfTheLastThreeDays() {
+        var data = DashboardData.empty
+        func daily(_ block: String = "breakfast") -> Set<String> {
+            UsualMeal.dailyFoods(block: block, before: today, ownerID: owner, data: data)
+        }
+        for day in 1...2 { add([(skyr, 200), (oats, 50)], daysAgo: day, to: &data) }
+        add([(skyr, 200)], daysAgo: 3, slot: "dinner", to: &data)
+        add([(skyr, 200)], daysAgo: 3, owner: UUID(), to: &data)
+        add([(skyr, 200)], daysAgo: 0, to: &data)
+        add([(skyr, 200)], daysAgo: 4, to: &data)
+        XCTAssertEqual(daily(), [], "Two days in this meal, another meal, another person, today and a gap")
+        add([(skyr, 150)], daysAgo: 3, to: &data)
+        XCTAssertEqual(daily(), [skyr.uuidString.lowercased()])
+        XCTAssertEqual(daily("dinner"), [])
+    }
+
+    func testThePickerStartsWithTheFavouritesOfTheMealThenItsHistory() {
+        let foods = ["Apple", "Bread", "Curd", "Dates", "Egg"].map { name -> Food in
+            var food = APEXDebugFixture.dashboard().foods[0]
+            food.name = name
+            return food
+        }
+        func preference(_ index: Int, used: Int, favourite: Bool = false) -> (String, FoodPreference) {
+            (foods[index].id.lowercased(), FoodPreference(
+                id: UUID(), userID: owner, foodID: UUID(uuidString: foods[index].id)!, personalName: nil, aliases: [],
+                favourite: favourite, usualAmount: nil, usualUnit: nil, usageCount: used, lastUsedAt: nil, hidden: false
+            ))
+        }
+        // Dates and Curd are stars of this meal, Egg only of another one. Apple was never used.
+        let preferences = Dictionary(uniqueKeysWithValues: [
+            preference(1, used: 9), preference(2, used: 1), preference(3, used: 4, favourite: true), preference(4, used: 0, favourite: true),
+        ])
+        func names(_ favourites: [Int], ranked: [Int], mode: MealMemory.Mode = .daily) -> [String] {
+            MealMemory.startingFoods(
+                ranked: ranked.map { foods[$0] }, foods: foods, preferences: preferences,
+                favourites: Set(favourites.map { foods[$0].id.lowercased() }), mode: mode
+            ).map(\.name)
+        }
+        XCTAssertEqual(names([], ranked: [4, 1, 2]), ["Egg", "Bread", "Curd", "Dates"], "No star: the history as it was")
+        XCTAssertEqual(names([3, 2], ranked: [4, 1, 2]), ["Curd", "Dates", "Egg", "Bread"])
+        XCTAssertEqual(names([3], ranked: [4, 1], mode: .weekly), ["Dates", "Egg", "Bread"], "A weekday's list holds its history and the stars")
+        XCTAssertEqual(names([], ranked: []), ["Bread", "Dates", "Curd", "Egg"])
+    }
+
     // MARK: - When a meal was finished
 
     /// A person whose day runs in this zone, wherever the phone is.
