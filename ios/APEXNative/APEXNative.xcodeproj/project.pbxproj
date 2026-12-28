@@ -136,6 +136,7 @@
 		500BA9E51D98FDF57E4B2DE8 /* VisualProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DBD3EB027AC7801F7A33F9B /* VisualProgressView.swift */; };
 		512B74F72960908BA58D57E0 /* APEXTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BBEDBBF651D57DA43AD5F4F /* APEXTheme.swift */; };
 		4D4DAC5E922CEE720CD8A049 /* CelebrationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 694DAE2AFDC051D83CB92495 /* CelebrationCard.swift */; };
+		5456E69C4C56D049AF4ACBE7 /* Trophy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 903DCBF180FFD4AC96796CD2 /* Trophy.swift */; };
 		62137B945BF628636C2B649C /* APEXMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19C1BFF12EC7D2DD53FF8E18 /* APEXMotion.swift */; };
 		512DC076E927EAC200942C96 /* WatchHydrationPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB12EB0FE52C548FE1823E88 /* WatchHydrationPreferences.swift */; };
 		516960626A9CEA62B1AD0855 /* OrbitCampaignEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A8E4CAC9808F1C0452E3AFD /* OrbitCampaignEngine.swift */; };
@@ -508,6 +509,7 @@
 		1B14F6053F580589E4CA2CE7 /* progress-parity.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "progress-parity.json"; sourceTree = "<group>"; };
 		1BBEDBBF651D57DA43AD5F4F /* APEXTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXTheme.swift; sourceTree = "<group>"; };
 		694DAE2AFDC051D83CB92495 /* CelebrationCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationCard.swift; sourceTree = "<group>"; };
+		903DCBF180FFD4AC96796CD2 /* Trophy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trophy.swift; sourceTree = "<group>"; };
 		19C1BFF12EC7D2DD53FF8E18 /* APEXMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXMotion.swift; sourceTree = "<group>"; };
 		1C4D8A45CAF1F50D445B2555 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/LocalizableShort.strings; sourceTree = "<group>"; };
 		1C59AEFABD65B2A6F186CE0F /* head_dif.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = head_dif.jpg; sourceTree = "<group>"; };
@@ -1203,6 +1205,7 @@
 				0ABE36E97F7E7F03805B18A8 /* APEXSheetStyle.swift */,
 				1BBEDBBF651D57DA43AD5F4F /* APEXTheme.swift */,
 				694DAE2AFDC051D83CB92495 /* CelebrationCard.swift */,
+				903DCBF180FFD4AC96796CD2 /* Trophy.swift */,
 				19C1BFF12EC7D2DD53FF8E18 /* APEXMotion.swift */,
 				4D84691E267D4B0B08B9C9CA /* HorizontalPan.swift */,
 			);
@@ -1803,6 +1806,7 @@
 				8E65B12988DD76BCCDF06E51 /* APEXStableID.swift in Sources */,
 				512B74F72960908BA58D57E0 /* APEXTheme.swift in Sources */,
 				4D4DAC5E922CEE720CD8A049 /* CelebrationCard.swift in Sources */,
+				5456E69C4C56D049AF4ACBE7 /* Trophy.swift in Sources */,
 				62137B945BF628636C2B649C /* APEXMotion.swift in Sources */,
 				D9EE9331F901E52E12342BEE /* AccessRecoveryView.swift in Sources */,
 				F93650FBDEF08078139961E5 /* ActivityGuideSheet.swift in Sources */,
