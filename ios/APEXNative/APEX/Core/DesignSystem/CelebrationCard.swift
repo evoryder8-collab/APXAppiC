@@ -135,7 +135,7 @@ struct CelebrationCard: View {
                     }
                     if more > 0 {
                         Text(language.format("and %d more", more))
-                            .font(APEXFont.body(14, weight: .semibold))
+                            .font(APEXFont.body(14, weight: .semibold, cap: 34))
                             .foregroundStyle(quiet)
                             .padding(.leading, textSize.isAccessibilitySize ? 0 : 46)
                             .modifier(FadesIn(shown: landed, animation: arrives(APEXMotion.calm, at: 0.88 + Double(lines.count) * 0.08)))
