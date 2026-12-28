@@ -28,12 +28,12 @@ extension AppSession {
                     schedules[date]?.plans(in: snapshot, on: date, lite: false).contains { !$0.exercises.isEmpty } ?? false
                 }
             }.value
-            let shown = Celebration.shown(ownerID: owner)
+            let shown = Celebration.shown(ownerID: owner, defaults: defaults)
             guard accountOperationIsCurrent(operation),
                   !onlyIfEarned || (Celebration.moment(events, shown: shown)?.events.count ?? 0) > 1,
                   let moment = Celebration.moment(events + (dayMoment?.events ?? []), shown: shown) else { return nil }
             dayMoment = nil
-            Celebration.remember(moment, today: data.accountDay(), ownerID: owner)
+            Celebration.remember(moment, today: data.accountDay(), ownerID: owner, defaults: defaults)
             return moment
         }
     }

@@ -132,7 +132,7 @@ struct RankTestView: View {
                 else { failed = true; return }
                 after.previousTier = before.tier
                 Celebration.remember(Celebration.Moment(events: after.promotions.map { .rank(track: after.id, tier: $0) }),
-                                     today: session.data.accountDay(), ownerID: operation.ownerID)
+                                     today: session.data.accountDay(), ownerID: operation.ownerID, defaults: session.defaults)
                 let record = !after.track.days && count == after.value && after.value > before.value
                 result = Score(row: after, reps: count, record: record,
                                weekCount: session.questHistory(for: operation.ownerID).current.count)

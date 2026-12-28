@@ -184,7 +184,7 @@ struct QuestAttemptView: View {
                 let unlocked = rows.count > history.count
                 Celebration.remember(Celebration.Moment(
                     events: gains.map { .medal(movementID: drill.movementID, level: $0) } + (unlocked ? [.chapter(1)] : [])
-                ), today: date, ownerID: operation.ownerID)
+                ), today: date, ownerID: operation.ownerID, defaults: session.defaults)
                 result = Score(row: row, earned: gains, record: record, headline: headline,
                                submitted: input == .seconds && row.bestHoldSeconds == ExerciseRanks.testReps(raw) ? nil : submitted,
                                week: session.questHistory(for: operation.ownerID).current.count,
