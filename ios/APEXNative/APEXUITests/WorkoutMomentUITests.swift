@@ -68,7 +68,9 @@ final class WorkoutMomentUITests: XCTestCase {
         XCTAssertFalse(spoken.contains("Bronze") || spoken.contains("Silver"), "Three medals of one movement are one line: \(spoken)")
         XCTAssertTrue(spoken.contains("Workout saved, 1 set"), spoken)
         XCTAssertEqual(cards(in: app), 1)
-        XCTAssertEqual(app.switches["Completed"].firstMatch.value as? String, "1")
+        let completed = app.switches["Completed"].firstMatch
+        XCTAssertTrue(completed.waitForExistence(timeout: 5), "The receipt comes in under the card by itself.")
+        XCTAssertEqual(completed.value as? String, "1")
         sleep(3)
         capture("moment-medal-receipt")
     }

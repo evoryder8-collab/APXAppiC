@@ -50,6 +50,8 @@ extension AppSession {
 struct WorkoutReceiptSheet: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var language = LanguageState.shared
     let sessionID: UUID
     /// What this workout earned, given only straight after it was saved. A set changed here never plays it again.
@@ -67,6 +69,9 @@ struct WorkoutReceiptSheet: View {
     @State private var plannedSetsAdded = false
     @State private var showMovementPicker = false
     @State private var movementQuery = ""
+    /// The receipt under a card that opens with the page comes in when the card has played, or at the first touch.
+    /// Done stands there from the start.
+    @State private var isLaidOut = false
 
     private var ownedReceipt: WorkoutSession? {
         guard let owner = session.accountOperationLease()?.ownerID else { return nil }
@@ -120,63 +125,72 @@ struct WorkoutReceiptSheet: View {
         )
     }
 
+    @ViewBuilder private var details: some View {
+        if let receipt = ownedReceipt {
+            let watch = WearableWorkoutLinking.receiptRecordings(of: receipt, in: session.data)
+            ReceiptWatchSummary(workoutID: receipt.id, recordings: watch.linked,
+                                available: watch.available, editable: true)
+            Button {
+                timingSaved = false
+                showTimingEditor = true
+            } label: {
+                StackingRow(spacing: 12, from: .xxxLarge) {
+                    Image(systemName: "calendar.badge.clock")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(language.text("Workout date and time"))
+                            .font(APEXFont.body(14, weight: .bold, cap: 39))
+                        Text(WorkoutReceipt.externalDateText(receipt.date, locale: language.language.locale, timeZone: timeZone))
+                            .font(APEXFont.body(12))
+                        appTiming(receipt, linked: !watch.linked.isEmpty)
+                            .font(APEXFont.body(12, weight: .semibold))
+                    }
+                    if textSize < .xxxLarge { Spacer(minLength: 8) }
+                    Text(language.text("Edit"))
+                        .font(APEXFont.body(13, weight: .semibold))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(APEXColor.violet)
+                .padding(16)
+                .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("workout-edit-timing")
+        }
+        if timingSaved {
+            Label(language.text("Workout date and time saved."), systemImage: "checkmark.circle.fill")
+                .font(APEXFont.body(12, weight: .semibold))
+                .foregroundStyle(APEXColor.green)
+                .accessibilityIdentifier("workout-timing-saved")
+        }
+        if let receipt = ownedReceipt, let warmup = PlayerTimeline.WarmupOnly(notes: receipt.notes) {
+            Label("\(language.text(warmup.title)) · \(String(format: "%d:%02d", warmup.seconds / 60, warmup.seconds % 60))", systemImage: "timer")
+                .font(APEXFont.display(24))
+                .accessibilityIdentifier("workout-warmup-duration")
+        } else {
+            metrics
+            if !insights.isEmpty { signal }
+            missingSets
+            if plannedSetsAdded {
+                Label(language.text("These sets come from the plan. Change any set to what was really done."), systemImage: "info.circle")
+                    .font(APEXFont.body(12, weight: .semibold))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .accessibilityIdentifier("workout-planned-sets-added")
+            }
+            breakdown
+        }
+    }
+
+    private func layOut(_ animation: Animation = APEXMotion.calm) {
+        guard !isLaidOut else { return }
+        withAnimation(animation) { isLaidOut = true }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 if let moment { CelebrationCard(moment: moment) }
-                if let receipt = ownedReceipt {
-                    let watch = WearableWorkoutLinking.receiptRecordings(of: receipt, in: session.data)
-                    ReceiptWatchSummary(workoutID: receipt.id, recordings: watch.linked,
-                                        available: watch.available, editable: true)
-                    Button {
-                        timingSaved = false
-                        showTimingEditor = true
-                    } label: {
-                        StackingRow(spacing: 12, from: .xxxLarge) {
-                            Image(systemName: "calendar.badge.clock")
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(language.text("Workout date and time"))
-                                    .font(APEXFont.body(14, weight: .bold, cap: 39))
-                                Text(WorkoutReceipt.externalDateText(receipt.date, locale: language.language.locale, timeZone: timeZone))
-                                    .font(APEXFont.body(12))
-                                appTiming(receipt, linked: !watch.linked.isEmpty)
-                                    .font(APEXFont.body(12, weight: .semibold))
-                            }
-                            if textSize < .xxxLarge { Spacer(minLength: 8) }
-                            Text(language.text("Edit"))
-                                .font(APEXFont.body(13, weight: .semibold))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .foregroundStyle(APEXColor.violet)
-                        .padding(16)
-                        .background(APEXColor.violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("workout-edit-timing")
-                }
-                if timingSaved {
-                    Label(language.text("Workout date and time saved."), systemImage: "checkmark.circle.fill")
-                        .font(APEXFont.body(12, weight: .semibold))
-                        .foregroundStyle(APEXColor.green)
-                        .accessibilityIdentifier("workout-timing-saved")
-                }
-                if let receipt = ownedReceipt, let warmup = PlayerTimeline.WarmupOnly(notes: receipt.notes) {
-                    Label("\(language.text(warmup.title)) · \(String(format: "%d:%02d", warmup.seconds / 60, warmup.seconds % 60))", systemImage: "timer")
-                        .font(APEXFont.display(24))
-                        .accessibilityIdentifier("workout-warmup-duration")
-                } else {
-                    metrics
-                    if !insights.isEmpty { signal }
-                    missingSets
-                    if plannedSetsAdded {
-                        Label(language.text("These sets come from the plan. Change any set to what was really done."), systemImage: "info.circle")
-                            .font(APEXFont.body(12, weight: .semibold))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                            .accessibilityIdentifier("workout-planned-sets-added")
-                    }
-                    breakdown
-                }
+                details.opacity(isLaidOut ? 1 : 0)
                 Button(action: onClose) {
                     Text(language.text("Done"))
                         .font(APEXFont.body(15, weight: .bold))
@@ -190,6 +204,14 @@ struct WorkoutReceiptSheet: View {
             }
             .padding(18)
             .animation(APEXMotion.calm, value: moment)
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -8 } action: { if $0 { layOut() } }
+        }
+        .simultaneousGesture(TapGesture().onEnded { layOut() }, including: isLaidOut ? .subviews : .all)
+        .onAppear { if moment == nil || reduceMotion || voiceOver { isLaidOut = true } }
+        .task {
+            // The cover takes 0.35 seconds to come to rest, the number and its lines 1.3.
+            try? await Task.sleep(for: .seconds(1.65))
+            layOut(.easeOut(duration: 0.6))
         }
         .background(APEXBackground())
         .confirmationDialog(
