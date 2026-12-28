@@ -10,16 +10,19 @@ import type { AppData } from './types'
 
 const FIRED_KEY = 'apex.notified'
 
+// Browsers on Android have the API, but a page cannot show a notification without a service worker, which this site lacks.
+const canNotify = (): boolean => 'Notification' in window && !/Android/.test(navigator.userAgent)
+
 /** What the switch can honestly say in this browser. The wish itself belongs to the account and also counts on the iPhone. */
 export type ReminderDelivery = 'on' | 'off' | 'askHere' | 'refused' | 'unsupported'
 export function reminderDelivery(wanted: boolean): ReminderDelivery {
-  if (!('Notification' in window)) return 'unsupported'
+  if (!canNotify()) return 'unsupported'
   if (!wanted) return 'off'
   return Notification.permission === 'granted' ? 'on' : Notification.permission === 'denied' ? 'refused' : 'askHere'
 }
 
 export async function ensurePermission(): Promise<boolean> {
-  if (!('Notification' in window)) return false
+  if (!canNotify()) return false
   if (Notification.permission === 'granted') return true
   if (Notification.permission === 'denied') return false
   return (await Notification.requestPermission()) === 'granted'

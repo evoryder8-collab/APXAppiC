@@ -398,10 +398,15 @@ describe('the website for a stranger', () => {
     await reminders.click()
     await waitFor(() => backend.rows('settings')[0].notifications_on === false)
 
-    await page.addInitScript(() => { delete (window as { Notification?: unknown }).Notification })
-    await page.reload()
-    await page.getByText('Overload Guardian sensitivity').first().waitFor()
-    assert.equal(await reminders.count(), 0)
+    for (const browser of ['on Android', 'without notifications']) {
+      await page.addInitScript(android => {
+        if (android) Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (Linux; Android 16) Chrome/143.0 Mobile' })
+        else delete (window as { Notification?: unknown }).Notification
+      }, browser === 'on Android')
+      await page.reload()
+      await page.getByText('Overload Guardian sensitivity').first().waitFor()
+      assert.equal(await reminders.count(), 0, browser)
+    }
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })
