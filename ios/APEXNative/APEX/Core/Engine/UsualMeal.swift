@@ -50,6 +50,7 @@ enum UsualMeal {
 
         let mealIDs = Set(history.map(\.id))
         let foodByID = Dictionary(data.foods.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+        let deleted = Set(data.foodPreferences.filter { $0.userID == ownerID && $0.hidden }.map(\.foodID))
         var entriesByMeal: [UUID: [LoggedFoodEntry]] = [:]
         for entry in data.loggedFoodEntries where entry.userID == ownerID && mealIDs.contains(entry.mealID) {
             entriesByMeal[entry.mealID, default: []].append(entry)
@@ -59,7 +60,9 @@ enum UsualMeal {
         var habits: [Set<String>: Habit] = [:]
         for meal in history.sorted(by: isNewer) {
             guard let entries = entriesByMeal[meal.id],
-                  !entries.contains(where: { MealMemory.isPlannedPrescription($0, foodByID: foodByID) }) else { continue }
+                  !entries.contains(where: {
+                      MealMemory.isPlannedPrescription($0, foodByID: foodByID) || $0.foodID.map(deleted.contains) == true
+                  }) else { continue }
             let age = APEXDateMath.calendarDaysBetween(from: meal.localDate, to: day)
             let foods = Set(entries.map { $0.foodID?.uuidString.lowercased() ?? MealMemory.food(from: $0).id })
             var habit = habits[foods] ?? Habit(newest: meal, days: [], weight: 0)
@@ -79,12 +82,7 @@ enum UsualMeal {
                 guard repeats || APEXDateMath.calendarDaysBetween(from: habit.newest.localDate, to: day) <= lastMealDays else { return nil }
                 let items = (entriesByMeal[habit.newest.id] ?? [])
                     .sorted { $0.sortOrder < $1.sortOrder }
-                    .map { entry in
-                        var item = MealComposerItem(entry: entry)
-                        item.id = UUID()
-                        item.recordedPortionMass = entry.quantity > 0 ? entry.equivalentAmount / entry.quantity : nil
-                        return item
-                    }
+                    .map { MealComposerItem(repeating: $0, foods: foodByID) }
                 guard items.allSatisfy(\.isLoggablePortion), items.contains(where: { $0.nutrients.kcal > 0 }) else { return nil }
                 return Suggestion(
                     id: habit.newest.id, blockKind: kind, name: habit.newest.displayName, items: items,
@@ -103,13 +101,9 @@ enum UsualMeal {
         now: Date,
         data: DashboardData
     ) -> MealComposerDraft {
-        let time = MealBlocks.normalized(data.settings?.addons["meal_blocks"])
-            .first { $0.kind == suggestion.blockKind }?.time ?? "12:00"
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = data.accountTimeZone
-        return MealComposerDraft(
+        MealComposerDraft(
             id: UUID(), localDate: day, mealSlot: suggestion.blockKind, displayName: suggestion.name,
-            finishedAt: WatchMealCompanion.finishedAt(addedAt: now, day: day, blockTime: time, calendar: calendar),
+            finishedAt: MealBlocks.finishTime(of: suggestion.blockKind, on: day, now: now, data: data),
             sourcePresetID: nil, sourcePlannedMealID: nil, replaceMealID: nil, loggedAs: "custom",
             items: suggestion.items
         )
@@ -123,15 +117,15 @@ enum UsualMeal {
     }
 }
 
-extension UsualMeal.Suggestion {
+extension [MealComposerItem] {
     /// The foods in the person's language, or under the name the person gave them.
     func foodNames(in foods: [Food], language: AppLanguage) -> [String] {
-        let ids = Set(items.compactMap(\.foodID))
+        let ids = Set(compactMap(\.foodID))
         let known = Dictionary(
             foods.compactMap { food in UUID(uuidString: food.id).flatMap { ids.contains($0) ? ($0, food) : nil } },
             uniquingKeysWith: { first, _ in first }
         )
-        return items.map { item in
+        return map { item in
             guard item.personalLabel.isEmpty else { return item.personalLabel }
             return item.foodID.flatMap { known[$0]?.localizedName(language) } ?? item.name
         }

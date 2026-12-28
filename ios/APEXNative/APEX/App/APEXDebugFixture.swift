@@ -437,6 +437,31 @@ enum APEXDebugFixture {
         }
     }
 
+    /// Five lunches of the last week: one that repeats, also yesterday, and two that were eaten once.
+    static func usualLunches(in data: inout DashboardData) {
+        guard let owner = data.profile?.userID, data.foods.count >= 3 else { return }
+        let (oats, milk, berries) = (data.foods[0], data.foods[1], data.foods[2])
+        let lunches: [(daysAgo: Int, name: String, foods: [(Food, Double)])] = [
+            (1, "Lunch", [(oats, 60), (milk, 250)]), (2, "Berry bowl", [(berries, 200), (milk, 150)]),
+            (3, "Lunch", [(oats, 60), (milk, 250)]), (4, "Lunch", [(oats, 80), (berries, 100), (milk, 200)]),
+            (5, "Lunch", [(oats, 60), (milk, 250)]),
+        ]
+        for lunch in lunches {
+            let day = Calendar.current.date(byAdding: .day, value: -lunch.daysAgo, to: .now)!
+            let meal = LoggedMeal(
+                id: UUID(), userID: owner, localDate: day.apexDateKey, mealSlot: "lunch", displayName: lunch.name,
+                sourcePresetID: nil, sourcePlannedMealID: nil, loggedAt: day.ISO8601Format(),
+                clientIdempotencyKey: "ui-lunch-\(lunch.daysAgo)", loggedAs: "custom",
+                totalKcal: 0, totalProteinG: 0, totalCarbsG: 0, totalFatG: 0
+            )
+            data.loggedMeals.append(meal)
+            data.loggedFoodEntries += lunch.foods.enumerated().map { order, item in
+                foodEntry(id: UUID(), mealID: meal.id, userID: owner, food: item.0, foodID: UUID(uuidString: item.0.id),
+                          order: order, quantity: item.1, unit: item.0.nutritionBasis == "per_100ml" ? "ml" : "g")
+            }
+        }
+    }
+
     /// Finished skill and balance drill workouts for an invented person, to look at the Avatar's medals:
     /// "few" earns a handful, "all" earns every medal, anything else earns none.
     static func skillMedalHistory(userID: UUID, planDay: UUID, amount: String) -> (sessions: [WorkoutSession], logs: [WorkoutLog]) {

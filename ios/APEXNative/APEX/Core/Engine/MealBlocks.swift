@@ -144,6 +144,44 @@ enum MealBlocks {
         normalized(value).filter(\.enabled).sorted { $0.time < $1.time }
     }
 
+    // MARK: - When a meal was finished
+
+    /// The time a new meal opens with: now when that is near the block's own time on the meal's day, otherwise the
+    /// block's own time, as on the Watch. A meal without a block is eaten now, or at noon of another day.
+    static func finishTime(of kind: String, on day: String, now: Date, data: DashboardData) -> Date {
+        let time = time(of: kind, data: data)
+        if time == nil, data.accountDay(at: now) == day { return now }
+        return WatchMealCompanion.finishedAt(
+            addedAt: now, day: day, blockTime: time ?? "12:00", calendar: accountCalendar(data)
+        )
+    }
+
+    /// The moment behind a clock time picked for a meal of `day`. A late meal can end after midnight, so the
+    /// following night counts too once it has passed.
+    static func finishTime(of kind: String, on day: String, picked: Date, now: Date, data: DashboardData) -> Date {
+        let calendar = accountCalendar(data)
+        let clock = calendar.dateComponents([.hour, .minute], from: picked)
+        let zone = CompanionDayClock(zoneID: calendar.timeZone.identifier)
+        func moment(_ day: String) -> Date? { zone.time(on: day, hour: clock.hour ?? 12, minute: clock.minute ?? 0) }
+        guard let sameDay = moment(day) else { return picked }
+        let own = (time(of: kind, data: data) ?? "12:00").split(separator: ":").compactMap { Int($0) }
+        guard let next = moment(APEXDateMath.adding(days: 1, to: day)), next <= now,
+              let usual = zone.time(on: day, hour: own[0], minute: own[1]),
+              abs(next.timeIntervalSince(usual)) < abs(sameDay.timeIntervalSince(usual))
+        else { return sameDay }
+        return next
+    }
+
+    private static func time(of kind: String, data: DashboardData) -> String? {
+        normalized(data.settings?.addons["meal_blocks"]).first { $0.kind == kind }?.time
+    }
+
+    private static func accountCalendar(_ data: DashboardData) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = data.accountTimeZone
+        return calendar
+    }
+
     /// One meal's share of the day's protein, carbs and fat in grams, the guide the meal composer and the Watch
     /// show. Nil until the day's targets can be trusted.
     static func macroGuide(for slot: String, day: String, data: DashboardData) -> (protein: Double, carbs: Double, fat: Double)? {

@@ -1573,6 +1573,35 @@ struct MealComposerItem: Identifiable, Hashable, Sendable {
         equivalentAmount = entry.equivalentAmount
     }
 
+    /// The foods of a logged meal once more. A label of the person's own that was corrected since counts as corrected.
+    init(repeating entry: LoggedFoodEntry, foods: [String: Food]) {
+        self.init(entry: entry)
+        id = UUID()
+        recordedPortionMass = entry.quantity > 0 ? entry.equivalentAmount / entry.quantity : nil
+        if let food = entry.foodID.flatMap({ foods[$0.uuidString.lowercased()] }), food.isOwn(of: entry.userID) {
+            self = relabelled(by: food)
+        }
+    }
+
+    /// The same portion with the numbers of a corrected label.
+    func relabelled(by food: Food) -> MealComposerItem {
+        var item = MealComposerItem(food: food, quantity: quantity, unit: unit)
+        if item.equivalentAmount <= 0 || food.nutritionBasis != nutritionBasis {
+            // The new label no longer has this unit, so the weight counts.
+            item = MealComposerItem(food: food, quantity: equivalentAmount, unit: food.nutritionBasis == "per_100ml" ? "ml" : "g")
+        }
+        item.id = id
+        item.optional = optional
+        item.locked = locked
+        item.adjustable = adjustable
+        item.minimumAmount = minimumAmount
+        item.maximumAmount = maximumAmount
+        item.stepAmount = stepAmount
+        item.adjustmentRole = adjustmentRole
+        item.personalLabel = personalLabel
+        return item
+    }
+
     init(food: Food, preset: MealPresetItem) {
         self.init(food: food, quantity: preset.quantity, unit: preset.unit)
         optional = preset.optional

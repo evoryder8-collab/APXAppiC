@@ -282,7 +282,7 @@ struct NextStepCard: View {
             case .last(let day):
                 "\(name) · \(language.text(day == APEXDateMath.adding(days: -1, to: self.day) ? "Same as yesterday" : "Same as last time"))"
             }
-            face.title = list(suggestion.foodNames(in: session.data.foods, language: language.language))
+            face.title = list(suggestion.items.foodNames(in: session.data.foods, language: language.language))
             face.detail = language.format("%d kcal", Int(suggestion.kcal.rounded()))
         case .planned(let meal):
             face.eyebrow = "\(language.text("Planned meal")) · \(name)"

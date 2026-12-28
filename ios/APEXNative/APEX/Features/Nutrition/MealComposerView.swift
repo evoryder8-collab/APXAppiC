@@ -1,19 +1,16 @@
 import SwiftUI
 
 enum MealYesterdayCopy {
-    static func items(date: Date, slot: String, ownerID: UUID?, meals: [LoggedMeal], entries: [LoggedFoodEntry]) -> [MealComposerItem] {
+    static func items(
+        date: Date, slot: String, ownerID: UUID?, meals: [LoggedMeal], entries: [LoggedFoodEntry], foods: [String: Food] = [:]
+    ) -> [MealComposerItem] {
         guard let ownerID, let previous = Calendar.current.date(byAdding: .day, value: -1, to: date) else { return [] }
         let candidates = meals.filter { $0.userID == ownerID && $0.localDate == previous.apexDateKey && MealBlocks.kind(for: $0) == slot }
             .sorted { $0.loggedAt == $1.loggedAt ? $0.id.uuidString > $1.id.uuidString : $0.loggedAt > $1.loggedAt }
         for meal in candidates {
             let rows = entries.filter { $0.userID == ownerID && $0.mealID == meal.id }.sorted { $0.sortOrder < $1.sortOrder }
             if !rows.isEmpty {
-                return rows.map { entry in
-                    var item = MealComposerItem(entry: entry)
-                    item.id = UUID()
-                    item.recordedPortionMass = entry.quantity > 0 ? entry.equivalentAmount / entry.quantity : nil
-                    return item
-                }
+                return rows.map { MealComposerItem(repeating: $0, foods: foods) }
             }
         }
         return []
@@ -208,6 +205,7 @@ struct MealComposerView: View {
     @State private var guideDraft: [String] = []
     @State private var guideQuery: MealProtocolGuide.Query?
     @State private var undoBuffer = MealComposerUndoBuffer()
+    @State private var hasFinishTime: Bool
 
     /* Food Memory scores history against the block and clock this meal sits in,
        so a 07:00 breakfast start is not ranked by a 22:00 one. */
@@ -218,6 +216,7 @@ struct MealComposerView: View {
     private var memoryTargetTime: String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = session.data.accountTimeZone
         formatter.dateFormat = "HH:mm"
         return formatter.string(from: draft.finishedAt)
     }
@@ -232,15 +231,14 @@ struct MealComposerView: View {
 
     init(request: MealComposerRequest) {
         self.request = request
-        let finished = request.existingMeal.flatMap { Self.parseTimestamp($0.loggedAt) }
-            ?? request.suggestedFinishedAt
-            ?? Self.defaultFinishedAt(on: request.date, slot: request.mealSlot)
+        let finished = request.existingMeal.flatMap { Self.parseTimestamp($0.loggedAt) } ?? request.suggestedFinishedAt
+        _hasFinishTime = State(initialValue: finished != nil)
         _draft = State(initialValue: MealComposerDraft(
             id: request.existingMeal?.id ?? UUID(),
             localDate: request.date.apexDateKey,
             mealSlot: request.mealSlot,
             displayName: request.displayName,
-            finishedAt: finished,
+            finishedAt: finished ?? .now,
             sourcePresetID: request.existingMeal?.sourcePresetID,
             sourcePlannedMealID: request.existingMeal?.sourcePlannedMealID,
             replaceMealID: request.existingMeal?.id,
@@ -257,18 +255,7 @@ struct MealComposerView: View {
                    them. The same trap the nutrition and training pages hit. */
                 VStack(spacing: 18) {
                     mealSummary
-                    if request.existingMeal == nil && draft.items.isEmpty {
-                        Button {
-                            guard draft.items.isEmpty else { return }
-                            draft.items = yesterdayItems
-                        } label: {
-                            Label(language.text("Same as yesterday"), systemImage: "arrow.uturn.backward")
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(yesterdayItems.isEmpty)
-                    }
+                    if request.existingMeal == nil && draft.items.isEmpty { usualMeals }
                     guideCard
                     discoveryCard
                     presetsCard
@@ -396,7 +383,109 @@ struct MealComposerView: View {
                 Button(language.text("Keep editing"), role: .cancel) {}
             }
             .task { await hydrateExistingMeal() }
+            .onAppear {
+                guard !hasFinishTime else { return }
+                hasFinishTime = true
+                draft.finishedAt = MealBlocks.finishTime(
+                    of: draft.mealSlot, on: draft.localDate, now: .now, data: session.data
+                )
+            }
+            .onChange(of: ownFoods) { _, foods in relabel(with: foods) }
         }
+    }
+
+    private var ownFoods: [Food] {
+        session.data.foods.filter { $0.isOwn(of: session.profile?.userID) }
+    }
+
+    /// A label corrected while the meal is being built counts in this meal. What was saved before keeps its numbers.
+    private func relabel(with foods: [Food]) {
+        let saved = Set(draft.expectedEntryIDs ?? [])
+        draft.items = draft.items.map { item in
+            guard !saved.contains(item.id),
+                  let food = foods.first(where: { UUID(uuidString: $0.id) == item.foodID }) else { return item }
+            return item.relabelled(by: food)
+        }
+    }
+
+    /// What this person usually eats now. One tap fills the page, and only Save logs it.
+    @ViewBuilder
+    private var usualMeals: some View {
+        let suggestions = session.profile.map {
+            UsualMeal.suggestions(block: draft.mealSlot, on: draft.localDate, ownerID: $0.userID, data: session.data)
+        } ?? []
+        let yesterday = yesterdayItems
+        if !suggestions.isEmpty || !yesterday.isEmpty {
+            VStack(spacing: 10) {
+                ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
+                    usualMealRow(
+                        suggestion.items, reason: reason(for: suggestion), identifier: "usual-meal-\(index)",
+                        name: suggestion.name
+                    )
+                }
+                if !yesterday.isEmpty, !suggestions.contains(where: { sameFoods($0.items, yesterday) }) {
+                    usualMealRow(yesterday, reason: language.text("Same as yesterday"), identifier: "same-as-yesterday")
+                }
+            }
+        }
+    }
+
+    private func sameFoods(_ left: [MealComposerItem], _ right: [MealComposerItem]) -> Bool {
+        func foods(_ items: [MealComposerItem]) -> Set<String> { Set(items.map { $0.foodID?.uuidString ?? $0.name }) }
+        return foods(left) == foods(right)
+    }
+
+    private func reason(for suggestion: UsualMeal.Suggestion) -> String {
+        switch suggestion.basis {
+        case .usual: return language.text("Your usual")
+        case .last(let day):
+            guard let date = APEXDateMath.date(from: day) else { return language.text("Your usual") }
+            let weekday = date.formatted(
+                Date.FormatStyle(locale: language.language.locale, calendar: APEXDateMath.calendar, timeZone: .gmt).weekday(.wide)
+            )
+            return language.format("Last time, %@", weekday)
+        }
+    }
+
+    private func usualMealRow(
+        _ items: [MealComposerItem], reason: String, identifier: String, name: String? = nil
+    ) -> some View {
+        let kcal = Int(items.reduce(0) { $0 + $1.nutrients.kcal }.rounded())
+        return Button {
+            guard draft.items.isEmpty else { return }
+            draft.items = items
+            if let name, draft.displayName == request.displayName, !isBlockName(name) { draft.displayName = name }
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(items.foodNames(in: session.data.foods, language: language.language).joined(separator: ", "))
+                        .font(APEXFont.body(15, weight: .bold, cap: 30))
+                        .foregroundStyle(APEXColor.ink)
+                    Text("\(reason) · \(language.format("%d kcal", kcal).unbroken)")
+                        .font(APEXFont.body(12, weight: .medium))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(APEXColor.amberDeep)
+                    .frame(width: 48, height: 48)
+                    .background(APEXColor.amber.opacity(0.1), in: Circle())
+            }
+            .padding(14)
+            .frame(minHeight: 56)
+            .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+    }
+
+    /// The app's own names say no more than the block the page is already for.
+    private func isBlockName(_ name: String) -> Bool {
+        (MealBlocks.defaults.map(\.label) + ["Post-workout"]).contains { $0 == name || language.text($0) == name }
     }
 
     private var mealSummary: some View {
@@ -427,8 +516,17 @@ struct MealComposerView: View {
                         Text(language.text("MEAL FINISHED AT"))
                             .font(APEXFont.mono(8))
                             .foregroundStyle(APEXColor.amberDeep)
-                        DatePicker(language.text("MEAL FINISHED AT"), selection: $draft.finishedAt, displayedComponents: .hourAndMinute)
+                        DatePicker(language.text("MEAL FINISHED AT"), selection: Binding(
+                            get: { draft.finishedAt },
+                            set: { picked in
+                                draft.finishedAt = MealBlocks.finishTime(
+                                    of: draft.mealSlot, on: draft.localDate, picked: picked, now: .now, data: session.data
+                                )
+                            }
+                        ), displayedComponents: .hourAndMinute)
+                            .environment(\.timeZone, session.data.accountTimeZone)
                             .labelsHidden()
+                            .accessibilityIdentifier("meal-finished-at")
                             .font(APEXFont.mono(18))
                     }
                     .padding(13)
@@ -1084,7 +1182,8 @@ struct MealComposerView: View {
 
     private var yesterdayItems: [MealComposerItem] {
         MealYesterdayCopy.items(date: request.date, slot: request.mealSlot, ownerID: session.profile?.userID,
-                                meals: session.data.loggedMeals, entries: session.data.loggedFoodEntries)
+                                meals: session.data.loggedMeals, entries: session.data.loggedFoodEntries,
+                                foods: Dictionary(ownFoods.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first }))
     }
 
     @MainActor
@@ -1151,19 +1250,6 @@ struct MealComposerView: View {
     private func close() {
         if draft.items.isEmpty, request.existingMeal == nil { dismiss() }
         else { showDiscardConfirmation = true }
-    }
-
-    private static func defaultFinishedAt(on date: Date, slot: String) -> Date {
-        let hour: Int
-        switch slot {
-        case "breakfast": hour = 7
-        case "lunch": hour = 13
-        case "snack": hour = 16
-        case "dinner": hour = 19
-        case "post_workout", "post-workout": hour = 21
-        default: hour = Calendar.current.component(.hour, from: .now)
-        }
-        return Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: date) ?? date
     }
 
     private static func parseTimestamp(_ value: String) -> Date? {
@@ -1483,6 +1569,13 @@ private struct MealFoodPicker: View {
        that drive the quick-add confirmation animation. */
     @State private var configuring: Food?
     @State private var burstCounts: [String: Int] = [:]
+    @State private var opened = false
+    /// The food that just went into the meal, named until the next one is searched.
+    @State private var addedName: String?
+    /// Whether the keyboard was up when a food was opened, so it is there again for the next one.
+    @State private var resumesTyping = false
+    @State private var newFood: OwnFood?
+    @State private var savedFood: Food?
 
     private var accountFoods: [Food] {
         let ownerID = session.profile?.userID
@@ -1642,6 +1735,8 @@ private struct MealFoodPicker: View {
                         .padding(14)
                         .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 21, style: .continuous))
                     }
+
+                    if !typedName.isEmpty { ownFoodRow }
                 }
                 .padding(16)
             }
@@ -1649,17 +1744,35 @@ private struct MealFoodPicker: View {
             .navigationTitle(language.text("Food Memory"))
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                FoodMemorySearchBar(
-                    query: $query,
-                    isFocused: $searchFocused,
-                    placeholder: language.text("Search foods, aliases or brands"),
-                    onSearch: { beginSearch() }
-                )
+                VStack(spacing: 8) {
+                    if let addedName {
+                        Label(language.format("%@ added", addedName), systemImage: "checkmark.circle.fill")
+                            .font(APEXFont.body(13, weight: .bold, cap: 26))
+                            .foregroundStyle(APEXColor.ink)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .padding(.horizontal, 18)
+                            .accessibilityIdentifier("food-added")
+                    }
+                    FoodMemorySearchBar(
+                        query: $query,
+                        isFocused: $searchFocused,
+                        placeholder: language.text("Search foods, aliases or brands"),
+                        onSearch: { beginSearch() }
+                    )
+                }
             }
-            .onChange(of: query) { _, _ in clearSearch() }
+            .onChange(of: query) { _, typed in
+                clearSearch()
+                if !typed.isEmpty { addedName = nil }
+            }
             .onChange(of: session.profile?.userID) { _, _ in clearSearch() }
             .onAppear {
-                if query.isEmpty { query = initialQuery }
+                // The scanner covers the list, so it appears more than once.
+                guard !opened else { return }
+                opened = true
+                query = initialQuery
                 if initialQuery.isEmpty { searchFocused = true }
             }
             .onDisappear { cancelSearch() }
@@ -1668,21 +1781,87 @@ private struct MealFoodPicker: View {
             }
             .fullScreenCover(isPresented: $showScanner) {
                 BarcodeScannerView(date: date) { food, amount, unit in
-                    onAdd(food, amount, unit)
+                    add(food, amount, unit)
                     showScanner = false
                 }
+            }
+            .sheet(item: $newFood, onDismiss: {
+                guard let food = savedFood else { return }
+                savedFood = nil
+                configuring = food
+            }) { food in
+                OwnFoodSheet(food) { saved in
+                    show(saved, insteadOf: food.existing)
+                    // The amount page of a corrected food already stands below.
+                    if food.existing == nil { savedFood = saved } else { configuring = saved }
+                }
+                .environment(session)
+                .apexTaskSheet()
             }
             .apexPopover(item: $configuring, maxHeightFraction: 0.9) { food in
                 FoodAmountSheet(
                     food: food,
                     preference: preference(for: food),
                     remembered: remembered[food.id.lowercased()],
-                    onClose: { configuring = nil }
+                    onClose: { configuring = nil },
+                    onEdit: { newFood = $0 }
                 ) { amount, unit in
-                    onAdd(food, amount, unit)
+                    add(food, amount, unit)
+                    searchFocused = resumesTyping
                 }
             }
         }
+    }
+
+    private var typedName: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// The way on when no search knows the food. It keeps the words that were typed.
+    private var ownFoodRow: some View {
+        Button {
+            resumesTyping = searchFocused
+            searchFocused = false
+            newFood = OwnFood(name: typedName)
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(language.text("Add your own food"))
+                        .font(APEXFont.body(15, weight: .bold, cap: 30))
+                        .foregroundStyle(APEXColor.amberDeep)
+                    Text(typedName)
+                        .font(APEXFont.body(12, weight: .medium))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "square.and.pencil")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(APEXColor.amberDeep)
+                    .frame(width: 48, height: 48)
+            }
+            .padding(14)
+            .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous).stroke(APEXColor.amber.opacity(0.45), lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("own-food-add")
+    }
+
+    /// Puts a food in the meal and leaves the search ready for the next one.
+    private func add(_ food: Food, _ amount: Double, _ unit: String) {
+        onAdd(food, amount, unit)
+        query = ""
+        let name = food.localizedName(language.language)
+        addedName = name
+        UIAccessibility.post(notification: .announcement, argument: language.format("%@ added", name))
+    }
+
+    /// The results on screen are a copy, so a food that was typed in or corrected takes its place in them.
+    private func show(_ food: Food?, insteadOf old: Food?) {
+        message = nil
+        guard !remoteResults.isEmpty, let food else { return }
+        if let index = remoteResults.firstIndex(where: { $0.id == old?.id }) { remoteResults[index] = food }
+        else { remoteResults.insert(food, at: 0) }
     }
 
     private func preference(for food: Food) -> FoodPreference? {
@@ -1710,6 +1889,7 @@ private struct MealFoodPicker: View {
         /* Let the search field resign in this transaction before the popup is
            inserted. Presenting both states together can leave the old search
            keyboard attached, so input aimed at the amount field goes nowhere. */
+        resumesTyping = searchFocused
         searchFocused = false
         DispatchQueue.main.async {
             configuring = food
@@ -1726,7 +1906,7 @@ private struct MealFoodPicker: View {
             configureAmount(for: food)
             return
         }
-        onAdd(food, start.quantity, start.unit.rawValue)
+        add(food, start.quantity, start.unit.rawValue)
         burstCounts[food.id, default: 0] += 1
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }

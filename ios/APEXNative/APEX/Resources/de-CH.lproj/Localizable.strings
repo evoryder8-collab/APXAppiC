@@ -336,6 +336,7 @@
 /* Common interface vocabulary */
 "Undo" = "Rückgängig";
 "%@ removed" = "%@ entfernt";
+"%@ added" = "%@ zuegfüegt";
 "1 food" = "1 Lebensmittel";
 "%d millilitres water" = "%d ml Wasser";
 "%d millilitres water in this meal" = "%d ml Wasser i dere Mahlziit";
@@ -1261,6 +1262,29 @@
 "This is performance guidance, not medical advice." = "Das isch Leistigsberatig, kei medizinischi Beratig.";
 "This list is the exact Full prescription." = "Die Lischte isch gnau d volli Vorgab.";
 "This product is not in the nutrition database yet." = "Das Produkt isch no nöd i de Nährwärtdatebank.";
+"Add your own food" = "Eigets Läbesmittel zuegeh";
+"Your own food" = "Dis Läbesmittel";
+"Type the numbers from the label. Only you can see this food." = "Tipp d Wärt vo de Packig ab. Nur du gsehsch das Läbesmittel.";
+"The label says" = "Agabe uf de Packig";
+"Per serving" = "Pro Portion";
+"Weight of one serving" = "Gwicht vo enere Portion";
+"More: fibre, sugar, saturated fat, salt" = "Meh: Nahrigsfasere, Zucker, gsättigti Fettsäure, Salz";
+"The next scan of barcode %@ finds this food." = "De nächscht Scan vom Barcode %@ findet das Läbesmittel.";
+"Delete this food" = "Läbesmittel lösche";
+"Delete this food?" = "Das Läbesmittel lösche?";
+"It no longer appears in your searches. Meals you already logged keep it." = "Es erschiint nüme i dinere Suechi. Scho erfassti Mahlziite bhalted s.";
+"Could not save this food" = "S Läbesmittel het nöd chöne gsicheret wärde";
+"Save anyway" = "Trotzdem sichere";
+"Protein, carbs and fat give about %d kcal, not %d. Is this what the label says?" = "Protein, Kohlehydrat und Fett gänd öppe %d kcal, nöd %d. Staht das so uf de Packig?";
+"Give the food a name." = "Gib em Läbesmittel en Name.";
+"Enter the weight of one serving in grams." = "Gib s Gwicht vo enere Portion i Gramm ii.";
+"Enter a number, or 0 if there is none." = "Gib e Zahl ii, oder 0, wenn nüt drin isch.";
+"Enter a number, or leave this empty." = "Gib e Zahl ii oder lass s Fäld läär.";
+"That is more than the food itself weighs." = "Das isch meh, als s Läbesmittel sälber wiegt.";
+"Protein, carbs and fat together weigh more than the food itself." = "Protein, Kohlehydrat und Fett wäged zäme meh als s Läbesmittel sälber.";
+"No food has that much energy. Did you enter kJ?" = "So vil Energie het keis Läbesmittel. Hesch kJ iigeh?";
+"Sugar is part of the carbs and cannot be more." = "Zucker ghört zu de Kohlehydrat und cha nöd meh sii.";
+"Saturated fat is part of the fat and cannot be more." = "Gsättigti Fettsäure ghöred zum Fett und chönd nöd meh sii.";
 "This helps choose the campaign family." = "Das hilft, di passendi Kampagne z wähle.";
 "There is no penalty for being new to structured training." = "Wer neu im strukturierte Training isch, wird nöd benachteiligt.";
 "The two halves were paced evenly." = "Beidi Hälfte sind gliichmässig glaufe.";
@@ -5581,6 +5605,8 @@
 "Yes, log it" = "Ja, erfasse";
 "Not now" = "Nöd jetzt";
 "Log it once and next time it takes one tap." = "Erfass es eimal, s nächscht Mal langet eis Tippe.";
+"Your usual" = "Wie immer";
+"Last time, %@" = "S letscht Mal, %@";
 "UI Mode" = "UI-Modus";
 "Individual subscribed user" = "Einzelperson mit Abo";
 "Coach/PT Interface" = "Coach/PT-Aasicht";

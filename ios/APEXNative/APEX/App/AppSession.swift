@@ -995,6 +995,10 @@ final class AppSession {
             if let step = defaults.string(forKey: "fitr-ui-test-next-card") {
                 APEXDebugFixture.nextCard(step, in: &data)
             }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-usual-lunch") {
+                APEXDebugFixture.usualLunches(in: &data)
+                navigationPath = [.nutrition]
+            }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-player") {
                 navigationPath = [.transition]
                 data.settings?.voiceOn = false
@@ -5444,11 +5448,14 @@ final class AppSession {
         barcode: String,
         operation: AccountOperationLease
     ) async throws -> FoodLookupEnvelope {
-        if isDeveloperSandbox {
-            try requireCurrentAccountOperation(operation)
+        try requireCurrentAccountOperation(operation)
+        // The server only knows shared products, so the person's own label is looked up here, also without a connection.
+        if let own = OwnFood.scanned(barcode, ownerID: operation.ownerID, in: data) {
+            return FoodLookupEnvelope(state: "found", source: own.source, food: own, results: [], message: nil)
+        }
+        if isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture() {
             return FoodLookupEnvelope(state: "not_found", source: "sample", food: nil, results: [], message: nil)
         }
-        try requireCurrentAccountOperation(operation)
         let envelope = try await service.lookupFood(barcode: barcode)
         try requireCurrentAccountOperation(operation)
         let resolved = FoodLookupEnvelope(
@@ -6237,14 +6244,7 @@ final class AppSession {
         if !data.foods.contains(where: { UUID(uuidString: $0.id) == foodID }) {
             data.foods.append(food)
         }
-        let existing = data.foodPreferences.first {
-            $0.userID == operation.ownerID && $0.foodID == foodID
-        }
-        let value = (existing ?? FoodPreference(
-            id: UUID(), userID: operation.ownerID, foodID: foodID,
-            personalName: nil, aliases: [], favourite: false, usualAmount: nil,
-            usualUnit: nil, usageCount: 0, lastUsedAt: nil, hidden: false
-        )).starred(favourite, in: block)
+        let value = foodPreference(for: foodID, ownerID: operation.ownerID).starred(favourite, in: block)
         data.foodPreferences.removeAll {
             $0.userID == operation.ownerID && $0.foodID == foodID
         }
@@ -6257,6 +6257,57 @@ final class AppSession {
             expectedAccountToken: operation.generation
         )
         try requireCurrentAccountOperation(operation)
+    }
+
+    private func foodPreference(for foodID: UUID, ownerID: UUID) -> FoodPreference {
+        data.foodPreferences.first { $0.userID == ownerID && $0.foodID == foodID } ?? FoodPreference(
+            id: UUID(), userID: ownerID, foodID: foodID,
+            personalName: nil, aliases: [], favourite: false, usualAmount: nil,
+            usualUnit: nil, usageCount: 0, lastUsedAt: nil, hidden: false
+        )
+    }
+
+    /// Adds or corrects a food the person typed in. It counts at once and is sent when there is a connection.
+    func saveOwnFood(_ food: Food, operation: AccountOperationLease) async throws {
+        try requireCurrentAccountOperation(operation)
+        guard food.isOwn(of: operation.ownerID) else { throw CancellationError() }
+        let write = try OfflineOperation.upsert(
+            OwnFoodRow(food: food, updatedAt: Date.now.ISO8601Format()), table: "foods", onConflict: nil
+        )
+        try await publishOwnFood(write, operation: operation) {
+            data.foods.removeAll { $0.id.lowercased() == food.id.lowercased() }
+            data.foods.insert(food, at: 0)
+        }
+    }
+
+    /// Takes one of the person's own foods out of search and scans. The row itself stays, because saved presets and
+    /// meals still on their way point to it.
+    func deleteOwnFood(_ food: Food, operation: AccountOperationLease) async throws {
+        try requireCurrentAccountOperation(operation)
+        guard food.isOwn(of: operation.ownerID), let foodID = UUID(uuidString: food.id) else { throw CancellationError() }
+        var value = foodPreference(for: foodID, ownerID: operation.ownerID).starred(false, in: nil)
+        value.hidden = true
+        let write = try OfflineOperation.upsert(value, table: "food_preferences", onConflict: "user_id,food_id")
+        try await publishOwnFood(write, operation: operation) {
+            data.foodPreferences.removeAll { $0.userID == operation.ownerID && $0.foodID == foodID }
+            data.foodPreferences.append(value)
+        }
+    }
+
+    /// On disk first, then on screen, then on its way: what could not be stored is never shown as saved.
+    private func publishOwnFood(
+        _ write: OfflineOperation, operation: AccountOperationLease, change: () -> Void
+    ) async throws {
+        let localOnly = isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
+        if !localOnly {
+            try await stageWrite(write, for: operation.ownerID)
+            try requireCurrentAccountOperation(operation)
+        }
+        change()
+        try await saveLocalSnapshot(operation: operation)
+        guard !localOnly else { return }
+        pendingSyncCount += 1
+        startWorkoutSync(operation)
     }
 
     func saveAvatarStartingPoints(_ points: [String: Int], operation: AccountOperationLease) async throws {
