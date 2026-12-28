@@ -30,9 +30,11 @@ final class FoodHintUITests: XCTestCase {
         app.buttons[row.replacingOccurrences(of: "food-row-", with: "food-favourite-")]
     }
 
-    /// A finger that lands beside the cross still closes the hint.
+    /// A finger that lands beside the cross still closes the hint, once the page that slid in stands still.
     private func closeAtItsEdge(_ tip: XCUIElement) {
-        tip.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0)).withOffset(CGVector(dx: -39, dy: 39)).tap()
+        var last = CGRect.null
+        while tip.frame != last { last = tip.frame; usleep(300_000) }
+        tip.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0)).withOffset(CGVector(dx: -36, dy: 36)).tap()
     }
 
     /// Yesterday's lunch is put together food by food although the ready row may offer it. Then today's page opens.
