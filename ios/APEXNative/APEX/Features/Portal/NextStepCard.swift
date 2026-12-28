@@ -146,10 +146,9 @@ struct NextStepCard: View {
 
     private func words(_ face: Face) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Label {
+            StackingRow(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: face.icon).foregroundStyle(face.color).accessibilityHidden(true)
                 Text(face.eyebrow).foregroundStyle(APEXColor.secondaryInk)
-            } icon: {
-                Image(systemName: face.icon).foregroundStyle(face.color)
             }
             .font(APEXFont.body(13, weight: .semibold))
             Text(face.title)
