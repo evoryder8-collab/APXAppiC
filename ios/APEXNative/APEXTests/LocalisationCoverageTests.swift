@@ -950,7 +950,7 @@ final class LocalisationCoverageTests: XCTestCase {
         let keys = Set(
             ["set", "sets", "hold", "holds", "exercise", "exercises", "round", "rounds", "Round", "ROUND", "OF", "of", "MAX", "side"]
                 + units + units.map { MovementTiming.unit($0, for: 1) }
-                + units.map(CustomWorkoutBuilder.workLabel) + ["sec", "sec work", "sec recovery"]
+                + units.map(CustomWorkoutBuilder.workLabel) + ["sec", "%@ work", "%@ recovery"]
                 + ["Skip %@", "%@ %d OF %d", "%@, %@ %d", "%@ · %@", "%@ · %@ %@", "%@ · %@ %@ / SIDE",
                    "%@ target · tap Done when completed", "Plan · %@ %@", "Plan · %@"]
         )
@@ -983,7 +983,7 @@ final class LocalisationCoverageTests: XCTestCase {
         XCTAssertEqual(planned("Bench Press", sets: 2, 0, "max", perSide: true), "2 SETS · MAX / SIDE")
         XCTAssertEqual(TrainingProgramView.dayLength(minutes: 20, exercises: 1, language: state), "~20 min · 1 exercise")
         XCTAssertEqual(TrainingProgramView.dayLength(minutes: 20, exercises: 4, language: state), "~20 min · 4 exercises")
-        for (fact, shown) in [("1 reps", "1 rep"), ("12 reps", "12 reps"), ("1 rounds", "1 round"), ("40 sec", "40 sec"),
+        for (fact, shown) in [("1 reps", "1 rep"), ("12 reps", "12 reps"), ("1 rounds", "1 round"), ("40 s", "40 s"), ("30 min", "30 min"), ("1:30 min work", "1:30 min work"),
                               ("22.5 kg", "22.5 kg"), ("RIR 1", "RIR 1"), ("5:00 /km", "5:00 /km")] {
             XCTAssertEqual(ExerciseLogging.localized(fact, language: state), shown)
         }

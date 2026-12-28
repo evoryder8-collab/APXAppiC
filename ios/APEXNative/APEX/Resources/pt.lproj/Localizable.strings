@@ -351,6 +351,7 @@
 "Progress" = "Progresso";
 "Notes" = "Notas";
 "Minutes" = "Minutos";
+"Seconds" = "Segundos";
 "Weight" = "Peso";
 "Height" = "Altura";
 "Age" = "Idade";
@@ -384,6 +385,7 @@
 "%d kcal" = "%d kcal";
 "%d m" = "%d m";
 "%d min" = "%d min";
+"%d:%02d min" = "%d:%02d min";
 "%d min · %@" = "%d min · %@";
 "%d min × %d" = "%d min × %d";
 "%d s" = "%d s";
@@ -1587,7 +1589,7 @@
 "~%d min · %d exercises" = "~%d min · %d exercícios";
 "… %d more sets" = "… mais %d séries";
 "of %d · counted for you" = "de %d · contados por ti";
-"rest %ds" = "%d s de descanso";
+"rest %@" = "%@ de descanso";
 "ready at %@" = "confortável a partir das %@";
 "trade-off at %@" = "treino possível a partir das %@";
 "to failure · tap done when you stop" = "até à falha · toca em Concluído ao parar";
@@ -2163,6 +2165,9 @@
 "Final 72 h: heavy pulling and spinal loading swapped for thoracic work" = "Últimas 72 h: puxadas pesadas e carga na coluna trocadas por trabalho torácico";
 "Finish review" = "Concluir revisão";
 "Finish workout" = "Terminar treino";
+"Save as skipped" = "Guardar como saltado";
+"%d sets are still open. Save them as skipped?" = "Faltam %d séries. Guardá-las como saltadas?";
+"1 set is still open. Save it as skipped?" = "Falta 1 série. Guardá-la como saltada?";
 "First clean baseline recorded. This becomes the comparison point for your next session." = "Primeira referência limpa registada. Passa a ser o ponto de comparação para a tua próxima sessão.";
 "First session, pick a comfortable load" = "Primeira sessão: escolhe uma carga confortável";
 "Five minutes easy cardio, then two gradual practice sets for the first loaded movement." = "Cinco minutos de cardio leve e depois duas séries de aproximação progressivas para o primeiro exercício com carga.";
@@ -2315,6 +2320,7 @@
 "Match estimated daily expenditure without targeting weight change." = "Igualar o gasto diário estimado sem procurar mudar o peso.";
 "Match the weaker side. The stronger leg does the reps the weaker one can hold form for." = "Deixa o lado mais fraco mandar: a perna forte faz apenas as repetições que a outra consegue manter com boa técnica.";
 "Matched last time" = "Igual à última vez";
+"Last time %@" = "Da última vez: %@";
 "Meal finishes recorded:  . " = "Fins de refeição registados:  . ";
 "Meal schedule completed with a  /100 rhythm signal. Health consistency gained context" = "Plano de refeições cumprido com um ritmo de  /100. A consistência da Saúde ganhou contexto";
 "Measured water" = "Água medida";
@@ -2478,11 +2484,13 @@
 "QUICK PICKS" = "ESCOLHAS RÁPIDAS";
 "Quiet hours and the three-per-day ceiling stay synchronized with the Watch." = "As horas de silêncio e o limite de três por dia mantêm-se sincronizados com o Watch.";
 "RECOVERY" = "RECUPERAÇÃO";
+"%@ recovery" = "%@ de recuperação";
+"%@ work" = "%@ de trabalho";
+"WORK" = "TRABALHO";
 "RECOVERY ANCHORS" = "PILARES DA RECUPERAÇÃO";
 "RECOVERY INPUTS" = "DADOS DE RECUPERAÇÃO";
 "RECOVERY NUTRITION" = "NUTRIÇÃO DE RECUPERAÇÃO";
 "RECOVERY PLAN" = "PLANO DE RECUPERAÇÃO";
-"RECOVERY SEC" = "RECUP. SEG";
 "REVIEW FINAL SET" = "REVER ÚLTIMA SÉRIE";
 "RIR" = "RIR";
 "RIR  " = "RIR  ";
@@ -2507,7 +2515,7 @@
 "Recent operation reported" = "Operação recente indicada";
 "Recommended" = "Recomendado";
 "Reconnect water access" = "Voltar a ligar o acesso à água";
-"Record actual work for each planned set, or mark it skipped." = "Regista o trabalho real de cada série planeada ou marca-a como ignorada.";
+"Tap Done when the numbers are right." = "Toca em Concluído quando os números estiverem certos.";
 "Recovery first today" = "Hoje, primeiro a recuperação";
 "Recovery is the prescription for this date." = "A recuperação é a prescrição para esta data.";
 "Recovery nutrition" = "Nutrição de recuperação";
@@ -2599,7 +2607,6 @@
 
 /* Translation coverage closure 771-805 · 2026-08-27 */
 "T25 holds until week 2. Swap in mobility instead" = "O T25 fica em pausa até à semana 2. Faz mobilidade em vez disso";
-"TIME SEC" = "TEMPO SEG";
 "TIMING" = "HORÁRIO";
 "TRACKED SESSION" = "SESSÃO REGISTADA";
 "TRACKED WORKOUT COMPLETE" = "TREINO REGISTADO CONCLUÍDO";
@@ -2709,7 +2716,6 @@
 "WHY THIS PLAN FITS" = "PORQUE ESTE PLANO É ADEQUADO";
 
 /* Translation coverage closure 876-910 · 2026-08-27 */
-"WORK SEC" = "TRABALHO SEG";
 "Walnuts" = "Nozes";
 "Walnuts or almonds" = "Nozes ou amêndoas";
 "Warn when a jump exceeds this multiple of your typical increment" = "Avisar quando um salto exceder este múltiplo do teu incremento habitual";
@@ -6286,8 +6292,6 @@
 "steps" = "passos";
 "check" = "visto";
 "sec" = "seg";
-"sec work" = "seg de trabalho";
-"sec recovery" = "seg de recuperação";
 "contact" = "contacto";
 "contacts" = "contactos";
 "1 session" = "1 sessão";

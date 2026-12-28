@@ -1081,25 +1081,6 @@ enum TrackedWorkout {
     static func allowsRIR(for exercise: Exercise) -> Bool {
         workUnit(for: exercise) == .reps
     }
-
-    static func isReadyToFinish(_ inputs: [WorkoutSetInput]) -> Bool {
-        inputs.allSatisfy(ExerciseLogging.isResolved)
-    }
-
-    static func isReadyToFinish(
-        _ inputs: [WorkoutSetInput],
-        exercises: [Exercise],
-        checkDecisions: [String: CheckDecision]
-    ) -> Bool {
-        inputs.allSatisfy { input in
-            guard let exercise = exercises.first(where: { $0.id == input.exerciseID }),
-                  workUnit(for: exercise) == .check else {
-                return ExerciseLogging.isResolved(input)
-            }
-            guard let decision = checkDecisions[setKey(for: input)] else { return false }
-            return input == applying(decision, to: input)
-        }
-    }
 }
 
 enum GuidedWorkout {
@@ -1203,6 +1184,7 @@ struct TrackedWorkoutView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
     let day: ProgramDay
     let exercises: [Exercise]
@@ -1212,9 +1194,16 @@ struct TrackedWorkoutView: View {
     private let exerciseByID: [UUID: Exercise]
     private let descriptorByExerciseID: [UUID: ExerciseLoggingDescriptor]
     private let workGroupLabels: [UUID: String]
+    /// The sets in the order they are done: linked exercises alternate round by round.
+    private let setOrder: [String]
 
     @State private var setInputs: [WorkoutSetInput]
-    @State private var checkDecisions: [String: TrackedWorkout.CheckDecision] = [:]
+    @State private var marks: [String: LastTime.Mark] = [:]
+    @State private var lastTime: [String: WorkoutLog] = [:]
+    /// The set the buttons at the bottom belong to. None once every set is done or skipped.
+    @State private var currentKey: String?
+    @State private var lastDecision = Date.distantPast
+    @State private var askOpenSets = false
     @State private var startedAt = Date()
     @State private var didRestoreDraft = false
     @State private var draftCleared = false
@@ -1247,51 +1236,55 @@ struct TrackedWorkoutView: View {
             uniquingKeysWith: { first, _ in first }
         )
         var labels: [UUID: String] = [:]
-        for position in PlayerTimeline.workSequence(exercises) {
-            if let label = position.groupLabel {
-                labels[exercises[position.exerciseIndex].id] = label
-            }
+        let blank = TrackedWorkout.setInputs(for: exercises)
+        self.setOrder = PlayerTimeline.workSequence(exercises).compactMap { position in
+            let exercise = exercises[position.exerciseIndex]
+            if let label = position.groupLabel { labels[exercise.id] = label }
+            return blank.first { $0.exerciseID == exercise.id && $0.setNumber == position.setNumber }
+                .map(TrackedWorkout.setKey(for:))
         }
         self.workGroupLabels = labels
-        _setInputs = State(initialValue: TrackedWorkout.setInputs(for: exercises))
+        _setInputs = State(initialValue: blank)
+        _currentKey = State(initialValue: setOrder.first)
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(language.text("TRACKED SESSION"))
-                            .font(APEXFont.mono(10, weight: .bold))
-                            .tracking(1.4)
-                            .foregroundStyle(accent)
-                        Text(language.text(day.name))
-                            .font(APEXFont.display(29))
-                        Text(language.text("Record actual work for each planned set, or mark it skipped."))
-                            .font(APEXFont.body(13, weight: .medium))
-                            .foregroundStyle(APEXColor.secondaryInk)
-                    }
+            ScrollViewReader { page in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(language.text("TRACKED SESSION"))
+                                .font(APEXFont.mono(10, weight: .bold))
+                                .tracking(1.4)
+                                .foregroundStyle(accent)
+                            Text(language.text(day.name))
+                                .font(APEXFont.display(29))
+                            Text(language.text("Tap Done when the numbers are right."))
+                                .font(APEXFont.body(13, weight: .medium))
+                                .foregroundStyle(APEXColor.secondaryInk)
+                        }
 
-                    ForEach(setInputs.indices, id: \.self) { index in
-                        trackedSetRow($setInputs[index])
-                    }
+                        ForEach(exercises) { exercise in
+                            exerciseCard(exercise)
+                        }
 
-                    Button(action: finishWorkout) {
-                        if isSaving {
-                            ProgressView().tint(.white)
-                        } else {
-                            Label(language.text("Finish workout"), systemImage: "checkmark.circle.fill")
-                                .font(APEXFont.body(17, weight: .bold, cap: 35))
+                        if currentKey != nil {
+                            finishButton
+                                .buttonStyle(.bordered)
+                                .tint(accent)
+                                .disabled(isSaving || !setInputs.contains { !LastTime.isOpen($0, marks) })
                         }
                     }
-                    .buttonStyle(APEXPrimaryButtonStyle(color: accent))
-                    .disabled(isSaving || !TrackedWorkout.isReadyToFinish(
-                        setInputs, exercises: exercises, checkDecisions: checkDecisions
-                    ))
-                    .accessibilityIdentifier("tracked-workout-finish")
+                    .padding(18)
+                    .padding(.bottom, 24)
                 }
-                .padding(18)
-                .padding(.bottom, 24)
+                .scrollDismissesKeyboard(.interactively)
+                .safeAreaInset(edge: .bottom, spacing: 0) { currentSetBar }
+                .onChange(of: currentKey) { _, key in
+                    guard let key else { return }
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { page.scrollTo(key, anchor: .center) }
+                }
             }
             .background(APEXBackground())
             .navigationTitle(language.text("Tracked"))
@@ -1319,7 +1312,14 @@ struct TrackedWorkoutView: View {
             Text(language.text("Could not save workout. Your progress is saved on this device. Try again."))
         }
         .onChange(of: setInputs) { _, _ in persistDraft() }
-        .onChange(of: checkDecisions) { _, _ in persistDraft() }
+        .onChange(of: marks) { _, _ in persistDraft() }
+        .alert(
+            language.count(openSets, one: "1 set is still open. Save it as skipped?", many: "%d sets are still open. Save them as skipped?"),
+            isPresented: $askOpenSets
+        ) {
+            Button(language.text("Save as skipped")) { finishWorkout() }
+            Button(language.text("Keep training"), role: .cancel) {}
+        }
         .fullScreenCover(item: $completedSession) { finished in
             WorkoutReceiptSheet(sessionID: finished.id, justFinished: true) {
                 completedSession = nil
@@ -1359,7 +1359,7 @@ struct TrackedWorkoutView: View {
     }
 
     private var hasProgress: Bool {
-        !checkDecisions.isEmpty || setInputs != TrackedWorkout.setInputs(for: exercises)
+        !marks.isEmpty || setInputs.contains(where: \.skipped)
     }
 
     private var draftOwnerID: UUID? { TrainingInduction.workoutOwnerID(in: session.data, day: day) }
@@ -1367,12 +1367,24 @@ struct TrackedWorkoutView: View {
     private func restoreDraft() {
         guard !didRestoreDraft, let ownerID = draftOwnerID else { return }
         didRestoreDraft = true
-        guard let draft = PlayerTimeline.DraftStore.loadTracked(
+        var start: [WorkoutSetInput] = []
+        for exercise in exercises {
+            let last = LastTime.sets(
+                for: exercise, ownerID: ownerID, through: date,
+                sessions: session.data.workoutSessions, logs: session.data.workoutLogs
+            )
+            let sets = LastTime.start(exercise, last: last)
+            for set in sets { lastTime[TrackedWorkout.setKey(for: set)] = last[set.setNumber] }
+            start += sets
+        }
+        setInputs = start
+        if let draft = PlayerTimeline.DraftStore.loadTracked(
             userID: ownerID, dayID: day.id, date: date, lite: lite, exercises: exercises
-        ) else { return }
-        setInputs = draft.setInputs
-        checkDecisions = draft.checkDecisions
-        startedAt = draft.startedAt
+        ) {
+            (setInputs, marks) = LastTime.restored(draft, start: start, blank: TrackedWorkout.setInputs(for: exercises))
+            startedAt = draft.startedAt
+        }
+        currentKey = LastTime.next(after: nil, order: setOrder, inputs: setInputs, marks: marks)
     }
 
     private func persistDraft() {
@@ -1383,7 +1395,7 @@ struct TrackedWorkoutView: View {
         }
         PlayerTimeline.DraftStore.save(PlayerTimeline.TrackedDraft(
             userID: ownerID, dayID: day.id, date: date, lite: lite,
-            setInputs: setInputs, checkDecisions: checkDecisions, startedAt: startedAt
+            setInputs: setInputs, startedAt: startedAt, marks: marks
         ))
     }
 
@@ -1393,12 +1405,9 @@ struct TrackedWorkoutView: View {
         PlayerTimeline.DraftStore.clearTracked(userID: ownerID, dayID: day.id, date: date, lite: lite)
     }
 
-    private func trackedSetRow(_ input: Binding<WorkoutSetInput>) -> some View {
-        let current = input.wrappedValue
-        let exercise = current.exerciseID.flatMap { exerciseByID[$0] }
-        let groupLabel = exercise.flatMap { workGroupLabels[$0.id] }
-        let stacked = textSize >= .xxxLarge
-        return GlassCard(radius: 19, padding: 13) {
+    private func exerciseCard(_ exercise: Exercise) -> some View {
+        let groupLabel = workGroupLabels[exercise.id]
+        return GlassCard(radius: 22, padding: 14) {
             VStack(alignment: .leading, spacing: 10) {
                 StackingRow(from: .xxxLarge) {
                     if let groupLabel {
@@ -1409,42 +1418,221 @@ struct TrackedWorkoutView: View {
                             .padding(.vertical, 5)
                             .background(accent.opacity(0.1), in: Capsule())
                     }
-                    Text(language.text(current.exerciseName))
-                        .font(APEXFont.body(14, weight: .bold, cap: 26))
-                    if !stacked { Spacer() }
-                    Text(language.format(groupLabel == nil ? "SET %d" : "ROUND %d", current.setNumber))
-                        .font(APEXFont.mono(10, weight: .bold))
-                        .foregroundStyle(accent)
+                    Text(language.text(exercise.name))
+                        .font(APEXFont.body(17, weight: .bold, cap: 28))
                 }
-                if let exercise {
-                    Text(plannedWorkLine(exercise))
-                        .font(APEXFont.body(11, weight: .semibold))
-                        .foregroundStyle(APEXColor.secondaryInk)
-                }
-                if let exercise, TrackedWorkout.workUnit(for: exercise) == .check {
-                    checkDecisionControl(input)
-                } else {
-                    Toggle(language.text("Skipped"), isOn: Binding(
-                        get: { input.wrappedValue.skipped },
-                        set: { skipped in
-                            input.wrappedValue.skipped = skipped
-                            if skipped {
-                                input.wrappedValue = input.wrappedValue.normalizedForPersistence()
+                Text(plannedWorkLine(exercise))
+                    .font(APEXFont.body(12, weight: .semibold))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                VStack(spacing: 4) {
+                    ForEach(setInputs.filter { $0.exerciseID == exercise.id }, id: \.setNumber) { input in
+                        let key = TrackedWorkout.setKey(for: input)
+                        Group {
+                            if key == currentKey {
+                                currentSet(input, exercise: exercise)
+                            } else {
+                                setLine(input, exercise: exercise)
                             }
                         }
-                    ))
-                    .tint(accent)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-
-                    if !input.wrappedValue.skipped, let exercise {
-                        ExerciseFactFieldsView(
-                            descriptor: descriptorByExerciseID[exercise.id]
-                                ?? ExerciseLogging.descriptor(for: exercise),
-                            values: factValues(input)
-                        )
+                        .id(key)
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func setName(_ input: WorkoutSetInput) -> String {
+        language.format(input.exerciseID.flatMap { workGroupLabels[$0] } == nil ? "SET %d" : "ROUND %d", input.setNumber)
+    }
+
+    /// The numbers of a set as they stand: a suggestion while it is open, the record once it is done.
+    private func numbers(_ input: WorkoutSetInput) -> String {
+        if input.skipped { return language.text("Skipped") }
+        let open = LastTime.isOpen(input, marks)
+        if input.repUnit == "check" { return open ? "" : language.text("Completed") }
+        let descriptor = input.exerciseID.flatMap { descriptorByExerciseID[$0] } ?? ExerciseLogging.descriptor(for: input)
+        // A stretch without a time is done or not done; "Completed" would be a claim.
+        if open, descriptor.fields.contains(.completion), input.durationSeconds == nil { return "" }
+        return ExerciseLogging.short(input, descriptor: descriptor, language: language)
+    }
+
+    private func setLine(_ input: WorkoutSetInput, exercise: Exercise) -> some View {
+        let open = LastTime.isOpen(input, marks), stacked = textSize >= .xxxLarge
+        return Button {
+            currentKey = TrackedWorkout.setKey(for: input)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: open ? "circle" : input.skipped ? "minus.circle" : "checkmark.circle.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(open || input.skipped ? APEXColor.secondaryInk : accent)
+                StackingRow(from: .xxxLarge) {
+                    Text(setName(input))
+                        .font(APEXFont.mono(11, weight: .bold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                    if !stacked { Spacer(minLength: 8) }
+                    Text(numbers(input))
+                        .font(APEXFont.body(15, weight: open || input.skipped ? .medium : .bold))
+                        .foregroundStyle(open || input.skipped ? APEXColor.secondaryInk : APEXColor.ink)
+                }
+                if stacked { Spacer(minLength: 0) }
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("\(language.text(exercise.name)), \(setName(input).lowercased(with: language.language.locale)), \(numbers(input))")
+        .accessibilityValue(language.text(input.skipped ? "Skipped" : open ? "Not completed" : "Done"))
+        .accessibilityIdentifier("tracked-set-\(setPosition(input))")
+    }
+
+    private func lastTimeText(_ log: WorkoutLog, _ exercise: Exercise) -> String {
+        ExerciseLogging.short(
+            WorkoutReceipt.editInput(log), descriptor: descriptorByExerciseID[exercise.id] ?? ExerciseLogging.descriptor(for: exercise),
+            language: language
+        )
+    }
+
+    /// "2-3" is the third set of the second exercise.
+    private func setPosition(_ input: WorkoutSetInput) -> String {
+        "\((exercises.firstIndex { $0.id == input.exerciseID } ?? 0) + 1)-\(input.setNumber)"
+    }
+
+    private func currentSet(_ input: WorkoutSetInput, exercise: Exercise) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            StackingRow(from: .xxxLarge) {
+                Text(setName(input))
+                    .font(APEXFont.mono(12, weight: .bold))
+                    .foregroundStyle(accent)
+                if textSize < .xxxLarge { Spacer(minLength: 8) }
+                if let last = lastTime[TrackedWorkout.setKey(for: input)] {
+                    Text(language.format("Last time %@", lastTimeText(last, exercise)))
+                        .font(APEXFont.body(13, weight: .semibold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .accessibilityIdentifier("tracked-set-last-time")
+                }
+            }
+            if TrackedWorkout.workUnit(for: exercise) != .check {
+                ExerciseFactFieldsView(
+                    descriptor: descriptorByExerciseID[exercise.id] ?? ExerciseLogging.descriptor(for: exercise),
+                    values: factValues(input),
+                    weightStepKG: exercise.incrementKG
+                )
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tracked-set-current")
+    }
+
+    /// One place for the thumb: it confirms the set that is open, and once none is left it finishes the workout.
+    private var currentSetBar: some View {
+        VStack(spacing: 8) {
+            if let input = setInputs.first(where: { TrackedWorkout.setKey(for: $0) == currentKey }) {
+                let spoken = "\(language.text(input.exerciseName)), \(setName(input).lowercased(with: language.language.locale))"
+                Text("\(language.text(input.exerciseName)) · \(setName(input))")
+                    .font(APEXFont.body(13, weight: .bold, cap: 22))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .accessibilityHidden(true)
+                // At the largest text the longest words need a line each.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        skipButton(input, spoken: spoken)
+                        doneButton(input, spoken: spoken)
+                    }
+                    VStack(spacing: 8) {
+                        doneButton(input, spoken: spoken)
+                        skipButton(input, spoken: spoken, wide: true)
+                    }
+                }
+            } else {
+                finishButton
+                    .buttonStyle(APEXPrimaryButtonStyle(color: accent))
+                    .disabled(isSaving)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .background(.regularMaterial)
+    }
+
+    private func skipButton(_ input: WorkoutSetInput, spoken: String, wide: Bool = false) -> some View {
+        Button { decide(input, skipped: true) } label: {
+            Text(language.text("Skip"))
+                .font(APEXFont.body(15, weight: .bold, cap: 26))
+                .foregroundStyle(APEXColor.ink)
+                .padding(.horizontal, 18)
+                .frame(maxWidth: wide ? .infinity : nil, minHeight: wide ? 46 : 58)
+                .background(APEXColor.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(language.text("Skip")), \(spoken)")
+        .accessibilityIdentifier("tracked-set-skip")
+    }
+
+    private func doneButton(_ input: WorkoutSetInput, spoken: String) -> some View {
+        Button { decide(input, skipped: false) } label: {
+            Label(language.text("Done"), systemImage: "checkmark")
+        }
+        .buttonStyle(APEXPrimaryButtonStyle(color: accent))
+        .disabled(!canConfirm(input))
+        .accessibilityLabel("\(language.text("Done")), \(spoken), \(numbers(input))")
+        .accessibilityIdentifier("tracked-set-done")
+    }
+
+    private var finishButton: some View {
+        Button {
+            guard Date().timeIntervalSince(lastDecision) > 0.4 else { return }
+            if openSets > 0 { askOpenSets = true } else { finishWorkout() }
+        } label: {
+            if isSaving {
+                ProgressView().tint(currentKey == nil ? .white : accent)
+            } else {
+                Label(language.text("Finish workout"), systemImage: "checkmark.circle.fill")
+                    .font(APEXFont.body(17, weight: .bold, cap: 35))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .accessibilityIdentifier("tracked-workout-finish")
+    }
+
+    private var openSets: Int { setInputs.count { LastTime.isOpen($0, marks) } }
+
+    private func canConfirm(_ input: WorkoutSetInput) -> Bool {
+        guard let exercise = input.exerciseID.flatMap({ exerciseByID[$0] }) else { return false }
+        if TrackedWorkout.workUnit(for: exercise) == .check { return true }
+        var done = input
+        done.skipped = false
+        return ExerciseLogging.isValid(done)
+    }
+
+    private func decide(_ input: WorkoutSetInput, skipped: Bool) {
+        // The buttons stay where they are, so a second tap of a shaky thumb would answer for the next set.
+        guard !isSaving, Date().timeIntervalSince(lastDecision) > 0.4,
+              let index = setInputs.firstIndex(where: { TrackedWorkout.setKey(for: $0) == TrackedWorkout.setKey(for: input) }) else { return }
+        lastDecision = Date()
+        let key = TrackedWorkout.setKey(for: input)
+        if skipped {
+            setInputs[index].skipped = true
+            // Reopened later, a typed number is still a typed one.
+            if marks[key] != nil { marks[key] = .typed }
+        } else {
+            if input.exerciseID.flatMap({ exerciseByID[$0] }).map(TrackedWorkout.workUnit(for:)) == .check {
+                setInputs[index] = TrackedWorkout.applying(.completed, to: setInputs[index])
+            }
+            setInputs[index].skipped = false
+            marks[key] = .done
+        }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
+            currentKey = LastTime.next(after: key, order: setOrder, inputs: setInputs, marks: marks)
         }
     }
 
@@ -1454,6 +1642,7 @@ struct TrackedWorkoutView: View {
         if unit == .max || unit == .check {
             return language.format("Plan · %@", language.text(planned))
         }
+        if let time = EffortTime.planned(exercise, language: language) { return language.format("Plan · %@", time) }
         return language.format(
             "Plan · %@ %@",
             planned,
@@ -1463,77 +1652,62 @@ struct TrackedWorkoutView: View {
         )
     }
 
-    private func factValues(_ input: Binding<WorkoutSetInput>) -> Binding<ExerciseFactValues> {
-        Binding(
+    /// The number fields of one set, found by its key: a field still commits after its set was closed.
+    private func factValues(_ row: WorkoutSetInput) -> Binding<ExerciseFactValues> {
+        let key = TrackedWorkout.setKey(for: row)
+        func index() -> Int? { setInputs.firstIndex { TrackedWorkout.setKey(for: $0) == key } }
+        return Binding(
             get: {
-                ExerciseFactValues(
-                    reps: input.wrappedValue.reps,
-                    signedLoadKG: input.wrappedValue.weightKG,
-                    rir: input.wrappedValue.rir,
-                    durationSeconds: input.wrappedValue.durationSeconds,
-                    distanceMeters: input.wrappedValue.distanceMeters,
-                    contacts: input.wrappedValue.contacts,
-                    rounds: input.wrappedValue.rounds,
-                    workSeconds: input.wrappedValue.workSeconds,
-                    recoverySeconds: input.wrappedValue.recoverySeconds,
-                    rirDefaulted: input.wrappedValue.rirDefaulted
+                let input = index().map { setInputs[$0] } ?? row
+                return ExerciseFactValues(
+                    reps: input.reps,
+                    signedLoadKG: input.weightKG,
+                    rir: input.rir,
+                    durationSeconds: input.durationSeconds,
+                    distanceMeters: input.distanceMeters,
+                    contacts: input.contacts,
+                    rounds: input.rounds,
+                    workSeconds: input.workSeconds,
+                    recoverySeconds: input.recoverySeconds,
+                    rirDefaulted: input.rirDefaulted
                 )
             },
             set: { values in
-                input.wrappedValue.reps = values.reps
-                input.wrappedValue.weightKG = values.signedLoadKG
-                input.wrappedValue.rir = values.rir
-                if values.rirWasEdited { input.wrappedValue.rirDefaulted = false }
-                input.wrappedValue.durationSeconds = values.durationSeconds
-                input.wrappedValue.distanceMeters = values.distanceMeters
-                input.wrappedValue.contacts = values.contacts
-                input.wrappedValue.rounds = values.rounds
-                input.wrappedValue.workSeconds = values.workSeconds
-                input.wrappedValue.recoverySeconds = values.recoverySeconds
+                guard let index = index() else { return }
+                var input = setInputs[index]
+                input.reps = values.reps
+                input.weightKG = values.signedLoadKG
+                input.rir = values.rir
+                if values.rirWasEdited { input.rirDefaulted = false }
+                input.durationSeconds = values.durationSeconds
+                input.distanceMeters = values.distanceMeters
+                input.contacts = values.contacts
+                input.rounds = values.rounds
+                input.workSeconds = values.workSeconds
+                input.recoverySeconds = values.recoverySeconds
+                guard input != setInputs[index] else { return }
+                let newWeight = input.weightKG != setInputs[index].weightKG
+                if marks[key] == nil { marks[key] = .typed }
+                setInputs[index] = input
+                if newWeight { setInputs = LastTime.carryingWeight(of: key, in: setInputs, marks: marks) }
             }
         )
-    }
-
-    private func checkDecisionControl(_ input: Binding<WorkoutSetInput>) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { checkDecisionButtons(input) }
-            VStack(alignment: .leading, spacing: 8) { checkDecisionButtons(input) }
-        }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-        .accessibilityIdentifier("tracked-workout-check-decision")
-    }
-
-    @ViewBuilder
-    private func checkDecisionButtons(_ input: Binding<WorkoutSetInput>) -> some View {
-        let key = TrackedWorkout.setKey(for: input.wrappedValue)
-        Button(language.text("Completed")) {
-            checkDecisions[key] = .completed
-            input.wrappedValue = TrackedWorkout.applying(.completed, to: input.wrappedValue)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(checkDecisions[key] == .completed ? accent : APEXColor.secondaryInk)
-
-        Button(language.text("Skipped")) {
-            checkDecisions[key] = .skipped
-            input.wrappedValue = TrackedWorkout.applying(.skipped, to: input.wrappedValue)
-        }
-        .buttonStyle(.bordered)
-        .tint(checkDecisions[key] == .skipped ? accent : APEXColor.secondaryInk)
     }
 
     private func finishWorkout() {
         guard !isSaving,
               let operation = session.accountOperationLease() else { return }
         isSaving = true
+        let sets = LastTime.finished(setInputs, marks: marks)
         Task {
             defer { isSaving = false }
             do {
                 let finished = try await session.completeWorkout(
                     day: day,
-                    setInputs: setInputs,
+                    setInputs: sets,
                     lite: lite,
                     startedAt: startedAt,
-                    qualityScore: PlayerTimeline.completionQuality(exercises: exercises, recorded: setInputs),
+                    qualityScore: PlayerTimeline.completionQuality(exercises: exercises, recorded: sets),
                     completionDate: date,
                     operation: operation
                 )
@@ -1716,7 +1890,7 @@ struct WorkoutDayView: View {
                                     }
                                 }
                                 if !stacked { Spacer() }
-                                Text(language.format("%d s", exercise.restSeconds))
+                                Text(EffortTime.text(exercise.restSeconds, language: language))
                                     .font(APEXFont.mono(10))
                                     .padding(8)
                                     .background(accent.opacity(0.1), in: Capsule())
@@ -1804,7 +1978,7 @@ struct WorkoutDayView: View {
     static func shortReps(_ exercise: Exercise, language: LanguageState) -> String {
         switch exercise.repUnit {
         case "max": language.text("MAX")
-        case "seconds": "\(exercise.repRange)s"
+        case "seconds": EffortTime.planned(exercise, language: language) ?? "\(exercise.repRange)s"
         case "minutes":
             exercise.repMin == exercise.repMax
                 ? language.format("%d min", exercise.repMax)
@@ -1814,7 +1988,8 @@ struct WorkoutDayView: View {
     }
 
     static func prescription(_ exercise: Exercise, sets: Int, language: LanguageState) -> String {
-        let reps = exercise.repUnit == "max" ? language.text("MAX") : exercise.repRange
+        let time = EffortTime.planned(exercise, language: language)?.uppercased(with: language.language.locale)
+        let reps = time ?? (exercise.repUnit == "max" ? language.text("MAX") : exercise.repRange)
         let unit = language.language.locale.noun(
             language.text(MovementTiming.unit(exercise.repUnit, for: max(exercise.repMin, exercise.repMax))), after: reps
         ).uppercased(with: language.language.locale)
@@ -1829,7 +2004,7 @@ struct WorkoutDayView: View {
         let lead = sets == 1 && movement?.showsSetCount == false
             ? noun
             : "\(sets) \(noun)"
-        if exercise.repUnit == "max" {
+        if exercise.repUnit == "max" || time != nil {
             return language.format("%@ · %@", lead, reps)
                 + (exercise.perSide ? " / " + language.text("side").uppercased(with: language.language.locale) : "")
         }
@@ -1898,6 +2073,8 @@ struct WorkoutPlayerView: View {
     @State private var keyboardUp = false
     @State private var actualReps = 0
     @State private var currentWeight = 0.0
+    /// The weight history suggests for each exercise, looked up once: the rest card is drawn every second.
+    @State private var lastWeights: [UUID: Double] = [:]
     @State private var timerRemaining: Int
     @State private var timerTotal: Int
     @State private var paused = false
@@ -3326,13 +3503,18 @@ struct WorkoutPlayerView: View {
                                 Text("\(language.text(noun).capitalized) \(last.setNumber)")
                                     .font(APEXFont.body(14, weight: .bold))
                                     .foregroundStyle(APEXColor.secondaryInk)
+                                if let kg = last.exerciseID.flatMap({ lastWeights[$0] }), kg > 0 {
+                                    Text(language.format("Last time %@", ExerciseLogging.localized("\(NumericFactDraft.display(kg)) kg", language: language)))
+                                        .font(APEXFont.body(13, weight: .semibold))
+                                        .foregroundStyle(APEXColor.secondaryInk)
+                                }
                             }
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("workout-rest-logged-set")
                         ExerciseFactFieldsView(
                             descriptor: ExerciseLogging.descriptor(for: last),
-                            values: guidedFactValues($setInputs, last), guided: true
+                            values: guidedFactValues($setInputs, last), guided: true, weightStepKG: weightStep(last)
                         )
                         if !lastSetResolved { skipSetActions }
                     }
@@ -3377,7 +3559,7 @@ struct WorkoutPlayerView: View {
                     } else {
                         ExerciseFactFieldsView(
                             descriptor: ExerciseLogging.descriptor(for: last),
-                            values: guidedFactValues($setInputs, last), guided: true
+                            values: guidedFactValues($setInputs, last), guided: true, weightStepKG: weightStep(last)
                         )
                         skipSetActions
                     }
@@ -3456,7 +3638,7 @@ struct WorkoutPlayerView: View {
                         }
                         ExerciseFactFieldsView(
                             descriptor: ExerciseLogging.descriptor(for: input),
-                            values: guidedFactValues($completionReviewInputs, input), guided: true
+                            values: guidedFactValues($completionReviewInputs, input), guided: true, weightStepKG: weightStep(input)
                         )
                         HStack {
                             Button(language.text("Mark set skipped")) { commitCompletionReview(index, skipped: true) }
@@ -3537,6 +3719,10 @@ struct WorkoutPlayerView: View {
         return logs.first { $0.movementID == movementID }?.weightKG ?? 0
     }
 
+    private func weightStep(_ input: WorkoutSetInput) -> Double {
+        exercises.first { $0.id == input.exerciseID }?.incrementKG ?? 0
+    }
+
     private var restHeading: String {
         switch currentBreakPlan?.kind {
         case .groupTransition: "NEXT IN GROUP"
@@ -3575,30 +3761,6 @@ struct WorkoutPlayerView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func restMetricRow(
-        title: String,
-        value: Double,
-        step: Double,
-        unit: String,
-        adjust: @escaping (Double) -> Void
-    ) -> some View {
-        HStack {
-            Text(language.text(title))
-                .font(APEXFont.body(12, weight: .bold))
-            Spacer()
-            Button { adjust(-step) } label: { MinusSymbol() }
-                .buttonStyle(.bordered)
-                .accessibilityLabel(language.stepLabel(title, up: false))
-            Text("\(value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.language.locale))) \(language.text(unit))")
-                .font(APEXFont.mono(15))
-                .frame(minWidth: 76)
-            Button { adjust(step) } label: { Image(systemName: "plus") }
-                .buttonStyle(.borderedProminent)
-                .tint(accent)
-                .accessibilityLabel(language.stepLabel(title, up: true))
-        }
-    }
-
     private func stopWatchSession() {
         watchWorkoutStartTask?.cancel()
         watchWorkoutStartTask = nil
@@ -3616,6 +3778,7 @@ struct WorkoutPlayerView: View {
         let now = Date()
         lastClockTick = now
         currentWeight = suggestedWeight
+        for exercise in exercises { lastWeights[exercise.id] = Self.suggestedWeight(for: exercise, in: session.data.workoutLogs) }
 
         if room != nil {
             // Only this person's own sets come back; the room says where it is.

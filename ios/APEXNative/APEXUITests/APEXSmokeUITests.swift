@@ -209,7 +209,7 @@ final class APEXSmokeUITests: XCTestCase {
         let load = app.textFields["exercise-fact-signed-load"]
         XCTAssertTrue(rir.waitForExistence(timeout: 4))
         XCTAssertEqual(rir.placeholderValue, "—")
-        XCTAssertGreaterThan(rir.frame.midX, load.frame.midX)
+        XCTAssertGreaterThan(rir.frame.minY, load.frame.maxY)
         XCTAssertNotEqual(rir.value as? String, "0")
 
         let five = app.buttons["exercise-fact-rir-option-5"]
@@ -233,6 +233,8 @@ final class APEXSmokeUITests: XCTestCase {
         // On a 375 point phone the middle of the choices lies at the edge of that keyboard: tap their upper half.
         let zero = app.buttons["exercise-fact-rir-option-0"]
         XCTAssertTrue(zero.exists)
+        for _ in 0..<4 where zero.frame.midY > app.keyboards.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
         tapClearOfDock(zero)
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 2))
         XCTAssertEqual(rir.value as? String, "0")
@@ -3441,7 +3443,7 @@ final class APEXSmokeUITests: XCTestCase {
         ).firstMatch.waitForExistence(timeout: 20))
         app.buttons["workout-end-set"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 3))
-        let held = app.textFields["exercise-fact-duration"]
+        let held = app.textFields["exercise-fact-duration-seconds"]
         XCTAssertTrue(held.waitForExistence(timeout: 2))
         XCTAssertGreaterThanOrEqual(Int(held.value as? String ?? "") ?? 0, 3, "A plank stopped early still lasted its seconds.")
         XCTAssertTrue(app.buttons["workout-skip-rest"].isEnabled)
@@ -3456,7 +3458,7 @@ final class APEXSmokeUITests: XCTestCase {
 
         tapOnceSettled(app.buttons["workout-end-set"])
         XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 3))
-        let held = app.textFields["exercise-fact-duration"]
+        let held = app.textFields["exercise-fact-duration-seconds"]
         XCTAssertTrue(held.waitForExistence(timeout: 2))
         held.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2), "A single tap after ending a hold opens the keyboard")
@@ -3645,22 +3647,29 @@ final class APEXSmokeUITests: XCTestCase {
         XCTFail("\(field) stays out of reach")
     }
 
-    /// The first repetitions field of the form that holds this number, or that is empty. The rows load
-    /// as they are scrolled, so a position in the list names another set after every scroll.
-    private func repsField(_ value: String?, in app: XCUIApplication) -> XCUIElement {
-        let holds = value.map { NSPredicate(format: "value == %@", $0) } ?? NSPredicate(format: "value == nil OR value == ''")
-        return app.textFields.matching(identifier: "exercise-fact-reps").matching(holds).firstMatch
+    /// The line of a set that is not the open one, "1-2" for the second set of the first exercise.
+    private func setLine(_ position: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons["tracked-set-\(position)"]
     }
 
-    /// One number per set, from the first set that has none.
+    /// Confirms the open set with the numbers on the screen, and waits until the next one is open.
+    private func tapDone(in app: XCUIApplication) {
+        let done = app.buttons["tracked-set-done"], before = done.label
+        XCTAssertTrue(done.isEnabled, before)
+        done.tap()
+        _ = done.waitForNonExistence(timeout: 0.1) || becomes(done, "label != %@", before)
+    }
+
+    /// One number for each of the next sets, typed over the suggestion and confirmed.
     private func typeReps(_ values: [String], in app: XCUIApplication) {
         for value in values {
-            let field = repsField(nil, in: app)
-            scrollAboveKeyboard(field, in: app)
+            let field = app.textFields["exercise-fact-reps"]
+            XCTAssertTrue(field.waitForExistence(timeout: 3))
             field.tap()
             XCTAssertTrue(becomes(field, "hasKeyboardFocus == true"))
             app.typeText(value)
-            XCTAssertTrue(repsField(value, in: app).waitForExistence(timeout: 2))
+            XCTAssertEqual(field.value as? String, value, "What is typed replaces the suggestion.")
+            tapDone(in: app)
         }
     }
 
@@ -3676,7 +3685,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(leave.exists)
 
         openTrackedForm(app)
-        typeReps(["12", "11", "10"], in: app)
+        typeReps(["13", "11", "10"], in: app)
         exit.tap()
         XCTAssertTrue(leave.waitForExistence(timeout: 4), "Three typed sets must not vanish with one tap.")
         XCTAssertTrue(app.staticTexts["Your progress is saved on this device."].exists)
@@ -3685,15 +3694,232 @@ final class APEXSmokeUITests: XCTestCase {
 
         openTrackedForm(app)
         capture("tracked-restored")
-        for value in ["12", "11", "10"] {
-            XCTAssertTrue(scrollUntilVisible(repsField(value, in: app), in: app, attempts: 8), "Leaving and coming back brings \(value).")
+        for (index, value) in ["13", "11", "10"].enumerated() {
+            let line = setLine("1-\(index + 1)", in: app)
+            XCTAssertTrue(line.label.contains("\(value) reps"), "Leaving and coming back brings \(value): \(line.label)")
+            XCTAssertEqual(line.value as? String, "Done")
         }
         exit.tap()
         XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 4))
         app.buttons["Delete"].tap()
 
         openTrackedForm(app)
-        XCTAssertFalse(repsField("12", in: app).exists, "Delete leaves an empty form.")
+        XCTAssertFalse(setLine("1-1", in: app).exists, "Delete starts again at the first set.")
+        XCTAssertEqual(setLine("1-2", in: app).value as? String, "Not completed")
+    }
+
+    private func openLastTimeWorkout(_ arguments: [String] = []) -> XCUIApplication {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-last-time"] + arguments
+        app.launch()
+        openTrackedDay(app)
+        return app
+    }
+
+    /// Five exercises of three sets, exactly as last time: 15 times Done and one Finish, no keyboard.
+    func testATrackedWorkoutLikeLastTimeTakesOneTapASet() {
+        let app = openLastTimeWorkout()
+        let done = app.buttons["tracked-set-done"], finish = app.buttons["tracked-workout-finish"]
+        XCTAssertEqual(app.staticTexts["tracked-set-last-time"].label, "Last time 60 kg × 10")
+        XCTAssertEqual(app.textFields["exercise-fact-signed-load"].value as? String, "60")
+        XCTAssertEqual(app.textFields["exercise-fact-reps"].value as? String, "10")
+        XCTAssertEqual(done.label, "Done, Barbell Bench Press, set 1, 60 kg × 10")
+        XCTAssertEqual(setLine("1-2", in: app).value as? String, "Not completed", "A suggestion is not a done set.")
+        capture("tracked-first-set")
+        var taps = 0
+        while done.exists, taps < 20 {
+            if taps == 4 { capture("tracked-second-exercise") }
+            if taps == 13 {
+                capture("tracked-plank")
+                XCTAssertEqual(app.textFields["exercise-fact-duration-seconds"].value as? String, "45")
+            }
+            tapDone(in: app)
+            taps += 1
+            XCTAssertFalse(app.keyboards.firstMatch.exists)
+        }
+        XCTAssertEqual(taps, 15)
+        capture("tracked-all-done")
+        XCTAssertTrue(becomes(finish, "hittable == true"))
+        finish.tap()
+        XCTAssertTrue(app.buttons["workout-receipt-done"].waitForExistence(timeout: 8))
+        capture("tracked-receipt")
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
+    func testAChangedWeightGoesOnAndOpenSetsAreAskedAboutOnce() {
+        let app = openLastTimeWorkout()
+        let load = app.textFields["exercise-fact-signed-load"]
+        app.buttons["exercise-fact-signed-load-plus"].tap()
+        XCTAssertEqual(load.value as? String, "62.5")
+        XCTAssertTrue(setLine("1-3", in: app).label.contains("62.5 kg × 8"), setLine("1-3", in: app).label)
+        app.buttons["exercise-fact-reps-minus"].tap()
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        tapDone(in: app)
+        XCTAssertTrue(setLine("1-1", in: app).label.contains("62.5 kg × 9"), setLine("1-1", in: app).label)
+        XCTAssertEqual(load.value as? String, "62.5")
+
+        // Typed, and confirmed before the keyboard is gone.
+        load.tap()
+        app.typeText("65")
+        app.buttons["tracked-set-done"].tap()
+        XCTAssertTrue(becomes(setLine("1-2", in: app), "label CONTAINS %@", "65 kg × 9"), setLine("1-2", in: app).label)
+        XCTAssertTrue(becomes(load, "value == %@", "65"))
+        XCTAssertTrue(setLine("1-1", in: app).label.contains("62.5 kg × 9"), "A confirmed set never changes by itself.")
+        capture("tracked-changed-weight")
+        app.buttons["tracked-set-skip"].tap()
+        XCTAssertTrue(becomes(setLine("1-3", in: app), "value == %@", "Skipped"))
+
+        let finish = app.buttons["tracked-workout-finish"]
+        // Above the bar with Done, which stays where it is.
+        for _ in 0..<8 where finish.frame.maxY > app.buttons["tracked-set-done"].frame.minY - 30 { app.swipeUp() }
+        tapClearOfDock(finish)
+        let question = app.alerts.firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 4))
+        XCTAssertEqual(question.label, "12 sets are still open. Save them as skipped?")
+        capture("tracked-open-sets-question")
+        question.buttons["Keep training"].tap()
+        XCTAssertTrue(app.buttons["tracked-set-done"].waitForExistence(timeout: 4))
+        tapClearOfDock(finish)
+        XCTAssertTrue(question.waitForExistence(timeout: 4))
+        question.buttons["Save as skipped"].tap()
+        XCTAssertTrue(app.buttons["workout-receipt-done"].waitForExistence(timeout: 8))
+        capture("tracked-receipt-with-skipped-sets")
+    }
+
+    /// The open set and its buttons at the largest text: every part reachable, nothing beside the screen.
+    func testTheTrackedFormWorksAtTheLargestText() {
+        continueAfterFailure = true
+        for language in ["de", "ro"] {
+            let app = openLastTimeWorkout([
+                "-apex.ui-test-language", language,
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+            ])
+            let done = app.buttons["tracked-set-done"], skip = app.buttons["tracked-set-skip"]
+            capture("tracked-largest-\(language)-open")
+            for name in ["exercise-fact-reps", "exercise-fact-signed-load"] {
+                let plus = app.buttons[name + "-plus"], field = app.textFields[name]
+                for _ in 0..<8 where !(field.isHittable && plus.frame.maxY < skip.frame.minY) { app.swipeUp(velocity: .slow) }
+                capture("tracked-largest-\(language)-\(name)")
+                for part in [plus, app.buttons[name + "-minus"], field, done, skip] {
+                    XCTAssertTrue(app.frame.contains(part.frame), "\(language) \(part) \(part.frame)")
+                    XCTAssertGreaterThanOrEqual(part.frame.height, 44, "\(language) \(part)")
+                }
+            }
+            tapDone(in: app)
+            capture("tracked-largest-\(language)-next")
+            XCTAssertTrue(setLine("1-1", in: app).exists)
+            app.terminate()
+        }
+    }
+
+    private func openQuickLog(_ arguments: [String] = []) -> XCUIApplication {
+        let app = configuredApp()
+        app.launchArguments += arguments
+        app.launch()
+        let simple = app.buttons[arguments.contains("de") ? "EINFACH" : "SIMPLE"]
+        XCTAssertTrue(simple.waitForExistence(timeout: 8))
+        simple.tap()
+        let quickLog = app.buttons["simple-quick-log"]
+        XCTAssertTrue(scrollUntilVisible(quickLog, in: app, attempts: 30))
+        quickLog.tap()
+        XCTAssertTrue(app.buttons["manual-workout-add"].waitForExistence(timeout: 4))
+        return app
+    }
+
+    func testQuickLogWorksAtTheLargestText() {
+        continueAfterFailure = true
+        let app = openQuickLog([
+            "-fitr-ui-test-last-time", "-apex.ui-test-language", "de",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ])
+        let walk = app.buttons["manual-workout-recent-walk"]
+        XCTAssertTrue(scrollUntilVisible(walk, in: app))
+        XCTAssertTrue(app.frame.contains(walk.frame))
+        capture("quick-log-largest-recent")
+        tapClearOfDock(walk)
+        for name in ["minutes", "seconds", "plus", "minus"] {
+            let part = app.descendants(matching: .any)["exercise-fact-duration-\(name)"].firstMatch
+            XCTAssertTrue(part.waitForExistence(timeout: 4), name)
+            XCTAssertTrue(scrollUntilVisible(part, in: app), name)
+            XCTAssertTrue(part.frame.minX >= 0 && part.frame.maxX <= app.frame.maxX, "\(name) \(part.frame)")
+        }
+        // Narrower, the number is drawn as three dots.
+        XCTAssertGreaterThan(app.textFields["exercise-fact-duration-minutes"].frame.width, 100)
+        capture("quick-log-largest-walk")
+    }
+
+    /// The player suggests last time's weight. Heavier and one rep more is two taps, no number typed.
+    func testAChangedSetInThePlayerTakesPlusAndMinusOnly() {
+        let app = configuredApp()
+        app.launchArguments.append("-fitr-ui-test-last-time")
+        app.launch()
+        openGuidedSet(app)
+        let load = app.textFields["exercise-fact-signed-load"], reps = app.textFields["exercise-fact-reps"]
+        func endSet() {
+            tapOnceSettled(app.buttons["workout-end-set"])
+            XCTAssertTrue(app.descendants(matching: .any)["workout-phase-rest"].waitForExistence(timeout: 4))
+            XCTAssertTrue(load.waitForExistence(timeout: 4))
+        }
+        endSet()
+        XCTAssertEqual(load.value as? String, "60")
+        XCTAssertTrue(app.descendants(matching: .any)["workout-rest-logged-set"].label.contains("Last time 60 kg"))
+        let plus = app.buttons["exercise-fact-signed-load-plus"], more = app.buttons["exercise-fact-reps-plus"]
+        XCTAssertTrue(plus.isHittable && more.isHittable, "The buttons are on screen without scrolling.")
+        capture("guided-before-change")
+        plus.tap()
+        let counted = Int(reps.value as? String ?? "") ?? 0
+        more.tap()
+        XCTAssertEqual(load.value as? String, "62.5")
+        XCTAssertEqual(reps.value as? String, String(counted + 1))
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        capture("guided-changed-set")
+        app.buttons["workout-skip-rest"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-active"].waitForExistence(timeout: 4))
+        endSet()
+        XCTAssertEqual(load.value as? String, "62.5", "The next set starts with the changed weight.")
+    }
+
+    func testAWalkOfThirtyMinutesLikeLastTimeTakesARowAndSave() {
+        let app = openQuickLog(["-fitr-ui-test-last-time"])
+        let walk = app.buttons["manual-workout-recent-walk"]
+        XCTAssertTrue(walk.waitForExistence(timeout: 4))
+        XCTAssertEqual(walk.label, "Walking, Last time 30 min")
+        capture("quick-log-recent")
+        walk.tap()
+        let minutes = app.textFields["exercise-fact-duration-minutes"]
+        XCTAssertTrue(minutes.waitForExistence(timeout: 4))
+        XCTAssertEqual(minutes.value as? String, "30")
+        capture("quick-log-walk")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(minutes.waitForNonExistence(timeout: 8))
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+    }
+
+    func testAFirstWalkIsTypedInMinutes() {
+        let app = openQuickLog()
+        app.buttons["manual-workout-add"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        search.tap()
+        search.typeText("Walking")
+        let walk = app.buttons["movement-picker-item-walk"]
+        XCTAssertTrue(walk.waitForExistence(timeout: 4))
+        walk.tap()
+        let minutes = app.textFields["exercise-fact-duration-minutes"], seconds = app.textFields["exercise-fact-duration-seconds"]
+        XCTAssertTrue(minutes.waitForExistence(timeout: 4))
+        XCTAssertEqual(minutes.value as? String, "25")
+        app.buttons["exercise-fact-duration-plus"].tap()
+        XCTAssertEqual(minutes.value as? String, "30")
+        minutes.tap()
+        app.typeText("45")
+        seconds.tap()
+        app.typeText("90")
+        minutes.tap()
+        XCTAssertEqual(minutes.value as? String, "46", "45 min and 90 s is 46 min and 30 s.")
+        XCTAssertEqual(seconds.value as? String, "30")
+        capture("quick-log-time-typed")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(minutes.waitForNonExistence(timeout: 8))
     }
 
     func testTrackedWorkoutSurvivesTheAppBeingClosed() {
@@ -3720,15 +3946,25 @@ final class APEXSmokeUITests: XCTestCase {
         openForm()
         delete()
         openForm()
-        typeReps(["12"], in: app)
+        // Typed, and not confirmed: it comes back as it was left.
+        let reps = app.textFields["exercise-fact-reps"]
+        reps.tap()
+        app.typeText("19")
         sleep(2)
         app.terminate()
         openForm()
-        XCTAssertTrue(repsField("12", in: app).waitForExistence(timeout: 4), "A closed app must not lose a typed set.")
+        XCTAssertEqual(reps.value as? String, "19", "A closed app must not lose a typed number.")
+        tapDone(in: app)
+        XCTAssertEqual(setLine("1-1", in: app).value as? String, "Done")
+        sleep(1)
+        app.terminate()
+        openForm()
+        XCTAssertEqual(setLine("1-1", in: app).value as? String, "Done", "A closed app must not lose a confirmed set.")
         capture("tracked-after-relaunch")
         delete()
         openForm()
-        XCTAssertFalse(repsField("12", in: app).exists)
+        XCTAssertFalse(setLine("1-1", in: app).exists)
+        XCTAssertNotEqual(reps.value as? String, "19")
     }
 
     func testANumberTypedIntoAFieldThatShowsZeroIsThatNumberWhereverItIsTapped() {

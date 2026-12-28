@@ -351,6 +351,7 @@
 "Progress" = "進捗";
 "Notes" = "メモ";
 "Minutes" = "分";
+"Seconds" = "秒";
 "Weight" = "体重";
 "Height" = "身長";
 "Age" = "年齢";
@@ -384,9 +385,10 @@
 "%d kcal" = "%d kcal";
 "%d m" = "%d m";
 "%d min" = "%d分";
+"%d:%02d min" = "%d分%02d秒";
 "%d min · %@" = "%d分 · %@";
 "%d min × %d" = "%d min × %d";
-"%d s" = "%d s";
+"%d s" = "%d秒";
 "%d:%02d /km" = "%d:%02d /km";
 "× %d" = "× %d";
 "3 g" = "3 g";
@@ -1587,7 +1589,7 @@
 "~%d min · %d exercises" = "約 %d 分・%d 種目";
 "… %d more sets" = "…あと %d セット";
 "of %d · counted for you" = "%d のうち・自動で数えます";
-"rest %ds" = "休憩 %d 秒";
+"rest %@" = "休憩 %@";
 "ready at %@" = "%@ から快適";
 "trade-off at %@" = "%@ から運動可能";
 "to failure · tap done when you stop" = "限界まで・やめたら完了をタップ";
@@ -2163,6 +2165,9 @@
 "Final 72 h: heavy pulling and spinal loading swapped for thoracic work" = "最後の72時間: 高重量のプル系と背骨に負荷のかかる種目を、胸椎のエクササイズに変更";
 "Finish review" = "レビューを完了";
 "Finish workout" = "ワークアウトを終了";
+"Save as skipped" = "スキップとして保存";
+"%d sets are still open. Save them as skipped?" = "あと%dセット残っています。スキップとして保存しますか？";
+"1 set is still open. Save it as skipped?" = "あと1セット残っています。スキップとして保存しますか？";
 "First clean baseline recorded. This becomes the comparison point for your next session." = "最初のきれいなベースラインを記録しました。次のセッションの比較基準になります。";
 "First session, pick a comfortable load" = "初回のセッション。楽に扱える重量を選びましょう";
 "Five minutes easy cardio, then two gradual practice sets for the first loaded movement." = "軽い有酸素運動を5分、そのあと最初の重量種目で段階的な練習セットを2本。";
@@ -2315,6 +2320,7 @@
 "Match estimated daily expenditure without targeting weight change." = "体重の変化を狙わず、推定される毎日の消費量に合わせます。";
 "Match the weaker side. The stronger leg does the reps the weaker one can hold form for." = "回数は弱い側に合わせます。強い脚も、弱い脚が正しいフォームでできる回数まで。";
 "Matched last time" = "前回と同じ";
+"Last time %@" = "前回 %@";
 "Meal finishes recorded:  . " = "記録された食事終了:  . ";
 "Meal schedule completed with a  /100 rhythm signal. Health consistency gained context" = "食事スケジュールを  /100 のリズムで完了。健康の一貫性に反映されました";
 "Measured water" = "計測した水分";
@@ -2478,11 +2484,13 @@
 "QUICK PICKS" = "クイック選択";
 "Quiet hours and the three-per-day ceiling stay synchronized with the Watch." = "おやすみ時間と1日3回までの上限は、ウォッチと同期されます。";
 "RECOVERY" = "回復";
+"%@ recovery" = "レスト%@";
+"%@ work" = "ワーク%@";
+"WORK" = "ワーク";
 "RECOVERY ANCHORS" = "回復の柱";
 "RECOVERY INPUTS" = "回復の入力データ";
 "RECOVERY NUTRITION" = "回復の栄養";
 "RECOVERY PLAN" = "回復プラン";
-"RECOVERY SEC" = "回復 秒";
 "REVIEW FINAL SET" = "最終セットを確認";
 "RIR" = "RIR";
 "RIR  " = "RIR";
@@ -2507,7 +2515,7 @@
 "Recent operation reported" = "最近の手術あり";
 "Recommended" = "おすすめ";
 "Reconnect water access" = "水分へのアクセスを再接続";
-"Record actual work for each planned set, or mark it skipped." = "予定した各セットの実際の内容を記録するか、スキップにしてください。";
+"Tap Done when the numbers are right." = "数字が合っていたら「完了」をタップ。";
 "Recovery first today" = "今日は回復を優先";
 "Recovery is the prescription for this date." = "この日のメニューは回復です。";
 "Recovery nutrition" = "回復のための栄養";
@@ -2599,7 +2607,6 @@
 
 /* Translation coverage closure 771-805 · 2026-08-27 */
 "T25 holds until week 2. Swap in mobility instead" = "T25は2週目まで保留。代わりにモビリティを行いましょう";
-"TIME SEC" = "時間 秒";
 "TIMING" = "タイミング";
 "TRACKED SESSION" = "記録セッション";
 "TRACKED WORKOUT COMPLETE" = "記録したワークアウト完了";
@@ -2709,7 +2716,6 @@
 "WHY THIS PLAN FITS" = "このプランが合う理由";
 
 /* Translation coverage closure 876-910 · 2026-08-27 */
-"WORK SEC" = "ワーク 秒";
 "Walnuts" = "クルミ";
 "Walnuts or almonds" = "クルミやアーモンド";
 "Warn when a jump exceeds this multiple of your typical increment" = "通常の増加幅のこの倍数を超えたら警告";
@@ -6286,8 +6292,6 @@
 "steps" = "歩";
 "check" = "チェック";
 "sec" = "秒";
-"sec work" = "秒ワーク";
-"sec recovery" = "秒レスト";
 "contact" = "回接地";
 "contacts" = "回接地";
 "1 session" = "1回のセッション";

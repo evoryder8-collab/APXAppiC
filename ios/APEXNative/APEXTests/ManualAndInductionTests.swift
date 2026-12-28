@@ -438,7 +438,7 @@ final class WorkoutSessionModeContractTests: XCTestCase {
         XCTAssertEqual(drafts.map(\.weightKG), [nil, nil])
         XCTAssertEqual(drafts.map(\.rir), [nil, nil])
         XCTAssertFalse(drafts[1].skipped)
-        XCTAssertFalse(TrackedWorkout.isReadyToFinish(drafts))
+        XCTAssertFalse(drafts.contains(where: ExerciseLogging.isResolved))
 
         drafts[0].reps = 8
         drafts[0].weightKG = 42.5
@@ -447,7 +447,7 @@ final class WorkoutSessionModeContractTests: XCTestCase {
         drafts[1].weightKG = 47.5
         XCTAssertEqual(drafts[0].rir, 3)
         XCTAssertEqual(drafts.map(\.weightKG), [42.5, 47.5])
-        XCTAssertTrue(TrackedWorkout.isReadyToFinish(drafts))
+        XCTAssertTrue(drafts.allSatisfy(ExerciseLogging.isResolved))
     }
 
     func testTrackedBodyweightDraftStartsAtNeutralSignedLoad() {
@@ -551,11 +551,11 @@ final class WorkoutSessionModeContractTests: XCTestCase {
         XCTAssertEqual(TrackedWorkout.workUnit(for: max), .max)
         XCTAssertEqual(TrackedWorkout.plannedTarget(for: max), "MAX")
         XCTAssertFalse(TrackedWorkout.allowsRIR(for: max))
-        XCTAssertFalse(TrackedWorkout.isReadyToFinish([input], exercises: [max], checkDecisions: [:]))
+        XCTAssertFalse(ExerciseLogging.isResolved(input))
 
         input.reps = 12
         input.weightKG = 10
-        XCTAssertTrue(TrackedWorkout.isReadyToFinish([input], exercises: [max], checkDecisions: [:]))
+        XCTAssertTrue(ExerciseLogging.isResolved(input))
         XCTAssertNil(input.rir)
     }
 
@@ -573,25 +573,22 @@ final class WorkoutSessionModeContractTests: XCTestCase {
         XCTAssertEqual(TrackedWorkout.workUnit(for: check), .check)
         XCTAssertEqual(TrackedWorkout.plannedTarget(for: check), "Check")
         XCTAssertFalse(TrackedWorkout.allowsRIR(for: check))
-        XCTAssertFalse(TrackedWorkout.isReadyToFinish([draft], exercises: [check], checkDecisions: [:]))
+        XCTAssertTrue(LastTime.isOpen(draft, [:]))
+        XCTAssertTrue(LastTime.finished([draft], marks: [:])[0].skipped, "a check nobody tapped is not saved as done")
 
         let completed = TrackedWorkout.applying(.completed, to: draft)
         XCTAssertFalse(completed.skipped)
         XCTAssertEqual(completed.reps, 1)
         XCTAssertNil(completed.weightKG)
         XCTAssertNil(completed.rir)
-        XCTAssertTrue(TrackedWorkout.isReadyToFinish(
-            [completed], exercises: [check], checkDecisions: [key: .completed]
-        ))
+        XCTAssertEqual(LastTime.finished([completed], marks: [key: .done]), [completed])
 
         let skipped = TrackedWorkout.applying(.skipped, to: draft)
         XCTAssertTrue(skipped.skipped)
         XCTAssertNil(skipped.reps)
         XCTAssertNil(skipped.weightKG)
         XCTAssertNil(skipped.rir)
-        XCTAssertTrue(TrackedWorkout.isReadyToFinish(
-            [skipped], exercises: [check], checkDecisions: [key: .skipped]
-        ))
+        XCTAssertFalse(LastTime.isOpen(skipped, [:]))
     }
 
     func testCompletedCheckRowIsSavedAsOneCompletion() {
@@ -611,10 +608,7 @@ final class WorkoutSessionModeContractTests: XCTestCase {
             "a check row marked Completed must not make Finish discard the whole workout"
         )
         XCTAssertEqual(completed.reps, 1, "one completion, as the web and the guided player save it")
-        XCTAssertTrue(TrackedWorkout.isReadyToFinish(
-            [completed], exercises: [stretch],
-            checkDecisions: [TrackedWorkout.setKey(for: draft): .completed]
-        ))
+        XCTAssertFalse(LastTime.finished([completed], marks: [TrackedWorkout.setKey(for: draft): .done])[0].skipped)
     }
 
     func testTrackedWorkoutIsSavedWithTheShareOfPlannedWorkThatWasDone() throws {
@@ -644,7 +638,7 @@ final class WorkoutSessionModeContractTests: XCTestCase {
         let end = try XCTUnwrap(source.range(of: "struct WorkoutDayView: View"))
         XCTAssertTrue(
             source[start.upperBound..<end.lowerBound].filter { !$0.isWhitespace }
-                .contains("qualityScore:PlayerTimeline.completionQuality(exercises:exercises,recorded:setInputs)"),
+                .contains("qualityScore:PlayerTimeline.completionQuality(exercises:exercises,recorded:sets)"),
             "Tracked mode must save the quality the guided player saves, not full credit whatever was skipped"
         )
     }
