@@ -134,11 +134,11 @@ extension AppSession {
     }
 }
 
-extension Task where Success == Void, Failure == Never {
+extension Task where Failure == Never {
     /// Waits until the work is done, but not longer than this. The work itself goes on.
     func wait(atMost seconds: Double) async {
         let (enough, signal) = AsyncStream<Void>.makeStream()
-        Task<Void, Never> { await value; signal.yield() }
+        Task<Void, Never> { _ = await value; signal.yield() }
         Task<Void, Never> { try? await Task<Never, Never>.sleep(for: .seconds(seconds)); signal.yield() }
         for await _ in enough { break }
     }

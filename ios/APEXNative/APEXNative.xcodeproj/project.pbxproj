@@ -378,6 +378,7 @@
 		FB4AFC5F48F1651E0E7B1D52 /* LocalisationCoverageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74C7E3CF4E5AE5C8DEA117E5 /* LocalisationCoverageTests.swift */; };
 		FC1F8BD61AD0FF9921D6B3A9 /* APEXSmokeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBEBF9318A86A10BB0C23822 /* APEXSmokeUITests.swift */; };
 		39B89D836C3EF11539AEABB3 /* UITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A690C4A7DEE7152FC637C226 /* UITestSupport.swift */; };
+		4F871D11610A9F922F76CEB3 /* WorkoutMomentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */; };
 		FC25F1FF3CA76633FA57F300 /* APEXWaterWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61AFE9BFC5E92652BD0408A7 /* APEXWaterWatchApp.swift */; };
 		FC31480410336E25CA18D631 /* ProfileIntegrityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E57834DE4B1A26AF783A875 /* ProfileIntegrityTests.swift */; };
 		FC9C4D867763DE1704CE4368 /* WeightUnitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E36AEE45AC15E32CF3C6C779 /* WeightUnitTests.swift */; };
@@ -814,6 +815,7 @@
 		FAB2550085FA9EB994446FBC /* MealTimingAndRecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealTimingAndRecoveryTests.swift; sourceTree = "<group>"; };
 		FBEBF9318A86A10BB0C23822 /* APEXSmokeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXSmokeUITests.swift; sourceTree = "<group>"; };
 		A690C4A7DEE7152FC637C226 /* UITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestSupport.swift; sourceTree = "<group>"; };
+		2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutMomentUITests.swift; sourceTree = "<group>"; };
 		FBFC41CAA72D609132D9F23C /* MuscleMapCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuscleMapCard.swift; sourceTree = "<group>"; };
 		FC1E568F9FFFF6AD4CC7A7DB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		FCA69789408B0833425C9ADB /* OrbitCampaignEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCampaignEngineTests.swift; sourceTree = "<group>"; };
@@ -983,6 +985,7 @@
 			children = (
 				FBEBF9318A86A10BB0C23822 /* APEXSmokeUITests.swift */,
 				A690C4A7DEE7152FC637C226 /* UITestSupport.swift */,
+				2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */,
 			);
 			path = APEXUITests;
 			sourceTree = "<group>";
@@ -2049,6 +2052,7 @@
 			files = (
 				FC1F8BD61AD0FF9921D6B3A9 /* APEXSmokeUITests.swift in Sources */,
 				39B89D836C3EF11539AEABB3 /* UITestSupport.swift in Sources */,
+				4F871D11610A9F922F76CEB3 /* WorkoutMomentUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

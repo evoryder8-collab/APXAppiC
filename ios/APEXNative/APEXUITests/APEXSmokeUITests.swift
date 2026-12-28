@@ -3716,26 +3716,6 @@ final class APEXSmokeUITests: XCTestCase {
         return app
     }
 
-    /// The second of the two ways to train, on the day's page and in the calendar alike.
-    private func trackedButton(in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier IN %@", ["workout-start-session", "day-sheet-start"]))
-            .element(boundBy: 1)
-    }
-
-    private func openTrackedForm(_ app: XCUIApplication) {
-        let start = trackedButton(in: app)
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        XCTAssertTrue(scrollUntilVisible(start, in: app))
-        if start.frame.maxY > app.frame.height * 0.8 { app.swipeUp() }
-        tapClearOfDock(start)
-        XCTAssertTrue(app.textFields["exercise-fact-reps"].firstMatch.waitForExistence(timeout: 6))
-    }
-
-    private func openTrackedDay(_ app: XCUIApplication) {
-        openFirstTrainingDay(app)
-        openTrackedForm(app)
-    }
-
     private func scrollAboveKeyboard(_ field: XCUIElement, in app: XCUIApplication) {
         let keyboard = app.keyboards.firstMatch
         for _ in 0..<40 {
@@ -3914,20 +3894,6 @@ final class APEXSmokeUITests: XCTestCase {
             XCTAssertTrue(setLine("1-1", in: app).exists)
             app.terminate()
         }
-    }
-
-    private func openQuickLog(_ arguments: [String] = []) -> XCUIApplication {
-        let app = configuredApp()
-        app.launchArguments += arguments
-        app.launch()
-        let simple = app.buttons[arguments.contains("de") ? "EINFACH" : "SIMPLE"]
-        XCTAssertTrue(simple.waitForExistence(timeout: 8))
-        simple.tap()
-        let quickLog = app.buttons["simple-quick-log"]
-        XCTAssertTrue(scrollUntilVisible(quickLog, in: app, attempts: 30))
-        quickLog.tap()
-        XCTAssertTrue(app.buttons["manual-workout-add"].waitForExistence(timeout: 4))
-        return app
     }
 
     func testQuickLogWorksAtTheLargestText() {
@@ -4829,24 +4795,6 @@ final class APEXSmokeUITests: XCTestCase {
         capture("avatar-medals-few")
     }
 
-    private func openFinishedLSitReceipt(_ flags: [String] = []) -> XCUIApplication {
-        let app = configuredApp()
-        app.launchArguments += ["-fitr-ui-test-medal-receipt"] + flags
-        app.launch()
-        openFirstTrainingDay(app)
-        let start = app.buttons["workout-start-session"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        XCTAssertTrue(scrollUntilVisible(start, in: app))
-        app.swipeUp()
-        tapClearOfDock(start)
-        XCTAssertTrue(app.descendants(matching: .any)["workout-phase-complete"].waitForExistence(timeout: 8))
-        let save = app.buttons["workout-save"]
-        XCTAssertTrue(scrollUntilVisible(save, in: app))
-        tapClearOfDock(save)
-        XCTAssertTrue(app.buttons["workout-receipt-done"].waitForExistence(timeout: 8))
-        return app
-    }
-
     private func openFlyingLungeResult() -> XCUIApplication {
         let app = openFinishedLSitReceipt()
         let addExercise = app.buttons["workout-add-exercise"]
@@ -4897,19 +4845,6 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["SET 2"].waitForExistence(timeout: 5))
         XCTAssertEqual(removeSet.label, "Remove set: Flying Lunge, SET 2")
         capture("guided-receipt-flying-lunge")
-    }
-
-    func testTheReceiptOfAWorkoutThatEarnedAMedalAnnouncesIt() {
-        let app = openFinishedLSitReceipt()
-        // A 32-second L-Sit passes the 30-second Gold time on the first try.
-        let medal = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Gold medal")).firstMatch
-        XCTAssertTrue(medal.waitForExistence(timeout: 3), "The receipt of a workout that earned a medal says so.")
-        XCTAssertTrue(medal.label.contains("L-Sit"))
-        XCTAssertTrue(medal.label.contains("32 seconds"))
-        XCTAssertTrue(medal.label.contains("Bronze") && medal.label.contains("Silver"))
-        XCTAssertEqual(app.switches["Completed"].firstMatch.value as? String, "1")
-        sleep(2)
-        capture("receipt-new-gold-medal")
     }
 
     func testCompletedDraftRepairsMissingSetSurvivesSaveFailureAndShowsReceipt() {
@@ -4974,9 +4909,10 @@ final class APEXSmokeUITests: XCTestCase {
         tapClearOfDock(save)
         let done = app.buttons["workout-receipt-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 8))
-        let rank = app.descendants(matching: .any)["workout-rank.push_up"]
+        let card = app.descendants(matching: .any)["celebration"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 4))
         // Eight push-ups fall below the men's ten-rep Rookie threshold.
-        XCTAssertFalse(rank.exists)
+        XCTAssertFalse(card.label.localizedCaseInsensitiveContains("rank"), card.label)
         capture("completed-draft-repaired-and-saved")
         done.tap()
     }
@@ -5087,6 +5023,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 10), "the receipt should appear after saving")
         XCTAssertTrue(app.staticTexts["WORKOUT RECEIPT"].exists)
         XCTAssertTrue(app.staticTexts["Full-body foundation"].firstMatch.exists, "the receipt should name the session")
+        XCTAssertTrue(app.descendants(matching: .any)["celebration"].firstMatch.waitForExistence(timeout: 4))
         capture("workout-receipt")
         done.tap()
     }

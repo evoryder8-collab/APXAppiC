@@ -121,13 +121,18 @@ struct RankTestView: View {
         Task { @MainActor in
             defer { saving = false }
             do {
-                guard try await session.saveManualWorkout(
-                    date: session.data.accountDay(), title: language.text("Challenge test") + " · " + movement,
-                    exercises: [draft], draftID: attempt.id, operation: operation
-                ), session.accountOperationIsCurrent(operation),
+                let saved = try await session.countingTheDay {
+                    try await session.saveManualWorkout(
+                        date: session.data.accountDay(), title: language.text("Challenge test") + " · " + movement,
+                        exercises: [draft], draftID: attempt.id, operation: operation
+                    )
+                }
+                guard saved, session.accountOperationIsCurrent(operation),
                    var after = session.exerciseRanks(for: operation.ownerID).ranks.first(where: { $0.id == row.id })
                 else { failed = true; return }
                 after.previousTier = before.tier
+                Celebration.remember(Celebration.Moment(events: after.promotions.map { .rank(track: after.id, tier: $0) }),
+                                     today: session.data.accountDay(), ownerID: operation.ownerID)
                 let record = !after.track.days && count == after.value && after.value > before.value
                 result = Score(row: after, reps: count, record: record,
                                weekCount: session.questHistory(for: operation.ownerID).current.count)
@@ -140,17 +145,13 @@ private struct RankTestScore: View {
     let row: ExerciseRanks.Standing
     let reps: Int
     let record: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var revealed = false
     @State private var language = LanguageState.shared
 
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: record ? "trophy.fill" : "checkmark.circle.fill")
                 .font(.largeTitle).foregroundStyle(record ? Color.yellow : rankMint)
-                .scaleEffect(revealed || reduced ? 1 : 0.4)
-                .animation(reduced ? nil : .spring(duration: 0.6, bounce: 0.38), value: revealed)
-                .onAppear { revealed = true }
+                .modifier(EarnedLanding(earned: record && row.promotions.isEmpty))
                 .accessibilityHidden(true)
             Text(language.text(record ? "New personal record" : "Set saved"))
                 .font(.title2.bold()).multilineTextAlignment(.center)
@@ -158,7 +159,7 @@ private struct RankTestScore: View {
             Text(reps == 1 ? language.text("1 rep") : language.format("%d reps", reps))
                 .font(.system(.largeTitle, design: .rounded).weight(.heavy))
             if !row.promotions.isEmpty {
-                RankPromotion(row: row, showTrack: false)
+                RankPromotion(row: row).modifier(EarnedLanding(earned: true))
             } else {
                 RankBadge(tier: row.tier, size: 84)
                 Text(language.text(row.title)).font(.title.bold())

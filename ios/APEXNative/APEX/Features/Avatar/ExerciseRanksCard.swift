@@ -322,78 +322,51 @@ private struct MixDetail: View {
     }
 }
 
+/// How a page shows what was just earned: one arrival, flat and upright, and one tap in the hand.
+/// Without anything earned nothing moves.
+struct EarnedLanding: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var landed: Bool
+
+    init(earned: Bool) { _landed = State(initialValue: !earned) }
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(landed || reduceMotion ? 1 : 0.86)
+            .opacity(landed ? 1 : 0)
+            .animation(reduceMotion ? APEXMotion.calm : APEXMotion.land, value: landed)
+            .sensoryFeedback(.success, trigger: landed)
+            .onAppear { landed = true }
+    }
+}
+
 struct RankPromotion: View {
     let row: ExerciseRanks.Standing
-    var showTrack = true
     @State private var language = LanguageState.shared
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(language.text("Rank up"), systemImage: "sparkles")
                 .font(.headline).foregroundStyle(rankMint)
-            if showTrack {
-                Text(language.text(row.track.name) + " · " + row.amount(row.value, language))
-                    .font(.body.weight(.semibold))
-            }
             ForEach(row.promotions, id: \.self) { tier in
-                RankReveal(tier: tier, index: tier - row.previousTier - 1, highest: tier == row.tier)
+                let tint = RankBadge.tint(tier), highest = tier == row.tier
+                StackingRow(spacing: 16, from: .xxxLarge) {
+                    RankBadge(tier: tier, size: highest ? 64 : 39)
+                        .frame(width: 64, height: highest ? 70 : 44)
+                    Text(language.text(ExerciseRanks.rankNames[tier - 1]))
+                        .font(highest ? .title.bold() : .headline)
+                        .foregroundStyle(tint)
+                        .accessibilityIdentifier("ranks.promoted.\(tier)")
+                    if textSize < .xxxLarge { Spacer(minLength: 0) }
+                    Image(systemName: "checkmark").foregroundStyle(tint)
+                }
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20).foregroundStyle(.white)
         .background(MedalGlass(glow: RankBadge.tint(row.tier), cornerRadius: 28))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("workout-rank." + row.id)
-    }
-}
-
-private struct RankReveal: View {
-    let tier: Int
-    let index: Int
-    let highest: Bool
-    @State private var language = LanguageState.shared
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @Environment(\.dynamicTypeSize) private var textSize
-    @State private var shown = false
-
-    var body: some View {
-        let tint = RankBadge.tint(tier)
-        StackingRow(spacing: 16, from: .xxxLarge) {
-            ZStack {
-                if !reduced {
-                    ForEach(0..<10, id: \.self) { ray in
-                        Capsule().fill(ray.isMultiple(of: 2) ? tint : .white)
-                            .frame(width: 2.5, height: highest ? 10 : 6)
-                            .offset(y: shown ? (highest ? -46 : -30) : -13)
-                            .rotationEffect(.degrees(Double(ray) * 36))
-                            .opacity(shown ? 0 : 1)
-                            .animation(.easeOut(duration: 0.64), value: shown)
-                    }
-                    Circle().stroke(tint, lineWidth: 2)
-                        .scaleEffect(shown ? 1.48 : 0.38)
-                        .opacity(shown ? 0 : 1)
-                        .animation(.easeOut(duration: 0.65), value: shown)
-                }
-                RankBadge(tier: tier, size: highest ? 64 : 39)
-                    .scaleEffect(reduced || shown ? 1 : 0.35)
-                    .rotationEffect(.degrees(reduced || shown ? 0 : -15))
-                    .animation(reduced ? nil : .spring(duration: 0.55, bounce: 0.38), value: shown)
-            }
-            .frame(width: 64, height: highest ? 70 : 44)
-            Text(language.text(ExerciseRanks.rankNames[tier - 1]))
-                .font(highest ? .title.bold() : .headline)
-                .foregroundStyle(tint)
-                .accessibilityIdentifier("ranks.promoted.\(tier)")
-            if textSize < .xxxLarge { Spacer(minLength: 0) }
-            Image(systemName: "checkmark").foregroundStyle(tint)
-        }
-        .opacity(shown ? 1 : 0)
-        .animation(.easeOut(duration: 0.22), value: shown)
-        .sensoryFeedback(.success, trigger: shown) { _, value in value && highest }
-        .task {
-            if !reduced { try? await Task.sleep(for: .milliseconds(270 * index)) }
-            guard !Task.isCancelled else { return }
-            shown = true
-        }
     }
 }
