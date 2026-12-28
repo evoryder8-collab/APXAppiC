@@ -396,6 +396,51 @@ enum APEXDebugFixture {
         return (sessions, logs)
     }
 
+    /// Today's workout as five exercises of three sets, all done four days ago, and a quick-logged walk the day after.
+    static func lastTime(in data: inout DashboardData) {
+        guard let owner = data.profile?.userID, let dayID = data.exercises.first?.programDayID,
+              let quick = data.programDays.last?.id else { return }
+        let plan: [(name: String, movementID: String, reps: Int, kg: Double, step: Double)] = [
+            ("Barbell Bench Press", "barbell_bench_press", 10, 60, 2.5), ("Goblet Squat", "goblet_squat", 12, 18, 1),
+            ("Romanian Deadlift", "barbell_romanian_deadlift", 10, 70, 2.5), ("Push-Up", "push_up", 14, 0, 0), ("Plank", "plank", 45, 0, 0),
+        ]
+        data.workoutSessions = []
+        data.workoutLogs = []
+        data.exercises.removeAll { $0.programDayID == dayID }
+        func finished(daysAgo: Int, day: UUID, notes: String) -> WorkoutSession {
+            let date = Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date())!.apexDateKey
+            return WorkoutSession(
+                id: UUID(), userID: owner, date: date, programDayID: day, isLite: false, isDeload: false,
+                isEventRecovery: false, completed: true, qualityScore: 1, startedAt: date + "T07:00:00Z",
+                completedAt: date + "T07:40:00Z", notes: notes
+            )
+        }
+        let last = finished(daysAgo: 4, day: dayID, notes: "")
+        for (index, entry) in plan.enumerated() {
+            var row = exercise(userID: owner, dayID: dayID, name: entry.name, sets: 3, min: 8, max: 12, order: index + 1)
+            row.movementID = entry.movementID
+            row.incrementKG = entry.step
+            let hold = entry.movementID == "plank"
+            if hold { (row.repUnit, row.repMin, row.repMax) = ("seconds", 30, 60) }
+            data.exercises.append(row)
+            for set in 1...3 {
+                data.workoutLogs.append(WorkoutLog(
+                    id: UUID(), userID: owner, sessionID: last.id, exerciseID: row.id, exerciseName: row.name, setNumber: set,
+                    weightKG: hold ? nil : entry.kg, reps: hold ? nil : entry.reps - set + 1, rir: nil, movementID: row.movementID,
+                    durationSeconds: hold ? entry.reps : nil, skipped: false, overrideFlag: false, createdAt: last.date + "T07:0\(index):0\(set)Z"
+                ))
+            }
+        }
+        let walk = finished(daysAgo: 3, day: quick, notes: ManualWorkout.notes(title: ""))
+        data.workoutLogs.append(WorkoutLog(
+            id: UUID(), userID: owner, sessionID: walk.id, exerciseID: nil, exerciseName: "Walking", setNumber: 1, weightKG: nil,
+            reps: nil, rir: nil, movementID: "walk", durationSeconds: 1_800, skipped: false, overrideFlag: false,
+            createdAt: walk.date + "T07:30:00Z"
+        ))
+        data.workoutSessions = [last, walk]
+        data.settings?.voiceOn = false
+    }
+
     static let firstProgressPhotoID = UUID(uuidString: "F0F0F0F0-0000-4000-8000-00000000F001")!
     static let latestProgressPhotoID = UUID(uuidString: "F0F0F0F0-0000-4000-8000-00000000F002")!
 

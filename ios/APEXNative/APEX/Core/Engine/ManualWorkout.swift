@@ -109,9 +109,48 @@ enum ManualWorkout {
         var treadmill: TreadmillDraft?
     }
 
-    /// A movement picked from the library, with one set starting from the library's suggestion.
-    static func draft(picking item: ExerciseCatalogItem) -> ExerciseDraft {
+    /// The movements of this person's newest quick logs, the ones most likely to be logged again.
+    static func recentMovements(ownerID: UUID, sessions: [WorkoutSession], logs: [WorkoutLog], limit: Int = 3) -> [ExerciseCatalogItem] {
+        let own = StrengthProgress.finishedWorkouts(of: ownerID, in: sessions)
+            .filter { title(fromNotes: $0.notes) != nil }
+            .sorted { ($0.date, $0.completedAt ?? "") > ($1.date, $1.completedAt ?? "") }
+        let rows = Dictionary(grouping: logs.filter { $0.userID == ownerID && !$0.skipped }, by: \.sessionID)
+        var seen = Set<String>()
+        var recent: [ExerciseCatalogItem] = []
+        for session in own {
+            for log in (rows[session.id] ?? []).sorted(by: { $0.createdAt < $1.createdAt }) {
+                guard let item = ExerciseCatalog.item(named: baseName(log.exerciseName)), seen.insert(item.id).inserted else { continue }
+                recent.append(item)
+                if recent.count == limit { return recent }
+            }
+        }
+        return recent
+    }
+
+    /// The sets of a movement as they were done last time, whether from the plan or from a quick log.
+    static func lastTime(
+        _ item: ExerciseCatalogItem, ownerID: UUID, through date: String, sessions: [WorkoutSession], logs: [WorkoutLog]
+    ) -> [WorkoutLog] {
+        LastTime.sets(
+            exerciseID: nil, name: item.name, movementID: item.movementID,
+            descriptor: ExerciseLogging.descriptor(movementNamed: item.name, movementID: item.movementID),
+            ownerID: ownerID, through: date, sessions: sessions, logs: logs
+        ).sorted { $0.key < $1.key }.map(\.value)
+    }
+
+    /// A movement picked from the library. Its sets start as they were done last time, without how hard they were, else
+    /// with one set of the library's suggestion.
+    static func draft(picking item: ExerciseCatalogItem, lastTime: [WorkoutLog] = []) -> ExerciseDraft {
         let descriptor = ExerciseLogging.descriptor(movementNamed: item.name, movementID: item.movementID)
+        if !lastTime.isEmpty {
+            return ExerciseDraft(catalogID: item.id, name: item.name, movementID: item.movementID, sets: lastTime.map { log in
+                SetDraft(
+                    reps: log.reps ?? 0, weightKG: log.weightKG ?? (descriptor.kind == .bodyweight ? 0 : nil),
+                    durationSeconds: log.durationSeconds, distanceMeters: log.distanceMeters, contacts: log.contacts,
+                    rounds: log.rounds, workSeconds: log.workSeconds, recoverySeconds: log.recoverySeconds
+                )
+            })
+        }
         let duration: Int? = descriptor.fields.contains(.duration)
             ? (item.unit == "minutes" ? item.reps * 60 : item.unit == "seconds" ? item.reps : nil)
             : nil

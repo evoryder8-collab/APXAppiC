@@ -987,6 +987,7 @@ final class AppSession {
                 APEXDebugFixture.foodGaps(in: &data)
                 navigationPath = [.nutrition]
             }
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-last-time") { APEXDebugFixture.lastTime(in: &data) }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-player") {
                 navigationPath = [.transition]
                 data.settings?.voiceOn = false

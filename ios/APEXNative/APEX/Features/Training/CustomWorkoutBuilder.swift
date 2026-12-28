@@ -843,14 +843,16 @@ struct CustomWorkoutBuilder: View {
                     VStack(alignment: .leading) { chip; name; buttons }
                 }
                 TileRow(spacing: 8) {
+                    let timed = pick.wrappedValue.item.unit == "seconds"
                     counter(language.text("SETS"), value: pick.sets, range: 1...12)
                     counter(
-                        language.text(Self.workLabel(for: pick.wrappedValue.item.unit)),
+                        language.text(timed ? "TIME" : Self.workLabel(for: pick.wrappedValue.item.unit)),
                         value: pick.reps,
                         range: 1...600,
-                        step: Self.workStep(for: pick.wrappedValue.item.unit)
+                        step: Self.workStep(for: pick.wrappedValue.item.unit),
+                        isTime: timed
                     )
-                    counter(language.text("REST"), value: pick.rest, range: 0...600, step: 15)
+                    counter(language.text("REST"), value: pick.rest, range: 0...600, step: 15, isTime: true)
                 }
                 if index < picks.count - 1 {
                     Button {
@@ -881,7 +883,7 @@ struct CustomWorkoutBuilder: View {
         .accessibilityIdentifier("custom-workout-selected-\(pick.wrappedValue.item.id)")
     }
 
-    private func counter(_ label: String, value: Binding<Int>, range: ClosedRange<Int>, step: Int = 1) -> some View {
+    private func counter(_ label: String, value: Binding<Int>, range: ClosedRange<Int>, step: Int = 1, isTime: Bool = false) -> some View {
         VStack(spacing: 3) {
             WholeWordText(text: label)
                 .font(APEXFont.mono(8, weight: .bold))
@@ -894,7 +896,7 @@ struct CustomWorkoutBuilder: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(language.stepLabel(label, up: false))
-                Text("\(value.wrappedValue)")
+                Text(isTime ? EffortTime.text(value.wrappedValue, language: language) : "\(value.wrappedValue)")
                     .font(APEXFont.mono(13, weight: .bold))
                     .frame(minWidth: 32)
                 Button {

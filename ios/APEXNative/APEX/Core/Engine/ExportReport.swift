@@ -92,7 +92,7 @@ enum ExportReport {
                     let bodyweight = ExerciseLogging.descriptor(movementNamed: name, movementID: log.movementID).kind == .bodyweight
                         && !(name + " " + (log.movementID ?? "")).lowercased().contains("weighted")
                     var bits = [log.weightKG.map { "\(number($0)) kg" } ?? (bodyweight ? "bodyweight" : nil)].compactMap { $0 }
-                    if let seconds = log.durationSeconds { bits.append("\(seconds) s") }
+                    if let seconds = log.durationSeconds { bits.append(EffortTime.text(seconds)) }
                     if let reps = log.reps { bits.append("\(reps) reps") }
                     if let rir = log.rir {
                         bits.append(rir == 0 && log.rirDefaulted == true ? "RIR 0 (assumed)" : "RIR \(rir)")

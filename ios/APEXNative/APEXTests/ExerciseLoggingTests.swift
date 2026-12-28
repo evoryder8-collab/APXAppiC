@@ -30,7 +30,7 @@ final class ExerciseLoggingTests: XCTestCase {
         let draft = TrackedWorkout.setInputs(for: [row])[0]
 
         XCTAssertTrue(ExerciseLogging.descriptor(movementNamed: row.name, movementID: row.movementID).isSupported)
-        XCTAssertTrue(TrackedWorkout.isReadyToFinish([draft]), "finishing your own routine needs no skip")
+        XCTAssertTrue(ExerciseLogging.isResolved(draft), "finishing your own routine needs no skip")
         // Finished with no time typed, the saved row is still mobility work the Avatar credits.
         var saved = FBWorkoutLog(
             id: "own", sessionID: "session", exerciseID: nil, exerciseName: draft.exerciseName,
@@ -652,7 +652,7 @@ final class ExerciseLoggingTests: XCTestCase {
 
     func testATimedSetTheCatalogueDoesNotKnowIsShownAndCorrectedByItsTime() {
         let saved = log(exerciseName: "March in Place Unlisted", weightKG: 10, rir: nil, durationSeconds: 40)
-        XCTAssertEqual(ExerciseLogging.factSummary(saved), ["10 kg", "40 sec"])
+        XCTAssertEqual(ExerciseLogging.factSummary(saved), ["10 kg", "40 s"])
         var edit = WorkoutReceipt.editInput(saved)
         edit.durationSeconds = 45
         XCTAssertEqual(WorkoutReceipt.correctedLog(saved, with: edit).durationSeconds, 45)
@@ -679,7 +679,7 @@ final class ExerciseLoggingTests: XCTestCase {
         let walk = log(userID: owner, sessionID: workout, exerciseName: "Walking", movementID: "walk", rir: nil, durationSeconds: 900)
         var measured = walk
         measured.distanceMeters = 1_200
-        XCTAssertEqual(ExerciseLogging.factSummary(walk), ["900 sec"])
+        XCTAssertEqual(ExerciseLogging.factSummary(walk), ["15 min"])
         XCTAssertNil(TrainingProfile90.activityType(walk, units: [:]))
         XCTAssertEqual(TrainingProfile90.activityType(measured, units: [:])?.mode, .cardio)
         let sessions = [session(id: workout, userID: owner, date: "2026-08-23")]

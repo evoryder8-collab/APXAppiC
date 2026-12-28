@@ -52,6 +52,9 @@ struct ExerciseLoggingDescriptor: Equatable, Sendable {
     let isSupported: Bool
     var loadTip: ExerciseLoadTip = .general
     var loadIsPerDumbbell = false
+
+    /// Below zero is help from a band or a counterweight. A bar, a dumbbell or a stack only adds.
+    var loadMayBeNegative: Bool { loadTip == .bodyweight || loadTip == .general }
 }
 
 enum ExerciseProgress: Equatable, Sendable {
@@ -312,8 +315,10 @@ enum ExerciseLogging {
     }
 
     static func factSummary(_ log: WorkoutLog) -> [String] {
-        if log.skipped { return ["Not completed"] }
-        let descriptor = descriptor(for: log)
+        log.skipped ? ["Not completed"] : factSummary(WorkoutReceipt.editInput(log), descriptor: descriptor(for: log))
+    }
+
+    static func factSummary(_ log: WorkoutSetInput, descriptor: ExerciseLoggingDescriptor) -> [String] {
         var facts: [String] = []
         if descriptor.fields.contains(.reps), let reps = log.reps { facts.append("\(reps) reps") }
         if descriptor.fields.contains(.signedLoad), let load = log.weightKG {
@@ -321,7 +326,7 @@ enum ExerciseLogging {
         }
         if descriptor.fields.contains(.rir), let rir = log.rir { facts.append("RIR \(rir)") }
         if descriptor.fields.contains(.duration), let duration = log.durationSeconds {
-            facts.append("\(duration) sec")
+            facts.append(EffortTime.text(duration))
         }
         if descriptor.fields.contains(.distance), let distance = log.distanceMeters {
             facts.append("\(number(distance)) m")
@@ -333,10 +338,10 @@ enum ExerciseLogging {
             facts.append("\(rounds) rounds")
         }
         if descriptor.fields.contains(.work), let work = log.workSeconds {
-            facts.append("\(work) sec work")
+            facts.append("\(EffortTime.text(work)) work")
         }
         if descriptor.fields.contains(.recovery), let recovery = log.recoverySeconds {
-            facts.append("\(recovery) sec recovery")
+            facts.append("\(EffortTime.text(recovery)) recovery")
         }
         if descriptor.fields.contains(.completion), facts.isEmpty { facts.append("Completed") }
         if descriptor.kind == .cardio,
@@ -353,7 +358,8 @@ enum ExerciseLogging {
     }
 
     private static func number(_ value: Double) -> String {
-        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+        // 41.25 kg is what a pair of the smallest plates makes, not 41.2.
+        NumericFactDraft.display((value * 100).rounded() / 100)
     }
 
     private static func positive(_ value: Int?) -> Int? {
@@ -622,10 +628,33 @@ extension ExerciseLogging {
     /// A line of `factSummary` in the person's language: its figure stays, its unit follows the amount.
     @MainActor
     static func localized(_ fact: String, language: LanguageState) -> String {
+        if let time = EffortTime.read(fact) {
+            let shown = EffortTime.text(time.seconds, language: language)
+            switch time.kind {
+            case "work": return language.format("%@ work", shown)
+            case "recovery": return language.format("%@ recovery", shown)
+            default: return shown
+            }
+        }
         let parts = fact.split(separator: " ", maxSplits: 1).map(String.init)
         guard parts.count == 2, let amount = Double(parts[0]) else { return language.text(fact) }
         let unit = language.text(MovementTiming.unit(parts[1], for: amount == 1 ? 1 : 0))
         return "\(language.decimal(parts[0])) \(language.language.locale.noun(unit, after: parts[0]))"
+    }
+
+    /// One set in a few words, without how hard it was: "40 kg × 10", "12 reps", "30 min · 2500 m".
+    @MainActor
+    static func short(_ input: WorkoutSetInput, descriptor: ExerciseLoggingDescriptor, language: LanguageState) -> String {
+        var input = input
+        input.rir = nil
+        if input.weightKG == 0 { input.weightKG = nil }
+        if descriptor.fields.contains(.reps), let reps = input.reps, let load = input.weightKG {
+            return localized("\(number(load)) kg", language: language) + " × \(reps)"
+        }
+        return factSummary(input, descriptor: descriptor)
+            .filter { !$0.hasSuffix("/km") }
+            .map { localized($0, language: language) }
+            .joined(separator: " · ")
     }
 }
 

@@ -21,6 +21,9 @@ struct ManualWorkoutLoggerView: View {
     @State private var day: String
     @State private var didLoad = false
     @State private var exercises: [ManualWorkout.ExerciseDraft] = []
+    @State private var recent: [(item: ExerciseCatalogItem, last: [WorkoutLog])] = []
+    /// What the sets of a picked movement were last time, as it was when they were filled in.
+    @State private var lastTimeLines: [UUID: String] = [:]
     @State private var query = ""
     @State private var showSearch = false
     @State private var problem: String?
@@ -122,6 +125,10 @@ struct ManualWorkoutLoggerView: View {
                         exerciseCard($draft)
                     }
 
+                    if exercises.isEmpty {
+                        ForEach(recent, id: \.item.id) { recentRow($0.item, $0.last) }
+                    }
+
                     Button {
                         showSearch = true
                     } label: {
@@ -161,7 +168,7 @@ struct ManualWorkoutLoggerView: View {
             }
             .sheet(isPresented: $showSearch) {
                 MovementPicker(query: $query, recentIDs: recentExerciseIDs) { item in
-                    exercises.insert(ManualWorkout.draft(picking: item), at: 0)
+                    add(item, lastTime(item))
                     if let ownerID = session.accountOperationLease()?.ownerID {
                         UserDefaults.standard.set(
                             ManualWorkout.rememberExercise(item.id, in: recentExerciseIDs),
@@ -182,6 +189,55 @@ struct ManualWorkoutLoggerView: View {
         }
     }
 
+    private func lastTime(_ item: ExerciseCatalogItem) -> [WorkoutLog] {
+        guard let ownerID = session.accountOperationLease()?.ownerID else { return [] }
+        return ManualWorkout.lastTime(
+            item, ownerID: ownerID, through: day, sessions: session.data.workoutSessions, logs: session.data.workoutLogs
+        )
+    }
+
+    private func add(_ item: ExerciseCatalogItem, _ last: [WorkoutLog]) {
+        let draft = ManualWorkout.draft(picking: item, lastTime: last)
+        lastTimeLines[draft.id] = last.isEmpty ? nil : line(last)
+        exercises.insert(draft, at: 0)
+    }
+
+    /// "Last time 18 kg × 12, 18 kg × 11"
+    private func line(_ last: [WorkoutLog]) -> String {
+        language.format("Last time %@", last.map {
+            ExerciseLogging.short(WorkoutReceipt.editInput($0), descriptor: ExerciseLogging.descriptor(for: $0), language: language)
+        }.joined(separator: ", "))
+    }
+
+    /// A movement of the newest quick logs, one tap away with the numbers of last time.
+    private func recentRow(_ item: ExerciseCatalogItem, _ last: [WorkoutLog]) -> some View {
+        Button { add(item, last) } label: {
+            GlassCard(radius: 20, padding: 14) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(language.text(item.name))
+                            .font(APEXFont.body(16, weight: .bold, cap: 28))
+                            .foregroundStyle(APEXColor.ink)
+                        Text(line(last))
+                            .font(APEXFont.body(13, weight: .semibold))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(APEXColor.cyan)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(language.text("Add exercise"))
+        .accessibilityIdentifier("manual-workout-recent-\(item.id)")
+    }
+
     private var recentExerciseIDs: [String] {
         guard let ownerID = session.accountOperationLease()?.ownerID else { return [] }
         return UserDefaults.standard.stringArray(forKey: ManualWorkout.recentExercisesKey(ownerID: ownerID)) ?? []
@@ -192,7 +248,14 @@ struct ManualWorkoutLoggerView: View {
         guard !didLoad else { return }
         didLoad = true
         day = min(day, session.data.accountDay())
-        guard let editing else { return }
+        guard let editing else {
+            if let ownerID = session.accountOperationLease()?.ownerID {
+                recent = ManualWorkout.recentMovements(
+                    ownerID: ownerID, sessions: session.data.workoutSessions, logs: session.data.workoutLogs
+                ).map { ($0, lastTime($0)) }.filter { !$0.1.isEmpty }
+            }
+            return
+        }
         title = ManualWorkout.hasAutomaticTitle(editing.notes)
             ? ""
             : (ManualWorkout.title(fromNotes: editing.notes) ?? "")
@@ -294,9 +357,17 @@ struct ManualWorkoutLoggerView: View {
                             .foregroundStyle(APEXColor.danger)
                             .frame(width: 26, height: 26)
                             .background(APEXColor.danger.opacity(0.1), in: Circle())
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(language.format("Remove %@", language.text(draft.wrappedValue.name)))
+                }
+                if let line = lastTimeLines[draft.wrappedValue.id] {
+                    Text(line)
+                        .font(APEXFont.body(13, weight: .semibold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .accessibilityIdentifier("manual-workout-last-time")
                 }
 
                 setFields(draft)
@@ -323,8 +394,10 @@ struct ManualWorkoutLoggerView: View {
                                 draft.wrappedValue.sets.removeAll { $0.id == set.wrappedValue.id }
                             } label: {
                                 Image(systemName: "minus.circle")
-                                    .font(.system(size: 14))
+                                    .font(.system(size: 18))
                                     .foregroundStyle(APEXColor.secondaryInk)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(language.text("Remove set"))
@@ -332,7 +405,8 @@ struct ManualWorkoutLoggerView: View {
                     }
                     ExerciseFactFieldsView(
                         descriptor: descriptor,
-                        values: factValues(set)
+                        values: factValues(set),
+                        weightStepKG: ExerciseCatalog.item(named: draft.wrappedValue.name)?.incrementKG ?? 0
                     )
                 }
             }
@@ -344,11 +418,12 @@ struct ManualWorkoutLoggerView: View {
                 draft.wrappedValue.sets.append(next)
             } label: {
                 Label(language.text("Add set"), systemImage: "plus")
-                    .font(APEXFont.body(11, weight: .bold))
+                    .font(APEXFont.body(13, weight: .bold))
                     .foregroundStyle(APEXColor.cyan)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -391,9 +466,12 @@ struct ManualWorkoutLoggerView: View {
         let offers = watchOffers
         let attached = watchChoice.recording(among: offers)
         let removed = watchChoice == .none
+        // A field stores what was just typed when it lets go of the keyboard. Without it the suggestion would be saved.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         Task {
             defer { isSaving = false }
             do {
+                try await Task.sleep(for: .milliseconds(50))
                 let saved = try await session.saveManualWorkout(
                     date: day,
                     title: title,

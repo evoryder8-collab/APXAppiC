@@ -33,6 +33,7 @@
 "%d m from both ends" = "ซ่อน %d เมตรจากทั้งสองด้าน";
 "%d m gain" = "ไต่ระดับ %d เมตร";
 "%d min" = "%d นาที";
+"%d:%02d min" = "%d:%02d นาที";
 "%d min · %@" = "%d นาที · %@";
 "%d min × %d" = "%d นาที × %d";
 "%d minutes · %@" = "%d นาที · %@";
@@ -968,6 +969,9 @@
 "Finish this run?" = "จบการวิ่งครั้งนี้ไหม?";
 "Finish with 3 to 5 easy minutes." = "จบด้วยช่วงเบา 3-5 นาที";
 "Finish workout" = "จบการฝึก";
+"Save as skipped" = "บันทึกว่าข้าม";
+"%d sets are still open. Save them as skipped?" = "ยังเหลืออีก %d เซต บันทึกว่าข้ามไหม";
+"1 set is still open. Save it as skipped?" = "ยังเหลืออีก 1 เซต บันทึกว่าข้ามไหม";
 "Fires while FITR MAX is open in a tab" = "เตือนเมื่อเปิด FITR MAX ไว้ในแท็บ";
 "First Finish" = "จบมาราธอนแรก";
 "First Marathon: Finish Strong" = "มาราธอนแรก: จบอย่างแข็งแรง";
@@ -1528,6 +1532,7 @@
 "MINIMUM-EFFECTIVE VERSION" = "เวอร์ชันขั้นต่ำที่ได้ผล";
 "minutes" = "นาที";
 "Minutes" = "นาที";
+"Seconds" = "วินาที";
 "MINUTES" = "นาที";
 "Minutes × reported effort." = "นาที × ระดับแรงที่รายงาน";
 "missed" = "พลาด";
@@ -2134,6 +2139,9 @@
 "Recording note" = "หมายเหตุการบันทึก";
 "Recovery" = "วิ่งฟื้นตัว";
 "RECOVERY" = "การฟื้นตัว";
+"%@ recovery" = "พัก %@";
+"%@ work" = "ออกแรง %@";
+"WORK" = "ออกแรง";
 "Recovery + Core" = "ฟื้นตัว + แกนกลาง";
 "Recovery + Focus T25 Stretch" = "ฟื้นฟู + Focus T25 Stretch";
 "Recovery allocation" = "มื้อฟื้นตัว";
@@ -3740,7 +3748,7 @@
 "Where you train" = "คุณฝึกที่ไหน";
 "Working sets" = "เซตหลัก";
 "Write anything you like" = "เขียนอะไรก็ได้ตามต้องการ";
-"rest %ds" = "พัก %d วิ";
+"rest %@" = "พัก %@";
 "set" = "เซต";
 "~%d min" = "~%d นาที";
 "… %d more sets" = "… อีก %d เซต";
@@ -4588,6 +4596,7 @@
 "Match estimated daily expenditure without targeting weight change." = "กินให้เท่ากับพลังงานที่ใช้ต่อวันโดยประมาณ โดยไม่ตั้งเป้าเปลี่ยนน้ำหนัก";
 "Match the weaker side. The stronger leg does the reps the weaker one can hold form for." = "ให้ข้างที่อ่อนกว่ากำหนดจำนวนครั้ง ข้างที่แข็งแรงกว่าทำเท่าที่อีกข้างยังรักษาฟอร์มได้";
 "Matched last time" = "เท่ากับครั้งก่อน";
+"Last time %@" = "ครั้งก่อน %@";
 "Meal finishes recorded:  . " = "บันทึกเวลากินเสร็จ:  . ";
 "Meal schedule completed with a  /100 rhythm signal. Health consistency gained context" = "ทำตามตารางมื้ออาหารครบ ได้คะแนนจังหวะ  /100 ความสม่ำเสมอด้านสุขภาพมีข้อมูลประกอบเพิ่มขึ้น";
 "Measured water" = "ปริมาณน้ำที่ตวงไว้";
@@ -4690,7 +4699,6 @@
 "RECOVERY INPUTS" = "ปัจจัยการฟื้นตัว";
 "RECOVERY NUTRITION" = "โภชนาการเพื่อการฟื้นตัว";
 "RECOVERY PLAN" = "แผนฟื้นฟู";
-"RECOVERY SEC" = "พัก วินาที";
 "REVIEW FINAL SET" = "ตรวจสอบเซตสุดท้าย";
 "RIR" = "RIR";
 "RIR  " = "RIR  ";
@@ -4709,7 +4717,7 @@
 "Ready for the planned session" = "พร้อมสำหรับเซสชันตามแผน";
 "Rebound day   of 2 after  : reduced load" = "วันฟื้นกลับที่   จาก 2 หลัง  : ลดน้ำหนัก";
 "Reconnect water access" = "เชื่อมต่อสิทธิ์ข้อมูลน้ำอีกครั้ง";
-"Record actual work for each planned set, or mark it skipped." = "บันทึกสิ่งที่ทำจริงในแต่ละเซตตามแผน หรือทำเครื่องหมายว่าข้าม";
+"Tap Done when the numbers are right." = "แตะ เสร็จ เมื่อตัวเลขถูกต้อง";
 "Recovery first today" = "วันนี้เน้นการฟื้นตัวก่อน";
 "Recovery is the prescription for this date." = "วันนี้กำหนดให้เป็นวันฟื้นตัว";
 "Recovery nutrition" = "โภชนาการเพื่อการฟื้นตัว";
@@ -4781,7 +4789,6 @@
 "Swiss-first privacy" = "ความเป็นส่วนตัวมาตรฐานสวิส";
 "Switch to manual activity" = "เปลี่ยนไปใช้กิจกรรมแบบกรอกเอง";
 "T25 holds until week 2. Swap in mobility instead" = "งด T25 จนถึงสัปดาห์ที่ 2 ฝึกโมบิลิตี้แทน";
-"TIME SEC" = "เวลา วินาที";
 "TIMING" = "ช่วงเวลา";
 "TRACKED SESSION" = "เซสชันที่บันทึก";
 "TRACKED WORKOUT COMPLETE" = "บันทึกการออกกำลังกายเสร็จแล้ว";
@@ -4850,7 +4857,6 @@
 "V . " = "V . ";
 "VO2max measured at  . Endurance anchored toward  " = "วัด VO2max ได้ที่  . ความทนทานอิงตาม  ";
 "WHY THIS PLAN FITS" = "เหตุผลที่แผนนี้เหมาะกับคุณ";
-"WORK SEC" = "ออกแรง วินาที";
 "Walnuts" = "วอลนัท";
 "Walnuts or almonds" = "วอลนัทหรืออัลมอนด์";
 "Water write access is off. Enable FITR MAX in Health > Data Access & Devices." = "ปิดสิทธิ์เขียนข้อมูลน้ำอยู่ เปิด FITR MAX ในแอปสุขภาพ > การเข้าถึงข้อมูลและอุปกรณ์";
@@ -6227,8 +6233,6 @@
 "steps" = "ก้าว";
 "check" = "เช็ก";
 "sec" = "วินาที";
-"sec work" = "วินาทีออกแรง";
-"sec recovery" = "วินาทีพัก";
 "contact" = "ครั้งที่เท้าแตะพื้น";
 "contacts" = "ครั้งที่เท้าแตะพื้น";
 "1 session" = "1 เซสชัน";

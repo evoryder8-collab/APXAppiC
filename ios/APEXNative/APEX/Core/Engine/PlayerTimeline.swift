@@ -578,15 +578,18 @@ enum PlayerTimeline {
         var watchLaunchID: UUID? = nil
     }
 
-    /// The tracked form has every set on one page: what was typed or decided is all there is to keep.
+    /// The tracked form has every set on one page: its numbers, and which of them the person typed or confirmed.
     struct TrackedDraft: Codable, Equatable, Sendable {
         let userID: UUID
         let dayID: UUID
         let date: String
         let lite: Bool
         var setInputs: [WorkoutSetInput]
-        var checkDecisions: [String: TrackedWorkout.CheckDecision]
+        // Read by build 478 only, which has no marks.
+        var checkDecisions: [String: TrackedWorkout.CheckDecision] = [:]
         var startedAt: Date
+        // Optional so unfinished sessions from build 478 remain readable: there every number was typed.
+        var marks: [String: LastTime.Mark]? = nil
     }
 
     enum DraftStore {

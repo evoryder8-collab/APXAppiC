@@ -371,7 +371,7 @@ struct WorkoutDaySheet: View {
                 detailRow {
                     if exercise.perSide { Text(language.text("per side")) }
                     if exercise.restSeconds > 0 {
-                        Text(language.format("rest %ds", exercise.restSeconds))
+                        Text(language.format("rest %@", EffortTime.text(exercise.restSeconds, language: language)))
                     }
                     if !exercise.tempoNote.isEmpty { Text(language.text(exercise.tempoNote)) }
                 }

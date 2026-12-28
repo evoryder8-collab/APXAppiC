@@ -33,6 +33,7 @@
 "%d m from both ends" = "%d m de la ambele capete";
 "%d m gain" = "%d m urcare";
 "%d min" = "%d min";
+"%d:%02d min" = "%d:%02d min";
 "%d min · %@" = "%d min · %@";
 "%d min × %d" = "%d min × %d";
 "%d minutes · %@" = "%d minute · %@";
@@ -968,6 +969,9 @@
 "Finish this run?" = "Finalizezi această alergare?";
 "Finish with 3 to 5 easy minutes." = "Încheie cu 3-5 minute ușoare.";
 "Finish workout" = "Finalizează antrenamentul";
+"Save as skipped" = "Salvează ca omis";
+"%d sets are still open. Save them as skipped?" = "Seturi rămase: %d. Le salvezi ca omise?";
+"1 set is still open. Save it as skipped?" = "A mai rămas 1 set. Îl salvezi ca omis?";
 "Fires while FITR MAX is open in a tab" = "Funcționează cât timp FITR MAX este deschis într-o filă";
 "First Finish" = "Prima finalizare";
 "First Marathon: Finish Strong" = "Primul maraton: termină puternic";
@@ -1528,6 +1532,7 @@
 "MINIMUM-EFFECTIVE VERSION" = "VERSIUNEA MINIMĂ EFICIENTĂ";
 "minutes" = "minute";
 "Minutes" = "Minute";
+"Seconds" = "Secunde";
 "MINUTES" = "MINUTE";
 "Minutes × reported effort." = "Minute × efort raportat.";
 "missed" = "ratat";
@@ -2134,6 +2139,9 @@
 "Recording note" = "Notă despre înregistrare";
 "Recovery" = "Recuperare";
 "RECOVERY" = "RECUPERARE";
+"%@ recovery" = "%@ de recuperare";
+"%@ work" = "%@ de lucru";
+"WORK" = "LUCRU";
 "Recovery + Core" = "Recuperare + trunchi";
 "Recovery + Focus T25 Stretch" = "Recuperare + Focus T25 Stretch";
 "Recovery allocation" = "Gustare pentru recuperare";
@@ -3740,7 +3748,7 @@
 "Where you train" = "Unde te antrenezi";
 "Working sets" = "Seturi de lucru";
 "Write anything you like" = "Scrie orice vrei";
-"rest %ds" = "pauză %ds";
+"rest %@" = "pauză %@";
 "set" = "set";
 "~%d min" = "~%d min";
 "… %d more sets" = "… încă %d seturi";
@@ -4588,6 +4596,7 @@
 "Match estimated daily expenditure without targeting weight change." = "Egalează consumul zilnic estimat, fără să urmărească schimbarea greutății.";
 "Match the weaker side. The stronger leg does the reps the weaker one can hold form for." = "Ia partea mai slabă drept reper. Cu piciorul mai puternic faci doar câte repetări poți executa corect și cu partea mai slabă.";
 "Matched last time" = "La fel ca data trecută";
+"Last time %@" = "Data trecută: %@";
 "Meal finishes recorded:  . " = "Mese înregistrate ca finalizate:  . ";
 "Meal schedule completed with a  /100 rhythm signal. Health consistency gained context" = "Programul meselor finalizat cu un semnal de ritm de  /100. Consecvența sănătății a primit context";
 "Measured water" = "Apă măsurată";
@@ -4690,7 +4699,6 @@
 "RECOVERY INPUTS" = "DATE DE RECUPERARE";
 "RECOVERY NUTRITION" = "NUTRIȚIE PENTRU RECUPERARE";
 "RECOVERY PLAN" = "PLAN DE RECUPERARE";
-"RECOVERY SEC" = "RECUPERARE SEC";
 "REVIEW FINAL SET" = "REVIZUIEȘTE ULTIMA SERIE";
 "RIR" = "RIR";
 "RIR  " = "RIR  ";
@@ -4709,7 +4717,7 @@
 "Ready for the planned session" = "Gata pentru sesiunea planificată";
 "Rebound day   of 2 after  : reduced load" = "Zi de revenire   din 2 după  : greutate redusă";
 "Reconnect water access" = "Reconectează accesul la apă";
-"Record actual work for each planned set, or mark it skipped." = "Înregistrează ce ai făcut efectiv la fiecare set planificat sau marchează-l ca omis.";
+"Tap Done when the numbers are right." = "Apasă Gata când cifrele sunt corecte.";
 "Recovery first today" = "Recuperarea este pe primul loc astăzi";
 "Recovery is the prescription for this date." = "Pentru această dată, recuperarea este prescripția.";
 "Recovery nutrition" = "Alimentație pentru recuperare";
@@ -4781,7 +4789,6 @@
 "Swiss-first privacy" = "Confidențialitate după standarde elvețiene";
 "Switch to manual activity" = "Treci la activitate manuală";
 "T25 holds until week 2. Swap in mobility instead" = "T25 începe din săptămâna 2. Până atunci, fă mobilitate";
-"TIME SEC" = "TIMP SEC";
 "TIMING" = "TIMING";
 "TRACKED SESSION" = "SESIUNE MONITORIZATĂ";
 "TRACKED WORKOUT COMPLETE" = "ANTRENAMENT MONITORIZAT FINALIZAT";
@@ -4850,7 +4857,6 @@
 "V . " = "V . ";
 "VO2max measured at  . Endurance anchored toward  " = "VO2max măsurat la  . Anduranța calibrată spre  ";
 "WHY THIS PLAN FITS" = "DE CE ȚI SE POTRIVEȘTE PLANUL";
-"WORK SEC" = "SEC LUCRU";
 "Walnuts" = "Nuci comune";
 "Walnuts or almonds" = "Nuci sau migdale";
 "Water write access is off. Enable FITR MAX in Health > Data Access & Devices." = "Accesul de scriere pentru apă este dezactivat. Activează FITR MAX în Sănătate > Acces la date și dispozitive.";
@@ -6227,8 +6233,6 @@
 "steps" = "pași";
 "check" = "bifă";
 "sec" = "sec";
-"sec work" = "sec de lucru";
-"sec recovery" = "sec de recuperare";
 "contact" = "contact";
 "contacts" = "contacte";
 "1 session" = "1 sesiune";

@@ -161,7 +161,7 @@ enum ProgressionEngine {
         )
     }
 
-    private static func sameLoggedMovement(_ left: WorkoutLog, _ right: WorkoutLog) -> Bool {
+    static func sameLoggedMovement(_ left: WorkoutLog, _ right: WorkoutLog) -> Bool {
         guard left.userID == right.userID else { return false }
         guard (StrengthProgress.oneDumbbellBase(left.exerciseName) == nil) ==
               (StrengthProgress.oneDumbbellBase(right.exerciseName) == nil) else { return false }

@@ -20,15 +20,24 @@ struct ExerciseFactFieldsView: View {
     let descriptor: ExerciseLoggingDescriptor
     @Binding var values: ExerciseFactValues
     var guided = false
+    /// The plan's own step for the weight. 0 leaves it to the equipment.
+    var weightStepKG = 0.0
     @Environment(AppSession.self) private var session
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var showingLoadTip = false
     @State private var language = LanguageState.shared
     @FocusState private var rirFocused: Bool
 
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 8), count: textSize.isAccessibilitySize ? 1 : 3)
+    /// Two numbers beside each other. In the player the short RIR stands beside them too.
+    private var rows: [[ExerciseLoggingField]] {
+        let numbers = editableFields.filter { $0 != .rir }
+        var rows = stride(from: 0, to: numbers.count, by: 2).map { Array(numbers[$0..<min($0 + 2, numbers.count)]) }
+        if guided, editableFields.contains(.rir), !rows.isEmpty { rows[rows.count - 1].append(.rir) }
+        return rows
     }
+
+    /// A walk or a run, whose first number is minutes and kilometres.
+    private var isLong: Bool { descriptor.kind == .cardio }
 
     var body: some View {
         if !descriptor.isSupported {
@@ -48,22 +57,18 @@ struct ExerciseFactFieldsView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("exercise-fact-carry-dose")
                 }
-                if guided {
-                    // Keep the focused field mounted while the keyboard changes the scroll viewport.
-                    StackingRow(alignment: .bottom, spacing: 8) {
-                        ForEach(editableFields, id: \.self) { field in
-                            fieldEditor(field).frame(maxWidth: .infinity)
+                // Keep the focused field mounted while the keyboard changes the scroll viewport.
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(rows, id: \.self) { row in
+                        StackingRow(alignment: .bottom, spacing: 8) {
+                            ForEach(row, id: \.self) { field in
+                                fieldEditor(field)
+                                    .frame(maxWidth: field == .rir && !textSize.isAccessibilitySize ? 58 : .infinity)
+                            }
                         }
                     }
-                    .overlay(alignment: .top) { fieldPopup }
-                } else {
-                    LazyVGrid(columns: columns, spacing: 8) {
-                        ForEach(editableFields, id: \.self) { field in
-                            fieldEditor(field)
-                        }
-                    }
-                    .overlay(alignment: .top) { fieldPopup }
                 }
+                .overlay(alignment: .top) { fieldPopup }
                 if !guided && descriptor.fields.contains(.rir) {
                     rirPicker
                 }
@@ -74,6 +79,13 @@ struct ExerciseFactFieldsView: View {
                         .padding(8)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+            // The numbers are filled in, so a tapped one is selected whole: what is typed replaces it.
+            .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+                guard let field = note.object as? UITextField, field.keyboardType != .default else { return }
+                DispatchQueue.main.async {
+                    field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
                 }
             }
         }
@@ -111,11 +123,15 @@ struct ExerciseFactFieldsView: View {
             integerField("REPS", identifier: "exercise-fact-reps", value: $values.reps)
         case .signedLoad:
             NumericFactField(
-                label: language.text(descriptor.loadIsPerDumbbell ? "KG / DUMBBELL" : "LOAD KG (+/−)").replacingOccurrences(of: "+/", with: "+/\u{2060}"),
+                label: language.text(descriptor.loadIsPerDumbbell ? "KG / DUMBBELL" : descriptor.loadMayBeNegative ? "LOAD KG (+/−)" : "KG")
+                    .replacingOccurrences(of: "+/", with: "+/\u{2060}"),
+                spoken: language.text("Weight used"),
                 value: $values.signedLoadKG,
                 identifier: "exercise-fact-signed-load",
-                allowsNegative: true,
+                allowsNegative: descriptor.loadMayBeNegative,
+                empty: "—",
                 guided: guided,
+                step: { LastTime.weight($0, up: $1, planned: weightStepKG, descriptor: descriptor) },
                 focusChanged: { focused in
                     guard focused, let owner = session.profile?.userID else {
                         showingLoadTip = false
@@ -129,38 +145,45 @@ struct ExerciseFactFieldsView: View {
                 Text(language.text("RIR"))
                     .font(APEXFont.mono(8, weight: .bold))
                     .foregroundStyle(APEXColor.secondaryInk)
-                TextField("—", text: rirText)
-                    .accessibilityLabel(language.text("Reps in reserve"))
-                    .accessibilityIdentifier("exercise-fact-rir")
-                    .keyboardType(.numberPad)
-                    .focused($rirFocused)
-                    .font(APEXFont.mono(13, weight: .bold))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 7)
-                    .frame(minHeight: 36)
-                    .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 10))
-                    .contentShape(Rectangle()).onTapGesture { rirFocused = true }
+                rirField
+                // As high as the plus and minus beside it, which this number does not have.
+                if !textSize.isAccessibilitySize { Color.clear.frame(height: 47) }
             }
         case .duration:
-            integerField("TIME SEC", identifier: "exercise-fact-duration", value: $values.durationSeconds)
+            timeField("TIME", identifier: "exercise-fact-duration", value: $values.durationSeconds)
         case .distance:
             NumericFactField(
                 label: language.text("DISTANCE M"),
                 value: $values.distanceMeters,
                 identifier: "exercise-fact-distance",
-                guided: guided
+                guided: guided,
+                step: { LastTime.distance($0, up: $1, long: isLong) }
             )
         case .contacts:
             integerField("CONTACTS", identifier: "exercise-fact-contacts", value: $values.contacts)
         case .rounds:
             integerField("ROUNDS", identifier: "exercise-fact-rounds", value: $values.rounds)
         case .work:
-            integerField("WORK SEC", identifier: "exercise-fact-work", value: $values.workSeconds)
+            timeField("WORK", identifier: "exercise-fact-work", value: $values.workSeconds)
         case .recovery:
-            integerField("RECOVERY SEC", identifier: "exercise-fact-recovery", value: $values.recoverySeconds)
+            timeField("RECOVERY", identifier: "exercise-fact-recovery", value: $values.recoverySeconds)
         case .completion:
             EmptyView()
         }
+    }
+
+    private var rirField: some View {
+        TextField("—", text: rirText)
+            .accessibilityLabel(language.text("Reps in reserve"))
+            .accessibilityIdentifier("exercise-fact-rir")
+            .keyboardType(.numberPad)
+            .focused($rirFocused)
+            .font(APEXFont.mono(13, weight: .bold))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 7)
+            .frame(minHeight: guided ? 36 : 44)
+            .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle()).onTapGesture { rirFocused = true }
     }
 
     private var rirText: Binding<String> {
@@ -205,6 +228,7 @@ struct ExerciseFactFieldsView: View {
                 .foregroundStyle(APEXColor.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
+                if !guided { rirField.frame(width: textSize.isAccessibilitySize ? 92 : 58) }
                 Button {
                     closeKeyboard()
                     setRIR(nil)
@@ -310,8 +334,13 @@ struct ExerciseFactFieldsView: View {
             ),
             identifier: identifier,
             integer: true,
-            guided: guided
+            guided: guided,
+            step: { max(1, ($0 ?? 0) + ($1 ? 1 : -1)) }
         )
+    }
+
+    private func timeField(_ label: String, identifier: String, value: Binding<Int?>) -> some View {
+        TimeFactField(label: language.text(label), value: value, identifier: identifier, long: isLong, guided: guided)
     }
 }
 
@@ -341,14 +370,155 @@ enum NumericFactDraft {
     }
 }
 
+/// The box a number is typed into: a card of the running set keeps its height, a form grows with the text.
+private struct FactBox: ViewModifier {
+    let guided: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .font(APEXFont.mono(guided ? 13 : 19, weight: .bold, cap: guided ? 26 : .infinity))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 7)
+            .frame(minHeight: guided ? 36 : 44, maxHeight: guided ? 36 : nil)
+            .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// Minus and plus under a number, wide enough for a thumb that is not aiming. Held down, they keep going.
+private struct FactSteps: View {
+    let label: String
+    let identifier: String
+    let change: (Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            button(up: false)
+            button(up: true)
+        }
+    }
+
+    private func button(up: Bool) -> some View {
+        Button { change(up) } label: {
+            Group { if up { Image(systemName: "plus") } else { MinusSymbol() } }
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(APEXColor.ink)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(APEXColor.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .buttonRepeatBehavior(.enabled)
+        .accessibilityLabel(LanguageState.shared.stepLabel(label, up: up))
+        .accessibilityIdentifier("\(identifier)-\(up ? "plus" : "minus")")
+    }
+}
+
+/// A time in minutes and seconds, each with its unit. Half an hour is "30" in the first box, a plank "45" in the second.
+private struct TimeFactField: View {
+    let label: String
+    @Binding var value: Int?
+    let identifier: String
+    let long: Bool
+    let guided: Bool
+
+    private enum Part { case minutes, seconds }
+
+    @State private var minutes = ""
+    @State private var seconds = ""
+    @State private var pendingCommit: Task<Void, Never>?
+    @State private var edited = false
+    @FocusState private var focused: Part?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(APEXFont.mono(8, weight: .bold))
+                .foregroundStyle(APEXColor.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 4) {
+                box(.minutes, $minutes, unit: "min", spoken: "Minutes")
+                box(.seconds, $seconds, unit: "sec", spoken: "Seconds")
+            }
+            FactSteps(label: label, identifier: identifier) { up in
+                let next = EffortTime.stepped(commit(), up: up, long: long)
+                value = next
+                show(next)
+            }
+        }
+        .onAppear { show(value) }
+        .onChange(of: value) { _, next in if !edited { show(next) } }
+        // Between the boxes too: "90" typed as seconds then reads as 1 min and 30 s.
+        .onChange(of: focused) { _, _ in show(commit()) }
+        .onDisappear { commit() }
+    }
+
+    private func box(_ part: Part, _ text: Binding<String>, unit: String, spoken: String) -> some View {
+        HStack(spacing: 3) {
+            // An empty part is a grey 0, so a number typed into it never becomes "030".
+            TextField("0", text: Binding(get: { text.wrappedValue }, set: { next in
+                guard next != text.wrappedValue else { return }
+                text.wrappedValue = next
+                edited = true
+                pendingCommit?.cancel()
+                pendingCommit = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard !Task.isCancelled, edited else { return }
+                    store()
+                }
+            }))
+                .multilineTextAlignment(.trailing)
+                .keyboardType(.numberPad)
+                .focused($focused, equals: part)
+                .accessibilityLabel("\(label), \(LanguageState.shared.text(spoken))")
+                .accessibilityIdentifier("\(identifier)-\(part == .minutes ? "minutes" : "seconds")")
+            Text(LanguageState.shared.text(unit))
+                .font(APEXFont.body(guided ? 11 : 13, weight: .semibold, cap: guided ? 14 : .infinity))
+                .foregroundStyle(APEXColor.secondaryInk)
+                .fixedSize()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
+        }
+        .modifier(FactBox(guided: guided))
+        .contentShape(Rectangle()).onTapGesture { focused = part }
+    }
+
+    /// What was typed so far, stored now instead of a moment later.
+    @discardableResult private func commit() -> Int? {
+        pendingCommit?.cancel()
+        guard edited else { return value }
+        edited = false
+        return store()
+    }
+
+    @discardableResult private func store() -> Int? {
+        let next: Int? = switch EffortTime.typed(minutes: minutes, seconds: seconds) {
+        case .clear: nil
+        case let .value(total): Int(total)
+        case .incomplete: value
+        }
+        if next != value { value = next }
+        return next
+    }
+
+    private func show(_ value: Int?) {
+        let total = max(0, value ?? 0)
+        minutes = total >= 60 ? String(total / 60) : ""
+        seconds = total % 60 > 0 ? String(total % 60) : ""
+    }
+}
+
 private struct NumericFactField: View {
     let label: String
+    var spoken: String?
     @Binding var value: Double?
     let identifier: String
     var integer = false
     var allowsNegative = false
+    var empty = "0"
     /// The card of the running set keeps its fixed height; in a form the field grows with the text.
     var guided = false
+    /// The number one press of minus (false) or plus (true) leads to.
+    let step: (Double?, Bool) -> Double
     var focusChanged: ((Bool) -> Void)? = nil
 
     @State private var text = ""
@@ -363,21 +533,28 @@ private struct NumericFactField: View {
                 .foregroundStyle(APEXColor.secondaryInk)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField("0", text: Binding(get: { text }, set: { next in
+            TextField(empty, text: Binding(get: { text }, set: { next in
                 guard next != text else { return }
                 text = next
                 edited = true
                 queueCommit(next)
             }))
+                .accessibilityLabel(spoken ?? label)
                 .accessibilityIdentifier(identifier)
                 .keyboardType(allowsNegative ? .numbersAndPunctuation : .decimalPad)
                 .focused($focused)
-                .font(APEXFont.mono(13, weight: .bold, cap: guided ? 26 : nil))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 7)
-                .frame(minHeight: 36, maxHeight: guided ? 36 : nil)
-                .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 10))
+                .modifier(FactBox(guided: guided))
                 .contentShape(Rectangle()).onTapGesture { focused = true }
+            FactSteps(label: spoken ?? label, identifier: identifier) { up in
+                pendingCommit?.cancel()
+                var from = value
+                // A number still being typed counts, although it was not stored yet.
+                if edited, case let .value(typed) = NumericFactDraft.resolve(text, integer: integer, allowsNegative: true) { from = typed }
+                edited = false
+                let next = step(from, up)
+                value = next
+                text = shown(next)
+            }
         }
         .onAppear { text = shown(value) }
         .onChange(of: value) { _, next in
