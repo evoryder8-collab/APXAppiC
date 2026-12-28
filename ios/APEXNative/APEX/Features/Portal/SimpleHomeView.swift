@@ -73,14 +73,6 @@ struct SimpleHomeView: View {
         }
     }
     private var targets: NutritionTargets? { session.data.nutritionTargets(on: today) }
-    private var adaptivePlan: [AdaptiveMeal] {
-        guard let targets else { return [] }
-        return AdaptiveMealPlanEngine.build(
-            meals: meals,
-            targets: targets,
-            dayLabel: targets.level.title
-        )
-    }
     private var hydrationResolution: HydrationDayResolution { session.hydrationResolution(on: selectedDate) }
     private var drinkWaterL: Double { Double(hydrationResolution.drinkML) / 1_000 }
     // Food is the day's total less its drinks, so the sheet's two parts add up to the figure on the tile.
@@ -111,29 +103,8 @@ struct SimpleHomeView: View {
     private var todayProgramDays: [ProgramDay] {
         workoutPlans.compactMap(\.programDay)
     }
-    private var dailyTrainingSessions: [SimpleHomeLogic.DailyGuidedSession] {
-        guard hasUsableTrainingPlan, let ownerID = session.data.profile?.userID else { return [] }
-        let plans = dailyPlans(lite: false)
-        var resumableModes: [UUID: Bool] = [:]
-        for plan in plans {
-            guard let day = plan.programDay else { continue }
-            for lite in [false, true] {
-                let exercises = workoutExercises(for: day.id, lite: lite)
-                if let draft = PlayerTimeline.DraftStore.load(userID: ownerID, dayID: day.id, date: performedDay,
-                                                             lite: lite, exerciseIDs: exercises.map(\.id)),
-                   ["warmup", "active", "sideSwitch", "rest", "review", "complete"].contains(draft.phase),
-                   exercises.indices.contains(draft.currentIndex), draft.currentSet >= 1,
-                   draft.currentSet <= max(1, exercises[draft.currentIndex].sets) {
-                    resumableModes[day.id] = lite
-                    break
-                }
-            }
-        }
-        return SimpleHomeLogic.dailyGuidedSessions(plans: plans, sessions: session.data.workoutSessions,
-                                                  ownerID: ownerID, date: today, resumableModes: resumableModes)
-    }
-    /// The day a workout started from this page is saved under: today, even from tomorrow's page.
-    private var performedDay: String { min(today, session.data.accountDay()) }
+    private var dailyTrainingSessions: [SimpleHomeLogic.DailyGuidedSession] { session.dailyTrainingSessions(on: today) }
+    private var performedDay: String { session.performedDay(for: today) }
     private var todayProgramDay: ProgramDay? {
         todayProgramDays.first { $0.id == selectedProgramDayID } ?? todayProgramDays.first
     }
@@ -159,12 +130,7 @@ struct SimpleHomeView: View {
         return workoutExercises(for: todayProgramDay.id, lite: workoutIsLite)
     }
     private func workoutExercises(for dayID: UUID, lite: Bool) -> [Exercise] {
-        guard let ownerID = session.data.profile?.userID,
-              let day = session.data.programDays.first(where: { $0.id == dayID && $0.userID == ownerID }),
-              let slug = session.data.programs.first(where: { $0.id == day.programID && $0.userID == ownerID })?.slug else { return [] }
-        let plan = TrainingPlanEngine.plan(session.data, slug: slug, date: today,
-                                          lite: lite, programDayID: dayID)
-        return SimpleHomeLogic.sessionExercises(plan: plan, ownerID: ownerID, programDayID: dayID)
+        session.workoutExercises(for: dayID, lite: lite, on: today)
     }
 
     private var todayIsDeload: Bool {
@@ -334,8 +300,6 @@ struct SimpleHomeView: View {
                             // It keeps its own space below, because a card with nothing to offer takes none.
                             NextStepCard(
                                 date: selectedDate,
-                                planned: { adaptivePlan },
-                                workouts: { nextWorkouts },
                                 open: open
                             )
                             .id("\(profile?.userID.uuidString ?? "") \(today)")
@@ -625,6 +589,7 @@ struct SimpleHomeView: View {
             color: APEXColor.violet,
             action: { quickPanel = .supplements }
         )
+        .accessibilityIdentifier("simple-supplements-metric")
     }
 
     @ViewBuilder
@@ -807,12 +772,6 @@ struct SimpleHomeView: View {
             return language.format("%d min · %@", duration, language.text(mission))
         }
         return language.text("Your next run, already reasoned through")
-    }
-
-    private var nextWorkouts: [NextStepCard.Workout] {
-        dailyTrainingSessions.filter { $0.completedSessionID == nil }.map {
-            .init(day: $0.day, exercises: workoutExercises(for: $0.id, lite: $0.resumeLite ?? false), isStarted: $0.resumeLite != nil)
-        }
     }
 
     private func open(_ opening: NextStepCard.Opening) {
@@ -1124,6 +1083,10 @@ private struct WaterQuickAddSheet: View {
     let composition: [HydrationCompositionBand]
     @State private var customML = ""
     @State private var pulse = false
+    /// The drink that just came back saved, for as long as its tick stands beside the total.
+    @State private var savedDrink: UUID?
+    @State private var hintML: Int?
+    @State private var newButton: UUID?
     @State private var showsManagement = false
     @FocusState private var customIsFocused: Bool
 
@@ -1179,6 +1142,18 @@ private struct WaterQuickAddSheet: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .presentationBackground(.ultraThinMaterial)
+        // Chosen as the page opens, so nothing moves under a thumb while the person types.
+        .onAppear {
+            guard let ownerID = session.data.profile?.userID else { return }
+            let today = session.data.accountDay()
+            guard Tip.mayShow(.waterButton, on: today, ownerID: ownerID, defaults: session.defaults) else { return }
+            hintML = Tip.waterButtonML(on: today, ownerID: ownerID, data: session.data)
+        }
+        .task(id: savedDrink) {
+            guard savedDrink != nil else { return }
+            do { try await Task.sleep(for: .seconds(1.4)) } catch { return }
+            savedDrink = nil
+        }
         .sheet(isPresented: $showsManagement) {
             HydrationManagementSheet(date: date)
                 .environment(session)
@@ -1271,6 +1246,12 @@ private struct WaterQuickAddSheet: View {
                 .stroke(.white.opacity(0.72), lineWidth: 1)
         )
         .shadow(color: APEXColor.cyan.opacity(0.08), radius: 18, y: 8)
+        .overlay(alignment: .topTrailing) {
+            DrawnTick(isOn: savedDrink != nil, tint: APEXColor.cyan)
+                .opacity(savedDrink == nil ? 0 : 1)
+                .animation(APEXMotion.calm, value: savedDrink == nil)
+                .padding(12)
+        }
         .padding(.horizontal, 22)
         .padding(.top, 8)
         .padding(.bottom, 16)
@@ -1313,15 +1294,22 @@ private struct WaterQuickAddSheet: View {
                 Text(language.text("ADD")).font(APEXFont.mono(10, weight: .bold))
                     .foregroundStyle(APEXColor.secondaryInk)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                ScrollView(.horizontal) {
-                    HStack(spacing: 9) {
-                        ForEach(session.hydrationPresets) { preset in
-                            presetButton(preset)
+                ScrollViewReader { row in
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 9) {
+                            ForEach(session.hydrationPresets) { preset in
+                                presetButton(preset)
+                            }
                         }
                     }
+                    .scrollIndicators(.hidden)
+                    .accessibilityIdentifier("hydration-presets")
+                    .onChange(of: newButton) { _, new in
+                        // An optional id matches no row.
+                        guard let new else { return }
+                        withAnimation(reduceMotion ? nil : .snappy) { row.scrollTo(new, anchor: .trailing) }
+                    }
                 }
-                .scrollIndicators(.hidden)
-                .accessibilityIdentifier("hydration-presets")
                 Text(language.text("Custom amount"))
                     .font(APEXFont.body(11, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -1383,6 +1371,19 @@ private struct WaterQuickAddSheet: View {
                     .disabled(customAmountML == nil)
                     .accessibilityIdentifier("hydration-custom-add")
                 }
+                if let hintML {
+                    let amount = "\(hintML) \(language.language.locale.millilitre)".unbroken
+                    TipRow(
+                        text: language.format("You often drink %@. Save it as a button and it takes one tap.", amount),
+                        action: (title: language.format("Save %@", amount), perform: { saveButton(hintML) }),
+                        close: closeHint
+                    )
+                    .padding(.top, 3)
+                    .onAppear {
+                        guard let ownerID = session.data.profile?.userID else { return }
+                        Tip.show(.waterButton, on: session.data.accountDay(), ownerID: ownerID, defaults: session.defaults)
+                    }
+                }
             }
 
             VStack(alignment: .leading, spacing: 7) {
@@ -1395,7 +1396,9 @@ private struct WaterQuickAddSheet: View {
                 ) {
                     ForEach([250, 300, 500], id: \.self) { amount in
                         quickButton("− \(amount)", tint: APEXColor.danger) {
-                            commit(-Double(amount) / 1_000)
+                            write(adds: false) {
+                                _ = try await session.adjustWater(deltaLiters: -Double(amount) / 1_000, on: date, operation: $0)
+                            }
                         }
                         .accessibilityLabel(language.format("Remove %@", "\(amount) \(language.language.locale.millilitre)"))
                         .disabled(drinkLiters <= 0)
@@ -1431,17 +1434,13 @@ private struct WaterQuickAddSheet: View {
 
     /* Logging never dismisses the sheet: the figure animates the new level
        and you close it when you have finished drinking. */
-    private func commit(_ liters: Double) {
+    private func write(adds: Bool, _ change: @escaping (AccountOperationLease) async throws -> Void) {
         guard let operation = session.accountOperationLease() else { return }
         Task {
             do {
-                _ = try await session.adjustWater(
-                    deltaLiters: liters,
-                    on: date,
-                    operation: operation
-                )
-                guard session.accountOperationIsCurrent(operation) else { return }
-                animateConfirmation()
+                try await session.countingTheDay { try await change(operation) }
+                guard session.accountOperationIsCurrent(operation), adds else { return }
+                confirmDrink()
             } catch is CancellationError {
                 return
             } catch {
@@ -1451,17 +1450,26 @@ private struct WaterQuickAddSheet: View {
         }
     }
 
-    private func commit(_ preset: HydrationPreset) {
+    private func confirmDrink() {
+        savedDrink = UUID()
+        if session.confirmsDrinks { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+        UIAccessibility.post(notification: .announcement, argument: language.text("Logged"))
+        animateConfirmation()
+    }
+
+    private func saveButton(_ amountML: Int) {
+        closeHint()
         guard let operation = session.accountOperationLease() else { return }
+        let now = Date().ISO8601Format()
+        let last = session.data.hydrationPresets?.filter { $0.userID == operation.ownerID }.map(\.sortOrder).max() ?? -1
+        let button = HydrationPreset(
+            id: UUID(), userID: operation.ownerID, name: "Glass", amountML: amountML, kind: .water, paletteToken: "aqua",
+            iconToken: "drop.fill", sortOrder: last + 1, enabled: true, createdAt: now, updatedAt: now
+        )
         Task {
             do {
-                try await session.logHydration(
-                    preset: preset,
-                    on: date,
-                    operation: operation
-                )
-                guard session.accountOperationIsCurrent(operation) else { return }
-                animateConfirmation()
+                try await session.saveHydrationPreset(button, operation: operation)
+                newButton = button.id
             } catch is CancellationError {
                 return
             } catch {
@@ -1469,6 +1477,12 @@ private struct WaterQuickAddSheet: View {
                 session.showAlert(for: error)
             }
         }
+    }
+
+    private func closeHint() {
+        guard let ownerID = session.data.profile?.userID else { return }
+        Tip.close(ownerID: ownerID, defaults: session.defaults)
+        withAnimation(reduceMotion ? nil : .snappy) { hintML = nil }
     }
 
     private func animateConfirmation() {
@@ -1484,7 +1498,7 @@ private struct WaterQuickAddSheet: View {
         let tint = hydrationColor(preset.paletteToken)
         let displayName = language.hydrationPresetName(preset.name)
         return Button {
-            commit(preset)
+            write(adds: true) { try await session.logHydration(preset: preset, on: date, operation: $0) }
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: preset.iconToken)
@@ -1517,8 +1531,8 @@ private struct WaterQuickAddSheet: View {
     }
 
     private func addCustom() {
-        guard let ml = customAmountML else { return }
-        commit(ml / 1_000)
+        guard let ml = customAmountML.map({ Int($0.rounded()) }), ml > 0 else { return }
+        write(adds: true) { try await session.logHydration(amountML: ml, on: date, operation: $0) }
         customML = ""
         customIsFocused = false
     }
@@ -2056,9 +2070,11 @@ struct SupplementStackEditor: View {
     }
 
     private var taken: Int {
-        session.activeSupplements.filter { supplement in
-            session.data.supplementLogs.contains { $0.date == date.apexDateKey && $0.supplementID == supplement.id }
-        }.count
+        session.activeSupplements.filter(isTaken).count
+    }
+
+    private func isTaken(_ supplement: Supplement) -> Bool {
+        session.data.supplementLogs.contains { $0.date == date.apexDateKey && $0.supplementID == supplement.id }
     }
 
     var body: some View {
@@ -2098,19 +2114,17 @@ struct SupplementStackEditor: View {
             // Swipe removal remains an optional shortcut to the same archive.
             List {
                 ForEach(supplements) { supplement in
-                    let done = session.data.supplementLogs.contains {
-                        $0.date == date.apexDateKey && $0.supplementID == supplement.id
-                    }
+                    let done = isTaken(supplement)
                     StackingRow(spacing: 8, from: .xxxLarge) {
                     Button {
                         guard let operation = session.accountOperationLease() else { return }
                         Task {
                             do {
-                                try await session.toggleSupplement(
-                                    supplement,
-                                    on: date,
-                                    operation: operation
-                                )
+                                try await session.countingTheDay {
+                                    try await session.toggleSupplement(supplement, on: date, operation: operation)
+                                }
+                                guard session.accountOperationIsCurrent(operation), isTaken(supplement) else { return }
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             } catch is CancellationError {
                                 return
                             } catch {
@@ -2120,9 +2134,7 @@ struct SupplementStackEditor: View {
                         }
                     } label: {
                         HStack(spacing: 11) {
-                            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                                .font(.system(size: 19))
-                                .foregroundStyle(done ? APEXColor.green : APEXColor.secondaryInk)
+                            DrawnTick(isOn: done, size: 23)
                             VStack(alignment: .leading, spacing: 2) {
                                 // A name with a long word is smaller rather than broken.
                                 ViewThatFits(in: .horizontal) {
@@ -2142,6 +2154,7 @@ struct SupplementStackEditor: View {
                         .background(.white.opacity(done ? 0.85 : 0.6), in: RoundedRectangle(cornerRadius: 15))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(done ? .isSelected : [])
                     .disabled(editingDefaults)
                     if editingDefaults {
                         Button(role: .destructive) { pendingDelete = supplement } label: {

@@ -1509,6 +1509,7 @@
 "MAX" = "MAX";
 "Meal" = "Masă";
 "Meal and supplement reminders" = "Notificări pentru mese și suplimente";
+"Turn on reminders" = "Activează mementourile";
 "One quiet reminder at your own meal and supplement times. Nothing comes for what you logged on this iPhone. Opening the app sets the reminders for that day and the next." = "Un memento discret la orele tale de masă și de suplimente. Pentru ce ai înregistrat pe acest iPhone nu vine nimic. La fiecare deschidere a aplicației se setează mementourile pentru ziua respectivă și pentru următoarea.";
 "Switched on for your account, but not on this iPhone yet. Switch it on here to get the reminders." = "Activat pentru contul tău, dar încă nu pe acest iPhone. Activează-l aici ca să primești mementourile.";
 "This iPhone does not allow notifications from FITR MAX. Allow them in the iPhone settings and the reminders start." = "Acest iPhone nu permite notificări de la FITR MAX. Permite-le în setările iPhone-ului și mementourile încep.";
@@ -4489,6 +4490,8 @@
 "Current joint discomfort" = "Disconfort articular actual";
 "Current weight" = "Greutatea actuală";
 "Custom amount" = "Cantitate personalizată";
+"You often drink %@. Save it as a button and it takes one tap." = "Bei des %@. Salvează cantitatea ca buton și ajunge o atingere.";
+"Save %@" = "Salvează %@";
 "Custom workout" = "Antrenament personalizat";
 "DAYS / WEEK" = "ZILE / SĂPTĂMÂNĂ";
 "DISTANCE M" = "DISTANȚĂ M";
@@ -5601,6 +5604,19 @@
 "Your usual dinner" = "Cina ta obișnuită";
 "Your usual snack" = "Gustarea ta obișnuită";
 "Your usual evening recovery" = "Recuperarea ta obișnuită de seară";
+"Welcome, %@. Start with this." = "Bine ai venit, %@. Începe cu asta.";
+"Welcome. Start with this." = "Bine ai venit. Începe cu asta.";
+"You eat breakfast around %@. It is planned for %@." = "De obicei iei micul dejun pe la %@. Este planificat la %@.";
+"You eat lunch around %@. It is planned for %@." = "De obicei iei prânzul pe la %@. Este planificat la %@.";
+"You eat dinner around %@. It is planned for %@." = "De obicei iei cina pe la %@. Este planificată la %@.";
+"You eat your snack around %@. It is planned for %@." = "De obicei iei gustarea pe la %@. Este planificată la %@.";
+"You eat your evening recovery around %@. It is planned for %@." = "De obicei iei recuperarea de seară pe la %@. Este planificată la %@.";
+"Move it to %@" = "Mută la %@";
+"A reminder at %@ lets you log breakfast from the lock screen." = "Cu un memento la %@ poți înregistra micul dejun de pe ecranul de blocare.";
+"A reminder at %@ lets you log lunch from the lock screen." = "Cu un memento la %@ poți înregistra prânzul de pe ecranul de blocare.";
+"A reminder at %@ lets you log dinner from the lock screen." = "Cu un memento la %@ poți înregistra cina de pe ecranul de blocare.";
+"A reminder at %@ lets you log your snack from the lock screen." = "Cu un memento la %@ poți înregistra gustarea de pe ecranul de blocare.";
+"A reminder at %@ lets you log your evening recovery from the lock screen." = "Cu un memento la %@ poți înregistra recuperarea de seară de pe ecranul de blocare.";
 "Yes, log it" = "Da, înregistrează";
 "Log something else" = "Înregistrează altceva";
 "Not now" = "Nu acum";

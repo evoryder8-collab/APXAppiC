@@ -67,7 +67,7 @@ struct APEXPopover<PopoverContent: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         // The modal trait alone leaves the page behind the card within reach of VoiceOver on iOS 27.
-        content.accessibilityHidden(isPresented).overlay {
+        content.accessibilityHidden(isPresented).transformEnvironment(\.liesUnderPopover) { $0 = $0 || isPresented }.overlay {
             if isPresented {
                 GeometryReader { proxy in
                     let containerSize = APEXPopoverGeometry.containerSize(proxy.size)

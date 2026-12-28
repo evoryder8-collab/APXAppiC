@@ -346,7 +346,7 @@ enum MealTimingEngine {
         var postWorkoutRelations: [PostWorkoutTiming] = []
     }
 
-    private static func instant(_ value: String?) -> Date? {
+    static func instant(_ value: String?) -> Date? {
         guard let value else { return nil }
         if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value) {
             return date

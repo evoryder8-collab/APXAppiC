@@ -982,7 +982,8 @@ final class AppSession {
                 data = APEXDebugFixture.juneSunday()
                 browsingDate = APEXDateMath.date(from: "2026-11-08")!
             } else {
-                data = APEXDebugFixture.dashboard()
+                // Launch twice with the same `-fitr-ui-test-owner <uuid>` to see what this phone remembers of a person.
+                data = APEXDebugFixture.dashboard(userID: defaults.string(forKey: "fitr-ui-test-owner").flatMap(UUID.init) ?? UUID())
             }
             let lowTargetWeight = defaults.double(forKey: "fitr-ui-test-low-target")
             if lowTargetWeight > 0 {
@@ -996,6 +997,7 @@ final class AppSession {
             if let step = defaults.string(forKey: "fitr-ui-test-next-card") {
                 APEXDebugFixture.nextCard(step, in: &data)
             }
+            if let hints = defaults.string(forKey: "fitr-ui-test-hints") { APEXDebugFixture.hints(hints, in: &data) }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-usual-lunch") {
                 APEXDebugFixture.usualLunches(in: &data)
                 navigationPath = [.nutrition]

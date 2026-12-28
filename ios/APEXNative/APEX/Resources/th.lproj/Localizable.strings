@@ -1509,6 +1509,7 @@
 "MAX" = "สูงสุด";
 "Meal" = "มื้อ";
 "Meal and supplement reminders" = "เตือนมื้ออาหารและอาหารเสริม";
+"Turn on reminders" = "เปิดการเตือน";
 "One quiet reminder at your own meal and supplement times. Nothing comes for what you logged on this iPhone. Opening the app sets the reminders for that day and the next." = "เตือนเบา ๆ ครั้งเดียวตามเวลามื้ออาหารและอาหารเสริมของคุณ จะไม่เตือนสิ่งที่คุณบันทึกบน iPhone เครื่องนี้ ทุกครั้งที่เปิดแอป ระบบจะตั้งการเตือนของวันนั้นและวันถัดไป";
 "Switched on for your account, but not on this iPhone yet. Switch it on here to get the reminders." = "เปิดไว้ในบัญชีของคุณแล้ว แต่ยังไม่ได้เปิดบน iPhone เครื่องนี้ เปิดที่นี่เพื่อรับการเตือน";
 "This iPhone does not allow notifications from FITR MAX. Allow them in the iPhone settings and the reminders start." = "iPhone เครื่องนี้ไม่อนุญาตการแจ้งเตือนจาก FITR MAX อนุญาตในการตั้งค่า iPhone แล้วการเตือนจะเริ่มทำงาน";
@@ -4489,6 +4490,8 @@
 "Current joint discomfort" = "อาการไม่สบายข้อต่อในปัจจุบัน";
 "Current weight" = "น้ำหนักปัจจุบัน";
 "Custom amount" = "ปริมาณกำหนดเอง";
+"You often drink %@. Save it as a button and it takes one tap." = "คุณดื่ม %@ บ่อย ๆ บันทึกเป็นปุ่มไว้ แล้วแตะเพียงครั้งเดียว";
+"Save %@" = "บันทึก %@";
 "Custom workout" = "การฝึกที่กำหนดเอง";
 "DAYS / WEEK" = "วัน / สัปดาห์";
 "DISTANCE M" = "ระยะทาง (ม.)";
@@ -5601,6 +5604,19 @@
 "Your usual dinner" = "มื้อเย็นประจำของคุณ";
 "Your usual snack" = "ของว่างประจำของคุณ";
 "Your usual evening recovery" = "มื้อฟื้นตัวตอนเย็นประจำของคุณ";
+"Welcome, %@. Start with this." = "ยินดีต้อนรับ %@ เริ่มจากตรงนี้ได้เลย";
+"Welcome. Start with this." = "ยินดีต้อนรับ เริ่มจากตรงนี้ได้เลย";
+"You eat breakfast around %@. It is planned for %@." = "คุณมักกินอาหารเช้าราว %@ แต่ตั้งเวลาไว้ที่ %@";
+"You eat lunch around %@. It is planned for %@." = "คุณมักกินอาหารกลางวันราว %@ แต่ตั้งเวลาไว้ที่ %@";
+"You eat dinner around %@. It is planned for %@." = "คุณมักกินมื้อเย็นราว %@ แต่ตั้งเวลาไว้ที่ %@";
+"You eat your snack around %@. It is planned for %@." = "คุณมักกินของว่างราว %@ แต่ตั้งเวลาไว้ที่ %@";
+"You eat your evening recovery around %@. It is planned for %@." = "คุณมักกินมื้อฟื้นตัวตอนเย็นราว %@ แต่ตั้งเวลาไว้ที่ %@";
+"Move it to %@" = "ย้ายไปเวลา %@";
+"A reminder at %@ lets you log breakfast from the lock screen." = "ถ้ามีการเตือนเวลา %@ คุณจะบันทึกอาหารเช้าได้จากหน้าจอล็อก";
+"A reminder at %@ lets you log lunch from the lock screen." = "ถ้ามีการเตือนเวลา %@ คุณจะบันทึกอาหารกลางวันได้จากหน้าจอล็อก";
+"A reminder at %@ lets you log dinner from the lock screen." = "ถ้ามีการเตือนเวลา %@ คุณจะบันทึกมื้อเย็นได้จากหน้าจอล็อก";
+"A reminder at %@ lets you log your snack from the lock screen." = "ถ้ามีการเตือนเวลา %@ คุณจะบันทึกของว่างได้จากหน้าจอล็อก";
+"A reminder at %@ lets you log your evening recovery from the lock screen." = "ถ้ามีการเตือนเวลา %@ คุณจะบันทึกมื้อฟื้นตัวตอนเย็นได้จากหน้าจอล็อก";
 "Yes, log it" = "ใช่ บันทึกเลย";
 "Log something else" = "บันทึกอย่างอื่น";
 "Not now" = "ไว้ก่อน";

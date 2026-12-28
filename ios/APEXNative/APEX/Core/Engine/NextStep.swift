@@ -45,6 +45,8 @@ enum NextStep {
         var planned: [AdaptiveMeal] = []
         /// The day's unfinished workouts in their order.
         var workouts: [UUID] = []
+        /// How many of the day's workouts are done.
+        var finishedWorkouts = 0
         /// False on a rest day.
         var trains = true
         /// Nil when the person does not want water offered.
@@ -84,6 +86,11 @@ enum NextStep {
 
     /// The step to show, "all done", or nil when what is left was missed or put off.
     static func current(_ input: Input) -> Outcome? {
+        let waterOpen = input.water.map { $0.intakeML < $0.targetML } ?? false
+        // The first thing a new person logs takes one tap, and nobody is behind on the day they arrive.
+        if isFirstStep(input), waterOpen, !input.skipped.contains("water") {
+            return .step(Step(id: "water", minute: input.minute, isDue: true, kind: .water(evenML: nil)))
+        }
         let open = meals(input) + supplements(input) + workouts(input)
         let offered = open.filter { input.minute < $0.until && !input.skipped.contains($0.id) }
         func step(_ candidate: Candidate) -> Outcome {
@@ -92,7 +99,6 @@ enum NextStep {
         let due = offered.filter { $0.minute <= input.minute }
         if let first = due.min(by: { $0.rank == $1.rank ? isEarlier($0, $1) : $0.rank < $1.rank }) { return step(first) }
 
-        let waterOpen = input.water.map { $0.intakeML < $0.targetML } ?? false
         let even = waterOpen ? input.water.flatMap { evenWater($0, input) } : nil
         let coming = offered.min(by: isEarlier)
         if waterOpen, !input.skipped.contains("water"), even != nil || coming == nil {
@@ -100,6 +106,23 @@ enum NextStep {
         }
         if let coming { return step(coming) }
         return open.isEmpty && !waterOpen && hasLogged(input) ? .allDone : nil
+    }
+
+    /// How many things the card asked for on a day that is done, each counted the way the card asks for it: a meal,
+    /// the supplements of one time, a workout, the water.
+    static func steps(_ input: Input) -> Int {
+        let answered = MealBlocks.answered(on: input.day, ownerID: input.ownerID, data: input.data)
+        // A first snack was never asked for, but from the moment it is eaten it counts as a habit.
+        var before = input.data
+        before.loggedMeals.removeAll { $0.localDate == input.day }
+        return MealBlocks.asked(on: input.day, ownerID: input.ownerID, data: before).filter { answered.contains($0.kind) }.count
+            + SupplementGroup.all(ownerID: input.ownerID, data: input.data, trains: input.trains).count
+            + input.finishedWorkouts + (input.water == nil ? 0 : 1)
+    }
+
+    /// The day the person joined, until the first thing is logged.
+    static func isFirstStep(_ input: Input) -> Bool {
+        input.data.profile?.baselineDate == input.day && !hasLogged(input)
     }
 
     /// A day that asked for nothing is not a day on which everything was logged.

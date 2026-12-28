@@ -35,3 +35,56 @@ enum Tip: String, Sendable {
 
     private static func key(_ ownerID: UUID) -> String { "apex.tips.v1.\(ownerID.uuidString.lowercased())" }
 }
+
+// MARK: - When a hint helps
+
+extension Tip {
+    /// The amount of plain water the person typed on three days of the last two weeks and has no button for.
+    static func waterButtonML(on day: String, ownerID: UUID, data: DashboardData) -> Int? {
+        guard let presets = data.hydrationPresets else { return nil }
+        let since = APEXDateMath.adding(days: -13, to: day)
+        // A button that was switched off counts too: the person decided against it.
+        let buttons = Set(presets.filter { $0.userID == ownerID }.map(\.amountML))
+        var days: [Int: Set<String>] = [:]
+        for drink in data.hydrationEvents ?? [] where drink.userID == ownerID && drink.source == .iPhone && drink.kind == .water
+            && (since...day).contains(drink.localDate) && !buttons.contains(drink.amountML) {
+            days[drink.amountML, default: []].insert(drink.localDate)
+        }
+        return days.filter { $0.value.count >= 3 }
+            .max { ($0.value.count, $1.key) < ($1.value.count, $0.key) }?.key
+    }
+
+    /// The time the person really eats this meal at, as "08:30", when that is 45 minutes or more from its planned time.
+    static func mealTime(of block: MealBlocks.Block, on day: String, ownerID: UUID, data: DashboardData) -> String? {
+        let times = eaten(block, before: day, ownerID: ownerID, data: data).sorted()
+        guard times.count >= 5, let planned = DayClock.minutes(block.time) else { return nil }
+        let middle = times[times.count / 2]
+        guard times.allSatisfy({ abs($0 - middle) <= 30 }), abs(middle - planned) >= 45 else { return nil }
+        let minute = min((middle + 2) / 5 * 5, 1_435)
+        return String(format: "%02d:%02d", minute / 60, minute % 60)
+    }
+
+    /// The person eats this meal at its planned time and has one the lock screen can log.
+    static func mealReminder(of block: MealBlocks.Block, on day: String, ownerID: UUID, data: DashboardData) -> Bool {
+        guard let planned = DayClock.minutes(block.time) else { return false }
+        return eaten(block, before: day, ownerID: ownerID, data: data).filter { abs($0 - planned) < 45 }.count >= 5
+            && MealReminders.usualMeal(kind: block.kind, on: day, ownerID: ownerID, data: data) != nil
+    }
+
+    /// The minute this meal was eaten at on each of the last seven days, today left out. A meal saved long after its time
+    /// carries the planned one, which says nothing about the person. Such a time is the planned one of today, or the same
+    /// to the second on two days.
+    private static func eaten(_ block: MealBlocks.Block, before day: String, ownerID: UUID, data: DashboardData) -> [Int] {
+        let since = APEXDateMath.adding(days: -7, to: day)
+        var first: [String: Int] = [:]
+        for meal in data.loggedMeals where meal.userID == ownerID && meal.localDate >= since && meal.localDate < day
+            && MealBlocks.kind(for: meal) == block.kind {
+            guard let instant = MealTimingEngine.instant(meal.loggedAt), data.accountDay(at: instant) == meal.localDate else { continue }
+            let clock = data.accountCalendar.dateComponents([.hour, .minute, .second], from: instant)
+            let second = (clock.hour ?? 0) * 3_600 + (clock.minute ?? 0) * 60 + (clock.second ?? 0)
+            first[meal.localDate] = min(first[meal.localDate] ?? second, second)
+        }
+        let planned = DayClock.minutes(block.time).map { $0 * 60 }
+        return Dictionary(grouping: first.values) { $0 }.filter { $0.value.count == 1 && $0.key != planned }.keys.map { $0 / 60 }
+    }
+}
