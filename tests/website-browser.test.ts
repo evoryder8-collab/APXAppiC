@@ -68,33 +68,40 @@ describe('the website for a stranger', () => {
     const form = `/log/transition/${TODAY}`
     const page = await open(backend, { email: first, hash: form })
     const reps = page.getByLabel('Reps', { exact: true })
-    const typed = () => reps.evaluateAll(fields => fields.slice(0, 4).map(field => (field as HTMLInputElement).value))
-    await reps.first().waitFor()
-    for (const [index, count] of ['11', '12', '13'].entries()) await reps.nth(index).fill(count)
+    const done = page.getByRole('button', { name: /^Done, Controlled Chair Squat/ })
+    await reps.waitFor()
+    assert.equal(await reps.inputValue(), '10', 'a set nobody has done starts with the number of the plan')
+    await reps.fill('11')
+    await done.click()
+    const first_set = page.getByRole('button', { name: 'Controlled Chair Squat, Set 1, 11 reps, Done' })
+    await first_set.waitFor()
+    await reps.fill('12')
+    const kept = async () => {
+      await first_set.waitFor()
+      assert.equal(await reps.inputValue(), '12')
+    }
     await page.waitForTimeout(1_000)
 
     await page.getByRole('link', { name: 'Portal' }).click()
-    await reps.first().waitFor({ state: 'detached' })
+    await reps.waitFor({ state: 'detached' })
     await page.goBack()
-    await reps.first().waitFor()
-    assert.deepEqual(await typed(), ['11', '12', '13', ''])
+    await kept()
 
     await page.reload()
-    await reps.first().waitFor()
-    assert.deepEqual(await typed(), ['11', '12', '13', ''])
+    await kept()
 
     for (const other of [`${form}?lite=1`, `/log/transition/2026-12-21`]) {
       await go(page, other)
-      await page.waitForFunction(hash => location.hash === `#${hash}` && [...document.querySelectorAll<HTMLInputElement>('[aria-label="Reps"]')]
-        .slice(0, 3).every(field => field.value === ''), other)
+      await page.waitForFunction(hash => location.hash === `#${hash}`, other)
+      await first_set.waitFor({ state: 'detached' })
     }
 
-    // Another person on the same device starts empty.
+    // Another person on the same device starts with an untouched form.
     const storage = await page.evaluate(() => ({ ...localStorage }))
     const { startedAt } = JSON.parse(Object.entries(storage).find(([key]) => key.startsWith('apex.tracked.'))![1])
     const stranger = await open(backend, { email: second, hash: form, storage })
-    await stranger.getByLabel('Reps', { exact: true }).first().waitFor()
-    assert.equal(await stranger.getByLabel('Reps', { exact: true }).first().inputValue(), '')
+    await stranger.getByLabel('Reps', { exact: true }).waitFor()
+    assert.equal(await stranger.getByLabel('Reps', { exact: true }).inputValue(), '10')
     await stranger.context().close()
 
     // A day whose exercises changed does not receive the old sets.
@@ -103,27 +110,64 @@ describe('the website for a stranger', () => {
     exercise.id = '00000000-0000-4000-8000-0000000000ff'
     delete storage[`apex.cache.v2.${FIRST}`]
     const edited = await open(changed, { email: first, hash: form, storage })
-    await edited.getByLabel('Reps', { exact: true }).first().waitFor()
-    assert.equal(await edited.getByLabel('Reps', { exact: true }).first().inputValue(), '')
+    await edited.getByLabel('Reps', { exact: true }).waitFor()
+    assert.equal(await edited.getByLabel('Reps', { exact: true }).inputValue(), '10')
     assert.deepEqual(edited.errors, [])
     await edited.context().close()
 
     await go(page, form)
-    await page.waitForFunction(() => document.querySelector<HTMLInputElement>('[aria-label="Reps"]')?.value === '11')
-    for (let index = 0; index < await reps.count(); index++) await reps.nth(index).fill('10')
-    for (const label of ['Load kg (+/−)', 'Kg / dumbbell', 'Time sec']) {
-      const fields = page.getByLabel(label, { exact: true }).and(page.locator('input'))
-      for (let index = 0; index < await fields.count(); index++) await fields.nth(index).fill('20')
-    }
-    const finish = page.getByRole('button', { name: 'Finish session' })
-    await finish.evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
-    await finish.waitFor({ state: 'detached' })
+    await kept()
+    await done.click()
+    await page.waitForTimeout(500) // a second tap within 0.4 seconds is a slip of the thumb
+    await page.getByRole('button', { name: 'Finish workout' }).click()
+    const save = page.getByRole('button', { name: 'Save as skipped' })
+    await save.evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
+    await save.waitFor({ state: 'detached' })
     await page.waitForFunction(() => !Object.keys(localStorage).some(key => key.startsWith('apex.tracked.')))
     await waitFor(() => backend.rows('workout_logs').length > 0)
     const sessions = backend.rows('workout_sessions')
     assert.equal(sessions.length, 1)
     assert.equal(sessions[0].started_at, startedAt)
+    assert.deepEqual(backend.rows('workout_logs').filter(row => !row.skipped).map(row => row.reps), [11, 12], 'only confirmed sets count as done')
+    assert.ok(backend.rows('workout_logs').filter(row => row.skipped).every(row => row.reps == null && row.weight_kg == null))
     assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('a tracked set starts with last time and the older draft keeps what was typed', async () => {
+    const account = newAccount(FIRST)
+    const day = account.rows.program_days.find(row => row.weekday === 1)!
+    const squat = account.rows.exercises.find(row => row.program_day_id === day.id && !row.is_lite && row.name === 'Controlled Chair Squat')!
+    const session = '00000000-0000-4000-8000-0000000000a1'
+    account.rows.workout_sessions = [{ id: session, user_id: FIRST, date: '2026-12-07', program_day_id: day.id, is_lite: false, is_deload: false,
+      is_event_recovery: false, completed: true, quality_score: 1, started_at: '2026-12-07T17:00:00Z', completed_at: '2026-12-07T18:00:00Z', notes: '' }]
+    account.rows.workout_logs = [1, 2].map(set_no => ({ id: `00000000-0000-4000-8000-0000000000b${set_no}`, user_id: FIRST, session_id: session,
+      exercise_id: squat.id, exercise_name: squat.name, movement_id: squat.movement_id, set_no, weight_kg: 10 + set_no, reps: 13 - set_no, rir: 2,
+      skipped: false, override_flag: false, created_at: `2026-12-07T17:0${set_no}:00Z` }))
+    const backend = new Backend({ [first]: account })
+    const form = `/log/transition/${TODAY}`
+    const page = await open(backend, { email: first, hash: form })
+    await page.getByText('Last time 11 kg × 12').waitFor()
+    assert.equal(await page.getByLabel('Reps', { exact: true }).inputValue(), '12')
+    await page.getByRole('button', { name: 'Controlled Chair Squat, Set 2, 12 kg × 11, Not completed' }).waitFor()
+    await page.getByRole('button', { name: 'Load kg (+/−), increase' }).click()
+    await page.getByRole('button', { name: 'Controlled Chair Squat, Set 2, 13 kg × 11, Not completed' }).waitFor()
+    await page.getByRole('button', { name: 'Done, Controlled Chair Squat, Set 1, 13 kg × 12' }).click()
+    await page.getByText('Last time 12 kg × 11').waitFor()
+
+    // The page before this one wrote every set, without saying which was confirmed.
+    const storage = await page.evaluate(() => ({ ...localStorage }))
+    const [key, text] = Object.entries(storage).find(([name]) => name.startsWith('apex.tracked.'))!
+    const draft = JSON.parse(text)
+    const empty = { weight: 11, reps: null, rir: null, durationSeconds: null, distanceMeters: null }
+    draft.entries = Object.fromEntries(Object.entries(draft.entries as Record<string, { sets: unknown[] }>).map(([index, entry]) => [index, {
+      ...entry, sets: entry.sets.map((_, set) => index === '0' && set === 0 ? { ...empty, weight: 20, reps: 9 } : index === '0' ? { ...empty, weight: 25 } : { ...empty, weight: null }),
+    }]))
+    const older = await open(backend, { email: first, hash: form, storage: { ...storage, [key]: JSON.stringify(draft) } })
+    await older.getByRole('button', { name: 'Controlled Chair Squat, Set 1, 20 kg × 9, Done' }).waitFor()
+    assert.equal(await older.getByLabel('Load kg (+/−)', { exact: true }).inputValue(), '25')
+    assert.deepEqual([...page.errors, ...older.errors], [])
+    await older.context().close()
     await page.context().close()
   })
 
@@ -704,7 +748,7 @@ describe('the website for a stranger', () => {
     await page.getByLabel('Search by movement, muscle or equipment').fill('Goblet squat')
     await page.getByRole('button', { name: /Goblet squat/i }).first().click()
     const field = (name: string) => page.getByLabel(name, { exact: true })
-    for (const [name, text, stays] of [['Sets', '4', '4'], ['Repetitions', '25', '25'], ['Rest seconds', '45', '45'], ['Sets', '40', '12'], ['Sets', '', '1'], ['Sets', '3', '3']]) {
+    for (const [name, text, stays] of [['Sets', '4', '4'], ['Repetitions', '25', '25'], ['Rest, Minutes', '', ''], ['Rest, Seconds', '45', '45'], ['Sets', '40', '12'], ['Sets', '', '1'], ['Sets', '3', '3']]) {
       await field(name).click()
       await field(name).press('ControlOrMeta+A')
       await field(name).press('Backspace')

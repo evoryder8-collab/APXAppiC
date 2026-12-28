@@ -10,9 +10,11 @@ import { useStore } from '../../store/AppStore'
 import { AccentChip, Sheet } from '../ui'
 import { translateInterfaceText, useLanguage } from '../../lib/i18n'
 import { isFocusT25Name } from '../../lib/focusT25'
+import { effortTime } from '../../lib/effortTime'
 import { workoutLogsInPerformedOrder } from '../../lib/workoutLogOrder'
 import {
   descriptorForWorkoutLog,
+  factsFromLog,
   isValidExerciseFacts,
   normalizeExerciseFacts,
   workoutLogFactSummary,
@@ -30,20 +32,6 @@ const COPY = {
   ro: { eyebrow: 'REZUMATUL ANTRENAMENTULUI', title: 'Statistici dintr-o privire', subtitle: 'Fiecare set de forță poate fi corectat. Sesiunile secundare păstrează detaliile lor proprii.', volume: 'Volum încărcat', sets: 'Seturi de lucru', movements: 'Mișcări', signal: 'Semnalul de forță FITR MAX', first: 'Primul reper curat a fost înregistrat. Acesta devine comparația pentru următoarea sesiune.', saved: 'Corecțiile se salvează automat', close: 'Gata', weight: 'Greutate', reps: 'Repetări', rir: 'RIR', secondary: 'Sesiune secundară', full: 'Versiunea completă', modifier: 'Cu modificator', incomplete: 'Neefectuat' },
   th: { eyebrow: 'ใบสรุปการฝึก', title: 'สถิติโดยสรุป', subtitle: 'แก้ไขได้ทุกเซตเวท ส่วนเซสชันเสริมจะเก็บรายละเอียดการทำของตัวเอง', volume: 'ปริมาณน้ำหนักรวม', sets: 'เซตทำงาน', movements: 'ท่า', signal: 'สัญญาณความแข็งแรง FITR MAX', first: 'บันทึกค่าฐานครั้งแรกแล้ว ค่านี้จะใช้เทียบกับการฝึกครั้งถัดไป', saved: 'บันทึกการแก้ไขอัตโนมัติ', close: 'เสร็จ', weight: 'น้ำหนัก', reps: 'ครั้ง', rir: 'RIR', secondary: 'เซสชันเสริม', full: 'เวอร์ชันเต็ม', modifier: 'ใช้ท่าปรับง่าย', incomplete: 'ไม่ได้ทำ' },
 } satisfies Record<IntroLanguage, Record<string, string>>
-
-function entryFromLog(log: WorkoutLog): SetEntry {
-  return {
-    weight: log.weight_kg,
-    reps: log.reps,
-    rir: log.rir,
-    durationSeconds: log.duration_seconds,
-    distanceMeters: log.distance_meters,
-    contacts: log.contacts,
-    rounds: log.rounds,
-    workSeconds: log.work_seconds,
-    recoverySeconds: log.recovery_seconds,
-  }
-}
 
 function logPatchFromEntry(patch: Partial<SetEntry>): Partial<WorkoutLog> {
   const result: Partial<WorkoutLog> = {}
@@ -115,7 +103,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinish
     if ('rir' in patch) candidate.rir_defaulted = false
     setLogs((rows) => rows.map((row) => row.id === id ? candidate : row))
     const descriptor = descriptorFor(candidate)
-    const entry = entryFromLog(candidate)
+    const entry = factsFromLog(candidate)
     if (!candidate.skipped && !isValidExerciseFacts(entry, descriptor)) return
     const facts = normalizeExerciseFacts(entry, descriptor, candidate.skipped)
     const next = { ...candidate, ...logPatchFromEntry(facts), rir_defaulted: facts.rir === 0 && candidate.rir_defaulted === true }
@@ -130,7 +118,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinish
       {newRanks.map(row => <RankPromotion key={row.track.id} row={row} />)}
       {open && receipt && <WorkoutWatchSummary session={receipt} />}
 
-      {warmup ? <div className="mt-4"><Metric label={t(warmup.title)} value={`${Math.floor(warmup.seconds / 60)}:${String(warmup.seconds % 60).padStart(2, '0')}`} /></div>
+      {warmup ? <div className="mt-4"><Metric label={t(warmup.title)} value={effortTime(warmup.seconds)} /></div>
         : summary && <><div className="mt-4 grid grid-cols-3 gap-2"><Metric label={copy.volume} value={summary.volumeUnknown ? '\u2014' : `${Math.round(summary.volumeKg).toLocaleString()} kg${summary.partialVolume ? '*' : ''}`} /><Metric label={copy.sets} value={String(summary.sets)} /><Metric label={copy.movements} value={String(summary.movements)} /></div>
           {summary.partialVolume && <p className="mt-2 text-[10px] leading-relaxed font-medium text-ink-soft">{t('Volume sums each recorded load × reps. An asterisk marks incomplete records.')}</p>}
           {summary.volumeBeyondTyped && <p className="mt-2 text-[10px] leading-relaxed font-medium text-ink-soft">{t('Each dumbbell and each side counts.')}</p>}
@@ -187,7 +175,7 @@ export function WorkoutStatsSheet({ open, onClose, sessionId, accent, justFinish
                     <ExerciseFactFields
                       ownerID={ownerID}
                       descriptor={descriptorFor(log)}
-                      value={entryFromLog(log)}
+                      value={factsFromLog(log)}
                       rirDefaulted={log.rir_defaulted}
                       disabled={log.skipped}
                       onChange={(patch) => persistPatch(log.id, logPatchFromEntry(patch))}

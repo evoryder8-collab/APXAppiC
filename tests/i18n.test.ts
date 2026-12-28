@@ -36,9 +36,11 @@ test('a saved set reads in the person’s language, one or many', () => {
     [set('Barbell Bench Press', { reps: 8, weight_kg: 62.5, rir: 2 }), '8 repetări · 62.5 kg · RIR 2', '8 ครั้ง · 62.5 กก. · RIR 2'],
     [set('Barbell Bench Press', { reps: 1, weight_kg: 100 }), '1 repetare · 100 kg', '1 ครั้ง · 100 กก.'],
     [set('Barbell Bench Press', { skipped: true }), 'Necompletat', 'ไม่เสร็จ'],
-    [set('Plank', { duration_seconds: 40 }), '40 sec', '40 วินาที'],
+    [set('Plank', { duration_seconds: 40 }), '40 s', '40 วินาที'],
+    [set('Walking', { duration_seconds: 1_800, distance_meters: 2_500 }), '30 min · 2500 m · 12:00 /km', '30 นาที · 2500 ม. · 12:00 /กม.'],
     [set('Box Jump', { contacts: 12 }), '12 contacte', '12 ครั้งที่เท้าแตะพื้น'],
-    [set('Burpee', { rounds: 8, work_seconds: 30, recovery_seconds: 15 }), '8 runde · 30 sec de lucru · 15 sec de recuperare', '8 รอบ · 30 วินาทีออกแรง · 15 วินาทีพัก'],
+    [set('Burpee', { rounds: 8, work_seconds: 30, recovery_seconds: 15 }), '8 runde · 30 s de lucru · 15 s de recuperare', '8 รอบ · ออกแรง 30 วินาที · พัก 15 วินาที'],
+    [set('Burpee', { rounds: 3, work_seconds: 90, recovery_seconds: 120 }), '3 runde · 1:30 min de lucru · 2 min de recuperare', '3 รอบ · ออกแรง 1:30 นาที · พัก 2 นาที'],
   ]
   for (const [english, romanian, thai] of lines) {
     assert.equal(translate(english, 'ro'), romanian, english)

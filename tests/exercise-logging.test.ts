@@ -608,7 +608,7 @@ test('a timed set the catalogue does not know is saved, shown and compared by it
   }
   const [saved] = buildSessionRecords(draft).logs
   assert.deepEqual([saved.duration_seconds, saved.weight_kg, saved.reps], [40, 10, null])
-  assert.deepEqual(workoutLogFactSummary(saved), ['10 kg', '40 sec'])
+  assert.deepEqual(workoutLogFactSummary(saved), ['10 kg', '40 s'])
   // A draft kept from before the update may hold a count: it saves as that count.
   const [counted] = buildSessionRecords({
     ...draft, exercises: [{ ...draft.exercises[0], sets: [{ weight: null, reps: 38, rir: null }] }],
@@ -625,7 +625,7 @@ test('a walk without a distance is saved and shown and earns no cardio credit', 
   const walk = log({ exercise_name: 'Walking', movement_id: 'walk', duration_seconds: 900, rir: null })
   const descriptor = descriptorForExercise({ name: 'Walking', movement_id: walk.movement_id })
   assert.equal(descriptor.kind, 'cardio')
-  assert.deepEqual(workoutLogFactSummary(walk), ['900 sec'])
+  assert.deepEqual(workoutLogFactSummary(walk), ['15 min'])
   const credit = (row: WorkoutLog) => performedWorkoutTypes(row)
   assert.deepEqual([credit(walk), credit({ ...walk, distance_meters: 1_200 })], [[], ['cardio']])
   const observed = (row: WorkoutLog) => [...performedWorkoutObservations({

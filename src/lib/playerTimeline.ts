@@ -109,22 +109,23 @@ export function reconcilePlayerElapsed({
 
 /**
  * The closest captured set is the least surprising default for the next set.
- * This scans backwards rather than falling through to the original 2.5 kg
- * recommendation after a person has already entered a real working load.
+ * This scans backwards rather than falling through to last time's weight
+ * after a person has already entered a real working load.
  */
 export function prefillSetWeight(
   setWeights: Array<number | null | undefined>,
   setNo: number,
   exerciseWeight: number | null | undefined,
-  recommendedWeight: number | null | undefined,
+  startWeight: number | null | undefined,
 ): number | null {
   const currentIndex = Math.max(0, setNo - 1)
   for (let index = Math.min(currentIndex, setWeights.length - 1); index >= 0; index -= 1) {
     const candidate = setWeights[index]
     if (candidate != null && Number.isFinite(candidate)) return candidate
   }
-  if (exerciseWeight != null && Number.isFinite(exerciseWeight)) return exerciseWeight
-  if (recommendedWeight != null && Number.isFinite(recommendedWeight)) return recommendedWeight
+  // An older draft kept one weight for the whole exercise. A weight typed in a later set says nothing about this one.
+  if (exerciseWeight != null && Number.isFinite(exerciseWeight) && setWeights.every((weight) => weight == null)) return exerciseWeight
+  if (startWeight != null && Number.isFinite(startWeight)) return startWeight
   return null
 }
 

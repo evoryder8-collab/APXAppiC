@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Rea
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ACCENTS, type Accent } from '../lib/theme'
-import type { ImportedActivity, ProgramSlug } from '../lib/types'
+import type { ImportedActivity, ProgramSlug, WorkoutLog } from '../lib/types'
 import { useStore } from '../store/AppStore'
 import { planForDate, type PlannedExercise } from '../lib/plan'
 import {
@@ -33,7 +33,8 @@ import {
   type Block,
 } from '../lib/playerTimeline'
 import { buildSessionRecords, guidedSessionId, restoredPlayerCompletedAt, serializeExerciseSets, type SetEntry } from '../lib/workoutSession'
-import { defaultsRirToZero, descriptorForExercise, isValidExerciseFacts, normalizeExerciseFacts } from '../lib/exerciseLogging'
+import { defaultsRirToZero, descriptorForExercise, factsFromLog, isValidExerciseFacts, normalizeExerciseFacts, shortFacts } from '../lib/exerciseLogging'
+import { lastTimeSets, steppedWeight, weightOfSet, type LastSets } from '../lib/lastTime'
 import { guardianCheck, recommendLoad, type Recommendation } from '../lib/progression'
 import { createSetAnnouncementGate, speak, stopSpeech, tick } from '../lib/audio'
 import { currentStreak } from '../lib/streak'
@@ -65,7 +66,8 @@ import {
   wearableCandidatesForDay,
 } from '../lib/wearableWorkoutLinking'
 
-import { guidedPlayerDraftKey, guidedPlayerDraftMatches, guidedPlayerDraftSaved } from '../lib/dailyGuidedSessions'
+import { clockText } from '../lib/effortTime'
+import { guidedPlayerDraftKey, guidedPlayerDraftMatches, guidedPlayerDraftSaved, targetText } from '../lib/dailyGuidedSessions'
 
 interface SetResult extends SetEntry {
   skipped: boolean
@@ -162,7 +164,7 @@ function reducer(state: PlayerState, action: Action): PlayerState {
       const sets = [...Array(action.totalSets)].map((_, index) => {
         const current = existing?.sets[index]
         return current
-          ? { ...current, weight: current.weight ?? existing?.weight ?? null }
+          ? { ...current, weight: current.weight ?? null }
           : { reps: null, rir: null, skipped: false, weight: null }
       })
       sets[action.setNo - 1] = { ...sets[action.setNo - 1], weight: action.weight }
@@ -495,6 +497,9 @@ export function Player() {
     [plan.exercises, data],
   )
 
+  const lastTime = useMemo(() => plan.exercises.map((exercise) => lastTimeSets(data, exercise, ownerId, prescriptionDate)),
+    [plan.exercises, data, ownerId, prescriptionDate])
+
   const saveExerciseLog = (exIdx: number, entries: SetEntry[], skippedAll: boolean, override: boolean, advanceAfter = true): void => {
     const e = plan.exercises[exIdx]
     const descriptor = descriptorForExercise(e)
@@ -725,7 +730,7 @@ export function Player() {
     return <div className="mx-auto max-w-md p-6 text-center">
       <p className="text-sm text-ink-soft">{voiceText(plan.programDay.name)}</p>
       <h1 className="mt-2 font-display text-2xl font-bold">{voiceText('Walking')}</h1>
-      <p className="my-6 font-mono text-4xl">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</p>
+      <p className="my-6 font-mono text-4xl">{clockText(seconds)}</p>
       {finished ? <GradientButton accent={accent} onClick={() => {
         if (summary || !seconds) { localStorage.removeItem(persistKey); navigate(-1) }
         else setConfirmWalk(true)
@@ -855,6 +860,7 @@ export function Player() {
                 }}
                 onConfirmCheck={(exIdx, completed, usedModifier) => saveExerciseLog(exIdx, [{ weight: null, reps: completed ? 1 : null, rir: null }], !completed, usedModifier)}
                 recFor={recFor}
+                lastTime={lastTime}
                 onSaveLog={saveExerciseLog}
                 results={state.results}
                 onSetWeight={(exIdx, setNo, totalSets, weight) => dispatch({ type: 'recordWeight', exIdx, setNo, totalSets, weight })}
@@ -1073,7 +1079,7 @@ export function Player() {
                         <span className="min-w-0 flex-1">
                           <span className="block font-display text-sm leading-snug font-black text-ink">{voiceText(exercise.name)}</span>
                           <span className="mt-0.5 block font-mono text-[9px] font-bold text-ink-faint">
-                            {voiceText(`${exercise.planned_sets} ${exercise.planned_sets === 1 ? 'set' : 'sets'}`)} · {exercise.rep_min === exercise.rep_max ? exercise.rep_min : `${exercise.rep_min}–${exercise.rep_max}`} {voiceText(exercise.rep_unit)}
+                            {voiceText(`${exercise.planned_sets} ${exercise.planned_sets === 1 ? 'set' : 'sets'}`)} · {targetText(exercise, voiceText)}
                           </span>
                         </span>
                         <span className="mt-1 text-sm font-black text-ink-faint">›</span>
@@ -1122,6 +1128,7 @@ function BlockView(props: {
   onAlternateLunges: (value: boolean) => void
   onConfirmCheck: (exIdx: number, completed: boolean, usedModifier: boolean) => void
   recFor: (exIdx: number) => Recommendation | null
+  lastTime: LastSets[]
   onSaveLog: (exIdx: number, entries: SetEntry[], skippedAll: boolean, override: boolean, advanceAfter?: boolean) => void
   results: Record<number, ExerciseResult>
   onSetWeight: (exIdx: number, setNo: number, totalSets: number, weight: number | null) => void
@@ -1310,7 +1317,7 @@ function BlockView(props: {
       existing?.sets.map((set) => set.weight) ?? [],
       block.afterSet,
       existing?.weight,
-      recommendation?.weight,
+      weightOfSet(block.afterSet, props.lastTime[block.exIdx]) ?? recommendation?.weight,
     )
     const targetReps = Math.round((block.exercise.rep_min + block.exercise.rep_max) / 2)
     const countedReps = prefillSetReps(
@@ -1337,6 +1344,8 @@ function BlockView(props: {
             setNo={block.afterSet}
             weight={captured}
             recommended={recommendation?.weight ?? null}
+            last={props.lastTime[block.exIdx].get(block.afterSet)}
+            weightStep={block.exercise.increment_kg}
             captureWeight={block.captureLoad}
             reps={countedReps}
             targetReps={targetReps}
@@ -1551,7 +1560,7 @@ function RestRing({ accent, remaining, total, label }: { accent: Accent; remaini
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <p className="font-mono text-4xl font-bold" style={{ color: accent.deep }}>
-          {Math.ceil(remaining)}
+          {clockText(remaining)}
         </p>
         <p className="max-w-[8.5rem] px-1 text-center text-[9px] leading-tight font-semibold text-ink-faint">{label}</p>
       </div>
@@ -1566,6 +1575,8 @@ function RestSetCapture({
   setNo,
   weight,
   recommended,
+  last,
+  weightStep,
   captureWeight,
   reps,
   targetReps,
@@ -1582,6 +1593,8 @@ function RestSetCapture({
   setNo: number
   weight: number | null
   recommended: number | null
+  last: WorkoutLog | undefined
+  weightStep: number
   captureWeight: boolean
   reps: number
   targetReps: number
@@ -1603,6 +1616,7 @@ function RestSetCapture({
     setDraft(safe == null ? '' : String(safe))
     onWeightChange(safe)
   }
+  const stepWeight = (up: boolean) => updateWeight(steppedWeight(Number(draft.replace(',', '.')) || 0, up, weightStep, descriptor))
   const updateReps = (next: number) => {
     const safe = Math.max(0, Math.min(999, Math.round(Number.isFinite(next) ? next : 0)))
     setRepDraft(String(safe))
@@ -1612,16 +1626,23 @@ function RestSetCapture({
   return (
     <div className="mx-auto mt-4 max-w-sm rounded-[1.4rem] border border-white/85 bg-white/68 p-3 text-left shadow-[0_14px_32px_-24px_rgba(76,29,149,.75)]">
       <div className="flex items-start justify-between gap-2"><div><p className="font-mono text-[8px] font-black tracking-[0.15em] text-violet-700 uppercase">{t('Log this set during the break')}</p><p className="mt-0.5 truncate text-xs font-black text-ink">{exerciseName} · {t('Set')} {setNo}</p></div>{recommended != null && <span className="shrink-0 rounded-full px-2 py-1 font-mono text-[8px] font-black" style={{ background: accent.wash, color: accent.deep }}>{t('Suggested')} {recommended}</span>}</div>
+      <LastTimeLine log={last} descriptor={descriptor} />
       <div className="mt-2 grid gap-2">
         {captureReps && <div><div className="mb-1 flex items-center justify-between"><span className="font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{t('Actual reps')}</span><span className="font-mono text-[8px] font-bold text-ink-faint">{t('Target')} {targetReps}</span></div><div className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-1.5"><button type="button" onClick={() => updateReps((Number(repDraft) || 0) - 1)} className="grid h-10 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink">−</button><input aria-label={t('Actual reps')} inputMode="numeric" type="number" min="0" placeholder="0" value={repDraft} onFocus={() => { if (reps === 0) setRepDraft('') }} onChange={(event) => { setRepDraft(event.target.value); const parsed = Number(event.target.value); if (Number.isFinite(parsed)) onRepsChange(Math.max(0, Math.round(parsed))) }} onBlur={() => updateReps(Number(repDraft))} className="w-full rounded-xl border border-cyan-200/70 bg-white/90 px-2 py-2 text-center font-mono text-xl font-black text-ink outline-none focus:ring-2 focus:ring-cyan-300" /><button type="button" onClick={() => updateReps((Number(repDraft) || 0) + 1)} className="grid h-10 place-items-center rounded-xl font-mono text-lg font-black text-white" style={{ background: accent.gradient }}>+</button></div></div>}
         {(captureWeight || captureRir) && <div className={`relative grid items-end gap-2 ${captureWeight && captureRir ? 'grid-cols-[minmax(0,1fr)_4rem]' : ''}`}>
           {loadTip.popup}
-          {captureWeight && <div><span className="mb-1 block font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{t(descriptor.loadIsPerDumbbell ? 'Kg / dumbbell' : 'Weight used')}</span><div className="grid grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-1.5"><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) - 2.5)} className="grid h-10 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink">−</button><label className="relative min-w-0"><span className="sr-only">{t('Weight used in kilograms')}</span><input inputMode="decimal" type="text" value={draft} onFocus={() => { loadTip.onFocus(); if (weight === 0) setDraft('') }} onChange={(event) => { const next = event.target.value.replace(/[^\d.,]/g, ''); setDraft(next); const parsed = Number(next.replace(',', '.')); onWeightChange(next === '' || !Number.isFinite(parsed) ? null : parsed) }} onBlur={() => { loadTip.onBlur(); updateWeight(draft === '' && weight !== 0 ? null : Number(draft.replace(',', '.'))) }} placeholder="0" className="w-full min-w-0 rounded-xl border border-violet-200/70 bg-white/90 py-2 pr-7 pl-2 text-center font-mono text-xl font-black text-ink outline-none focus:ring-2 focus:ring-violet-300" /><span className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center font-mono text-[8px] font-black text-ink-faint">KG</span></label><button type="button" onClick={() => updateWeight((Number(draft.replace(',', '.')) || 0) + 2.5)} className="grid h-10 place-items-center rounded-xl font-mono text-lg font-black text-white" style={{ background: accent.gradient }}>+</button></div></div>}
+          {captureWeight && <div><span className="mb-1 block font-mono text-[8px] font-black tracking-wide text-ink-faint uppercase">{t(descriptor.loadIsPerDumbbell ? 'Kg / dumbbell' : 'Weight used')}</span><div className="grid grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-1.5"><button type="button" onClick={() => stepWeight(false)} className="grid h-10 place-items-center rounded-xl bg-ink/6 font-mono text-lg font-black text-ink">−</button><label className="relative min-w-0"><span className="sr-only">{t('Weight used in kilograms')}</span><input inputMode="decimal" type="text" value={draft} onFocus={() => { loadTip.onFocus(); if (weight === 0) setDraft('') }} onChange={(event) => { const next = event.target.value.replace(/[^\d.,]/g, ''); setDraft(next); const parsed = Number(next.replace(',', '.')); onWeightChange(next === '' || !Number.isFinite(parsed) ? null : parsed) }} onBlur={() => { loadTip.onBlur(); updateWeight(draft === '' && weight !== 0 ? null : Number(draft.replace(',', '.'))) }} placeholder="0" className="w-full min-w-0 rounded-xl border border-violet-200/70 bg-white/90 py-2 pr-7 pl-2 text-center font-mono text-xl font-black text-ink outline-none focus:ring-2 focus:ring-violet-300" /><span className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center font-mono text-[8px] font-black text-ink-faint">KG</span></label><button type="button" onClick={() => stepWeight(true)} className="grid h-10 place-items-center rounded-xl font-mono text-lg font-black text-white" style={{ background: accent.gradient }}>+</button></div></div>}
           {captureRir && <GuidedRirInput value={rir} onChange={onRirChange} />}
         </div>}
       </div>
     </div>
   )
+}
+
+function LastTimeLine({ log, descriptor }: { log: WorkoutLog | undefined; descriptor: ReturnType<typeof descriptorForExercise> }) {
+  const { language } = useLanguage()
+  const t = (value: string): string => translateInterfaceText(value, language)
+  return log && <p className="my-1 text-xs font-semibold text-ink-soft">{t(`Last time ${t(shortFacts(factsFromLog(log), descriptor))}`)}</p>
 }
 
 /* ---------------- 2-tap log ---------------- */
@@ -1632,6 +1653,7 @@ function LogCard(props: {
   accent: Accent
   counted: Record<string, number>
   recFor: (exIdx: number) => Recommendation | null
+  lastTime: LastSets[]
   onSaveLog: (exIdx: number, entries: SetEntry[], skippedAll: boolean, override: boolean, advanceAfter?: boolean) => void
   results: Record<number, ExerciseResult>
   guardian: { entered: number; safe: number; exIdx: number } | null
@@ -1645,6 +1667,7 @@ function LogCard(props: {
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const rec = props.recFor(exIdx)
+  const last = props.lastTime[exIdx]
   const existing = props.results[exIdx]
   const descriptor = descriptorForExercise(e)
   const timed = timedSeconds(e) != null
@@ -1656,7 +1679,7 @@ function LogCard(props: {
             existing?.sets.map((set) => set.weight) ?? [],
             index + 1,
             existing?.weight,
-            rec?.weight ?? (descriptor.kind === 'bodyweight' ? 0 : null),
+            weightOfSet(index + 1, last) ?? rec?.weight ?? (descriptor.kind === 'bodyweight' ? 0 : null),
           )
         : null,
       reps: timed ? existing?.sets[index]?.reps ?? null : descriptor.fields.includes('reps')
@@ -1709,11 +1732,13 @@ function LogCard(props: {
         {sets.map((set, i) => (
           <div key={i} className="rounded-2xl bg-white/55 p-2 text-left">
             <span className="mb-2 block font-mono text-[10px] font-black text-ink-soft">{t('Set')} {i + 1}</span>
+            <LastTimeLine log={last.get(i + 1)} descriptor={descriptor} />
             <ExerciseFactFields
               ownerID={data.profile?.user_id ?? data.settings?.user_id}
               guided
               descriptor={descriptor}
               value={set}
+              weightStep={e.increment_kg}
               onChange={(patch) => setSets((current) => current.map(
                 (value, index) => index === i ? { ...value, ...patch } : value,
               ))}

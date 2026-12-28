@@ -1,3 +1,4 @@
+import { plannedTime } from './effortTime.ts'
 import { manualWorkoutTitle } from './manualWorkout.ts'
 import { guidedSessionId } from './workoutSession.ts'
 import type { PlannedDay } from './plan.ts'
@@ -10,21 +11,27 @@ export interface DailyGuidedSession {
   status: 'Start' | 'Continue' | 'Completed'
 }
 
+/** What one set asks for: "8–12 reps", "3 min", "Max". */
+export function targetText(
+  exercise: { rep_min: number; rep_max: number; rep_unit: string }, translate: (key: string) => string = (key) => key,
+): string {
+  if (exercise.rep_unit === 'check') return translate('Complete')
+  if (exercise.rep_unit === 'max') return translate('Max')
+  const time = plannedTime(exercise)
+  if (time) return translate(time)
+  const range = exercise.rep_min === exercise.rep_max ? `${exercise.rep_min}` : `${exercise.rep_min}–${exercise.rep_max}`
+  return `${range} ${translate(exercise.rep_unit)}`
+}
+
 /** Describes the resolved player prescription without guessing time or work. */
 export function guidedSessionPreview(plan: PlannedDay, translate: (key: string) => string = (key) => key) {
   return {
     exerciseCount: plan.exercises.length,
     plannedSets: plan.exercises.reduce((sum, exercise) => sum + exercise.planned_sets, 0),
-    exercises: plan.exercises.map((exercise) => {
-      const range = exercise.rep_min === exercise.rep_max ? `${exercise.rep_min}` : `${exercise.rep_min}–${exercise.rep_max}`
-      const target = exercise.rep_unit === 'check' ? translate('Complete')
-        : exercise.rep_unit === 'max' ? translate('Max')
-          : `${range} ${translate(exercise.rep_unit)}`
-      return {
-        id: exercise.id, name: exercise.name, movement_id: exercise.movement_id, optional: exercise.optional,
-        prescription: `${exercise.planned_sets} × ${target}${exercise.per_side ? ` · ${translate('per side')}` : ''}`,
-      }
-    }),
+    exercises: plan.exercises.map((exercise) => ({
+      id: exercise.id, name: exercise.name, movement_id: exercise.movement_id, optional: exercise.optional,
+      prescription: `${exercise.planned_sets} × ${targetText(exercise, translate)}${exercise.per_side ? ` · ${translate('per side')}` : ''}`,
+    })),
   }
 }
 
