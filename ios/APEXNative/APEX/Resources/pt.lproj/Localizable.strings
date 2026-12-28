@@ -6179,6 +6179,7 @@
 "Chapter 1" = "Capítulo 1";
 "Chapter 2" = "Capítulo 2";
 "Chapter 2 unlocked" = "Capítulo 2 desbloqueado";
+"Chapter %d complete" = "Capítulo %d concluído";
 "Earn all 87 medals to unlock Chapter 2." = "Ganha as 87 medalhas para desbloquear o capítulo 2.";
 "Playback speed" = "Velocidade de reprodução";
 "Play demo" = "Reproduzir demonstração";
@@ -6219,6 +6220,9 @@
 "Couldn’t save the set. Try again." = "Não foi possível guardar a série. Tenta novamente.";
 "New personal record" = "Novo recorde pessoal";
 "Set saved" = "Série guardada";
+"Workout saved" = "Treino guardado";
+"First workout" = "Primeiro treino";
+"and %d more" = "e mais %d";
 "Quest board" = "Missões";
 "Weekly quest" = "Missão semanal";
 "Weekly quest complete" = "Missão semanal concluída";
