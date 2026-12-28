@@ -10,7 +10,7 @@ import { composerItemFromSelection, snapshotEntry } from '../src/lib/food.ts'
 import { createCampaign, EMPTY_INDUCTION_ANSWERS, generateCampaignSessions } from '../src/orbit/domain/campaign.ts'
 import { calculateRunMetrics } from '../src/orbit/domain/geo.ts'
 import type { MarathonInduction } from '../src/orbit/domain/types.ts'
-import { Backend, newAccount, NOW, PASSWORD, startWebsite, TODAY, type Website } from './fixtures/website.ts'
+import { Backend, newAccount, NOW, PASSWORD, startWebsite, TODAY, type Row, type Website } from './fixtures/website.ts'
 
 const FIRST = '00000000-0000-4000-8000-000000000001'
 const SECOND = '00000000-0000-4000-8000-000000000002'
@@ -392,6 +392,24 @@ describe('the website for a stranger', () => {
     await page.reload()
     await page.getByText('Overload Guardian sensitivity').first().waitFor()
     assert.equal(await reminders.count(), 0)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('a first plan built on the website starts in Simple on the phone too', async () => {
+    const account = newAccount(FIRST)
+    account.rows = { settings: [{ ...account.rows.settings[0], addons: {} }] }
+    const backend = new Backend({ [first]: account })
+    const page = await open(backend, { email: first })
+    await page.getByRole('button', { name: 'Build my plan' }).click()
+    for (const answers of [['1-3 months', '3 days / week'], ['Nothing to flag'], [/^At home/], [/Build muscle/i], [/^8/]]) {
+      for (const name of answers) await page.getByRole('button', { name }).first().click()
+      await page.getByRole('button', { name: 'Continue' }).click()
+    }
+    await page.getByRole('button', { name: 'Install my plan' }).click()
+    const addons = () => backend.rows('settings')[0].addons as Row
+    await waitFor(() => Boolean(addons().training_induction))
+    assert.equal(addons().uiMode, 'simple')
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })
