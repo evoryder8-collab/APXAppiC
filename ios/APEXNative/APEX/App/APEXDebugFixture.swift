@@ -439,13 +439,23 @@ enum APEXDebugFixture {
 
     /// Five lunches of the last week: one that repeats, also yesterday, and two that were eaten once.
     static func usualLunches(in data: inout DashboardData) {
-        guard let owner = data.profile?.userID, data.foods.count >= 3 else { return }
+        guard data.foods.count >= 3 else { return }
         let (oats, milk, berries) = (data.foods[0], data.foods[1], data.foods[2])
-        let lunches: [(daysAgo: Int, name: String, foods: [(Food, Double)])] = [
+        add([
             (1, "Lunch", [(oats, 60), (milk, 250)]), (2, "Berry bowl", [(berries, 200), (milk, 150)]),
             (3, "Lunch", [(oats, 60), (milk, 250)]), (4, "Lunch", [(oats, 80), (berries, 100), (milk, 200)]),
             (5, "Lunch", [(oats, 60), (milk, 250)]),
-        ]
+        ], to: &data)
+    }
+
+    /// Oats and milk for lunch on these days before today, a digit each: "123" is the last three days.
+    static func sameLunch(daysAgo digits: String, in data: inout DashboardData) {
+        let foods = [(data.foods[0], 60.0), (data.foods[1], 250.0)]
+        add(digits.compactMap(\.wholeNumberValue).map { ($0, "Lunch", foods) }, to: &data)
+    }
+
+    private static func add(_ lunches: [(daysAgo: Int, name: String, foods: [(Food, Double)])], to data: inout DashboardData) {
+        guard let owner = data.profile?.userID else { return }
         for lunch in lunches {
             let day = Calendar.current.date(byAdding: .day, value: -lunch.daysAgo, to: .now)!
             let meal = LoggedMeal(

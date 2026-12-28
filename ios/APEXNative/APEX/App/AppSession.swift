@@ -982,7 +982,8 @@ final class AppSession {
                 data = APEXDebugFixture.juneSunday()
                 browsingDate = APEXDateMath.date(from: "2026-11-08")!
             } else {
-                data = APEXDebugFixture.dashboard()
+                // Launch with `-fitr-ui-test-owner <uuid>` for a person this phone still knows after a restart.
+                data = APEXDebugFixture.dashboard(userID: defaults.string(forKey: "fitr-ui-test-owner").flatMap(UUID.init(uuidString:)) ?? UUID())
             }
             let lowTargetWeight = defaults.double(forKey: "fitr-ui-test-low-target")
             if lowTargetWeight > 0 {
@@ -999,6 +1000,14 @@ final class AppSession {
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-usual-lunch") {
                 APEXDebugFixture.usualLunches(in: &data)
                 navigationPath = [.nutrition]
+            }
+            if let days = defaults.string(forKey: "fitr-ui-test-same-lunch") {
+                APEXDebugFixture.sameLunch(daysAgo: days, in: &data)
+                navigationPath = [.nutrition]
+                if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-built-by-hand"),
+                   let newest = data.loggedMeals.filter({ $0.mealSlot == "lunch" }).max(by: { $0.localDate < $1.localDate }) {
+                    UsualMeal.rememberBuiltByHand(newest.id, ownerID: newest.userID)
+                }
             }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-last-time") { APEXDebugFixture.lastTime(in: &data) }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-reminders") {
@@ -5933,7 +5942,6 @@ final class AppSession {
         try await recalculateLocalStructuredDay(key, operation: operation)
         try await saveLocalSnapshot(operation: operation)
         try requireCurrentAccountOperation(operation)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
     /// Moves an actual meal on the metabolic Dayline. The nutrition values do

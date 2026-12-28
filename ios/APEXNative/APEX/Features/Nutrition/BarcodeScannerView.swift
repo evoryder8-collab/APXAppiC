@@ -217,7 +217,7 @@ struct BarcodeScannerView: View {
         .onChange(of: code) { _, newCode in
             guard let newCode else { return }
             guard let operation = session.accountOperationLease() else { return }
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
             lookupTask?.cancel()
             lookupTask = Task { await lookup(newCode, operation: operation) }
         }
