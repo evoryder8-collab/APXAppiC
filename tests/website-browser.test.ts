@@ -361,6 +361,16 @@ describe('the website for a stranger', () => {
     await meal.waitFor({ state: 'detached' })
     assert.deepEqual(page.errors, [])
     await page.context().close()
+
+    // The page translator knows "milk" and "eggs", but a name stays the way it was typed.
+    Object.assign(stored(), { name: 'Oat milk with eggs' })
+    backend.tables.food_preferences = []
+    const romanian = await open(backend, { email: first, hash: '/nutrition', language: 'ro' })
+    await romanian.getByRole('button', { name: /^Mic dejun/ }).first().click()
+    await romanian.getByPlaceholder('Caută alimente, denumiri sau mărci').fill('Oat milk with')
+    await romanian.getByRole('button', { name: 'Configurează cantitatea · Oat milk with eggs' }).getByText('Oat milk with eggs').waitFor()
+    await romanian.getByRole('button', { name: /^Adaugă un aliment propriu/ }).getByText('Oat milk with', { exact: true }).waitFor()
+    await romanian.context().close()
   })
 
   it('the reminder switch is on only where reminders arrive', async () => {
@@ -438,6 +448,9 @@ describe('the website for a stranger', () => {
       await measured.waitFor()
       assert.deepEqual(page.errors, [])
       await page.context().close()
+      const romanian = await open(backend, { email: first, hash, language: 'ro' })
+      await romanian.getByText('72.4 kg din Apple Health').waitFor()
+      await romanian.context().close()
     }
   })
 

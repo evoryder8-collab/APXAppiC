@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -31,6 +32,7 @@ import {
   type MealSlot,
 } from '../lib/food'
 import { ownFoodRow, scannedOwnFood } from '../lib/ownFood'
+import { keepTypedNames } from '../lib/i18n'
 import type { IntroLanguage } from '../lib/introLanguage'
 import {
   canonicalMealPresetRPCPayload,
@@ -278,6 +280,10 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
   const [meals, setMeals] = useState<LoggedMeal[]>([])
   const mealsRef = useRef<LoggedMeal[]>([])
   const [entries, setEntries] = useState<LoggedFoodEntry[]>([])
+  // Before the page is translated, which happens as soon as it has changed.
+  useLayoutEffect(() => {
+    keepTypedNames([...foods.filter((food) => food.owner_user_id != null), ...presets].map((value) => value.name))
+  }, [foods, presets])
   const scoringOwner = data.profile?.user_id
   useEffect(() => {
     if (!scoringOwner) return

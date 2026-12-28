@@ -1301,7 +1301,7 @@ export function MealComposer({
             {(typedName || unknownCode) && (
               <button type="button" onClick={() => setOwnFood(newOwnFood({ name: typedName, barcode: unknownCode }))} className="mt-3 block min-h-12 w-full rounded-2xl bg-amber-500/10 px-4 py-3 text-left">
                 <span className="block text-sm font-bold text-amber-800">{t('Add your own food')}</span>
-                <span className="mt-0.5 block text-xs font-medium break-words text-ink-soft">{typedName || unknownCode}</span>
+                <span data-no-translate className="mt-0.5 block text-xs font-medium break-words text-ink-soft">{typedName || unknownCode}</span>
               </button>
             )}
           </GlassCard>

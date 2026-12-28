@@ -125,6 +125,16 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+const namePattern = (all: string[]): RegExp =>
+  new RegExp(`(?<![\\p{L}\\p{N}_])(?:${all.map(escapeRegExp).join('|')})(?![\\p{L}\\p{N}_])`, 'gu')
+let names = namePattern(['Apple Health'])
+
+/** Names a person typed. The step that translates single words would turn their "Oat milk" into "Oat lapte". */
+export function keepTypedNames(typed: string[]): void {
+  const own = [...new Set(typed.map((name) => name.trim()))].filter((name) => name && !segments.some(([word]) => word === name))
+  names = namePattern(['Apple Health', ...own.sort((left, right) => right.length - left.length)])
+}
+
 function translateDates(value: string, language: Exclude<IntroLanguage, 'en'>): string {
   let output = value
   const words = Object.entries(DATE_WORDS[language]).sort(([a], [b]) => b.length - a.length)
@@ -486,12 +496,14 @@ export function translateInterfaceText(source: string, language: IntroLanguage):
      generic month translator unless it is clearly adjacent to a day number. */
   const juneIsDate = /(?:\bJune\s+\d{1,2}|\d{1,2}\s+June\b)/.test(core)
   const protectedJune = juneIsDate ? core : core.replace(/\bJune\b/g, '\uE000APEX_PERSON_JUNE\uE001')
-  let translated = translateDates(protectedJune, language)
+  const kept: string[] = []
+  const withoutNames = protectedJune.replace(names, (name) => `\uE000${kept.push(name) - 1}\uE001`)
+  let translated = translateDates(withoutNames, language)
   for (const [english, romanian, thai] of segments.sort(([a], [b]) => b.length - a.length)) {
     if (!translated.includes(english)) continue
     translated = replaceInterfaceSegment(translated, english, language === 'ro' ? romanian : thai)
   }
-  translated = translated.replaceAll('\uE000APEX_PERSON_JUNE\uE001', 'June')
+  translated = translated.replaceAll('\uE000APEX_PERSON_JUNE\uE001', 'June').replace(/\uE000(\d+)\uE001/g, (_, index) => kept[Number(index)])
   return `${leading}${translated}${trailing}`
 }
 

@@ -1154,7 +1154,7 @@ function BlockView(props: {
         <p className="font-mono text-[11px] font-bold tracking-widest text-ink-faint uppercase">{t('Warm-up')}</p>
         <p className="mt-2 text-[15px] leading-relaxed font-semibold text-ink">{t(block.text)}</p>
         <p className="mt-4 font-mono text-5xl font-bold" style={{ color: accent.deep }}>
-          {Math.ceil(remaining)}s
+          {clockText(remaining)}
         </p>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           <PauseButton paused={props.paused} onPause={props.onPause} accent={accent} />
