@@ -2293,6 +2293,244 @@ final class APEXSmokeUITests: XCTestCase {
         capture("food-without-calories")
     }
 
+    /// Opens a meal of the day from the Food page.
+    private func openMeal(_ slot: String, in app: XCUIApplication) {
+        let meal = app.staticTexts["meal-dayline-title-\(slot)"]
+        if !meal.exists, app.buttons["portal.nutrition"].waitForExistence(timeout: 8) { app.buttons["portal.nutrition"].tap() }
+        XCTAssertTrue(meal.waitForExistence(timeout: 8))
+        XCTAssertTrue(scrollUntilVisible(meal, in: app))
+        tapClearOfDock(meal)
+        XCTAssertTrue(app.buttons["meal-food-picker-open"].waitForExistence(timeout: 5))
+    }
+
+    /// Every tap of a new meal with two foods, from its open page to the saved meal.
+    func testANewMealOfTwoFoodsNeedsFiveTaps() {
+        let app = configuredApp()
+        app.launch()
+        openMeal("lunch", in: app)
+        var taps = 0
+        func tap(_ button: XCUIElement) {
+            XCTAssertTrue(button.waitForExistence(timeout: 4), "\(button)")
+            button.tap()
+            taps += 1
+        }
+        tap(app.buttons["meal-food-picker-open"])
+        let search = app.textFields["food-memory-search"], keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        for (word, name) in [("oats", "Swiss rolled oats"), ("strawb", "Strawberries, fresh")] {
+            if search.value as? String != "Search foods, aliases or brands" { tap(app.buttons["Clear search"]) }
+            if !keyboard.exists { tap(search) }
+            search.typeText(word)
+            tap(app.buttons["Quick add \(name)"])
+            capture("two-foods-after-\(word)")
+        }
+        tap(app.buttons["Done"].firstMatch)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Save changes & close'")).firstMatch)
+        XCTAssertTrue(app.buttons["meal-food-picker-open"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(taps, 5)
+    }
+
+    private func fill(_ values: [(String, String)], in app: XCUIApplication) {
+        for (field, value) in values {
+            let input = app.textFields["own-food-\(field)"]
+            XCTAssertTrue(scrollUntilVisible(input, in: app, attempts: 8), field)
+            // At its right edge, so the cursor stands behind the number.
+            input.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+            XCTAssertTrue(becomes(input, "hasKeyboardFocus == true"), field)
+            let old = (input.value as? String)?.count ?? 0
+            input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old) + value)
+        }
+    }
+
+    /// A food no search knows, from the empty result into a saved meal, and out of the search again.
+    func testAFoodNoSearchKnowsIsTypedInAndGoesIntoTheMeal() {
+        let app = configuredApp()
+        app.launch()
+        openMeal("lunch", in: app)
+        app.buttons["meal-food-picker-open"].tap()
+        let search = app.textFields["food-memory-search"]
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        search.typeText("Kiln biscuit")
+        let own = app.buttons["own-food-add"]
+        XCTAssertTrue(own.waitForExistence(timeout: 3))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food-row-'")).count, 0)
+        capture("own-food-empty-search")
+        own.tap()
+
+        XCTAssertTrue(app.textFields["own-food-kcal"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.descendants(matching: .any)["own-food-name"].firstMatch.value as? String, "Kiln biscuit")
+        XCTAssertTrue(becomes(app.textFields["own-food-kcal"], "hasKeyboardFocus == true"), "The name is known, so the numbers come next")
+        capture("own-food-page")
+        let save = app.buttons["own-food-save"], amount = app.buttons["food-amount-confirm"]
+        fill([("kcal", "45"), ("protein", "40"), ("carbs", "62"), ("fat", "13")], in: app)
+        save.tap()
+        XCTAssertFalse(amount.waitForExistence(timeout: 1), "115 g of macros in 100 g")
+        capture("own-food-too-heavy")
+        fill([("protein", "6.5")], in: app)
+        save.tap()
+        XCTAssertTrue(becomes(save, "label == 'Save anyway'"))
+        capture("own-food-energy-question")
+        fill([("kcal", "450")], in: app)
+        XCTAssertTrue(becomes(save, "label == 'Save'"))
+        save.tap()
+
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        XCTAssertEqual(amount.label, "Add food · 450 kcal")
+        capture("own-food-amount")
+        amount.tap()
+        XCTAssertTrue(app.staticTexts["Kiln biscuit added"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "The next food can be typed at once")
+        capture("own-food-added")
+        app.buttons["Done"].firstMatch.tap()
+        let saveMeal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Save changes & close'")).firstMatch
+        XCTAssertTrue(becomes(saveMeal, "label CONTAINS '450'"))
+        saveMeal.tap()
+        XCTAssertTrue(saveMeal.waitForNonExistence(timeout: 5))
+
+        // Found from now on, corrected and deleted from where it is seen. The saved meal keeps it.
+        openMeal("dinner", in: app)
+        app.buttons["meal-food-picker-open"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        search.typeText("kiln")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food-row-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        capture("own-food-found")
+        row.tap()
+        XCTAssertTrue(app.buttons["own-food-edit"].waitForExistence(timeout: 4))
+        app.buttons["own-food-edit"].tap()
+        fill([("kcal", "500")], in: app)
+        save.tap()
+        XCTAssertTrue(becomes(amount, "label == 'Add food · 500 kcal'"))
+        app.buttons["own-food-edit"].tap()
+        let delete = app.buttons["own-food-delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 4))
+        XCTAssertTrue(scrollUntilVisible(delete, in: app, attempts: 8))
+        capture("own-food-correct")
+        delete.tap()
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 3))
+        capture("own-food-delete")
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(amount.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.waitForNonExistence(timeout: 3))
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["meal-dayline-title-lunch"].waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUpUntilVisible(app.staticTexts["meal-dayline-title-lunch"], in: app, attempts: 12))
+        tapClearOfDock(app.staticTexts["meal-dayline-title-lunch"])
+        XCTAssertTrue(becomes(saveMeal, "label CONTAINS '450'"), "The saved meal keeps the food and its numbers")
+    }
+
+    /// The label is typed in once. The next scan of the same code finds it.
+    func testAnUnknownBarcodeIsTypedInOnceAndFoundByTheNextScan() {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-barcode", "7610000000017"]
+        app.launch()
+        openMeal("lunch", in: app)
+        app.buttons["meal-barcode-scanner-open"].tap()
+        XCTAssertTrue(app.buttons["own-food-add"].waitForExistence(timeout: 5))
+        capture("barcode-unknown")
+        app.buttons["own-food-add"].tap()
+        let name = app.descendants(matching: .any)["own-food-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 4))
+        XCTAssertTrue(becomes(name, "hasKeyboardFocus == true"))
+        name.typeText("Corner shop bar")
+        app.buttons["own-food-basis"].tap()
+        app.buttons["Per serving"].tap()
+        fill([("servingWeight", "40"), ("kcal", "180"), ("protein", "4"), ("carbs", "22"), ("fat", "8")], in: app)
+        capture("own-food-per-serving")
+        app.buttons["own-food-save"].tap()
+        let confirm = app.buttons["food-amount-confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertEqual(confirm.label, "Add food · 180 kcal")
+        XCTAssertEqual(app.textFields["food-amount-quantity"].value as? String, "1")
+        capture("barcode-own-food-amount")
+        confirm.tap()
+        XCTAssertTrue(app.buttons["meal-item-select-Corner shop bar"].firstMatch.waitForExistence(timeout: 5)
+            || app.staticTexts["Corner shop bar"].firstMatch.exists)
+
+        XCTAssertTrue(scrollUpUntilVisible(app.buttons["meal-barcode-scanner-open"], in: app, attempts: 6))
+        app.buttons["meal-barcode-scanner-open"].tap()
+        XCTAssertTrue(app.staticTexts["barcode-found-macros"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Corner shop bar"].firstMatch.exists)
+        capture("barcode-found-again")
+    }
+
+    /// An empty new meal offers what is usually eaten then. One tap fills the page, and only Save logs it.
+    func testAnEmptyMealOffersTheUsualOnesAndNothingWithoutHistory() {
+        let app = configuredApp()
+        app.launchArguments += ["-fitr-ui-test-usual-lunch"]
+        app.launch()
+        openMeal("lunch", in: app)
+        let rows = (0..<3).map { app.buttons["usual-meal-\($0)"] }
+        XCTAssertTrue(rows[0].waitForExistence(timeout: 3))
+        capture("usual-meals")
+        XCTAssertTrue(rows[0].label.contains("Swiss rolled oats, High protein milk"), rows[0].label)
+        XCTAssertTrue(rows[0].label.contains("Your usual"), rows[0].label)
+        XCTAssertTrue(rows[0].label.contains("kcal"), rows[0].label)
+        XCTAssertTrue(rows[1].label.contains("Last time, "), rows[1].label)
+        XCTAssertTrue(rows[2].exists)
+        XCTAssertFalse(app.buttons["same-as-yesterday"].exists, "Yesterday's lunch is the first row")
+        rows[1].tap()
+        XCTAssertTrue(rows[1].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(app.descendants(matching: .any)["meal-composer-name"].firstMatch.value as? String, "Berry bowl")
+        let save = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Save changes & close ·'")).firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 3))
+        capture("usual-meal-filled")
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+
+        app.launchArguments.removeAll { $0 == "-fitr-ui-test-usual-lunch" }
+        app.launch()
+        openMeal("lunch", in: app)
+        XCTAssertFalse(rows[0].exists)
+        XCTAssertFalse(app.buttons["Same as yesterday"].exists)
+        XCTAssertFalse(app.buttons["same-as-yesterday"].exists)
+        capture("usual-meals-no-history")
+    }
+
+    /// The new rows and the page for a person's own food at the largest text, in German.
+    func testTheOwnFoodPageAndTheUsualMealsAreWholeAtTheLargestText() {
+        let app = configuredApp()
+        app.launchArguments += [
+            "-fitr-ui-test-usual-lunch", "-fitr-ui-test-barcode", "7610000000017", "-apex.ui-test-language", "de",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        openMeal("lunch", in: app)
+        let screen = app.windows.firstMatch.frame
+        for index in 0..<3 {
+            let row = app.buttons["usual-meal-\(index)"]
+            XCTAssertTrue(scrollUntilVisible(row, in: app, attempts: 20), "\(index)")
+            XCTAssertTrue(screen.minX <= row.frame.minX && row.frame.maxX <= screen.maxX, "\(row.frame)")
+            capture("usual-meal-largest-\(index)")
+        }
+        let scanner = app.buttons["meal-barcode-scanner-open"]
+        XCTAssertTrue(scrollUntilVisible(scanner, in: app, attempts: 30))
+        tapClearOfDock(scanner)
+        let own = app.buttons["own-food-add"]
+        XCTAssertTrue(own.waitForExistence(timeout: 6))
+        XCTAssertTrue(becomes(own, "hittable == true"))
+        capture("barcode-unknown-largest")
+        own.tap()
+        let name = app.descendants(matching: .any)["own-food-name"].firstMatch
+        XCTAssertTrue(becomes(name, "hasKeyboardFocus == true"))
+        capture("own-food-largest-typing")
+        name.typeText("Riegel\n")
+        for field in ["kcal", "protein", "carbs", "fat"] {
+            let input = app.textFields["own-food-\(field)"]
+            XCTAssertTrue(scrollUntilVisible(input, in: app, attempts: 20), field)
+            input.tap()
+            input.typeText("60")
+            capture("own-food-largest-\(field)")
+            app.buttons["Tastatur ausblenden"].firstMatch.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), field)
+        }
+        XCTAssertTrue(isReachable(app.buttons["own-food-save"]))
+        app.buttons["own-food-save"].tap()
+        capture("own-food-largest-problem")
+        XCTAssertTrue(app.textFields["own-food-fat"].exists, "180 g of macros in 100 g")
+    }
+
     /// The bar over the number pad of the amount was still counted once the window was gone. The next keyboard lay over
     /// the search field, so the word could neither be read nor cleared.
     func testTheFoodSearchKeepsWhatWasTypedAndStaysEmptyOnceCleared() {

@@ -111,4 +111,55 @@ final class UsualMealTests: XCTestCase {
         XCTAssertEqual(near.mealSlot, "breakfast")
         XCTAssertNotEqual(near.clientIdempotencyKey, late.clientIdempotencyKey)
     }
+
+    // MARK: - When a meal was finished
+
+    /// A person whose day runs in this zone, wherever the phone is.
+    private func data(in zone: String, blocks: [String: String] = [:]) -> DashboardData {
+        var data = APEXDebugFixture.dashboard(userID: owner)
+        data.settings?.addons["time_zone"] = .string(zone)
+        data.settings?.addons["meal_blocks"] = .object(["blocks": .array(blocks.sorted { $0.key < $1.key }.map {
+            .object(["id": .string($0.key), "kind": .string($0.key), "time": .string($0.value), "enabled": .bool(true)])
+        })])
+        return data
+    }
+
+    private func moment(_ text: String) throws -> Date { try XCTUnwrap(ISO8601DateFormatter().date(from: text)) }
+
+    func testAMealIsFinishedNowNearItsOwnTimeAndAtItsOwnTimeOtherwise() throws {
+        let tokyo = data(in: "Asia/Tokyo", blocks: ["breakfast": "09:30"])
+        func finished(_ kind: String, _ now: String, on day: String = "2026-12-28") throws -> Date {
+            MealBlocks.finishTime(of: kind, on: day, now: try moment(now), data: tokyo)
+        }
+        // 09:30 in Tokyo is 00:30 in Greenwich.
+        XCTAssertEqual(try finished("breakfast", "2026-12-28T03:20:00Z"), try moment("2026-12-28T03:20:00Z"))
+        XCTAssertEqual(try finished("breakfast", "2026-12-28T04:00:00Z"), try moment("2026-12-28T00:30:00Z"))
+        XCTAssertEqual(try finished("breakfast", "2026-12-28T00:30:00Z", on: "2026-12-26"), try moment("2026-12-26T00:30:00Z"))
+        // Lunch was never moved, so it keeps the app's own 13:00.
+        XCTAssertEqual(try finished("lunch", "2026-12-28T12:00:00Z"), try moment("2026-12-28T04:00:00Z"))
+        // A meal without a block is eaten now, or at noon of a day that is over.
+        XCTAssertEqual(try finished("brunch", "2026-12-28T12:00:00Z"), try moment("2026-12-28T12:00:00Z"))
+        XCTAssertEqual(try finished("brunch", "2026-12-28T12:00:00Z", on: "2026-12-20"), try moment("2026-12-20T03:00:00Z"))
+    }
+
+    func testAfterMidnightALateDinnerStaysOnItsDayAndAClockTimeMeansTheRightNight() throws {
+        let zurich = data(in: "Europe/Zurich", blocks: ["dinner": "22:00"])
+        let now = try moment("2026-12-28T23:40:00Z") // 00:40 on the 29th
+        XCTAssertEqual(MealBlocks.finishTime(of: "dinner", on: "2026-12-28", now: now, data: zurich), now)
+        func picked(_ kind: String, _ clock: String, now: Date = now) throws -> Date {
+            MealBlocks.finishTime(of: kind, on: "2026-12-28", picked: try moment(clock), now: now, data: zurich)
+        }
+        XCTAssertEqual(try picked("dinner", "2026-12-29T22:50:00Z"), try moment("2026-12-28T22:50:00Z"), "Never tomorrow evening")
+        XCTAssertEqual(try picked("dinner", "2026-12-28T23:10:00Z"), try moment("2026-12-28T23:10:00Z"), "00:10 is this night")
+        XCTAssertEqual(try picked("breakfast", "2026-12-28T23:10:00Z"), try moment("2026-12-27T23:10:00Z"), "00:10 is before breakfast")
+        XCTAssertEqual(try picked("dinner", "2026-12-28T23:10:00Z", now: try moment("2026-12-28T20:00:00Z")),
+                       try moment("2026-12-27T23:10:00Z"), "A night still to come was not eaten in")
+    }
+
+    func testTheClockChangeDoesNotMoveAMeal() throws {
+        // On 28 March 2027 Zurich has no 02:30. 07:00 is five hours after midnight in Greenwich, not six.
+        let zurich = data(in: "Europe/Zurich")
+        XCTAssertEqual(MealBlocks.finishTime(of: "breakfast", on: "2027-03-28", now: try moment("2027-03-28T18:00:00Z"), data: zurich),
+                       try moment("2027-03-28T05:00:00Z"))
+    }
 }

@@ -334,6 +334,7 @@
 /* Common interface vocabulary */
 "Undo" = "元に戻す";
 "%@ removed" = "%@を削除しました";
+"%@ added" = "%@を追加しました";
 "1 food" = "食品1件";
 "%d millilitres water" = "水分%dミリリットル";
 "%d millilitres water in this meal" = "この食事の水分は%dミリリットル";
@@ -1261,6 +1262,29 @@
 "This is performance guidance, not medical advice." = "これはパフォーマンスの指針であり、医療上の助言ではありません。";
 "This list is the exact Full prescription." = "このリストがフル処方そのものです。";
 "This product is not in the nutrition database yet." = "この商品はまだ栄養データベースにありません。";
+"Add your own food" = "自分の食品を追加";
+"Your own food" = "自分の食品";
+"Type the numbers from the label. Only you can see this food." = "ラベルの数値を入力してください。この食品はあなただけに表示されます。";
+"The label says" = "ラベルの表示";
+"Per serving" = "1食分当たり";
+"Weight of one serving" = "1食分の重さ";
+"More: fibre, sugar, saturated fat, salt" = "その他：食物繊維、糖類、飽和脂肪、塩";
+"The next scan of barcode %@ finds this food." = "次にバーコード %@ をスキャンすると、この食品が見つかります。";
+"Delete this food" = "この食品を削除";
+"Delete this food?" = "この食品を削除しますか？";
+"It no longer appears in your searches. Meals you already logged keep it." = "今後は検索に表示されません。記録済みの食事にはそのまま残ります。";
+"Could not save this food" = "この食品を保存できませんでした";
+"Save anyway" = "このまま保存";
+"Protein, carbs and fat give about %d kcal, not %d. Is this what the label says?" = "たんぱく質、炭水化物、脂質から計算すると約%d kcalで、%d kcalではありません。ラベルの数値はこのとおりですか？";
+"Give the food a name." = "食品の名前を入力してください。";
+"Enter the weight of one serving in grams." = "1食分の重さをグラムで入力してください。";
+"Enter a number, or 0 if there is none." = "数値を入力してください。含まれない場合は0です。";
+"Enter a number, or leave this empty." = "数値を入力するか、空欄のままにしてください。";
+"That is more than the food itself weighs." = "食品そのものの重さを超えています。";
+"Protein, carbs and fat together weigh more than the food itself." = "たんぱく質、炭水化物、脂質の合計が食品そのものの重さを超えています。";
+"No food has that much energy. Did you enter kJ?" = "これほどエネルギーの高い食品はありません。kJの値を入力していませんか？";
+"Sugar is part of the carbs and cannot be more." = "糖類は炭水化物に含まれるため、それより多くはなりません。";
+"Saturated fat is part of the fat and cannot be more." = "飽和脂肪は脂質に含まれるため、それより多くはなりません。";
 "This helps choose the campaign family." = "キャンペーンの種類を選ぶ手がかりになります。";
 "There is no penalty for being new to structured training." = "計画的なトレーニングが初めてでも、不利にはなりません。";
 "The two halves were paced evenly." = "前半と後半のペースは均等でした。";
@@ -5569,6 +5593,8 @@
 "Invitation ready" = "招待の準備ができました";
 "Share this private link with your client. No email has been sent automatically." = "この専用リンクをクライアントに共有してください。メールは自動送信されていません。";
 "Same as yesterday" = "昨日と同じ";
+"Your usual" = "いつもの食事";
+"Last time, %@" = "前回（%@）";
 "UI Mode" = "画面モード";
 "Individual subscribed user" = "個人の有料会員";
 "Coach/PT Interface" = "コーチ・トレーナー画面";

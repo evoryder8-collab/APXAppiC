@@ -334,6 +334,7 @@
 /* Common interface vocabulary */
 "Undo" = "Anular";
 "%@ removed" = "%@ removido";
+"%@ added" = "Adicionado: %@";
 "1 food" = "1 alimento";
 "%d millilitres water" = "%d mililitros de água";
 "%d millilitres water in this meal" = "%d mililitros de água nesta refeição";
@@ -1261,6 +1262,29 @@
 "This is performance guidance, not medical advice." = "É orientação de desempenho, não aconselhamento médico.";
 "This list is the exact Full prescription." = "Esta lista é exatamente a prescrição completa.";
 "This product is not in the nutrition database yet." = "Este produto ainda não está na base de dados nutricional.";
+"Add your own food" = "Adicionar um alimento teu";
+"Your own food" = "O teu alimento";
+"Type the numbers from the label. Only you can see this food." = "Escreve os valores do rótulo. Só tu vês este alimento.";
+"The label says" = "O rótulo indica";
+"Per serving" = "Por dose";
+"Weight of one serving" = "Peso de uma dose";
+"More: fibre, sugar, saturated fat, salt" = "Mais: fibra, açúcar, gordura saturada, sal";
+"The next scan of barcode %@ finds this food." = "A próxima leitura do código %@ encontra este alimento.";
+"Delete this food" = "Eliminar este alimento";
+"Delete this food?" = "Eliminar este alimento?";
+"It no longer appears in your searches. Meals you already logged keep it." = "Deixa de aparecer nas tuas pesquisas. As refeições já registadas mantêm-no.";
+"Could not save this food" = "Não foi possível guardar este alimento";
+"Save anyway" = "Guardar na mesma";
+"Protein, carbs and fat give about %d kcal, not %d. Is this what the label says?" = "A proteína, os hidratos e a gordura dão cerca de %d kcal, não %d. É o que diz o rótulo?";
+"Give the food a name." = "Dá um nome ao alimento.";
+"Enter the weight of one serving in grams." = "Escreve o peso de uma dose em gramas.";
+"Enter a number, or 0 if there is none." = "Escreve um número, ou 0 se não tiver.";
+"Enter a number, or leave this empty." = "Escreve um número ou deixa vazio.";
+"That is more than the food itself weighs." = "É mais do que pesa o próprio alimento.";
+"Protein, carbs and fat together weigh more than the food itself." = "A proteína, os hidratos e a gordura juntos pesam mais do que o próprio alimento.";
+"No food has that much energy. Did you enter kJ?" = "Nenhum alimento tem tanta energia. Escreveste kJ?";
+"Sugar is part of the carbs and cannot be more." = "O açúcar faz parte dos hidratos e não pode ser mais.";
+"Saturated fat is part of the fat and cannot be more." = "A gordura saturada faz parte da gordura e não pode ser mais.";
 "This helps choose the campaign family." = "Ajuda a escolher o tipo de campanha.";
 "There is no penalty for being new to structured training." = "Ser novo no treino estruturado não penaliza.";
 "The two halves were paced evenly." = "As duas metades foram corridas de forma uniforme.";
@@ -5569,6 +5593,8 @@
 "Invitation ready" = "Convite pronto";
 "Share this private link with your client. No email has been sent automatically." = "Partilha este link privado com o teu cliente. Não foi enviado nenhum email automaticamente.";
 "Same as yesterday" = "Igual a ontem";
+"Your usual" = "O teu habitual";
+"Last time, %@" = "Da última vez, %@";
 "UI Mode" = "Modo da interface";
 "Individual subscribed user" = "Utilizador individual com subscrição";
 "Coach/PT Interface" = "Interface do treinador/PT";

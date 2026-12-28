@@ -2024,6 +2024,7 @@ private struct DaylineEntryRow: View {
 }
 
 struct MealSlotPickerSheet: View {
+    @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var language = LanguageState.shared
     let date: Date
@@ -2032,13 +2033,11 @@ struct MealSlotPickerSheet: View {
     @State private var customName = ""
     @State private var customTime = Date()
 
-    private let slots: [MealSlotChoice] = [
-        MealSlotChoice(name: "Breakfast", slot: "breakfast", time: "07:00"),
-        MealSlotChoice(name: "Lunch", slot: "lunch", time: "13:00"),
-        MealSlotChoice(name: "Dinner", slot: "dinner", time: "19:00"),
-        MealSlotChoice(name: "Snack", slot: "snack", time: "16:00"),
-        MealSlotChoice(name: "Post-workout", slot: "post_workout", time: "21:00")
-    ]
+    private var slots: [MealSlotChoice] {
+        MealBlocks.normalized(session.data.settings?.addons["meal_blocks"]).map {
+            MealSlotChoice(name: $0.kind == "post_workout" ? "Post-workout" : $0.label, slot: $0.kind, time: $0.time)
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -2076,21 +2075,17 @@ struct MealSlotPickerSheet: View {
                             TextField(language.text("Meal name"), text: $customName)
                                 .textFieldStyle(.roundedBorder)
                             DatePicker("Time", selection: $customTime, displayedComponents: .hourAndMinute)
+                                .environment(\.timeZone, session.data.accountTimeZone)
                             Button(language.text("Create meal")) {
                                 let clean = customName.trimmingCharacters(in: .whitespacesAndNewlines)
                                 let slot = clean.isEmpty ? "custom" : clean.lowercased().replacingOccurrences(of: " ", with: "_")
-                                let parts = Calendar.current.dateComponents([.hour, .minute], from: customTime)
-                                let finishedAt = Calendar.current.date(
-                                    bySettingHour: parts.hour ?? 12,
-                                    minute: parts.minute ?? 0,
-                                    second: 0,
-                                    of: date
-                                )
                                 onSelect(.create(
                                     date: date,
                                     slot: slot,
                                     name: clean.isEmpty ? "Custom meal" : clean,
-                                    finishedAt: finishedAt
+                                    finishedAt: MealBlocks.finishTime(
+                                        of: slot, on: date.apexDateKey, picked: customTime, now: .now, data: session.data
+                                    )
                                 ))
                                 dismiss()
                             }

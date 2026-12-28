@@ -73,6 +73,9 @@ struct BarcodeScannerView: View {
     @State private var isLookingUp = false
     @State private var lookupMessage: String?
     @State private var showPortion = false
+    /// A product whose label is only partly known, so the rest is completed instead of typed again.
+    @State private var incomplete: Food?
+    @State private var newFood: OwnFood?
     @State private var lookupTask: Task<Void, Never>?
 
     private var scannerPhase: BarcodeScannerPhase {
@@ -88,7 +91,7 @@ struct BarcodeScannerView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if !session.isDeveloperSandbox && scannerPhase.shouldRunCamera {
+            if !session.isDeveloperSandbox && scannerPhase.shouldRunCamera && Self.testCode == nil {
                 CameraBarcodeScanner(
                     code: $code,
                     permissionDenied: $permissionDenied,
@@ -180,11 +183,17 @@ struct BarcodeScannerView: View {
                                 .font(APEXFont.body(12, weight: .medium, cap: 23))
                                 .multilineTextAlignment(.center)
                                 .foregroundStyle(APEXColor.secondaryInk)
-                            Button(language.text("Scan another")) {
-                                code = nil
-                                self.lookupMessage = nil
+                            Button(language.text("Add your own food")) {
+                                newFood = incomplete.map {
+                                    OwnFood(completing: $0, barcode: code, locale: language.language.locale)
+                                } ?? OwnFood(barcode: code)
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(APEXPrimaryButtonStyle(color: APEXColor.amber))
+                            .accessibilityIdentifier("own-food-add")
+                            Button(language.text("Scan another")) { scanAgain() }
+                                .buttonStyle(.bordered)
+                                .tint(APEXColor.amberDeep)
+                                .controlSize(.large)
                         } else {
                             Text(language.text("Hold the barcode inside the frame"))
                                 .font(APEXFont.display(18, cap: 32))
@@ -195,6 +204,8 @@ struct BarcodeScannerView: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
+                // Glass over the black page is too dark for its words.
+                .background(APEXColor.canvas, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2) // the page is the camera and does not scroll
                 .padding(18)
                 .padding(.bottom, 8)
@@ -210,6 +221,15 @@ struct BarcodeScannerView: View {
         .onChange(of: session.profile?.userID) { _, _ in
             cancelLookupAndClearResult()
         }
+        .onAppear { if let test = Self.testCode, code == nil { code = test } }
+        .sheet(item: $newFood, onDismiss: { showPortion = food != nil }) { draft in
+            OwnFoodSheet(draft) { saved in
+                food = saved
+                lookupMessage = nil
+            }
+            .environment(session)
+            .apexTaskSheet()
+        }
         .onDisappear {
             lookupTask?.cancel()
             lookupTask = nil
@@ -220,7 +240,11 @@ struct BarcodeScannerView: View {
                     FoodAmountSheet(
                         food: food,
                         preference: preference(for: food),
-                        onClose: { showPortion = false }
+                        onClose: { showPortion = false },
+                        onEdited: { edited in
+                            self.food = edited
+                            if edited == nil { scanAgain() }
+                        }
                     ) { amount, unit in
                         onAdd?(food, amount, unit)
                         if onAdd != nil {
@@ -232,7 +256,8 @@ struct BarcodeScannerView: View {
                     .padding(.vertical, 16)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .presentationDetents([.medium, .large])
+                .presentationBackground(APEXColor.canvas)
+                .presentationDetents([.large]) // half a page hides the button that adds the food
                 .presentationContentInteraction(.scrolls)
                 .presentationDragIndicator(.visible)
             }
@@ -264,6 +289,7 @@ struct BarcodeScannerView: View {
                   session.accountOperationIsCurrent(operation),
                   code == barcode else { return }
             (food, lookupMessage) = BarcodeScannerPhase.result(of: response)
+            incomplete = food == nil ? response.food : nil
         } catch is CancellationError {
             return
         } catch {
@@ -278,11 +304,26 @@ struct BarcodeScannerView: View {
     private func cancelLookupAndClearResult() {
         lookupTask?.cancel()
         lookupTask = nil
+        newFood = nil
+        isLookingUp = false
+        scanAgain()
+    }
+
+    private func scanAgain() {
         code = nil
         food = nil
+        incomplete = nil
         lookupMessage = nil
-        isLookingUp = false
         showPortion = false
+    }
+
+    /// A simulator has no camera, so a UI test names the code that is read.
+    private static var testCode: String? {
+        #if DEBUG
+        APEXRuntimeEnvironment.usesLocalUITestFixture() ? UserDefaults.standard.string(forKey: "fitr-ui-test-barcode") : nil
+        #else
+        nil
+        #endif
     }
 }
 

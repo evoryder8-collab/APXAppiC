@@ -112,7 +112,8 @@ enum FoodPortionMath {
             || providerID.hasPrefix("burger-king-ch:")
             || providerID.hasPrefix("kfc-ch:")
             || providerID.hasPrefix("popeyes-ch:")
-        if wholeItemRestaurantReference, food.servingUnit == "serving", units.contains(.serving) {
+        // A label that was typed in per serving is eaten in servings.
+        if wholeItemRestaurantReference || food.source == "private", food.servingUnit == "serving", units.contains(.serving) {
             return (food.servingAmount ?? 1, .serving)
         }
         return (100, units.first ?? .grams)
@@ -176,12 +177,15 @@ struct FoodAmountSheet: View {
     /// Last amount this food was confirmed at, read from logged history.
     var remembered: MealMemory.Selection?
     var onClose: () -> Void = {}
+    /// One of the person's own foods after it was corrected here, or nil once it was deleted.
+    var onEdited: (Food?) -> Void = { _ in }
     let onConfirm: (Double, String) -> Void
 
     @State private var quantity: Double = 100
     @State private var unit: FoodUnitKind = .grams
     @State private var quantityText = "100"
     @State private var showNutrientDetail = false
+    @State private var editing: OwnFood?
     @FocusState private var quantityFocused: Bool
 
     private var region: FoodRegion { FoodRegion.resolved(session.data.settings) }
@@ -204,17 +208,27 @@ struct FoodAmountSheet: View {
             actions
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onAppear {
-            let start = FoodPortionMath.defaultSelection(food, preference: preference, remembered: remembered)
-            quantity = start.quantity
-            unit = start.unit
-            quantityText = shownQuantity(start.quantity)
+        .onAppear(perform: begin)
+        .onChange(of: units) { _, units in
+            if !units.contains(unit) { begin() } // the corrected label no longer has this unit
+        }
+        .sheet(item: $editing) { draft in
+            OwnFoodSheet(draft, onDone: onEdited)
+                .environment(session)
+                .apexTaskSheet()
         }
         .sheet(isPresented: $showNutrientDetail) {
             FoodNutrientDetailSheet(food: food)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+    }
+
+    private func begin() {
+        let start = FoodPortionMath.defaultSelection(food, preference: preference, remembered: remembered)
+        quantity = start.quantity
+        unit = start.unit
+        quantityText = shownQuantity(start.quantity)
     }
 
     /// The accessibility sizes, where two things no longer fit beside each other.
@@ -255,6 +269,20 @@ struct FoodAmountSheet: View {
                 .accessibilityLabel(language.text("Detailed nutrition"))
                 .accessibilityHint(language.text("Shows reported vitamins, minerals and nutrient details"))
                 .accessibilityIdentifier("food-nutrient-info")
+                if food.isOwn(of: session.profile?.userID) {
+                    Button {
+                        quantityFocused = false
+                        editing = OwnFood(correcting: food, locale: language.language.locale)
+                    } label: {
+                        Label(language.text("Edit"), systemImage: "pencil")
+                            .font(APEXFont.body(14, weight: .bold))
+                            .foregroundStyle(APEXColor.amberDeep)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("own-food-edit")
+                }
             }
                 if let brand = food.brand, !brand.isEmpty {
                     Text(brand)

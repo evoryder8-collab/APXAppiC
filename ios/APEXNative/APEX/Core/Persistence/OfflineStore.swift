@@ -604,6 +604,12 @@ private struct ReplayScope {
                 for id in plan?[key] as? [String] ?? [] { parents.insert("program_days:\(id.lowercased())") }
             }
         }
+        // A food typed in offline has to be on the server before the meal or preset that uses it.
+        for item in (body["p_entries"] ?? body["p_items"]) as? [[String: Any]] ?? [] {
+            guard let id = item["food_id"] as? String else { continue }
+            parents.insert("foods:\(id.lowercased())")
+            parentsByColumn["food_id", default: []].insert("foods:\(id.lowercased())")
+        }
         for (column, parent) in [
             ("program_id", "programs"), ("program_day_id", "program_days"), ("exercise_id", "exercises"),
             ("session_id", "workout_sessions"), ("apex_workout_session_id", "workout_sessions"),
@@ -1385,6 +1391,10 @@ extension DashboardData {
                 rows.removeAll { $0.userID == ownerID && ($0.id == row.id || $0.clientIdempotencyKey == row.clientIdempotencyKey) }
                 rows.insert(row, at: 0)
                 hydrationEvents = rows
+            case "foods":
+                guard let row = try? decoder.decode(Food.self, from: payload), row.isOwn(of: ownerID) else { continue }
+                foods.removeAll { $0.id.lowercased() == row.id.lowercased() }
+                foods.insert(row, at: 0)
             case "food_preferences":
                 guard let row = try? decoder.decode(FoodPreference.self, from: payload), row.userID == ownerID else { continue }
                 foodPreferences.removeAll { $0.userID == ownerID && $0.foodID == row.foodID }
