@@ -363,6 +363,39 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
+  it('the reminder switch is on only where reminders arrive', async () => {
+    const account = newAccount(FIRST)
+    account.rows.supplements = [{
+      id: '00000000-0000-4000-8000-0000000000c1', user_id: FIRST, name: 'Creatine', dose: '5 g', timing: 'clock', clock_time: '11:00',
+      offset_min: null, group_label: 'Morning', training_days_only: false, sort_order: 1, archived: false,
+    }]
+    account.rows.settings[0].notifications_on = true
+    const backend = new Backend({ [first]: account })
+    const page = await open(backend, { email: first, hash: '/settings' })
+    const reminders = page.getByRole('button', { name: 'Meal and supplement reminders' })
+    const rung = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('apex.notified') ?? '{}')))
+    await page.context().grantPermissions([])
+    await page.reload()
+    await page.getByText('This browser does not allow notifications from FITR MAX. Allow them in the browser settings and the reminders start.').waitFor()
+    assert.equal(await reminders.getAttribute('aria-pressed'), 'false')
+    assert.deepEqual(await rung(), [])
+
+    await page.context().grantPermissions(['notifications'])
+    await page.reload()
+    await page.getByText('One quiet reminder at your own meal and supplement times').waitFor()
+    assert.equal(await reminders.getAttribute('aria-pressed'), 'true')
+    await page.waitForFunction(() => localStorage.getItem('apex.notified')?.includes('supplements-660'))
+    await reminders.click()
+    await waitFor(() => backend.rows('settings')[0].notifications_on === false)
+
+    await page.addInitScript(() => { delete (window as { Notification?: unknown }).Notification })
+    await page.reload()
+    await page.getByText('Overload Guardian sensitivity').first().waitFor()
+    assert.equal(await reminders.count(), 0)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('180 pounds stay 180 pounds', async () => {
     const backend = new Backend({ [first]: newAccount(FIRST, { addons: { weight_unit: 'lb' } }) })
     const saved = () => backend.rows('daily_logs').find(row => row.user_id === FIRST && row.date === TODAY)?.weight_kg as number | undefined

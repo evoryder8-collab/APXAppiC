@@ -6,7 +6,7 @@ import { useStore } from '../store/AppStore'
 import { isLocalMode } from '../lib/supabase'
 import { ageFrom, validateMeasuredRestingEnergySubmission } from '../lib/nutrition'
 import { todaysNutrition } from '../lib/todaysNutrition'
-import { ensurePermission } from '../lib/notify'
+import { ReminderSwitch } from '../components/ReminderSwitch'
 import { dailyLogId } from '../lib/ids'
 import { shownWeight, WEIGHT_LIMITS_KG, weightText, weightToKg, weightUnitFromSettings } from '../lib/simpleMode'
 import { buildImportRows, parseHealthFile, type ImportResult } from '../lib/healthImport'
@@ -920,25 +920,7 @@ export function Settings() {
               </div>
               <Stepper accent={violet} label="Overload Guardian sensitivity" value={settings.guardian_factor} step={0.1} min={1} max={3} onChange={(v) => setSettings({ guardian_factor: v })} />
             </div>
-            <div className={row}>
-              <div>
-                <p className={label}>Meal + stack reminders</p>
-                <p className={sub}>Browser notifications while FITR MAX is open</p>
-              </div>
-              <Toggle
-                accent={violet}
-                label="Meal + stack reminders"
-                on={settings.notifications_on}
-                onChange={(v) => {
-                  if (v)
-                    void ensurePermission().then((ok) => {
-                      if (ok) setSettings({ notifications_on: true })
-                      else toast('Notifications blocked by the browser')
-                    })
-                  else setSettings({ notifications_on: false })
-                }}
-              />
-            </div>
+            <ReminderSwitch accent={violet} className="py-3" />
           </div>
         </GlassCard>
 

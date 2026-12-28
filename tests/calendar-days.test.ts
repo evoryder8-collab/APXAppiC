@@ -3,7 +3,7 @@ import { afterEach, test } from 'node:test'
 import { todayIso } from '../src/lib/plan.ts'
 import { startReminderLoop } from '../src/lib/notify.ts'
 import { bestStreak, currentStreak } from '../src/lib/streak.ts'
-import type { AppData, Meal } from '../src/lib/types.ts'
+import { EMPTY_DATA, type AppData, type Settings } from '../src/lib/types.ts'
 
 const zone = process.env.TZ
 afterEach(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone })
@@ -57,12 +57,19 @@ test('a reminder rings once, also when the day changes in London', (t) => {
       else delete (globalThis as Record<string, unknown>)[name]
     }
   })
-  const breakfast = { id: 'breakfast', name: 'Breakfast', time: '06:59', foods: '' } as Meal
-  const stop = startReminderLoop(() => ({ meals: [breakfast], supplements: [], trainingTime: '18:00', enabled: true }),
-    (text) => ({ '{meal} time': 'Este ora pentru: {meal}', Breakfast: 'Mic dejun' })[text] ?? text)
+  const data = { ...EMPTY_DATA, settings: {
+    notifications_on: true, addons: { timezone: 'Asia/Bangkok', meal_blocks: { blocks: [
+      { id: 'breakfast', kind: 'breakfast', time: '06:59', enabled: true }, { id: 'lunch', kind: 'lunch', time: '13:00', enabled: false },
+      { id: 'dinner', kind: 'dinner', time: '19:00', enabled: false },
+    ] } },
+  } as unknown as Settings }
+  const stop = startReminderLoop(() => ({
+    data, food: { ready: true, meals: [], entries: [], foods: [], preferences: [] }, language: 'ro',
+    t: (text) => ({ Breakfast: 'Mic dejun' })[text] ?? text,
+  }))
   const wait = (minutes: number) => { for (let i = 0; i < minutes * 2; i++) t.mock.timers.tick(30_000) }
   wait(3)
-  assert.deepEqual(rung, ['Este ora pentru: Mic dejun'], 'in the language of the person')
+  assert.deepEqual(rung, ['Mic dejun'], 'in the language of the person')
   wait(24 * 60)
   stop()
   assert.equal(rung.length, 2, 'and again the next morning')

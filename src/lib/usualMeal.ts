@@ -11,7 +11,7 @@ import { repeatedItem } from './mealYesterday.ts'
 
 const MEMORY_DAYS = 28
 /** A single meal is only worth repeating while the person still remembers it. */
-const LAST_MEAL_DAYS = 7
+export const LAST_MEAL_DAYS = 7
 /** Days until a meal counts half, so a new breakfast replaces an old habit within a week. */
 const HALF_LIFE = 5
 
