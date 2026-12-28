@@ -57,6 +57,7 @@
 		E44E210A6C9271EC123D1EAA /* DayMomentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */; };
 		D871593AF4899EC2144DF111 /* TipConditionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A4F88BDA55F5624B6DAB5F7 /* TipConditionTests.swift */; };
 		8279AAE637C8D6C061DA1ECE /* CelebrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693B9F7C72A9212B4FA2DB45 /* CelebrationTests.swift */; };
+		4BA1C1CA49B22875660913DA /* TrophyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A28CBAF2904054858B8A39EC /* TrophyTests.swift */; };
 		875EDA83D3DD3767D38CDAEB /* OwnFoodTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A581D8C354FB6EB8F97ABD37 /* OwnFoodTests.swift */; };
 		1530D9ABBA5ECB476C2ECCA0 /* EntitlementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFFB3F556C6A68B1C18D8141 /* EntitlementTests.swift */; };
 		15D16AA8CE38DAF94FA5158D /* APEXSheetStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ABE36E97F7E7F03805B18A8 /* APEXSheetStyle.swift */; };
@@ -137,6 +138,7 @@
 		512B74F72960908BA58D57E0 /* APEXTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BBEDBBF651D57DA43AD5F4F /* APEXTheme.swift */; };
 		4D4DAC5E922CEE720CD8A049 /* CelebrationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 694DAE2AFDC051D83CB92495 /* CelebrationCard.swift */; };
 		62137B945BF628636C2B649C /* APEXMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19C1BFF12EC7D2DD53FF8E18 /* APEXMotion.swift */; };
+		EFDBA28A8847FCD5301A252E /* Trophy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457D258B5258A2634AF89BE7 /* Trophy.swift */; };
 		512DC076E927EAC200942C96 /* WatchHydrationPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB12EB0FE52C548FE1823E88 /* WatchHydrationPreferences.swift */; };
 		516960626A9CEA62B1AD0855 /* OrbitCampaignEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A8E4CAC9808F1C0452E3AFD /* OrbitCampaignEngine.swift */; };
 		5179CE96D30A5E7676A5D37C /* AppSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60170C01AE471FFE7A710F8E /* AppSession.swift */; };
@@ -337,6 +339,7 @@
 		DA80882A2F396A2CADB9A2ED /* EntitlementStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68A6941712345325CEBAC015 /* EntitlementStore.swift */; };
 		DB36DC6830D491E7D91EC4CB /* APEXDebugFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AA785FB8ED5CCCEA551C98B /* APEXDebugFixture.swift */; };
 		A70BAB8183F502F329AA0886 /* CelebrationGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AA83E6B4F7D92AE8F9390D4 /* CelebrationGallery.swift */; };
+		684DE7EC6E5B38300D046559 /* TrophyGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89435B73F6AC050CFACAA99E /* TrophyGallery.swift */; };
 		DB76BD99603C52CEA9D38258 /* diaphragm_dif.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3C588B0EDF217B6465E465A7 /* diaphragm_dif.jpg */; };
 		DB9C8FF4EBA43F3669B8ADFE /* BaselineCalibrationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0D79C568111493DA4AB174 /* BaselineCalibrationSheet.swift */; };
 		DF3478A9C300AF976ACBB43E /* head_bump.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 2D7AC07E80FBE3B8D77C3D44 /* head_bump.jpg */; };
@@ -391,6 +394,7 @@
 		C99269C374D5508FE97C457A /* FirstDayUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31EEA1BBE221005DF075B05A /* FirstDayUITests.swift */; };
 		4F871D11610A9F922F76CEB3 /* WorkoutMomentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */; };
 		59E5DA34DF412F5DBE01C519 /* CelebrationCardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */; };
+		A7E09395570556AEF01300DA /* TrophyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 825E597D01045ADB5E0844BB /* TrophyUITests.swift */; };
 		8EAD296BFA9F68485F79678C /* FoodHintUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15C5222FD66D239D216A45B6 /* FoodHintUITests.swift */; };
 		FC25F1FF3CA76633FA57F300 /* APEXWaterWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61AFE9BFC5E92652BD0408A7 /* APEXWaterWatchApp.swift */; };
 		FC31480410336E25CA18D631 /* ProfileIntegrityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E57834DE4B1A26AF783A875 /* ProfileIntegrityTests.swift */; };
@@ -505,10 +509,12 @@
 		19CCE3BAA0DACC16E351652C /* APEXWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = APEXWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1AA785FB8ED5CCCEA551C98B /* APEXDebugFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXDebugFixture.swift; sourceTree = "<group>"; };
 		7AA83E6B4F7D92AE8F9390D4 /* CelebrationGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationGallery.swift; sourceTree = "<group>"; };
+		89435B73F6AC050CFACAA99E /* TrophyGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrophyGallery.swift; sourceTree = "<group>"; };
 		1B14F6053F580589E4CA2CE7 /* progress-parity.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "progress-parity.json"; sourceTree = "<group>"; };
 		1BBEDBBF651D57DA43AD5F4F /* APEXTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXTheme.swift; sourceTree = "<group>"; };
 		694DAE2AFDC051D83CB92495 /* CelebrationCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationCard.swift; sourceTree = "<group>"; };
 		19C1BFF12EC7D2DD53FF8E18 /* APEXMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXMotion.swift; sourceTree = "<group>"; };
+		457D258B5258A2634AF89BE7 /* Trophy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trophy.swift; sourceTree = "<group>"; };
 		1C4D8A45CAF1F50D445B2555 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/LocalizableShort.strings; sourceTree = "<group>"; };
 		1C59AEFABD65B2A6F186CE0F /* head_dif.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = head_dif.jpg; sourceTree = "<group>"; };
 		1DBD3EB027AC7801F7A33F9B /* VisualProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualProgressView.swift; sourceTree = "<group>"; };
@@ -718,6 +724,7 @@
 		03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMomentTests.swift; sourceTree = "<group>"; };
 		3A4F88BDA55F5624B6DAB5F7 /* TipConditionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipConditionTests.swift; sourceTree = "<group>"; };
 		693B9F7C72A9212B4FA2DB45 /* CelebrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationTests.swift; sourceTree = "<group>"; };
+		A28CBAF2904054858B8A39EC /* TrophyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrophyTests.swift; sourceTree = "<group>"; };
 		A581D8C354FB6EB8F97ABD37 /* OwnFoodTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnFoodTests.swift; sourceTree = "<group>"; };
 		A6C9F6809B3CFF6AE180DC59 /* onboarding-baseline.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "onboarding-baseline.json"; sourceTree = "<group>"; };
 		A6F726BF795538B01541803E /* bundle.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = bundle.js; sourceTree = "<group>"; };
@@ -841,6 +848,7 @@
 		31EEA1BBE221005DF075B05A /* FirstDayUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstDayUITests.swift; sourceTree = "<group>"; };
 		2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutMomentUITests.swift; sourceTree = "<group>"; };
 		FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationCardUITests.swift; sourceTree = "<group>"; };
+		825E597D01045ADB5E0844BB /* TrophyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrophyUITests.swift; sourceTree = "<group>"; };
 		15C5222FD66D239D216A45B6 /* FoodHintUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodHintUITests.swift; sourceTree = "<group>"; };
 		FBFC41CAA72D609132D9F23C /* MuscleMapCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuscleMapCard.swift; sourceTree = "<group>"; };
 		FC1E568F9FFFF6AD4CC7A7DB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -1016,6 +1024,7 @@
 				31EEA1BBE221005DF075B05A /* FirstDayUITests.swift */,
 				2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */,
 				FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */,
+				825E597D01045ADB5E0844BB /* TrophyUITests.swift */,
 				15C5222FD66D239D216A45B6 /* FoodHintUITests.swift */,
 			);
 			path = APEXUITests;
@@ -1128,6 +1137,7 @@
 				03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */,
 				3A4F88BDA55F5624B6DAB5F7 /* TipConditionTests.swift */,
 				693B9F7C72A9212B4FA2DB45 /* CelebrationTests.swift */,
+				A28CBAF2904054858B8A39EC /* TrophyTests.swift */,
 				A581D8C354FB6EB8F97ABD37 /* OwnFoodTests.swift */,
 				74C7E3CF4E5AE5C8DEA117E5 /* LocalisationCoverageTests.swift */,
 				192E8BBA9FDA6A45AE0F11E8 /* LocalizationTests.swift */,
@@ -1204,6 +1214,7 @@
 				1BBEDBBF651D57DA43AD5F4F /* APEXTheme.swift */,
 				694DAE2AFDC051D83CB92495 /* CelebrationCard.swift */,
 				19C1BFF12EC7D2DD53FF8E18 /* APEXMotion.swift */,
+				457D258B5258A2634AF89BE7 /* Trophy.swift */,
 				4D84691E267D4B0B08B9C9CA /* HorizontalPan.swift */,
 			);
 			path = DesignSystem;
@@ -1480,6 +1491,7 @@
 				DCB506AA0EFBA9C65F8BED48 /* DayMoment.swift */,
 				1AA785FB8ED5CCCEA551C98B /* APEXDebugFixture.swift */,
 				7AA83E6B4F7D92AE8F9390D4 /* CelebrationGallery.swift */,
+				89435B73F6AC050CFACAA99E /* TrophyGallery.swift */,
 				4B49E8F5F785351C11F1E042 /* AppRootView.swift */,
 				135C463AB8CEF57FA521CD01 /* AppRoute.swift */,
 				60170C01AE471FFE7A710F8E /* AppSession.swift */,
@@ -1796,6 +1808,7 @@
 				B9308BBF59D1E8E81559AA3D /* APEXConfiguration.swift in Sources */,
 				DB36DC6830D491E7D91EC4CB /* APEXDebugFixture.swift in Sources */,
 				A70BAB8183F502F329AA0886 /* CelebrationGallery.swift in Sources */,
+				684DE7EC6E5B38300D046559 /* TrophyGallery.swift in Sources */,
 				B4DEFD97649C463825AECC4E /* APEXLocalization.swift in Sources */,
 				1EDB0BA3C3FE40F5B256B247 /* APEXModels.swift in Sources */,
 				33DAA6A737476F0C4FAC1727 /* APEXPopover.swift in Sources */,
@@ -1804,6 +1817,7 @@
 				512B74F72960908BA58D57E0 /* APEXTheme.swift in Sources */,
 				4D4DAC5E922CEE720CD8A049 /* CelebrationCard.swift in Sources */,
 				62137B945BF628636C2B649C /* APEXMotion.swift in Sources */,
+				EFDBA28A8847FCD5301A252E /* Trophy.swift in Sources */,
 				D9EE9331F901E52E12342BEE /* AccessRecoveryView.swift in Sources */,
 				F93650FBDEF08078139961E5 /* ActivityGuideSheet.swift in Sources */,
 				E26EF9F3303A85464243B2CF /* AdaptiveMealPlanEngine.swift in Sources */,
@@ -2046,6 +2060,7 @@
 				E44E210A6C9271EC123D1EAA /* DayMomentTests.swift in Sources */,
 				D871593AF4899EC2144DF111 /* TipConditionTests.swift in Sources */,
 				8279AAE637C8D6C061DA1ECE /* CelebrationTests.swift in Sources */,
+				4BA1C1CA49B22875660913DA /* TrophyTests.swift in Sources */,
 				875EDA83D3DD3767D38CDAEB /* OwnFoodTests.swift in Sources */,
 				FB4AFC5F48F1651E0E7B1D52 /* LocalisationCoverageTests.swift in Sources */,
 				BEB1F478F3008351ADF7F2AE /* LocalizationTests.swift in Sources */,
@@ -2104,6 +2119,7 @@
 				C99269C374D5508FE97C457A /* FirstDayUITests.swift in Sources */,
 				4F871D11610A9F922F76CEB3 /* WorkoutMomentUITests.swift in Sources */,
 				59E5DA34DF412F5DBE01C519 /* CelebrationCardUITests.swift in Sources */,
+				A7E09395570556AEF01300DA /* TrophyUITests.swift in Sources */,
 				8EAD296BFA9F68485F79678C /* FoodHintUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

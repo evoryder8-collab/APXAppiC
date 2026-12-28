@@ -35,6 +35,7 @@ struct RankBadge: View {
         [Color.gray, .cyan, rankMint, Color(red: 0.54, green: 0.75, blue: 1),
          Color(red: 0.78, green: 0.64, blue: 1), .pink, .orange, .yellow][tier]
     }
+    static func numeral(_ tier: Int) -> String { ["–","Ⅰ","Ⅱ","Ⅲ","Ⅳ","Ⅴ","Ⅵ","Ⅶ"][tier] }
 
     var body: some View {
         let tint = Self.tint(tier)
@@ -44,7 +45,7 @@ struct RankBadge: View {
             Crest().fill(rankBase).scaleEffect(0.88)
             Crest().fill(LinearGradient(colors: [tint.opacity(0.7), tint.opacity(0.08)],
                                         startPoint: .topTrailing, endPoint: .bottomLeading)).scaleEffect(0.81)
-            Text(["–","Ⅰ","Ⅱ","Ⅲ","Ⅳ","Ⅴ","Ⅵ","Ⅶ"][tier])
+            Text(Self.numeral(tier))
                 .font(.system(size: size * 0.35, weight: .black, design: .rounded))
                 .offset(y: -size * 0.05)
         }

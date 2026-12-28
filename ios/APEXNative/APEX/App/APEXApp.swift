@@ -18,6 +18,7 @@ struct APEXApp: App {
             AppRootView()
                 #if DEBUG
                 .overlay { if CelebrationGallery.first != nil { CelebrationGallery() } }
+                .overlay { if TrophyGallery.first != nil { TrophyGallery() } }
                 #endif
                 .environment(session)
                 .environment(\.locale, language.language.locale)
