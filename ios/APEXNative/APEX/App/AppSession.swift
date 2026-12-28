@@ -982,8 +982,8 @@ final class AppSession {
                 data = APEXDebugFixture.juneSunday()
                 browsingDate = APEXDateMath.date(from: "2026-11-08")!
             } else {
-                // Launch with `-fitr-ui-test-owner <uuid>` for a person this phone still knows after a restart.
-                data = APEXDebugFixture.dashboard(userID: defaults.string(forKey: "fitr-ui-test-owner").flatMap(UUID.init(uuidString:)) ?? UUID())
+                // Launch twice with the same `-fitr-ui-test-owner <uuid>` to see what this phone remembers of a person.
+                data = APEXDebugFixture.dashboard(userID: defaults.string(forKey: "fitr-ui-test-owner").flatMap(UUID.init) ?? UUID())
             }
             let lowTargetWeight = defaults.double(forKey: "fitr-ui-test-low-target")
             if lowTargetWeight > 0 {
