@@ -1094,7 +1094,7 @@
 "Full shoot day or four to six massages." = "ถ่ายงานเต็มวัน หรือให้บริการนวด 4–6 เคส";
 "Full strength ends here. Speed 1.0 is not included." = "แผนเต็มจบหลังการฝึกแรงและไม่รวม Speed 1.0";
 "Full training programme" = "โปรแกรมฝึกเต็ม";
-"Full week" = "แผนทั้งสัปดาห์";
+"Full week" = "ครบทั้งสัปดาห์";
 "Full-body readiness" = "ความพร้อมทั้งร่างกาย";
 "Fully returned with no current symptoms" = "กลับมาเป็นปกติและไม่มีอาการแล้ว";
 "Functional stretch flow (saved YouTube favorite)" = "ลำดับยืดเหยียดแบบใช้งานจริง (รายการโปรดที่บันทึกจาก YouTube)";
@@ -6159,6 +6159,7 @@
 "Chapter 1" = "บทที่ 1";
 "Chapter 2" = "บทที่ 2";
 "Chapter 2 unlocked" = "ปลดล็อกบทที่ 2 แล้ว";
+"Chapter %d complete" = "จบบทที่ %d แล้ว";
 "Earn all 87 medals to unlock Chapter 2." = "สะสมให้ครบทั้ง 87 เหรียญเพื่อปลดล็อกบทที่ 2";
 "Playback speed" = "ความเร็วในการเล่น";
 "Play demo" = "เล่นตัวอย่าง";
@@ -6199,6 +6200,9 @@
 "Couldn’t save the set. Try again." = "บันทึกเซตไม่ได้ ลองอีกครั้ง";
 "New personal record" = "สถิติส่วนตัวใหม่";
 "Set saved" = "บันทึกเซตแล้ว";
+"Workout saved" = "บันทึกการฝึกแล้ว";
+"First workout" = "การฝึกครั้งแรก";
+"and %d more" = "และอีก %d รายการ";
 "Quest board" = "กระดานภารกิจ";
 "Weekly quest" = "ภารกิจประจำสัปดาห์";
 "Weekly quest complete" = "สำเร็จภารกิจประจำสัปดาห์";

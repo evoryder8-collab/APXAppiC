@@ -328,6 +328,7 @@
 		D9EE9331F901E52E12342BEE /* AccessRecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7118DC71D00CAEE614F45BA6 /* AccessRecoveryView.swift */; };
 		DA80882A2F396A2CADB9A2ED /* EntitlementStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68A6941712345325CEBAC015 /* EntitlementStore.swift */; };
 		DB36DC6830D491E7D91EC4CB /* APEXDebugFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AA785FB8ED5CCCEA551C98B /* APEXDebugFixture.swift */; };
+		A70BAB8183F502F329AA0886 /* CelebrationGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AA83E6B4F7D92AE8F9390D4 /* CelebrationGallery.swift */; };
 		DB76BD99603C52CEA9D38258 /* diaphragm_dif.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3C588B0EDF217B6465E465A7 /* diaphragm_dif.jpg */; };
 		DB9C8FF4EBA43F3669B8ADFE /* BaselineCalibrationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0D79C568111493DA4AB174 /* BaselineCalibrationSheet.swift */; };
 		DF3478A9C300AF976ACBB43E /* head_bump.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 2D7AC07E80FBE3B8D77C3D44 /* head_bump.jpg */; };
@@ -379,6 +380,7 @@
 		FC1F8BD61AD0FF9921D6B3A9 /* APEXSmokeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBEBF9318A86A10BB0C23822 /* APEXSmokeUITests.swift */; };
 		39B89D836C3EF11539AEABB3 /* UITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A690C4A7DEE7152FC637C226 /* UITestSupport.swift */; };
 		4F871D11610A9F922F76CEB3 /* WorkoutMomentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */; };
+		59E5DA34DF412F5DBE01C519 /* CelebrationCardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */; };
 		FC25F1FF3CA76633FA57F300 /* APEXWaterWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61AFE9BFC5E92652BD0408A7 /* APEXWaterWatchApp.swift */; };
 		FC31480410336E25CA18D631 /* ProfileIntegrityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E57834DE4B1A26AF783A875 /* ProfileIntegrityTests.swift */; };
 		FC9C4D867763DE1704CE4368 /* WeightUnitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E36AEE45AC15E32CF3C6C779 /* WeightUnitTests.swift */; };
@@ -489,6 +491,7 @@
 		1836C2299F39CCCE98FF86FA /* NextStepCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextStepCard.swift; sourceTree = "<group>"; };
 		19CCE3BAA0DACC16E351652C /* APEXWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = APEXWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1AA785FB8ED5CCCEA551C98B /* APEXDebugFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXDebugFixture.swift; sourceTree = "<group>"; };
+		7AA83E6B4F7D92AE8F9390D4 /* CelebrationGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationGallery.swift; sourceTree = "<group>"; };
 		1B14F6053F580589E4CA2CE7 /* progress-parity.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "progress-parity.json"; sourceTree = "<group>"; };
 		1BBEDBBF651D57DA43AD5F4F /* APEXTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXTheme.swift; sourceTree = "<group>"; };
 		694DAE2AFDC051D83CB92495 /* CelebrationCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationCard.swift; sourceTree = "<group>"; };
@@ -816,6 +819,7 @@
 		FBEBF9318A86A10BB0C23822 /* APEXSmokeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXSmokeUITests.swift; sourceTree = "<group>"; };
 		A690C4A7DEE7152FC637C226 /* UITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestSupport.swift; sourceTree = "<group>"; };
 		2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutMomentUITests.swift; sourceTree = "<group>"; };
+		FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationCardUITests.swift; sourceTree = "<group>"; };
 		FBFC41CAA72D609132D9F23C /* MuscleMapCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuscleMapCard.swift; sourceTree = "<group>"; };
 		FC1E568F9FFFF6AD4CC7A7DB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		FCA69789408B0833425C9ADB /* OrbitCampaignEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCampaignEngineTests.swift; sourceTree = "<group>"; };
@@ -986,6 +990,7 @@
 				FBEBF9318A86A10BB0C23822 /* APEXSmokeUITests.swift */,
 				A690C4A7DEE7152FC637C226 /* UITestSupport.swift */,
 				2E7D2DCDDACE4E8FB52D38C1 /* WorkoutMomentUITests.swift */,
+				FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */,
 			);
 			path = APEXUITests;
 			sourceTree = "<group>";
@@ -1441,6 +1446,7 @@
 				C3029A5BBABA7546C39E91B6 /* ReminderRouter.swift */,
 				DCB506AA0EFBA9C65F8BED48 /* DayMoment.swift */,
 				1AA785FB8ED5CCCEA551C98B /* APEXDebugFixture.swift */,
+				7AA83E6B4F7D92AE8F9390D4 /* CelebrationGallery.swift */,
 				4B49E8F5F785351C11F1E042 /* AppRootView.swift */,
 				135C463AB8CEF57FA521CD01 /* AppRoute.swift */,
 				60170C01AE471FFE7A710F8E /* AppSession.swift */,
@@ -1756,6 +1762,7 @@
 				25A1B6C0E00E1698AEB36CDF /* DayMoment.swift in Sources */,
 				B9308BBF59D1E8E81559AA3D /* APEXConfiguration.swift in Sources */,
 				DB36DC6830D491E7D91EC4CB /* APEXDebugFixture.swift in Sources */,
+				A70BAB8183F502F329AA0886 /* CelebrationGallery.swift in Sources */,
 				B4DEFD97649C463825AECC4E /* APEXLocalization.swift in Sources */,
 				1EDB0BA3C3FE40F5B256B247 /* APEXModels.swift in Sources */,
 				33DAA6A737476F0C4FAC1727 /* APEXPopover.swift in Sources */,
@@ -2053,6 +2060,7 @@
 				FC1F8BD61AD0FF9921D6B3A9 /* APEXSmokeUITests.swift in Sources */,
 				39B89D836C3EF11539AEABB3 /* UITestSupport.swift in Sources */,
 				4F871D11610A9F922F76CEB3 /* WorkoutMomentUITests.swift in Sources */,
+				59E5DA34DF412F5DBE01C519 /* CelebrationCardUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

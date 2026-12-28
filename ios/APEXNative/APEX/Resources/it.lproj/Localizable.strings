@@ -3500,7 +3500,7 @@
 "Full prescription" = "Prescrizione completa";
 "Full strength ends here. Speed 1.0 is not included." = "La forza completa finisce qui. Speed 1.0 non è inclusa.";
 "Full training programme" = "Programma di allenamento completo";
-"Full week" = "Settimana intera";
+"Full week" = "Settimana completa";
 "Functional stretch flow (saved YouTube favorite)" = "Flusso di stretching funzionale (preferito salvato da YouTube)";
 "Future meal plan" = "Piano pasti futuro";
 "GABA" = "GABA";
@@ -6181,6 +6181,7 @@
 "Chapter 1" = "Capitolo 1";
 "Chapter 2" = "Capitolo 2";
 "Chapter 2 unlocked" = "Capitolo 2 sbloccato";
+"Chapter %d complete" = "Capitolo %d completato";
 "Earn all 87 medals to unlock Chapter 2." = "Ottieni tutte le 87 medaglie per sbloccare il capitolo 2.";
 "Playback speed" = "Velocità di riproduzione";
 "Play demo" = "Riproduci demo";
@@ -6221,6 +6222,9 @@
 "Couldn’t save the set. Try again." = "Impossibile salvare la serie. Riprova.";
 "New personal record" = "Nuovo record personale";
 "Set saved" = "Serie salvata";
+"Workout saved" = "Allenamento salvato";
+"First workout" = "Primo allenamento";
+"and %d more" = "e ancora %d";
 "Quest board" = "Missioni";
 "Weekly quest" = "Missione settimanale";
 "Weekly quest complete" = "Missione settimanale completata";

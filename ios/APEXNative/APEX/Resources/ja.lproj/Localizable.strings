@@ -3500,7 +3500,7 @@
 "Full prescription" = "フルメニュー";
 "Full strength ends here. Speed 1.0 is not included." = "フル筋トレはここまで。Speed 1.0は含まれません。";
 "Full training programme" = "フルトレーニングプログラム";
-"Full week" = "1週間フル";
+"Full week" = "1週間達成";
 "Functional stretch flow (saved YouTube favorite)" = "機能的ストレッチフロー（保存したYouTubeのお気に入り）";
 "Future meal plan" = "今後の食事プラン";
 "GABA" = "GABA";
@@ -6180,6 +6180,7 @@
 "Chapter 1" = "第1章";
 "Chapter 2" = "第2章";
 "Chapter 2 unlocked" = "第2章を解放";
+"Chapter %d complete" = "第%d章クリア";
 "Earn all 87 medals to unlock Chapter 2." = "メダルを87個すべて集めると第2章を解放できます。";
 "Playback speed" = "再生速度";
 "Play demo" = "見本を再生";
@@ -6220,6 +6221,9 @@
 "Couldn’t save the set. Try again." = "セットを保存できませんでした。もう一度お試しください。";
 "New personal record" = "自己ベスト更新";
 "Set saved" = "セットを保存しました";
+"Workout saved" = "トレーニングを保存しました";
+"First workout" = "はじめてのトレーニング";
+"and %d more" = "ほか%d件";
 "Quest board" = "クエストボード";
 "Weekly quest" = "今週のクエスト";
 "Weekly quest complete" = "今週のクエスト達成";
