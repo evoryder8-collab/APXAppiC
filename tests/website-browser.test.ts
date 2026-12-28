@@ -585,6 +585,21 @@ describe('the website for a stranger', () => {
     await romanian.context().close()
   })
 
+  it('a page opens although the one before it had only just appeared', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST, { addons: { uiMode: 'advanced' } }) })
+    const page = await open(backend, { email: first, hash: '/settings' })
+    await page.getByText('Body profile').first().waitFor()
+    for (let round = 0; round < 12; round++) {
+      await go(page, '/')
+      await page.getByText('NUTRITION').first().waitFor()
+      await page.waitForTimeout(round % 4 * 70)
+      await go(page, '/avatar')
+      await page.getByText('Export Avatar report').first().waitFor()
+    }
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('the original programme is offered only to a person who has one', async () => {
     const returning = newAccount(SECOND)
     const own = { ...returning.rows.program_days[0], id: '00000000-0000-4000-8000-0000000000b1', title: 'My own day', is_active: true }
