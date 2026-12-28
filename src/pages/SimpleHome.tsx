@@ -43,7 +43,7 @@ import { NutritionGlance } from '../components/food/NutritionGlance'
 import { ManualWorkoutLogger, TodayManualWorkoutCard } from '../components/workout/ManualWorkoutLogger'
 import { QuickWorkoutLauncher } from '../components/workout/QuickWorkoutLauncher'
 import { DailyTrainingSessionPreview } from '../components/workout/DailyTrainingSessionPreview'
-import { MorningWeightInput } from '../components/MorningWeightInput'
+import { MorningWeightInput, useMeasuredWeight } from '../components/MorningWeightInput'
 import { WeightTrend } from '../components/WeightTrend'
 import { FloatingActiveDate } from '../components/FloatingActiveDate'
 import { WorkoutStatsSheet } from '../components/workout/WorkoutStatsSheet'
@@ -172,6 +172,7 @@ export function SimpleHome() {
   const summaryActionsRef = useRef<HTMLDivElement>(null)
   const selectedDateObject = useMemo(() => parseISO(selectedDate), [selectedDate])
   const weightUnit = weightUnitFromSettings(settings)
+  const measuredWeight = useMeasuredWeight(selectedDate, weightUnit)
   const adhdMode = settings?.addons.adhd_mode ?? false
   const showOrbitShortcut = settings?.addons.simple_show_orbit ?? true
   const showBodyIndexShortcut = settings?.addons.simple_show_body_index ?? true
@@ -1117,10 +1118,12 @@ export function SimpleHome() {
                   onRingClick={() => setQuickPanel('targets')}
                   onMacroClick={(macro) => { setSelectedMacro(macro); setQuickPanel('macro') }}
                   cornerControl={selectedDate <= today ? (
-                    <div data-simple-local-gesture className="flex items-center gap-1">
+                    <div data-simple-local-gesture className="flex flex-wrap items-center justify-end gap-1">
+                      {measuredWeight && <span className="mr-1 text-xs font-semibold text-ink-soft">{measuredWeight}</span>}
                       <label className="flex items-center rounded-lg border border-amber-200/65 bg-white/82 px-2 py-1 shadow-sm" title={t('Morning weight')}>
                         <MorningWeightInput
                           key={selectedDate}
+                          day={selectedDate}
                           kg={dailyLog?.weight_kg}
                           unit={weightUnit}
                           onSave={(weight_kg) => patchDailyLog({ weight_kg })}

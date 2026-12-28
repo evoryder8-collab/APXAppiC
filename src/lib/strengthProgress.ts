@@ -345,6 +345,19 @@ export function weighedProfile(data: BodyweightInput, day: string): Profile | nu
   return data.profile && { ...data.profile, weight_kg: currentBodyweight(data.profile, data, day) }
 }
 
+/** The weight a day has before the person types one. Mirrors iPhone MorningCheckLogic.weight(on:data:). */
+export function dayWeight(data: BodyweightInput, day: string): { kg: number; source: 'typed' | 'measured' | 'last' } | null {
+  const profile = data.profile
+  if (!profile) return null
+  const own = (row: { user_id: string; date: string }): boolean => row.user_id === profile.user_id && row.date === day
+  const typed = data.daily_logs.filter(own).at(-1)?.weight_kg
+  if (typed != null) return { kg: typed, source: 'typed' }
+  // Not from `weighIns`, which reads the same weight on two mornings as one reading.
+  const measured = data.health_metrics.filter(own).at(-1)?.weight_kg
+  if (day >= FIRST_DATED_WEIGH_IN && measured != null && measured >= 30 && measured <= 300) return { kg: measured, source: 'measured' }
+  return { kg: currentBodyweight(profile, data, day), source: 'last' }
+}
+
 /** One account's body weight on a day for the bodyweight-work estimate, or null for someone else's profile or the
     database default nobody typed. Mirrors iPhone WorkoutReceipt.bodyKG. */
 export function bodyweightOnDay(data: BodyweightInput, ownerId: string | null | undefined, day: string): number | null {

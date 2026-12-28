@@ -22,7 +22,7 @@ import { ReminderSwitch, useReminderSwitch } from '../components/ReminderSwitch'
 import { NutritionLogCalendar } from '../components/NutritionLogCalendar'
 import { TodaysActivities } from '../components/TodaysActivities'
 import { FloatingActiveDate } from '../components/FloatingActiveDate'
-import { MorningWeightInput } from '../components/MorningWeightInput'
+import { MorningWeightInput, useMeasuredWeight } from '../components/MorningWeightInput'
 import {
   activityCatalogMap,
   activityLogsForOwnerDate,
@@ -228,6 +228,7 @@ export function Nutrition() {
   const [logMonth, setLogMonth] = useState(() => startOfMonth(new Date()))
   const nutritionSwipeStart = useRef<{ x: number; y: number; touchId: number; blockedByLocalGesture: boolean } | null>(null)
   const selectedDateObject = useMemo(() => parseISO(selectedLogDate), [selectedLogDate])
+  const measuredWeight = useMeasuredWeight(selectedLogDate, weightUnitFromSettings(data.settings))
   const profile = data.profile
   const nutrientPatternSummary = useMemo(() => summarizeNutrientIntake({
     meals: foodStore.meals,
@@ -1262,7 +1263,7 @@ export function Nutrition() {
                   <button type="button" onClick={() => setWater(drinkL + 0.25)} className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-400 font-mono text-lg font-bold text-white shadow-[0_10px_24px_-12px_rgba(14,165,233,.8)]" aria-label={tx('Increase water')}>+</button>
                 </div>
               </div>
-              <label className="flex flex-wrap items-center justify-between gap-3"><span><span className="block text-sm font-bold text-ink">{tx('Morning weight')}</span><span className="block text-[10px] font-medium text-ink-faint">{tx('Optional · feeds the 7-day calibration EMA')}</span></span><span className="glass flex items-center rounded-xl px-3 py-2"><MorningWeightInput key={selectedLogDate} kg={selectedLog.weight_kg} unit={weightUnitFromSettings(data.settings)} onSave={(weight_kg) => patchLog({ weight_kg })} className="w-16 bg-transparent text-right font-mono text-base font-bold text-ink outline-none" /><span className="ml-1 text-xs font-semibold text-ink-soft">{weightUnitFromSettings(data.settings)}</span></span></label>
+              <label className="flex flex-wrap items-center justify-between gap-3"><span><span className="block text-sm font-bold text-ink">{tx('Morning weight')}</span><span className="block text-[10px] font-medium text-ink-faint">{measuredWeight ?? tx('Optional · your latest weigh-in sets your targets')}</span></span><span className="glass flex items-center rounded-xl px-3 py-2"><MorningWeightInput key={selectedLogDate} day={selectedLogDate} kg={selectedLog.weight_kg} unit={weightUnitFromSettings(data.settings)} onSave={(weight_kg) => patchLog({ weight_kg })} className="w-16 bg-transparent text-right font-mono text-base font-bold text-ink outline-none" /><span className="ml-1 text-xs font-semibold text-ink-soft">{weightUnitFromSettings(data.settings)}</span></span></label>
             </div>
           </GlassCard>
           </div>

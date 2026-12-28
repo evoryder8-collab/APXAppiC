@@ -396,6 +396,33 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
+  it('a weight from Apple Health is shown as measured, and a typed one wins', async () => {
+    const account = newAccount(FIRST)
+    account.rows.health_metrics = [{ id: '00000000-0000-4000-8000-0000000000d1', user_id: FIRST, date: TODAY, weight_kg: 72.4, vo2max: null, resting_hr: null }]
+    const backend = new Backend({ [first]: account })
+    const saved = () => backend.rows('daily_logs').find(row => row.user_id === FIRST && row.date === TODAY)?.weight_kg
+    for (const hash of ['', '/nutrition']) {
+      const page = await open(backend, { email: first, hash })
+      const weight = page.getByLabel('Morning weight in kilograms')
+      const measured = page.getByText('72.4 kg from Apple Health')
+      await measured.waitFor()
+      assert.equal(await weight.inputValue(), '')
+      await weight.focus()
+      await weight.blur()
+      assert.equal(saved() ?? null, null, 'a measured weight is never saved as typed')
+      await typeOver(weight, '73')
+      await weight.press('Enter')
+      await waitFor(() => saved() === 73)
+      await measured.waitFor({ state: 'detached' })
+      await weight.fill('')
+      await weight.press('Enter')
+      await waitFor(() => saved() == null)
+      await measured.waitFor()
+      assert.deepEqual(page.errors, [])
+      await page.context().close()
+    }
+  })
+
   it('180 pounds stay 180 pounds', async () => {
     const backend = new Backend({ [first]: newAccount(FIRST, { addons: { weight_unit: 'lb' } }) })
     const saved = () => backend.rows('daily_logs').find(row => row.user_id === FIRST && row.date === TODAY)?.weight_kg as number | undefined
