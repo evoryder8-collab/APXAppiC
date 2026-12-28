@@ -48,9 +48,18 @@ private struct PopUpFlow: ViewModifier {
     }
 
     private func look() async {
+        // As long as the Next card leaves its receipt and the day's moment standing.
+        let stay: TimeInterval = UIAccessibility.isVoiceOverRunning ? 20 : 6
+        var waitedForTheDay: TimeInterval = 0
         while !waiting.isEmpty {
             // The pause comes first: a page the person has just asked for opens before the look.
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            var isBusy = self.isBusy
+            if !isBusy, PopUps.holdsForTheDay(waits: session.dayMoment != nil, waitedFor: waitedForTheDay,
+                                              beganAgo: Date.now.timeIntervalSince(session.dayMomentBegan), stay: stay) {
+                isBusy = true
+                waitedForTheDay += 0.3
+            }
             let next = PopUps.next(waiting, showing: session.popUp,
                                    at: .init(isBusy: isBusy, secondsOpen: Date.now.timeIntervalSince(openedAt)))
             if session.popUp != next { session.popUp = next }

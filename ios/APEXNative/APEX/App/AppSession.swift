@@ -8689,7 +8689,11 @@ final class AppSession {
     }
 
     /// The day the last save completed, until the page that shows it has played it.
-    var dayMoment: Celebration.Moment?
+    var dayMoment: Celebration.Moment? {
+        didSet { if dayMoment == nil, oldValue != nil { dayMomentBegan = .now } }
+    }
+    /// When that page took it to play it.
+    @ObservationIgnored private(set) var dayMomentBegan = Date.distantPast
 
     /// The reminder the person tapped. It waits here until the app is open for the account it belongs to.
     var reminderVisit: ReminderTopic?

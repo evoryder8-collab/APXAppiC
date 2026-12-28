@@ -143,6 +143,28 @@ final class FirstDayUITests: XCTestCase {
         assertJoinSheetOpens(app, after: "the run")
     }
 
+    func testAJoinLinkWaitsForTheMomentOfTheDay() {
+        var app = openNextCard("evening")
+        app.buttons["next-card-yes"].tap()
+        XCTAssertTrue(app.buttons["next-card-undo"].waitForExistence(timeout: 4))
+        openJoinLink(in: app)
+        let moment = app.descendants(matching: .any)["celebration"].firstMatch
+        XCTAssertTrue(moment.waitForExistence(timeout: 12), "the day's moment came first")
+        assertNothingOpens(app, over: "the day's moment")
+        capture("join-link-in-the-day-moment")
+        XCTAssertTrue(moment.waitForNonExistence(timeout: 12))
+        assertJoinSheetOpens(app, after: "the day's moment")
+        app.terminate()
+
+        // In Advanced no card plays it, and the link still opens.
+        app = openNextCard("evening")
+        app.buttons["next-card-yes"].tap()
+        XCTAssertTrue(app.buttons["next-card-undo"].waitForExistence(timeout: 4))
+        app.buttons["ADVANCED"].tap()
+        openJoinLink(in: app)
+        XCTAssertTrue(joinSheet(in: app).waitForExistence(timeout: 15), "a moment nobody can see blocks nothing")
+    }
+
     func testAReminderComesBeforeAJoinLinkAndNeverWithIt() {
         let app = configuredApp()
         app.launchArguments += [

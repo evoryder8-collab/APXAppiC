@@ -35,6 +35,18 @@ final class PopUpTests: XCTestCase {
         XCTAssertEqual(PopUps.next([.reminderVisit], showing: .healthLink, at: calm), .reminderVisit)
     }
 
+    func testNothingOpensBeforeTheMomentOfTheDayOrOverIt() {
+        func holds(waits: Bool, waitedFor: TimeInterval = 0, beganAgo: TimeInterval = .infinity) -> Bool {
+            PopUps.holdsForTheDay(waits: waits, waitedFor: waitedFor, beganAgo: beganAgo, stay: 6)
+        }
+        XCTAssertFalse(holds(waits: false), "No day was completed")
+        XCTAssertTrue(holds(waits: true), "The receipt stands in front of it")
+        XCTAssertTrue(holds(waits: true, waitedFor: 6.5))
+        XCTAssertFalse(holds(waits: true, waitedFor: 8), "Its card is out of sight, so it may never come")
+        XCTAssertTrue(holds(waits: false, beganAgo: 1), "It plays")
+        XCTAssertFalse(holds(waits: false, beganAgo: 6))
+    }
+
     func testAPlanNobodyLookedAtWaitsForItsOwnAccountOnly() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "pop-ups-\(UUID())"))
         let sam = UUID(), alex = UUID()

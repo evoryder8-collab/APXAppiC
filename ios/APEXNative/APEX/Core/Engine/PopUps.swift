@@ -27,6 +27,12 @@ enum PopUps {
         return waiting.sorted().first { !$0.waitsAfterOpening || moment.secondsOpen >= quietSeconds }
     }
 
+    /// The moment of a completed day comes once, so nothing opens before it or over it. The receipt stays in front of it
+    /// for `stay` seconds, then it plays that long. While its card is out of sight it may never come, and holds nobody back.
+    static func holdsForTheDay(waits: Bool, waitedFor: TimeInterval, beganAgo: TimeInterval, stay: TimeInterval) -> Bool {
+        waits ? waitedFor < stay + 2 : beganAgo < stay
+    }
+
     // MARK: - The plan nobody has looked at yet
 
     /// How many sessions a week were asked for (0 without a plan), nil when no reveal waits. The saved plan holds
