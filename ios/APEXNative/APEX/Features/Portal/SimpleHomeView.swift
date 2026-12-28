@@ -1305,6 +1305,8 @@ private struct WaterQuickAddSheet: View {
                     .scrollIndicators(.hidden)
                     .accessibilityIdentifier("hydration-presets")
                     .onChange(of: newButton) { _, new in
+                        // An optional id matches no row.
+                        guard let new else { return }
                         withAnimation(reduceMotion ? nil : .snappy) { row.scrollTo(new, anchor: .trailing) }
                     }
                 }
@@ -1370,7 +1372,7 @@ private struct WaterQuickAddSheet: View {
                     .accessibilityIdentifier("hydration-custom-add")
                 }
                 if let hintML {
-                    let amount = language.format("%d ml", hintML).unbroken
+                    let amount = "\(hintML) \(language.language.locale.millilitre)".unbroken
                     TipRow(
                         text: language.format("You often drink %@. Save it as a button and it takes one tap.", amount),
                         action: (title: language.format("Save %@", amount), perform: { saveButton(hintML) }),

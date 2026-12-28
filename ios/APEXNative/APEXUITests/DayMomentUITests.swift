@@ -34,6 +34,7 @@ final class DayMomentUITests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 4))
         XCTAssertTrue(moment(in: app).waitForExistence(timeout: 12), "It never played before that Undo")
         XCTAssertTrue(becomes(moment(in: app), "label CONTAINS %@", "5 of 5"), moment(in: app).label)
+        sleep(1)
         capture("day-moment")
         XCTAssertTrue(moment(in: app).waitForNonExistence(timeout: 12))
         XCTAssertTrue(nextCardSays("Everything essential is logged", in: app))
@@ -169,7 +170,7 @@ final class DayMomentUITests: XCTestCase {
         app = openNextCard("water", arguments: ["-fitr-ui-test-hints", "water"])
         app.buttons["next-card-change"].tap()
         XCTAssertTrue(app.buttons["hydration-done"].waitForExistence(timeout: 6))
-        XCTAssertTrue(tip(says: "You often drink 330\u{00A0}ml.", in: app))
+        XCTAssertTrue(tip(says: "You often drink 330\u{00A0}mL.", in: app))
         capture("hint-water")
         let button = app.buttons["Add 330 millilitres of Glass"]
         XCTAssertFalse(button.exists)
