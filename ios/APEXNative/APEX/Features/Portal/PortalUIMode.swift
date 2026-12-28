@@ -465,4 +465,10 @@ extension AppSession {
             coachManaged: coachContext.activelyCoached && !policy.canCreateCustomWorkouts,
             followsCoach: policy.canFollowCoachPlan, includeCustom: policy.canCreateCustomWorkouts)
     }
+
+    /// Without a plan nobody can say which days are for training, so every day counts as one.
+    func trains(on date: String) -> Bool {
+        let schedule = trainingSchedule(on: date)
+        return !schedule.hasPrescription || schedule.plans(in: data, on: date, lite: false).contains { !$0.exercises.isEmpty }
+    }
 }

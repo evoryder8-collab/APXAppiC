@@ -122,3 +122,18 @@ enum UsualMeal {
             : left.loggedAt > right.loggedAt
     }
 }
+
+extension UsualMeal.Suggestion {
+    /// The foods in the person's language, or under the name the person gave them.
+    func foodNames(in foods: [Food], language: AppLanguage) -> [String] {
+        let ids = Set(items.compactMap(\.foodID))
+        let known = Dictionary(
+            foods.compactMap { food in UUID(uuidString: food.id).flatMap { ids.contains($0) ? ($0, food) : nil } },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return items.map { item in
+            guard item.personalLabel.isEmpty else { return item.personalLabel }
+            return item.foodID.flatMap { known[$0]?.localizedName(language) } ?? item.name
+        }
+    }
+}

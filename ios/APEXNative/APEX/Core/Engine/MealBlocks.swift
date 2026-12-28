@@ -42,6 +42,13 @@ enum MealBlocks {
         return "dinner"
     }
 
+    /// The blocks with a meal on this day. A planned meal ticked on the website leaves only the tick.
+    static func answered(on day: String, ownerID: UUID, data: DashboardData) -> Set<String> {
+        let ticked = Set(data.mealLogs.lazy.filter { $0.userID == ownerID && $0.date == day }.map(\.mealID))
+        return Set(data.loggedMeals.lazy.filter { $0.userID == ownerID && $0.localDate == day }.map { kind(for: $0) })
+            .union(data.meals.lazy.filter { ticked.contains($0.id) }.map { kind(for: $0) })
+    }
+
     private static func isRecovery(_ name: String) -> Bool {
         let name = name.lowercased()
         return ["post-workout", "post workout", "after training", "recovery", "după antrenament", "หลังฝึก"]

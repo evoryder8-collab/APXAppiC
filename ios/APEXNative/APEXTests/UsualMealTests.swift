@@ -46,6 +46,26 @@ final class UsualMealTests: XCTestCase {
         XCTAssertTrue(suggestions(data, block: "dinner").isEmpty)
     }
 
+    func testAMealIsNamedInThePersonsLanguage() throws {
+        var data = DashboardData.empty
+        for day in 1...2 { add([(oats, 60), (skyr, 200)], daysAgo: day, to: &data) }
+        let known = Food(
+            id: oats.uuidString.lowercased(), ownerUserID: nil, name: "Rolled oats", namesI18n: ["de": "Haferflocken"], brand: nil,
+            barcode: nil, source: "apex_cache", providerProductID: nil, externalImageURL: nil, packageQuantity: nil,
+            nutritionBasis: "per_100g", preparationState: "dry", kcal100: 370, protein100: 13, carbs100: 59, fat100: 7,
+            fibre100: nil, sugar100: nil, saturatedFat100: nil, salt100: nil, servingAmount: nil, servingUnit: nil,
+            servingGramsOrML: nil, pieceGramsOrML: nil, confidence: "verified"
+        )
+        var meal = try XCTUnwrap(suggestions(data).first)
+        XCTAssertEqual(meal.foodNames(in: [known], language: .german), ["Haferflocken", "Food"], "An unknown food keeps the name it was saved with")
+        meal = UsualMeal.Suggestion(
+            id: meal.id, blockKind: meal.blockKind, name: meal.name,
+            items: meal.items.map { var item = $0; item.personalLabel = "Mine"; return item },
+            basis: meal.basis
+        )
+        XCTAssertEqual(meal.foodNames(in: [known], language: .german), ["Mine", "Mine"])
+    }
+
     func testANewHabitReplacesAnOldOneWithinAWeek() {
         var data = DashboardData.empty
         for day in 1...28 { add(day <= 5 ? [(eggs, 120)] : [(skyr, 200)], daysAgo: day, to: &data) }

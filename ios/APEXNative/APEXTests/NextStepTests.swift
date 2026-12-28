@@ -57,12 +57,12 @@ final class NextStepTests: XCTestCase {
 
     private func outcome(
         _ data: DashboardData, at clock: String, planned: [AdaptiveMeal] = [], workouts: [UUID] = [],
-        water: NextStep.Water? = nil, skipped: Set<String> = []
+        trains: Bool = true, water: NextStep.Water? = nil, skipped: Set<String> = []
     ) -> NextStep.Outcome? {
         let parts = clock.split(separator: ":").compactMap { Int($0) }
         return NextStep.current(.init(
             data: data, ownerID: owner, day: today, minute: parts[0] * 60 + parts[1],
-            planned: planned, workouts: workouts, water: water, skipped: skipped
+            planned: planned, workouts: workouts, trains: trains, water: water, skipped: skipped
         ))
     }
 
@@ -142,6 +142,7 @@ final class NextStepTests: XCTestCase {
         guard case .meal(_, .planned(let offered)) = try step(outcome(data, at: "07:20", planned: [plan])).kind
         else { return XCTFail("the plan was not offered") }
         XCTAssertEqual(offered.kcal, 580)
+        data.meals = [source]
         data.mealLogs = [MealLog(id: UUID(), userID: owner, date: today, mealID: source.id, checkedAt: "\(today)T07:00:00Z")]
         XCTAssertEqual(id(outcome(data, at: "07:20", planned: [plan])), "meal:lunch")
     }
@@ -232,6 +233,15 @@ final class NextStepTests: XCTestCase {
         XCTAssertEqual(id(outcome(data, at: "14:00")), "supplements:Morning")
         take([data.supplements[0]], in: &data)
         XCTAssertEqual(try step(outcome(data, at: "14:00")).minute, 1_230)
+    }
+
+    func testASupplementForTrainingDaysIsLeftOutOnARestDay() {
+        var data = account()
+        for slot in ["breakfast", "lunch", "dinner"] { eat(skyr, slot: slot, daysAgo: 0, in: &data) }
+        data.supplements = [supplement("Citrulline", group: "Pre-workout", offset: -30)]
+        data.supplements[0].trainingDaysOnly = true
+        XCTAssertEqual(id(outcome(data, at: "18:40")), "supplements:Pre-workout")
+        XCTAssertEqual(outcome(data, at: "18:40", trains: false), .allDone)
     }
 
     func testOnADayWithTwoSessionsTheSecondFollowsTheFirst() {

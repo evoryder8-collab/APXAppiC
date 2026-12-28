@@ -282,7 +282,7 @@ struct NextStepCard: View {
             case .last(let day):
                 "\(name) · \(language.text(day == APEXDateMath.adding(days: -1, to: self.day) ? "Same as yesterday" : "Same as last time"))"
             }
-            face.title = list(suggestion.items.map { $0.personalLabel.isEmpty ? language.text($0.name) : $0.personalLabel })
+            face.title = list(suggestion.foodNames(in: session.data.foods, language: language.language))
             face.detail = language.format("%d kcal", Int(suggestion.kcal.rounded()))
         case .planned(let meal):
             face.eyebrow = "\(language.text("Planned meal")) · \(name)"
@@ -320,7 +320,7 @@ struct NextStepCard: View {
         let now = Date.now
         let next = NextStep.current(NextStep.Input(
             data: session.data, ownerID: ownerID, day: day, minute: NextStep.minute(at: now, in: session.data),
-            planned: planned(), workouts: sessions.map(\.day.id),
+            planned: planned(), workouts: sessions.map(\.day.id), trains: session.trains(on: day),
             water: addons?["simple_next_card_water"]?.boolValue == false ? nil : NextStep.Water(
                 intakeML: session.hydrationIntakeML(on: date),
                 targetML: session.hydrationTargetResolution(on: date).targetML, glassML: glassML

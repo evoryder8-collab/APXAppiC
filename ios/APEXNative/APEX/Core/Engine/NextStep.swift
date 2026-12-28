@@ -45,6 +45,8 @@ enum NextStep {
         var planned: [AdaptiveMeal] = []
         /// The day's unfinished workouts in their order.
         var workouts: [UUID] = []
+        /// False on a rest day.
+        var trains = true
         /// Nil when the person does not want water offered.
         var water: Water?
         var skipped: Set<String> = []
@@ -109,16 +111,8 @@ enum NextStep {
     // MARK: - Meals
 
     private static func meals(_ input: Input) -> [Candidate] {
-        let logged = Set(input.data.loggedMeals.lazy
-            .filter { $0.userID == input.ownerID && $0.localDate == input.day }
-            .map { MealBlocks.kind(for: $0) })
-        let ticked = Set(input.data.mealLogs.lazy
-            .filter { $0.userID == input.ownerID && $0.date == input.day }
-            .map(\.mealID))
+        let done = MealBlocks.answered(on: input.day, ownerID: input.ownerID, data: input.data)
         let planned = Dictionary(grouping: input.planned) { MealBlocks.kind(for: $0.source) }
-        func isDone(_ kind: String) -> Bool {
-            logged.contains(kind) || planned[kind]?.contains { ticked.contains($0.id) } == true
-        }
         func offer(_ kind: String) -> MealOffer {
             if let plan = planned[kind]?.min(by: { $0.source.time < $1.source.time }) { return .planned(plan) }
             return UsualMeal.suggestions(block: kind, on: input.day, ownerID: input.ownerID, data: input.data, limit: 1)
@@ -127,13 +121,13 @@ enum NextStep {
         // Not everyone has a snack or an evening meal: those count only for a person who eats or plans them.
         let meals = MealBlocks.enabled(input.data.settings?.addons["meal_blocks"])
             .map { (block: $0, offer: offer($0.kind)) }
-            .filter { !["snack", "post_workout"].contains($0.block.kind) || isDone($0.block.kind) || $0.offer != .unknown }
+            .filter { !["snack", "post_workout"].contains($0.block.kind) || done.contains($0.block.kind) || $0.offer != .unknown }
         let leavesFoodOut = leavesFoodOut(input)
-        return meals.filter { !isDone($0.block.kind) && !($0.offer == .unknown && leavesFoodOut) }.map { block, offer in
-            let start = minutes(block.time) ?? 0
+        return meals.filter { !done.contains($0.block.kind) && !($0.offer == .unknown && leavesFoodOut) }.map { block, offer in
+            let start = DayClock.minutes(block.time) ?? 0
             return Candidate(
                 id: "meal:\(block.kind)", minute: start,
-                until: meals.compactMap { minutes($0.block.time) }.filter { $0 > start }.min() ?? 1_440,
+                until: meals.compactMap { DayClock.minutes($0.block.time) }.filter { $0 > start }.min() ?? 1_440,
                 // A known meal is one tap and soon too late. An unknown one must not hide what the person does use.
                 rank: offer == .unknown ? 2 : 0, kind: .meal(block, offer)
             )
@@ -159,25 +153,7 @@ enum NextStep {
         let taken = Set(input.data.supplementLogs.lazy
             .filter { $0.userID == input.ownerID && $0.date == input.day }
             .map(\.supplementID))
-        let training = trainingMinute(input)
-        let waking = wakingMinutes(input)
-        /// Supplements added from the catalogue have no clock of their own, only a part of the day as their group.
-        func time(_ supplement: Supplement) -> (minute: Int, isLoose: Bool) {
-            if let clock = supplement.clockTime.flatMap(minutes) { return (clock, false) }
-            if let offset = supplement.offsetMinutes, offset != 0 { return (training + offset, false) }
-            return switch supplement.groupLabel {
-            case "Morning", "Any time", "With food": (waking.lowerBound, true)
-            case "Evening", "Before bed": (min(waking.upperBound, 1_440) - 60, true)
-            default: (training, false)
-            }
-        }
-        let groups = Dictionary(grouping: input.data.supplements.filter { $0.userID == input.ownerID && !$0.archived }, by: \.groupLabel)
-            .map { label, items in
-                let times = items.map(time)
-                return (label: label, items: items.sorted { $0.sortOrder < $1.sortOrder },
-                        minute: min(1_439, max(0, times.map(\.minute).min() ?? 0)), isLoose: times.contains(where: \.isLoose))
-            }
-        return groups.compactMap { group in
+        return SupplementGroup.all(ownerID: input.ownerID, data: input.data, trains: input.trains).compactMap { group in
             let open = group.items.filter { !taken.contains($0.id) }
             guard !open.isEmpty else { return nil }
             // Nobody is asked about the morning's supplements in the evening.
@@ -190,34 +166,17 @@ enum NextStep {
     private static func workouts(_ input: Input) -> [Candidate] {
         guard let first = input.workouts.first(where: { !input.skipped.contains("workout:\($0)") }) ?? input.workouts.first
         else { return [] }
-        return [Candidate(id: "workout:\(first)", minute: trainingMinute(input), kind: .workout(first))]
-    }
-
-    private static func trainingMinute(_ input: Input) -> Int {
-        minutes(input.data.profile?.trainingTime ?? "") ?? 19 * 60
+        return [Candidate(id: "workout:\(first)", minute: DayClock.trainingMinute(input.data), kind: .workout(first))]
     }
 
     // MARK: - Water
 
-    /// The hours the water reminder of this account counts as awake.
-    private static func wakingMinutes(_ input: Input) -> ClosedRange<Int> {
-        let stored = input.data.hydrationPreferences.flatMap { $0.userID == input.ownerID ? $0 : nil }
-        let wake = stored?.quietHoursEndMinutes ?? WatchHydrationPreferences.default.quietHoursEndMinutes
-        let sleep = stored?.quietHoursStartMinutes ?? WatchHydrationPreferences.default.quietHoursStartMinutes
-        return wake...(sleep > wake ? sleep : sleep + 1_440)
-    }
-
     /// What an even spread of the goal would hold by now, once the person is at least one glass behind it.
     private static func evenWater(_ water: Water, _ input: Input) -> Int? {
-        let waking = wakingMinutes(input)
+        let waking = DayClock.waking(ownerID: input.ownerID, data: input.data)
         let share = Double(input.minute - waking.lowerBound) / Double(waking.upperBound - waking.lowerBound)
         let even = Int(Double(water.targetML) * min(1, max(0, share)))
         let behind = even - water.intakeML
         return behind > 0 && behind >= min(water.glassML, water.targetML - water.intakeML) ? even : nil
-    }
-
-    private static func minutes(_ clock: String) -> Int? {
-        let parts = clock.split(separator: ":").compactMap { Int($0) }
-        return parts.count >= 2 ? parts[0] * 60 + parts[1] : nil
     }
 }
