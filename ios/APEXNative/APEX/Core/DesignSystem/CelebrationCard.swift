@@ -129,7 +129,7 @@ struct CelebrationCard: View {
         return VStack(spacing: 0) {
             hero(main).padding(20)
             if !lines.isEmpty {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: textSize.isAccessibilitySize ? 30 : 16) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { index, face in
                         line(face).modifier(FadesIn(shown: landed, animation: arrives(APEXMotion.calm, at: 0.88 + Double(index) * 0.08)))
                     }
@@ -189,44 +189,42 @@ struct CelebrationCard: View {
         .modifier(FadesIn(shown: landed, animation: arrives(APEXMotion.calm, at: 0.8)))
     }
 
-    /// What else was earned, with its number at the end of the line, or under the words where both do not fit.
+    /// What else was earned, with its number at the end of the line, or under the title where both do not fit.
     private func line(_ face: Face) -> some View {
-        StackingRow(spacing: 14) {
+        StackingRow(spacing: textSize.isAccessibilitySize ? 6 : 14) {
             Group {
                 if let emblem = face.emblem {
-                    self.emblem(emblem, size: 32)
+                    self.emblem(emblem, size: textSize.isAccessibilitySize ? 48 : 32)
                 } else {
-                    Image(systemName: face.symbol).font(.system(size: 18, weight: .semibold))
+                    Image(systemName: face.symbol).font(APEXFont.body(18, weight: .semibold, cap: 32))
                 }
             }
-            .frame(width: 32)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    lineWords(face)
-                    Spacer(minLength: 0)
-                    lineNumber(face)
+            .frame(minWidth: textSize.isAccessibilitySize ? nil : 32)
+            VStack(alignment: .leading, spacing: 2) {
+                let title = Text(face.title).font(APEXFont.body(16, weight: .bold, cap: 36))
+                if let figure = face.figure {
+                    let number = Text(figure).font(APEXFont.display(17, cap: 36))
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            title
+                            Spacer(minLength: 0)
+                            number
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            title
+                            number
+                        }
+                    }
+                } else {
+                    title
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    lineWords(face)
-                    lineNumber(face)
+                if let detail = face.detail {
+                    Text(detail).font(APEXFont.body(14, weight: .medium, cap: 34)).foregroundStyle(quiet)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func lineWords(_ face: Face) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(face.title).font(APEXFont.body(16, weight: .bold, cap: 36))
-            if let detail = face.detail {
-                Text(detail).font(APEXFont.body(14, weight: .medium, cap: 34)).foregroundStyle(quiet)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    @ViewBuilder private func lineNumber(_ face: Face) -> some View {
-        if let figure = face.figure { Text(figure).font(APEXFont.display(17, cap: 36)) }
     }
 
     /// The digits are large, the words between them small. A line may break between the two, never inside one.
@@ -234,15 +232,16 @@ struct CelebrationCard: View {
         let parts = figure.split(separator: " ")
         let isDigits = parts.map { $0.contains(where: \.isNumber) }
         let large = isDigits.filter { $0 }.count > 1 ? size * 0.76 : size
+        let small = max(large * 0.42, 19)
         var text = AttributedString()
         for (index, part) in parts.enumerated() {
             if index > 0 {
                 var gap = AttributedString(parts[index - 1] == "×" ? "\u{00A0}" : " ")
-                gap.font = APEXFont.display(large * 0.42)
+                gap.font = APEXFont.display(small)
                 text += gap
             }
             var piece = AttributedString(String(part))
-            piece.font = APEXFont.display(isDigits[index] ? large : large * 0.42)
+            piece.font = APEXFont.display(isDigits[index] ? large : small)
             text += piece
         }
         return Text(text)
@@ -319,7 +318,7 @@ struct CelebrationCard: View {
             return Face(title: language.text("First workout"))
         case .rank(let track, let tier):
             let name = ExerciseRanks.rankNames.indices.contains(tier - 1) ? language.text(ExerciseRanks.rankNames[tier - 1]) : ""
-            return Face(emblem: .rank(tier), title: name, detail: "\(language.text("Rank up")) · \(rankMovementName(track, language))")
+            return Face(emblem: .rank(tier), title: name, detail: "\(language.text("Rank up")): \(rankMovementName(track, language))")
         case .chapter(let number):
             return Face(emblem: .medal(.gold, nil), title: language.format("Chapter %d complete", number),
                         detail: number == 1 && !SkillMedals.chapterTwo.isEmpty ? language.text("Chapter 2 unlocked") : nil)

@@ -84,7 +84,7 @@ struct CelebrationGallery: View {
     static let moments: [(name: String, moment: Celebration.Moment)] = {
         let id = UUID()
         let volume = Celebration.Event.workout(id, .volume(kg: 4_320))
-        let best = Celebration.Event.newBest(exercise: "Dumbbell overhead press", kg: 22.5, reps: 8, workout: id)
+        let best = Celebration.Event.newBest(exercise: "Dumbbell Overhead Press", kg: 22.5, reps: 8, workout: id)
         return [
             ("workout", [volume]),
             ("sets", [.workout(id, .sets(18))]),

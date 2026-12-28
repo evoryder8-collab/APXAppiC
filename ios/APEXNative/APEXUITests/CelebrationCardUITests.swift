@@ -15,7 +15,7 @@ final class CelebrationCardUITests: XCTestCase {
         XCTAssertEqual(spoken["workout"], "Workout saved, 4,320 kilograms.")
         XCTAssertEqual(spoken["sets"], "Workout saved, 18 sets.")
         XCTAssertEqual(spoken["nosets"], "Workout saved.")
-        XCTAssertEqual(spoken["best"], "New personal record, 22.5 kilograms, 8 reps, Dumbbell overhead press. Workout saved, 4,320 kilograms.")
+        XCTAssertEqual(spoken["best"], "New personal record, 22.5 kilograms, 8 reps, Dumbbell Overhead Press. Workout saved, 4,320 kilograms.")
         XCTAssertEqual(spoken["first"], "First workout, 4,320 kilograms. Bronze medal, L-Sit.")
         XCTAssertEqual(spoken["chapter"], "Chapter 1 complete, Chapter 2 unlocked. Gold medal, Single-Leg Stand. Workout saved, 4,320 kilograms.")
         XCTAssertEqual(spoken["week"], "Full week, 3 of 3. Workout saved, 4,320 kilograms.")
