@@ -453,7 +453,7 @@ struct MealComposerView: View {
         let kcal = Int(items.reduce(0) { $0 + $1.nutrients.kcal }.rounded())
         return Button {
             guard draft.items.isEmpty else { return }
-            withAnimation(.snappy) { draft.items = items }
+            draft.items = items
             if let name, draft.displayName == request.displayName, !isBlockName(name) { draft.displayName = name }
         } label: {
             HStack(spacing: 12) {

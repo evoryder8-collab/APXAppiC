@@ -113,7 +113,7 @@ enum FoodPortionMath {
             || providerID.hasPrefix("kfc-ch:")
             || providerID.hasPrefix("popeyes-ch:")
         // A label that was typed in per serving is eaten in servings.
-        if wholeItemRestaurantReference || food.source == "private", food.servingUnit == "serving", units.contains(.serving) {
+        if wholeItemRestaurantReference || food.ownerUserID != nil, food.servingUnit == "serving", units.contains(.serving) {
             return (food.servingAmount ?? 1, .serving)
         }
         return (100, units.first ?? .grams)
