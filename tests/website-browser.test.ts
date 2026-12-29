@@ -39,6 +39,11 @@ function accountWithPreset(food: { id: string } = egg) {
   return account
 }
 
+/** The page moves the focus one frame after it has drawn. Fails when the focus never arrives. */
+async function focused(field: Locator) {
+  await field.page().waitForFunction(element => element === document.activeElement, await field.elementHandle())
+}
+
 /** Types over the current value the way a person does, key by key. */
 async function typeOver(field: Locator, text: string) {
   await field.click()
@@ -393,12 +398,12 @@ describe('the website for a stranger', () => {
     await add.press('Enter')
     await page.keyboard.press('Escape')
     await label.waitFor({ state: 'detached' })
-    assert.equal(await add.evaluate(button => button === document.activeElement), true, 'the keyboard goes on where it was')
+    await focused(add) // the keyboard goes on where it was
     await add.click()
     await label.getByText(`The next scan of barcode ${code} finds this food.`).waitFor()
     await label.getByRole('button', { name: 'Save', exact: true }).click()
     await label.getByText('Give the food a name.').waitFor()
-    assert.equal(await label.getByLabel('Name', { exact: true }).evaluate(field => field === document.activeElement), true)
+    await focused(label.getByLabel('Name', { exact: true }))
     await label.getByLabel('The label says').selectOption('Per serving')
     await type({ Name: 'Oat bar', 'Weight of one serving': '40', Calories: '16', Protein: '4', Carbs: '24', Fat: '5,2' })
     await label.getByRole('button', { name: 'Save', exact: true }).click()
