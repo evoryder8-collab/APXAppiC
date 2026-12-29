@@ -72,11 +72,10 @@ struct SponsoredSimpleWorkoutTests {
     @Test
     func simpleViewUsesCompleteSelectionAndChecksDirectPresentation() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("APEX/Features/Portal/SimpleHomeView.swift"))
-        #expect(source.contains("session.trainingSchedule(on: today)"))
-        let cover = try #require(source.range(of: ".fullScreenCover(isPresented: $showWorkout)"))
-        let player = try #require(source.range(of: "WorkoutPlayerView(", range: cover.upperBound..<source.endIndex))
-        #expect(source[cover.upperBound..<player.lowerBound].contains("SimpleHomeLogic.canPresentGuidedWorkout("))
+        #expect(try simpleHomeSource().contains("session.trainingSchedule(on: today)"))
+        let source = try String(contentsOf: root.appendingPathComponent("APEX/Features/Portal/DailyWorkoutPlayer.swift"))
+        let player = try #require(source.range(of: "WorkoutView("))
+        #expect(source[..<player.lowerBound].contains("SimpleHomeLogic.canPresentGuidedWorkout("))
     }
 }
 

@@ -5,6 +5,7 @@ private struct ReminderFlow: ViewModifier {
     @Environment(AppSession.self) private var session
     @State private var meal: MealComposerRequest?
     @State private var stack: StackDay?
+    @State private var workout: Workout?
     @State private var showsReminders = false
 
     private struct StackDay: Identifiable {
@@ -12,10 +13,19 @@ private struct ReminderFlow: ViewModifier {
         let date: Date
     }
 
+    private struct Workout: Identifiable {
+        let id: UUID
+        let day: String
+        let lite: Bool
+    }
+
     func body(content: Content) -> some View {
         content
             .onChange(of: session.popUp) { _, popUp in if popUp == .reminderVisit { open() } }
             .fullScreenCover(item: $meal) { MealComposerView(request: $0) }
+            .fullScreenCover(item: $workout) { item in
+                DailyWorkoutPlayer(dayID: item.id, date: item.day, lite: item.lite) { workout = nil }
+            }
             .apexPopover(item: $stack) { day in
                 SupplementStackEditor(date: day.date, onClose: { stack = nil })
             }
@@ -37,6 +47,9 @@ private struct ReminderFlow: ViewModifier {
             session.browsingDate = date(day)
             session.navigationPath = session.interfaceMode == .simple ? [] : [.nutrition]
         case .supplements(let day): stack = StackDay(id: day, date: date(day))
+        case .workout(let day, let id):
+            guard let item = session.dailyTrainingSessions(on: day).first(where: { $0.id == id }) else { return }
+            workout = Workout(id: id, day: day, lite: item.resumeLite ?? false)
         case .reminders: showsReminders = true
         }
     }

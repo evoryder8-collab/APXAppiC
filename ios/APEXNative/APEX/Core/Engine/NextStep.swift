@@ -158,18 +158,53 @@ enum NextStep {
         left.minute == right.minute ? left.id < right.id : left.minute < right.minute
     }
 
+    // MARK: - What a person asks for by its name
+
+    /// One meal as the card would offer it, also before and after its time.
+    static func meal(_ kind: String, _ input: Input) -> Step? {
+        MealBlocks.normalized(input.data.settings?.addons["meal_blocks"]).first { $0.kind == kind }.map {
+            Step(id: "meal:\(kind)", minute: DayClock.minutes($0.time) ?? 0, isDue: true, kind: .meal($0, offer(kind, input)))
+        }
+    }
+
+    /// The meal of this hour. Once it is logged, an hour early is already the next one. Nobody has eaten before the
+    /// first, so that one counts three hours early. At night there is none.
+    static func mealNow(_ input: Input) -> String? {
+        let meals = MealBlocks.asked(on: input.day, ownerID: input.ownerID, data: input.data)
+            .map { (kind: $0.kind, start: DayClock.minutes($0.time) ?? 0) }
+        let begun = meals.last { $0.start <= input.minute }
+        if let begun, !MealBlocks.answered(on: input.day, ownerID: input.ownerID, data: input.data).contains(begun.kind) { return begun.kind }
+        if let next = meals.first(where: { $0.start > input.minute }), next.start - input.minute <= (begun == nil ? 180 : 60) { return next.kind }
+        return begun?.kind
+    }
+
+    /// Every supplement whose time it is, as one step, because the order names none of them. Empty once they are taken.
+    static func supplementsNow(_ input: Input) -> Step? {
+        let due = SupplementGroup.all(ownerID: input.ownerID, data: input.data, trains: input.trains)
+            .filter { $0.minute <= input.minute && input.minute < end(of: $0) }
+            .sorted { ($0.minute, $0.label) < ($1.minute, $1.label) }
+        guard let last = due.last else { return nil }
+        let taken = taken(input), open = due.flatMap(\.items).filter { !taken.contains($0.id) }
+        return Step(id: "supplements", minute: last.minute, isDue: true, kind: .supplements(label: last.label, open: open))
+    }
+
+    static func workoutNow(_ input: Input) -> Step? {
+        workouts(input).first.map { Step(id: $0.id, minute: $0.minute, isDue: true, kind: $0.kind) }
+    }
+
     // MARK: - Meals
+
+    private static func offer(_ kind: String, _ input: Input) -> MealOffer {
+        let planned = input.planned.filter { MealBlocks.kind(for: $0.source) == kind }
+        if let plan = planned.min(by: { $0.source.time < $1.source.time }) { return .planned(plan) }
+        return UsualMeal.suggestions(block: kind, on: input.day, ownerID: input.ownerID, data: input.data, limit: 1)
+            .first.map(MealOffer.usual) ?? .unknown
+    }
 
     private static func meals(_ input: Input) -> [Candidate] {
         let done = MealBlocks.answered(on: input.day, ownerID: input.ownerID, data: input.data)
-        let planned = Dictionary(grouping: input.planned) { MealBlocks.kind(for: $0.source) }
-        func offer(_ kind: String) -> MealOffer {
-            if let plan = planned[kind]?.min(by: { $0.source.time < $1.source.time }) { return .planned(plan) }
-            return UsualMeal.suggestions(block: kind, on: input.day, ownerID: input.ownerID, data: input.data, limit: 1)
-                .first.map(MealOffer.usual) ?? .unknown
-        }
         let meals = MealBlocks.asked(on: input.day, ownerID: input.ownerID, data: input.data)
-            .map { (block: $0, offer: offer($0.kind)) }
+            .map { (block: $0, offer: offer($0.kind, input)) }
         let leavesFoodOut = leavesFoodOut(input)
         return meals.filter { !done.contains($0.block.kind) && !($0.offer == .unknown && leavesFoodOut) }.map { block, offer in
             let start = DayClock.minutes(block.time) ?? 0
@@ -198,17 +233,20 @@ enum NextStep {
     // MARK: - Supplements and training
 
     private static func supplements(_ input: Input) -> [Candidate] {
-        let taken = Set(input.data.supplementLogs.lazy
-            .filter { $0.userID == input.ownerID && $0.date == input.day }
-            .map(\.supplementID))
+        let taken = taken(input)
         return SupplementGroup.all(ownerID: input.ownerID, data: input.data, trains: input.trains).compactMap { group in
             let open = group.items.filter { !taken.contains($0.id) }
             guard !open.isEmpty else { return nil }
-            // Nobody is asked about the morning's supplements in the evening.
             return Candidate(id: ["supplements", String(group.minute), group.label].joined(separator: ":"), minute: group.minute,
-                             until: group.isLoose ? 1_440 : group.minute + 360,
-                             kind: .supplements(label: group.label, open: open))
+                             until: end(of: group), kind: .supplements(label: group.label, open: open))
         }
+    }
+
+    /// Nobody is asked about the morning's supplements in the evening.
+    private static func end(of group: SupplementGroup) -> Int { group.isLoose ? 1_440 : group.minute + 360 }
+
+    private static func taken(_ input: Input) -> Set<UUID> {
+        Set(input.data.supplementLogs.lazy.filter { $0.userID == input.ownerID && $0.date == input.day }.map(\.supplementID))
     }
 
     private static func workouts(_ input: Input) -> [Candidate] {

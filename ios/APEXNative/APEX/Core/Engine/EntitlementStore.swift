@@ -66,6 +66,22 @@ final class EntitlementStore {
 
     var isUnlocked: Bool { Entitlement.isUnlocked(access) }
 
+    /// Why this account cannot be used now, in English for the tables.
+    var recoverySentence: String {
+        switch recoveryReason {
+        case .updateRequired:
+            "This version of FITR MAX needs an update before it can open this account. Your account data has not been changed."
+        case .revoked:
+            "Access for this account has been revoked. Your account data has not been changed."
+        case .expired:
+            "Access for this account has expired. Your account data has not been changed."
+        case .locked:
+            "This account does not currently have access. Your account data has not been changed."
+        case .unavailable, nil:
+            "FITR MAX could not confirm access for this account. Your account data has not been changed."
+        }
+    }
+
     func allows(_ feature: Entitlement.CoachFeature) -> Bool {
         Entitlement.allows(feature, access: access)
     }

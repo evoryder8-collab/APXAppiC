@@ -102,6 +102,8 @@ function strip(source) {
     /* Nutrient identifiers are protocol keys. Their paired display values are
        still audited through every locale table, where they are real UI copy. */
     .replace(/private\s+static\s+let\s+displayKeys\s*:\s*\[String:\s*String\]\s*=\s*\[[\s\S]*?\n\s*\]\s*/g, ' ')
+    /* Siri's phrases have their own catalogue. tests/localisation-coverage-policy.test.ts compares the two. */
+    .replace(/phrases:\s*\[[^\]]*\]/g, ' ')
     .replace(/#"(?:[^"\\\n]|\\.)*"#/g, ' ')
     /* Scripts injected into the figure's web view are code, not copy. */
     .replace(/"[^"\n]*(?:document\.|window\.|getElementById|style\.)[^"\n]*"/g, ' ')
