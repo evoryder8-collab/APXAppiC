@@ -85,7 +85,7 @@ private struct TrophyStage: UIViewRepresentable {
         let hand = context.coordinator
         hand.isCalm = !turnsIn
         hand.onLanded = onLanded
-        hand.opening = Task {
+        hand.opening = Task { [hand] in
             // Solids, studio and shaders are made ready beside the main thread, so the page's own opening stays smooth.
             let scene = await TrophyScene.ready(trophy)
             guard !Task.isCancelled else { return }
