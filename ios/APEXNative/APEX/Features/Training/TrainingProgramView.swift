@@ -4321,16 +4321,17 @@ struct WorkoutPlayerView: View {
                     let earned = session.moment(after: finished, operation: operation)
                     clearDraft()
                     stopWatchSession()
-                    if setInputs.contains(where: { !$0.skipped }) {
-                        let praise = voiceOn ? VoicePart.boost(.done) : nil
-                        WorkoutAudioCoach.shared.speak([.line("cue.complete", fallback: language.text("Session complete"))] + [praise].compactMap { $0 },
-                                                       enabled: voiceOn)
-                    }
                     await earned.wait(atMost: FinishedSession.patience)
                     guard session.accountOperationIsCurrent(operation) else { return }
                     completedSession = FinishedSession(id: finished)
                     let moment = await earned.value
                     completedSession?.moment = moment
+                    // A big moment has a sound of its own. Closed already, the receipt needs no word any more.
+                    if completedSession != nil, moment?.isBig != true, setInputs.contains(where: { !$0.skipped }) {
+                        let praise = voiceOn ? VoicePart.boost(.done) : nil
+                        WorkoutAudioCoach.shared.speak([.line("cue.complete", fallback: language.text("Session complete"))] + [praise].compactMap { $0 },
+                                                       enabled: voiceOn)
+                    }
                 } else {
                     completionError = true
                 }

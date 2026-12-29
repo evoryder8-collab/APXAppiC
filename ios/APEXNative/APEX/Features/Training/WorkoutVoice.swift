@@ -184,6 +184,29 @@ private final class WorkoutSound: @unchecked Sendable {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
+
+    // The recorded sound of a big moment, touched on `queue` only.
+    nonisolated(unsafe) private static var chime: AVAudioPlayer?
+
+    /// `.ambient` keeps to the silent switch and leaves other apps' music alone.
+    static func prepareChime(_ file: URL) {
+        queue.async {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient)
+            chime = try? AVAudioPlayer(contentsOf: file)
+            chime?.prepareToPlay()
+        }
+    }
+
+    static func ringChime() { queue.async { chime?.play() } }
+
+    static func fadeChime() {
+        queue.async {
+            guard let fading = chime else { return }
+            chime = nil
+            fading.setVolume(0, fadeDuration: 0.3)
+            queue.asyncAfter(deadline: .now() + 0.35) { fading.stop() }
+        }
+    }
 }
 
 /// The rep beep and the spoken lines share one audio session and one engine, so they mix instead of ducking
@@ -205,6 +228,8 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
     private var closings = 0
     private var completion: (@MainActor () -> Void)?
     private var speaking: ObjectIdentifier?
+    /// From the first word of a line to its last, recorded or not.
+    private var isTalking = false
     /// Set per line: the recorded coach is speaking it, so the phone's own voice says none of it.
     private var recordedCoach = false
 
@@ -237,10 +262,23 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
+    /// Gets the sound of a big moment ready. While the coach has the word, the moment stays silent.
+    func prepareChime(_ file: URL?) {
+        guard let file, !isTalking else { return }
+        // The coach's session ignores the silent switch.
+        end()
+        WorkoutSound.prepareChime(file)
+    }
+
+    func ringChime() { WorkoutSound.ringChime() }
+
+    func fadeChime() { WorkoutSound.fadeChime() }
+
     func stop() {
         generation += 1
         queue = []
         completion = nil
+        isTalking = false
         sound?.voicePlayer.stop()
         if speaking != nil { speaker.stopSpeaking(at: .immediate) }
         speaking = nil
@@ -260,6 +298,7 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
         stop()
         guard enabled, !parts.isEmpty else { onFinished?(); return }
         completion = onFinished
+        isTalking = true
         let current = generation
         Task {
             guard current == generation else { return }
@@ -275,6 +314,7 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
         guard !queue.isEmpty else {
             let callback = completion
             completion = nil
+            isTalking = false
             callback?()
             return
         }

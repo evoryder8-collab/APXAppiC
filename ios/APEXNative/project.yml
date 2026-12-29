@@ -43,6 +43,7 @@ targets:
           - Resources/GuidedArtwork
           - Resources/ReportFonts
           - Resources/WorkoutVoice
+          - Resources/MomentSounds
       - path: ../../shared/push-up-load-guide.json
         buildPhase: resources
       - path: ../../shared/unilateral-load-guide.json
@@ -74,6 +75,9 @@ targets:
         type: folder
         buildPhase: resources
       - path: APEX/Resources/WorkoutVoice
+        type: folder
+        buildPhase: resources
+      - path: APEX/Resources/MomentSounds
         type: folder
         buildPhase: resources
     resources:

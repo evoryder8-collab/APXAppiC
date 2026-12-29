@@ -195,6 +195,7 @@ const internalLiterals = {
   'AvatarReport.swift': ['Archivo_Expanded-ExtraBold', 'ReportFonts', 'ArchivoExpanded-ExtraBold'],
   // Recorded voice clip names and their folders.
   'WorkoutVoice.swift': ['WorkoutVoice/ ', 'WorkoutVoice/ / .mp3'],
+  'BigMoment.swift': ['MomentSounds'],
   'TrainingProgramView.swift': ['count. .push', 'set. . . '],
 }
 

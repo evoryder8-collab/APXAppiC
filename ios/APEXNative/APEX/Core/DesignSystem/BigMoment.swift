@@ -49,6 +49,19 @@ extension Celebration.Moment {
     }
 }
 
+extension Trophy {
+    /// Real recordings. Where they come from stands in docs/moment-sounds.md.
+    var chime: URL? {
+        let name = switch self {
+        case .firstWorkout: "first-workout"
+        case .rank: "rank"
+        case .chapter: "chapter"
+        case .week: "week"
+        }
+        return Bundle.main.url(forResource: name, withExtension: "m4a", subdirectory: "MomentSounds")
+    }
+}
+
 /// One rare achievement on a dark stage: its object, the person's own number and the words of the card.
 /// It stands in nobody's way: a tap anywhere but on Share ends it, from the first frame.
 struct BigMoment: View {
@@ -70,7 +83,10 @@ struct BigMoment: View {
             Spacer(minLength: 0)
             if let trophy = moment.trophy {
                 // The buttons and the words take the room they need first, so with large text the object gets smaller.
-                TrophyView(trophy: trophy) { hasLanded = true }
+                TrophyView(trophy: trophy) {
+                    hasLanded = true
+                    WorkoutAudioCoach.shared.ringChime()
+                }
                     .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 400)
                     .background {
                         MomentLamp(tint: trophy.tint)
@@ -78,6 +94,8 @@ struct BigMoment: View {
                             .animation(.easeOut(duration: 0.7), value: hasLanded)
                     }
                     .layoutPriority(1)
+                    .onAppear { WorkoutAudioCoach.shared.prepareChime(trophy.chime) }
+                    .onDisappear { WorkoutAudioCoach.shared.fadeChime() }
             }
             ScrollView {
                 said.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
