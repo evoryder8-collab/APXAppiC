@@ -1004,6 +1004,10 @@ final class AppSession {
             return
         }
         if ProcessInfo.processInfo.arguments.contains("-apex-ui-test") {
+            let closed = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["fitr-ui-test-closed"]
+            UserDefaults.standard.set(closed, forKey: "fitr-ui-test-closed")
+        }
+        if APEXRuntimeEnvironment.usesLocalUITestFixture() {
             /* Preferences outlive a relaunch, so one test could otherwise hand
                the next a screen with different sections open. Start every run
                from the same layout. */
@@ -1033,7 +1037,7 @@ final class AppSession {
                 APEXDebugFixture.foodGaps(in: &data)
                 navigationPath = [.nutrition]
             }
-            if let step = defaults.string(forKey: "fitr-ui-test-next-card") {
+            if let step = defaults.string(forKey: "fitr-ui-test-next-card") ?? APEXRuntimeEnvironment.closedFixture {
                 APEXDebugFixture.nextCard(step, in: &data)
             }
             if let hints = defaults.string(forKey: "fitr-ui-test-hints") { APEXDebugFixture.hints(hints, in: &data) }

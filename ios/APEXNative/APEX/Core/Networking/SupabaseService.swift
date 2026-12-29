@@ -11,10 +11,19 @@ enum APEXRuntimeEnvironment {
         #if DEBUG
         arguments.contains("-apex-ui-test")
             || arguments.contains("-apex-ui-test-first-run")
+            || closedFixture != nil
         #else
         false
         #endif
     }
+
+    #if DEBUG
+    /// iOS starts a closed app without arguments. A screen test that quits the app with `-fitr-ui-test-closed <card>` leaves
+    /// the same person for that start. Unit tests never see it.
+    static var closedFixture: String? {
+        NSClassFromString("XCTestCase") == nil ? UserDefaults.standard.string(forKey: "fitr-ui-test-closed") : nil
+    }
+    #endif
 }
 
 struct ProfileCreationRequest: Encodable, Sendable {
