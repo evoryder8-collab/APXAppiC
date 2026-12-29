@@ -116,7 +116,7 @@ extension AppSession {
                 return (language.text("Already logged. Nothing was added."), topic.subject)
             }
             guard let planned = plannedMeals(on: day).first(where: { $0.id == id }) else { throw CancellationError() }
-            try await togglePlannedMeal(planned, on: date(day), operation: operation)
+            try await togglePlannedMeal(planned, on: date(day), operation: operation, now: answered)
             return (language.format("Logged, %d kcal", planned.kcal), .savedPlannedMeal(day: day, kind: kind, id: id))
         case (.log, .water(let day, let amountML, let id)):
             guard !(data.hydrationEvents ?? []).contains(where: { $0.id == id }) else {

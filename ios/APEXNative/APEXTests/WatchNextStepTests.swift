@@ -292,9 +292,11 @@ final class WatchNextStepTests: XCTestCase {
         let (session, operation) = try signedIn(data)
         var wrist = try Wrist(session, owner: owner, at: eight)
         XCTAssertEqual(wrist.step(at: eight)?.moment.title, planned.foods)
-        let yes = try wrist.sayYes(at: eight)
+        let tapped = Date.now.addingTimeInterval(-90)
+        let yes = try wrist.sayYes(at: eight, tapped: tapped)
         for _ in 0..<2 { try await session.saveWatchAnswer(yes, operation: operation) }
         XCTAssertEqual(breakfasts(session).map(\.sourcePlannedMealID), [planned.id])
+        XCTAssertEqual(breakfasts(session).first?.loggedAt, tapped.ISO8601Format())
         for _ in 0..<2 { try await session.saveWatchAnswer(wrist.meals.takeBack(yes), operation: operation) }
         XCTAssertTrue(breakfasts(session).isEmpty)
     }

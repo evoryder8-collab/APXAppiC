@@ -3238,7 +3238,8 @@ final class AppSession {
     func togglePlannedMeal(
         _ prescription: AdaptiveMeal,
         on date: Date,
-        operation: AccountOperationLease
+        operation: AccountOperationLease,
+        now: Date = .now
     ) async throws {
         try requireCurrentAccountOperation(operation)
         guard let profile, operation.ownerID == profile.userID else { throw CancellationError() }
@@ -3275,7 +3276,7 @@ final class AppSession {
             return
         }
 
-        let now = Date().ISO8601Format()
+        let loggedAt = now.ISO8601Format()
         let mealID = UUID()
         let entryID = UUID()
         let idempotencyKey = "simple-planned:\(operation.ownerID.uuidString.lowercased()):\(day):\(meal.id.uuidString.lowercased())"
@@ -3286,7 +3287,7 @@ final class AppSession {
             displayName: meal.name,
             sourcePresetID: nil,
             sourcePlannedMealID: meal.id,
-            loggedAt: now,
+            loggedAt: loggedAt,
             clientIdempotencyKey: idempotencyKey,
             loggedAs: "planned",
             replaceMealID: nil
@@ -3322,7 +3323,7 @@ final class AppSession {
             displayName: meal.name,
             sourcePresetID: nil,
             sourcePlannedMealID: meal.id,
-            loggedAt: now,
+            loggedAt: loggedAt,
             clientIdempotencyKey: idempotencyKey,
             loggedAs: "planned",
             totalKcal: Double(prescription.kcal),
@@ -3354,7 +3355,7 @@ final class AppSession {
         )
         let check = MealLog(
             id: UUID(), userID: operation.ownerID, date: day,
-            mealID: meal.id, checkedAt: now
+            mealID: meal.id, checkedAt: loggedAt
         )
 
         let localOnly = isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
