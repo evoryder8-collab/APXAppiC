@@ -93,8 +93,7 @@ extension AppSession {
             )
         }
         if !step.isDue {
-            let clock = String(format: "%02d:%02d", step.minute / 60, step.minute % 60)
-            words.eyebrow = "\(language.format("Next at %@", clock)) · \(words.eyebrow)"
+            words.eyebrow = "\(language.format("Next at %@", step.clock)) · \(words.eyebrow)"
         }
         return words
     }
@@ -133,7 +132,7 @@ extension AppSession {
 extension AppSession {
     /// The rest of today for places outside the app. Nil when the person switched the Next card off.
     func nextStepDay(now: Date = .now, language: LanguageState = .shared) -> NextStepDay? {
-        guard data.settings?.addons["simple_show_next_card"]?.boolValue != false, let input = nextStepInput(now: now) else { return nil }
+        guard showsNextCard, let input = nextStepInput(now: now) else { return nil }
         let calendar = data.accountCalendar, midnight = calendar.startOfDay(for: now)
         guard let until = calendar.date(byAdding: .day, value: 1, to: midnight) else { return nil }
         return NextStepDay(ownerID: input.ownerID, day: input.day, until: until, moments: NextStep.restOfDay(input).map { minute, outcome in
@@ -165,6 +164,10 @@ extension AppSession {
             yes: offer == nil ? nil : words.primary, offer: offer
         )
     }
+}
+
+extension NextStep.Step {
+    var clock: String { String(format: "%02d:%02d", minute / 60, minute % 60) }
 }
 
 extension LanguageState {

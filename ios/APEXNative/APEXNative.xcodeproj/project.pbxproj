@@ -49,6 +49,7 @@
 		1A4F0CEDAB20261222000011 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261222000001 /* Localizable.xcstrings */; };
 		1A4F0CEDAB20261222000012 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261222000001 /* Localizable.xcstrings */; };
 		1A4F0CEDAB20261222000013 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261222000002 /* InfoPlist.xcstrings */; };
+		1A4F0CEDAB20261229000013 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261229000002 /* AppShortcuts.xcstrings */; };
 		1A4F0CEDAB20261222000014 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261222000003 /* InfoPlist.xcstrings */; };
 		1A4F0CEDAB20261222000015 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261222000004 /* InfoPlist.xcstrings */; };
 		1A4F0CEDAB2026112200000D /* WatchMealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB2026112200000C /* WatchMealTests.swift */; };
@@ -215,6 +216,8 @@
 		7844717B06A0968147BE2154 /* APEXApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9FBDEA4D4FF01D5982D51AE /* APEXApp.swift */; };
 		3269E47D4E331758A6D5FE08 /* ReminderRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3029A5BBABA7546C39E91B6 /* ReminderRouter.swift */; };
 		25A1B6C0E00E1698AEB36CDF /* DayMoment.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB506AA0EFBA9C65F8BED48 /* DayMoment.swift */; };
+		CD5E225C0F84580F1D32DEE7 /* StepIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77F06215E178BDE51736C90 /* StepIntents.swift */; };
+		BA8A487FDB4FDDAAEF954DD4 /* StepOrders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C172EBBEF41048AC3495664 /* StepOrders.swift */; };
 		535A9C12487E52C0AAC284E7 /* NextStepWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05F33BB43121DCB9FFD635F5 /* NextStepWords.swift */; };
 		7B839CED35AC899C4670311A /* JewelBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92640F4E6CC6ACF928E89B7A /* JewelBackdrop.swift */; };
 		7C14EBF159D9800725C5253C /* WatchAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 871FD3F7BC1B35E965F42BA9 /* WatchAssets.xcassets */; };
@@ -310,6 +313,7 @@
 		BA5031B37BF5F5157D3C2086 /* PlayerTimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A6BA3B20612031DA418FC8 /* PlayerTimelineTests.swift */; };
 		BB0BB4112F06EC1D375631AA /* DailyNudgesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6437E1CEFD6DA440B148FD06 /* DailyNudgesTests.swift */; };
 		B7B2D8C3E94149F3F884D708 /* MealRemindersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E03D344DEE9D97B48D6D78A /* MealRemindersTests.swift */; };
+		941D15DEE4568B3B2F89DBD1 /* StepOrdersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 820F10CB6390D7140B1E449D /* StepOrdersTests.swift */; };
 		BD0BA71A490CB6D6DFB67907 /* LiveRunView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40E903D44C28E09F0F689EE /* LiveRunView.swift */; };
 		BDA21103F8E66723272C8D8D /* WaterWatermarkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C42E6D8962A2AD2B91E47E /* WaterWatermarkTests.swift */; };
 		BE27FE7977C4E632438E83BB /* RecoveryPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 067BAB2A24F0C58C5BDE038E /* RecoveryPlannerTests.swift */; };
@@ -630,6 +634,7 @@
 		6412A8B24ED423BC9AA71932 /* ProgressCaptureGuides.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressCaptureGuides.swift; sourceTree = "<group>"; };
 		6437E1CEFD6DA440B148FD06 /* DailyNudgesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyNudgesTests.swift; sourceTree = "<group>"; };
 		1E03D344DEE9D97B48D6D78A /* MealRemindersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealRemindersTests.swift; sourceTree = "<group>"; };
+		820F10CB6390D7140B1E449D /* StepOrdersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepOrdersTests.swift; sourceTree = "<group>"; };
 		667FD05A1B3F81CA1699019E /* ProgressCameraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressCameraView.swift; sourceTree = "<group>"; };
 		67CB4AEC5AAE2EE82EF9F7ED /* FitnessEvidenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessEvidenceTests.swift; sourceTree = "<group>"; };
 		687976EA3575F155FEE0785C /* HydrationGaugeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HydrationGaugeTests.swift; sourceTree = "<group>"; };
@@ -728,6 +733,7 @@
 		1A4F0CEDAB2026112200000A /* WatchMeals.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = WatchMeals.xcstrings; sourceTree = "<group>"; };
 		1A4F0CEDAB20261222000001 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		1A4F0CEDAB20261222000002 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		1A4F0CEDAB20261229000002 /* AppShortcuts.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppShortcuts.xcstrings; sourceTree = "<group>"; };
 		1A4F0CEDAB20261222000003 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		1A4F0CEDAB20261222000004 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		1A4F0CEDAB2026112200000C /* WatchMealTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealTests.swift; sourceTree = "<group>"; };
@@ -810,6 +816,8 @@
 		D9FBDEA4D4FF01D5982D51AE /* APEXApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXApp.swift; sourceTree = "<group>"; };
 		C3029A5BBABA7546C39E91B6 /* ReminderRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderRouter.swift; sourceTree = "<group>"; };
 		DCB506AA0EFBA9C65F8BED48 /* DayMoment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMoment.swift; sourceTree = "<group>"; };
+		A77F06215E178BDE51736C90 /* StepIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepIntents.swift; sourceTree = "<group>"; };
+		9C172EBBEF41048AC3495664 /* StepOrders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepOrders.swift; sourceTree = "<group>"; };
 		05F33BB43121DCB9FFD635F5 /* NextStepWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextStepWords.swift; sourceTree = "<group>"; };
 		DBB7EE3ABDE73808B220DEA4 /* OrbitPrivacyArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitPrivacyArchive.swift; sourceTree = "<group>"; };
 		DD00052F78F047AEB50F6204 /* supabase-payload-contract.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "supabase-payload-contract.json"; sourceTree = "<group>"; };
@@ -1127,6 +1135,7 @@
 				8457F364ACF9911552863DB6 /* CustomWorkoutBuilderTests.swift */,
 				6437E1CEFD6DA440B148FD06 /* DailyNudgesTests.swift */,
 				1E03D344DEE9D97B48D6D78A /* MealRemindersTests.swift */,
+				820F10CB6390D7140B1E449D /* StepOrdersTests.swift */,
 				7FC1512A57154952F2B5701F /* DaylineSwipeTests.swift */,
 				252E0E04673312EB99F4C7EE /* DeveloperSandboxTests.swift */,
 				E8FA24DAE259E669A2244F79 /* EnergyEngineTests.swift */,
@@ -1277,6 +1286,7 @@
 				116EADF08A0352441607F57F /* constantine.png */,
 				48785B712B6C1FBAD4D945AE /* exercise-catalog.json */,
 				1A4F0CEDAB20261222000002 /* InfoPlist.xcstrings */,
+				1A4F0CEDAB20261229000002 /* AppShortcuts.xcstrings */,
 				481B738EDEEFD02137F0A1D3 /* iulian.png */,
 				16EDB23CA552311D34D8B188 /* iulian.webp */,
 				D8B8413B240399C398084A2D /* june.png */,
@@ -1512,6 +1522,8 @@
 				D9FBDEA4D4FF01D5982D51AE /* APEXApp.swift */,
 				C3029A5BBABA7546C39E91B6 /* ReminderRouter.swift */,
 				DCB506AA0EFBA9C65F8BED48 /* DayMoment.swift */,
+				A77F06215E178BDE51736C90 /* StepIntents.swift */,
+				9C172EBBEF41048AC3495664 /* StepOrders.swift */,
 				05F33BB43121DCB9FFD635F5 /* NextStepWords.swift */,
 				1AA785FB8ED5CCCEA551C98B /* APEXDebugFixture.swift */,
 				7AA83E6B4F7D92AE8F9390D4 /* CelebrationGallery.swift */,
@@ -1736,6 +1748,7 @@
 				623DEDE52B70C8DFA651E1D4 /* APEXIcon.svg in Resources */,
 				C30A5C4E317B88881A38DF5F /* Assets.xcassets in Resources */,
 				1A4F0CEDAB20261222000013 /* InfoPlist.xcstrings in Resources */,
+				1A4F0CEDAB20261229000013 /* AppShortcuts.xcstrings in Resources */,
 				CDB733EA8C3A51BA86957A2A /* Localizable.strings in Resources */,
 				6D75F67959773801A3435A1A /* Localizable.strings in Resources */,
 				38EB2C8975984206CEB2D8EE /* Localizable.strings in Resources */,
@@ -1830,6 +1843,8 @@
 				7844717B06A0968147BE2154 /* APEXApp.swift in Sources */,
 				3269E47D4E331758A6D5FE08 /* ReminderRouter.swift in Sources */,
 				25A1B6C0E00E1698AEB36CDF /* DayMoment.swift in Sources */,
+				CD5E225C0F84580F1D32DEE7 /* StepIntents.swift in Sources */,
+				BA8A487FDB4FDDAAEF954DD4 /* StepOrders.swift in Sources */,
 				535A9C12487E52C0AAC284E7 /* NextStepWords.swift in Sources */,
 				B9308BBF59D1E8E81559AA3D /* APEXConfiguration.swift in Sources */,
 				DB36DC6830D491E7D91EC4CB /* APEXDebugFixture.swift in Sources */,
@@ -2064,6 +2079,7 @@
 				D3E5AA1EC12E5A00415697D1 /* CustomWorkoutBuilderTests.swift in Sources */,
 				BB0BB4112F06EC1D375631AA /* DailyNudgesTests.swift in Sources */,
 				B7B2D8C3E94149F3F884D708 /* MealRemindersTests.swift in Sources */,
+				941D15DEE4568B3B2F89DBD1 /* StepOrdersTests.swift in Sources */,
 				6227F8BFC3310BF52BA17F2F /* DaylineSwipeTests.swift in Sources */,
 				A121698C1E8F36F83EFC1FE4 /* DeveloperSandboxTests.swift in Sources */,
 				886A675690E6502EB8A62CF9 /* EnergyEngineTests.swift in Sources */,

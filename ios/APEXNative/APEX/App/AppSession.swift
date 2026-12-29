@@ -8738,18 +8738,46 @@ final class AppSession {
     /// The account's data, loaded and allowed, for an answer that may just have started the app in the background.
     /// Newer data comes first, so a meal logged on the website is seen, but a slow network holds it for 8 seconds at most.
     func operationForReminder(ownerID: UUID) async throws -> AccountOperationLease {
-        let loading = Task {
-            if bootstrapped {
-                while route == .launching { try? await Task.sleep(for: .milliseconds(100)) }
-                if !APEXRuntimeEnvironment.usesLocalUITestFixture() { await refresh(includeAccess: false) }
-            } else {
-                await bootstrap()
-            }
-        }
-        await loading.wait(atMost: 8)
+        await loadForAnswer()
         guard accountAccessAllowsPrivateWork(for: ownerID), TrainingInduction.belongsToAccount(data, userID: ownerID),
               let operation = accountOperationLease() else { throw CancellationError() }
         return operation
+    }
+
+    /// `newest` false: what is on the phone is enough, and the server is not waited for.
+    func loadForAnswer(newest: Bool = true) async {
+        let loading = Task {
+            let started = !bootstrapped
+            let start = Task {
+                if started { return await bootstrap() }
+                // Started before the first unlock, as in onAppBecameActive.
+                if route == .welcome, authenticatedOwnerID == nil, !isBusy, service.storedUserID != nil { await startAgain() }
+            }
+            if newest { await start.value }
+            while route == .launching { try? await Task.sleep(for: .milliseconds(100)) }
+            if newest, !started, !APEXRuntimeEnvironment.usesLocalUITestFixture() { await refresh(includeAccess: false) }
+        }
+        await loading.wait(atMost: 8)
+    }
+
+    /// The account a spoken order is for, or the English sentence that says why there is none.
+    func operationForOrder() -> Result<AccountOperationLease, OrderRefusal> {
+        let loading = OrderRefusal(reason: "Your account is still loading. Try again in a moment.")
+        guard let ownerID = authenticatedOwnerID else {
+            return .failure(route == .launching ? loading : OrderRefusal(reason: "You are signed out of FITR MAX."))
+        }
+        let entitlements = EntitlementStore.shared
+        guard accountAccessAllowsPrivateWork(for: ownerID) else {
+            return .failure(entitlements.resolution == .resolving ? loading : OrderRefusal(reason: entitlements.recoverySentence))
+        }
+        switch route {
+        case .portal:
+            guard TrainingInduction.belongsToAccount(data, userID: ownerID), let operation = accountOperationLease() else { return .failure(loading) }
+            return .success(operation)
+        case .loadFailed: return .failure(OrderRefusal(reason: "Could not reach FITR MAX. Try again when you are online."))
+        case .induction, .consent: return .failure(OrderRefusal(reason: "Your account is not set up yet."))
+        default: return .failure(loading)
+        }
     }
 
     /// Puts a joined room's workout into this account as an inactive day, so

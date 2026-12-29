@@ -8,6 +8,7 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
     static let shared = ReminderRouter()
     private weak var session: AppSession?
     private var answering: Task<Void, Never>?
+    private var orders: [StepOrder: Task<StepAnswer, Never>] = [:]
 
     /// Before the app has finished launching, or iOS drops the answer that launched it.
     func start(for session: AppSession) {
@@ -42,6 +43,28 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
         let mine = Task<Void, Never> { await session?.answerReminder(topic, with: action, title: title, body: body, after: earlier) }
         answering = mine
         await mine.value
+    }
+
+    func carryOut(_ order: StepOrder) async -> StepAnswer {
+        await inTurn(order) { [session] in
+            await session?.answer(order, language: .phone)
+                ?? StepAnswer(words: LanguageState.phone.text("That could not be saved. Please try again."))
+        }
+    }
+
+    /// Orders and answered reminders run one after the other. An order that comes again while it is still being carried
+    /// out is a double press and gets the first one's answer.
+    func inTurn(_ order: StepOrder, _ answer: @escaping @MainActor () async -> StepAnswer) async -> StepAnswer {
+        if let same = orders[order] { return await same.value }
+        let earlier = answering
+        let mine = Task<StepAnswer, Never> {
+            await earlier?.wait(atMost: 10)
+            defer { orders[order] = nil }
+            return await answer()
+        }
+        orders[order] = mine
+        answering = Task { _ = await mine.value }
+        return await mine.value
     }
 }
 
