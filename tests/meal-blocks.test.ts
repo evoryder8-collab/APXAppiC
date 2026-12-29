@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  guideShare,
   mealBlockIdempotencyKey,
   normalizeMealBlockSettings,
   rescheduleMealBlock,
@@ -146,4 +147,15 @@ test('a dayline drag reschedules canonical and custom blocks without dropping se
   assert.equal(customMoved.blocks.find((block) => block.id === 'lunch')?.time, '13:45')
   assert.equal(customMoved.custom_blocks[0]?.time, '16:10')
   assert.deepEqual(customMoved.preset_assignments, { preset: 'lunch' })
+})
+
+// The same cases as testMealGuidesAddUpToTheDayWhateverBlocksAreEnabled on the iPhone.
+test('the guides of all meals add up to the day, whichever meals are switched on', () => {
+  const without = (...off: string[]) => normalizeMealBlockSettings(undefined).blocks.map((block) => ({ ...block, enabled: !off.includes(block.id) }))
+  const protein = (blocks: ReturnType<typeof without>) => blocks.filter((block) => block.enabled).map((block) => Math.round(150 * guideShare(block.kind, blocks)))
+
+  assert.deepEqual(protein(without()), [34, 41, 41, 14, 20], '150 g over five meals')
+  assert.deepEqual(protein(without('snack', 'post_workout')), [44, 53, 53], '150 g over three meals, not 128 g')
+  assert.deepEqual(protein(without('post_workout')), [39, 47, 47, 16])
+  assert.equal(guideShare('lunch', without('breakfast', 'dinner', 'snack', 'post_workout')), 1)
 })

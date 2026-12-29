@@ -122,6 +122,14 @@ export function rescheduleMealBlock(
   }
 }
 
+const GUIDE_WEIGHT: Record<MealBlockKind, number> = { breakfast: 0.25, lunch: 0.3, dinner: 0.3, snack: 0.1, post_workout: 0.15 }
+
+/** One meal's share of the day's macros. The weights are divided by the enabled blocks' total, so the guides of
+ * all meals add up to the day whichever are switched on. Same rule as `MealBlocks.guideShare` on the iPhone. */
+export function guideShare(kind: MealBlockKind, blocks: readonly MealBlock[]): number {
+  return GUIDE_WEIGHT[kind] / blocks.reduce((total, block) => total + (block.enabled ? GUIDE_WEIGHT[block.kind] : 0), 0)
+}
+
 function defaultTimeForSlot(slot: MealSlot): string {
   if (slot === 'breakfast') return '07:00'
   if (slot === 'lunch') return '13:00'

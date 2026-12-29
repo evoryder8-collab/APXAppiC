@@ -35,7 +35,7 @@ import { ErrorBoundary } from '../Recovery'
 import { DialogPanel, GlassCard } from '../ui'
 import { BarcodeIcon } from '../Icons'
 import { readableError, translateInterfaceText, useLanguage } from '../../lib/i18n'
-import { mealBlockIdempotencyKey, mealBlockLabel, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
+import { guideShare, mealBlockIdempotencyKey, mealBlockLabel, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
 import { useStore } from '../../store/AppStore'
 import { rankMealHistoryRecommendations } from '../../lib/mealExperience'
 import { mealFinishTime, pickedFinishTime, timeZoneFromSettings, zonedClock } from '../../lib/mealTiming'
@@ -444,7 +444,7 @@ export function MealComposer({
     && (data.settings?.addons.adaptive_post_workout_dinner ?? true)
     && finishedTime >= '19:00'
   const guideSlot: MealSlot = postWorkoutDinnerActive ? 'dinner' : slot
-  const mealShare = guideSlot === 'breakfast' ? 0.25 : guideSlot === 'lunch' || guideSlot === 'dinner' ? 0.3 : 0.15
+  const mealShare = guideShare(mealKind, mealBlockSettings.blocks)
   const mealMacroTargets = dailyTargets
     ? {
         protein: Math.max(1, Math.round(dailyTargets.protein_g * mealShare)),
