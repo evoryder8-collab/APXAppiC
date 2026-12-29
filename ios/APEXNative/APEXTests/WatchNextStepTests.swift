@@ -237,10 +237,16 @@ final class WatchNextStepTests: XCTestCase {
         let broken = [old] + [Data([1, 2, 3]), stranger].map {
             WatchMealMutation(ownerID: owner, day: day, block: "lunch", addedAt: eight, items: [], answer: WatchMealAnswer(offer: $0, title: "", detail: nil))
         }
+        let scheduler = RecordingNudgeNotificationScheduler(), suite = "WatchNextStepTests.\(UUID())"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let centre = NudgeCenter(notificationScheduler: scheduler, defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        centre.activate(ownerID: owner)
         for yes in broken {
-            try await session.saveWatchAnswer(yes, operation: operation)
+            try await session.saveWatchAnswer(yes, operation: operation, centre: centre)
             XCTAssertTrue(try isConfirmed(yes, by: session))
         }
+        XCTAssertEqual(scheduler.addedRequests.map(\.content.title), ["Breakfast"], "The Watch said it is logged, so the phone says that it is not")
+        XCTAssertEqual(scheduler.addedRequests.map(\.content.body), ["Not saved yet. Open FITR MAX to finish."])
         XCTAssertEqual(session.data.loggedMeals.count, 3, "Only the earlier mornings")
         try wrist.receive(from: session, owner: owner, at: eight)
         XCTAssertTrue(wrist.meals.pending.isEmpty)

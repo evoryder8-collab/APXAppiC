@@ -1020,8 +1020,8 @@ final class AppSession {
             return
         }
         if ProcessInfo.processInfo.arguments.contains("-apex-ui-test") {
-            let closed = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["fitr-ui-test-closed"]
-            UserDefaults.standard.set(closed, forKey: "fitr-ui-test-closed")
+            let given = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+            for key in ["fitr-ui-test-closed", "fitr-ui-test-owner"] { UserDefaults.standard.set(given[key], forKey: key) }
         }
         if APEXRuntimeEnvironment.usesLocalUITestFixture() {
             /* Preferences outlive a relaunch, so one test could otherwise hand
@@ -1483,6 +1483,8 @@ final class AppSession {
         /* No session: the public front door, not the portrait wall. The four
            bespoke accounts reach their portraits from a link on it. */
         guard accountGeneration.accepts(accountToken) else { return }
+        // The sign-in can have ended while the app was closed. Before the first unlock it only cannot be read yet.
+        if UIApplication.shared.isProtectedDataAvailable { clearOutside() }
         route = .welcome
     }
 
@@ -2998,11 +3000,13 @@ final class AppSession {
     /// the settings row in memory, which may now be behind the server's.
     func onAppEnteredBackground() {
         serverSettings.serverCopyAged()
+        endUnsavedAnswer()
         publishNextStep()
     }
 
     func onAppBecameActive() async {
         followTodayAcrossMidnight()
+        endUnsavedAnswer()
         #if DEBUG
         // UI automation uses a deterministic, local dashboard and must not
         // replace it with an unauthenticated network refresh when XCTest
@@ -3251,6 +3255,11 @@ final class AppSession {
         try refreshNudges(operation: operation)
     }
 
+    /// The meal has this key until somebody changes it.
+    static func plannedMealKey(_ id: UUID, on day: String, ownerID: UUID) -> String {
+        "simple-planned:\(ownerID.uuidString.lowercased()):\(day):\(id.uuidString.lowercased())"
+    }
+
     /// Mirrors the browser Simple Mode contract: one tap records both the
     /// planned-meal completion and an exact structured nutrition snapshot.
     /// The shared idempotency key lets web and iOS converge on one meal.
@@ -3298,7 +3307,7 @@ final class AppSession {
         let loggedAt = now.ISO8601Format()
         let mealID = UUID()
         let entryID = UUID()
-        let idempotencyKey = "simple-planned:\(operation.ownerID.uuidString.lowercased()):\(day):\(meal.id.uuidString.lowercased())"
+        let idempotencyKey = Self.plannedMealKey(meal.id, on: day, ownerID: operation.ownerID)
         let request = StructuredMealRequest(
             id: mealID,
             localDate: day,
@@ -4009,8 +4018,14 @@ final class AppSession {
               event.source != .healthKitExternal, event.source != .food else {
             throw CancellationError()
         }
-        await removeHydrationEvent(event, operation: operation)
+        let refusal = await removeHydrationEvent(event, operation: operation)
         try requireCurrentAccountOperation(operation)
+        if let refusal {
+            // It would be back at the next start, so it is not shown as gone now.
+            data.hydrationEvents?.append(event)
+            _ = stageHydrationTotal(ownerID: operation.ownerID, on: event.localDate)
+            throw refusal
+        }
         if event.source == .iPhone, healthImportIsEnabled(operation: operation) {
             bringHealthUpToDate(with: event, operation: operation)
         }
@@ -4515,12 +4530,14 @@ final class AppSession {
 
     /// Takes an event off the ledger. The stored day total goes with it, so a drink added while the delete is in
     /// flight does not find the old total and revive this one.
+    @discardableResult
     private func removeHydrationEvent(
         _ event: HydrationEvent,
         surfacePermanentFailure: Bool = true,
         operation: AccountOperationLease
-    ) async {
-        guard accountOperationIsCurrent(operation) else { return }
+    ) async -> (any Error)? {
+        guard accountOperationIsCurrent(operation) else { return nil }
+        var refusal: (any Error)?
         data.hydrationEvents?.removeAll { $0.id == event.id && $0.userID == operation.ownerID }
         await persistDelete(
             table: "hydration_events",
@@ -4530,8 +4547,10 @@ final class AppSession {
             ),
             ownerID: operation.ownerID,
             expectedAccountToken: operation.generation,
-            surfacePermanentFailure: surfacePermanentFailure
+            surfacePermanentFailure: surfacePermanentFailure,
+            onStorageFailure: { refusal = $0 }
         )
+        return refusal
     }
 
     private func reduceHydration(
@@ -4939,6 +4958,14 @@ final class AppSession {
     /// on the Watch, which sends it again on its next contact with the phone.
     func handleWatchMealMutation(_ mutation: WatchMealMutation) async {
         if mutation.answer != nil || mutation.undoes != nil { return await handleWatchAnswer(mutation) }
+        // Foods can follow a yes for the same meal. Saved before it they would be the whole meal, and the yes would find it answered.
+        await ReminderRouter.shared.inTurn { earlier in
+            await earlier?.wait(atMost: 10)
+            await self.saveWatchFoods(mutation)
+        }
+    }
+
+    private func saveWatchFoods(_ mutation: WatchMealMutation) async {
         guard let operation = accountOperationLease(), operation.ownerID == mutation.ownerID,
               verifiedPersistenceOwnerID() == operation.ownerID,
               accountAccessAllowsPrivateWork(for: operation.ownerID) else { return }
@@ -4983,26 +5010,28 @@ final class AppSession {
 
     /// Saves a yes, or takes it back, and acknowledges it. A yes that can no longer be saved as it was read is
     /// acknowledged too: the next list asks again. Any other failure leaves it on the Watch, which sends it again.
-    func saveWatchAnswer(_ mutation: WatchMealMutation, operation: AccountOperationLease) async throws {
+    func saveWatchAnswer(_ mutation: WatchMealMutation, operation: AccountOperationLease, centre: NudgeCenter = .shared) async throws {
         try await watchMealQueue.enqueue(requireCurrent: { try self.requireCurrentAccountOperation(operation) }) {
             var journal = self.watchMealJournal(ownerID: operation.ownerID)
             guard !journal.acknowledgedIDs.contains(mutation.id) else { return }
             var saved: ReminderTopic.Subject?
-            do {
-                if let undone = mutation.undoes {
-                    if let subject = journal.saved?[undone] {
-                        _ = try await self.saveReminderAnswer(
-                            ReminderTopic(ownerID: mutation.ownerID, subject: subject), with: .undo, body: "", operation: operation
-                        )
-                    }
-                } else if let offer = mutation.answer?.offer, let topic = try? JSONDecoder().decode(ReminderTopic.self, from: offer) {
+            let topic = if let undone = mutation.undoes {
+                journal.saved?[undone].map { ReminderTopic(ownerID: mutation.ownerID, subject: $0) }
+            } else {
+                mutation.answer.flatMap { ReminderTopic($0.offer) }
+            }
+            if let topic {
+                let action = mutation.undoes == nil ? topic.subject.yes : .undo
+                do {
                     let receipt = try await self.saveReminderAnswer(
-                        topic, with: topic.subject.yes, body: "", at: min(mutation.addedAt, .now), operation: operation
+                        topic, with: action, body: "", at: min(mutation.addedAt, .now), operation: operation
                     )
                     if let subject = receipt?.subject, subject != topic.subject { saved = subject }
+                } catch let error where error is CancellationError || SyncFailurePolicy.classify(error) == .permanent {
+                    try self.requireCurrentAccountOperation(operation)
+                    // The Watch said "Logged", and once this meal's time is over nobody asks for it again.
+                    await self.sayRefused(topic, action: action, block: mutation.block, centre: centre)
                 }
-            } catch let error where error is CancellationError || SyncFailurePolicy.classify(error) == .permanent {
-                try self.requireCurrentAccountOperation(operation)
             }
             journal = self.watchMealJournal(ownerID: operation.ownerID)
             // The yes itself may still be on its way. It is over too.
@@ -5010,6 +5039,14 @@ final class AppSession {
             if let saved { journal.saved = (journal.saved ?? [:]).merging([mutation.id: saved]) { $1 } }
             self.saveWatchMealJournal(journal, ownerID: operation.ownerID)
         }.value
+    }
+
+    private func sayRefused(_ topic: ReminderTopic, action: ReminderAction, block kind: String, centre: NudgeCenter) async {
+        guard let ownerID = authenticatedOwnerID, topic.ownerID == ownerID else { return }
+        await centre.readPermission(ownerID: ownerID)
+        guard centre.authorised else { return }
+        let block = MealBlocks.normalized(data.settings?.addons["meal_blocks"]).first { $0.kind == kind }
+        await centre.post(title: LanguageState.shared.text(block?.label ?? kind.capitalized), body: LanguageState.shared.text(action.refusal), topic: topic)
     }
 
     /// iOS can stop the app right after the message that started it. This asks for the time an answer needs.
@@ -8878,7 +8915,8 @@ final class AppSession {
                 // Started before the first unlock, as in onAppBecameActive.
                 if route == .welcome, authenticatedOwnerID == nil, !isBusy, service.storedUserID != nil { await startAgain() }
             }
-            if newest { await start.value }
+            // At Welcome there is no account on the phone yet that could answer.
+            if newest || route == .welcome { await start.value }
             while route == .launching { try? await Task.sleep(for: .milliseconds(100)) }
             if newest, !started, !APEXRuntimeEnvironment.usesLocalUITestFixture() { await refresh(includeAccess: false) }
         }
@@ -9573,7 +9611,8 @@ final class AppSession {
         dependents: [OfflineOperation] = [],
         ownerID: UUID? = nil,
         expectedAccountToken: UInt64? = nil,
-        surfacePermanentFailure: Bool = true
+        surfacePermanentFailure: Bool = true,
+        onStorageFailure: (any Error) -> Void = { _ in }
     ) async {
         if isDeveloperSandbox {
             await sandboxDeleteInFlight?()
@@ -9607,6 +9646,7 @@ final class AppSession {
                     guard accountGeneration.accepts(expectedAccountToken),
                           verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 }
+                onStorageFailure(error)
                 if surfacePermanentFailure {
                     showAlert(for: error)
                 }

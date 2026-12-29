@@ -148,13 +148,17 @@ extension AppSession {
         _ outcome: NextStep.Outcome?, from: Date, on day: String, ownerID: UUID, language: LanguageState
     ) -> NextStepDay.Moment {
         guard case .step(let step) = outcome else {
+            // Steps that were put off or missed are not "logged", so that day says nothing.
+            guard outcome != nil else {
+                return NextStepDay.Moment(from: from, kind: .nothing, isDue: true, eyebrow: "", title: "", detail: nil, yes: nil, offer: nil)
+            }
             return NextStepDay.Moment(
-                from: from, kind: outcome == nil ? .nothing : .done, isDue: true, eyebrow: language.text("Routine complete"),
+                from: from, kind: .done, isDue: true, eyebrow: language.text("Routine complete"),
                 title: language.text("Everything essential is logged"), detail: nil, yes: nil, offer: nil
             )
         }
         let words = words(for: step, on: day, workout: stepWorkout(step, on: day), language: language)
-        let offer = offer(of: step, on: day).flatMap { try? JSONEncoder().encode(ReminderTopic(ownerID: ownerID, subject: $0)) }
+        let offer = offer(of: step, on: day).map { ReminderTopic(ownerID: ownerID, subject: $0).data }
         let kind: NextStepDay.Kind = switch step.kind {
         case .meal: .meal
         case .supplements: .supplements

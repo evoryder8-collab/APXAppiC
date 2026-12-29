@@ -18,7 +18,7 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
         WorkoutLockScreen.shared.clear()
         session.widgets = WidgetWriter()
         WidgetAnswer.save = { topic, undo in
-            guard let topic = try? JSONDecoder().decode(ReminderTopic.self, from: topic) else { return }
+            guard let topic = ReminderTopic(topic) else { return }
             await self.inTurn { [session = self.session] in await session?.answerWidget(topic, undo: undo, after: $0) }
         }
     }
@@ -101,9 +101,7 @@ extension AppSession {
         _ topic: ReminderTopic, with action: ReminderAction, title: String, body: String, after earlier: Task<Void, Never>?
     ) async {
         let centre = NudgeCenter.shared
-        let warning = LanguageState.shared.text(
-            action == .undo ? "Still logged. Open FITR MAX to change it." : "Not saved yet. Open FITR MAX to finish."
-        )
+        let warning = LanguageState.shared.text(action.refusal)
         await centre.post(title: title, body: warning, topic: topic, after: 25)
         await earlier?.wait(atMost: 10)
         do {
@@ -163,11 +161,13 @@ extension AppSession {
             )
             return (language.format("%d ml", amountML), .savedWater(day: day, id: id))
         case (.undo, .savedPlannedMeal(let day, _, let id)):
+            let meal = data.loggedMeals.first { $0.userID == operation.ownerID && $0.localDate == day && $0.sourcePlannedMealID == id }
             // The switch of a planned meal would log it again if it was taken back elsewhere.
-            guard data.mealLogs.contains(where: { $0.userID == operation.ownerID && $0.date == day && $0.mealID == id })
-                || data.loggedMeals.contains(where: { $0.userID == operation.ownerID && $0.localDate == day && $0.sourcePlannedMealID == id })
+            guard meal != nil || data.mealLogs.contains(where: { $0.userID == operation.ownerID && $0.date == day && $0.mealID == id })
             else { return nil }
-            guard let planned = plannedMeals(on: day).first(where: { $0.id == id }) else { throw CancellationError() }
+            // Changed since, on any device. Undo would take away what the person added later. The website adds the block to the key.
+            guard meal?.clientIdempotencyKey.hasPrefix(Self.plannedMealKey(id, on: day, ownerID: operation.ownerID)) != false,
+                  let planned = plannedMeals(on: day).first(where: { $0.id == id }) else { throw CancellationError() }
             try await togglePlannedMeal(planned, on: date(day), operation: operation)
             return nil
         case (.undo, .savedWater(let day, let id)):

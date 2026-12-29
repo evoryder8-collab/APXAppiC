@@ -27,7 +27,8 @@ struct DayTimeline: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<DayEntry>) -> Void) {
         let now = Date.now, day = WidgetDay.read(from: WidgetDay.file)
         let entries = ([now] + (day?.changes(after: now) ?? [])).map { DayEntry(date: $0, face: day?.face(at: $0)) }
-        completion(Timeline(entries: entries, policy: .never))
+        // Before the first unlock of the phone the file cannot be read yet, and the app has no reason to write it again.
+        completion(Timeline(entries: entries, policy: day == nil ? .after(now + 900) : .never))
     }
 }
 
@@ -37,6 +38,8 @@ struct NextStepWidget: Widget {
             .configurationDisplayName("Next step")
             .description("What to log now, with one tap.")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+            // On a phone that stands on its charger everybody in the room could read what the person eats.
+            .disfavoredLocations([.standBy], for: [.systemSmall])
     }
 }
 

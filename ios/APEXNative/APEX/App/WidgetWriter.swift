@@ -43,7 +43,7 @@ final class WidgetWriter {
 
     /// The glass that is on offer for that day.
     func glass(on day: String) -> ReminderTopic? {
-        current?.days.lazy.compactMap { try? JSONDecoder().decode(ReminderTopic.self, from: $0.water.offer) }
+        current?.days.lazy.compactMap { ReminderTopic($0.water.offer) }
             .first { if case .water(day, _, _) = $0.subject { true } else { false } }
     }
 
@@ -64,6 +64,13 @@ final class WidgetWriter {
 extension AppSession {
     /// Shows the day as it is now, a moment later.
     func updateWidgets() { widgets?.soon { [weak self] in self?.widgetDay() } }
+
+    /// "Open FITR MAX to finish" is over once the app was open. Leaving it counts too, for an answer that came meanwhile.
+    func endUnsavedAnswer() {
+        guard widgets?.answer?.isSaved == false else { return }
+        widgets?.answer = nil
+        updateWidgets()
+    }
 
     /// Today and tomorrow, so the morning is right before the app was opened. Nil without an account that may be shown.
     func widgetDay(now: Date = .now, language: LanguageState = .shared) -> WidgetDay? {
@@ -102,7 +109,7 @@ extension AppSession {
             drunk: language.format("%.2f L", Double(drunk) / 1_000).unbroken,
             target: language.format("of %.2f L", Double(target) / 1_000).unbroken,
             yes: "+ " + language.format("%d ml", glass).unbroken,
-            offer: encoded(topic)
+            offer: topic.data
         )
     }
 }
@@ -121,44 +128,31 @@ extension AppSession {
     /// file says it before this returns.
     func answerWidget(_ topic: ReminderTopic, undo: Bool, after earlier: Task<Void, Never>? = nil) async {
         await earlier?.wait(atMost: 10)
-        let language = LanguageState.shared
+        let language = LanguageState.shared, action = undo ? .undo : topic.subject.yes
         let isWater = switch topic.subject { case .water, .savedWater: true; default: false }
         func say(_ words: String, isSaved: Bool, for seconds: Double, undo: ReminderTopic.Subject? = nil) {
             widgets?.answer = WidgetDay.Answer(
-                topic: encoded(topic), isWater: isWater, isSaved: isSaved, words: words,
-                undo: undo.map { encoded(ReminderTopic(ownerID: topic.ownerID, subject: $0)) }, undoWord: language.text("Undo"),
+                topic: topic.data, isWater: isWater, isSaved: isSaved, words: words,
+                undo: undo.map { ReminderTopic(ownerID: topic.ownerID, subject: $0).data }, undoWord: language.text("Undo"),
                 until: .now.addingTimeInterval(seconds)
             )
         }
         do {
             let operation = try await operationForReminder(ownerID: topic.ownerID)
-            // A glass that a full phone cannot take back, and a change the server refuses for good, only leave a message.
-            let message = alertMessage
-            alertMessage = nil
-            defer { if alertMessage == nil { alertMessage = message } }
-            let receipt = try await saveReminderAnswer(topic, with: undo ? .undo : topic.subject.yes, body: supplementNames(topic), operation: operation)
-            guard alertMessage == nil else { throw CancellationError() }
+            let receipt = try await saveReminderAnswer(topic, with: action, body: supplementNames(topic), operation: operation)
             let isRepeat = receipt?.subject == topic.subject
             // Pressed twice: the first receipt still stands there, and only that one has an undo.
-            if !(isRepeat && widgets?.answer?.isSaved == true && widgets?.answer?.topic == encoded(topic)) {
+            if !(isRepeat && widgets?.answer?.isSaved == true && widgets?.answer?.topic == topic.data) {
                 widgets?.answer = nil
                 if let receipt {
                     say(receipt.body, isSaved: true, for: UIAccessibility.isVoiceOverRunning ? 20 : 10, undo: isRepeat ? nil : receipt.subject)
                 }
             }
         } catch {
-            say(language.text(undo ? "Still logged. Open FITR MAX to change it." : "Not saved yet. Open FITR MAX to finish."),
-                isSaved: false, for: 600)
+            say(language.text(action.refusal), isSaved: false, for: 600)
             reminderVisit = topic
         }
         widgets?.write(widgetDay())
-    }
-
-    private func encoded(_ topic: ReminderTopic) -> Data {
-        // Always the same bytes for the same topic, because two of them are compared.
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        return (try? encoder.encode(topic)) ?? Data()
     }
 
     private func supplementNames(_ topic: ReminderTopic) -> String {

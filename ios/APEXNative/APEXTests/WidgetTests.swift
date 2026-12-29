@@ -5,6 +5,7 @@ import XCTest
 @MainActor
 final class WidgetTests: XCTestCase {
     private let owner = UUID()
+    private var store = URL.temporaryDirectory
 
     override func setUp() async throws {
         let language = LanguageState.shared.language
@@ -14,6 +15,7 @@ final class WidgetTests: XCTestCase {
 
     private func signedIn(_ data: DashboardData? = nil) async throws -> (AppSession, AccountOperationLease) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        store = root
         addTeardownBlock { @MainActor in
             try? FileManager.default.removeItem(at: root)
             EntitlementStore.shared.resetAccount()
@@ -65,7 +67,7 @@ final class WidgetTests: XCTestCase {
     private func face(_ file: URL, at now: Date = .now) -> WidgetDay.Face? { WidgetDay.read(from: file)?.face(at: now) }
 
     private func topic(_ data: Data?) throws -> ReminderTopic {
-        try JSONDecoder().decode(ReminderTopic.self, from: try XCTUnwrap(data))
+        try XCTUnwrap(ReminderTopic(try XCTUnwrap(data)))
     }
 
     func testTheWidgetSaysWhatTheCardSaysAtEveryHourOfTodayAndTomorrow() async throws {
@@ -139,6 +141,32 @@ final class WidgetTests: XCTestCase {
         }
     }
 
+    /// Away from the phone the person said yes to breakfast and then added a food to it on the Watch. Both arrive together.
+    func testFoodsFromTheWatchThatFollowAYesJoinItsMeal() async throws {
+        let (session, file) = try await outside("usual")
+        // Without a connection the first meal is still on its way when the foods come. A sent one is read from the server first.
+        session.debugReplayOverride = { _ in throw URLError(.notConnectedToInternet) }
+        let moment = try XCTUnwrap(face(file)?.moment), day = session.data.accountDay()
+        guard case .meal(_, let kind, let usual?) = try topic(moment.offer).subject else { return XCTFail("The card offers the usual meal") }
+        addTeardownBlock { [owner] in UserDefaults.standard.removeObject(forKey: WatchMealKeys.journal(ownerID: owner)) }
+        let offered = try XCTUnwrap(session.watchDaySnapshot(ownerID: owner, supportsAccountDay: true)?.meals)
+        let portion = try XCTUnwrap(offered.memory[kind]?.first), food = try XCTUnwrap(offered.foods.first { $0.id == portion.foodID })
+        func fromTheWatch(_ items: [WatchMealItem], _ answer: WatchMealAnswer? = nil) -> WatchMealMutation {
+            WatchMealMutation(ownerID: owner, day: day, block: kind, addedAt: .now, items: items, answer: answer)
+        }
+        let yes = fromTheWatch([], WatchMealAnswer(offer: try XCTUnwrap(moment.offer), title: "", detail: nil))
+        let more = fromTheWatch([WatchMealItem(id: UUID(), food: food, portion: portion)])
+        let first = Task { await session.handleWatchMealMutation(yes) }
+        await Task.yield()
+        await session.handleWatchMealMutation(more)
+        await first.value
+        let meals = session.data.loggedMeals.filter { $0.localDate == day }
+        XCTAssertEqual(meals.count, 1)
+        XCTAssertEqual(session.data.loggedFoodEntries.filter { $0.mealID == meals.first?.id }.count, usual.foods.count + 1)
+        let confirmed = try XCTUnwrap(session.watchDaySnapshot(ownerID: owner, supportsAccountDay: true)?.meals).acknowledgedIDs
+        XCTAssertEqual(Set([yes.id, more.id]).subtracting(confirmed), [])
+    }
+
     func testASecondPressOnTheSameGlassAddsNothingAndTheNextGlassIsANewOne() async throws {
         let (session, file) = try await outside("water")
         func drunk() -> Int { session.hydrationIntakeML(on: session.data.accountCalendarDate()) }
@@ -198,6 +226,70 @@ final class WidgetTests: XCTestCase {
             XCTAssertEqual(session.reminderVisit, offer, "The app opens at the place where it can be finished")
         }
         try FileManager.default.removeItem(at: root)
+    }
+
+    func testAGlassThatCannotBeTakenBackStaysAndSaysSo() async throws {
+        let (session, file) = try await outside("water")
+        await session.answerWidget(try topic(face(file)?.water.offer), undo: false)
+        let drunk = try XCTUnwrap(face(file)?.water.drunkML), undo = try topic(face(file)?.answer?.undo)
+        // The phone is full from here on.
+        try? FileManager.default.removeItem(at: store)
+        try Data().write(to: store)
+        await session.answerWidget(undo, undo: true)
+        XCTAssertEqual(face(file)?.answer?.words, "Still logged. Open FITR MAX to change it.")
+        XCTAssertEqual(face(file)?.water.drunkML, drunk)
+        XCTAssertEqual(session.hydrationIntakeML(on: session.data.accountCalendarDate()), drunk)
+    }
+
+    /// The sentence asks for the app. Once the app was open it has done its work, whatever the person did there.
+    func testTheSentenceThatAsksForTheAppEndsWithTheApp() async throws {
+        for opens in [true, false] {
+            let (session, file) = try await outside("usual")
+            await session.answerWidget(ReminderTopic(ownerID: owner, subject: .plannedMeal(day: "2026-01-01", kind: "lunch", id: UUID())), undo: false)
+            XCTAssertEqual(face(file)?.answer?.isSaved, false)
+            // The answer can also come after the app was opened, so leaving it counts as well.
+            if opens { await session.onAppBecameActive() } else { session.onAppEnteredBackground() }
+            try await Task.sleep(for: .milliseconds(500))
+            XCTAssertNil(face(file)?.answer)
+
+            await session.answerWidget(try topic(face(file)?.moment?.offer), undo: false)
+            if opens { await session.onAppBecameActive() } else { session.onAppEnteredBackground() }
+            try await Task.sleep(for: .milliseconds(500))
+            XCTAssertEqual(face(file)?.answer?.isSaved, true, "A receipt keeps its Undo")
+        }
+    }
+
+    func testTheReceiptOfAMealIsShownAlsoWhenOnlyWaterIsLeft() async throws {
+        let (_, file) = try await outside("water")
+        var face = try XCTUnwrap(face(file))
+        XCTAssertEqual(face.moment?.kind, .water)
+        XCTAssertTrue(face.isOnlyWater)
+        for (isWater, isSaved, isOnlyWater) in [(false, true, false), (false, false, false), (true, true, true), (true, false, false)] {
+            let answer = WidgetDay.Answer(topic: Data(), isWater: isWater, isSaved: isSaved, words: "", undo: nil, undoWord: "", until: .distantFuture)
+            face = WidgetDay.Face(moment: face.moment, water: face.water, answer: answer)
+            XCTAssertEqual(face.isOnlyWater, isOnlyWater, "water \(isWater), saved \(isSaved)")
+        }
+    }
+
+    /// iOS counts how often the widgets are drawn while the app is closed.
+    func testAnUnchangedDayIsNotWrittenAgain() async throws {
+        let (session, file) = try await outside("usual")
+        var drawn = 0
+        let writer = try XCTUnwrap(WidgetWriter(file: file, reload: { drawn += 1 }))
+        session.widgets = writer
+        for _ in 0..<20 { writer.write(session.widgetDay()) }
+        XCTAssertLessThanOrEqual(drawn, 1, "One, because a minute can pass meanwhile")
+    }
+
+    func testAStartWithoutASignInLeavesNoDayOutside() async throws {
+        let (_, file) = try await outside("usual")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let next = AppSession(offlineStore: OfflineStore(rootURL: root), service: SupabaseService(localOnly: true))
+        next.widgets = WidgetWriter(file: file, reload: {})
+        await next.bootstrap()
+        XCTAssertEqual(next.route, .welcome)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }
 
     /// The step got new fields for the Watch. A file from before them stays readable.

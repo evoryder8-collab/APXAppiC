@@ -147,20 +147,28 @@ struct ReminderTopic: Codable, Equatable, Sendable {
 
     private static let key = "topic"
 
-    var userInfo: [String: String] {
-        guard let json = try? JSONEncoder().encode(self) else { return [:] }
-        return [Self.key: String(decoding: json, as: UTF8.self)]
+    /// Always the same bytes for the same topic, because two of them are compared.
+    var data: Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(self)) ?? Data()
     }
+
+    var userInfo: [String: String] { [Self.key: String(decoding: data, as: UTF8.self)] }
 
     init(ownerID: UUID, subject: Subject) {
         self.ownerID = ownerID
         self.subject = subject
     }
 
-    init?(userInfo: [AnyHashable: Any]) {
-        guard let json = userInfo[Self.key] as? String,
-              let topic = try? JSONDecoder().decode(Self.self, from: Data(json.utf8)) else { return nil }
+    init?(_ data: Data) {
+        guard let topic = try? JSONDecoder().decode(Self.self, from: data) else { return nil }
         self = topic
+    }
+
+    init?(userInfo: [AnyHashable: Any]) {
+        guard let json = userInfo[Self.key] as? String else { return nil }
+        self.init(Data(json.utf8))
     }
 
     static let warning = "warning.", receipt = "receipt."

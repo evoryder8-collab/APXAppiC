@@ -37,10 +37,7 @@ struct NextStepFace: View {
     @Environment(\.widgetFamily) private var family
     let face: WidgetDay.Face?
 
-    /// Water has its own page here, and so does a day on which the card has nothing to say.
-    private var moment: NextStepDay.Moment? {
-        face?.moment.flatMap { [.water, .nothing].contains($0.kind) ? nil : $0 }
-    }
+    private var moment: NextStepDay.Moment? { face?.step }
 
     var body: some View {
         if let face {
@@ -63,7 +60,7 @@ struct NextStepFace: View {
 
     private func medium(_ face: WidgetDay.Face) -> some View {
         Group {
-            if moment == nil, face.answer?.isSaved != false {
+            if face.isOnlyWater {
                 WaterPage(water: face.water, answer: face.answer)
             } else {
                 HStack(spacing: 18) {
@@ -129,7 +126,6 @@ private struct StepPage: View {
 /// What became of the tap. The whole page repeats the same answer, so a second tap on the old place of the button
 /// changes nothing.
 private struct AnswerPage: View {
-    @Environment(\.widgetRenderingMode) private var mode
     let answer: WidgetDay.Answer
 
     private var color: Color { answer.isSaved ? APEXColor.green : APEXColor.amber }

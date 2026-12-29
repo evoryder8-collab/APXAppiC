@@ -20,6 +20,11 @@ protocol NudgeNotificationScheduling: AnyObject {
 /// The buttons a reminder can carry.
 enum ReminderAction: String, Sendable {
     case log, change, taken, later, undo
+
+    /// An English sentence of the tables, for an answer that could not be saved.
+    var refusal: String {
+        self == .undo ? "Still logged. Open FITR MAX to change it." : "Not saved yet. Open FITR MAX to finish."
+    }
 }
 
 /// Every call runs on a queue of its own, in order. iOS answers a removal on the thread that asks, and on a busy phone

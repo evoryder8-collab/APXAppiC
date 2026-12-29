@@ -116,8 +116,9 @@ enum APEXDebugFixture {
             exercise(userID: userID, dayID: mainDayID, name: "Feet-elevated push-ups", sets: 3, min: 8, max: 12, order: 2),
             exercise(userID: userID, dayID: mainDayID, name: "Lateral raises", sets: 3, min: 15, max: 20, order: 3),
         ]
-        let oatsID = UUID()
-        let wheyID = UUID()
+        // A person keeps their foods from one start to the next: a widget offers what an earlier start put there.
+        let oatsID = APEXStableID.scopedUUID(namespace: "example-oats", date: "", userID: userID)
+        let wheyID = APEXStableID.scopedUUID(namespace: "example-milk", date: "", userID: userID)
         let berriesID = UUID(uuidString: "10000000-0000-4000-8000-000000000046")!
         let foods = [
             food(id: oatsID, name: "Swiss rolled oats", brand: "APEX Food Memory", kcal: 370, protein: 13, carbs: 60, fat: 7),

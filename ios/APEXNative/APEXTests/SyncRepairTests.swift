@@ -2186,6 +2186,19 @@ final class SignedInStartTests: XCTestCase {
         XCTAssertEqual(app.route, .welcome, "Who signed out stays out.")
     }
 
+    /// Siri can be asked before the app was opened again. "You are signed out" would be wrong.
+    func testAnOrderAfterAStartBeforeTheFirstUnlockFindsTheAccount() async throws {
+        let phone = try await StubPhone(signInAge: 60)
+        phone.keychain.unlocked.withLock { $0 = false }
+        let app = phone.app()
+        await app.bootstrap()
+        XCTAssertEqual(app.route, .welcome)
+        phone.keychain.unlocked.withLock { $0 = true }
+        await app.loadForAnswer(newest: false)
+        XCTAssertEqual(app.route, .portal)
+        await app.signOut()
+    }
+
     func testAPersonWhoSignedOutStaysOutWithoutNetwork() async throws {
         let phone = try await StubPhone(signInAge: 7_200)
         let app = phone.app()

@@ -524,6 +524,33 @@ final class MealRemindersTests: XCTestCase {
         }
     }
 
+    /// The receipt stays all day, so "Undo" can come after the person added a dessert to that lunch.
+    func testUndoNeverTakesAPlannedMealThatWasChangedSince() async throws {
+        let (session, operation) = try signedIn(APEXDebugFixture.dashboard(userID: owner))
+        let day = session.data.accountDay()
+        session.data.loggedMeals.removeAll { $0.localDate == day }
+        session.data.mealLogs.removeAll { $0.date == day }
+        let planned = try XCTUnwrap(session.plannedMeals(on: day).first)
+        let topic = ReminderTopic(ownerID: owner, subject: .plannedMeal(day: day, kind: MealBlocks.kind(for: planned.source), id: planned.id))
+        let answer = try await session.saveReminderAnswer(topic, with: .log, body: "", operation: operation)
+        let undo = ReminderTopic(ownerID: owner, subject: try XCTUnwrap(answer).subject)
+        let index = try XCTUnwrap(session.data.loggedMeals.firstIndex { $0.localDate == day }), meal = session.data.loggedMeals[index]
+        for (key, stays) in [("ios-meal-op-edit", true), (meal.clientIdempotencyKey + "|apex-meal-block=lunch", false)] {
+            session.data.loggedMeals = session.data.loggedMeals.filter { $0.localDate != day } + [LoggedMeal(
+                id: meal.id, userID: owner, localDate: day, mealSlot: meal.mealSlot, displayName: meal.displayName,
+                sourcePresetID: nil, sourcePlannedMealID: planned.id, loggedAt: meal.loggedAt, clientIdempotencyKey: key,
+                loggedAs: meal.loggedAs, totalKcal: 900, totalProteinG: 0, totalCarbsG: 0, totalFatG: 0
+            )]
+            do {
+                _ = try await session.saveReminderAnswer(undo, with: .undo, body: "", operation: operation)
+                XCTAssertFalse(stays, "Said it was taken back")
+            } catch {
+                XCTAssertTrue(stays, "The plan's own meal, ticked on the website: \(error)")
+            }
+            XCTAssertEqual(session.data.loggedMeals.contains { $0.localDate == day }, stays, key)
+        }
+    }
+
     func testTheDayForOutsideNamesTheUsualMealAndCarriesItsAnswer() async throws {
         let day = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: TimeZone(identifier: "Europe/Zurich")!).year().month().day())
         var data = account()

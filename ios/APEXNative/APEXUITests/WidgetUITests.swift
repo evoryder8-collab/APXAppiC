@@ -198,13 +198,31 @@ final class WidgetUITests: XCTestCase {
         XCTAssertTrue(springboard.staticTexts["1.50\u{00A0}L"].firstMatch.waitForExistence(timeout: 15))
         capture("home-glass")
 
-        // The app starts again without the example account, so this tap cannot be saved and has to say so.
+        // With the app closed iOS starts it for the tap, and nobody sees it.
         app.terminate()
-        sleep(12)
+        app.launchArguments = configuredApp().launchArguments + ["-fitr-ui-test-closed", "usual", "-fitr-ui-test-owner", UUID().uuidString]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["next-card-words"].firstMatch.waitForExistence(timeout: 15))
+        sleep(2)
+        app.terminate()
+        // The button of the person before is still there until iOS has drawn the new one. Their glass is a sign of it.
+        XCTAssertTrue(springboard.staticTexts["1.50\u{00A0}L"].firstMatch.waitForNonExistence(timeout: 20))
+        XCTAssertTrue(yes.waitForExistence(timeout: 15))
         yes.tap()
-        sleep(12)
+        XCTAssertTrue(receipt.waitForExistence(timeout: 30), "Saved with the app closed")
+        XCTAssertNotEqual(app.state, .runningForeground)
         capture("home-closed-app")
-        XCTAssertFalse(receipt.exists, "What was not saved is not shown as saved")
+
+        // At the next start by iOS nobody is signed in, so nothing is saved and nothing of the example person stays.
+        app.launchArguments = configuredApp().launchArguments
+        app.launch()
+        sleep(3)
+        app.terminate()
+        XCTAssertTrue(glass.waitForExistence(timeout: 15))
+        glass.tap()
+        XCTAssertTrue(springboard.staticTexts["Open FITR MAX"].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(glass.waitForNonExistence(timeout: 15))
+        capture("home-signed-out")
     }
 
     private func add(page: Int) {

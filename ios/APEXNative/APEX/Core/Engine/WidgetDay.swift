@@ -39,6 +39,12 @@ struct WidgetDay: Codable, Equatable, Sendable {
         let moment: NextStepDay.Moment?
         let water: Water
         let answer: Answer?
+
+        /// Water has its own page in the widgets, and so does a day on which the card has nothing to say.
+        var step: NextStepDay.Moment? { moment.flatMap { [.water, .nothing].contains($0.kind) ? nil : $0 } }
+
+        /// No step, and no answer about anything but a glass that was saved.
+        var isOnlyWater: Bool { step == nil && answer.map { $0.isWater && $0.isSaved } ?? true }
     }
 
     let days: [Day]
