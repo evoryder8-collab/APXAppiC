@@ -135,11 +135,12 @@ extension AppSession {
 }
 
 extension Task where Failure == Never {
-    /// Waits until the work is done, but not longer than this. The work itself goes on.
-    func wait(atMost seconds: Double) async {
-        let (enough, signal) = AsyncStream<Void>.makeStream()
-        Task<Void, Never> { _ = await value; signal.yield() }
-        Task<Void, Never> { try? await Task<Never, Never>.sleep(for: .seconds(seconds)); signal.yield() }
-        for await _ in enough { break }
+    /// Waits until the work is done, but not longer than this. Nil when it takes longer. The work itself goes on.
+    @discardableResult func wait(atMost seconds: Double) async -> Success? {
+        let (first, signal) = AsyncStream<Success?>.makeStream()
+        Task<Void, Never> { signal.yield(await value) }
+        Task<Void, Never> { try? await Task<Never, Never>.sleep(for: .seconds(seconds)); signal.yield(nil) }
+        for await result in first { return result }
+        return nil
     }
 }

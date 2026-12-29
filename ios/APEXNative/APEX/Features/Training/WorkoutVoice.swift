@@ -199,6 +199,10 @@ private final class WorkoutSound: @unchecked Sendable {
 
     static func ringChime() { queue.async { chime?.play() } }
 
+    static func isChiming() async -> Bool {
+        await withCheckedContinuation { answer in queue.async { answer.resume(returning: chime?.isPlaying == true) } }
+    }
+
     static func fadeChime() {
         queue.async {
             guard let fading = chime else { return }
@@ -264,6 +268,8 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
 
     /// Gets the sound of a big moment ready. While the coach has the word, the moment stays silent.
     func prepareChime(_ file: URL?) {
+        // Cut off by a call it has nothing to say any more, though its line never reported an end.
+        if let sound, !sound.engine.isRunning { stop() }
         guard let file, !isTalking else { return }
         // The coach's session ignores the silent switch.
         end()
@@ -271,6 +277,9 @@ final class WorkoutAudioCoach: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func ringChime() { WorkoutSound.ringChime() }
+
+    /// For the tests.
+    func isChiming() async -> Bool { await WorkoutSound.isChiming() }
 
     func fadeChime() { WorkoutSound.fadeChime() }
 

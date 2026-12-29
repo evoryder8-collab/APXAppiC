@@ -19,16 +19,9 @@ enum Trophy: Hashable, Sendable {
         }
     }
 
-    /// False where Metal is missing.
-    static let isSolid = MTLCreateSystemDefaultDevice() != nil
-
-    /// The finished object, still, on a clear background, for the share card. Nil when this device cannot draw it.
+    /// The finished object, still, on a clear background, for the share card.
     /// Draw it into the card: a PNG of it alone loses part of its glow.
-    @MainActor func picture(side: CGFloat) async -> UIImage? {
-        Self.isSolid ? await photographed(side: side) : nil
-    }
-
-    nonisolated private func photographed(side: CGFloat) async -> UIImage? {
+    nonisolated func picture(side: CGFloat) async -> UIImage {
         let renderer = SCNRenderer(device: nil), scene = TrophyScene.make(self)
         TrophyScene.fitGlow(of: scene, to: side)
         renderer.scene = scene
@@ -42,30 +35,13 @@ enum Trophy: Hashable, Sendable {
 struct TrophyView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let trophy: Trophy
-    var isSolid = Trophy.isSolid
     var onLanded: () -> Void = {}
 
     var body: some View {
-        Group {
-            if isSolid {
-                TrophyStage(trophy: trophy, turnsIn: !reduceMotion, onLanded: onLanded).id(trophy)
-            } else {
-                GeometryReader { flat(size: $0.size.width * 0.66).frame(maxWidth: .infinity, maxHeight: .infinity) }
-                    .onAppear(perform: onLanded)
-            }
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .accessibilityHidden(true)
-    }
-
-    /// The drawings the app has always had.
-    @ViewBuilder private func flat(size: CGFloat) -> some View {
-        switch trophy {
-        case .firstWorkout: APEXMark(size: size)
-        case .rank(_, let tier): RankBadge(tier: min(max(tier, 1), 7), size: size)
-        case .chapter: MedalDisc(level: .gold, size: size)
-        case .week: DrawnTick(isOn: true, tint: trophy.tint, size: size)
-        }
+        TrophyStage(trophy: trophy, turnsIn: !reduceMotion, onLanded: onLanded)
+            .id(trophy)
+            .aspectRatio(1, contentMode: .fit)
+            .accessibilityHidden(true)
     }
 }
 

@@ -1,3 +1,4 @@
+import AVFoundation
 import SceneKit
 import SwiftUI
 import XCTest
@@ -36,7 +37,7 @@ final class TrophyTests: XCTestCase {
     func testThePictureIsSharpAndItsLightEndsInsideIt() async throws {
         for trophy in all {
             let picture = await trophy.picture(side: 1080)
-            let image = try XCTUnwrap(picture?.cgImage)
+            let image = try XCTUnwrap(picture.cgImage)
             XCTAssertEqual([image.width, image.height], [1080, 1080])
             var pixels = [UInt8](repeating: 0, count: 1080 * 1080 * 4)
             let context = try XCTUnwrap(CGContext(data: &pixels, width: 1080, height: 1080, bitsPerComponent: 8, bytesPerRow: 1080 * 4,
@@ -62,24 +63,87 @@ final class TrophyTests: XCTestCase {
     }
 
     func testItLandsOnce() async throws {
-        for (name, isSolid, isCalm) in [("turning", true, false), ("Reduce Motion", true, true), ("without Metal", false, false)] {
-            let landings = try await landings(isSolid: isSolid, isCalm: isCalm, open: 3)
+        for (name, isCalm) in [("turning", false), ("Reduce Motion", true)] {
+            let landings = try await landings(isCalm: isCalm, open: 3)
             XCTAssertEqual(landings, 1, name)
         }
     }
 
     func testClosedBeforeItLandsItSaysNothing() async throws {
         for (isCalm, seconds) in [(false, 0.4), (true, 0.05)] {
-            let landings = try await landings(isSolid: true, isCalm: isCalm, open: seconds)
+            let landings = try await landings(isCalm: isCalm, open: seconds)
             XCTAssertEqual(landings, 0, isCalm ? "Reduce Motion, still being made ready" : "turning")
         }
     }
 
-    private func landings(isSolid: Bool, isCalm: Bool, open seconds: Double) async throws -> Int {
+    func testEveryBigMomentHasItsOwnShortRecording() throws {
+        let files = Set(try all.map { try XCTUnwrap($0.chime, "\($0)") })
+        XCTAssertEqual(files.count, 4)
+        for file in files {
+            let sound = try AVAudioPlayer(contentsOf: file)
+            XCTAssertGreaterThan(sound.duration, 1, file.lastPathComponent)
+            XCTAssertLessThan(sound.duration, 5, file.lastPathComponent)
+        }
+    }
+
+    /// The coach plays through the silent switch, a celebration must not. And two voices at once are none.
+    func testABigMomentKeepsToTheSilentSwitchAndLetsTheCoachFinish() async throws {
+        let coach = WorkoutAudioCoach.shared, chime = Trophy.firstWorkout.chime
+        func category(becomes wanted: AVAudioSession.Category) async throws -> Bool {
+            for _ in 0..<100 {
+                if AVAudioSession.sharedInstance().category == wanted { return true }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            return false
+        }
+        defer { coach.end() }
+        coach.speak([.line("cue.complete", fallback: "Session complete")], enabled: true)
+        let coachStarted = try await category(becomes: .playback)
+        XCTAssertTrue(coachStarted)
+        coach.prepareChime(chime)
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(AVAudioSession.sharedInstance().category, .playback, "the coach has the word")
+        coach.stop()
+        coach.prepareChime(chime)
+        let quiet = try await category(becomes: .ambient)
+        XCTAssertTrue(quiet)
+        coach.fadeChime()
+        coach.tick()
+        let coachIsBack = try await category(becomes: .playback)
+        XCTAssertTrue(coachIsBack, "the next workout talks as before")
+    }
+
+    /// Without the landing no sound, and none that goes on over the page after it.
+    func testTheSoundComesWithTheLandingAndEndsWithTheMoment() async throws {
+        let coach = WorkoutAudioCoach.shared, id = UUID()
+        let moment = Celebration.Moment(events: [.firstWorkout(id), .workout(id, .sets(3))])
+        func isChiming(within seconds: Double, _ wanted: Bool) async throws -> Bool {
+            for _ in 0..<Int(seconds * 20) {
+                if await coach.isChiming() == wanted { return true }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            return false
+        }
+        coach.stop()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: BigMoment(moment: moment, trophy: .firstWorkout, day: "2026-12-28") {})
+        window.isHidden = false
+        let early = try await isChiming(within: 0.3, true)
+        XCTAssertFalse(early, "It still turns in.")
+        let landed = try await isChiming(within: 20, true)
+        XCTAssertTrue(landed)
+        window.rootViewController = nil
+        window.isHidden = true
+        let isOver = try await isChiming(within: 1.5, false)
+        XCTAssertTrue(isOver)
+    }
+
+    private func landings(isCalm: Bool, open seconds: Double) async throws -> Int {
         var landings = 0
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: TrophyView(trophy: .firstWorkout, isSolid: isSolid) { landings += 1 }
+        window.rootViewController = UIHostingController(rootView: TrophyView(trophy: .firstWorkout) { landings += 1 }
             .transformEnvironment(\._accessibilityReduceMotion) { $0 = isCalm })
         window.isHidden = false
         try await Task.sleep(for: .seconds(seconds))

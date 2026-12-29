@@ -87,12 +87,11 @@ struct CelebrationCard: View {
     private var ink: Color { style == .dark ? .white : APEXColor.ink }
     private var quiet: Color { style == .dark ? .white.opacity(0.74) : APEXColor.secondaryInk }
 
-    /// The one colour of the light: the metal, the rank's own, warm for a record, and the teal of training.
+    /// The one colour of the light: the trophy's or the metal's own, warm for a record, and the teal of training.
     private var glow: Color {
-        switch moment.events.first {
+        if let trophy = moment.trophy { return trophy.tint }
+        return switch moment.events.first {
         case .medal(_, let level): level.metal.mid
-        case .chapter: SkillMedals.Level.gold.metal.mid
-        case .rank(_, let tier): RankBadge.tint(tier)
         case .newBest: Color(red: 1, green: 0.42, blue: 0.07)
         case .day: APEXColor.green
         default: APEXColor.teal

@@ -5,15 +5,25 @@ import SwiftUI
 /// standard library type.
 struct FinishedSession: Identifiable, Equatable, Sendable {
     let id: UUID
-    /// What the save earned. Only the line after a person's own save fills it. Await it before that line, never in it:
-    /// the assignment holds the old item while it waits, and would open a receipt again that was closed meanwhile.
+    /// What the save earned. Only `openReceipt` fills it, after a person's own save.
     var moment: Celebration.Moment?
-
-    /// Seconds a receipt waits for its moment. One that takes longer arrives on the open page.
-    static let patience = 0.4
 }
 
 extension AppSession {
+    /// Opens the receipt with what the workout earned, which it gives back. A result that takes longer than 0.4 seconds
+    /// arrives on the open page.
+    @discardableResult func openReceipt(of finished: UUID, with earned: Task<Celebration.Moment?, Never>, operation: AccountOperationLease,
+                                        in receipt: Binding<FinishedSession?>) async -> Celebration.Moment? {
+        let inTime = await earned.wait(atMost: 0.4)
+        guard accountOperationIsCurrent(operation) else { return nil }
+        receipt.wrappedValue = FinishedSession(id: finished, moment: inTime ?? nil)
+        if let inTime { return inTime }
+        // Awaited before the assignment, never in it: that would hold the old item and open a closed receipt again.
+        let late = await earned.value
+        receipt.wrappedValue?.moment = late
+        return late
+    }
+
     /// What a workout saved a moment ago earned, together with a day it completed. It is remembered here, so it is
     /// shown once. The history is read beside the main thread: it grows with every year of training.
     /// `onlyIfEarned` gives none, and leaves a completed day to its own card, when the workout has nothing but its number.
@@ -79,9 +89,8 @@ struct WorkoutReceiptSheet: View {
     /// The receipt under a card that opens with the page comes in when the card has played, or at the first touch.
     /// Done stands there from the start.
     @State private var isLaidOut = false
-    /// The person held the page before its moment came. It is theirs now, and nothing opens over it any more.
+    /// The person held the page before its moment came, or ended the big one. It is theirs now, and nothing opens over it any more.
     @State private var isTheirs = false
-    @State private var bigMomentIsOver = false
 
     private var opensBig: Bool { moment?.isBig == true && !isTheirs }
 
@@ -272,8 +281,8 @@ struct WorkoutReceiptSheet: View {
                 }
             }
         }
-        .bigMoment(opensBig && !bigMomentIsOver ? moment : nil, on: ownedReceipt?.date ?? session.data.accountDay()) {
-            bigMomentIsOver = true
+        .bigMoment(opensBig ? moment : nil, on: ownedReceipt?.date ?? session.data.accountDay()) {
+            isTheirs = true
         }
     }
 

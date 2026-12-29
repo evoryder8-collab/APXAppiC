@@ -28,10 +28,6 @@ final class TrophyUITests: XCTestCase {
         }
     }
 
-    func testWithoutMetalTheKnownDrawingsStandIn() {
-        photographEveryKind("flat", in: openGallery("first", "-fitr-ui-test-trophy-flat", "YES"))
-    }
-
     func testAFingerTurnsItItSwingsBackAndATapReachesThePage() throws {
         let app = openGallery("chapter")
         let events = app.staticTexts["trophy-events"]

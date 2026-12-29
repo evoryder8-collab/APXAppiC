@@ -39,7 +39,7 @@ struct CelebrationGallery: View {
             }
             .safeAreaInset(edge: .bottom) { controls }
         }
-        .bigMoment(isBig && kind < Self.moments.count && Self.moments[kind].moment.trophy != nil ? Self.moments[kind].moment : nil,
+        .bigMoment(isBig && kind < Self.moments.count ? Self.moments[kind].moment : nil,
                    on: "2026-12-28") { isBig = false }
         .transformEnvironment(\._accessibilityReduceMotion) { reduced in
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-reduce-motion") { reduced = true }
@@ -101,9 +101,9 @@ struct CelebrationGallery: View {
             ("gold", [.medal(movementID: "wall_handstand_hold", level: .gold), best, volume]),
             ("rank", [.rank(track: "push_up", tier: 3), best, volume]),
             ("chapter", [.chapter(1), .medal(movementID: "single_leg_stand", level: .gold), volume]),
-            ("week", [.fullWeek(monday: "2026-12-28", done: 3, planned: 3, trained: [true, false, true, false, false, true, false]), volume]),
+            ("week", [.fullWeek(monday: "2026-12-28", trained: [true, false, true, false, false, true, false]), volume]),
             ("day", [.day("2026-12-28", steps: 9)]),
-            ("many", [.rank(track: "pull_up", tier: 5), .fullWeek(monday: "2026-12-28", done: 4, planned: 4, trained: [true, true, false, true, false, true, false]),
+            ("many", [.rank(track: "pull_up", tier: 5), .fullWeek(monday: "2026-12-28", trained: [true, true, false, true, false, true, false]),
                       .medal(movementID: "planche_lean", level: .silver), best, volume, .day("2026-12-28", steps: 9)]),
         ].map { ($0.0, Celebration.Moment(events: $0.1)) }
     }()

@@ -163,11 +163,12 @@ final class ProgressPosterRenderTests: XCTestCase {
             ("first-bodyweight", [.firstWorkout(workout), .workout(workout, .sets(3))], ["First workout", "3", "sets"]),
             ("rank", [.rank(track: "push_up", tier: 5)], ["Master", "Rank up"]),
             ("chapter", [.chapter(1)], ["Chapter 1 complete", "Chapter 2 unlocked"]),
-            ("week", [.fullWeek(monday: "2026-12-28", done: 3, planned: 3, trained: [true, false, true, false, false, true, false])],
+            ("week", [.fullWeek(monday: "2026-12-28", trained: [true, false, true, false, false, true, false])],
              ["Full week", "3"]),
         ]
         for moment in moments {
-            let png = try await MomentPoster(moment: try XCTUnwrap(Celebration.moment(moment.events, shown: [])), day: "2026-12-28").png()
+            let earned = try XCTUnwrap(Celebration.moment(moment.events, shown: []))
+            let png = try await MomentPoster(moment: earned, trophy: try XCTUnwrap(earned.trophy), day: "2026-12-28").png()
             let picture = try XCTUnwrap(UIImage(data: png)?.cgImage, moment.name)
             XCTAssertEqual([picture.width, picture.height], [1_080, 1_920], moment.name)
             let text = try words(on: UIImage(cgImage: picture))

@@ -13,13 +13,16 @@ private struct BigMomentPage: ViewModifier {
     let moment: Celebration.Moment?
     let day: String
     let close: () -> Void
+    /// The second tap of a double tap on Continue is not meant for the page under it, where Done stands in the same place.
+    @State private var isSettling = false
 
     func body(content: Content) -> some View {
         content
             .accessibilityHidden(moment != nil)
+            .allowsHitTesting(moment == nil && !isSettling)
             .overlay {
-                if let moment {
-                    BigMoment(moment: moment, day: day, close: close)
+                if let moment, let trophy = moment.trophy {
+                    BigMoment(moment: moment, trophy: trophy, day: day, close: close)
                         .transition(.opacity)
                         .onAppear {
                             guard let ownerID = session.profile?.userID else { return }
@@ -31,7 +34,14 @@ private struct BigMomentPage: ViewModifier {
             // It belongs to the account that earned it.
             .onChange(of: session.profile?.userID) { earner, _ in if earner != nil { close() } }
             .onChange(of: moment == nil) { _, isOver in
-                if isOver { AccessibilityNotification.ScreenChanged().post() }
+                guard isOver else { return }
+                AccessibilityNotification.ScreenChanged().post()
+                isSettling = true
+            }
+            .task(id: isSettling) {
+                guard isSettling else { return }
+                try? await Task.sleep(for: .seconds(0.35))
+                isSettling = false
             }
     }
 }
@@ -43,7 +53,7 @@ extension Celebration.Moment {
         case .firstWorkout: .firstWorkout
         case .rank(let track, let tier): .rank(track: track, tier: tier)
         case .chapter(let number): .chapter(number)
-        case .fullWeek(_, _, _, let trained): .week(trained)
+        case .fullWeek(_, let trained): .week(trained)
         default: nil
         }
     }
@@ -73,6 +83,7 @@ struct BigMoment: View {
     /// Of the words. Where they need more than the page has, they scroll.
     @State private var height = CGFloat.infinity
     let moment: Celebration.Moment
+    let trophy: Trophy
     let day: String
     let close: () -> Void
 
@@ -81,22 +92,20 @@ struct BigMoment: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            if let trophy = moment.trophy {
-                // The buttons and the words take the room they need first, so with large text the object gets smaller.
-                TrophyView(trophy: trophy) {
-                    hasLanded = true
-                    WorkoutAudioCoach.shared.ringChime()
-                }
-                    .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 400)
-                    .background {
-                        MomentLamp(tint: trophy.tint)
-                            .opacity(hasLanded || reduceMotion ? 1 : 0.6)
-                            .animation(.easeOut(duration: 0.7), value: hasLanded)
-                    }
-                    .layoutPriority(1)
-                    .onAppear { WorkoutAudioCoach.shared.prepareChime(trophy.chime) }
-                    .onDisappear { WorkoutAudioCoach.shared.fadeChime() }
+            // The buttons and the words take the room they need first, so with large text the object gets smaller.
+            TrophyView(trophy: trophy) {
+                hasLanded = true
+                WorkoutAudioCoach.shared.ringChime()
             }
+            .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 400)
+            .background {
+                MomentLamp(tint: trophy.tint)
+                    .opacity(hasLanded || reduceMotion ? 1 : 0.6)
+                    .animation(.easeOut(duration: 0.7), value: hasLanded)
+            }
+            .layoutPriority(1)
+            .onAppear { WorkoutAudioCoach.shared.prepareChime(trophy.chime) }
+            .onDisappear { WorkoutAudioCoach.shared.fadeChime() }
             ScrollView {
                 said.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             }
@@ -180,7 +189,7 @@ struct BigMoment: View {
 
     private var buttons: some View {
         VStack(spacing: 2) {
-            let poster = MomentPoster(moment: moment, day: day)
+            let poster = MomentPoster(moment: moment, trophy: trophy, day: day)
             ShareLink(item: poster, preview: SharePreview(words.main.title, image: poster)) {
                 let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
                 Label(language.text("Share"), systemImage: "square.and.arrow.up")

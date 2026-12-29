@@ -86,6 +86,7 @@ targets:
           - GuidedArtwork
           - ReportFonts
           - WorkoutVoice
+          - MomentSounds
       - path: APEX/PrivacyInfo.xcprivacy
     dependencies:
       - package: Supabase

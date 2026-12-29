@@ -1724,11 +1724,7 @@ struct TrackedWorkoutView: View {
                 }
                 watchWorkoutOperation = nil
                 watchWorkoutLaunchID = nil
-                await earned.wait(atMost: FinishedSession.patience)
-                guard session.accountOperationIsCurrent(operation) else { return }
-                completedSession = FinishedSession(id: finished)
-                let moment = await earned.value
-                completedSession?.moment = moment
+                await session.openReceipt(of: finished, with: earned, operation: operation, in: $completedSession)
             } catch is CancellationError {
                 if session.accountOperationIsCurrent(operation) { completionError = true }
                 return
@@ -2860,11 +2856,7 @@ struct WorkoutPlayerView: View {
                     watchWorkoutOperation = nil
                     watchWorkoutLaunchID = nil
                     showAlreadyFinished = false
-                    await earned.wait(atMost: FinishedSession.patience)
-                    guard session.accountOperationIsCurrent(operation) else { return }
-                    completedSession = FinishedSession(id: finished)
-                    let moment = await earned.value
-                    completedSession?.moment = moment
+                    await session.openReceipt(of: finished, with: earned, operation: operation, in: $completedSession)
                 } else {
                     finishingExternalSession = false
                     showAlreadyFinished = false
@@ -4321,11 +4313,7 @@ struct WorkoutPlayerView: View {
                     let earned = session.moment(after: finished, operation: operation)
                     clearDraft()
                     stopWatchSession()
-                    await earned.wait(atMost: FinishedSession.patience)
-                    guard session.accountOperationIsCurrent(operation) else { return }
-                    completedSession = FinishedSession(id: finished)
-                    let moment = await earned.value
-                    completedSession?.moment = moment
+                    let moment = await session.openReceipt(of: finished, with: earned, operation: operation, in: $completedSession)
                     // A big moment has a sound of its own. Closed already, the receipt needs no word any more.
                     if completedSession != nil, moment?.isBig != true, setInputs.contains(where: { !$0.skipped }) {
                         let praise = voiceOn ? VoicePart.boost(.done) : nil

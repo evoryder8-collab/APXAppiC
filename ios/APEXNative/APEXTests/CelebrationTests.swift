@@ -73,7 +73,7 @@ final class CelebrationTests: XCTestCase {
 
     func testOnlyTheFourRareThingsAreBig() {
         let rare: [Celebration.Event] = [.firstWorkout(workout), .rank(track: "push_up", tier: 1), .chapter(1),
-                                         .fullWeek(monday: "2026-12-28", done: 2, planned: 2, trained: [true, true, false, false, false, false, false])]
+                                         .fullWeek(monday: "2026-12-28", trained: [true, true, false, false, false, false, false])]
         for event in rare { XCTAssertEqual(take([.workout(workout, .sets(3)), event])?.isBig, true, event.id) }
         for event in [Celebration.Event.medal(movementID: "l_sit", level: .gold), .day("2026-12-28", steps: 9), .workout(workout, .sets(3)),
                       .newBest(exercise: "Goblet Squat", kg: 24, reps: 8, workout: workout)] {
@@ -310,7 +310,7 @@ final class CelebrationTests: XCTestCase {
     func testAWeekIsFullWhenAsManyDaysWereTrainedAsThePlanAsksFor() {
         let plan: Set = ["2026-11-02", "2026-11-04", "2026-11-06"]  // Monday, Wednesday, Friday
         func full(_ trained: [Int]) -> [Celebration.Event] {
-            [.fullWeek(monday: "2026-11-02", done: 3, planned: 3, trained: (1...7).map(trained.contains))]
+            [.fullWeek(monday: "2026-11-02", trained: (1...7).map(trained.contains))]
         }
         func week(_ dates: [String], planned: Set<String>, empty: Bool = false) -> [Celebration.Event] {
             let sessions = dates.enumerated().map { session($1, at: 8 + $0) }

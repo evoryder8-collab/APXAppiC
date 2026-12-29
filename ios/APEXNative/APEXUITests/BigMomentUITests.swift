@@ -141,7 +141,8 @@ final class BigMomentUITests: XCTestCase {
         XCTAssertEqual(moment(in: app).label, "Chapter 1 complete, Chapter 2 unlocked. Gold medal, L-Sit.")
         sleep(3)
         capture("big-quest")
-        tapTheStage(app)
+        // Done stands under Continue: a double tap ends the moment and leaves the result.
+        app.buttons["big-moment-continue"].doubleTap()
         XCTAssertTrue(app.buttons["quest.done"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.descendants(matching: .any)["quest.medal.3"].exists)
         capture("big-quest-page")
@@ -243,8 +244,17 @@ final class BigMomentUITests: XCTestCase {
     func testEveryBigMomentFitsAlsoWithTheLargestText() {
         for (language, name, arguments) in [("en", "en", []), ("de", "de-largest", largest), ("th", "th-largest", largest),
                                             ("en", "still", ["-fitr-ui-test-reduce-motion"])] {
+            let app = openGallery(kinds[0], language: language, arguments: arguments)
             for kind in kinds {
-                let app = openGallery(kind, language: language, arguments: arguments)
+                if kind != kinds[0] {
+                    app.buttons["big-moment-continue"].tap()
+                    XCTAssertTrue(moment(in: app).waitForNonExistence(timeout: 2), "\(name) \(kind)")
+                    let next = app.buttons["gallery-next"]
+                    for _ in 0..<20 where next.label != kind { next.tap() }
+                    XCTAssertEqual(next.label, kind)
+                    app.buttons["gallery-big"].tap()
+                    XCTAssertTrue(moment(in: app).waitForExistence(timeout: 5), "\(name) \(kind)")
+                }
                 sleep(3)
                 capture("big-\(name)-\(kind)")
                 let said = moment(in: app).frame, share = app.buttons["big-moment-share"], end = app.buttons["big-moment-continue"]
@@ -261,8 +271,8 @@ final class BigMomentUITests: XCTestCase {
                 moment(in: app).swipeUp()
                 XCTAssertTrue(moment(in: app).exists, "Reading on is no tap: \(name) \(kind)")
                 if name.hasSuffix("largest") { capture("big-\(name)-\(kind)-end") }
-                app.terminate()
             }
+            app.terminate()
         }
     }
 }

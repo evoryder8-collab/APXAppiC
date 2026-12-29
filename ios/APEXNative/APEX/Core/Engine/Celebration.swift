@@ -8,8 +8,8 @@ enum Celebration {
         case firstWorkout(UUID)
         case rank(track: String, tier: Int)
         case chapter(Int)
-        /// `trained` holds Monday to Sunday.
-        case fullWeek(monday: String, done: Int, planned: Int, trained: [Bool])
+        /// `trained` holds Monday to Sunday, as many days as the plan asked for.
+        case fullWeek(monday: String, trained: [Bool])
         case medal(movementID: String, level: SkillMedals.Level)
         case newBest(exercise: String, kg: Double, reps: Int?, workout: UUID)
         case workout(UUID, Figure)
@@ -21,7 +21,7 @@ enum Celebration {
             case .firstWorkout: "first-workout"
             case .rank(let track, let tier): "rank:" + track + ":\(tier)"
             case .chapter(let number): "chapter:\(number)"
-            case .fullWeek(let monday, _, _, _): "week:\(monday)"
+            case .fullWeek(let monday, _): "week:\(monday)"
             case .medal(let movement, let level): "medal:" + movement + ":\(level.rawValue)"
             case .newBest(let exercise, _, _, let workout): "best:" + workout.uuidString.lowercased() + ":" + exercise
             case .workout(let id, _): "workout:\(id.uuidString.lowercased())"
@@ -39,13 +39,6 @@ enum Celebration {
             case .newBest: 5
             case .workout: 6
             case .day: 7
-            }
-        }
-
-        fileprivate var isRare: Bool {
-            switch self {
-            case .firstWorkout, .rank, .chapter, .fullWeek: true
-            case .medal, .newBest, .workout, .day: false
             }
         }
 
@@ -90,10 +83,10 @@ enum Celebration {
     }
 
     /// The way of everything a save earned to the screen: only what is new, remembered at once, and in its size.
-    /// Big is one of the four rare things, once a day. Everything else is the card. No page decides this itself.
+    /// Big is one of the four rare things, which have a trophy, once a day. Everything else is the card. No page decides this itself.
     static func take(_ events: [Event], today: String, ownerID: UUID, defaults: UserDefaults = .standard) -> Moment? {
         guard var moment = moment(events, shown: shown(ownerID: ownerID, defaults: defaults)) else { return nil }
-        moment.isBig = moment.events.contains(where: \.isRare) && isBigFree(today: today, ownerID: ownerID, defaults: defaults)
+        moment.isBig = moment.trophy != nil && isBigFree(today: today, ownerID: ownerID, defaults: defaults)
         // With the lower steps it passed on the way, so an undo cannot bring one of them.
         remember(Moment(events: events), today: today, ownerID: ownerID, defaults: defaults)
         return moment
@@ -180,7 +173,7 @@ enum Celebration {
         let others = Set(training.filter { $0.id != workout.id && week.contains($0.date) }.map(\.date))
         let trained = others.union([workout.date])
         guard others.count < planned, trained.count == planned else { return nil }
-        return .fullWeek(monday: week[0], done: planned, planned: planned, trained: week.map(trained.contains))
+        return .fullWeek(monday: week[0], trained: week.map(trained.contains))
     }
 
     /// Monday to Sunday around a date.

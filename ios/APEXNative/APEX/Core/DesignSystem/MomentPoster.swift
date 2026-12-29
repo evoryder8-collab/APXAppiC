@@ -5,6 +5,7 @@ import SwiftUI
 /// Nothing on it says who the person is or what they weigh.
 struct MomentPoster: Transferable {
     let moment: Celebration.Moment
+    let trophy: Trophy
     /// The day of the save, `yyyy-MM-dd`.
     let day: String
 
@@ -14,8 +15,8 @@ struct MomentPoster: Transferable {
     }
 
     @MainActor func png() async throws -> Data {
-        let picture = await moment.trophy?.picture(side: 1080)
-        let renderer = ImageRenderer(content: MomentPosterArtwork(moment: moment, day: day, picture: picture)
+        let picture = await trophy.picture(side: 1080)
+        let renderer = ImageRenderer(content: MomentPosterArtwork(moment: moment, day: day, picture: picture, tint: trophy.tint)
             .frame(width: 360, height: 640))
         renderer.scale = 3
         guard let data = renderer.uiImage?.pngData() else { throw CocoaError(.fileWriteUnknown) }
@@ -27,7 +28,8 @@ struct MomentPoster: Transferable {
 struct MomentPosterArtwork: View {
     let moment: Celebration.Moment
     let day: String
-    let picture: UIImage?
+    let picture: UIImage
+    let tint: Color
 
     private static func font(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
 
@@ -35,9 +37,9 @@ struct MomentPosterArtwork: View {
         let language = LanguageState.shared
         let main = CelebrationWords(moment: moment, language: language).main
         VStack(spacing: 0) {
-            object
+            Image(uiImage: picture).resizable().scaledToFit()
                 .frame(width: 300, height: 300)
-                .background { MomentLamp(tint: moment.trophy?.tint ?? .clear) }
+                .background { MomentLamp(tint: tint) }
                 .padding(.top, 56)
             VStack(spacing: 6) {
                 if let figure = main.figure { CelebrationWords.number(figure, size: 66, font: Self.font) }
@@ -65,23 +67,5 @@ struct MomentPosterArtwork: View {
         .background(MomentLamp.stage)
         .clipped()
         .environment(\.colorScheme, .dark)
-    }
-
-    /// The flat drawings of the app where the object could not be drawn.
-    @ViewBuilder private var object: some View {
-        if let picture {
-            Image(uiImage: picture).resizable().scaledToFit()
-        } else {
-            switch moment.trophy {
-            case .firstWorkout: APEXMark(size: 200)
-            case .rank(_, let tier): RankBadge(tier: tier, size: 200)
-            case .chapter: MedalDisc(level: .gold, size: 220)
-            case .week(let trained):
-                HStack(spacing: 7) {
-                    ForEach(Array(trained.enumerated()), id: \.offset) { _, isOn in DrawnTick(isOn: isOn, tint: APEXColor.teal, size: 36) }
-                }
-            case nil: EmptyView()
-            }
-        }
     }
 }

@@ -52,8 +52,9 @@ import SwiftUI
         case .chapter(let number):
             return Face(emblem: .medal(.gold, nil), title: language.format("Chapter %d complete", number),
                         detail: number == 1 && !SkillMedals.chapterTwo.isEmpty ? language.text("Chapter 2 unlocked") : nil)
-        case .fullWeek(_, let done, let planned, _):
-            return Face(symbol: "calendar", figure: language.format("%d of %d", done, planned), title: language.text("Full week"))
+        case .fullWeek(_, let trained):
+            let days = trained.count(where: \.self)
+            return Face(symbol: "calendar", figure: language.format("%d of %d", days, days), title: language.text("Full week"))
         case .medal(let movement, let level):
             let drill = (SkillMedals.drills + SkillMedals.chapterTwo).first { $0.movementID == movement }
             return Face(emblem: .medal(level, movement), title: language.text(level.medalName), detail: language.text(drill?.name ?? movement))

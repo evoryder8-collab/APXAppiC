@@ -43,44 +43,6 @@ final class ManualWorkoutTests: XCTestCase {
         XCTAssertEqual(source.components(separatedBy: "WorkoutSound()").count, 2, "made in one place, on that queue")
     }
 
-    func testEveryBigMomentHasItsOwnShortRecording() throws {
-        let trophies: [Trophy] = [.firstWorkout, .rank(track: "push_up", tier: 3), .chapter(1), .week(Array(repeating: true, count: 7))]
-        let files = try trophies.map { try XCTUnwrap($0.chime, "\($0)") }
-        XCTAssertEqual(Set(files).count, trophies.count)
-        for file in files {
-            let sound = try AVAudioPlayer(contentsOf: file)
-            XCTAssertGreaterThan(sound.duration, 1, file.lastPathComponent)
-            XCTAssertLessThan(sound.duration, 5, file.lastPathComponent)
-        }
-    }
-
-    /// The coach plays through the silent switch, a celebration must not. And two voices at once are none.
-    @MainActor func testABigMomentKeepsToTheSilentSwitchAndLetsTheCoachFinish() async throws {
-        let coach = WorkoutAudioCoach.shared, chime = Trophy.firstWorkout.chime
-        func category(becomes wanted: AVAudioSession.Category) async throws -> Bool {
-            for _ in 0..<100 {
-                if AVAudioSession.sharedInstance().category == wanted { return true }
-                try await Task.sleep(for: .milliseconds(100))
-            }
-            return false
-        }
-        defer { coach.end() }
-        coach.speak([.line("cue.complete", fallback: "Session complete")], enabled: true)
-        let coachStarted = try await category(becomes: .playback)
-        XCTAssertTrue(coachStarted)
-        coach.prepareChime(chime)
-        try await Task.sleep(for: .milliseconds(500))
-        XCTAssertEqual(AVAudioSession.sharedInstance().category, .playback, "the coach has the word")
-        coach.stop()
-        coach.prepareChime(chime)
-        let quiet = try await category(becomes: .ambient)
-        XCTAssertTrue(quiet)
-        coach.fadeChime()
-        coach.tick()
-        let coachIsBack = try await category(becomes: .playback)
-        XCTAssertTrue(coachIsBack, "the next workout talks as before")
-    }
-
     func testAPepTalkComesBackOnlyAfterEveryOtherTakeInItsPoolHasPlayed() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "boost-rotation-\(UUID())"))
         let picks = (0..<60).map { _ in WorkoutVoiceRotation.next("final", takes: 20, defaults: defaults) }

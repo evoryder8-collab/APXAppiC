@@ -5,8 +5,7 @@ import SwiftUI
 /// The four objects of the big moments on the real view, with what they cost.
 /// Launch with `-apex-ui-test -fitr-ui-test-trophy first|rank1…rank7|chapter|week` and, if wanted,
 /// `-fitr-ui-test-trophy-page light`, `-fitr-ui-test-trophy-pause 0.3` (stands still that long after its first frame),
-/// `-fitr-ui-test-trophy-flat YES` (as on a device without Metal), `-fitr-ui-test-reduce-motion`
-/// or `-fitr-ui-test-trophy-measure YES` (opens it six times and prints what that cost).
+/// `-fitr-ui-test-reduce-motion` or `-fitr-ui-test-trophy-measure YES` (opens it six times and prints what that cost).
 struct TrophyGallery: View {
     static let first = UserDefaults.standard.string(forKey: "fitr-ui-test-trophy")
     static let measures = UserDefaults.standard.bool(forKey: "fitr-ui-test-trophy-measure")
@@ -24,7 +23,6 @@ struct TrophyGallery: View {
     @State private var costs: [String] = []
 
     private let isLight = UserDefaults.standard.string(forKey: "fitr-ui-test-trophy-page") == "light"
-    private let isFlat = UserDefaults.standard.bool(forKey: "fitr-ui-test-trophy-flat")
 
     var body: some View {
         let item = Self.trophies[kind]
@@ -41,7 +39,7 @@ struct TrophyGallery: View {
                     if let picture {
                         Image(uiImage: picture).resizable().scaledToFit()
                     } else if isOpen {
-                        TrophyView(trophy: item.trophy, isSolid: !isFlat && Trophy.isSolid) { landings += 1 }
+                        TrophyView(trophy: item.trophy) { landings += 1 }
                             .id([kind, plays])
                             .onAppear { probe.start() }
                     } else {
