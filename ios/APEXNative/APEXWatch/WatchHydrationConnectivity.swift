@@ -6,6 +6,7 @@ final class WatchHydrationConnectivity: NSObject, WCSessionDelegate {
     var snapshotHandler: ((HydrationCompanionSnapshot) -> Void)?
     var supplementSnapshotHandler: ((WatchSupplementSnapshot) -> Void)?
     var mealSnapshotHandler: ((WatchMealSnapshot) -> Void)?
+    var nextStepsHandler: (([NextStepDay]) -> Void)?
     var disconnectHandler: ((String) -> Void)?
     var workoutCommandHandler: ((WatchWorkoutCommand) -> Void)?
     var readyHandler: (() -> Void)?
@@ -115,6 +116,7 @@ final class WatchHydrationConnectivity: NSObject, WCSessionDelegate {
             .flatMap { try? JSONDecoder().decode(WatchSupplementSnapshot.self, from: $0) }
         let meals = (payload[WatchMealKeys.snapshot] as? Data)
             .flatMap { try? WatchMealSnapshot.decode($0) }
+        let nextSteps = (payload[WatchNextStep.key] as? Data).map(WatchNextStep.decode)
         Task { @MainActor [weak self] in
             guard let self else { return }
             if disconnected {
@@ -126,6 +128,7 @@ final class WatchHydrationConnectivity: NSObject, WCSessionDelegate {
             if let snapshot { self.snapshotHandler?(snapshot) }
             if let supplements { self.supplementSnapshotHandler?(supplements) }
             if let meals { self.mealSnapshotHandler?(meals) }
+            if let nextSteps { self.nextStepsHandler?(nextSteps) }
             if let command { self.workoutCommandHandler?(command) }
             if notifyReady { self.readyHandler?() }
         }

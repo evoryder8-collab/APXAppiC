@@ -63,10 +63,28 @@ final class WatchMealStore: ObservableObject {
     ) -> Bool {
         guard let ownerID, state.snapshot?.ownerID == ownerID,
               let mutation = state.add(additions, block: block, day: day) else { return false }
+        record(mutation, haptic: .success)
+        return true
+    }
+
+    /// Says yes to the meal of the Next card. Nil when there is nothing to answer any more.
+    func answer(_ moment: NextStepDay.Moment, day: String) -> WatchMealMutation? {
+        guard let ownerID, state.snapshot?.ownerID == ownerID, let block = moment.block, let offer = moment.offer,
+              let mutation = state.answer(WatchMealAnswer(offer: offer, title: moment.title, detail: moment.detail),
+                                          block: block, day: day) else { return nil }
+        record(mutation, haptic: .success)
+        return mutation
+    }
+
+    func takeBack(_ answered: WatchMealMutation) {
+        guard answered.ownerID == ownerID else { return }
+        record(state.takeBack(answered), haptic: .click)
+    }
+
+    private func record(_ mutation: WatchMealMutation, haptic: WKHapticType) {
         persist()
         connectivity.send(mutation)
-        if haptics() { WKInterfaceDevice.current().play(.success) }
-        return true
+        if haptics() { WKInterfaceDevice.current().play(haptic) }
     }
 
     /// The account the phone connected; its stored meals and unsent additions come back with it.

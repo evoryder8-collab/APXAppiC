@@ -414,6 +414,8 @@ struct APEXWaterComplication: Widget {
         ) { entry in
             WaterComplicationFamilyView(entry: entry)
                 .containerBackground(.clear, for: .widget)
+                // The app may open on what is next. Who taps the water wants the water.
+                .widgetURL(URL(string: "fitrmax-watch://water"))
         }
         .configurationDisplayName("FITR MAX Watch")
         .description("Today's hydration against your target.")

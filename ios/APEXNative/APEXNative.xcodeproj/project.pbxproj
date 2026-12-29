@@ -47,6 +47,7 @@
 		1A4F0CEDAB20261122000005 /* WatchMealCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000004 /* WatchMealCompanion.swift */; };
 		1A4F0CEDAB20261122000007 /* WatchMealStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000006 /* WatchMealStore.swift */; };
 		1A4F0CEDAB20261122000009 /* WatchMealViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000008 /* WatchMealViews.swift */; };
+		B28551CF7D071E6197C0F4EF /* WatchNextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C924CD144F5A835E90A2B93D /* WatchNextView.swift */; };
 		1A4F0CEDAB2026112200000B /* WatchMeals.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB2026112200000A /* WatchMeals.xcstrings */; };
 		1A4F0CEDAB20261222000011 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261222000001 /* Localizable.xcstrings */; };
 		1A4F0CEDAB20261222000012 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261222000001 /* Localizable.xcstrings */; };
@@ -729,6 +730,7 @@
 		1A4F0CEDAB20261122000004 /* WatchMealCompanion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealCompanion.swift; sourceTree = "<group>"; };
 		1A4F0CEDAB20261122000006 /* WatchMealStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealStore.swift; sourceTree = "<group>"; };
 		1A4F0CEDAB20261122000008 /* WatchMealViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealViews.swift; sourceTree = "<group>"; };
+		C924CD144F5A835E90A2B93D /* WatchNextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNextView.swift; sourceTree = "<group>"; };
 		1A4F0CEDAB2026112200000A /* WatchMeals.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = WatchMeals.xcstrings; sourceTree = "<group>"; };
 		1A4F0CEDAB20261222000001 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		1A4F0CEDAB20261222000002 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
@@ -1116,6 +1118,7 @@
 				1A4F0CEDAB20261222000003 /* InfoPlist.xcstrings */,
 				1A4F0CEDAB20261122000006 /* WatchMealStore.swift */,
 				1A4F0CEDAB20261122000008 /* WatchMealViews.swift */,
+				C924CD144F5A835E90A2B93D /* WatchNextView.swift */,
 				1A4F0CEDAB20261112000002 /* WatchBodyVessel.swift */,
 				1A4F0CEDAB20261112000004 /* WatchBody.bin */,
 			);
@@ -1824,6 +1827,7 @@
 				F93C6EFA3C0C229BF12888B6 /* WatchNextStep.swift in Sources */,
 				1A4F0CEDAB20261122000007 /* WatchMealStore.swift in Sources */,
 				1A4F0CEDAB20261122000009 /* WatchMealViews.swift in Sources */,
+				B28551CF7D071E6197C0F4EF /* WatchNextView.swift in Sources */,
 				1A4F0CEDAB20261112000001 /* WatchBodyVessel.swift in Sources */,
 				1A4F0CEDAB20261112000022 /* WaterFigureShape.swift in Sources */,
 				1A4F0CEDAB20261112000012 /* WaterComplicationViews.swift in Sources */,
