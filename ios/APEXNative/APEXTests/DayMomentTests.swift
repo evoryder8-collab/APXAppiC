@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import APEX
 
@@ -144,5 +145,23 @@ final class DayMomentTests: XCTestCase {
         NextStep.skip("meal:lunch", on: session.data.accountDay(), ownerID: owner)
         try await session.countingTheDay { try await take(session, operation) }
         XCTAssertNil(session.dayMoment)
+    }
+
+    func testABigMomentTakesTheDayWhenItIsOnTheScreenAndLeavesWithItsAccount() async throws {
+        let (session, _) = try evening()
+        let today = session.data.accountDay()
+        let moment = try XCTUnwrap(Celebration.take([.chapter(1)], today: today, ownerID: owner, defaults: session.defaults))
+        var closed = 0
+        XCTAssertTrue(moment.isBig && Celebration.isBigFree(today: today, ownerID: owner, defaults: session.defaults))
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        window.rootViewController = UIHostingController(rootView: Color.white.bigMoment(moment, on: today) { closed += 1 }.environment(session))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(Celebration.isBigFree(today: today, ownerID: owner, defaults: session.defaults))
+        XCTAssertEqual(closed, 0)
+        session.data = APEXDebugFixture.dashboard(userID: UUID())
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(closed, 1, "Another person must not see it.")
     }
 }
