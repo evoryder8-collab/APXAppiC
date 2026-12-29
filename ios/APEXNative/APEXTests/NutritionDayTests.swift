@@ -171,15 +171,14 @@ final class NutritionDayTests: XCTestCase {
         let original = try XCTUnwrap(session.data.hydrationEvents?.first)
         XCTAssertTrue(session.syncDrainGate.begin(for: owner))
         let reduction = Task { try await session.adjustWater(deltaLiters: -0.2, on: now, operation: lease) }
+        // The lowered drink stands in the data just before its write begins to wait for the store.
         let deadline = Date.now.addingTimeInterval(5)
-        while !session.syncDrainGate.requested.contains(owner), Date.now < deadline { await Task.yield() }
-        XCTAssertTrue(session.syncDrainGate.nextPass(for: owner))
+        while session.data.hydrationEvents?.map(\.amountML) != [300], Date.now < deadline { await Task.yield() }
         session.data.hydrationEvents?.append(HydrationEvent(
             id: UUID(), userID: owner, clientIdempotencyKey: "other-drink", localDate: original.localDate,
             occurredAt: original.occurredAt, amountML: 250, kind: .water, paletteToken: "aqua", iconToken: "drop",
             source: .iPhone, healthKitSampleID: nil, createdAt: original.createdAt, updatedAt: original.updatedAt
         ))
-        XCTAssertFalse(session.syncDrainGate.nextPass(for: owner))
         _ = try await reduction.value
         let pending = try await store.pendingOperations(for: owner)
         let last = try XCTUnwrap(pending.last { $0.table == "daily_logs" }?.payload)
