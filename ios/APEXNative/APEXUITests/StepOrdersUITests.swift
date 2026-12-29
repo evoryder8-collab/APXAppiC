@@ -12,6 +12,9 @@ final class StepOrdersUITests: XCTestCase {
 
     /// Without `-fitr-ui-test-closed` the next start by iOS is a real one again.
     override func tearDown() async throws {
+        // The answer iOS shows stays over everything until somebody closes it, also over the next test.
+        let done = springboard.buttons["Done"].firstMatch
+        if !done.waitForNonExistence(timeout: 3) { done.tap() }
         let app = configuredApp()
         app.launch()
         app.terminate()
