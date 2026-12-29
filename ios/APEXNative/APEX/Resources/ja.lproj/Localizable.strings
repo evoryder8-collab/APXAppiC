@@ -1590,6 +1590,7 @@
 "%+.1f over %d days · tap for the full story" = "%+.1f（%d日間）・詳しくはタップ";
 " (was %@ kg)" = "（以前は %@ kg）";
 "%.2f of %.2f L" = "%.2f / %.2f L";
+"of %.2f L" = "/ %.2f L";
 "%.1f km · %@ · %@ navigation" = "%.1f km・%@・ナビ %@";
 "PACE %d:%02d /KM" = "ペース %d:%02d /km";
 "PACE –:––" = "ペース –:––";

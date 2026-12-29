@@ -1590,6 +1590,7 @@
 "%+.1f over %d days · tap for the full story" = "%+.1f em %d dias · toca para ver tudo";
 " (was %@ kg)" = " (era %@ kg)";
 "%.2f of %.2f L" = "%.2f de %.2f L";
+"of %.2f L" = "de %.2f L";
 "%.1f km · %@ · %@ navigation" = "%.1f km · %@ · navegação %@";
 "PACE %d:%02d /KM" = "RITMO %d:%02d /KM";
 "PACE –:––" = "RITMO –:––";

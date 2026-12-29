@@ -342,8 +342,11 @@ final class AppSession {
         didSet {
             dashboardMutationRevision &+= 1
             recomputeBrain()
+            updateWidgets()
         }
     }
+    /// The app's own session writes for the home screen and the lock screen. No other one has this.
+    @ObservationIgnored var widgets: WidgetWriter?
     /// Changes whenever `data` does, so a view can wait for new data without comparing it.
     var dataRevision: UInt64 {
         _ = data
@@ -581,6 +584,7 @@ final class AppSession {
         EntitlementStore.shared.resetAccount()
         OrbitLocationManager.shared.releaseForAccountBoundary()
         NudgeCenter.shared.clearAccountBoundary()
+        clearOutside()
         HealthKitManager.shared.resetAccountBoundary()
         /* Authentication is an immediate privacy boundary. Do not leave the
            previous person's portrait, Avatar evidence, navigation history or
@@ -793,7 +797,7 @@ final class AppSession {
         }
     }
 
-    private func accountAccessAllowsPrivateWork(for ownerID: UUID) -> Bool {
+    func accountAccessAllowsPrivateWork(for ownerID: UUID) -> Bool {
         if isDeveloperSandbox { return false }
         let entitlements = EntitlementStore.shared
         return authenticatedOwnerID == ownerID
@@ -824,6 +828,7 @@ final class AppSession {
             healthAccessWaits = false
             popUp = nil
             OrbitLocationManager.shared.releaseForAccountBoundary()
+            clearOutside()
             HealthKitManager.shared.suspendPrivateWorkForAccessDenial()
             hydrationConnectivity?.publishDisconnected()
             realtimeDebounceTask?.cancel()
@@ -3724,6 +3729,7 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
         // An account may have its meals and supplements without a body profile.
         guard TrainingInduction.belongsToAccount(data, userID: operation.ownerID) else { throw CancellationError() }
+        updateWidgets()
         NudgeCenter.shared.activate(ownerID: operation.ownerID)
         NudgeCenter.shared.refresh(
             DailyNudges.nudges(ownerID: operation.ownerID, data: data, today: data.accountDay()),

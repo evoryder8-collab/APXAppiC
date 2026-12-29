@@ -2300,13 +2300,17 @@ struct WorkoutPlayerView: View {
     }
 
     private func setCounterLine(_ exercise: Exercise) -> String? {
-        if let label = currentWorkPosition?.groupLabel {
-            return "\(label) · \(language.text("ROUND")) \(currentSet) \(language.text("OF")) \(exercise.sets)"
+        setCounterLine(exercise, set: currentSet, label: currentWorkPosition?.groupLabel)
+    }
+
+    private func setCounterLine(_ exercise: Exercise, set: Int, label: String?) -> String? {
+        if let label {
+            return "\(label) · \(language.text("ROUND")) \(set) \(language.text("OF")) \(exercise.sets)"
         }
         let movement = MovementTiming.movement(named: exercise.name)
         if movement?.showsSetCount == false && exercise.sets <= 1 { return nil }
         let noun = setNoun(exercise).uppercased(with: language.language.locale)
-        return language.format("%@ %d OF %d", noun, currentSet, exercise.sets)
+        return language.format("%@ %d OF %d", noun, set, exercise.sets)
     }
 
     private func setNoun(_ exercise: Exercise) -> String {
@@ -2553,6 +2557,7 @@ struct WorkoutPlayerView: View {
             UIApplication.shared.isIdleTimerDisabled = false
             if let room { Task { await room.close(leaving: false) } }
             persistDraft()
+            WorkoutLockScreen.shared.show(nil)
             cancelAnnouncement()
             WorkoutAudioCoach.shared.end()
             stopWatchSession()
@@ -3877,8 +3882,40 @@ struct WorkoutPlayerView: View {
         return true
     }
 
+    /// What the lock screen says now. Nothing in a shared room: its clock goes on where this phone cannot follow asleep.
+    private var lockScreen: WorkoutActivity.ContentState? {
+        guard room == nil, phase != .complete, !session.isDeveloperSandbox else { return nil }
+        let coming = phase == .rest ? nextWorkPosition : nil
+        let over = language.text("Rest over.").uppercased(with: language.language.locale)
+        let exercise = coming.map { exercises[$0.exerciseIndex] } ?? current
+        var state = WorkoutActivity.ContentState(exercise: language.text(exercise?.name ?? "Warm-up"))
+        if phase != .warmup, let exercise {
+            state.detail = coming.map { setCounterLine(exercise, set: $0.setNumber, label: $0.groupLabel) } ?? setCounterLine(exercise)
+        }
+        switch phase {
+        case .warmup: state.heading = exercise == nil ? nil : language.text("WARM-UP")
+        case .rest: state.heading = timerRemaining > 0 ? language.text(restHeading) : over
+        case .sideSwitch: state.heading = language.text("Right side").uppercased(with: language.language.locale)
+        case .review: state.heading = language.text("REVIEW FINAL SET")
+        case .active, .complete: break
+        }
+        state.isPaused = paused
+        if paused { state.heading = language.text("PAUSED") }
+        guard [.warmup, .rest, .sideSwitch].contains(phase), timerRemaining > 0 else { return state }
+        if paused {
+            state.standing = timerRemaining
+        } else {
+            // The second that is running has already lost `subSecond` of itself at the last tick.
+            let end = lastClockTick.addingTimeInterval(Double(timerRemaining) - subSecond)
+            state.countdown = end.addingTimeInterval(-Double(max(1, timerTotal))) ... end
+            state.over = phase == .rest ? over : nil
+        }
+        return state
+    }
+
     private func persistDraft(persistedAt: Date = .now) {
         guard didInitialize, !draftCleared, let ownerID = workoutOwnerID else { return }
+        WorkoutLockScreen.shared.show(lockScreen, asleep: scenePhase == .background)
         PlayerTimeline.DraftStore.save(
             PlayerTimeline.SessionDraft(
                 userID: ownerID,
@@ -3915,6 +3952,7 @@ struct WorkoutPlayerView: View {
     private func clearDraft() {
         guard let ownerID = workoutOwnerID else { return }
         draftCleared = true
+        WorkoutLockScreen.shared.show(nil)
         PlayerTimeline.DraftStore.clear(
             userID: ownerID,
             dayID: day.id,

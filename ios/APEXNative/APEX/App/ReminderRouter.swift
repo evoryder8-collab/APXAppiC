@@ -13,6 +13,13 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
     func start(for session: AppSession) {
         self.session = session
         UNUserNotificationCenter.current().delegate = self
+        // Nothing can be open yet, so what stands there is from an app that was closed or that crashed.
+        WorkoutLockScreen.shared.clear()
+        session.widgets = WidgetWriter()
+        WidgetAnswer.save = { topic, undo in
+            guard let topic = try? JSONDecoder().decode(ReminderTopic.self, from: topic) else { return }
+            await self.inTurn { await $0?.answerWidget(topic, undo: undo, after: $1) }
+        }
     }
 
     /// With the app open a reminder goes to the notification list and never over what the person is doing.
@@ -38,8 +45,12 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func answer(_ topic: ReminderTopic, with action: ReminderAction?, title: String, body: String) async {
+        await inTurn { await $0?.answerReminder(topic, with: action, title: title, body: body, after: $1) }
+    }
+
+    private func inTurn(_ answer: @escaping @MainActor (AppSession?, _ earlier: Task<Void, Never>?) async -> Void) async {
         let earlier = answering
-        let mine = Task<Void, Never> { await session?.answerReminder(topic, with: action, title: title, body: body, after: earlier) }
+        let mine = Task<Void, Never> { await answer(session, earlier) }
         answering = mine
         await mine.value
     }

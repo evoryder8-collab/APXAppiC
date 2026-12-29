@@ -93,6 +93,8 @@ targets:
         product: Supabase
       - target: APEXWatch
         embed: true
+      - target: APEXWidgets
+        embed: true
     entitlements:
       path: APEX/APEX.entitlements
       properties:
@@ -101,6 +103,8 @@ targets:
         com.apple.developer.healthkit.background-delivery: true
         com.apple.developer.applesignin:
           - Default
+        com.apple.security.application-groups:
+          - group.ch.apexperformance.APEX
     info:
       path: APEX/Info.plist
       properties:
@@ -118,6 +122,7 @@ targets:
         NSHealthUpdateUsageDescription: FITR MAX writes completed workouts and water entries only when you choose to sync them with Apple Health.
         NSLocationWhenInUseUsageDescription: FITR MAX Orbit uses your location to record runs and plan routes while the app is open.
         NSLocationAlwaysAndWhenInUseUsageDescription: FITR MAX Orbit continues recording an active run when your screen is locked.
+        NSSupportsLiveActivities: true
         UIBackgroundModes:
           - location
           - processing
@@ -227,11 +232,49 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES
 
+  # The lock screen and the home screen of the iPhone. Without this target, its dependency above, the group and
+  # NSSupportsLiveActivities the app builds and runs as before.
+  APEXWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: APEXWidgets
+      - path: APEX/Core/DesignSystem/APEXColor.swift
+      - path: APEX/Core/Engine/NextStepDay.swift
+      - path: APEX/Core/Engine/WidgetAnswer.swift
+      - path: APEX/Core/Engine/WidgetDay.swift
+      - path: APEX/Core/Engine/WorkoutActivity.swift
+    entitlements:
+      path: APEXWidgets/APEXWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.ch.apexperformance.APEX
+    info:
+      path: APEXWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: FITR MAX
+        CFBundleName: FITR MAX
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ch.apexperformance.APEX.widgets
+        PRODUCT_NAME: APEXWidgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) APEX_WIDGETS
+
   APEXTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - path: APEXTests
+      - path: APEXWidgets/DayFaces.swift
+      - path: APEXWidgets/WorkoutFaces.swift
     dependencies:
       - target: APEX
     settings:
