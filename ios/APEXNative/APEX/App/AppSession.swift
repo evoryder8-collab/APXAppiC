@@ -4960,7 +4960,8 @@ final class AppSession {
         if mutation.answer != nil || mutation.undoes != nil { return await handleWatchAnswer(mutation) }
         // Foods can follow a yes for the same meal. Saved before it they would be the whole meal, and the yes would find it answered.
         await ReminderRouter.shared.inTurn { earlier in
-            await earlier?.wait(atMost: 10)
+            // However long it takes: the Watch keeps these foods until they are confirmed.
+            await earlier?.value
             await self.saveWatchFoods(mutation)
         }
     }

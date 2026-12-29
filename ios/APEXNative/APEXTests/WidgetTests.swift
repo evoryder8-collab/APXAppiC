@@ -167,6 +167,22 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(Set([yes.id, more.id]).subtracting(confirmed), [])
     }
 
+    /// On a slow line a yes can take longer than the ten seconds that every other answer waits.
+    func testFoodsFromTheWatchWaitForTheAnswerBeforeThemHoweverLongItTakes() async throws {
+        let (session, _) = try await outside("usual")
+        var isAnswered = false
+        let slow = Task { await ReminderRouter.shared.inTurn { _ in
+            try? await Task.sleep(for: .seconds(11))
+            isAnswered = true
+        } }
+        await Task.yield()
+        await session.handleWatchMealMutation(
+            WatchMealMutation(ownerID: owner, day: session.data.accountDay(), block: "breakfast", addedAt: .now, items: [])
+        )
+        XCTAssertTrue(isAnswered)
+        await slow.value
+    }
+
     func testASecondPressOnTheSameGlassAddsNothingAndTheNextGlassIsANewOne() async throws {
         let (session, file) = try await outside("water")
         func drunk() -> Int { session.hydrationIntakeML(on: session.data.accountCalendarDate()) }
