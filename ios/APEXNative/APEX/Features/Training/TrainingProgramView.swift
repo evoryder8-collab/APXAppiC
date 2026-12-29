@@ -3407,6 +3407,7 @@ struct WorkoutPlayerView: View {
             press(.addTime(30)) {
                 timerRemaining += 30
                 timerTotal += 30
+                persistDraft()
             }
         }
         .buttonStyle(.bordered)
@@ -3935,8 +3936,14 @@ struct WorkoutPlayerView: View {
             return
         }
         if next == .active {
-            if let suspendedAt {
-                reconcileTimers(persistedAt: suspendedAt.ISO8601Format(), now: now)
+            if suspendedAt != nil {
+                // From the last tick, to the fraction of a second: the lock screen went on from there.
+                let fraction = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+                let since = lastClockTick.addingTimeInterval(-subSecond).ISO8601Format(fraction)
+                if !paused, let start = ExternalWorkoutImport.parseTimestamp(since) {
+                    subSecond = max(0, now.timeIntervalSince(start)).truncatingRemainder(dividingBy: 1)
+                }
+                reconcileTimers(persistedAt: since, now: now)
                 self.suspendedAt = nil
             }
             lastClockTick = now
