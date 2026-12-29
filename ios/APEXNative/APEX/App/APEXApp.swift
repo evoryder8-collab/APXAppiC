@@ -36,13 +36,7 @@ struct APEXApp: App {
                         catch { return }
                     }
                 }
-                .onOpenURL { url in
-                    if url.host() == "join", let code = TrainTogether.code(in: url.absoluteString) {
-                        session.pendingTrainTogetherCode = code
-                    } else {
-                        Task { await session.handleAuthCallback(url) }
-                    }
-                }
+                .onOpenURL { session.open($0) }
                 // Midnight with the app open: a screen left on today moves to the new day.
                 .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
                     session.followTodayAcrossMidnight()

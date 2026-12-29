@@ -3022,6 +3022,16 @@ final class AppSession {
         if liveSyncWaiting { await startRealtimeSync(operation: operation) }
     }
 
+    /// Only an invitation and the return from a sign-in mean anything. Every other link just opens the app, because
+    /// taking it for a sign-in would put the account and a running workout off the screen.
+    func open(_ url: URL) {
+        switch url.host() {
+        case "join": if let code = TrainTogether.code(in: url.absoluteString) { pendingTrainTogetherCode = code }
+        case "auth-callback": Task { await handleAuthCallback(url) }
+        default: break
+        }
+    }
+
     func handleAuthCallback(_ url: URL) async {
         if isDeveloperSandbox { return }
         var accountToken = beginAccountBoundary()
