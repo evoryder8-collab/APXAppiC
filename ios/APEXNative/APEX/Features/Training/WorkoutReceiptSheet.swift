@@ -5,7 +5,7 @@ import SwiftUI
 /// standard library type.
 struct FinishedSession: Identifiable, Equatable, Sendable {
     let id: UUID
-    /// What the save earned. Only `openReceipt` fills it, after a person's own save.
+    /// What the save earned. Only a person's own save fills it, never a workout opened from the history.
     var moment: Celebration.Moment?
 }
 

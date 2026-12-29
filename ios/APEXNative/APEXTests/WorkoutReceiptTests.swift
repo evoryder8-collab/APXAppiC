@@ -1994,7 +1994,7 @@ final class WorkoutReceiptTests: XCTestCase {
             of: "guardsession.accountOperationIsCurrent(operation)else{return}"
         ))
         let guidedDraftClear = try XCTUnwrap(compactGuided.range(of: "clearDraft()"))
-        let receipt = try XCTUnwrap(compactGuided.range(of: "completedSession=FinishedSession"))
+        let receipt = try XCTUnwrap(compactGuided.range(of: "session.openReceipt("))
         XCTAssertLessThan(guidedGuard.lowerBound, guidedDraftClear.lowerBound)
         XCTAssertLessThan(guidedGuard.lowerBound, receipt.lowerBound)
     }

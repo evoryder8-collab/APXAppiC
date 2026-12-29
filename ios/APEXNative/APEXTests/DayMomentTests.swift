@@ -147,6 +147,77 @@ final class DayMomentTests: XCTestCase {
         XCTAssertNil(session.dayMoment)
     }
 
+    /// The whole way from the plan to the big page, for a plan with Monday and Thursday.
+    func testTheLastPlannedWorkoutOfAWeekIsBigAndOneBeforeItIsNot() async throws {
+        let (session, operation) = try evening { data in
+            for program in data.programs where program.slug != "custom" {
+                for weekday in [1, 4] {
+                    let id = UUID()
+                    data.programDays.append(ProgramDay(id: id, userID: self.owner, programID: program.id, weekday: weekday, name: "Full body",
+                                                       dayType: "upper", estimatedMinutes: 30, warmupNote: "", sortOrder: 1))
+                    data.exercises.append(Exercise(
+                        id: UUID(), userID: self.owner, programDayID: id, name: "Push-ups", sets: 3, repMin: 8, repMax: 15, repUnit: "reps",
+                        perSide: false, restSeconds: 75, tempoUp: 2, tempoDown: 3, tempoPause: 0.5, tempoNote: "", notes: "",
+                        incrementKG: 2, isLite: false, optional: false, sortOrder: 1
+                    ))
+                }
+            }
+        }
+        let week = Celebration.week(of: APEXDateMath.adding(days: -7, to: session.data.accountDay()))
+        let trained = [true, false, false, true, false, false, false]
+        XCTAssertEqual(week.map(session.trains), trained)
+        // An older one, so the week does not hold the very first workout.
+        for (day, isFull) in [(APEXDateMath.adding(days: -14, to: week[0]), false), (week[0], false), (week[3], true)] {
+            let workout = ownWorkout(on: day)
+            session.data.workoutSessions.append(workout)
+            session.data.workoutLogs.append(WorkoutLog(id: UUID(), userID: owner, sessionID: workout.id, exerciseID: nil, exerciseName: "Curl",
+                                                       setNumber: 1, weightKG: nil, reps: 5, rir: nil, movementID: nil, skipped: false,
+                                                       overrideFlag: false, createdAt: day + "T09:30:00Z"))
+            let moment = await session.moment(after: workout.id, operation: operation).value
+            XCTAssertEqual(moment?.trophy == .week(trained), isFull, day)
+            if isFull { XCTAssertEqual(moment?.isBig, true) }
+        }
+    }
+
+    @MainActor private final class Page {
+        var receipt: FinishedSession?
+        var binding: Binding<FinishedSession?> { Binding { self.receipt } set: { self.receipt = $0 } }
+    }
+
+    func testAReceiptOpensWithItsResultAndNeverForAnotherAccount() async throws {
+        let (session, operation) = try evening()
+        let page = Page(), workout = UUID(), moment = Celebration.Moment(events: [.chapter(1)])
+        let earned = Task<Celebration.Moment?, Never> { moment }
+        _ = await earned.value
+        let told = await session.openReceipt(of: workout, with: earned, operation: operation, in: page.binding)
+        XCTAssertEqual(told, moment)
+        XCTAssertEqual(page.receipt, FinishedSession(id: workout, moment: moment))
+
+        page.receipt = nil
+        session.debugConfigureSignedInOwner(UUID())
+        let nothing = await session.openReceipt(of: workout, with: earned, operation: operation, in: page.binding)
+        XCTAssertNil(nothing)
+        XCTAssertNil(page.receipt, "Another person signed in while the save ran.")
+    }
+
+    func testALateResultArrivesOnTheOpenReceiptAndNeverOpensAClosedOne() async throws {
+        let (session, operation) = try evening()
+        let moment = Celebration.Moment(events: [.chapter(1)])
+        for isClosed in [false, true] {
+            let page = Page(), workout = UUID()
+            let (gate, open) = AsyncStream<Void>.makeStream()
+            let earned = Task<Celebration.Moment?, Never> { for await _ in gate { break }; return moment }
+            let opening = Task { await session.openReceipt(of: workout, with: earned, operation: operation, in: page.binding) }
+            for _ in 0..<200 where page.receipt == nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(page.receipt, FinishedSession(id: workout), "It does not wait for a slow result.")
+            if isClosed { page.receipt = nil }
+            open.yield()
+            let told = await opening.value
+            XCTAssertEqual(told, moment)
+            XCTAssertEqual(page.receipt, isClosed ? nil : FinishedSession(id: workout, moment: moment))
+        }
+    }
+
     func testABigMomentTakesTheDayWhenItIsOnTheScreenAndLeavesWithItsAccount() async throws {
         let (session, _) = try evening()
         let today = session.data.accountDay()
