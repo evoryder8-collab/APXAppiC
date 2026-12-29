@@ -23,7 +23,7 @@ final class TrophyUITests: XCTestCase {
             for moment in ["0.12", "0.55", "0.95"] {
                 _ = openGallery(kind, "-fitr-ui-test-trophy-pause", moment)
                 sleep(1)
-                capture("turn-\(kind)-\(moment)")
+                capture("turn-\(kind)-\(moment.dropFirst(2))")
             }
         }
     }
@@ -32,27 +32,27 @@ final class TrophyUITests: XCTestCase {
         photographEveryKind("flat", in: openGallery("first", "-fitr-ui-test-trophy-flat", "YES"))
     }
 
-    func testAFingerTurnsItItSwingsBackAndATapReachesThePage() {
+    func testAFingerTurnsItItSwingsBackAndATapReachesThePage() throws {
         let app = openGallery("chapter")
         let events = app.staticTexts["trophy-events"]
         XCTAssertTrue(becomes(events, "label == %@", "landed 1 tapped 0"))
         sleep(1)
-        let rest = XCUIScreen.main.screenshot().pngRepresentation
         let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
         middle.tap()
-        XCTAssertTrue(becomes(events, "label == %@", "landed 1 tapped 1"))
+        XCTAssertTrue(becomes(events, "label == %@", "landed 1 tapped 1 turned 0 now 0"))
         middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 130, dy: 20)), withVelocity: .slow, thenHoldForDuration: 0)
         capture("finger-let-go")
-        XCTAssertNotEqual(XCUIScreen.main.screenshot().pngRepresentation, rest)
         sleep(2)
         capture("finger-back")
-        XCTAssertEqual(events.label, "landed 1 tapped 1")
+        middle.tap()
+        XCTAssertTrue(becomes(events, "label BEGINSWITH %@", "landed 1 tapped 2 "))
+        let turned = try XCTUnwrap(events.label.firstMatch(of: /turned (\d+) now 0$/).flatMap { Int($0.1) }, events.label)
+        XCTAssertTrue((15...46).contains(turned), events.label)
     }
 
     /// The numbers go to the report. What has to hold: it stops drawing, it is gone when closed, and nothing piles up.
     func testSixOpeningsLeaveNothingBehind() throws {
-        let app = openGallery("rank4")
-        app.buttons["trophy-measure"].tap()
+        let app = openGallery("rank4", "-fitr-ui-test-trophy-measure", "YES")
         let costs = app.staticTexts["trophy-costs"]
         let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label ENDSWITH %@", "done"), object: costs)
         XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: 60), .completed)

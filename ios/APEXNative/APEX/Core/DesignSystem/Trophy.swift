@@ -23,12 +23,14 @@ enum Trophy: Hashable, Sendable {
     static let isSolid = MTLCreateSystemDefaultDevice() != nil
 
     /// The finished object, still, on a clear background, for the share card. Nil when this device cannot draw it.
+    /// Draw it into the card: a PNG of it alone loses part of its glow.
     @MainActor func picture(side: CGFloat) async -> UIImage? {
         Self.isSolid ? await photographed(side: side) : nil
     }
 
     nonisolated private func photographed(side: CGFloat) async -> UIImage? {
         let renderer = SCNRenderer(device: nil), scene = TrophyScene.make(self)
+        TrophyScene.fitGlow(of: scene, to: side)
         renderer.scene = scene
         renderer.pointOfView = scene.rootNode.childNode(withName: "camera", recursively: true)
         return renderer.snapshot(atTime: 0, with: CGSize(width: side, height: side), antialiasingMode: .multisampling4X)
@@ -87,6 +89,7 @@ private struct TrophyStage: UIViewRepresentable {
             // Solids, studio and shaders are made ready beside the main thread, so the page's own opening stays smooth.
             let scene = await TrophyScene.ready(trophy)
             guard !Task.isCancelled else { return }
+            if view.bounds.width > 0 { TrophyScene.fitGlow(of: scene, to: view.bounds.width * view.contentScaleFactor) }
             _ = await view.prepare([scene])
             guard !Task.isCancelled else { return }
             view.scene = scene
@@ -144,10 +147,10 @@ private struct TrophyStage: UIViewRepresentable {
     }
 }
 
-typealias RGB = SIMD3<Double>
-
 /// Solids from code in a small studio that they mirror. Nothing here needs the main thread.
 enum TrophyScene {
+    typealias RGB = SIMD3<Double>
+
     nonisolated static func ready(_ trophy: Trophy) async -> sending SCNScene { make(trophy) }
 
     // MARK: - Movement
@@ -202,7 +205,6 @@ enum TrophyScene {
         camera.wantsExposureAdaptation = false
         camera.bloomIntensity = 0.55
         camera.bloomThreshold = 0.9
-        camera.bloomBlurRadius = 14
         let cameraNode = SCNNode()
         cameraNode.name = "camera"
         cameraNode.camera = camera
@@ -224,7 +226,13 @@ enum TrophyScene {
         hand.name = "hand"
         hand.addChildNode(object)
         room.addChildNode(hand)
+        fitGlow(of: scene, to: 1080)
         return scene
+    }
+
+    /// SceneKit counts the glow in pixels, so without this it would reach further the smaller the picture is.
+    static func fitGlow(of scene: SCNScene, to pixels: CGFloat) {
+        scene.rootNode.childNode(withName: "camera", recursively: true)?.camera?.bloomBlurRadius = 14 * pixels / 1080
     }
 
     /// The room the metal mirrors, in real brightness: lamps far brighter than white make the edges sparkle.

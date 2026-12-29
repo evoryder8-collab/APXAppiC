@@ -5,16 +5,18 @@ import SwiftUI
 /// The four objects of the big moments on the real view, with what they cost.
 /// Launch with `-apex-ui-test -fitr-ui-test-trophy first|rank1…rank7|chapter|week` and, if wanted,
 /// `-fitr-ui-test-trophy-page light`, `-fitr-ui-test-trophy-pause 0.3` (stands still that long after its first frame),
-/// `-fitr-ui-test-trophy-flat YES` (as on a device without Metal) or `-fitr-ui-test-reduce-motion`.
+/// `-fitr-ui-test-trophy-flat YES` (as on a device without Metal), `-fitr-ui-test-reduce-motion`
+/// or `-fitr-ui-test-trophy-measure YES` (opens it six times and prints what that cost).
 struct TrophyGallery: View {
     static let first = UserDefaults.standard.string(forKey: "fitr-ui-test-trophy")
+    static let measures = UserDefaults.standard.bool(forKey: "fitr-ui-test-trophy-measure")
     static let trophies: [(name: String, trophy: Trophy)] = [("first", .firstWorkout)]
         + (1...7).map { ("rank\($0)", .rank(track: "push_up", tier: $0)) }
         + [("chapter", .chapter(1)), ("week", .week([true, false, true, false, true, false, false]))]
 
     @State private var kind = Self.trophies.firstIndex { $0.name == Self.first } ?? 0
     @State private var plays = 0
-    @State private var isOpen = true
+    @State private var isOpen = !Self.measures
     @State private var landings = 0
     @State private var taps = 0
     @State private var picture: UIImage?
@@ -47,7 +49,7 @@ struct TrophyGallery: View {
                     }
                 }
                 .frame(maxWidth: 360)
-                Text(verbatim: "landed \(landings) tapped \(taps)").accessibilityIdentifier("trophy-events")
+                Text(verbatim: "landed \(landings) tapped \(taps)\(taps > 0 ? probe.turned : "")").accessibilityIdentifier("trophy-events")
                 Text(verbatim: costs.joined(separator: "\n")).accessibilityIdentifier("trophy-costs")
             }
             .font(APEXFont.mono(10))
@@ -57,6 +59,7 @@ struct TrophyGallery: View {
         .contentShape(.rect)
         .onTapGesture { taps += 1 }
         .safeAreaInset(edge: .bottom) { controls }
+        .task { if Self.measures { await measure() } }
         .transformEnvironment(\._accessibilityReduceMotion) { reduced in
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-reduce-motion") { reduced = true }
         }
@@ -72,8 +75,6 @@ struct TrophyGallery: View {
                 .accessibilityIdentifier("trophy-play")
             Button { Task { picture = await Self.trophies[kind].trophy.picture(side: 1080) } } label: { Image(systemName: "photo").frame(width: 56, height: 44) }
                 .accessibilityIdentifier("trophy-picture")
-            Button { Task { await measure() } } label: { Image(systemName: "gauge").frame(width: 56, height: 44) }
-                .accessibilityIdentifier("trophy-measure")
         }
         .dynamicTypeSize(.large)
         .padding(.horizontal, 18)
@@ -82,8 +83,7 @@ struct TrophyGallery: View {
 
     /// Six openings of the same object, one after the other, and what each one cost and left behind.
     private func measure() async {
-        isOpen = false
-        try? await Task.sleep(for: .seconds(1))
+        try? await Task.sleep(for: .seconds(3))
         costs = ["closed \(TrophyProbe.megabytes)"]
         for opening in 1...6 {
             landings = 0
@@ -109,6 +109,8 @@ struct TrophyGallery: View {
     private var began = 0.0, last = 0.0, longest = 0.0, most = 0
     private let counter = FrameCounter()
     var frames: Int { counter.values.frames }
+    /// How far a finger turned it at most, and how far it still is from its place, in degrees.
+    var turned: String { " turned \(Int(counter.values.furthest * 180 / .pi)) now \(Int(counter.values.turn * 180 / .pi))" }
 
     var report: String {
         let first = counter.values.first.map { String(format: "%.0f", ($0 - began) * 1000) } ?? "none"
@@ -154,13 +156,16 @@ struct TrophyGallery: View {
 
 private final class FrameCounter: NSObject, SCNSceneRendererDelegate, @unchecked Sendable {
     private let lock = NSLock()
-    private var frames = 0, first: Double?
-    var values: (frames: Int, first: Double?) { lock.withLock { (frames, first) } }
-    func reset() { lock.withLock { (frames, first) = (0, nil) } }
+    private var frames = 0, first: Double?, turn: Float = 0, furthest: Float = 0
+    var values: (frames: Int, first: Double?, turn: Float, furthest: Float) { lock.withLock { (frames, first, turn, furthest) } }
+    func reset() { lock.withLock { (frames, first, turn, furthest) = (0, nil, 0, 0) } }
 
     func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
+        let angle = abs(scene.rootNode.childNode(withName: "hand", recursively: true)?.presentation.eulerAngles.y ?? 0)
         lock.withLock {
             frames += 1
+            turn = angle
+            furthest = max(furthest, angle)
             if first == nil { first = CACurrentMediaTime() }
         }
     }

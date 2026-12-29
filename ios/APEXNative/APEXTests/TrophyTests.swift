@@ -10,7 +10,7 @@ final class TrophyTests: XCTestCase {
 
     func testTheWeekBeginsWithMondayAtTheTopAndRunsClockwise() throws {
         for day in 0..<7 {
-            let ring = TrophyScene.week(RGB(0, 1, 1), days: (0..<7).map { $0 == day })
+            let ring = TrophyScene.week(.init(0, 1, 1), days: (0..<7).map { $0 == day })
             let tiles = ring.childNodes.compactMap { $0.geometry as? SCNShape }.filter { shape in
                 let box = shape.path?.bounds ?? .zero
                 return hypot(box.midX, box.midY) > 0.5
@@ -24,12 +24,12 @@ final class TrophyTests: XCTestCase {
     }
 
     func testEveryRankCarriesItsOwnNumeral() {
-        let written = (1...7).map { RankBadge.numeral($0).precomposedStringWithCompatibilityMapping }
-        XCTAssertEqual(written, ["I", "II", "III", "IV", "V", "VI", "VII"])
-        for text in written {
-            var letters = 0
-            TrophyScene.letters(text).cgPath.applyWithBlock { if $0.pointee.type == .moveToPoint { letters += 1 } }
-            XCTAssertEqual(letters, text.count, text)
+        for (tier, written) in zip(1...7, ["I", "II", "III", "IV", "V", "VI", "VII"]) {
+            let numeral = RankBadge.numeral(tier)
+            XCTAssertEqual(numeral.precomposedStringWithCompatibilityMapping, written)
+            // SceneKit leaves out a letter whose outline overlaps itself, and the solid gets narrower.
+            let outline = TrophyScene.letters(numeral), solid = SCNNode(geometry: SCNShape(path: outline, extrusionDepth: 0.1)).boundingBox
+            XCTAssertEqual(CGFloat(solid.max.x - solid.min.x), outline.bounds.width, accuracy: 0.01, written)
         }
     }
 
@@ -69,8 +69,10 @@ final class TrophyTests: XCTestCase {
     }
 
     func testClosedBeforeItLandsItSaysNothing() async throws {
-        let landings = try await landings(isSolid: true, isCalm: false, open: 0.4)
-        XCTAssertEqual(landings, 0)
+        for (isCalm, seconds) in [(false, 0.4), (true, 0.05)] {
+            let landings = try await landings(isSolid: true, isCalm: isCalm, open: seconds)
+            XCTAssertEqual(landings, 0, isCalm ? "Reduce Motion, still being made ready" : "turning")
+        }
     }
 
     private func landings(isSolid: Bool, isCalm: Bool, open seconds: Double) async throws -> Int {
