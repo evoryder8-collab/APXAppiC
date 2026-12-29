@@ -97,7 +97,7 @@ private struct TrophyStage: UIViewRepresentable {
             UIView.animate(withDuration: 0.2) { view.alpha = 1 }
             hand.node = scene.rootNode.childNode(withName: "hand", recursively: true)
             if turnsIn {
-                TrophyScene.turnIn(scene) { Task { @MainActor [weak hand] in hand?.land() } }
+                TrophyScene.turnIn(scene) { [weak hand] in Task { @MainActor in hand?.land() } }
             } else {
                 hand.land()
             }

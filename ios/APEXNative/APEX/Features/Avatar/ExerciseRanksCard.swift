@@ -31,11 +31,11 @@ struct Crest: Shape {
 struct RankBadge: View {
     let tier: Int
     var size: CGFloat = 56
-    static func tint(_ tier: Int) -> Color {
+    nonisolated static func tint(_ tier: Int) -> Color {
         [Color.gray, .cyan, rankMint, Color(red: 0.54, green: 0.75, blue: 1),
          Color(red: 0.78, green: 0.64, blue: 1), .pink, .orange, .yellow][tier]
     }
-    static func numeral(_ tier: Int) -> String { ["–","Ⅰ","Ⅱ","Ⅲ","Ⅳ","Ⅴ","Ⅵ","Ⅶ"][tier] }
+    nonisolated static func numeral(_ tier: Int) -> String { ["–","Ⅰ","Ⅱ","Ⅲ","Ⅳ","Ⅴ","Ⅵ","Ⅶ"][tier] }
 
     var body: some View {
         let tint = Self.tint(tier)
