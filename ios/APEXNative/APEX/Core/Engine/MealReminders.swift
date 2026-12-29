@@ -130,6 +130,8 @@ struct ReminderTopic: Codable, Equatable, Sendable {
         /// `id` becomes the drink's own, so the same offer answered twice is one glass.
         case water(day: String, amountML: Int, id: UUID)
         case evening(DailyNudges.Kind)
+        /// Never saved from outside the app and never in a notification: it only leads to its place.
+        case workout(day: String, id: UUID)
         /// The receipts of a one-tap answer, for "Undo". `version` changes with every edit of the meal.
         case savedMeal(day: String, kind: String, id: UUID, version: String)
         case takenSupplements(day: String, slot: String, ids: [UUID])
@@ -175,6 +177,7 @@ struct ReminderTopic: Codable, Equatable, Sendable {
         case .water(let day, _, _): Self.warning + MealReminders.Slot.mealKey(day: day, kind: "water")
         case .savedWater(let day, _): Self.receipt + MealReminders.Slot.mealKey(day: day, kind: "water")
         case .evening(let kind): Self.warning + kind.rawValue
+        case .workout(_, let id): Self.warning + "workout.\(id)"
         }
     }
 
@@ -183,6 +186,7 @@ struct ReminderTopic: Codable, Equatable, Sendable {
         case meal(day: String, kind: String, usual: UsualMeal.Suggestion?)
         case day(String)
         case supplements(day: String)
+        case workout(day: String, id: UUID)
         case reminders
     }
 
@@ -204,6 +208,9 @@ struct ReminderTopic: Codable, Equatable, Sendable {
         case .supplements(let day, _, _), .takenSupplements(let day, _, _): return .supplements(day: day)
         case .evening(.creatineMissed): return .supplements(day: data.accountDay())
         case .evening(.proteinShort): return .reminders
+        case .workout(let day, let id):
+            let done = SimpleHomeLogic.completedSessionID(sessions: data.workoutSessions, ownerID: ownerID, date: day, programDayID: id)
+            return done == nil ? .workout(day: day, id: id) : .day(day)
         }
     }
 }

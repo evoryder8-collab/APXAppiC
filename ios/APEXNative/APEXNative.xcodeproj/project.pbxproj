@@ -151,6 +151,7 @@
 		53DC8A21D3D2D7C4E50C1C5E /* ProfileAvatarPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E466A7F4101C8729453FCE /* ProfileAvatarPicker.swift */; };
 		549B6B76451C0ECDFCD9C297 /* NudgeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D294098082D6EF2918A88351 /* NudgeSheet.swift */; };
 		4B39A75ACF92D9C9CB93CF43 /* ReminderFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D935675664DE86E8D02B84D /* ReminderFlow.swift */; };
+		875B267F4146B68522D8889A /* DailyWorkoutPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 257980413E0C6668817BCADC /* DailyWorkoutPlayer.swift */; };
 		D4FDB2B7679BBD4CAE4ECE18 /* PopUpFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A5C2A464994AAB15FB7675 /* PopUpFlow.swift */; };
 		54C057DC8588F6B62D0E81E5 /* meal-memory-parity.json in Resources */ = {isa = PBXBuildFile; fileRef = AEA7213F1AC11A72D5A5743F /* meal-memory-parity.json */; };
 		56B1F6FAA6E101011A01133E /* constantine.png in Resources */ = {isa = PBXBuildFile; fileRef = 116EADF08A0352441607F57F /* constantine.png */; };
@@ -799,6 +800,7 @@
 		D1C7630C44C235C7BDE5FC79 /* SyncIssuesSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncIssuesSheet.swift; sourceTree = "<group>"; };
 		D294098082D6EF2918A88351 /* NudgeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NudgeSheet.swift; sourceTree = "<group>"; };
 		8D935675664DE86E8D02B84D /* ReminderFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderFlow.swift; sourceTree = "<group>"; };
+		257980413E0C6668817BCADC /* DailyWorkoutPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyWorkoutPlayer.swift; sourceTree = "<group>"; };
 		C7A5C2A464994AAB15FB7675 /* PopUpFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopUpFlow.swift; sourceTree = "<group>"; };
 		D5BAEDE044B5F5523C8EB48A /* supplement-catalogue.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "supplement-catalogue.json"; sourceTree = "<group>"; };
 		D6DA60EFC278F24B01067C29 /* ProgressDepthAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressDepthAnalyzer.swift; sourceTree = "<group>"; };
@@ -1346,6 +1348,7 @@
 				EFCE6313D2113D84E45897C7 /* HydrationFigureWebView.swift */,
 				D294098082D6EF2918A88351 /* NudgeSheet.swift */,
 				8D935675664DE86E8D02B84D /* ReminderFlow.swift */,
+				257980413E0C6668817BCADC /* DailyWorkoutPlayer.swift */,
 				C7A5C2A464994AAB15FB7675 /* PopUpFlow.swift */,
 				4256EEE11E008BE9F2ABCE42 /* PortalHomeView.swift */,
 				758FD0E991B148EBA20CC451 /* PortalShellView.swift */,
@@ -1949,6 +1952,7 @@
 				8537BBA0F6908CE240FF06E0 /* NudgeCenter.swift in Sources */,
 				549B6B76451C0ECDFCD9C297 /* NudgeSheet.swift in Sources */,
 				4B39A75ACF92D9C9CB93CF43 /* ReminderFlow.swift in Sources */,
+				875B267F4146B68522D8889A /* DailyWorkoutPlayer.swift in Sources */,
 				D4FDB2B7679BBD4CAE4ECE18 /* PopUpFlow.swift in Sources */,
 				C085A173776E040F97A913FD /* NutritionParityViews.swift in Sources */,
 				14088089CF6805A4D9336CB0 /* NutritionView.swift in Sources */,

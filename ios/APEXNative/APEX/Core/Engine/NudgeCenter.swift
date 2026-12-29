@@ -628,7 +628,7 @@ extension NudgeCenter {
         case .takenSupplements: (category, quiet) = (Self.stackReceiptCategory, true)
         case .savedWater: (category, quiet) = (Self.waterReceiptCategory, true)
         case .supplements, .water: (category, quiet) = ("", false)
-        case .meal, .plannedMeal, .evening: (category, quiet) = (Self.emptyMealCategory, false)
+        case .meal, .plannedMeal, .evening, .workout: (category, quiet) = (Self.emptyMealCategory, false)
         }
         let identifier = Self.notificationIdentifier(ownerID: topic.ownerID, name: topic.noteName)
         setRegistered(registered(for: topic.ownerID).union([identifier]), for: topic.ownerID)

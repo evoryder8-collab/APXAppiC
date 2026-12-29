@@ -104,7 +104,6 @@ struct SimpleHomeView: View {
         workoutPlans.compactMap(\.programDay)
     }
     private var dailyTrainingSessions: [SimpleHomeLogic.DailyGuidedSession] { session.dailyTrainingSessions(on: today) }
-    private var performedDay: String { session.performedDay(for: today) }
     private var todayProgramDay: ProgramDay? {
         todayProgramDays.first { $0.id == selectedProgramDayID } ?? todayProgramDays.first
     }
@@ -124,10 +123,6 @@ struct SimpleHomeView: View {
     }
     private var workoutPlan: PlannedDay {
         workoutPlans.first { $0.programDay?.id == todayProgramDay?.id } ?? PlannedDay(programDay: nil)
-    }
-    private var workoutExercises: [Exercise] {
-        guard let todayProgramDay else { return [] }
-        return workoutExercises(for: todayProgramDay.id, lite: workoutIsLite)
     }
     private func workoutExercises(for dayID: UUID, lite: Bool) -> [Exercise] {
         session.workoutExercises(for: dayID, lite: lite, on: today)
@@ -430,28 +425,7 @@ struct SimpleHomeView: View {
         .task { session.refreshNudges() }
         .toolbar(.hidden, for: .navigationBar)
         .fullScreenCover(isPresented: $showWorkout) {
-            if let todayProgramDay, !workoutExercises.isEmpty || workoutPlan.hasWalkOnly,
-               let slug = session.data.programs.first(where: { $0.id == todayProgramDay.programID && $0.userID == todayProgramDay.userID })?.slug,
-               SimpleHomeLogic.canPresentGuidedWorkout(
-                slug: slug,
-                policy: session.coachClientPolicy,
-                capabilities: session.coachContext.capabilities
-            ) {
-                if slug == "custom", todayProgramDay.sessionMode == WorkoutSessionMode.tracked.rawValue,
-                   dailyTrainingSessions.first(where: { $0.id == todayProgramDay.id })?.resumeLite == nil {
-                    TrackedWorkoutView(day: todayProgramDay, exercises: workoutExercises, accent: APEXColor.teal,
-                                       lite: workoutIsLite, date: performedDay)
-                } else {
-                    WorkoutPlayerView(
-                        day: todayProgramDay, exercises: workoutExercises, accent: APEXColor.teal,
-                        lite: workoutIsLite, date: performedDay,
-                        warmupText: workoutPlan.warmup, warmupDuration: workoutPlan.warmupDuration
-                    )
-                }
-            } else {
-                // The day was removed or emptied under an open workout: close, never a blank screen with no way out.
-                Color.clear.onAppear { showWorkout = false }
-            }
+            DailyWorkoutPlayer(dayID: todayProgramDay?.id, date: today, lite: workoutIsLite) { showWorkout = false }
         }
         // The cover is built from the shared date, so midnight must not move the day under an open workout.
         .onChange(of: showWorkout) { _, open in session.holdBrowsingDate(open) }
