@@ -3924,14 +3924,21 @@ final class AppSession {
             updatedAt: now
         )
         upsertHydrationEventLocally(event)
+        var refusal: (any Error)?
         await persistUpsert(
             event,
             table: "hydration_events",
             onConflict: "user_id,client_idempotency_key",
             ownerID: ownerID,
-            expectedAccountToken: operation.generation
+            expectedAccountToken: operation.generation,
+            onStorageFailure: { refusal = $0 }
         )
         try requireCurrentAccountOperation(operation)
+        if let refusal {
+            // It would be gone at the next start, so it is not shown as logged now.
+            data.hydrationEvents?.removeAll { $0.id == eventID && $0.userID == ownerID }
+            throw refusal
+        }
 
         if source == .iPhone, healthImportIsEnabled(operation: operation) {
             bringHealthUpToDate(with: event, operation: operation)
@@ -9355,7 +9362,8 @@ final class AppSession {
         dependents: [OfflineOperation] = [],
         ownerID: UUID? = nil,
         expectedAccountToken: UInt64? = nil,
-        surfacePermanentFailure: Bool = true
+        surfacePermanentFailure: Bool = true,
+        onStorageFailure: (any Error) -> Void = { _ in }
     ) async {
         if isDeveloperSandbox { return }
         let persistenceOwnerID = verifiedPersistenceOwnerID(ownerID)
@@ -9393,6 +9401,7 @@ final class AppSession {
                     guard accountGeneration.accepts(expectedAccountToken),
                           verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 }
+                onStorageFailure(error)
                 if surfacePermanentFailure {
                     showAlert(for: error)
                 }
