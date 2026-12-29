@@ -85,7 +85,7 @@ extension AppSession {
 
     /// Saves the answer and returns what to tell the person, with the subject the note then has. Nothing after "Undo".
     func saveReminderAnswer(
-        _ topic: ReminderTopic, with action: ReminderAction, body: String, operation: AccountOperationLease
+        _ topic: ReminderTopic, with action: ReminderAction, body: String, at answered: Date = .now, operation: AccountOperationLease
     ) async throws -> (body: String, subject: ReminderTopic.Subject)? {
         guard operation.ownerID == topic.ownerID, accountOperationIsCurrent(operation) else { throw CancellationError() }
         let language = LanguageState.shared
@@ -102,7 +102,7 @@ extension AppSession {
             // Exactly the meal the person read, or none.
             guard let suggestion = UsualMeal.suggestions(block: kind, on: day, ownerID: operation.ownerID, data: data)
                 .first(where: { $0.offer == usual }),
-                let meal = try await logUsualMeal(suggestion, on: day, operation: operation)
+                let meal = try await logUsualMeal(suggestion, on: day, now: answered, operation: operation)
             else { throw CancellationError() }
             return (language.format("Logged, %d kcal", usual.kcal), .savedMeal(
                 day: day, kind: kind, id: meal.id, version: meal.clientIdempotencyKey

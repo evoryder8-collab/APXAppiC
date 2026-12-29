@@ -92,11 +92,12 @@ extension AppSession {
                 primary: "+ " + language.format("%d ml", glassML).unbroken, secondary: language.text("Custom amount")
             )
         }
-        if !step.isDue {
-            let clock = String(format: "%02d:%02d", step.minute / 60, step.minute % 60)
-            words.eyebrow = "\(language.format("Next at %@", clock)) · \(words.eyebrow)"
-        }
+        if !step.isDue { words.eyebrow = announced(words.eyebrow, at: step.minute, language) }
         return words
+    }
+
+    private func announced(_ eyebrow: String, at minute: Int, _ language: LanguageState) -> String {
+        "\(language.format("Next at %@", String(format: "%02d:%02d", minute / 60, minute % 60))) · \(eyebrow)"
     }
 
     private func words(
@@ -160,10 +161,18 @@ extension AppSession {
         case .workout: .workout
         case .water: .water
         }
-        return NextStepDay.Moment(
+        var moment = NextStepDay.Moment(
             from: from, kind: kind, isDue: step.isDue, eyebrow: words.eyebrow, title: words.title, detail: words.detail,
             yes: offer == nil ? nil : words.primary, offer: offer
         )
+        moment.early = step.isDue ? announced(words.eyebrow, at: step.minute, language) : nil
+        switch step.kind {
+        case .meal(let block, _): moment.block = block.kind
+        case .supplements(_, let open): moment.supplementIDs = open.map(\.id)
+        case .water: moment.amountML = glassML
+        case .workout: break
+        }
+        return moment
     }
 }
 

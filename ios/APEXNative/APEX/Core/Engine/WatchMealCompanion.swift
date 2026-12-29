@@ -346,6 +346,8 @@ enum WatchMealCompanion {
 struct WatchMealJournal: Codable, Sendable {
     var revision: UInt64 = 0
     var acknowledgedIDs: [UUID] = []
+    /// What each yes to the Next card saved, so the Watch can take it back. Optional: older journals have none.
+    var saved: [UUID: ReminderTopic.Subject]?
 
     mutating func nextRevision(now: TimeInterval = Date().timeIntervalSince1970) -> UInt64 {
         let clock = now.isFinite ? UInt64(min(max(0, now) * 1_000, Double(Int64.max))) : 0
@@ -357,5 +359,6 @@ struct WatchMealJournal: Codable, Sendable {
     mutating func acknowledge(_ id: UUID) {
         if !acknowledgedIDs.contains(id) { acknowledgedIDs.append(id) }
         acknowledgedIDs = Array(acknowledgedIDs.suffix(64))
+        saved = saved?.filter { acknowledgedIDs.contains($0.key) }
     }
 }

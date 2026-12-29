@@ -41,7 +41,9 @@
 		14B60F8165A9807C89051EF1 /* TrainingCalendarDayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32F40FC581B939F39F52C99D /* TrainingCalendarDayTests.swift */; };
 		1518BD343828E70C892A5F22 /* WatchSupplementState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A512021FED5AA88F3040334B /* WatchSupplementState.swift */; };
 		1A4F0CEDAB20261122000002 /* WatchMealState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000001 /* WatchMealState.swift */; };
+		37A8BB34A9B2A97B86D7DB07 /* WatchNextStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0719D3F5A8148F5761E0CA70 /* WatchNextStep.swift */; };
 		1A4F0CEDAB20261122000003 /* WatchMealState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000001 /* WatchMealState.swift */; };
+		F93C6EFA3C0C229BF12888B6 /* WatchNextStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0719D3F5A8148F5761E0CA70 /* WatchNextStep.swift */; };
 		1A4F0CEDAB20261122000005 /* WatchMealCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000004 /* WatchMealCompanion.swift */; };
 		1A4F0CEDAB20261122000007 /* WatchMealStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000006 /* WatchMealStore.swift */; };
 		1A4F0CEDAB20261122000009 /* WatchMealViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000008 /* WatchMealViews.swift */; };
@@ -52,6 +54,7 @@
 		1A4F0CEDAB20261222000014 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261222000003 /* InfoPlist.xcstrings */; };
 		1A4F0CEDAB20261222000015 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261222000004 /* InfoPlist.xcstrings */; };
 		1A4F0CEDAB2026112200000D /* WatchMealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB2026112200000C /* WatchMealTests.swift */; };
+		96A9E160FF85369B226B677B /* WatchNextStepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90BAE95216E6DBAB97DFCD2A /* WatchNextStepTests.swift */; };
 		C4E635113B0FF6244267AFAE /* UsualMealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC896B3B0C4159FB710CA846 /* UsualMealTests.swift */; };
 		63BD8372A5BC9674994F3687 /* NextStepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578C574EDF51582224A89FF0 /* NextStepTests.swift */; };
 		E44E210A6C9271EC123D1EAA /* DayMomentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */; };
@@ -268,6 +271,7 @@
 		861E9DEE668506ECA3BF4B28 /* UsualMeal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F7F42A6C1FA623DBAA93C2F /* UsualMeal.swift */; };
 		C0A18956E8D6058A34E877B3 /* NextStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8C5CA7D8237C78E5168BBA1 /* NextStep.swift */; };
 		AA79431F6CB0C741F9B76849 /* NextStepDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2523FCE0DCDC49F344E6CC27 /* NextStepDay.swift */; };
+		CFD62E7A1D014E7830A1E50A /* NextStepDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2523FCE0DCDC49F344E6CC27 /* NextStepDay.swift */; };
 		28A67F5CA3C4154E50E87965 /* Tips.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD978C6C7B209DDEE1B2A48 /* Tips.swift */; };
 		8CF59E9AFB2916CE3CD1860C /* PopUps.swift in Sources */ = {isa = PBXBuildFile; fileRef = E14D4144B2AE9B206EDC3B2D /* PopUps.swift */; };
 		3B29FBBCFCDF795FEC9FF6FF /* PlanReveal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41E04654E26E55417551604B /* PlanReveal.swift */; };
@@ -721,6 +725,7 @@
 		A3A6BA3B20612031DA418FC8 /* PlayerTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerTimelineTests.swift; sourceTree = "<group>"; };
 		A512021FED5AA88F3040334B /* WatchSupplementState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSupplementState.swift; sourceTree = "<group>"; };
 		1A4F0CEDAB20261122000001 /* WatchMealState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealState.swift; sourceTree = "<group>"; };
+		0719D3F5A8148F5761E0CA70 /* WatchNextStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNextStep.swift; sourceTree = "<group>"; };
 		1A4F0CEDAB20261122000004 /* WatchMealCompanion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealCompanion.swift; sourceTree = "<group>"; };
 		1A4F0CEDAB20261122000006 /* WatchMealStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealStore.swift; sourceTree = "<group>"; };
 		1A4F0CEDAB20261122000008 /* WatchMealViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealViews.swift; sourceTree = "<group>"; };
@@ -730,6 +735,7 @@
 		1A4F0CEDAB20261222000003 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		1A4F0CEDAB20261222000004 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		1A4F0CEDAB2026112200000C /* WatchMealTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealTests.swift; sourceTree = "<group>"; };
+		90BAE95216E6DBAB97DFCD2A /* WatchNextStepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNextStepTests.swift; sourceTree = "<group>"; };
 		FC896B3B0C4159FB710CA846 /* UsualMealTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsualMealTests.swift; sourceTree = "<group>"; };
 		578C574EDF51582224A89FF0 /* NextStepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextStepTests.swift; sourceTree = "<group>"; };
 		03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMomentTests.swift; sourceTree = "<group>"; };
@@ -1147,6 +1153,7 @@
 				2AA197AD6E551099CA1068BC /* HealthImportParityTests.swift */,
 				687976EA3575F155FEE0785C /* HydrationGaugeTests.swift */,
 				1A4F0CEDAB2026112200000C /* WatchMealTests.swift */,
+				90BAE95216E6DBAB97DFCD2A /* WatchNextStepTests.swift */,
 				FC896B3B0C4159FB710CA846 /* UsualMealTests.swift */,
 				578C574EDF51582224A89FF0 /* NextStepTests.swift */,
 				03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */,
@@ -1482,6 +1489,7 @@
 				A512021FED5AA88F3040334B /* WatchSupplementState.swift */,
 				1A4F0CEDAB20261122000004 /* WatchMealCompanion.swift */,
 				1A4F0CEDAB20261122000001 /* WatchMealState.swift */,
+				0719D3F5A8148F5761E0CA70 /* WatchNextStep.swift */,
 				636F0435092BB2310EEEEF2B /* WeightTrend.swift */,
 				705033399612175EDBBA1DCE /* WeightUnit.swift */,
 				E720093C6B25710EDC8C094C /* WorkoutInsights.swift */,
@@ -1812,6 +1820,8 @@
 				1518BD343828E70C892A5F22 /* WatchSupplementState.swift in Sources */,
 				8CE770F273A44353255CDCF4 /* WatchSupplementView.swift in Sources */,
 				1A4F0CEDAB20261122000003 /* WatchMealState.swift in Sources */,
+				CFD62E7A1D014E7830A1E50A /* NextStepDay.swift in Sources */,
+				F93C6EFA3C0C229BF12888B6 /* WatchNextStep.swift in Sources */,
 				1A4F0CEDAB20261122000007 /* WatchMealStore.swift in Sources */,
 				1A4F0CEDAB20261122000009 /* WatchMealViews.swift in Sources */,
 				1A4F0CEDAB20261112000001 /* WatchBodyVessel.swift in Sources */,
@@ -2024,6 +2034,7 @@
 				A198E6CC6A866323CE139D6A /* WatchHydrationReminderPolicy.swift in Sources */,
 				EF5C68317487D825DD5D6C33 /* WatchSupplementState.swift in Sources */,
 				1A4F0CEDAB20261122000002 /* WatchMealState.swift in Sources */,
+				37A8BB34A9B2A97B86D7DB07 /* WatchNextStep.swift in Sources */,
 				1A4F0CEDAB20261122000005 /* WatchMealCompanion.swift in Sources */,
 				47BADBA1E8D45A51F55F2373 /* WeightTrend.swift in Sources */,
 				2FD495A88420DEB25288A02E /* WeightUnit.swift in Sources */,
@@ -2082,6 +2093,7 @@
 				C363F0EC4FF9F04D9969ED89 /* HealthImportParityTests.swift in Sources */,
 				22A8AD7876D6B713C2E13474 /* HydrationGaugeTests.swift in Sources */,
 				1A4F0CEDAB2026112200000D /* WatchMealTests.swift in Sources */,
+				96A9E160FF85369B226B677B /* WatchNextStepTests.swift in Sources */,
 				C4E635113B0FF6244267AFAE /* UsualMealTests.swift in Sources */,
 				63BD8372A5BC9674994F3687 /* NextStepTests.swift in Sources */,
 				E44E210A6C9271EC123D1EAA /* DayMomentTests.swift in Sources */,
