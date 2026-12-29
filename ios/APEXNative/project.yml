@@ -154,6 +154,8 @@ targets:
       - path: APEX/Core/Engine/WatchHydrationAmountAdjustment.swift
       - path: APEX/Core/Engine/WatchSupplementState.swift
       - path: APEX/Core/Engine/WatchMealState.swift
+      - path: APEX/Core/Engine/WatchNextStep.swift
+      - path: APEX/Core/Engine/NextStepDay.swift
       - path: APEX/Core/Engine/HydrationLedger.swift
       - path: APEX/Core/Engine/WatchHydrationFillState.swift
       - path: APEX/Core/Engine/WatchHydrationPreferences.swift

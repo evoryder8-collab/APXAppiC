@@ -435,6 +435,9 @@ final class AppSession {
     @ObservationIgnored private let supplementMutationQueue = SupplementMutationQueue()
     /// The same one-at-a-time order, for meals added on the Watch.
     @ObservationIgnored private let watchMealQueue = SupplementMutationQueue()
+    @ObservationIgnored private var watchAnswersInFlight: Set<UUID> = []
+    @ObservationIgnored private var publishedNextStep: Int?
+    @ObservationIgnored private var watchNextStepTask: Task<Void, Never>?
     @ObservationIgnored private var watchMealSnapshotCache: (fingerprint: Int, snapshot: WatchMealSnapshot)?
     @ObservationIgnored private var hydrationMutationsInFlight: Set<UUID> = []
     private var bootstrapped = false
@@ -554,6 +557,14 @@ final class AppSession {
         }
         hydrationConnectivity?.companionRefreshHandler = { [weak self] in
             self?.publishHydrationState()
+        }
+        hydrationConnectivity?.requestHandler = { [weak self] in
+            guard let self else { return }
+            if self.bootstrapped { return self.publishHydrationState() }
+            await Self.withBackgroundTime {
+                await self.bootstrap()
+                self.publishHydrationState()
+            }
         }
     }
 
@@ -2978,6 +2989,7 @@ final class AppSession {
     /// the settings row in memory, which may now be behind the server's.
     func onAppEnteredBackground() {
         serverSettings.serverCopyAged()
+        publishNextStep()
     }
 
     func onAppBecameActive() async {
@@ -3226,7 +3238,8 @@ final class AppSession {
     func togglePlannedMeal(
         _ prescription: AdaptiveMeal,
         on date: Date,
-        operation: AccountOperationLease
+        operation: AccountOperationLease,
+        now: Date = .now
     ) async throws {
         try requireCurrentAccountOperation(operation)
         guard let profile, operation.ownerID == profile.userID else { throw CancellationError() }
@@ -3263,7 +3276,7 @@ final class AppSession {
             return
         }
 
-        let now = Date().ISO8601Format()
+        let loggedAt = now.ISO8601Format()
         let mealID = UUID()
         let entryID = UUID()
         let idempotencyKey = "simple-planned:\(operation.ownerID.uuidString.lowercased()):\(day):\(meal.id.uuidString.lowercased())"
@@ -3274,7 +3287,7 @@ final class AppSession {
             displayName: meal.name,
             sourcePresetID: nil,
             sourcePlannedMealID: meal.id,
-            loggedAt: now,
+            loggedAt: loggedAt,
             clientIdempotencyKey: idempotencyKey,
             loggedAs: "planned",
             replaceMealID: nil
@@ -3310,7 +3323,7 @@ final class AppSession {
             displayName: meal.name,
             sourcePresetID: nil,
             sourcePlannedMealID: meal.id,
-            loggedAt: now,
+            loggedAt: loggedAt,
             clientIdempotencyKey: idempotencyKey,
             loggedAs: "planned",
             totalKcal: Double(prescription.kcal),
@@ -3342,7 +3355,7 @@ final class AppSession {
         )
         let check = MealLog(
             id: UUID(), userID: operation.ownerID, date: day,
-            mealID: meal.id, checkedAt: now
+            mealID: meal.id, checkedAt: loggedAt
         )
 
         let localOnly = isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
@@ -3721,6 +3734,7 @@ final class AppSession {
             data: data,
             timeZone: data.accountTimeZone
         )
+        publishNextStep()
     }
 
     func refreshNudges() {
@@ -4792,7 +4806,37 @@ final class AppSession {
         }
         guard let link = hydrationConnectivity,
               let state = watchDaySnapshot(ownerID: ownerID, supportsAccountDay: link.supportsAccountDay) else { return }
-        link.publish(state.water, supplements: state.supplements, meals: state.meals)
+        publishedNextStep = nextStepFingerprint
+        link.publish(state.water, supplements: state.supplements, meals: state.meals, nextSteps: nextStepDays())
+    }
+
+    /// The card also changes without a drink or a tick: a meal, a workout, "Not now", its switch, another language.
+    /// Several changes in a row reach the Watch as one.
+    func publishNextStep() {
+        guard !isDeveloperSandbox, watchNextStepTask == nil, nextStepFingerprint != publishedNextStep else { return }
+        watchNextStepTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard let self else { return }
+            self.watchNextStepTask = nil
+            if self.nextStepFingerprint != self.publishedNextStep { self.publishHydrationState() }
+        }
+    }
+
+    private var nextStepFingerprint: Int? {
+        guard let ownerID = data.profile?.userID else { return nil }
+        let day = data.accountDay()
+        var hasher = Hasher()
+        hasher.combine(dashboardMutationRevision)
+        hasher.combine(day)
+        hasher.combine(LanguageState.shared.language.rawValue)
+        hasher.combine(NextStep.skipped(on: day, ownerID: ownerID, defaults: defaults))
+        return hasher.finalize()
+    }
+
+    /// Today's steps, and tomorrow's for a wrist that is up before the phone.
+    func nextStepDays(now: Date = .now) -> [NextStepDay] {
+        guard let today = nextStepDay(now: now) else { return [] }
+        return [today] + [nextStepDay(now: today.until)].compactMap(\.self)
     }
 
     func watchDaySnapshot(ownerID: UUID, supportsAccountDay: Bool, now: Date = .now) -> (
@@ -4866,7 +4910,8 @@ final class AppSession {
     /// Foods added on the Watch join that block's meal once, then the Watch is told so in the next snapshot.
     /// Acknowledged once on the dayline, or when it never can be (a malformed day). Any other failure leaves it
     /// on the Watch, which sends it again on its next contact with the phone.
-    private func handleWatchMealMutation(_ mutation: WatchMealMutation) async {
+    func handleWatchMealMutation(_ mutation: WatchMealMutation) async {
+        if mutation.answer != nil || mutation.undoes != nil { return await handleWatchAnswer(mutation) }
         guard let operation = accountOperationLease(), operation.ownerID == mutation.ownerID,
               verifiedPersistenceOwnerID() == operation.ownerID,
               accountAccessAllowsPrivateWork(for: operation.ownerID) else { return }
@@ -4887,6 +4932,61 @@ final class AppSession {
         } catch {
             // Not acknowledged: the Watch keeps the foods and sends them again when it reconnects.
         }
+    }
+
+    /// A yes from the Watch may be what started this app, so the account is loaded first, as for a reminder's answer.
+    private func handleWatchAnswer(_ mutation: WatchMealMutation) async {
+        // The Watch sends each answer twice. One look at the server is enough for both.
+        guard watchAnswersInFlight.insert(mutation.id).inserted else { return }
+        defer { watchAnswersInFlight.remove(mutation.id) }
+        await Self.withBackgroundTime {
+            guard let operation = try? await self.operationForReminder(ownerID: mutation.ownerID),
+                  operation.ownerID == mutation.ownerID else { return }
+            try? await self.saveWatchAnswer(mutation, operation: operation)
+            self.publishHydrationState()
+            // Right after a start another round of sending is on. Without this the app can be stopped before the meal goes out.
+            await self.flushPendingChanges(for: operation.ownerID, waitForActiveDrain: true)
+        }
+    }
+
+    /// Saves a yes, or takes it back, and acknowledges it. A yes that can no longer be saved as it was read is
+    /// acknowledged too: the next list asks again. Any other failure leaves it on the Watch, which sends it again.
+    func saveWatchAnswer(_ mutation: WatchMealMutation, operation: AccountOperationLease) async throws {
+        try await watchMealQueue.enqueue(requireCurrent: { try self.requireCurrentAccountOperation(operation) }) {
+            var journal = self.watchMealJournal(ownerID: operation.ownerID)
+            guard !journal.acknowledgedIDs.contains(mutation.id) else { return }
+            var saved: ReminderTopic.Subject?
+            do {
+                if let undone = mutation.undoes {
+                    if let subject = journal.saved?[undone] {
+                        _ = try await self.saveReminderAnswer(
+                            ReminderTopic(ownerID: mutation.ownerID, subject: subject), with: .undo, body: "", operation: operation
+                        )
+                    }
+                } else if let offer = mutation.answer?.offer, let topic = try? JSONDecoder().decode(ReminderTopic.self, from: offer) {
+                    let receipt = try await self.saveReminderAnswer(
+                        topic, with: topic.subject.yes, body: "", at: min(mutation.addedAt, .now), operation: operation
+                    )
+                    if let subject = receipt?.subject, subject != topic.subject { saved = subject }
+                }
+            } catch let error where error is CancellationError || SyncFailurePolicy.classify(error) == .permanent {
+                try self.requireCurrentAccountOperation(operation)
+            }
+            journal = self.watchMealJournal(ownerID: operation.ownerID)
+            // The yes itself may still be on its way. It is over too.
+            for id in [mutation.undoes, mutation.id].compactMap(\.self) { journal.acknowledge(id) }
+            if let saved { journal.saved = (journal.saved ?? [:]).merging([mutation.id: saved]) { $1 } }
+            self.saveWatchMealJournal(journal, ownerID: operation.ownerID)
+        }.value
+    }
+
+    /// iOS can stop the app right after the message that started it. This asks for the time an answer needs.
+    private static func withBackgroundTime(_ work: () async -> Void) async {
+        let app = UIApplication.shared
+        var time = UIBackgroundTaskIdentifier.invalid
+        time = app.beginBackgroundTask { app.endBackgroundTask(time) }
+        await work()
+        app.endBackgroundTask(time)
     }
 
     func addWatchMeal(_ mutation: WatchMealMutation, operation: AccountOperationLease) async throws {
