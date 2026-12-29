@@ -63,17 +63,19 @@ final class WidgetUITests: XCTestCase {
         try compare(app, rest, "a longer rest")
 
         // Out of the app the number runs in the island, and held down it shows the exercise.
-        XCUIDevice.shared.press(.home)
-        sleep(2)
-        capture("island")
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
-        sleep(1)
-        capture("island-open")
-        // A tap there opens the app where it is.
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.09)).tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
-        sleep(1)
-        XCTAssertTrue(rest.exists)
+        if !hasHomeButton {
+            XCUIDevice.shared.press(.home)
+            sleep(2)
+            capture("island")
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
+            sleep(1)
+            capture("island-open")
+            // A tap there opens the app where it is.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.09)).tap()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+            sleep(1)
+            XCTAssertTrue(rest.exists)
+        }
 
         // The next set waits for what the last one was.
         let reps = app.textFields["exercise-fact-reps"]
@@ -96,6 +98,7 @@ final class WidgetUITests: XCTestCase {
         XCTAssertNotNil(seconds(lockCountdown.label))
         XCTAssertFalse(springboard.staticTexts["PAUSED"].exists, "The card of the paused set has made room")
         comeBack(to: app)
+        if hasHomeButton { return }
         closeInTheSwitcher(app)
         openCover()
         sleep(3)
@@ -134,6 +137,9 @@ final class WidgetUITests: XCTestCase {
         let parts = label.split(separator: ":").compactMap { Int($0) }
         return parts.isEmpty ? nil : parts.reduce(0) { $0 * 60 + $1 }
     }
+
+    /// Such a phone has no island, and its app switcher opens with a double press that a test cannot do.
+    private var hasHomeButton: Bool { springboard.frame.height < 700 }
 
     private var lockCountdown: XCUIElement { springboard.descendants(matching: .any)["workout-lock-countdown"].firstMatch }
 
@@ -225,7 +231,7 @@ final class WidgetUITests: XCTestCase {
         springboard.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).allElementsBoundByIndex.last?.tap()
         sleep(2)
         let done = springboard.buttons["Done"].firstMatch
-        if done.waitForExistence(timeout: 5) { done.tap() }
+        if done.waitForExistence(timeout: 5) { done.tap() } else { XCUIDevice.shared.press(.home) }
         sleep(1)
     }
 }
