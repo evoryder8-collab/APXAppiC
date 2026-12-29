@@ -25,6 +25,8 @@ struct RankTestView: View {
         let reps: Int
         let record: Bool
         let weekCount: Int
+        /// Lies over the result until it is closed.
+        var bigMoment: Celebration.Moment?
     }
 
     private var movement: String { rankMovementName(attempt.movementID, language) }
@@ -35,7 +37,7 @@ struct RankTestView: View {
                 VStack(spacing: 18) {
                     Text(movement).font(.title.bold()).multilineTextAlignment(.center)
                     if let result {
-                        RankTestScore(row: result.row, reps: result.reps, record: result.record)
+                        RankTestScore(row: result.row, reps: result.reps, record: result.record, isStill: result.bigMoment != nil)
                         QuestTrail(count: result.weekCount)
                     } else {
                         if !entering {
@@ -104,6 +106,7 @@ struct RankTestView: View {
                 }
             }
         }
+        .bigMoment(result?.bigMoment, on: session.data.accountDay()) { result?.bigMoment = nil }
         .interactiveDismissDisabled(saving)
         .preferredColorScheme(.dark)
     }
@@ -131,11 +134,12 @@ struct RankTestView: View {
                    var after = session.exerciseRanks(for: operation.ownerID).ranks.first(where: { $0.id == row.id })
                 else { failed = true; return }
                 after.previousTier = before.tier
-                Celebration.remember(Celebration.Moment(events: after.promotions.map { .rank(track: after.id, tier: $0) }),
-                                     today: session.data.accountDay(), ownerID: operation.ownerID, defaults: session.defaults)
+                let moment = Celebration.take(after.promotions.map { .rank(track: after.id, tier: $0) },
+                                              today: session.data.accountDay(), ownerID: operation.ownerID, defaults: session.defaults)
                 let record = !after.track.days && count == after.value && after.value > before.value
                 result = Score(row: after, reps: count, record: record,
-                               weekCount: session.questHistory(for: operation.ownerID).current.count)
+                               weekCount: session.questHistory(for: operation.ownerID).current.count,
+                               bigMoment: moment?.isBig == true ? moment : nil)
             } catch { failed = true }
         }
     }
@@ -145,6 +149,8 @@ private struct RankTestScore: View {
     let row: ExerciseRanks.Standing
     let reps: Int
     let record: Bool
+    /// The big moment over it has shown the rank already.
+    let isStill: Bool
     @State private var language = LanguageState.shared
 
     var body: some View {
@@ -159,7 +165,7 @@ private struct RankTestScore: View {
             Text(reps == 1 ? language.text("1 rep") : language.format("%d reps", reps))
                 .font(.system(.largeTitle, design: .rounded).weight(.heavy))
             if !row.promotions.isEmpty {
-                RankPromotion(row: row).modifier(EarnedLanding(earned: true))
+                RankPromotion(row: row).modifier(EarnedLanding(earned: !isStill))
             } else {
                 RankBadge(tier: row.tier, size: 84)
                 Text(language.text(row.title)).font(.title.bold())

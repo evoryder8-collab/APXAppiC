@@ -4593,6 +4593,11 @@ final class APEXSmokeUITests: XCTestCase {
             field.typeText(count)
             XCTAssertTrue(becomes(save, "enabled == true"))
             save.tap()
+            if count == "32" {
+                let end = app.buttons["big-moment-continue"]
+                XCTAssertTrue(end.waitForExistence(timeout: 8), "The rank is the big moment of the day, over the page of the test.")
+                end.tap()
+            }
             let result = app.staticTexts["ranks.result"]
             let saved = result.waitForExistence(timeout: 8)
             if !saved { capture("rank-save-error") }

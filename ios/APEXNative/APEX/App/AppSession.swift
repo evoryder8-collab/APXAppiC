@@ -1107,7 +1107,7 @@ final class AppSession {
                 ))
             }
             if let amount = defaults.string(forKey: "fitr-ui-test-medals"), let ownerID = data.profile?.userID {
-                // Launch with `-fitr-ui-test-medals none|few|all` to open the Avatar on that many medals.
+                // Launch with `-fitr-ui-test-medals none|few|one-left|all` to open the Avatar on that many medals.
                 let history = APEXDebugFixture.skillMedalHistory(userID: ownerID, planDay: data.workoutSessions.first?.programDayID ?? UUID(),
                                                                  amount: amount)
                 data.workoutSessions += history.sessions

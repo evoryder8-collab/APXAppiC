@@ -28,15 +28,19 @@ extension AppSession {
                     schedules[date]?.plans(in: snapshot, on: date, lite: false).contains { !$0.exercises.isEmpty } ?? false
                 }
             }.value
+            #if DEBUG
+            // The answer after many years of training, which comes when the receipt is open already.
+            if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-late-moment") { try? await Task.sleep(for: .seconds(5)) }
+            #endif
             let shown = Celebration.shown(ownerID: owner, defaults: defaults)
             // A day completed yesterday and never played does not belong to this workout.
             let today = Celebration.Event.day(data.accountDay(), steps: 0).id
             guard accountOperationIsCurrent(operation),
                   !onlyIfEarned || (Celebration.moment(events, shown: shown)?.events.count ?? 0) > 1,
-                  let moment = Celebration.moment(events + (dayMoment?.events ?? []).filter { $0.id == today }, shown: shown)
+                  let moment = Celebration.take(events + (dayMoment?.events ?? []).filter { $0.id == today },
+                                                today: data.accountDay(), ownerID: owner, defaults: defaults)
             else { return nil }
             dayMoment = nil
-            Celebration.remember(moment, today: data.accountDay(), ownerID: owner, defaults: defaults)
             return moment
         }
     }
@@ -75,6 +79,11 @@ struct WorkoutReceiptSheet: View {
     /// The receipt under a card that opens with the page comes in when the card has played, or at the first touch.
     /// Done stands there from the start.
     @State private var isLaidOut = false
+    /// The person held the page before its moment came. It is theirs now, and nothing opens over it any more.
+    @State private var isTheirs = false
+    @State private var bigMomentIsOver = false
+
+    private var opensBig: Bool { moment?.isBig == true && !isTheirs }
 
     private var ownedReceipt: WorkoutSession? {
         guard let owner = session.accountOperationLease()?.ownerID else { return nil }
@@ -183,6 +192,11 @@ struct WorkoutReceiptSheet: View {
         }
     }
 
+    private func touch() {
+        if moment == nil { isTheirs = true }
+        layOut()
+    }
+
     private func layOut(_ animation: Animation = APEXMotion.calm) {
         guard !isLaidOut else { return }
         withAnimation(animation) { isLaidOut = true }
@@ -192,7 +206,7 @@ struct WorkoutReceiptSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                if let moment { CelebrationCard(moment: moment) }
+                if let moment { CelebrationCard(moment: moment, isStill: opensBig) }
                 details.opacity(isLaidOut ? 1 : 0)
                 Button(action: onClose) {
                     Text(language.text("Done"))
@@ -207,10 +221,14 @@ struct WorkoutReceiptSheet: View {
             }
             .padding(18)
             .animation(APEXMotion.calm, value: moment)
-            .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -8 } action: { if $0 { layOut() } }
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -8 } action: { if $0 { touch() } }
         }
-        .simultaneousGesture(TapGesture().onEnded { layOut() }, including: isLaidOut ? .subviews : .all)
-        .onAppear { if moment == nil || reduceMotion || voiceOver { isLaidOut = true } }
+        .simultaneousGesture(TapGesture().onEnded { touch() }, including: isLaidOut && (moment != nil || isTheirs) ? .subviews : .all)
+        .onAppear {
+            if moment == nil || opensBig || reduceMotion || voiceOver { isLaidOut = true }
+            // VoiceOver reads the page from its first second, so a late moment does not take it away.
+            if moment == nil, voiceOver { isTheirs = true }
+        }
         .task {
             // The cover takes 0.35 seconds to come to rest, the number and its lines 1.3.
             try? await Task.sleep(for: .seconds(1.65))
@@ -253,6 +271,9 @@ struct WorkoutReceiptSheet: View {
                     showTimingEditor = false
                 }
             }
+        }
+        .bigMoment(opensBig && !bigMomentIsOver ? moment : nil, on: ownedReceipt?.date ?? session.data.accountDay()) {
+            bigMomentIsOver = true
         }
     }
 
