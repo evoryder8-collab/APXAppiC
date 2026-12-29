@@ -22,7 +22,9 @@ struct QuestAttemptView: View {
         let headline: String
         let submitted: String?
         let week: Int
-        let unlocked: Bool
+        let chapters: [Int]
+        /// Lies over the result until it is closed.
+        var bigMoment: Celebration.Moment?
     }
 
     private var input: MedalQuest.Input { MedalQuest.input(drill) }
@@ -101,6 +103,7 @@ struct QuestAttemptView: View {
                 }
             }
         }
+        .bigMoment(result?.bigMoment, on: session.data.accountDay()) { result?.bigMoment = nil }
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled(saving)
         .onChange(of: phase) { _, state in if state == .background { stopTimer() } }
@@ -181,14 +184,15 @@ struct QuestAttemptView: View {
                 let submitted = ExerciseRanks.testReps(raw).map { value in
                     input == .reps ? (value == 1 ? language.text("1 rep") : language.format("%d reps", value)) : row.amount(value, language)
                 }
-                let unlocked = rows.count > history.count
-                Celebration.remember(Celebration.Moment(
-                    events: gains.map { .medal(movementID: drill.movementID, level: $0) } + (unlocked ? [.chapter(1)] : [])
-                ), today: date, ownerID: operation.ownerID, defaults: session.defaults)
+                let chapters = Celebration.chapters(completedFrom: history, to: rows)
+                let moment = Celebration.take(
+                    chapters.map { .chapter($0) } + gains.map { .medal(movementID: drill.movementID, level: $0) },
+                    today: date, ownerID: operation.ownerID, defaults: session.defaults
+                )
                 result = Score(row: row, earned: gains, record: record, headline: headline,
                                submitted: input == .seconds && row.bestHoldSeconds == ExerciseRanks.testReps(raw) ? nil : submitted,
                                week: session.questHistory(for: operation.ownerID).current.count,
-                               unlocked: unlocked)
+                               chapters: chapters, bigMoment: moment?.isBig == true ? moment : nil)
             } catch { failed = true }
         }
     }
@@ -218,13 +222,15 @@ private struct QuestVictory: View {
                         .accessibilityIdentifier("quest.medal.\(level.rawValue)")
                     }
                 }
-                .modifier(EarnedLanding(earned: true))
+                .modifier(EarnedLanding(earned: score.bigMoment == nil))
             }
             Text(language.text(score.headline)).font(.title.bold())
             if let submitted = score.submitted { Text(submitted).font(.title.bold()) }
             Text(score.row.current(language)).font(.title3.bold()).foregroundStyle(rankMint)
-            if score.unlocked {
-                Label(language.text("Chapter 2 unlocked"), systemImage: "lock.open.fill").font(.headline).foregroundStyle(.yellow)
+            ForEach(score.chapters, id: \.self) { chapter in
+                Label(chapter == 1 ? language.text("Chapter 2 unlocked") : language.format("Chapter %d complete", chapter),
+                      systemImage: chapter == 1 ? "lock.open.fill" : "star.fill")
+                    .font(.headline).foregroundStyle(.yellow)
             }
             if let next = score.row.next {
                 MedalMeter(next: next)

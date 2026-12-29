@@ -6,12 +6,21 @@ import SwiftUI
 struct CelebrationCard: View {
     @State private var language = LanguageState.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var textSize
-    @State private var landed = false
+    @State private var landed: Bool
     @State private var skipped = false
-    @State private var taps = 0
+    @State private var taps: Int
     let moment: Celebration.Moment
-    var style = Style.dark
+    let style: Style
+
+    /// `isStill` for the card that waited under the big moment: it is complete and says nothing again.
+    init(moment: Celebration.Moment, style: Style = .dark, isStill: Bool = false) {
+        self.moment = moment
+        self.style = style
+        _landed = State(initialValue: isStill)
+        _taps = State(initialValue: isStill ? 1 : 0)
+    }
+
+    private var words: CelebrationWords { CelebrationWords(moment: moment, language: language) }
 
     /// Light glass where the card stands among the light cards of the Simple page.
     enum Style { case dark, light }
@@ -32,7 +41,7 @@ struct CelebrationCard: View {
             .transition(.opacity)
             .sensoryFeedback(trigger: taps) { _, _ in isBest ? .impact(weight: .heavy) : .success }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(sentence)
+            .accessibilityLabel(words.sentence)
             .accessibilityIdentifier("celebration")
             .task { await play() }
     }
@@ -46,7 +55,7 @@ struct CelebrationCard: View {
         do { try await Task.sleep(for: .seconds(reduceMotion ? 0.2 : Self.rest + 0.45)) } catch { return }
         tapHand()
         // After the page's own announcement, which would cut this one off.
-        var spoken = AttributedString(sentence)
+        var spoken = AttributedString(words.sentence)
         spoken.accessibilitySpeechAnnouncementPriority = .high
         AccessibilityNotification.Announcement(spoken).post()
     }
@@ -124,26 +133,13 @@ struct CelebrationCard: View {
     // MARK: - Content
 
     private var content: some View {
-        let lines = Array(others.prefix(3))
-        let more = others.count - lines.count
+        let words = words
         return VStack(spacing: 0) {
-            hero(main).padding(20)
-            if !lines.isEmpty {
-                VStack(alignment: .leading, spacing: textSize.isAccessibilitySize ? 30 : 16) {
-                    ForEach(Array(lines.enumerated()), id: \.offset) { index, face in
-                        line(face).modifier(FadesIn(shown: landed, animation: arrives(APEXMotion.calm, at: 0.88 + Double(index) * 0.08)))
-                    }
-                    if more > 0 {
-                        Text(language.format("and %d more", more))
-                            .font(APEXFont.body(14, weight: .semibold, cap: 34))
-                            .foregroundStyle(quiet)
-                            .padding(.leading, textSize.isAccessibilitySize ? 0 : 46)
-                            .modifier(FadesIn(shown: landed, animation: arrives(APEXMotion.calm, at: 0.88 + Double(lines.count) * 0.08)))
-                    }
-                }
-                .padding(20)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background { shelf }
+            hero(words.main).padding(20)
+            if !words.others.isEmpty {
+                CelebrationLines(words: words, quiet: quiet, shown: landed) { arrives(APEXMotion.calm, at: 0.88 + Double($0) * 0.08) }
+                    .padding(20)
+                    .background { shelf }
             }
         }
     }
@@ -157,28 +153,28 @@ struct CelebrationCard: View {
     }
 
     /// Centred like an object on a stage in dark glass, beside its tick among the light cards.
-    @ViewBuilder private func hero(_ face: Face) -> some View {
+    @ViewBuilder private func hero(_ face: CelebrationWords.Face) -> some View {
         if style == .dark {
             VStack(spacing: 10) {
-                if let emblem = face.emblem ?? (face.figure == nil ? .tick : nil) { gleams(emblem, size: 116) }
-                if let figure = face.figure { lightsUp(number(figure, size: 76)) }
-                words(face, alignment: .center)
+                if face.emblem != nil || face.figure == nil { gleams(face.emblem, size: 116) }
+                if let figure = face.figure { lightsUp(CelebrationWords.number(figure, size: 76)) }
+                title(face, alignment: .center)
             }
             .multilineTextAlignment(.center)
             .padding(.top, 6)
         } else {
             StackingRow(spacing: 16) {
-                emblem(face.emblem ?? .tick, size: 56)
+                emblem(face.emblem, size: 56)
                 VStack(alignment: .leading, spacing: 2) {
-                    if let figure = face.figure { lightsUp(number(figure, size: 44)) }
-                    words(face, alignment: .leading)
+                    if let figure = face.figure { lightsUp(CelebrationWords.number(figure, size: 44)) }
+                    title(face, alignment: .leading)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func words(_ face: Face, alignment: HorizontalAlignment) -> some View {
+    private func title(_ face: CelebrationWords.Face, alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 4) {
             Text(face.title).font(APEXFont.display(24, cap: 36))
             if let detail = face.detail {
@@ -189,69 +185,11 @@ struct CelebrationCard: View {
         .modifier(FadesIn(shown: landed, animation: arrives(APEXMotion.calm, at: 0.8)))
     }
 
-    /// What else was earned, with its number at the end of the line, or under the title where both do not fit.
-    private func line(_ face: Face) -> some View {
-        StackingRow(spacing: textSize.isAccessibilitySize ? 6 : 14) {
-            Group {
-                if let emblem = face.emblem {
-                    self.emblem(emblem, size: textSize.isAccessibilitySize ? 48 : 32)
-                } else {
-                    Image(systemName: face.symbol).font(APEXFont.body(18, weight: .semibold, cap: 32))
-                }
-            }
-            .frame(minWidth: textSize.isAccessibilitySize ? nil : 32)
-            VStack(alignment: .leading, spacing: 2) {
-                let title = Text(face.title).font(APEXFont.body(16, weight: .bold, cap: 36))
-                if let figure = face.figure {
-                    let number = Text(figure).font(APEXFont.display(17, cap: 36))
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 12) {
-                            title
-                            Spacer(minLength: 0)
-                            number
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            title
-                            number
-                        }
-                    }
-                } else {
-                    title
-                }
-                if let detail = face.detail {
-                    Text(detail).font(APEXFont.body(14, weight: .medium, cap: 34)).foregroundStyle(quiet)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// The digits are large, the words between them small. A line may break between the two, never inside one.
-    private func number(_ figure: String, size: CGFloat) -> Text {
-        let parts = figure.split(separator: " ")
-        let isDigits = parts.map { $0.contains(where: \.isNumber) }
-        let large = isDigits.filter { $0 }.count > 1 ? size * 0.76 : size
-        let small = max(large * 0.42, 19)
-        var text = AttributedString()
-        for (index, part) in parts.enumerated() {
-            if index > 0 {
-                var gap = AttributedString(parts[index - 1] == "×" ? "\u{00A0}" : " ")
-                gap.font = APEXFont.display(small)
-                text += gap
-            }
-            var piece = AttributedString(String(part))
-            piece.font = APEXFont.display(isDigits[index] ? large : small)
-            text += piece
-        }
-        return Text(text)
-    }
-
-    @ViewBuilder private func emblem(_ emblem: Face.Emblem, size: CGFloat) -> some View {
+    @ViewBuilder private func emblem(_ emblem: CelebrationWords.Emblem?, size: CGFloat) -> some View {
         switch emblem {
         case .medal(let level, let movement): MedalDisc(level: level, size: size, movementID: movement)
         case .rank(let tier): RankBadge(tier: tier, size: size * 0.92)
-        case .tick: DrawnTick(isOn: landed, tint: APEXColor.green, size: size * 0.72)
+        case nil: DrawnTick(isOn: landed, tint: APEXColor.green, size: size * 0.72)
         }
     }
 
@@ -262,7 +200,7 @@ struct CelebrationCard: View {
     }
 
     /// One pass of light crosses the metal, and only the metal: the object's own glow would catch it as a square.
-    private func gleams(_ emblem: Face.Emblem, size: CGFloat) -> some View {
+    private func gleams(_ emblem: CelebrationWords.Emblem?, size: CGFloat) -> some View {
         let metal = if case .rank = emblem { AnyShape(Crest()) } else { AnyShape(Circle()) }
         return lands(self.emblem(emblem, size: size), under: metal, light: [.init(color: .clear, location: 0), .init(color: .white.opacity(0.75), location: 0.5),
                                              .init(color: .clear, location: 1)])
@@ -282,97 +220,13 @@ struct CelebrationCard: View {
             .opacity(landed ? 1 : 0)
             .animation(arrives(APEXMotion.land, at: 0), value: landed)
     }
-
-    // MARK: - Words
-
-    private struct Face {
-        enum Emblem { case medal(SkillMedals.Level, String?), rank(Int), tick }
-        var emblem: Emblem?
-        var symbol = "checkmark"
-        var figure: String?
-        /// The figure as it is said aloud, where that differs.
-        var spoken: String?
-        let title: String
-        var detail: String?
-    }
-
-    private var main: Face {
-        guard let first = moment.events.first else { return Face(title: "") }
-        var face = face(first)
-        if case .firstWorkout = first, let workout = moment.events.first(where: \.isWorkout) {
-            let own = self.face(workout)
-            face.figure = own.figure
-            face.spoken = own.spoken
-        }
-        return face
-    }
-
-    /// Nothing the main object says already: a first workout shows the workout's own number.
-    private var others: [Face] {
-        let isFirst = if case .firstWorkout = moment.events.first { true } else { false }
-        return moment.events.dropFirst().filter { !(isFirst && $0.isWorkout) }.map(face)
-    }
-
-    private func face(_ event: Celebration.Event) -> Face {
-        switch event {
-        case .firstWorkout:
-            return Face(title: language.text("First workout"))
-        case .rank(let track, let tier):
-            let name = ExerciseRanks.rankNames.indices.contains(tier - 1) ? language.text(ExerciseRanks.rankNames[tier - 1]) : ""
-            return Face(emblem: .rank(tier), title: name, detail: "\(language.text("Rank up")): \(rankMovementName(track, language))")
-        case .chapter(let number):
-            return Face(emblem: .medal(.gold, nil), title: language.format("Chapter %d complete", number),
-                        detail: number == 1 && !SkillMedals.chapterTwo.isEmpty ? language.text("Chapter 2 unlocked") : nil)
-        case .fullWeek(_, let done, let planned):
-            return Face(symbol: "calendar", figure: language.format("%d of %d", done, planned), title: language.text("Full week"))
-        case .medal(let movement, let level):
-            let drill = (SkillMedals.drills + SkillMedals.chapterTwo).first { $0.movementID == movement }
-            return Face(emblem: .medal(level, movement), title: language.text(level.medalName), detail: language.text(drill?.name ?? movement))
-        case .newBest(let exercise, let kg, let reps, _):
-            let times = reps.map { " × \($0)" } ?? ""
-            let repetitions = reps.map { ", " + language.count($0, one: "1 rep", many: "%d reps") } ?? ""
-            return Face(symbol: "trophy.fill", figure: language.decimal(NumericFactDraft.display((kg * 100).rounded() / 100)) + " kg" + times,
-                        spoken: kilograms(kg) + repetitions, title: language.text("New personal record"), detail: language.text(exercise))
-        case .workout(_, let figure):
-            var face = Face(title: language.text("Workout saved"))
-            switch figure {
-            case .volume(let kg):
-                face.figure = WorkoutReceipt.kilograms(kg)
-                face.spoken = kilograms(kg.rounded())
-            case .sets(let sets):
-                face.figure = "\(sets) " + language.language.locale.noun(language.text(sets == 1 ? "set" : "sets"), after: "\(sets)")
-            case .none: break
-            }
-            return face
-        case .day(_, let steps):
-            return Face(emblem: style == .light ? .tick : nil, figure: language.format("%d of %d", steps, steps), title: language.text("Routine complete"))
-        }
-    }
-
-    private func kilograms(_ kg: Double) -> String {
-        Measurement(value: kg, unit: UnitMass.kilograms).formatted(
-            .measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0...2)))
-                .locale(language.language.locale))
-    }
-
-    private var sentence: String {
-        var parts = ([main] + others.prefix(3)).map { face in
-            [face.title, face.spoken ?? face.figure, face.detail].compactMap { $0 }.joined(separator: ", ")
-        }
-        if others.count > 3 { parts.append(language.format("and %d more", others.count - 3)) }
-        return parts.joined(separator: ". ") + "."
-    }
 }
 
-private struct FadesIn: ViewModifier {
+struct FadesIn: ViewModifier {
     let shown: Bool
     let animation: Animation
 
     func body(content: Content) -> some View {
         content.opacity(shown ? 1 : 0).animation(animation, value: shown)
     }
-}
-
-private extension Celebration.Event {
-    var isWorkout: Bool { if case .workout = self { true } else { false } }
 }

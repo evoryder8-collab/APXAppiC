@@ -592,7 +592,7 @@ enum APEXDebugFixture {
         case "few": few
         case "weekly-pair": [("push_up", nil, 1), ("band_pull_apart", nil, 1)]
         case "ranks": [("feet_elevated_push_up", nil, 1), ("pull_up", nil, 1), ("band_pull_apart", nil, 2)]
-        case "all": SkillMedals.drills.map { ($0.movementID, $0.measure == .holdSeconds ? $0.gold : nil, $0.measure == .holdSeconds ? 1 : $0.gold) }
+        case "all", "one-left": SkillMedals.drills.filter { amount == "all" || $0.movementID != "l_sit" }.map { ($0.movementID, $0.measure == .holdSeconds ? $0.gold : nil, $0.measure == .holdSeconds ? 1 : $0.gold) }
         default: []
         }
         let days = plan.map(\.2).max() ?? 0

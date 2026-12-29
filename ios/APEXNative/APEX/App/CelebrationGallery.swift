@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Every kind of moment, one after the other, in both kinds of glass, with the small tick and the hint.
 /// Launch with `-apex-ui-test -fitr-ui-test-celebration workout` to open it on that kind, and with
-/// `-fitr-ui-test-celebration-style light` for the light glass.
+/// `-fitr-ui-test-celebration-style light` for the light glass or `big` for the four rare ones over the whole page.
 struct CelebrationGallery: View {
     static let first = UserDefaults.standard.string(forKey: "fitr-ui-test-celebration")
 
@@ -12,6 +12,7 @@ struct CelebrationGallery: View {
     @State private var plays = 0
     @State private var ticked = false
     @State private var showsTip = true
+    @State private var isBig = UserDefaults.standard.string(forKey: "fitr-ui-test-celebration-style") == "big"
 
     var body: some View {
         ZStack {
@@ -38,6 +39,8 @@ struct CelebrationGallery: View {
             }
             .safeAreaInset(edge: .bottom) { controls }
         }
+        .bigMoment(isBig && kind < Self.moments.count && Self.moments[kind].moment.trophy != nil ? Self.moments[kind].moment : nil,
+                   on: "2026-12-28") { isBig = false }
         .transformEnvironment(\._accessibilityReduceMotion) { reduced in
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-reduce-motion") { reduced = true }
         }
@@ -53,6 +56,8 @@ struct CelebrationGallery: View {
                 .accessibilityIdentifier("gallery-play")
             Button { style = style == .dark ? .light : .dark; plays += 1 } label: { Image(systemName: "circle.lefthalf.filled").frame(width: 60, height: 44) }
                 .accessibilityIdentifier("gallery-style")
+            Button { isBig = true } label: { Image(systemName: "sparkles").frame(width: 60, height: 44) }
+                .accessibilityIdentifier("gallery-big")
         }
         .dynamicTypeSize(.large)
         .padding(.horizontal, 18)
@@ -96,9 +101,9 @@ struct CelebrationGallery: View {
             ("gold", [.medal(movementID: "wall_handstand_hold", level: .gold), best, volume]),
             ("rank", [.rank(track: "push_up", tier: 3), best, volume]),
             ("chapter", [.chapter(1), .medal(movementID: "single_leg_stand", level: .gold), volume]),
-            ("week", [.fullWeek(monday: "2026-12-28", done: 3, planned: 3), volume]),
+            ("week", [.fullWeek(monday: "2026-12-28", done: 3, planned: 3, trained: [true, false, true, false, false, true, false]), volume]),
             ("day", [.day("2026-12-28", steps: 9)]),
-            ("many", [.rank(track: "pull_up", tier: 5), .fullWeek(monday: "2026-12-28", done: 4, planned: 4),
+            ("many", [.rank(track: "pull_up", tier: 5), .fullWeek(monday: "2026-12-28", done: 4, planned: 4, trained: [true, true, false, true, false, true, false]),
                       .medal(movementID: "planche_lean", level: .silver), best, volume, .day("2026-12-28", steps: 9)]),
         ].map { ($0.0, Celebration.Moment(events: $0.1)) }
     }()

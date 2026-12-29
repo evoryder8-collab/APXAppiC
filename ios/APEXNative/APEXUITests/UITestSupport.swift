@@ -371,6 +371,11 @@ extension XCTestCase {
         let app = configuredApp()
         app.launchArguments += ["-fitr-ui-test-medal-receipt"] + flags
         app.launch()
+        if flags.contains("-fitr-ui-test-next-card") {
+            let advanced = app.buttons["ADVANCED"]
+            XCTAssertTrue(advanced.waitForExistence(timeout: 10), "These examples open on the Simple page.")
+            advanced.tap()
+        }
         openFirstTrainingDay(app)
         let start = app.buttons["workout-start-session"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
@@ -381,7 +386,9 @@ extension XCTestCase {
         let save = app.buttons["workout-save"]
         XCTAssertTrue(scrollUntilVisible(save, in: app))
         tapClearOfDock(save)
-        XCTAssertTrue(app.buttons["workout-receipt-done"].waitForExistence(timeout: 8))
+        // Under a big moment the receipt is hidden from VoiceOver, and so from a test.
+        let receipt = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["workout-receipt-done", "big-moment"]))
+        XCTAssertTrue(receipt.firstMatch.waitForExistence(timeout: 8))
         return app
     }
 }
