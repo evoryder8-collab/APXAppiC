@@ -19,7 +19,7 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
         session.widgets = WidgetWriter()
         WidgetAnswer.save = { topic, undo in
             guard let topic = try? JSONDecoder().decode(ReminderTopic.self, from: topic) else { return }
-            await self.inTurn { [weak session] in await session?.answerWidget(topic, undo: undo, after: $0) }
+            await self.inTurn { [session = self.session] in await session?.answerWidget(topic, undo: undo, after: $0) }
         }
     }
 
