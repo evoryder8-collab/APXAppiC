@@ -20,7 +20,7 @@ struct WatchMealsPage: View {
                 let minute = Calendar.current.component(.hour, from: timeline.date) * 60
                     + Calendar.current.component(.minute, from: timeline.date)
                 let current = WatchMealState.currentBlock(snapshot.blocks, minute: minute)
-                let filled = Set(snapshot.blocks.map(\.id).filter { !meals.state.logged(day: day, block: $0).isEmpty })
+                let filled = Set(snapshot.blocks.map(\.id).filter { meals.state.isAnswered(day: day, block: $0) })
 
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -54,7 +54,8 @@ struct WatchMealsPage: View {
                                     WatchMealBlockView(block: block, day: day)
                                         .environmentObject(meals)
                                 } label: {
-                                    WatchMealBlockRow(block: block, lines: lines, isCurrent: block.id == current)
+                                    WatchMealBlockRow(block: block, lines: lines, isCurrent: block.id == current,
+                                                      answer: meals.state.waitingAnswer(day: day, block: block.id))
                                 }
                                 .buttonStyle(WatchGlassButtonStyle(tint: WatchTint.leaf, cornerRadius: 18,
                                                                    isLit: block.id == current))
@@ -150,6 +151,7 @@ private struct WatchMealBlockRow: View {
     let block: WatchMealBlock
     let lines: [WatchMealState.Line]
     let isCurrent: Bool
+    let answer: WatchMealAnswer?
 
     var body: some View {
         HStack(spacing: 9) {
@@ -163,7 +165,12 @@ private struct WatchMealBlockRow: View {
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
-                if lines.isEmpty {
+                if lines.isEmpty, let answer {
+                    Text(verbatim: answer.detail ?? answer.title)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                } else if lines.isEmpty {
                     Text(isCurrent ? "Now" : "Nothing yet", tableName: "WatchMeals")
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(isCurrent ? WatchTint.leaf : .secondary)
@@ -176,8 +183,8 @@ private struct WatchMealBlockRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !lines.isEmpty {
-                WatchMealTick(isPending: lines.contains(where: \.isPending))
+            if !lines.isEmpty || answer != nil {
+                WatchMealTick(isPending: answer != nil || lines.contains(where: \.isPending))
             }
         }
         .padding(.horizontal, 10)
@@ -198,6 +205,7 @@ struct WatchMealBlockView: View {
         let lines = meals.state.logged(day: day, block: block.id)
         let suggestions = meals.state.suggestions(day: day, block: block.id)
         let yesterday = suggestions.filter { $0.reason == .yesterday }
+        let answer = meals.state.waitingAnswer(day: day, block: block.id)
 
         ScrollView {
             VStack(alignment: .leading, spacing: 5) {
@@ -206,11 +214,16 @@ struct WatchMealBlockView: View {
                         .padding(.bottom, 2)
                 }
 
+                if let answer {
+                    WatchMealLoggedRow(name: answer.title, isPending: true, detail: answer.detail)
+                }
+
                 if !lines.isEmpty {
                     WatchMealSectionTitle(title: "Logged", systemImage: "checkmark.circle.fill",
                                           detail: Int(lines.reduce(0) { $0 + $1.kcal }))
                     ForEach(lines) { line in
-                        WatchMealLoggedRow(line: line)
+                        WatchMealLoggedRow(name: line.food.name, isPending: line.isPending,
+                                           detail: WatchMealFormat.amount(line.portion) + " · " + WatchMealFormat.kcal(line.kcal))
                             .transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity),
                                                     removal: .opacity))
                     }
@@ -599,21 +612,25 @@ private struct WatchMealFoodRow: View {
 }
 
 private struct WatchMealLoggedRow: View {
-    let line: WatchMealState.Line
+    let name: String
+    let isPending: Bool
+    let detail: String?
 
     var body: some View {
         HStack(spacing: 8) {
-            WatchMealTick(isPending: line.isPending)
+            WatchMealTick(isPending: isPending)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: line.food.name)
+                Text(verbatim: name)
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: WatchMealFormat.amount(line.portion) + " · " + WatchMealFormat.kcal(line.kcal))
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                if let detail {
+                    Text(verbatim: detail)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

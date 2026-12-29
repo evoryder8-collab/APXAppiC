@@ -7,6 +7,8 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
     var supplementMutationHandler: ((WatchSupplementMutation) async -> Void)?
     var mealMutationHandler: ((WatchMealMutation) async -> Void)?
     var companionRefreshHandler: (() -> Void)?
+    /// The Watch app was opened and asks for today. That can be what started this app, with no account loaded yet.
+    var requestHandler: (() async -> Void)?
     private let session: WCSession?
     // Unupdated Watches only understand their device's date.
     private(set) var supportsAccountDay = false
@@ -28,7 +30,8 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
     func publish(
         _ snapshot: HydrationCompanionSnapshot,
         supplements: WatchSupplementSnapshot,
-        meals: WatchMealSnapshot?
+        meals: WatchMealSnapshot?,
+        nextSteps: [NextStepDay]
     ) {
         guard let session, let data = try? snapshot.encoded(),
               supplements.ownerID == snapshot.ownerID,
@@ -45,6 +48,7 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
         } else {
             payload.removeValue(forKey: WatchMealKeys.snapshot)
         }
+        payload[WatchNextStep.key] = WatchNextStep.encoded(nextSteps.filter { $0.ownerID == snapshot.ownerID })
         try? session.updateApplicationContext(payload)
         if session.isReachable {
             session.sendMessage(payload, replyHandler: nil, errorHandler: nil)
@@ -63,8 +67,10 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
             previousVisibleSignature: defaults.string(forKey: Self.visibleSignatureKey),
             newVisibleSignature: visibleSignature
         ) {
-            // Meals stay out of the watch face's small transfer budget; the face never shows them.
-            session.transferCurrentComplicationUserInfo(payload.filter { $0.key != WatchMealKeys.snapshot })
+            // Meals and steps stay out of the watch face's small transfer budget; the face never shows them.
+            session.transferCurrentComplicationUserInfo(
+                payload.filter { $0.key != WatchMealKeys.snapshot && $0.key != WatchNextStep.key }
+            )
             defaults.set(visibleSignature, forKey: Self.visibleSignatureKey)
         }
 #endif
@@ -144,7 +150,7 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
         Task { @MainActor [weak self] in
             if requestsSnapshot {
                 self?.supportsAccountDay = supportsDay
-                self?.companionRefreshHandler?()
+                await self?.requestHandler?()
             }
             if let mutation { await self?.mutationHandler?(mutation) }
             if let supplementMutation { await self?.supplementMutationHandler?(supplementMutation) }

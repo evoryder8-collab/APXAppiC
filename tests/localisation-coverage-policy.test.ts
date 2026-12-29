@@ -62,6 +62,8 @@ test('translation coverage preserves the canonical alpha-tocopherol unit verbati
   assert.match(auditSource, /'mg α-TE'/)
 })
 
+const brazilian = /\b(?:usuári[oa]s?|aplicativos?|telas?|salvar|salvando|planejamento|planejad[oa]s?|equipes?|sucos?|gerenciar|compartilh(?:ar|ad[oa]s?|ável)|carboidratos?|controle|registros?|treinamentos?)\b/i
+
 test('the Portuguese table consistently uses the documented pt-PT market vocabulary', () => {
   const table = readFileSync(
     'ios/APEXNative/APEX/Resources/pt.lproj/Localizable.strings',
@@ -73,10 +75,7 @@ test('the Portuguese table consistently uses the documented pt-PT market vocabul
     .map((line) => line.slice(line.indexOf(' = ') + 3))
     .join('\n')
 
-  assert.doesNotMatch(
-    values,
-    /\b(?:usuári[oa]s?|aplicativos?|telas?|salvar|salvando|planejamento|planejad[oa]s?|equipes?|sucos?|gerenciar|compartilh(?:ar|ad[oa]s?|ável)|carboidratos?|controle|registros?|treinamentos?)\b/i,
-  )
+  assert.doesNotMatch(values, brazilian)
 })
 
 const native = 'ios/APEXNative'
@@ -173,6 +172,33 @@ test('every permission question is translated into every offered language', () =
       assert.equal(texts[key].en, english, `${plist} ${key}`)
     }
   }
+})
+
+test('every phrase for Siri is spoken in every offered language with the name of the app', () => {
+  const provider = readFileSync(`${native}/APEX/App/StepIntents.swift`, 'utf8')
+  const phrases = [...provider.matchAll(/phrases: \[([^\]]*)\]/g)].flatMap(([, list]) =>
+    [...list.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(([, phrase]) =>
+      phrase.replace('\\(.applicationName)', '${applicationName}').replace(/\\\(\\\.\$(\w+)\)/g, '${$1}')))
+  const texts = catalogue('APEX/Resources/AppShortcuts.xcstrings')
+  const fields = (text: string) => [...text.matchAll(/\$\{(\w+)\}/g)].map(([, name]) => name).sort().join()
+  assert.ok(phrases.length > 10)
+  assert.deepEqual(Object.keys(texts).sort(), phrases.toSorted())
+  for (const phrase of phrases) {
+    assert.equal(texts[phrase].en, phrase)
+    assert.deepEqual(Object.keys(texts[phrase]).sort(), [...offeredLanguages].sort(), phrase)
+    // Without the app's name Siri never offers the phrase, and a lost field is read out as it stands.
+    assert.match(fields(phrase), /^applicationName(,meal)?$/)
+    for (const [language, text] of Object.entries(texts[phrase])) {
+      assert.equal(fields(text), fields(phrase), `${language}: ${text}`)
+      if (language !== 'en') assert.notEqual(text, phrase, `${language}: ${text}`)
+    }
+  }
+  for (const language of offeredLanguages) {
+    const spoken = Object.values(texts).map((entry) => entry[language])
+    assert.equal(new Set(spoken).size, spoken.length, `${language} says two phrases alike`)
+  }
+  assert.doesNotMatch(Object.values(texts).map((entry) => entry['de-CH']).join(), /ß/)
+  assert.doesNotMatch(Object.values(texts).map((entry) => entry.pt).join(), brazilian)
 })
 
 test('the muscle map shows no English words while it loads', async () => {

@@ -112,6 +112,8 @@ targets:
         CFBundleName: FITR MAX
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        INAlternativeAppNames:
+          - INAlternativeAppName: Fitter Max
         ITSAppUsesNonExemptEncryption: false
         SUPABASE_URL: $(SUPABASE_URL)
         SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
@@ -159,6 +161,8 @@ targets:
       - path: APEX/Core/Engine/WatchHydrationAmountAdjustment.swift
       - path: APEX/Core/Engine/WatchSupplementState.swift
       - path: APEX/Core/Engine/WatchMealState.swift
+      - path: APEX/Core/Engine/WatchNextStep.swift
+      - path: APEX/Core/Engine/NextStepDay.swift
       - path: APEX/Core/Engine/HydrationLedger.swift
       - path: APEX/Core/Engine/WatchHydrationFillState.swift
       - path: APEX/Core/Engine/WatchHydrationPreferences.swift

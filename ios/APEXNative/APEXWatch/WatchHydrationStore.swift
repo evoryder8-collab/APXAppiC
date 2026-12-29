@@ -75,6 +75,8 @@ final class WatchHydrationStore: ObservableObject {
     @Published private(set) var preferences: WatchHydrationPreferences
     @Published private(set) var dayClock = CompanionDayClock(zoneID: nil)
     @Published private(set) var supplements = WatchSupplementState()
+    /// The Next card for today and tomorrow, as the phone last sent it.
+    @Published private(set) var nextSteps: [NextStepDay] = []
     private var supplementOwnerID: UUID?
     /// Meals share this store's connection and account, nothing else.
     private(set) lazy var meals = WatchMealStore(
@@ -209,6 +211,12 @@ final class WatchHydrationStore: ObservableObject {
             guard let self, self.activeOwnerID == snapshot.ownerID else { return }
             self.meals.accept(snapshot)
         }
+        connectivity.nextStepsHandler = { [weak self] days in
+            guard let self, let ownerID = self.activeOwnerID, days.allSatisfy({ $0.ownerID == ownerID }),
+                  WatchNextStep.isNewer(days, than: self.nextSteps) else { return }
+            self.nextSteps = days
+            self.defaults.set(WatchNextStep.encoded(days), forKey: WatchNextStep.state(ownerID: ownerID))
+        }
         connectivity.snapshotHandler = { [weak self] snapshot in
             self?.apply(snapshot)
         }
@@ -232,13 +240,30 @@ final class WatchHydrationStore: ObservableObject {
     }
 
     func toggleSupplement(_ itemID: UUID, ownerID: UUID) {
-        guard supplementOwnerID == ownerID, supplements.snapshot?.ownerID == ownerID else { return }
         let day = dayClock.day()
-        let taken = !supplements.isTaken(itemID: itemID, day: day)
-        guard let mutation = supplements.setTaken(itemID: itemID, taken: taken, day: day) else { return }
+        setSupplements([itemID], taken: !supplements.isTaken(itemID: itemID, day: day), day: day, ownerID: ownerID)
+    }
+
+    /// Returns the ones that changed.
+    @discardableResult
+    func setSupplements(_ itemIDs: [UUID], taken: Bool, day: String, ownerID: UUID, haptic: WKHapticType = .click) -> [UUID] {
+        guard supplementOwnerID == ownerID, supplements.snapshot?.ownerID == ownerID else { return [] }
+        let changed = itemIDs.filter { supplements.isTaken(itemID: $0, day: day) != taken }
+            .compactMap { supplements.setTaken(itemID: $0, taken: taken, day: day) }
+        guard !changed.isEmpty else { return [] }
         persistSupplements()
-        connectivity.send(mutation)
-        if preferences.confirmationHaptics { WKInterfaceDevice.current().play(.click) }
+        changed.forEach(connectivity.send)
+        if preferences.confirmationHaptics { WKInterfaceDevice.current().play(haptic) }
+        return changed.map(\.itemID)
+    }
+
+    /// The step to show now. Nil when the phone has no card, or everything it asked for is answered.
+    func nextStep(at now: Date) -> (day: String, moment: NextStepDay.Moment)? {
+        WatchNextStep.current(in: nextSteps, at: now) { moment, day in
+            WatchNextStep.isAnswered(moment, on: day, meals: meals.state, supplements: supplements, drank: pendingMutations.contains {
+                $0.action == .upsert && $0.localDate == day && $0.ownerID == activeOwnerID
+            })
+        }
     }
 
     func setSupplementsVisible(_ isVisible: Bool, ownerID: UUID) {
@@ -260,6 +285,7 @@ final class WatchHydrationStore: ObservableObject {
     private func restoreSupplements(ownerID: UUID) {
         guard supplementOwnerID != ownerID else { return }
         supplementOwnerID = ownerID
+        nextSteps = defaults.data(forKey: WatchNextStep.state(ownerID: ownerID)).map(WatchNextStep.decode) ?? []
         supplements = defaults.data(forKey: WatchSupplementKeys.state(ownerID: ownerID))
             .flatMap { try? JSONDecoder().decode(WatchSupplementState.self, from: $0) }
             .flatMap { $0.snapshot?.ownerID == ownerID ? $0 : nil } ?? WatchSupplementState()
@@ -387,7 +413,8 @@ final class WatchHydrationStore: ObservableObject {
         milliliters: Double,
         kind: HydrationKind = .water,
         paletteToken: String = "aqua",
-        iconToken: String = "drop.fill"
+        iconToken: String = "drop.fill",
+        saved: @MainActor (UUID) -> Void = { _ in }
     ) async {
         #if DEBUG
         if isSupplementUITestFixture { return }
@@ -488,6 +515,7 @@ final class WatchHydrationStore: ObservableObject {
                 paletteToken: paletteToken,
                 iconToken: iconToken
             )
+            saved(sample.uuid)
             await refresh()
             if preferences.confirmationHaptics {
                 WKInterfaceDevice.current().play(.success)
@@ -911,6 +939,8 @@ final class WatchHydrationStore: ObservableObject {
         dayClock = CompanionDayClock(zoneID: nil)
         supplementOwnerID = nil
         supplements = WatchSupplementState()
+        nextSteps = []
+        if let disconnectedOwnerID { defaults.removeObject(forKey: WatchNextStep.state(ownerID: disconnectedOwnerID)) }
         meals.disconnect()
         defaults.removeObject(forKey: WatchSupplementKeys.activeOwner)
         WatchWorkoutSessionController.shared.disconnect(

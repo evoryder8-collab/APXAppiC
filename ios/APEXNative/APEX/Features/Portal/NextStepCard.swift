@@ -424,7 +424,7 @@ struct NextStepCard: View {
     private func putOff(_ step: NextStep.Step) {
         guard !isBusy, let ownerID = session.data.profile?.userID else { return }
         NextStep.skip(step.id, on: day, ownerID: ownerID, defaults: session.defaults)
-        session.updateWidgets()
+        session.publishNextStep()
         refresh()
     }
 

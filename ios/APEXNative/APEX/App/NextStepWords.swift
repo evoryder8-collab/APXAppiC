@@ -92,11 +92,12 @@ extension AppSession {
                 primary: "+ " + language.format("%d ml", glassML).unbroken, secondary: language.text("Custom amount")
             )
         }
-        if !step.isDue {
-            let clock = String(format: "%02d:%02d", step.minute / 60, step.minute % 60)
-            words.eyebrow = "\(language.format("Next at %@", clock)) · \(words.eyebrow)"
-        }
+        if !step.isDue { words.eyebrow = announced(words.eyebrow, at: step.clock, language) }
         return words
+    }
+
+    private func announced(_ eyebrow: String, at clock: String, _ language: LanguageState) -> String {
+        "\(language.format("Next at %@", clock)) · \(eyebrow)"
     }
 
     private func words(
@@ -133,7 +134,7 @@ extension AppSession {
 extension AppSession {
     /// The rest of today for places outside the app. Nil when the person switched the Next card off.
     func nextStepDay(now: Date = .now, language: LanguageState = .shared) -> NextStepDay? {
-        guard data.settings?.addons["simple_show_next_card"]?.boolValue != false, let input = nextStepInput(now: now) else { return nil }
+        guard showsNextCard, let input = nextStepInput(now: now) else { return nil }
         let calendar = data.accountCalendar, midnight = calendar.startOfDay(for: now)
         guard let until = calendar.date(byAdding: .day, value: 1, to: midnight) else { return nil }
         return NextStepDay(ownerID: input.ownerID, day: input.day, until: until, moments: NextStep.restOfDay(input).map { minute, outcome in
@@ -160,11 +161,23 @@ extension AppSession {
         case .workout: .workout
         case .water: .water
         }
-        return NextStepDay.Moment(
+        var moment = NextStepDay.Moment(
             from: from, kind: kind, isDue: step.isDue, eyebrow: words.eyebrow, title: words.title, detail: words.detail,
             yes: offer == nil ? nil : words.primary, offer: offer
         )
+        moment.early = step.isDue ? announced(words.eyebrow, at: step.clock, language) : nil
+        switch step.kind {
+        case .meal(let block, _): moment.block = block.kind
+        case .supplements(_, let open): moment.supplementIDs = open.map(\.id)
+        case .water: moment.amountML = glassML
+        case .workout: break
+        }
+        return moment
     }
+}
+
+extension NextStep.Step {
+    var clock: String { String(format: "%02d:%02d", minute / 60, minute % 60) }
 }
 
 extension LanguageState {

@@ -24,6 +24,12 @@ struct WatchHydrationView: View {
     @State private var celebrationTitleShown = false
     @State private var celebrationTask: Task<Void, Never>?
     @State private var didStart = false
+    /// The Next page follows the clock. Everything else on it follows the stores.
+    @State private var now = Date()
+    @State private var receipt: WatchNextReceipt?
+    /// The step the wearer left without an answer. The app does not open on it a second time.
+    @State private var turnedFrom: String?
+    @State private var isArriving = true
 
     private let aqua = WatchTint.aqua
     private let violet = WatchTint.violet
@@ -56,6 +62,17 @@ struct WatchHydrationView: View {
 
     private var showsMeals: Bool { meals.state.snapshot != nil }
 
+    private var nextFace: WatchNextFace? {
+        #if DEBUG
+        if let preview = WatchNextFace.preview, receipt == nil { return preview }
+        #endif
+        if let receipt { return .logged(receipt) }
+        if let step = hydration.nextStep(at: now) {
+            return step.moment.kind == .nothing ? nil : .step(step.moment, day: step.day)
+        }
+        return meals.state.pending.last { $0.answer != nil }?.answer.map(WatchNextFace.waiting)
+    }
+
     private var showsSupplements: Bool {
         !hydration.supplements.visibleItems.isEmpty && hydration.supplements.snapshot != nil
     }
@@ -65,7 +82,10 @@ struct WatchHydrationView: View {
         if ProcessInfo.processInfo.environment["APEX_WATCH_PREVIEW_PAGE"] == "complications" {
             WaterComplicationGallery()
         } else {
-            pages
+            // APEX_WATCH_PREVIEW_DIMMED shows a page as it looks with the wrist down.
+            pages.transformEnvironment(\.isLuminanceReduced) { dimmed in
+                if ProcessInfo.processInfo.environment["APEX_WATCH_PREVIEW_DIMMED"] != nil { dimmed = true }
+            }
         }
         #else
         pages
@@ -73,8 +93,12 @@ struct WatchHydrationView: View {
     }
 
     private var pages: some View {
-        // One thing per page, turned with the Digital Crown: water, meals, supplements, then history and settings.
+        // One thing per page, turned with the Digital Crown: what is next, water, meals, supplements, then history and settings.
         TabView(selection: $page) {
+            if let nextFace {
+                WatchNextPage(face: nextFace, receipt: $receipt, drink: drink)
+                    .tag(WatchPage.next)
+            }
             waterPage.tag(WatchPage.water)
             if showsMeals {
                 WatchMealsPage().tag(WatchPage.meals)
@@ -105,9 +129,31 @@ struct WatchHydrationView: View {
             }
             #endif
         }
+        .onAppear(perform: arrive)
+        .onOpenURL { _ in
+            // The water on the watch face was tapped.
+            isArriving = false
+            page = .water
+        }
         .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .active, previewLiters == nil else { return }
+            if newPhase == .background { isArriving = true }
+            guard newPhase == .active else { return }
+            arrive()
+            guard previewLiters == nil else { return }
             Task { await hydration.refresh(retryComplicationIfStale: true) }
+        }
+        .task(id: scenePhase) {
+            while !Task.isCancelled {
+                now = .now
+                let second = Calendar.current.component(.second, from: now)
+                do { try await Task.sleep(for: .seconds(60 - second)) } catch { return }
+            }
+        }
+        .onChange(of: page) { old, _ in
+            if old == .next, case .step(let step, _) = nextFace { turnedFrom = step.title }
+        }
+        .onChange(of: nextFace == nil) { _, gone in
+            if gone, page == .next { page = .water }
         }
         .sheet(isPresented: $showsCustomAmount) {
             CustomHydrationAmountView()
@@ -136,6 +182,31 @@ struct WatchHydrationView: View {
         .onChange(of: showsMeals) { _, shown in
             if !shown, page == .meals { page = .water }
         }
+    }
+
+    // MARK: Next
+
+    /// The app opens on the step that waits for a yes. Someone who came for something else turns the page once.
+    private func arrive() {
+        now = .now
+        guard isArriving else { return }
+        isArriving = false
+        if case .step(let step, _) = nextFace, step.isDue, step.yes != nil, step.title != turnedFrom, WatchPage.initial == .water {
+            page = .next
+        }
+    }
+
+    /// The glass that reaches the goal is poured where the figure can celebrate it.
+    private func drink(_ milliliters: Int, saved: @MainActor (UUID) -> Void) async {
+        let liters = displayedLiters + Double(milliliters) / 1_000
+        if displayedLiters < hydration.targetLiters, liters >= hydration.targetLiters { page = .water }
+        userAdded = true
+        let glass = hydration.presets.first { $0.kind == .water }
+        await hydration.add(
+            milliliters: Double(milliliters), paletteToken: glass?.paletteToken ?? "aqua",
+            iconToken: glass?.iconToken ?? "drop.fill", saved: saved
+        )
+        userAdded = false
     }
 
     // MARK: Goal
@@ -525,6 +596,7 @@ struct WatchHydrationView: View {
 }
 
 private enum WatchPage: Hashable {
+    case next
     case water
     case meals
     case supplements
@@ -533,6 +605,7 @@ private enum WatchPage: Hashable {
     static var initial: WatchPage {
         #if DEBUG
         switch ProcessInfo.processInfo.environment["APEX_WATCH_PREVIEW_PAGE"] {
+        case "next": return .next
         case "meals": return .meals
         case "supplements": return .supplements
         case "more": return .more

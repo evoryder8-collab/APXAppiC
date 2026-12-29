@@ -210,6 +210,17 @@ struct WatchMealMutation: Codable, Equatable, Identifiable, Sendable {
     let items: [WatchMealItem]
     // A queued meal can reach the phone after the wearer changes time zones.
     var wearerZoneID: String? = nil
+    /// A yes to the Next card, sent instead of foods.
+    var answer: WatchMealAnswer? = nil
+    /// Takes back the yes with this ID.
+    var undoes: UUID? = nil
+}
+
+/// The phone's own offer, handed back unread, and its words for as long as the yes waits here.
+struct WatchMealAnswer: Codable, Equatable, Sendable {
+    let offer: Data
+    let title: String
+    let detail: String?
 }
 
 /// One account's meals on the Watch: the phone's last snapshot and the additions it has not yet confirmed.
@@ -268,6 +279,34 @@ struct WatchMealState: Codable, Equatable, Sendable {
         )
         pending.append(mutation)
         return mutation
+    }
+
+    /// Records a yes to the meal the phone offered for a block.
+    mutating func answer(_ answer: WatchMealAnswer, block: String, day: String, at date: Date = Date()) -> WatchMealMutation? {
+        guard let snapshot, !isAnswered(day: day, block: block) else { return nil }
+        let mutation = WatchMealMutation(ownerID: snapshot.ownerID, day: day, block: block, addedAt: date, items: [], answer: answer)
+        pending.append(mutation)
+        return mutation
+    }
+
+    /// Takes a yes back. The phone may have it already or may still get it, so it is told either way.
+    mutating func takeBack(_ answered: WatchMealMutation, at date: Date = Date()) -> WatchMealMutation {
+        pending.removeAll { $0.id == answered.id }
+        let mutation = WatchMealMutation(
+            ownerID: answered.ownerID, day: answered.day, block: answered.block, addedAt: date, items: [], undoes: answered.id
+        )
+        pending.append(mutation)
+        return mutation
+    }
+
+    /// The yes to a block that the phone has not confirmed.
+    func waitingAnswer(day: String, block: String) -> WatchMealAnswer? {
+        pending.last { $0.day == day && $0.block == block && $0.answer != nil }?.answer
+    }
+
+    /// Nobody needs to be asked about this block any more.
+    func isAnswered(day: String, block: String) -> Bool {
+        waitingAnswer(day: day, block: block) != nil || !logged(day: day, block: block).isEmpty
     }
 
     /// What a block holds on a day: the phone's record, then this Watch's unconfirmed additions.

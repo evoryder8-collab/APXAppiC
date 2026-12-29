@@ -21,6 +21,9 @@ extension AppSession {
         )
     }
 
+    /// The switch "Show the Next card", which also counts outside the app.
+    var showsNextCard: Bool { data.settings?.addons["simple_show_next_card"]?.boolValue != false }
+
     /// The switch "Confirmation haptics" of the water settings, on until the person says otherwise.
     var confirmsDrinks: Bool { hydrationPreferences?.confirmationHaptics ?? true }
 
@@ -47,7 +50,7 @@ extension AppSession {
 
     /// Today while something is still open on it, or nil where no moment can come: only the Next card plays one.
     private func openDay() -> (day: String, operation: AccountOperationLease)? {
-        guard interfaceMode == .simple, data.settings?.addons["simple_show_next_card"]?.boolValue != false,
+        guard interfaceMode == .simple, showsNextCard,
               let operation = accountOperationLease(),
               !Celebration.shown(ownerID: operation.ownerID, defaults: defaults)
                 .contains(Celebration.Event.day(data.accountDay(), steps: 0).id),

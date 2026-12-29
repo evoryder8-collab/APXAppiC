@@ -176,6 +176,14 @@ final class LanguageState {
         language = AppLanguage(rawValue: UserDefaults.standard.string(forKey: "apex.language") ?? "en") ?? .english
     }
 
+    /// For words outside the app. Changing `language` would store it as the app's own.
+    init(_ language: AppLanguage) { self.language = language }
+
+    /// The language iOS speaks to this person in, of those the app has.
+    static var phone: LanguageState {
+        LanguageState(Bundle.main.preferredLocalizations.first.flatMap(AppLanguage.init) ?? .english)
+    }
+
     func text(_ key: LocalizedKey) -> String {
         let resolved = key.value(for: language)
         /* A key with no inline case for this language resolves to English, and

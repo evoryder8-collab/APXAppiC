@@ -102,6 +102,8 @@ function strip(source) {
     /* Nutrient identifiers are protocol keys. Their paired display values are
        still audited through every locale table, where they are real UI copy. */
     .replace(/private\s+static\s+let\s+displayKeys\s*:\s*\[String:\s*String\]\s*=\s*\[[\s\S]*?\n\s*\]\s*/g, ' ')
+    /* Siri's phrases have their own catalogue. tests/localisation-coverage-policy.test.ts compares the two. */
+    .replace(/phrases:\s*\[[^\]]*\]/g, ' ')
     .replace(/#"(?:[^"\\\n]|\\.)*"#/g, ' ')
     /* Scripts injected into the figure's web view are code, not copy. */
     .replace(/"[^"\n]*(?:document\.|window\.|getElementById|style\.)[^"\n]*"/g, ' ')
@@ -190,6 +192,7 @@ const internalLiterals = {
   'PlayerTimeline.swift': ['Morning circle · ', 'FITR_WARMUP_V1| | '],
   'WatchSupplementState.swift': ['fitr.watch.supplements.state. .v1', 'fitr.phone.supplements.journal. .v1'],
   'WatchMealState.swift': ['fitr.watch.meals.state. .v1', 'fitr.phone.meals.journal. .v1'],
+  'WatchNextStep.swift': ['fitr.watch.next-step.state. .v1'],
   'WorkoutReceipt.swift': ['FITR_WORKOUT_TIMING_V1|'],
   'SimpleHomeView.swift': ['simple-training-mode- - '],
   'AvatarReport.swift': ['Archivo_Expanded-ExtraBold', 'ReportFonts', 'ArchivoExpanded-ExtraBold'],

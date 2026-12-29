@@ -8,6 +8,7 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
     static let shared = ReminderRouter()
     private weak var session: AppSession?
     private var answering: Task<Void, Never>?
+    private var orders: [StepOrder: Task<StepAnswer, Never>] = [:]
 
     /// Before the app has finished launching, or iOS drops the answer that launched it.
     func start(for session: AppSession) {
@@ -54,6 +55,28 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
         answering = mine
         await mine.value
     }
+
+    func carryOut(_ order: StepOrder) async -> StepAnswer {
+        await inTurn(order) { [session] in
+            await session?.answer(order, language: .phone)
+                ?? StepAnswer(words: LanguageState.phone.text("That could not be saved. Please try again."))
+        }
+    }
+
+    /// Orders and answered reminders run one after the other. An order that comes again while it is still being carried
+    /// out is a double press and gets the first one's answer.
+    func inTurn(_ order: StepOrder, _ answer: @escaping @MainActor () async -> StepAnswer) async -> StepAnswer {
+        if let same = orders[order] { return await same.value }
+        let earlier = answering
+        let mine = Task<StepAnswer, Never> {
+            await earlier?.wait(atMost: 10)
+            defer { orders[order] = nil }
+            return await answer()
+        }
+        orders[order] = mine
+        answering = Task { _ = await mine.value }
+        return await mine.value
+    }
 }
 
 extension AppSession {
@@ -96,7 +119,7 @@ extension AppSession {
 
     /// Saves the answer and returns what to tell the person, with the subject the note then has. Nothing after "Undo".
     func saveReminderAnswer(
-        _ topic: ReminderTopic, with action: ReminderAction, body: String, operation: AccountOperationLease
+        _ topic: ReminderTopic, with action: ReminderAction, body: String, at answered: Date = .now, operation: AccountOperationLease
     ) async throws -> (body: String, subject: ReminderTopic.Subject)? {
         guard operation.ownerID == topic.ownerID, accountOperationIsCurrent(operation) else { throw CancellationError() }
         let language = LanguageState.shared
@@ -113,7 +136,7 @@ extension AppSession {
             // Exactly the meal the person read, or none.
             guard let suggestion = UsualMeal.suggestions(block: kind, on: day, ownerID: operation.ownerID, data: data)
                 .first(where: { $0.offer == usual }),
-                let meal = try await logUsualMeal(suggestion, on: day, operation: operation)
+                let meal = try await logUsualMeal(suggestion, on: day, now: answered, operation: operation)
             else { throw CancellationError() }
             return (language.format("Logged, %d kcal", usual.kcal), .savedMeal(
                 day: day, kind: kind, id: meal.id, version: meal.clientIdempotencyKey
@@ -127,7 +150,7 @@ extension AppSession {
                 return (language.text("Already logged. Nothing was added."), topic.subject)
             }
             guard let planned = plannedMeals(on: day).first(where: { $0.id == id }) else { throw CancellationError() }
-            try await togglePlannedMeal(planned, on: date(day), operation: operation)
+            try await togglePlannedMeal(planned, on: date(day), operation: operation, now: answered)
             return (language.format("Logged, %d kcal", planned.kcal), .savedPlannedMeal(day: day, kind: kind, id: id))
         case (.log, .water(let day, let amountML, let id)):
             guard !(data.hydrationEvents ?? []).contains(where: { $0.id == id }) else {
