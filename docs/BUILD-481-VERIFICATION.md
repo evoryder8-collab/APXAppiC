@@ -27,6 +27,8 @@ Base build 480, commit `462e3026`. Build 481 is about four rare achievements. Ea
 
 The full screen round, the picture tours, the Release build and the website tests ran on `0f9de1d3`. After it one comment in the code and three files of tests changed, so the app is the same. The unit tests ran on `63618909`, the two corrected screen tests on `f6029fef`.
 
+The first publication stopped on GitHub's machine at one browser test, the double tap on Skip in the player. The player ignores a second tap for 0.6 seconds. The busy machine needed longer than that to draw the next set, so the test tapped too late. With a browser slowed down on purpose the same error came here too. The test now gives the second tap its time, 0.3 seconds after the first, and passes at both speeds. With 0.7 seconds it still fails, as it should. The website itself did not change.
+
 Two independent reviews read the whole change, one for errors and one for its structure. Neither found anything that has to be repaired before a release. A third read the repairs made after them. It found one unit test that still looked for a line of source that had moved. The test is corrected, and two new ones check what it stood for: a receipt opens with its result, never opens again once closed, and never opens for another account. Every point was checked against the code. The ones worth it are repaired, with a test where a test can show them.
 
 ## Found and repaired before the release
