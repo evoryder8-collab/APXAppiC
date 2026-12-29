@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { globSync } from 'node:fs'
 import { test } from 'node:test'
 
-const swiftFiles = globSync('ios/APEXNative/APEX/**/*.swift')
+const swiftFiles = globSync('ios/APEXNative/{APEX,APEXWidgets}/**/*.swift')
 test('localized layout never defeats Dynamic Type by scaling text down', () => {
   for (const path of swiftFiles) {
     const source = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')

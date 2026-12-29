@@ -234,6 +234,17 @@ for (const [text, file] of corpus) {
   if (missing.length > 0) gaps.push({ text, file, missing })
 }
 
+/* The widgets are a program of their own and carry their few words with them. */
+const WIDGETS = fileURLToPath(new URL('../APEXWidgets', import.meta.url))
+const widgetTable = JSON.parse(readFileSync(join(WIDGETS, 'Localizable.xcstrings'), 'utf8')).strings
+for (const file of swiftFiles(WIDGETS)) {
+  for (const [, text] of strip(readFileSync(file, 'utf8')).matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
+    if (!isProse(text)) continue
+    const missing = translatedLanguages.filter((code) => !widgetTable[text]?.localizations[code])
+    if (missing.length > 0) gaps.push({ text, file: file.replace(WIDGETS, 'APEXWidgets'), missing })
+  }
+}
+
 const coverage = Object.fromEntries(languages.map((code) => {
   const covered = [...corpus.keys()].filter((text) => hasTranslation(code, text)).length
   return [code, { covered, total: corpus.size, percent: Number(((covered / corpus.size) * 100).toFixed(1)) }]

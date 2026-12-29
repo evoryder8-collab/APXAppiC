@@ -144,6 +144,19 @@ test('every text on the Watch and its watch face is translated into every offere
   }
 })
 
+test('every text of the iPhone widgets is translated into every offered language', () => {
+  const texts = catalogue('APEXWidgets/Localizable.xcstrings')
+  const shown = ['APEXWidgets', 'DayFaces', 'WorkoutFaces']
+    .flatMap((name) => [...readFileSync(`${native}/APEXWidgets/${name}.swift`, 'utf8')
+      .matchAll(/(?:Text|Label|Button|configurationDisplayName|description|accessibilityLabel|accessibilityValue)\("((?:\\.|[^"\\])*)"/g)])
+    .map(([, text]) => text)
+    // Everything else comes from the app, ready in its language.
+    .filter((text) => /[A-Za-z]{2}/.test(shape(text).replace(/\{\}/g, '')))
+  assert.ok(shown.length >= 5, `only ${shown.length} texts were found`)
+  assert.deepEqual([...new Set(shown)].sort(), Object.keys(texts).sort())
+  for (const [key, values] of Object.entries(texts)) assert.deepEqual(Object.keys(values).sort(), [...watchLanguages].sort(), key)
+})
+
 test('every permission question is translated into every offered language', () => {
   for (const [plist, translations] of [
     ['APEX/Info.plist', 'APEX/Resources/InfoPlist.xcstrings'],
